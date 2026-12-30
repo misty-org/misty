@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 
 vi.mock("@/features/spaces/api/artifacts", () => ({ artifactsAPI: { list: vi.fn() } }));
-vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
+vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { ArtifactPickerDialog } from "./ArtifactPickerDialog";

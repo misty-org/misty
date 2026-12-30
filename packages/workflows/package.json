@@ -13,6 +13,7 @@
     }
   },
   "scripts": {
+    "bundle": "node bundle.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src"
   }

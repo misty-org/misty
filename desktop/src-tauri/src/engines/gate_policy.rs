@@ -76,7 +76,6 @@ pub(crate) fn verdict(mode: ModeKind, request: &Request) -> Verdict {
         return Verdict::Deny(PLANNING);
     }
     let no_asking = mode == ModeKind::NoAsking;
-    let is_auto = mode == ModeKind::Auto;
     let ours = !request.engine_decided;
     let allow_if = |pass: bool| if pass { Verdict::Allow } else { Verdict::Ask };
     match request.kind {
@@ -84,18 +83,8 @@ pub(crate) fn verdict(mode: ModeKind, request: &Request) -> Verdict {
             if no_asking {
                 return Verdict::Allow;
             }
-            if is_auto && ours {
-                let cmd = request.input["command"]
-                    .as_str()
-                    .or_else(|| request.input["cmd"].as_str())
-                    .unwrap_or("");
-                if misty_agents::engine::acp::client_policy::is_git_push_command(cmd)
-                    || misty_agents::engine::acp::client_policy::is_git_push_hook_prompt(cmd)
-                {
-                    return Verdict::Ask;
-                }
-                return Verdict::Allow;
-            }
+            // In ModeKind::Auto, return Ask so MistyGate routes commands through
+            // auto_judge::evaluate (enforcing guardrails and plain-language rules).
             Verdict::Ask
         }
         RequestKind::FileRead => {
@@ -103,7 +92,7 @@ pub(crate) fn verdict(mode: ModeKind, request: &Request) -> Verdict {
         }
         RequestKind::FileChange => allow_if(
             no_asking
-                || (matches!(mode, ModeKind::Edits | ModeKind::Auto)
+                || (mode == ModeKind::Edits
                     && ours
                     && !request.removes
                     && all_inside(&request.touches, &request.roots, false)),

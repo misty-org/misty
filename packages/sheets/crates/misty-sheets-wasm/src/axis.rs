@@ -1,7 +1,7 @@
 //! Column and row geometry: widths, heights, pixel offsets, hiding and
 //! the outline.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -250,7 +250,7 @@ pub fn session_spill_owners(sheet: usize, r0: u32, r1: u32, c0: u32, c1: u32) ->
 /// asks for its window, and a run is usually wider than the part of it on
 /// screen — so deciding the extent from the window's cells centred the label
 /// over whatever happened to be visible, and lost it entirely once the label
-/// cell scrolled out (`XL-UX-183`). Answered here from the row's own cells,
+/// cell scrolled out. Answered here from the row's own cells,
 /// which is bounded by the populated cells of the visible rows, the same scan
 /// [`session_spill_owners`] makes.
 #[wasm_bindgen]
@@ -425,7 +425,7 @@ pub fn session_set_row_height_range(
 }
 
 /// A column's width as Excel's Column Width dialog states it: characters of the
-/// default font's maximum digit width, to two decimals (`XL-UX-035`). The
+/// default font's maximum digit width, to two decimals. The
 /// default 64 px column reads 8.43.
 ///
 /// Through `misty_sheets_model::units`, the reader's and writer's own
@@ -536,7 +536,7 @@ pub fn session_col_width(sheet: usize, col: u32) -> f64 {
 ///
 /// The model does not keep OOXML's `customWidth` apart from an autofit width,
 /// so an explicit width is treated as one the user chose: the editor's
-/// widen-on-entry (`XL-UX-036`) leaves such a column alone.
+/// widen-on-entry leaves such a column alone.
 #[wasm_bindgen]
 #[must_use]
 pub fn session_col_has_width(sheet: usize, col: u32) -> bool {
@@ -576,7 +576,7 @@ pub(crate) fn edit_axis(sheet: usize, action: &str, op: EditOperation) -> Result
 /// test green, which is how this split came to exist.
 pub(crate) fn axis_edit(sheet: usize, action: &str, op: EditOperation) -> Result<(), String> {
     // The sheet index was `_sheet` — taken and dropped — so resizing a column
-    // on a protected sheet succeeded (`UX-PROT-01`). Every other write went
+    // on a protected sheet succeeded. Every other write went
     // through `guard_protected`; this path was the one that did not, and the
     // unused parameter is what made it invisible.
     //
@@ -883,7 +883,7 @@ fn cells_in_bands(sheet: usize, row_bands: &[(u32, u32)], col_bands: &[(u32, u32
             // wide to be shown safely, not for text that can simply spill.
             if matches!(cell.value, CellValue::Number(_)) && !sheet.view.show_formulas {
                 extra.push_str(",\"n\":1");
-                // **General shortens before it fills** (`XL-UX-152`). Under
+                // **General shortens before it fills**. Under
                 // General, Excel rounds decimals or goes scientific to fit
                 // the column, and only a number that cannot be shortened at
                 // all becomes `#####`; a fixed format keeps `#####`. Only the
@@ -905,7 +905,7 @@ fn cells_in_bands(sheet: usize, row_bands: &[(u32, u32)], col_bands: &[(u32, u32
             if matches!(cell.value, CellValue::Error(_)) {
                 extra.push_str(",\"er\":1");
             }
-            // **A number stored as text** (`DATA-NT-01`).
+            // **A number stored as text**.
             //
             // The engine is right to keep it as text — `="10"<"9"` is `TRUE`,
             // and coercing on the way in would silently change somebody's data.
@@ -1112,8 +1112,8 @@ fn cells_in_bands(sheet: usize, row_bands: &[(u32, u32)], col_bands: &[(u32, u32
         // `B2:E6` is precisely a rule that paints blanks, and whole-row
         // highlighting is the commonest conditional format there is. Without
         // this the highlight comes out **striped** wherever a column happens to
-        // be empty — which is the feature `CF-01` was built for, failing on any
-        // real table.
+        // be empty — which is the feature an earlier change was built for,
+        // failing on any real table.
         //
         // Bounded by the window, not by the rule: a format over a whole column
         // is a million cells, and the caller has already asked for the few
@@ -1460,7 +1460,7 @@ pub fn session_outline(sheet: usize, first: u32, count: u32, columns: bool) -> S
 pub(crate) const MAX_FILTER_VALUES: usize = 10_000;
 
 // Matching a row against the rules is the SDK's, so that opening a file can
-// derive the filtered rows before its first recalculation (`XL-FEAT-136`); the
+// derive the filtered rows before its first recalculation; the
 // checklist and the filter commands here match with the same functions.
 pub(crate) use misty_sheets_sdk::autofilter::{filter_operands, row_passes};
 
@@ -1657,7 +1657,7 @@ mod offset_overflow_tests {
 mod show_formulas_tests {
     use crate::{session_cells, session_new, session_set_cell, session_set_view_option};
 
-    /// **Show Formulas prints each formula as typed** (fit-gap XL-UX-001).
+    /// **Show Formulas prints each formula as typed**.
     ///
     /// A stored formula's references are offsets from the cell that holds it,
     /// so printing the tree with no origin turned every relative
@@ -1690,7 +1690,7 @@ mod center_across_tests {
     /// **A run is the label plus the empty `centerContinuous` cells after it,
     /// whatever part of it is asked about.** The host asks for its window; the
     /// answer must be the whole run, or the label is centred over the visible
-    /// part only and moves as the sheet scrolls (`XL-UX-183`).
+    /// part only and moves as the sheet scrolls.
     #[test]
     fn a_run_is_reported_whole_from_any_window_that_touches_it() {
         session_new();
@@ -1869,7 +1869,7 @@ mod frame_fetch_tests {
     }
 }
 
-/// `XL-UX-152`: the host shortens a General number to fit its column, so a
+/// The host shortens a General number to fit its column, so a
 /// General number carries its raw value (`gv`) and nothing else does — a fixed
 /// format keeps `#####` in Excel, and must not be shortened by the host.
 #[cfg(test)]

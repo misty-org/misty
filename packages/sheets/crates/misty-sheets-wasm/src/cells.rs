@@ -1,6 +1,6 @@
 //! Reading and clearing cells: values, inputs, extents, find and replace.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -157,7 +157,7 @@ pub fn validate_formula(text: &str) -> String {
 /// Insert or delete a *block* of cells, shifting the rest along one axis —
 /// Excel's Insert ▸ Shift cells down / right and Delete ▸ Shift cells up / left.
 ///
-/// One [`EditOperation::ShiftCells`] (`XL-UX-173`): references to the moved
+/// One [`EditOperation::ShiftCells`]: references to the moved
 /// cells follow them, a reference to a deleted cell reads `#REF!`, and the
 /// operation travels to collaborators as itself, so every replica rewrites the
 /// same references. A shift that would cut a merged cell, a table or a pivot,
@@ -291,7 +291,7 @@ pub fn session_clear_formats(
 ///
 /// Which rows and columns go is `copied_axes`'s answer: everything in the
 /// range except rows a filter has filtered out — a row or column hidden by
-/// hand is copied, as in Excel (XL-UX-176).
+/// hand is copied, as in Excel.
 #[wasm_bindgen]
 pub fn session_copy_tsv(sheet: usize, r0: u32, c0: u32, r1: u32, c1: u32) -> String {
     with_session(|s| {
@@ -341,7 +341,7 @@ pub(crate) fn tsv_of(wb: &Workbook, sheet: usize, rows: &[u32], cols: &[u32]) ->
 /// its rows are left out the same way. To copy only what is on screen in any
 /// other case, Go To Special ▸ Visible cells only first.
 ///
-/// This used to skip every hidden row and column (`M3-5`), so A1:A4 with row
+/// This used to skip every hidden row and column, so A1:A4 with row
 /// 2 hidden by hand pasted three rows.
 pub(crate) fn copied_axes(
     s: &WorkbookSession,
@@ -405,7 +405,7 @@ mod copy_hidden_tests {
         session_set_cell, session_set_filter_range, session_set_filter_values,
     };
 
-    /// XL-UX-176: a row or column hidden by hand is copied, as in Excel.
+    /// A row or column hidden by hand is copied, as in Excel.
     #[test]
     fn rows_and_columns_hidden_by_hand_are_copied() {
         session_new();

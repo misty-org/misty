@@ -4,7 +4,7 @@
 //! translated to its position on the page and emitted as a paint item. The list
 //! stays in device-independent twips (consistent with the whole engine); the
 //! rendering backend applies the device scale (DPI × zoom) when it paints, which
-//! is the "scale only at paint" rule from `43-…`.
+//! is the "scale only at paint" rule from the design.
 
 use crate::block::{
     BlockFragment, BorderPattern, CellBorders, CellVerticalMerge, ParagraphDecor,
@@ -1200,7 +1200,7 @@ fn push_shape_items(
 /// `a:shade`/`a:tint` at 60% for `darken`/`lighten`, and at 80% for the `Less`
 /// variants — applied to every gradient stop alike, so a shaded face keeps the
 /// gradient's direction. A deliberate, stated choice rather than a measurement of
-/// Word, recorded in `docs/119`.
+/// Word.
 ///
 /// Complexity: O(stops).
 fn shaded_fill(fill: &misty_docs_model::v1::Fill, mode: PathFill) -> Option<Fill> {
@@ -1619,7 +1619,7 @@ fn covers(spans: &[(Twip, Twip)], left: Twip, right: Twip) -> bool {
 #[cfg(test)]
 thread_local! {
     /// Cells visited while working out edge ownership: the complexity probe
-    /// for the doubling test (SKILL §8 counts work, not milliseconds).
+    /// for the doubling test (the house rule counts work, not milliseconds).
     static EDGE_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
@@ -1856,9 +1856,7 @@ fn push_border_rect(list: &mut DisplayList, rect: Rect, color: [u8; 4]) {
 /// behind the text, where `rect` is the paragraph's **content** box.
 ///
 /// The border band sits *outside* that box, offset by the edge's `w:space`
-/// padding — the OOXML spelling of the CSS box model, and what Word and
-/// ONLYOFFICE both do (`x0 - Brd.Left.Size - Brd.Left.Space` for the leading
-/// edge; `BaseLineOffset += Brd.Top.Space + Brd.Top.Size` for the top one).
+/// padding — the OOXML spelling of the CSS box model, and what Word does.
 ///
 /// Drawing it *inside* the content box — as this did — put it in the same
 /// pixels every inline background legitimately owns, so a run's `w:highlight`
@@ -2313,7 +2311,7 @@ mod tests {
         bands
     }
 
-    /// FID-L-30 at a column foot: a multi-column page keeps every column's
+    /// At a column foot: a multi-column page keeps every column's
     /// fragments in one flat `placed` list, so the entry after the last row of
     /// column 1 is the first row of column 2. That is not the row below, and
     /// the column-1 foot row must close itself, exactly as at a page foot
@@ -2346,7 +2344,7 @@ mod tests {
         );
     }
 
-    /// FID-L-30 in every band, not only the body: header, footer and footnote
+    /// The same in every band, not only the body: header, footer and footnote
     /// tables go through the same stack composition, so a shared horizontal
     /// edge between two of their rows is painted once, by the row below.
     /// They used to be composed fragment by fragment with no row below, which
@@ -2376,7 +2374,7 @@ mod tests {
         }
     }
 
-    /// SKILL §8: edge ownership runs on the paint path for every row of every
+    /// Edge ownership runs on the paint path for every row of every
     /// composed page, so its cost per row must be linear in the row's cells,
     /// not quadratic. Asserted by DOUBLING the row and counting cells visited,
     /// not by timing: a per-cell scan of both rows visits `2n²` cells, the
@@ -3551,7 +3549,7 @@ mod tests {
     /// `compose_paragraph` hard-coded `transform: None` with the comment
     /// "inline images are not rotated (a:xfrm applies to floats)", which is not
     /// what OOXML says — `a:xfrm` lives in `pic:spPr`, inline or floating — and
-    /// not what Word or ONLYOFFICE do. So an imported rotated inline picture
+    /// not what Word does. So an imported rotated inline picture
     /// painted upright, and `setObjectRotation` on one changed the model and
     /// nothing else. A rotation handle on top of that would have been a control
     /// that does nothing visible.

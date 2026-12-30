@@ -5,7 +5,7 @@
 //! A [`FoldSet`] is the set of **collapsed heading** [`NodeId`]s a viewer is
 //! looking at. It is a layout *input*, never derived inside layout: deriving it
 //! would mean walking the document to find collapsed headings, which is
-//! `O(document)` per pass and breaches `docs/107` B1.
+//! `O(document)` per pass and breaches the design.
 //!
 //! The hidden **range**, by contrast, is derived — but inside the walk that
 //! already happens. The named pattern is a **lexer resume state**: an
@@ -27,10 +27,8 @@
 //! the printed numbers are the true ones. Telling the reader that on screen is
 //! the chrome's job.
 //!
-//! ONLYOFFICE has no folding at all — zero `collaps` hits across their 232-file
-//! Word engine, and `CDocumentOutline` exposes no Collapse or Expand — and they
-//! discard `w15:collapsed` structurally. So Word is the standard
-//! here, not a competitor's code.
+//! Word is the standard for folding, and `w15:collapsed` is where it stores a
+//! fold.
 
 use std::collections::BTreeSet;
 
@@ -173,7 +171,7 @@ pub(crate) struct FoldStep {
 /// outer level already dominates, so the first following heading at or above it
 /// ends every fold it contains.
 ///
-/// The range this implements is ADR-049's, stated exactly: the collapsed
+/// The range this implements is the design's, stated exactly: the collapsed
 /// heading's **own paragraph stays visible**, and the hidden range is every
 /// block after it up to but excluding the next heading whose outline-level
 /// *number* is the same or lower. A fold with no following sibling runs to the
@@ -193,8 +191,8 @@ pub(crate) fn step(
 ) -> FoldStep {
     // The inert fast path. Resolving an outline level costs a cascade walk, and
     // a document with nothing folded must not pay one per block — that is the
-    // inertness half of ADR-049, and it is what keeps `geometry_snapshot.golden`
-    // from moving.
+    // inertness half of the design, and it is what keeps
+    // `geometry_snapshot.golden` from moving.
     if folds.is_empty() && suppress.is_none() {
         return FoldStep {
             visibility: BlockVisibility::Visible,
@@ -303,7 +301,7 @@ pub fn heading_level_of(
     // `w:outlineLvl` 9 is Word's explicit BODY TEXT: it overrides a heading
     // style rather than falling through to it. Word's own `TOC Heading` style is
     // based on `Heading 1` and says 9, and "Do not show in table of contents"
-    // writes it on a heading-styled paragraph (`docs/153` `page.toc.addText`).
+    // writes it on a heading-styled paragraph.
     if let Some(level) = effective.outline_level {
         return (level <= 8).then_some(level + 1);
     }

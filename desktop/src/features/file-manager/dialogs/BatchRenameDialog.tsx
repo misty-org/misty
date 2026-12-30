@@ -17,7 +17,7 @@ import {
   PaneLoading,
   OptionSelect,
 } from "@misty/ui";
-import { disk, type Failure, type RenamePreview, type RenameRule } from "@/features/files";
+import { disk, type Failure, type RenamePreview, type RenameRule } from "@/features/file-access";
 import { countText, messageOf } from "@/features/file-manager/format";
 import { noSteps, stepsOf } from "@misty/work/files/rename_steps";
 import { RenameSteps } from "./RenameSteps";

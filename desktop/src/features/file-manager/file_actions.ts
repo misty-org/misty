@@ -9,7 +9,7 @@ import {
   sourcesAPI,
   type Plan,
   type Resolution,
-} from "@/features/files";
+} from "@/features/file-access";
 import { dropClip, heldClip, holdClip } from "./held_clip";
 import {
   directionOf,
@@ -18,13 +18,13 @@ import {
   transferCloud,
   type Load,
   type Op,
-} from "./cloud_moves";
+} from "./transfers/cloud_moves";
 import type { PutBackAnswers } from "./dialogs/PutBackDialog";
 import type { FilesDialogs } from "./dialogs/UseFilesDialogs";
 import { driveOf } from "./drives";
 import { countText, isArchive, messageOf } from "./format";
 import { isMac } from "./key_labels";
-import { createIn } from "./list_folder";
+import { createIn } from "./views/list_folder";
 import {
   childOf,
   folderOf,
@@ -44,8 +44,8 @@ import {
 import { bySource, sourceOf, type FileSourceAdapter } from "./sources";
 import { openRemote } from "./sources/remote_source";
 import { lastPointer } from "./pointer_spot";
-import { useGrantStore } from "./use_disk_grant";
-import { refreshPlaces } from "./use_files_places";
+import { useGrantStore } from "./settings/use_disk_grant";
+import { refreshPlaces } from "./sidebar/use_files_places";
 import type { BrowserStore } from "./store/browser_store";
 import { setCut, useCut } from "./store/cut_store";
 import { itemTrashWords } from "./trash_words";

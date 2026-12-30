@@ -83,11 +83,8 @@ describe("the chat's side panel", () => {
       thread: null,
       pinnedOpen: false,
     });
-    const visibleTo = (
-      column?.content as { props: { visibleTo?: (member: { user_id: string }) => boolean } }
-    ).props.visibleTo;
-    expect(visibleTo?.({ user_id: "ana" })).toBe(true);
-    expect(visibleTo?.({ user_id: "bo" })).toBe(false);
+    const { participants } = (column?.content as { props: { participants?: unknown } }).props;
+    expect(participants).toEqual([{ user_id: "ana" }]);
   });
 });
 

@@ -3,12 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const close = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("./terminal_api", () => ({ terminalAPI: { close } }));
 
-import {
-  terminalChatKey,
-  terminalsInTabs,
-  terminalTabTitle,
-  useTerminalStore,
-} from "./terminal_store";
+import { terminalsInTabs, terminalTabTitle, useTerminalStore } from "./terminal_store";
 
 const FOLDER = "/work/app";
 const CHAT = "chat-1";
@@ -16,7 +11,7 @@ const CHAT = "chat-1";
 describe("terminal tabs", () => {
   beforeEach(() => {
     close.mockClear();
-    useTerminalStore.setState({ tabsByChat: {}, activeByChat: {}, launchTabs: {} });
+    useTerminalStore.setState({ tabsByChat: {}, activeByChat: {} });
   });
 
   it("keeps each chat's tabs apart, even in one folder, and selects a new tab", () => {
@@ -46,41 +41,6 @@ describe("terminal tabs", () => {
     expect(useTerminalStore.getState().activeByChat[CHAT]).toBe(a);
   });
 
-  it("reuses the same tab for a key until it is closed", () => {
-    const store = useTerminalStore.getState();
-    const launch = store.ensureTab(CHAT, FOLDER, "launch", "npm run dev");
-    store.newTab(CHAT, FOLDER);
-    expect(store.ensureTab(CHAT, FOLDER, "launch", "Dev server")).toBe(launch);
-    expect(useTerminalStore.getState().activeByChat[CHAT]).toBe(launch);
-    expect(useTerminalStore.getState().tabsByChat[CHAT][0].title).toBe("Dev server");
-    expect(store.ensureTab("chat-2", FOLDER, "launch", "Dev server")).not.toBe(launch);
-    store.closeTab(CHAT, launch);
-    expect(store.ensureTab(CHAT, FOLDER, "launch", "Dev server")).not.toBe(launch);
-  });
-
-  it("hands a new chat's tabs to it once it is sent", () => {
-    const draft = terminalChatKey("", "view-1");
-    expect(draft).not.toBe(terminalChatKey("", "view-2"));
-    const store = useTerminalStore.getState();
-    const launch = store.ensureTab(draft, FOLDER, "launch", "Dev");
-    store.moveChat(draft, CHAT);
-    const state = useTerminalStore.getState();
-    expect(state.tabsByChat[draft]).toBeUndefined();
-    expect(state.tabsByChat[CHAT].map((tab) => tab.id)).toEqual([launch]);
-    expect(state.activeByChat[CHAT]).toBe(launch);
-    expect(store.ensureTab(CHAT, FOLDER, "launch", "Dev")).toBe(launch);
-  });
-
-  it("ends every shell of a chat that closes", () => {
-    const store = useTerminalStore.getState();
-    const a = store.newTab(CHAT, FOLDER);
-    const b = store.newTab(CHAT, FOLDER);
-    store.closeChat(CHAT);
-    expect(close).toHaveBeenCalledWith(a);
-    expect(close).toHaveBeenCalledWith(b);
-    expect(useTerminalStore.getState().tabsByChat[CHAT]).toBeUndefined();
-  });
-
   it("keeps the surviving shell when closing a split's original pane", () => {
     const store = useTerminalStore.getState();
     const first = store.newTab(CHAT, FOLDER);
@@ -95,7 +55,7 @@ describe("terminal tabs", () => {
     expect(useTerminalStore.getState().tabsByChat["another-chat"]).toBeUndefined();
     store.closeTab("another-chat", second!);
     expect(close).toHaveBeenCalledTimes(1);
-    store.closeChat(CHAT);
+    store.closeTab(CHAT, first);
     expect(close).toHaveBeenLastCalledWith(second);
   });
 

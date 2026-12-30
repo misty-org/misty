@@ -17,8 +17,8 @@ export function appZoomFromStoredScale(scale: number): number {
   if (scale === 1) return appZoomDefault;
   return clampAppZoom(scale / storedZoomUnit);
 }
-export const appZoomMin = 0.8;
-export const appZoomMax = 2;
+export const appZoomMin = 0.67;
+export const appZoomMax = 3.0;
 export const appZoomStep = 0.1;
 
 let zoomApplySequence = 0;
@@ -169,7 +169,7 @@ function saveStoredAppZoom(zoom: number): void {
 
 function clampAppZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return appZoomDefault;
-  const rounded = Math.round(zoom * 10) / 10;
+  const rounded = Math.round(zoom * 100) / 100;
   return Math.min(appZoomMax, Math.max(appZoomMin, rounded));
 }
 

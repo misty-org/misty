@@ -1,7 +1,5 @@
 //! The password on the editing restriction — Word's Restrict Editing ▸ "Yes,
-//! Start Enforcing Protection" password, and Stop Protection asking for it
-//! (`docs/153` `review.protection-password`, `docs/109` RM-32, ADR-052 as
-//! amended 2026-10-30).
+//! Start Enforcing Protection" password, and Stop Protection asking for it.
 //!
 //! # What is computed
 //!
@@ -23,18 +21,16 @@
 //!    w:cryptAlgorithmSid="14" w:cryptSpinCount="100000" w:hash w:salt`. That is
 //!    what [`word_verifier`] produces.
 //!
-//! ONLYOFFICE computes the same thing (sdkjs `common/hash/hash.js:186-266`,
-//! `prepareWordPassword`, whose reversed `fullWord` is step 2's byte order) and,
-//! when it checks a password, tries both the folded key and the raw password
-//! (`word/api.js:14467-14478`) because Word accepts either. [`verify`] does too.
+//! Word accepts either the folded key or the raw password when it checks one, so
+//! [`verify`] tries both.
 //!
 //! # What it is not
 //!
 //! Not encryption, and the dialog says so. The verifier sits in plain XML next to
 //! the restriction it guards; anyone who can edit `settings.xml` can delete both.
-//! ADR-052's "policy, not security" stands: what the password adds is that a
+//! The "policy, not security" stands: what the password adds is that a
 //! reader must know it to lift the restriction **through an editor that honours
-//! it**, which is what Word and ONLYOFFICE do and now what this editor does.
+//! it**, which is what Word does and now what this editor does.
 //!
 //! # Bounds
 //!
@@ -316,9 +312,9 @@ pub fn base64_encode(bytes: &[u8]) -> String {
     out
 }
 
-/// Decodes standard base64, ignoring whitespace (ONLYOFFICE notes Word writes
-/// stray whitespace into `w:hash`, `word/api.js:14402-14409`). `None` for
-/// anything else that is not base64. O(n).
+/// Decodes standard base64, ignoring whitespace (Word can write stray
+/// whitespace into `w:hash`). `None` for anything else that is not base64.
+/// O(n).
 #[must_use]
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
@@ -454,7 +450,7 @@ impl WasmDocument {
 
     /// Installs, changes or lifts the editing restriction with Word's password
     /// semantics, as one undoable action (Word's Restrict Editing and Stop
-    /// Protection; ONLYOFFICE's `asc_setDocumentProtection`).
+    /// Protection).
     ///
     /// `edit`, `enforcement` and `formatting` are
     /// [`set_document_protection`](WasmDocument::set_document_protection)'s.

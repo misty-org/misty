@@ -1,4 +1,4 @@
-//! The machines themselves: made from Misty's image, one for each Bot, with no network but Misty's door.
+//! The machines themselves: made from Misty's image, one for each Bot or Build chat, with no network but Misty's door.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -7,13 +7,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use microsandbox::sandbox::{PullPolicy, SandboxStatus};
-use microsandbox::{ExecEvent, Image, MicrosandboxError, Sandbox};
+use microsandbox::{Checkpoint, ExecEvent, Image, MicrosandboxError, Sandbox};
 use serde_json::json;
 use tokio::sync::{Notify, OwnedRwLockReadGuard, RwLock};
 
 use crate::desktop::Desktop;
 use crate::files;
 use crate::wire::{Answer, Ask, Run, Start, Trouble};
+use crate::work::{self, Work};
 
 /// The port in the machine's private channel that Misty's door is on.
 const DOOR_PORT: u32 = 3128;
@@ -32,6 +33,8 @@ pub struct Machine {
     pub desktop: Desktop,
     /// Copying in and out of one machine goes one at a time.
     pub copies: tokio::sync::Mutex<()>,
+    /// What a chat keeps running in it. A Bot's stays empty: its commands end when they are over.
+    pub work: Work,
     /// Whether it was turned off. Asking a sandbox for anything turns it on again, so nothing asks after this.
     over: AtomicBool,
     /// Held by everything that asks it for something.
@@ -74,9 +77,27 @@ pub struct Machines {
 
 /// Only names that misty-agents makes. A machine's name is also the name of its folder.
 fn is_name(name: &str) -> bool {
-    name.strip_prefix("bot-").is_some_and(|rest| {
-        (8..=40).contains(&rest.len()) && rest.bytes().all(|byte| byte.is_ascii_hexdigit())
+    ["bot-", "chat-", "setup-"]
+        .iter()
+        .filter_map(|kind| name.strip_prefix(kind))
+        .any(|rest| {
+            (8..=40).contains(&rest.len()) && rest.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+}
+
+/// A saved disk's name is a file's name too.
+fn is_disk(name: &str) -> bool {
+    name.strip_prefix("disk-").is_some_and(|rest| {
+        (8..=60).contains(&rest.len())
+            && rest
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
     })
+}
+
+/// A chat's commands share one room that stays, and a Bot's each get one of their own.
+fn is_for_work(name: &str) -> bool {
+    !name.starts_with("bot-")
 }
 
 impl Machines {
@@ -117,6 +138,71 @@ impl Machines {
                 let Used { machine, _use } = self.machine(&machine).await?;
                 machine.desktop.owner(&machine.sandbox, input).await
             }
+            Ask::Spawn(spawn) => {
+                let Used { machine, _use } = self.machine(&spawn.machine).await?;
+                for_work(&machine)?;
+                work::spawn(&machine, spawn).await
+            }
+            Ask::Read {
+                run,
+                offset,
+                wait_ms,
+            } => {
+                let machine = self.with_run(&run)?;
+                machine.work.read(&run, offset, wait_ms).await
+            }
+            Ask::Write { run, data } => self.with_run(&run)?.work.write(&run, &data).await,
+            Ask::Resize { run, cols, rows } => {
+                self.with_run(&run)?.work.resize(&run, cols, rows).await
+            }
+            Ask::Kill { run } => self.with_run(&run)?.work.kill(&run).await,
+            Ask::Ports { machine } => {
+                let Used { machine, _use } = self.machine(&machine).await?;
+                for_work(&machine)?;
+                work::ports(&machine).await
+            }
+            Ask::Forward { machine, port } => {
+                let Used { machine, _use } = self.machine(&machine).await?;
+                for_work(&machine)?;
+                work::forward(&machine, port).await
+            }
+            Ask::Unforward { machine, port } => {
+                let Used { machine, _use } = self.machine(&machine).await?;
+                machine.work.unforward(port).await
+            }
+            Ask::Usage { machine } => {
+                let Used { machine, _use } = self.machine(&machine).await?;
+                work::usage(&machine).await
+            }
+            Ask::Record { machine, name, to } => {
+                let Used { machine, _use } = self.machine(&machine).await?;
+                for_work(&machine)?;
+                match to {
+                    None => work::record(&machine, &name).await,
+                    Some(to) => work::end_record(&machine, &name, Path::new(&to)).await,
+                }
+            }
+            Ask::Clear { machine, to } => {
+                let Used { machine, _use } = self.machine(&machine).await?;
+                for_work(&machine)?;
+                let _turn = machine.copies.lock().await;
+                work::clear(&machine, &to).await
+            }
+            Ask::Save { machine, disk } => self.save(&machine, &disk).await,
+            Ask::Unsave { disk } => {
+                if !is_disk(&disk) {
+                    return Err(Trouble::new("unknown", "This isn't the name of a disk."));
+                }
+                let _turn = self.turn.lock().await;
+                match Checkpoint::remove_by_reference(&disk, true).await {
+                    Ok(()) => Ok(json!({ "erased": true })),
+                    // One that is gone already is what was asked for.
+                    Err(_) if Checkpoint::get(&disk).await.is_err() => {
+                        Ok(json!({ "erased": false }))
+                    }
+                    Err(error) => Err(Trouble::failed(error)),
+                }
+            }
             Ask::Stop { machine } => self.stop(&machine).await,
             Ask::Reset { machine } => self.reset(&machine).await,
         }
@@ -138,6 +224,33 @@ impl Machines {
             machine,
             _use: used,
         })
+    }
+
+    /// The machine a spawned command runs in. Asking about one never turns a machine on.
+    fn with_run(&self, run: &str) -> Result<Arc<Machine>, Trouble> {
+        lock(&self.up)
+            .values()
+            .find(|machine| machine.work.has(run))
+            .cloned()
+            .ok_or_else(|| Trouble::new("gone", "This isn't running any more."))
+    }
+
+    /// Saves a machine's disk. It is off meanwhile, so nothing in it is halfway through writing.
+    async fn save(&self, name: &str, disk: &str) -> Answer {
+        if !is_name(name) || !is_disk(disk) {
+            return Err(Trouble::new("unknown", "This isn't the name of a machine."));
+        }
+        let _turn = self.turn.lock().await;
+        let up = lock(&self.up).remove(name);
+        if let Some(machine) = up {
+            machine.end().await?;
+        }
+        let saved = Checkpoint::builder(disk)
+            .from_sandbox(name)
+            .create()
+            .await
+            .map_err(Trouble::failed)?;
+        Ok(json!({ "bytes": saved.size_bytes().unwrap_or(0) }))
     }
 
     /// Forgets a machine that isn't running any more, unless another one has its name by now.
@@ -174,10 +287,16 @@ impl Machines {
                 if is_running(&found).await {
                     halt(&found).await?;
                 }
+                if asked.resize {
+                    resize(&found, &asked).await?;
+                }
                 let sandbox = Sandbox::start_detached(&asked.machine)
                     .await
                     .map_err(cannot_start)?;
                 (sandbox, false)
+            }
+            Err(MicrosandboxError::SandboxNotFound(_)) if asked.from.is_some() => {
+                (from_disk(&asked).await?, true)
             }
             Err(MicrosandboxError::SandboxNotFound(_)) => {
                 let sandbox = Sandbox::builder(&asked.machine)
@@ -196,7 +315,11 @@ impl Machines {
             }
             Err(error) => return Err(cannot_start(error)),
         };
-        if let Err(trouble) = open_desktop(&sandbox).await {
+        let opened = match open_desktop(&sandbox).await {
+            Ok(()) if is_for_work(&asked.machine) => work::open_room(&sandbox).await,
+            opened => opened,
+        };
+        if let Err(trouble) = opened {
             let _ = halt(&sandbox).await;
             if made {
                 // The next start has to make it again, and say so.
@@ -209,6 +332,7 @@ impl Machines {
             sandbox,
             desktop: Desktop::default(),
             copies: tokio::sync::Mutex::new(()),
+            work: Work::default(),
             over: AtomicBool::new(false),
             uses: Arc::default(),
         };
@@ -342,6 +466,65 @@ async fn load(archive: &Path, image: &str) -> Answer {
     Ok(json!({ "loaded": true }))
 }
 
+/// Only a chat's machine keeps things running. A Bot's commands end with their room.
+fn for_work(machine: &Machine) -> Result<(), Trouble> {
+    if is_for_work(&machine.name) {
+        return Ok(());
+    }
+    Err(Trouble::new("unknown", "A Bot's computer doesn't do this."))
+}
+
+/// Gives a machine that is off another size. A disk only ever grows.
+async fn resize(sandbox: &Sandbox, asked: &Start) -> Result<(), Trouble> {
+    sandbox
+        .modify()
+        .cpus(asked.cpus)
+        .memory(asked.memory_mib)
+        .root_disk_size(asked.disk_mib)
+        .next_start()
+        .apply()
+        .await
+        .map(drop)
+        .map_err(cannot_start)
+}
+
+/// Makes a machine from a saved disk, with a door of its own and no network.
+async fn from_disk(asked: &Start) -> Result<Sandbox, Trouble> {
+    let disk = asked.from.as_deref().unwrap_or_default();
+    if !is_disk(disk) {
+        return Err(Trouble::new("unknown", "This isn't the name of a disk."));
+    }
+    let made = Sandbox::restore(disk)
+        .name(&asked.machine)
+        .cpus(asked.cpus)
+        .memory(asked.memory_mib)
+        .max_cpus(asked.cpus)
+        .max_memory(asked.memory_mib)
+        .pull_policy(PullPolicy::Never)
+        .vsock(&asked.door, DOOR_PORT)
+        .disable_network()
+        .restore()
+        .await
+        .map_err(cannot_start)?;
+    if !asked.resize {
+        return Ok(made);
+    }
+    // Its disk has the size of the machine it was saved from until it is off.
+    let grown = async {
+        halt(&made).await?;
+        resize(&made, asked).await?;
+        Sandbox::start_detached(&asked.machine)
+            .await
+            .map_err(cannot_start)
+    };
+    let grown = grown.await;
+    if grown.is_err() {
+        let _ = halt(&made).await;
+        let _ = Sandbox::remove(&asked.machine).await;
+    }
+    grown
+}
+
 fn cannot_start(error: MicrosandboxError) -> Trouble {
     Trouble::new("cannot_start", error.to_string())
 }
@@ -446,13 +629,21 @@ const TOO_LONG: u8 = 2;
 
 async fn ran(machine: &Machine, asked: &Run, running: &Arc<Running>) -> Answer {
     let began = Instant::now();
+    let for_work = is_for_work(&machine.name);
+    // What ran out of memory before this command isn't its fault.
+    let ran_out_before = if for_work { work::ran_out(machine).await } else { 0 };
+    let tool = if for_work {
+        "/usr/local/lib/misty/chat-run"
+    } else {
+        "/usr/local/lib/misty/run"
+    };
     let mut args = vec![asked.dir.clone()];
     args.extend(asked.argv.iter().cloned());
     let env = asked.env.clone();
     // It starts as root only to put the command in a room of its own. The command itself is the Bot's user.
     let mut command = machine
         .sandbox
-        .exec_stream_with("/usr/local/lib/misty/run", |run| {
+        .exec_stream_with(tool, |run| {
             run.args(args).envs(env).user("root").stdin_null()
         })
         .await
@@ -510,8 +701,10 @@ async fn ran(machine: &Machine, asked: &Run, running: &Arc<Running>) -> Answer {
             "The command ended without saying how. Nobody knows how far it came.",
         ));
     }
+    let out_of_memory = for_work && work::ran_out(machine).await > ran_out_before;
     Ok(json!({
         "code": if ended_by == NOT_ENDED { code } else { None },
+        "out_of_memory": out_of_memory,
         "stopped": ended_by == STOPPED || running.asked.load(Ordering::SeqCst),
         "too_long": ended_by == TOO_LONG,
         "stdout": out.words(),
@@ -527,6 +720,9 @@ mod tests {
     #[test]
     fn only_a_bots_name_names_a_machine() {
         assert!(is_name("bot-0123456789abcdef"));
+        assert!(is_name("chat-0123456789abcdef"));
+        assert!(is_disk("disk-0123456789abcdef-3"));
+        assert!(!is_disk("disk-../../etc/passwd"));
         for wrong in [
             "",
             "bot-",

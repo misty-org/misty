@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -10,11 +10,12 @@ use crate::engine::adapter::{
 use crate::engine::approvals::may_owner_steer_or_stop;
 use crate::engine::engine::EngineKind;
 use crate::engine::ids::{derive_item_id, ItemId, ThreadId, TurnId};
-use crate::engine::items::{Attachment, InputIntent, Item, ItemBody, ItemStatus, NoticeLevel};
+use crate::engine::items::{Attachment, Item, ItemBody, ItemStatus, NoticeLevel};
 use crate::engine::output::{
     Disposition, EngineOutput, Failure, FailureClass, OutputSink, TerminalOutcome, TurnTerminal,
 };
 use crate::engine::usage::TokenUsage;
+pub use misty_core::clock::now_ms;
 
 pub const CAP_REACHED_MESSAGE: &str = "This turn reached its spending cap, so Misty stopped it.";
 pub const LIMIT_RESUMES_MESSAGE: &str =
@@ -210,13 +211,6 @@ impl State {
     }
 }
 
-pub fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
-}
-
 pub struct RunnerCore {
     config: RunnerConfig,
     out: OutputSink,
@@ -243,10 +237,6 @@ impl RunnerCore {
                 core.observe(output);
             }
         })
-    }
-
-    pub fn with_waker(self: &Arc<Self>, waker: Waker) {
-        self.set_waker(Some(waker));
     }
 
     pub fn set_waker(&self, waker: Option<Waker>) {
@@ -512,12 +502,9 @@ impl RunnerCore {
         }
     }
 
-    pub fn pending_wake(&self) -> Option<Wake> {
+    #[cfg(test)]
+    pub(crate) fn pending_wake(&self) -> Option<Wake> {
         self.state().wake.clone()
-    }
-
-    pub fn cancel_wake(&self) -> Option<Wake> {
-        self.state().forget_wake()
     }
 
     pub fn open_turn(&self) -> Option<TurnId> {
@@ -774,16 +761,6 @@ where
         }
         Box::new(self.session.clone()).close().await;
         self.core.settle_now(TerminalOutcome::Interrupted);
-    }
-
-    pub fn resend_input(wake: &Wake) -> TurnInput {
-        TurnInput {
-            turn: TurnId::from(format!("{}-resumed", wake.turn).as_str()),
-            text: RESUME_AFTER_LIMIT_PROMPT.to_owned(),
-            attachments: Vec::new(),
-            sender: wake.sender.clone(),
-            intent: InputIntent::TurnStart,
-        }
     }
 }
 

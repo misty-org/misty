@@ -13,11 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use misty_core::auth::ProofKey;
 use misty_core::protocol::{HostSettingsPatch, SessionPaths, StopRuns};
 use serde::{Deserialize, Serialize};
-use misty_core::auth::ProofKey;
 
-use crate::host::realtime::{self, Realtime, Vault};
+use crate::host::remote::realtime::{self, Realtime, Vault};
 use crate::host::settings::Settings;
 use code::{Hello, Started, Tokens};
 use confirm::{Introduced, Stranger, Trust};
@@ -55,7 +55,8 @@ impl Computer {
     }
 
     fn record_path(&self) -> PathBuf {
-        misty_core::protocol::paths::host_root(&self.home.join(".misty"), &self.channel).join(RECORD)
+        misty_core::protocol::paths::host_root(&self.home.join(".misty"), &self.channel)
+            .join(RECORD)
     }
 
     fn last_record(&self) -> Option<Record> {
@@ -187,7 +188,11 @@ impl Computer {
         let owner = OwnerSession::load(&vault, &record.session)?
             .ok_or("this computer was signed out; sign in again")?;
         let devices = owner.get("/me/devices").await.map_err(code::said)?;
-        let trust = crate::host::device_trust::DeviceTrust::open(&paths.dir, &record.account, vault);
+        let trust = crate::host::remote::device_trust::DeviceTrust::open(
+            &paths.dir,
+            &record.account,
+            vault,
+        );
         let known = trust.trusted_keys();
         let found = confirm::strangers(&devices, &record.device_id, |id, jkt| {
             trust.is_removed(id) || known.get(id).is_some_and(|key| key == jkt)
@@ -221,7 +226,9 @@ impl Computer {
 async fn hold_soon(paths: &SessionPaths) -> Result<crate::host::server::Held, String> {
     let deadline = std::time::Instant::now() + STOPPING;
     loop {
-        if let Some(held) = crate::host::server::try_hold(paths).map_err(|error| error.to_string())? {
+        if let Some(held) =
+            crate::host::server::try_hold(paths).map_err(|error| error.to_string())?
+        {
             return Ok(held);
         }
         if std::time::Instant::now() >= deadline {

@@ -21,10 +21,10 @@ import {
   Textarea,
   workspaceChanges,
 } from "@misty/ui";
-import { disk, type TextFile } from "@/features/files";
+import { disk, type TextFile } from "@/features/file-access";
 import { countText, messageOf } from "@/features/file-manager/format";
 import { nameOf, parentOf } from "@/features/file-manager/model";
-import { mergeText, type Take } from "@/features/file-manager/text_merge";
+import { mergeText, type Take } from "@/features/file-manager/transfers/text_merge";
 
 const takes = [
   { value: "left", label: "Left" },

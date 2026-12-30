@@ -7,10 +7,10 @@ import {
   Surface,
   Text,
 } from "@misty/ui";
-import { PreviewMarkdown } from "@/features/files/preview/PreviewMarkdown";
-import { AgentPicker } from "../AgentPicker";
-import { useEditor, useEditorState } from "../workflow_editor";
-import { useList } from "../workflow_lists";
+import { PreviewMarkdown } from "@/features/file-access";
+import { AgentPicker } from "@/desktop/shell/DesktopLayout/workflows/AgentPicker";
+import { useEditor, useEditorState } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 import { askBuilder, useTalks, type Said } from "./builder";
 
 const nothing: Said[] = [];

@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
     updateEvent: vi.fn(),
     trashEvent: vi.fn(),
     restoreEvent: vi.fn(),
-    applyChange: vi.fn(),
     listChanges: vi.fn(),
     acceptSuggestion: vi.fn(),
     declineSuggestion: vi.fn(),
@@ -201,7 +200,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   useCalendarStore.getState().reset();
-  useCalendarStore.getState().setWeekStart("2026-12-21");
+  useCalendarStore.getState().setRange("2026-12-21", 7);
 
   mocks.calendarAPI.readRange.mockResolvedValue({
     settings,

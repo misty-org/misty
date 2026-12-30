@@ -6,10 +6,10 @@
 //! one paints, and where the text band sits horizontally — rather than against
 //! the internal plumbing that carries the values.
 //!
-//! - **FID-L-03**: a `w:type="evenPage"`/`"oddPage"` section must open on a page
+//! - A `w:type="evenPage"`/`"oddPage"` section must open on a page
 //!   of that parity; when the next page would have the wrong one, Word inserts a
 //!   blank page and still paints the *preceding* section's header/footer on it.
-//! - **FID-L-16**: `w:pgMar/@w:gutter` is the binding allowance added to the
+//! - `w:pgMar/@w:gutter` is the binding allowance added to the
 //!   inside margin, and `w:mirrorMargins` swaps the inside and outside margins on
 //!   verso (even) pages, moving the body and the running bands with them.
 
@@ -165,7 +165,7 @@ fn first_node(band: &[PlacedFragment]) -> Option<NodeId> {
 }
 
 // ---------------------------------------------------------------------------
-// FID-L-03 — `evenPage` / `oddPage` parity breaks
+// `evenPage` / `oddPage` parity breaks
 // ---------------------------------------------------------------------------
 
 /// Two sections. Section 9 spans `front_pages` pages and owns header 300;
@@ -309,7 +309,7 @@ fn the_parity_pad_follows_the_running_page_count_not_a_fixed_page() {
 }
 
 // ---------------------------------------------------------------------------
-// FID-L-16 — `w:gutter` and `w:mirrorMargins`
+// `w:gutter` and `w:mirrorMargins`
 // ---------------------------------------------------------------------------
 
 fn bound_document(gutter: Option<i32>, mirror_margins: bool) -> Document {

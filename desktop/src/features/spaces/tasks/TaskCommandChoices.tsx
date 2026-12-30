@@ -10,7 +10,7 @@ import {
   statusChoiceOptions,
   statusOptions,
 } from "./TaskProperties";
-import { teamOptions } from "./TeamPicker";
+import { teamOptions } from "./TeamOptions";
 import type { TaskPageActions } from "./use_task_page_actions";
 import type { CommandPage, TasksPageState } from "./use_tasks_page_state";
 import { cycleOptions, estimateOptions, milestoneOptions, projectOptions } from "./WorkOptions";

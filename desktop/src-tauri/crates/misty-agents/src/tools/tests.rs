@@ -19,6 +19,7 @@ fn default_card() -> BotCardScope {
         has_signed_in_sites: true,
         can_modify_spaces: true,
         default_branches: vec!["main".into(), "production".into()],
+        allowed_mcp_servers: vec![],
         own_computer: false,
     }
 }
@@ -91,7 +92,6 @@ fn fixed_limits_hold_even_in_bypass_mode() {
             card: &card,
             target_bot_card: None,
             involved_teams: None,
-            automation_has_script: false,
             script_is_approved: false,
             document: None,
             tab_url: None,
@@ -142,7 +142,6 @@ fn fixed_limits_hold_even_in_bypass_mode() {
             card: &card,
             target_bot_card: None,
             involved_teams: Some(&["proj_1".into()]),
-            automation_has_script: false,
             script_is_approved: false,
             document: None,
             tab_url: None,
@@ -152,34 +151,6 @@ fn fixed_limits_hold_even_in_bypass_mode() {
             "Expected Ask for {domain}.{action} in Bypass, got {decision:?}"
         );
     }
-}
-
-#[test]
-fn script_automation_always_requires_approval_even_in_bypass() {
-    let card = default_card();
-    let clean = TaintState::default();
-    let decision = evaluate_call(&GateInput {
-        caller: CallerKind::Bot,
-        mode: PermissionMode::Bypass,
-        domain: "automations",
-        action: "save",
-        params: &json!({
-            "botId": "bot_1",
-            "deviceId": "dev_1",
-            "name": "Check Canvas",
-            "cronExpr": "0 */2 * * *",
-            "scriptText": "misty browser.read"
-        }),
-        taint: &clean,
-        card: &card,
-        target_bot_card: None,
-        involved_teams: None,
-        automation_has_script: true,
-        script_is_approved: false,
-        document: None,
-        tab_url: None,
-    });
-    assert!(matches!(decision, GateDecision::Ask { .. }));
 }
 
 #[test]
@@ -216,7 +187,6 @@ fn tainted_bot_asks_before_delegating_to_more_powerful_bot() {
         card: &school_bot,
         target_bot_card: Some(&coding_bot),
         involved_teams: None,
-        automation_has_script: false,
         script_is_approved: false,
         document: None,
         tab_url: None,
@@ -234,7 +204,6 @@ fn tainted_bot_asks_before_delegating_to_more_powerful_bot() {
         card: &school_bot,
         target_bot_card: Some(&planner_bot),
         involved_teams: None,
-        automation_has_script: false,
         script_is_approved: false,
         document: None,
         tab_url: None,
@@ -260,7 +229,6 @@ fn input<'a>(
         card,
         target_bot_card: None,
         involved_teams: None,
-        automation_has_script: false,
         script_is_approved: true,
         document: None,
         tab_url: None,
@@ -697,7 +665,9 @@ fn field_json_schema_returns_accurate_types() {
 
 #[test]
 fn action_ids_are_unique_and_execution_planes_match_exhaustive_enums() {
-    use crate::tools::{ask_read_only_tools, lookup_id, window_action_spec, ActionSafety, FixedLimit};
+    use crate::tools::{
+        ask_read_only_tools, lookup_id, window_action_spec, ActionSafety, FixedLimit,
+    };
     use std::collections::HashSet;
 
     let mut seen_ids = HashSet::new();
@@ -791,7 +761,7 @@ fn action_ids_are_unique_and_execution_planes_match_exhaustive_enums() {
 }
 
 #[test]
-fn task4_six_new_actions_and_permissions_read_and_window_callers() {
+fn task4_five_new_actions_and_permissions_read_and_window_callers() {
     use crate::tools::{ActionCallers, FixedLimit, UndoKind};
 
     // 1. Task 2 follow-up: `permissions.read` accepts empty args ("where am I?").
@@ -811,7 +781,7 @@ fn task4_six_new_actions_and_permissions_read_and_window_callers() {
         GateDecision::Allow
     );
 
-    // 2. All 6 new actions exist, work for BOTH chat and Bot, have accurate undo & permissions,
+    // 2. All 5 new actions exist, work for BOTH chat and Bot, have accurate undo & permissions,
     //    and are refused when their page says No.
     let cases: &[(
         &str,
@@ -866,15 +836,6 @@ fn task4_six_new_actions_and_permissions_read_and_window_callers() {
             UndoKind::ReverseAction,
             FixedLimit::None,
             json!({ "pageId": "pg_1" }),
-        ),
-        (
-            "automations",
-            "restore",
-            Page::Bots,
-            "schedules",
-            UndoKind::ReverseAction,
-            FixedLimit::None,
-            json!({ "automationId": "auto_1" }),
         ),
     ];
 
@@ -1141,7 +1102,7 @@ fn generated_catalog_files_are_up_to_date() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     if let Err(drifted) = crate::tools::check_generated_files(manifest_dir) {
         panic!(
-            "Generated catalog files are out of date (run `cargo run -p misty-tools --bin export_actions_catalog`):\n- {}",
+            "Generated catalog files are out of date (run `cargo run -p misty-agents --bin export_actions_catalog`):\n- {}",
             drifted.join("\n- ")
         );
     }
@@ -1165,7 +1126,6 @@ fn a_bot_uses_a_screen_only_on_a_computer_of_its_own() {
             card: &card,
             target_bot_card: None,
             involved_teams: None,
-            automation_has_script: false,
             script_is_approved: false,
             document: None,
             tab_url: None,
@@ -1178,7 +1138,13 @@ fn a_bot_uses_a_screen_only_on_a_computer_of_its_own() {
     assert_eq!(screen.len(), 8);
     for spec in screen {
         assert!(spec.offered_to_caller(CallerKind::Bot));
-        assert!(!spec.offered_to_caller(CallerKind::OrdinaryChat));
+        assert!(spec.offered_to_caller(CallerKind::OrdinaryChat));
+        let chat = decide(false, CallerKind::OrdinaryChat, spec.action);
+        assert!(
+            matches!(chat, GateDecision::Deny { .. }),
+            "{}: {chat:?}",
+            spec.action
+        );
         let without = decide(false, CallerKind::Bot, spec.action);
         assert!(
             matches!(without, GateDecision::Deny { .. }),

@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchRealtimeExtra, setRealtimeSender } from "@/api/realtime/realtime_extras";
-import {
-  hostAnswerApproval,
-  hostRemoteTurnAnswer,
-  hostRemoteTurnStart,
-  normalizeRequestAnswer,
-} from "./host_transport";
+import { hostAnswerApproval, hostRemoteTurnAnswer, normalizeRequestAnswer } from "./host_transport";
 import type { RequestAnswer } from "@misty/work/host/host_types";
 import { canonicalJsonStringify } from "@misty/work/host/canonical_json";
 import { computerDevicesOf, isComputer, sendHostRequest } from "./remote_control";
@@ -197,69 +192,6 @@ describe("host_transport & canonical host proofs", () => {
       "c-win",
       "c-mac",
     ]);
-  });
-
-  it("hostRemoteTurnStart auto-generates a stable request_id and returns structured HostRemoteTurnAck", async () => {
-    invokeMock.mockResolvedValue("signed.jws.proof");
-    const sentFrames: Array<{ op: string; args: Record<string, unknown> }> = [];
-    setRealtimeSender((payload) => {
-      const frame = JSON.parse(payload) as {
-        request_id: string;
-        op: string;
-        args: Record<string, unknown>;
-      };
-      sentFrames.push({ op: frame.op, args: frame.args });
-      dispatchRealtimeExtra({
-        type: "host.answer",
-        request_id: frame.request_id,
-        ok: true,
-        result: {
-          accepted: true,
-          session: frame.args.session,
-          run_id: frame.args.run_id,
-          request_id: frame.args.request_id,
-          outcome: "started",
-        },
-      } as Record<string, unknown>);
-      return true;
-    });
-
-    const ackAuto = await hostRemoteTurnStart("dev-linux-1", {
-      session: "sess_1",
-      run_id: "run_1",
-      provider: "claude",
-      prompt: "Run tests",
-      approval_policy: "supervised",
-    });
-
-    expect(ackAuto.accepted).toBe(true);
-    expect(ackAuto.session).toBe("sess_1");
-    expect(ackAuto.run_id).toBe("run_1");
-    expect(ackAuto.outcome).toBe("started");
-    expect(ackAuto.request_id).toMatch(/^req_[0-9a-f]{32}$/);
-    expect(sentFrames[0]).toMatchObject({
-      op: "remote.turn.start",
-      args: {
-        approval_policy: "supervised",
-        client_message_id: ackAuto.request_id,
-        prompt: "Run tests",
-        provider: "claude",
-        request_id: ackAuto.request_id,
-        run_id: "run_1",
-        session: "sess_1",
-      },
-    });
-
-    // Explicit request_id is preserved across retries.
-    const ackExplicit = await hostRemoteTurnStart("dev-linux-1", {
-      session: "sess_1",
-      run_id: "run_2",
-      request_id: "req_retry_stable_123",
-      provider: "codex",
-      prompt: "Retry prompt",
-    });
-    expect(ackExplicit.request_id).toBe("req_retry_stable_123");
-    expect(sentFrames[1].args.request_id).toBe("req_retry_stable_123");
   });
 
   it("hostRemoteTurnAnswer normalizes legacy allow/deny and passes canonical RequestAnswer intact", async () => {

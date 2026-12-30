@@ -4,15 +4,15 @@
 //! (Tauri's `app.run_on_main_thread(...)`), which is also CEF's `TID_UI` thread
 //! when running with `external_message_pump = true`.
 
+use crate::CefBrowserManager;
 use crate::handlers::{MistyClient, MistyDevToolsObserver, PendingCdpCalls};
 use crate::tab::{TabBounds, TabCreateSpec};
-use crate::CefBrowserManager;
 use cef::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 // CEF creates its child asynchronously. Until OnAfterCreated, keep all
 // placement and lifecycle requests together, including cancellation.
@@ -683,7 +683,7 @@ pub fn create_child_browser_on_ui_thread(
 ) -> Result<bool, String> {
     // Never start Chromium from here: this runs inside the app's event loop.
     if !manager.is_initialized() {
-        return manager.start_error().map_or(Ok(false), Err);
+        return Ok(false);
     }
 
     let profile = manager.profiles.ensure_profile(

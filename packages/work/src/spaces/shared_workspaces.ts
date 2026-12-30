@@ -4,6 +4,10 @@ import { wireList, wireOf, wireText } from "../wire_fields";
 
 /** The Space event that says a shared workspace, its queue or one of its turns changed. */
 export const sharedWorkspaceTopic = "shared_workspace";
+/** The Space event that says a reaction on a shared workspace turn changed. */
+export const sharedWorkspaceReactionTopic = "shared_workspace.reaction";
+/** The ephemeral Space event that says someone is typing in a shared workspace chat. */
+export const sharedWorkspaceTypingTopic = "shared_workspace.typing";
 
 export interface SharedMember {
   user_id: string;
@@ -15,12 +19,16 @@ export interface SharedMember {
   agent_ready: boolean;
   ready: boolean;
   online: boolean;
+  /** Whether teammates may answer plain questions from this person's agent in this workspace. */
+  allow_teammate_answers?: boolean;
 }
 
 /** One program with its arguments that a new checkout needs, such as `npm ci`. */
 export interface SetupStep {
   argv: string[];
 }
+
+export type SharedAccessScope = "space" | "restricted";
 
 export interface SharedWorkspace {
   id: string;
@@ -34,6 +42,9 @@ export interface SharedWorkspace {
   setup_version: number;
   engine_id: string;
   created_by: string;
+  access_scope?: SharedAccessScope;
+  owner_team_id?: string;
+  team_ids?: string[];
   state: "active" | "stopped";
   stop_reason: string;
   stopped_by_turn: string;
@@ -53,6 +64,32 @@ export interface SharedChat {
 
 export type SharedTurnState = "queued" | "running" | "done" | "failed" | "canceled" | "skipped";
 
+/** Metadata for a Space file attachment linked to a shared workspace turn. */
+export interface SharedTurnAttachment {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+}
+
+/** Aggregated emoji reaction on a shared workspace turn. */
+export interface SharedTurnReaction {
+  emoji: string;
+  count: number;
+  user_ids: string[];
+  reacted_by_me?: boolean;
+}
+
+/** Winning answer to an open plain question on a shared workspace turn. */
+export interface SharedQuestionAnswer {
+  request_id: string;
+  answered_by_user_id: string;
+  answered_by_name?: string;
+  answer: Record<string, string | string[]>;
+  delivered_at?: string;
+  created_at: string;
+}
+
 /** One message in a shared workspace. It runs on its sender's computer when its turn comes. */
 export interface SharedTurn {
   id: string;
@@ -61,12 +98,15 @@ export interface SharedTurn {
   device_id: string;
   engine_id: string;
   text: string;
+  attachments?: SharedTurnAttachment[];
+  reply_to_turn_id?: string;
   state: SharedTurnState;
   reason: string;
   /** Who stopped it or took it out of the queue, when the server says. */
   canceled_by?: string;
   position: number;
   turn?: ConversationTurn;
+  question_answers?: SharedQuestionAnswer[];
   commit: string;
   change: number;
   created_at: string;
@@ -90,8 +130,12 @@ const workspaceOf = (value: unknown): SharedWorkspace => {
     members: wireList<SharedMember>(raw.members).map((member) => ({
       ...member,
       setup_version: Number(member.setup_version) || 0,
+      allow_teammate_answers: Boolean(member.allow_teammate_answers),
     })),
     online: wireList(raw.online),
+    access_scope: raw.access_scope === "restricted" ? "restricted" : "space",
+    owner_team_id: wireText(raw.owner_team_id) || undefined,
+    team_ids: wireList<string>(raw.team_ids),
     stop_reason: wireText(raw.stop_reason),
     stopped_by_turn: wireText(raw.stopped_by_turn),
     archived_at: wireText(raw.archived_at) || undefined,
@@ -99,10 +143,69 @@ const workspaceOf = (value: unknown): SharedWorkspace => {
   };
 };
 
+const attachmentOf = (value: unknown): SharedTurnAttachment | null => {
+  const raw = wireOf(value);
+  const id = wireText(raw.id);
+  const name = wireText(raw.name);
+  if (!id && !name) return null;
+  return {
+    id,
+    name: name || "file",
+    mime: wireText(raw.mime) || "application/octet-stream",
+    size: Number(raw.size) || 0,
+  };
+};
+
+const reactionOf = (value: unknown): SharedTurnReaction | null => {
+  const raw = wireOf(value);
+  const emoji = wireText(raw.emoji);
+  if (!emoji) return null;
+  const userIds = wireList<string>(raw.user_ids).filter((item) => typeof item === "string" && item);
+  const count = Number(raw.count) || userIds.length;
+  return {
+    emoji,
+    count,
+    user_ids: userIds,
+    ...(typeof raw.reacted_by_me === "boolean" ? { reacted_by_me: raw.reacted_by_me } : {}),
+  };
+};
+
+const questionAnswerOf = (value: unknown): SharedQuestionAnswer | null => {
+  const raw = wireOf(value);
+  const requestId = wireText(raw.request_id);
+  if (!requestId) return null;
+  const rawAnswer = wireOf(raw.answer);
+  const answer: Record<string, string | string[]> = {};
+  for (const [k, v] of Object.entries(rawAnswer)) {
+    if (typeof v === "string") answer[k] = v;
+    else if (Array.isArray(v)) answer[k] = v.filter((x): x is string => typeof x === "string");
+  }
+  const answeredByName = wireText(raw.answered_by_name) || undefined;
+  const deliveredAt = wireText(raw.delivered_at) || undefined;
+  return {
+    request_id: requestId,
+    answered_by_user_id: wireText(raw.answered_by_user_id),
+    ...(answeredByName ? { answered_by_name: answeredByName } : {}),
+    answer,
+    ...(deliveredAt ? { delivered_at: deliveredAt } : {}),
+    created_at: wireText(raw.created_at),
+  };
+};
+
 const turnOf = (value: unknown): SharedTurn => {
   const raw = wireOf(value);
+  const attachments = wireList<unknown>(raw.attachments)
+    .map(attachmentOf)
+    .filter((item): item is SharedTurnAttachment => item !== null);
+  const questionAnswers = wireList<unknown>(raw.question_answers)
+    .map(questionAnswerOf)
+    .filter((item): item is SharedQuestionAnswer => item !== null);
+  const replyToTurnId = wireText(raw.reply_to_turn_id) || undefined;
   return {
     ...(raw as unknown as SharedTurn),
+    ...(attachments.length ? { attachments } : {}),
+    ...(questionAnswers.length ? { question_answers: questionAnswers } : {}),
+    ...(replyToTurnId ? { reply_to_turn_id: replyToTurnId } : {}),
     reason: wireText(raw.reason),
     commit: wireText(raw.commit),
     turn: (raw.document ? readSavedTurn(raw.document) : null) ?? undefined,
@@ -125,7 +228,11 @@ export function createSharedWorkspacesApi(request: ServerRequest) {
       input: Pick<
         SharedWorkspace,
         "id" | "name" | "repo_url" | "base_branch" | "branch" | "setup" | "engine_id"
-      > & { chats: ChatToShare[] },
+      > & {
+        access_scope?: SharedAccessScope;
+        team_ids?: readonly string[];
+        chats: ChatToShare[];
+      },
     ) => workspaceOf(await request(all(space), send("POST", input))),
     change: async (
       space: string,
@@ -146,6 +253,31 @@ export function createSharedWorkspacesApi(request: ServerRequest) {
     ) => workspaceOf(await request(`${one(space, workspace)}/me`, send("PUT", progress))),
     leave: (space: string, workspace: string) =>
       request<void>(`${one(space, workspace)}/me`, { method: "DELETE" }),
+    /** Turns on or off whether teammates may answer plain questions from this person's agent in this workspace. */
+    setQuestionSharing: async (space: string, workspace: string, allow: boolean) =>
+      workspaceOf(
+        await request(
+          `${one(space, workspace)}/me/question-sharing`,
+          send("PATCH", { allow_teammate_answers: allow }),
+        ),
+      ),
+    /** Records an atomic first-valid-answer-wins reply to an open plain question on a running turn. */
+    answerQuestion: async (
+      space: string,
+      workspace: string,
+      turnId: string,
+      requestId: string,
+      answer: Record<string, string | string[]>,
+    ) => {
+      const parsed = questionAnswerOf(
+        await request(
+          `${one(space, workspace)}/turns/${id(turnId)}/questions/${id(requestId)}/answer`,
+          send("POST", { answer }),
+        ),
+      );
+      if (!parsed) throw new Error("Unexpected response when answering question.");
+      return parsed;
+    },
     chats: async (space: string, workspace: string) =>
       wireList<SharedChat>(wireOf(await request(`${one(space, workspace)}/chats`)).chats),
     startChat: (space: string, workspace: string, chat: { id: string; title: string }) =>
@@ -173,12 +305,81 @@ export function createSharedWorkspacesApi(request: ServerRequest) {
     ask: async (
       space: string,
       workspace: string,
-      turn: { id: string; chat_id: string; text: string; engine_id: string },
+      turn: {
+        id: string;
+        chat_id: string;
+        text: string;
+        engine_id: string;
+        attachment_ids?: string[];
+        reply_to_turn_id?: string;
+      },
     ) => turnOf(await request(`${one(space, workspace)}/turns`, send("POST", turn))),
     order: (space: string, workspace: string, turnIds: readonly string[]) =>
       request<void>(`${one(space, workspace)}/queue`, send("PUT", { turn_ids: turnIds })),
     cancel: (space: string, workspace: string, turn: string) =>
       request<void>(`${one(space, workspace)}/turns/${id(turn)}/cancel`, send("POST")),
+    reactions: async (space: string, workspace: string, chatId?: string) => {
+      const path = `${one(space, workspace)}/reactions`;
+      const query = chatId ? `?chat_id=${id(chatId)}` : "";
+      const answer = wireOf(await request(`${path}${query}`));
+      const rawMap = wireOf(answer.reactions);
+      const out: Record<string, SharedTurnReaction[]> = {};
+      for (const [turnId, list] of Object.entries(rawMap)) {
+        const parsed = wireList<unknown>(list)
+          .map(reactionOf)
+          .filter((item): item is SharedTurnReaction => item !== null);
+        if (parsed.length) out[turnId] = parsed;
+      }
+      return out;
+    },
+    addReaction: async (
+      space: string,
+      workspace: string,
+      turnId: string,
+      emoji: string,
+      options?: { toggle?: boolean },
+    ) => {
+      const answer = wireOf(
+        await request(
+          `${one(space, workspace)}/turns/${id(turnId)}/reactions`,
+          send("POST", { emoji, ...(options?.toggle ? { toggle: true } : {}) }),
+        ),
+      );
+      return {
+        turnId: wireText(answer.turn_id) || turnId,
+        added: answer.added !== false,
+        reactions: wireList<unknown>(answer.reactions)
+          .map(reactionOf)
+          .filter((item): item is SharedTurnReaction => item !== null),
+      };
+    },
+    removeReaction: async (space: string, workspace: string, turnId: string, emoji: string) => {
+      const answer = wireOf(
+        await request(`${one(space, workspace)}/turns/${id(turnId)}/reactions/${id(emoji)}`, {
+          method: "DELETE",
+        }),
+      );
+      return {
+        turnId: wireText(answer.turn_id) || turnId,
+        added: false,
+        reactions: wireList<unknown>(answer.reactions)
+          .map(reactionOf)
+          .filter((item): item is SharedTurnReaction => item !== null),
+      };
+    },
+    typing: (space: string, workspace: string, chatId: string, active: boolean) =>
+      request<void>(`${one(space, workspace)}/typing`, send("POST", { chat_id: chatId, active })),
+    /** Alerts teammates (and their phones) when a shared workspace turn waits for input or stops. */
+    waitingAlert: (
+      space: string,
+      workspace: string,
+      input: {
+        turn_id: string;
+        chat_id: string;
+        target_user_ids?: readonly string[];
+        reason?: string;
+      },
+    ) => request<void>(`${one(space, workspace)}/waiting-alert`, send("POST", input)),
   };
 }
 

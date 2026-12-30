@@ -366,8 +366,9 @@ pub fn place_of(page: Page, params: &Value) -> Option<String> {
 /// Whether what the tool answers is private to the owner, whatever it says. A person's direct messages and private
 /// channels are private too, but only the server knows which those are.
 pub fn reads_private(domain: &str, action: &str) -> bool {
-    crate::tools::catalog::lookup(domain, action)
-        .is_some_and(|spec| spec.safety == crate::tools::catalog::ActionSafety::Read && spec.private_rule)
+    crate::tools::catalog::lookup(domain, action).is_some_and(|spec| {
+        spec.safety == crate::tools::catalog::ActionSafety::Read && spec.private_rule
+    })
 }
 
 /// Something a run, or another run of its family, read before.

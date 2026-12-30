@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Authoring content controls (`w:sdt`): Word's Developer ▸ Controls
-//! (`docs/153` `page.contentControls`, `shell.content-controls`,
-//! `shell.form-fields`).
+//! Authoring content controls (`w:sdt`): Word's Developer ▸ Controls.
 //!
 //! The model has carried `w:sdt` as a first-class container since Layer 1, and
 //! import, layout and export all honour it. What was missing is everything a
@@ -21,7 +19,7 @@
 //! - **Properties** is Word's Content Control Properties dialog: title
 //!   (`w:alias`), tag, colour (`w15:color`), "remove when edited"
 //!   (`w:temporary`), the two lock boxes (`w:lock`), the list entries, the date
-//!   display format — and ONLYOFFICE's placeholder field, which rewrites the
+//!   display format — and a placeholder field, which rewrites the
 //!   content while the control is still showing its placeholder.
 //! - **Remove Content Control** unwraps the control and keeps its content, as
 //!   Word's context menu does; a control locked against deletion refuses.
@@ -33,9 +31,7 @@
 //! [`refuse_if_locked`] runs inside `refuse_if_protected` for every operation:
 //! a `contentLocked` / `sdtContentLocked` control refuses an edit inside it, and
 //! an `sdtLocked` / `sdtContentLocked` control refuses a deletion that would
-//! remove it whole. ONLYOFFICE checks the same two flags in its controller
-//! (sdkjs `word/Editor/StructuredDocumentTags/InlineLevel.js`,
-//! `CanBeDeleted` / `CanBeEdited`); here a host driving the engine directly gets
+//! remove it whole. A host driving the engine directly gets
 //! the same refusal. `SetInlines` is not judged, because it is the inverse
 //! vehicle every undo arrives as — the methods in this module check the lock
 //! themselves before they build one.

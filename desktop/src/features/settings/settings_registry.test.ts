@@ -1,6 +1,7 @@
 import "@/setup/settings_sections";
 import { describe, expect, it } from "vitest";
 import { hubSections, isHubSection, type HubSection } from "@/shared/lib/hub_route";
+import type { HubPart } from "@/shared/lib/hub_route";
 import { settingDefinitions } from "./device-preferences/registry";
 import {
   settingsAreaEntry,
@@ -13,7 +14,8 @@ import { searchSettings } from "./components/SettingsSearchResults";
 import { preferencesWithoutRows } from "./settings_routing";
 import { settingsSections, type SettingsSection } from "./settings_types";
 
-const areas = settingsAreaOrder;
+const hubAreas = ["agents", "storage", "git", "health"] as const;
+const areas = [...settingsAreaOrder, ...hubAreas];
 const blockIds = new Set(settingsRegistry.map((entry) => entry.id));
 
 describe("settings registry", () => {
@@ -55,8 +57,13 @@ describe("settings routing", () => {
         searchSettings(words).filter((item) => item.page === section),
         words,
       ).toHaveLength(1);
-    for (const section of Object.keys(hubSections))
-      expect(settingsPage(section as SettingsSection), section).toBeUndefined();
+  });
+  it("puts each block of the Hub in the part its links lead to, and no page of Settings there", () => {
+    for (const entry of settingsRegistry) {
+      const part: HubPart | undefined = isHubSection(entry.id) ? hubSections[entry.id] : undefined;
+      if (settingsAreaOrder.includes(entry.area)) expect(part, entry.id).toBeUndefined();
+      else expect(part, entry.id).toBe(entry.area);
+    }
   });
   it("finds what agents may do in folders under Agents", () => {
     expect(settingsPage("agents-lending")?.area).toBe("agents");
@@ -64,8 +71,8 @@ describe("settings routing", () => {
       expect(searchSettings(words).some((item) => item.page === "agents-lending")).toBe(true);
   });
 
-  it("finds each storage provider, access, versions and backups under Files", () => {
-    expect(settingsAreaEntry("files")?.id).toBe("files-access");
+  it("finds each storage provider, access, versions and backups under Storage", () => {
+    expect(settingsAreaEntry("storage")?.id).toBe("files-access");
     const pages: Record<string, SettingsSection> = {
       "google drive": "files-google-drive",
       onedrive: "files-onedrive",
@@ -79,14 +86,14 @@ describe("settings routing", () => {
       "back up": "files-backups",
     };
     for (const [words, page] of Object.entries(pages)) {
-      expect(settingsPage(page)?.area, page).toBe("files");
+      expect(settingsPage(page)?.area, page).toBe("storage");
       expect(
         searchSettings(words).some((item) => item.page === page),
         words,
       ).toBe(true);
     }
   });
-  it("keeps the versions limit in one place, under Files", () => {
+  it("keeps the versions limit in one place, under Storage", () => {
     for (const words of ["file versions", "storage limit"]) {
       const pages = searchSettings(words).map((item) => item.page);
       expect(pages.filter((page) => page.endsWith("-versions"))).toEqual(["files-versions"]);

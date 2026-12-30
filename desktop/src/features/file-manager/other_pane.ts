@@ -1,5 +1,5 @@
 import { notify } from "@misty/ui";
-import { canDropIn } from "./file_drag";
+import { canDropIn } from "./transfers/file_drag";
 import { spotOf, type FileItem } from "./model";
 import { sourceOf } from "./sources";
 import { openTabOf, otherSide, type TabsStore } from "./store/tabs_store";

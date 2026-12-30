@@ -1,8 +1,8 @@
 /**
  * Misty TypeScript Browser Harness (`@misty/browser-harness`).
  *
- * Wraps `browser-use/browser-harness-js` (MIT) to connect directly to Misty's
- * Rust Scoped CDP Proxy (`MISTY_CDP_WS_URL`) over authenticated loopback WebSocket.
+ * Wraps `browser-use/browser-harness-js` (MIT) to connect to a Chromium's debugging address
+ * (`MISTY_CDP_WS_URL`). Misty doesn't open one yet; see the README.
  */
 import { listPageTargets, Session, type ConnectOptions } from "../sdk/session.ts";
 
@@ -10,7 +10,7 @@ export { listPageTargets, Session, type ConnectOptions } from "../sdk/session.ts
 export { bindDomains, type Domains, type Transport } from "../sdk/generated.ts";
 
 export interface MistyConnectOptions {
-  /** Authenticated WebSocket URL from Misty's Scoped CDP Proxy. Defaults to `process.env.MISTY_CDP_WS_URL`. */
+  /** The debugging WebSocket's URL. Defaults to `process.env.MISTY_CDP_WS_URL`. */
   wsUrl?: string;
   /** Optional targetId to attach to immediately after connecting. */
   targetId?: string;
@@ -19,8 +19,7 @@ export interface MistyConnectOptions {
 }
 
 /**
- * Connect a typed `browser-harness-js` CDP `Session` to Misty's embedded CEF browser
- * through Misty's authenticated Scoped CDP Proxy.
+ * Connect a typed `browser-harness-js` CDP `Session` to a Chromium.
  */
 export async function connectMistyBrowser(
   options: MistyConnectOptions = {},
@@ -30,7 +29,7 @@ export async function connectMistyBrowser(
     (typeof process !== "undefined" ? process.env.MISTY_CDP_WS_URL : undefined);
   if (!wsUrl) {
     throw new Error(
-      "MISTY_CDP_WS_URL is not set. Pass `{ wsUrl }` or run inside a Misty agent session with browser access enabled.",
+      "MISTY_CDP_WS_URL is not set. Pass `{ wsUrl }`.",
     );
   }
   const session = new Session();

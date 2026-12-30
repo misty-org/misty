@@ -4,6 +4,7 @@ import {
   ListTree,
   List,
   MoreHorizontal,
+  Pencil,
   SquareArrowOutUpRight,
 } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
@@ -17,19 +18,13 @@ import {
   ErrorState,
   FramedBar,
   IconButton,
-  CommitHistoryMore,
-  GitCommitGraph,
-  GitCommitDetails,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
   MenuTrigger,
   notify,
   PaneLoading,
-  RowItem,
   SearchField,
-  Surface,
   Text,
   TreeRow,
   WorkspaceCheckoutScope,
@@ -40,7 +35,11 @@ import { useDiffDisplay } from "@/features/settings/diff_display";
 import { useCheckoutHistory } from "@/shared/lib/use_checkout_history";
 import { repositoryForgeAPI } from "@/features/agents/context-panel/repository_forge_api";
 import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import { ChangesCommits } from "./ChangesCommits";
+import { ChangesImageDiff } from "./ChangesImageDiff";
+import { ChangesPromptButtons } from "./ChangesPromptButtons";
 import { ChatCommitControls } from "./ChatCommitControls";
+import { DiffDisplayMenu } from "./DiffDisplayMenu";
 import { useChatMessages } from "@/features/agents/conversations/state/chat_messages";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import {
@@ -51,7 +50,11 @@ import {
   type ChatPlaceChanges,
 } from "@/features/agents/context-panel/chat_activity_api";
 import { openInFilesPane, placeName } from "@/features/agents/context-panel/ChatActivity";
+import { OpenInEditorSubmenu } from "@/features/agents/context-panel/editor/FavoriteEditor";
+import { InlineDiffEditor } from "./InlineDiffEditor";
+import { isImageFilePath } from "@/features/file-access";
 import { refreshCachedResource } from "@/api/cache/cached_resource";
+import { commentDraftPort } from "@/shared/lib/comment_draft_port";
 import { wentOn } from "@misty/work/conversation/went_on";
 
 type Shown = { place: ChatPlaceChanges; file: ChatFileChange; key: string };
@@ -94,6 +97,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
   const [section, setSection] = useState<"diffs" | "commits">("diffs");
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [foldedDirs, setFoldedDirs] = useState<Set<string>>(new Set());
+  const [editingKey, setEditingKey] = useState<string | null>(null);
   const confirm = useConfirmDelete();
   const data = changes.data;
   // Do not infer a Git target from file order, a search filter or a narrower turn selection.
@@ -115,9 +119,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
     section === "commits" ? repoRoot : "",
     repositoryForgeAPI.commits,
   );
-  const { loading: forgeLoading, error: forgeError, commits } = history;
-  const graphCommit = commits.find((commit) => commit.sha === graphSha) ?? commits[0];
-  const graphSupported = Array.isArray(commits[0]?.parentIds);
+  const graphSupported = Array.isArray(history.commits[0]?.parentIds);
   useCheckoutUpdates(roots, () => {
     void whole.reload();
     if (turn !== undefined) void scoped.reload();
@@ -185,6 +187,8 @@ export default function ChangesPane({ conversationId }: { conversationId: string
   const fileRow = (shown: Shown) => {
     const { file, place, key } = shown;
     const open = isOpen(key);
+    const editing = editingKey === key;
+    const isImage = isImageFilePath(file.relative);
     const where = several ? `${placeName(place)}/${file.relative}` : file.relative;
     return (
       <div key={key} data-diff-color-scheme={display.colorScheme} className="min-w-0">
@@ -196,6 +200,18 @@ export default function ChangesPane({ conversationId }: { conversationId: string
           onToggle={() => setFolded((current) => ({ ...current, [key]: open }))}
           actions={
             <>
+              {!file.binary && !file.deleted ? (
+                <IconButton
+                  label={editing ? "Close inline editor" : "Edit inline"}
+                  aria-pressed={editing}
+                  onClick={() => {
+                    if (!open) setFolded((current) => ({ ...current, [key]: false }));
+                    setEditingKey((cur) => (cur === key ? null : key));
+                  }}
+                >
+                  <Pencil />
+                </IconButton>
+              ) : null}
               <IconButton
                 label="Open in Files"
                 disabled={file.deleted}
@@ -210,6 +226,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
                   label={`Actions for ${file.relative}`}
                 />
                 <DropdownMenuContent align="end">
+                  <OpenInEditorSubmenu path={file.path} disabled={file.deleted} />
                   <MenuItem
                     icon={FolderOpen}
                     label="Show in folder"
@@ -225,8 +242,22 @@ export default function ChangesPane({ conversationId }: { conversationId: string
             </>
           }
         />
+        {open && editing ? (
+          <InlineDiffEditor
+            filePath={file.path}
+            displayPath={where}
+            rootPath={place.root}
+            onSaved={() => {
+              void whole.reload();
+              if (turn !== undefined) void scoped.reload();
+            }}
+            onClose={() => setEditingKey(null)}
+          />
+        ) : null}
         {open ? (
-          file.binary || file.large ? (
+          isImage ? (
+            <ChangesImageDiff file={file} />
+          ) : file.binary || file.large ? (
             <Text as="p" size="meta" tone="muted" className="m-0 px-4 py-3">
               {file.binary ? "A file that isn't text" : "Too large to show here"}
             </Text>
@@ -357,39 +388,24 @@ export default function ChangesPane({ conversationId }: { conversationId: string
               onClear={() => setQuery("")}
               containerClassName="w-36"
             />
+            {files.length > 0 && commentDraftPort.maybe() ? (
+              <ChangesPromptButtons
+                conversationId={conversationId}
+                paths={files.map((shown) => shown.file.relative)}
+                folderPath={repoRoot || undefined}
+              />
+            ) : null}
             <IconButton
               label={tree ? "Show as a list" : "Show as a tree"}
               onClick={() => setTree((value) => !value)}
             >
               {tree ? <List /> : <ListTree />}
             </IconButton>
-            <DropdownMenu>
-              <MenuTrigger iconOnly icon={MoreHorizontal} label="Diff display options" />
-              <DropdownMenuContent align="end">
-                <MenuRadioGroup
-                  value={layout}
-                  onValueChange={(value) => display.onLayoutChange(value as typeof layout)}
-                >
-                  <MenuRadioItem value="auto" label="Auto layout" />
-                  <MenuRadioItem value="unified" label="Unified diff" />
-                  <MenuRadioItem value="split" label="Split diff" />
-                </MenuRadioGroup>
-                <MenuSeparator />
-                <MenuItem
-                  label={wrap ? "Disable word wrap" : "Word wrap"}
-                  onSelect={() => display.onWrapChange(!wrap)}
-                />
-                <MenuItem
-                  label={hideWhitespace ? "Show whitespace" : "Hide whitespace"}
-                  onSelect={() => display.onHideWhitespaceChange(!hideWhitespace)}
-                />
-                <MenuSeparator />
-                <MenuItem label="Unfold all" onSelect={() => setAll(true)} />
-                <MenuItem label="Fold all" onSelect={() => setAll(false)} />
-                <MenuSeparator />
-                <MenuItem label="Refresh" onSelect={() => void changes.reload()} />
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <DiffDisplayMenu
+              display={display}
+              onFoldAll={(fold) => setAll(!fold)}
+              onRefresh={() => void changes.reload()}
+            />
           </>
         ) : graphSupported ? (
           <IconButton
@@ -420,17 +436,13 @@ export default function ChangesPane({ conversationId }: { conversationId: string
         ))}
         {section === "diffs" ? (
           body()
-        ) : forgeLoading ? (
-          <PaneLoading label="Loading commits" />
-        ) : forgeError && !commits.length ? (
-          <ErrorState
-            title="Could not load commits"
-            line={forgeError}
-            action={{ label: "Try again", onClick: history.reload }}
-          />
-        ) : commits.length === 0 ? (
-          <EmptyState
-            title={
+        ) : (
+          <ChangesCommits
+            history={history}
+            graph={showGraph && graphSupported}
+            selectedSha={graphSha}
+            onSelect={setGraphSha}
+            emptyTitle={
               repoRoot
                 ? "No commits found"
                 : roots.length > 1
@@ -438,53 +450,6 @@ export default function ChangesPane({ conversationId }: { conversationId: string
                   : "No repository for this chat"
             }
           />
-        ) : (
-          <div className="flex flex-col">
-            {showGraph && graphSupported && graphCommit ? (
-              <>
-                <Surface tone="page" className="sticky top-0 z-(--stack-raised) border-b pt-2">
-                  <Text className="px-3" size="control" weight="medium" full>
-                    {graphCommit.subject}
-                  </Text>
-                  <GitCommitDetails
-                    commit={graphCommit}
-                    parentLoaded={(sha) => commits.some((item) => item.sha === sha)}
-                    onParent={setGraphSha}
-                  />
-                </Surface>
-                <GitCommitGraph
-                  commits={commits}
-                  selected={graphCommit.sha}
-                  onSelect={setGraphSha}
-                />
-              </>
-            ) : (
-              commits.map((commit) => (
-                <RowItem key={commit.sha} multiline group={false} className="justify-between">
-                  <div className="min-w-0">
-                    <Text as="p" full size="control">
-                      {commit.subject}
-                    </Text>
-                    <div className="flex min-w-0 items-center gap-(--ui-row-gap)">
-                      <Text size="meta" tone="muted" className="shrink-0">
-                        {commit.shortSha}
-                      </Text>
-                      <Text size="meta" tone="muted">
-                        {commit.author}
-                      </Text>
-                    </div>
-                  </div>
-                </RowItem>
-              ))
-            )}
-            {history.more && (
-              <CommitHistoryMore
-                loading={history.appending}
-                error={forgeError}
-                onLoad={history.loadMore}
-              />
-            )}
-          </div>
         )}
       </div>
       {confirm.dialog}

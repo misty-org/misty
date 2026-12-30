@@ -23,8 +23,9 @@ import { engineDisplayName } from "@/features/agents/engine_catalog";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { errorText } from "@/shared/lib/format";
+import { askHost } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 import { showAgentChat } from "./agent_chat";
-import { useBotAutomations } from "./bot_automations";
 import { changeBot, createBot } from "./bot_cards";
 import { botsPath } from "./bot_chats";
 import { BotChangeCard } from "./BotChangeCard";
@@ -136,7 +137,6 @@ function StartedAgents({
 }
 
 function ScheduleCards({
-  bot,
   schedules,
   onEdit,
 }: {
@@ -144,11 +144,29 @@ function ScheduleCards({
   schedules: BotFactData["schedule"][];
   onEdit(automationId: string): void;
 }) {
-  const { items, setEnabled, remove } = useBotAutomations(bot);
+  const { items: overview, reload } = useList("overview");
+  const workflows = overview?.workflows;
   const newest = new Map(schedules.map((schedule) => [schedule.automation_id, schedule]));
+  const toggle = async (id: string, paused: boolean) => {
+    try {
+      await askHost("pause", { id, paused });
+      reload();
+    } catch (cause) {
+      notify({ tone: "error", message: errorText(cause) });
+    }
+  };
+  const remove = async (id: string) => {
+    try {
+      await askHost("delete", { id });
+      reload();
+    } catch (cause) {
+      notify({ tone: "error", message: errorText(cause) });
+    }
+  };
   return [...newest.values()].map((schedule) => {
-    const saved = items?.find((item) => item.id === schedule.automation_id);
-    const next = saved?.next_run_at ?? schedule.next_run_at;
+    const saved = workflows?.find((item) => item.id === schedule.automation_id);
+    const active = saved ? saved.live !== null && !saved.paused : schedule.enabled;
+    const next = saved?.nextRunAt ? new Date(saved.nextRunAt).toISOString() : schedule.next_run_at;
     return (
       <Surface
         key={schedule.automation_id}
@@ -164,23 +182,23 @@ function ScheduleCards({
               {saved?.name ?? schedule.name}
             </Text>
             <Text size="meta" tone="muted">
-              {items && !saved
+              {workflows && !saved
                 ? "Removed"
-                : saved && !saved.enabled
-                  ? `${whenText(saved.cron_expr)}, paused`
-                  : `${whenText(saved?.cron_expr ?? schedule.cron_expr)}${next ? `, next ${timeText(next)}` : ""}`}
+                : saved && !active
+                  ? `${whenText(schedule.cron_expr)}, paused`
+                  : `${whenText(schedule.cron_expr)}${next ? `, next ${timeText(next)}` : ""}`}
             </Text>
           </div>
         </div>
         {saved ? (
           <div className="flex shrink-0 items-center gap-2">
             {schedule.created ? (
-              <Button size="sm" variant="quiet" onClick={() => void remove(saved)}>
+              <Button size="sm" variant="quiet" onClick={() => void remove(saved.id)}>
                 Undo
               </Button>
             ) : null}
-            <Button size="sm" onClick={() => void setEnabled(saved, !saved.enabled)}>
-              {saved.enabled ? "Pause" : "Resume"}
+            <Button size="sm" onClick={() => void toggle(saved.id, active)}>
+              {active ? "Pause" : "Resume"}
             </Button>
             <Button size="sm" onClick={() => onEdit(schedule.automation_id)}>
               Edit

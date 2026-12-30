@@ -176,7 +176,4 @@ export function delegatedPrompt(task: Task, coordinated = false): string {
   return parts.join("");
 }
 
-export const viewLabel = (goal: string) =>
-  clip(goal.split(/\s+/).filter(Boolean).slice(0, 4).join(" "), 32);
-
 export * from "./delegation_runs";

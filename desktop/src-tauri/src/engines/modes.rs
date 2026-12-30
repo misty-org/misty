@@ -16,8 +16,8 @@ impl ModeKind {
     pub(crate) fn of_legacy(value: &str) -> Option<Self> {
         match value {
             "ask" | "manual" | "supervised" => Some(Self::Asks),
-            "accept-edits" => Some(Self::Edits),
-            "auto" => Some(Self::Auto),
+            "accept-edits" | "auto" => Some(Self::Edits),
+            "auto_judge" | "auto-judge" | "judge" => Some(Self::Auto),
             "plan" => Some(Self::Plans),
             "bypass" | "full-access" => Some(Self::NoAsking),
             _ => None,
@@ -48,10 +48,15 @@ pub(crate) const fn mode(
     }
 }
 
+/// Distinct judge-backed Auto mode. Legacy `"auto"` stays mapped to Accept edits.
+pub(crate) const AUTO_JUDGE_MODE: EngineMode =
+    mode("auto_judge", "Auto (judge)", ModeKind::Auto, "auto_judge");
+
 pub(crate) const MISTY_MODES: &[EngineMode] = &[
     mode("ask", "Supervised", ModeKind::Asks, "manual"),
     mode("auto", "Accept edits", ModeKind::Edits, "auto"),
     mode("plan", "Plan", ModeKind::Plans, "plan"),
+    AUTO_JUDGE_MODE,
 ];
 
 fn misty_mode(kind: ModeKind) -> misty_agents::engine::modes::MistyMode {
@@ -79,11 +84,11 @@ pub(crate) fn enforced(engine_id: &str, modes: &[EngineMode], sandboxed: bool) -
 }
 
 pub(crate) fn offered(engine: &dyn Engine) -> Vec<EngineMode> {
-    let modes = enforced(
-        engine.id(),
-        &offered_from(engine.modes(), engine.folder_sandbox()),
-        engine.folder_sandbox(),
-    );
+    let mut base = offered_from(engine.modes(), engine.folder_sandbox());
+    if !base.iter().any(|mode| mode.kind == ModeKind::Auto) {
+        base.push(AUTO_JUDGE_MODE);
+    }
+    let modes = enforced(engine.id(), &base, engine.folder_sandbox());
     let Some(listed) = reported(engine.id()) else {
         return modes;
     };
@@ -91,10 +96,11 @@ pub(crate) fn offered(engine: &dyn Engine) -> Vec<EngineMode> {
         .iter()
         .copied()
         .filter(|mode| {
-            engine
-                .mode_values(mode.id)
-                .iter()
-                .any(|value| listed.iter().any(|id| id == value))
+            mode.kind == ModeKind::Auto
+                || engine
+                    .mode_values(mode.id)
+                    .iter()
+                    .any(|value| listed.iter().any(|id| id == value))
         })
         .collect();
     if kept.is_empty() {
@@ -152,6 +158,7 @@ fn label(engine_id: &str, kind: ModeKind) -> String {
     };
     match kind {
         ModeKind::Asks if asks_about.is_some() => asks_about.unwrap_or_default().to_owned(),
+        ModeKind::Auto => "Auto (judge)".to_owned(),
         _ => misty_mode(kind).label().to_owned(),
     }
 }

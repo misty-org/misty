@@ -10,11 +10,11 @@ use std::{
     time::Duration,
 };
 
-use serde::{Deserialize, Serialize};
 use misty_core::sources::{
     bytes, cloud, index, volumes, watch, Availability, Origin, Source, SourceId, SourceKind,
     Sources,
 };
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::account::credential_store;
@@ -392,7 +392,9 @@ pub async fn sources_sftp_server_key(
     endpoint: String,
 ) -> Result<misty_core::sources::sftp::ServerKey, String> {
     person_window(&webview)?;
-    misty_core::sources::sftp::server_key(&endpoint).await.map_err(text)
+    misty_core::sources::sftp::server_key(&endpoint)
+        .await
+        .map_err(text)
 }
 
 #[tauri::command]
@@ -492,7 +494,10 @@ pub async fn sources_sync_add(
     to_path: String,
 ) -> Result<misty_core::sources::sync::Rule, String> {
     person_window(&webview)?;
-    blocking(move || misty_core::sources::sync::add(&SourceId(from), &from_path, &SourceId(to), &to_path)).await
+    blocking(move || {
+        misty_core::sources::sync::add(&SourceId(from), &from_path, &SourceId(to), &to_path)
+    })
+    .await
 }
 
 #[tauri::command]

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Making an even-odd geometry paint the same under the non-zero rule
-//! (`docs/182` gap G-2).
+//! Making an even-odd geometry paint the same under the non-zero rule.
 //!
 //! # Why this exists
 //!

@@ -13,12 +13,15 @@ import {
   AlertDialogTitle,
 } from "@misty/ui";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { hasUnsyncedWork, requestUnsavedCloseDialog } from "@/features/sync";
+import { readQuitMode } from "./quit_mode";
 import { flushWorkspaceRecovery } from "./recovery_storage";
 
 interface HeldQuit {
   unsaved: number;
   workspaceFiles?: number;
   closing: boolean;
+  explicitQuit?: boolean;
   runs?: number;
   terminals?: number;
   unsure?: boolean;
@@ -51,11 +54,13 @@ export function UnsavedQuitGuard() {
         try {
           await flushWorkspaceRecovery();
         } catch {
+          setHeld(request);
           setUnsaved(true);
           return;
         }
       }
       if (!discard && action !== "hide" && request.workspaceFiles) {
+        setHeld(request);
         setUnsaved(true);
         return;
       }
@@ -65,6 +70,7 @@ export function UnsavedQuitGuard() {
       });
       setHeld(null);
     } catch (cause) {
+      setHeld(request);
       setError(String(cause));
     } finally {
       setBusy(false);
@@ -74,10 +80,41 @@ export function UnsavedQuitGuard() {
   useEffect(() => {
     if (!hasTauriInternals()) return;
     const stop = listen<HeldQuit>("misty://unsaved-before-quit", async ({ payload }) => {
+      if (hasUnsyncedWork() && requestUnsavedCloseDialog(payload.closing)) {
+        return;
+      }
       setError("");
       setUnsaved(false);
+      if (payload.closing) {
+        await finish(payload, "close");
+        return;
+      }
+      const mode = readQuitMode();
+      const activeWork =
+        (payload.runs ?? 0) > 0 || (payload.terminals ?? 0) > 0 || Boolean(payload.unsure);
+      if (mode === "none") {
+        // Only ignore window-close quit requests; always allow explicit app quit (Cmd+Q / tray Quit) to proceed.
+        if (!payload.explicitQuit) return;
+        if (activeWork) {
+          setHeld(payload);
+        } else {
+          await finish(payload, "stop");
+        }
+        return;
+      }
+      if (mode === "background") {
+        await finish(payload, "hide");
+        return;
+      }
+      if (mode === "linked") {
+        await finish(payload, "stop");
+        return;
+      }
+      if (mode === "stop_if_idle") {
+        await finish(payload, activeWork ? "hide" : "stop");
+        return;
+      }
       setHeld(payload);
-      if (payload.closing) await finish(payload, "close");
     });
     return () => void stop.then((unlisten) => unlisten());
   }, []);

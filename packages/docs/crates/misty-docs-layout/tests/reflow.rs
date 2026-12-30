@@ -763,9 +763,7 @@ fn trimming_a_trimmed_tile_changes_nothing() {
 /// Every model position the paged layout can place a caret at is still placeable,
 /// and still hit-testable back to itself, in reflow.
 ///
-/// This is what stops tiles becoming a read-only view by accident — the place
-/// ONLYOFFICE's reader mode deliberately stops (`SelectEnabled = false`) and we
-/// deliberately do not.
+/// This is what stops tiles becoming a read-only view by accident.
 ///
 /// MUTATION PROOF: trimming a tile to `content - Twip(200)` (an overshoot by a
 /// fraction of a line) fails this, because the last line of a tile is then
@@ -826,7 +824,7 @@ fn every_model_position_stays_reachable_in_reflow() {
 }
 
 /// A reflow pass writes nothing to the document: not its bytes, not its section
-/// geometry. ADR-046 §3.1 made into a test rather than a promise — `setPageSetup`
+/// geometry. The design made into a test rather than a promise — `setPageSetup`
 /// would produce a similar picture today by issuing a real, exportable section
 /// mutation, and doing it that way would persist a 390px "page" into the user's
 /// DOCX.
@@ -1373,8 +1371,8 @@ fn table_cell_paragraph(row: u64, col: u64) -> NodeId {
 /// `Auto`/`Autofit` table, which `solve_column_widths` has always clamped to the
 /// available width, and it **fitted**. Every assertion below was therefore
 /// satisfied by arithmetic and could not have failed however badly an over-wide
-/// table behaved, which is exactly the shape `SKILL.md` §4 forbids and is why
-/// `docs/166` R-1 survived two design documents (last paragraph).
+/// table behaved, which is exactly the shape the house rule forbids and is why a
+/// known defect survived two design documents (last paragraph).
 ///
 /// So it now declares `w:tblW` in `dxa` at 12,960 twips over a four-column grid
 /// of 3,240 each: the one input the solver consulted `available` for neither
@@ -1444,7 +1442,7 @@ fn table_document_with(rows: u64, header: bool) -> Document {
 /// the owner asked to have changed. Every tile the table reaches past is reported
 /// by `table_overflows`, which is what the host hangs its scroller on; a tile the
 /// table is on but that did not report it would be content with no way to reach
-/// it, which is the defect R-1 was.
+/// it, which is the defect an earlier change was.
 ///
 /// MUTATION PROOF: making `LayoutView::measure_fit` return `MeasureFit::Fit` in
 /// reflow again — the behaviour before this — fails, run and seen, with
@@ -1658,7 +1656,7 @@ fn entering_reflow_costs_the_document_and_a_keystroke_in_it_costs_the_edit() {
 }
 
 // --------------------------------------------------------------------------
-// Nothing authored is unreachable — `docs/166` R-1
+// Nothing authored is unreachable
 // --------------------------------------------------------------------------
 
 /// **No authored content is unreachable in reflow.** Asserted over a table nine
@@ -1754,7 +1752,7 @@ fn no_cell_of_a_table_wider_than_the_reading_column_is_unreachable() {
 /// proportions kept**, not laid out past the raster and cut off.
 ///
 /// Google document exactly this behaviour for pageless — *"images will adjust to
-/// your screen size"* ([answer/11528737], quoted in `docs/166` §5 **[G1]**) — and
+/// your screen size"* ([answer/11528737], quoted in the design) — and
 /// `hr_item`, the function immediately below `image_item` in `flow.rs`, already
 /// resolved its width against the measure. Only the image did not.
 ///

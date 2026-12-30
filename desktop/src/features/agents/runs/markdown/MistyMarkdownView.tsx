@@ -1,4 +1,4 @@
-import { Button, CopyButton, Emoji, Prose, ProseCallout, ProseCode, ProseTable } from "@misty/ui";
+import { Button, Emoji, Prose, ProseCallout } from "@misty/ui";
 import {
   CircleAlert,
   Image as ImageIcon,
@@ -9,11 +9,8 @@ import {
 } from "lucide-react";
 import {
   isValidElement,
-  createContext,
-  Fragment,
   memo,
   startTransition,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -24,12 +21,13 @@ import {
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import { ReplyTable } from "@/features/agents/conversations/view/ReplyTable";
+import { CodeBlock, MarkdownSource } from "./MarkdownCodeBlock";
 import { FileLink } from "./fileLinks/FileLink";
 import { localPathOfFileUrl } from "@/shared/platform/open_external_link";
 import { isLinkableFilePath, toFileLink } from "./fileLinks/file_links";
 import { readableJson } from "@misty/work/markdown/readable_json";
 import { healMarkdown } from "@misty/work/markdown/heal_markdown";
-import { closedFence, useCodeTokens } from "./streaming/shiki_tokens";
 import { splitMarkdown } from "./streaming/markdown_chunks";
 import { createRevealPlan } from "./streaming/reveal_plan";
 import { RevealText } from "./streaming/RevealText";
@@ -39,8 +37,6 @@ import { useLiveReveal } from "./streaming/use_live_reveal";
 import { useMathPlugin } from "./use_math_plugin";
 
 type HastPosition = { start: { offset?: number }; end: { offset?: number } };
-
-const MarkdownSource = createContext({ source: "", live: false });
 
 type HastNode = {
   type: string;
@@ -109,7 +105,9 @@ const baseComponents: Components = {
       </CodeBlock>
     );
   },
-  table: ({ children }) => <ProseTable>{children}</ProseTable>,
+  table: ({ node, children }) => (
+    <ReplyTable node={node as unknown as HastNode | undefined}>{children}</ReplyTable>
+  ),
   blockquote: ({ node, children }) => {
     const kind = (node as unknown as HastNode | undefined)?.properties?.dataCallout as
       CalloutKind | undefined;
@@ -274,8 +272,16 @@ const MarkdownBody = memo(function MarkdownBody({
   );
   const [revealEnabled, setRevealEnabled] = useState(streaming);
   if (streaming && !revealEnabled) setRevealEnabled(true);
+  useEffect(() => {
+    if (!streaming && revealEnabled) {
+      setRevealEnabled(false);
+    }
+  }, [streaming, revealEnabled]);
   const large = text.length > PROGRESSIVE_MARKDOWN_FROM;
-  const chunks = useMemo(() => (large ? splitMarkdown(text) : []), [large, text]);
+  const chunks = useMemo(
+    () => (large ? splitMarkdown(text, streaming ? LIVE_BLOCK_TARGET : undefined) : []),
+    [large, streaming, text],
+  );
   const [markdownReadyFor, setMarkdownReadyFor] = useState<string | null>(null);
   const [visibleChunks, setVisibleChunks] = useState(0);
   useEffect(() => {
@@ -419,48 +425,3 @@ const MarkdownBody = memo(function MarkdownBody({
 const LIVE_BLOCK_TARGET = 1_500;
 
 const blockKey = (block: { start: number; text: string }) => `${block.start}\u0000${block.text}`;
-
-function CodeBlock({
-  language,
-  code,
-  start,
-  end,
-  children,
-}: {
-  language?: string;
-  code: string;
-  start?: number;
-  end?: number;
-  children: ReactNode;
-}) {
-  const pre = useRef<HTMLPreElement>(null);
-  const { source, live } = useContext(MarkdownSource);
-  const settled = !live || (start != null && end != null && closedFence(source.slice(start, end)));
-  const lines = useCodeTokens(code, language, settled);
-  return (
-    <ProseCode
-      ref={pre}
-      language={language}
-      actions={
-        <CopyButton label="Copy code" size="sm" value={() => pre.current?.textContent ?? ""} />
-      }
-    >
-      {lines ? (
-        <code>
-          {lines.map((line, row) => (
-            <Fragment key={row}>
-              {row ? "\n" : null}
-              {line.map((token, index) => (
-                <span key={index} style={{ color: token.color }}>
-                  {token.content}
-                </span>
-              ))}
-            </Fragment>
-          ))}
-        </code>
-      ) : (
-        children
-      )}
-    </ProseCode>
-  );
-}

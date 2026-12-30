@@ -1,4 +1,12 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { ChevronDown, ChevronUp, List, ListOrdered } from "lucide-react";
 import {
   BackButton,
@@ -23,6 +31,7 @@ import {
 } from "@misty/work/turns/question_answers";
 import { useTurnAnswers } from "@/features/agents/turns/turn_answers";
 import { answerEngineQuestion } from "./engine_api";
+import { forgetQuestionDraft, useQuestionDraft } from "./question_drafts";
 import { useQuestionProgress } from "./use_question_progress";
 import {
   pickQuestionFile,
@@ -54,6 +63,7 @@ function setAside(question: Question, choice: QuestionChoice | undefined) {
 type QuestionProps = {
   runId: string;
   item: ItemOf<"input_request">;
+  conversationId?: string;
   checkRun?: (runId: string) => void;
   privateFiles?: boolean;
 };
@@ -70,12 +80,39 @@ export function EngineQuestionCard(props: QuestionProps) {
     item.questions,
     Boolean(privateFiles && checkRun && questionWaiting(item)),
   ]);
-  return <QuestionRequest key={key} {...props} />;
+  return (
+    <div data-question-request={key}>
+      <QuestionRequest key={key} requestKey={key} {...props} />
+    </div>
+  );
 }
 
-function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps) {
-  const { answerQuestion = answerEngineQuestion, mayAnswer } = useTurnAnswers();
-  const [choices, setChoices] = useState(new Map<string, QuestionChoice>());
+function QuestionRequest({
+  requestKey,
+  runId,
+  item,
+  conversationId,
+  checkRun,
+  privateFiles,
+}: QuestionProps & { requestKey: string }) {
+  const {
+    answerQuestion = answerEngineQuestion,
+    mayAnswer,
+    mayAnswerQuestion,
+    maySkipQuestion,
+    questionHint,
+    questionAnsweredBy,
+  } = useTurnAnswers();
+  // Claude keys answers by question text. Codex also maps the text back to a native ID.
+  const distinct =
+    new Set(item.questions.map((q) => q.id)).size === item.questions.length &&
+    new Set(item.questions.map((q) => q.question)).size === item.questions.length;
+  const { draft, change } = useQuestionDraft(
+    requestKey,
+    { runId, itemId: item.id, conversationId, count: item.questions.length },
+    distinct && item.questions.length > 1,
+  );
+  const { choices } = draft;
   const [files, setFiles] = useState(new Map<string, QuestionFile[]>());
   const [preparing, setPreparing] = useState<string>();
   const pending = useRef<symbol | null>(null);
@@ -83,18 +120,29 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
   const [sent, setSent] = useState<"answered" | "skipped">();
   const [error, setError] = useState("");
   const waiting = questionWaiting(item);
-  const closed = !waiting || Boolean(sent) || !mayAnswer(runId);
+  useEffect(() => {
+    if (!waiting) forgetQuestionDraft(requestKey);
+  }, [requestKey, waiting]);
+  const canAnswer = mayAnswerQuestion ? mayAnswerQuestion(runId, item) : mayAnswer(runId);
+  const canSkip = maySkipQuestion ? maySkipQuestion(runId, item) : true;
+  const closed = !waiting || Boolean(sent) || !canAnswer;
+  const answeredBy =
+    questionAnsweredBy?.(runId, item) ?? (item.answeredByName?.trim() || undefined);
+  const hint = waiting ? questionHint?.(runId, item) : undefined;
+  const recordedAnswers =
+    item.answers && typeof item.answers === "object"
+      ? (item.answers as Record<string, string | string[] | undefined>)
+      : undefined;
   const busy = sending || preparing !== undefined;
   const progress = useQuestionProgress(
     item.questions,
     (q) => Boolean(answerOf(q, choices.get(q.question)) || files.get(q.id)?.length),
     closed || busy,
+    // What was asked and answered shows whole.
+    { page: closed ? null : draft.page, hidden: draft.hidden },
+    (next) => change(() => next),
   );
   const full = Array.from(files.values()).flat().length >= maxMistyDraftAttachments;
-  // Claude keys answers by question text. Codex also maps the text back to a native ID.
-  const distinct =
-    new Set(item.questions.map((q) => q.id)).size === item.questions.length &&
-    new Set(item.questions.map((q) => q.question)).size === item.questions.length;
   const canAttach = privateFiles && checkRun && !closed && distinct;
   useLayoutEffect(
     () => () => {
@@ -133,12 +181,12 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
   };
 
   const pick = (question: Question, label: string) => {
-    setChoices((current) => withPicked(current, question, label));
+    change((current) => ({ choices: withPicked(current.choices, question, label) }));
     progress.afterSelection(question);
   };
   const write = (question: Question, own: string) => {
     progress.cancel();
-    setChoices((current) => withOwn(current, question, own));
+    change((current) => ({ choices: withOwn(current.choices, question, own) }));
   };
 
   const send = async (skip: boolean) => {
@@ -321,7 +369,7 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
             </IconButton>
           )}
           <IconButton
-            label={collapsed ? "Expand questions" : "Collapse questions"}
+            label={collapsed ? "Show question" : "Hide question"}
             aria-expanded={!collapsed}
             disabled={busy}
             onClick={progress.toggleCollapse}
@@ -338,13 +386,24 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
             {sent === "skipped"
               ? "Skipped"
               : sent === "answered"
-                ? "Answered"
-                : waiting
-                  ? "Waiting for an answer"
-                  : "No longer waiting"}
+                ? answeredBy
+                  ? `Answered by ${answeredBy}`
+                  : "Answered"
+                : !waiting && recordedAnswers
+                  ? answeredBy
+                    ? `Answered by ${answeredBy}`
+                    : "Answered"
+                  : waiting
+                    ? (hint ?? "Waiting for an answer")
+                    : "No longer waiting"}
           </Text>
         ) : (
           <>
+            {hint ? (
+              <Text size="meta" tone="muted" className="mr-auto">
+                {hint}
+              </Text>
+            ) : null}
             {guided ? (
               <>
                 {progress.index > 0 && (
@@ -367,9 +426,11 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
                 Answer
               </Button>
             )}
-            <Button variant="quiet" disabled={busy} onClick={() => void send(true)}>
-              Skip
-            </Button>
+            {canSkip ? (
+              <Button variant="quiet" disabled={busy} onClick={() => void send(true)}>
+                Skip
+              </Button>
+            ) : null}
           </>
         )
       }
@@ -380,16 +441,38 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
           ref={progress.optionsRef}
           className="grid min-w-0 gap-3"
         >
-          {answers(first)}
-          {!guided &&
-            item.questions.slice(1).map((question) => (
-              <div key={question.id || question.question} className="grid min-w-0 gap-2 pt-2">
-                <Text wrap size="control" tone="bright" weight="medium">
-                  {question.question}
-                </Text>
-                {answers(question)}
-              </div>
-            ))}
+          {!waiting && recordedAnswers ? (
+            item.questions.map((question) => {
+              const value = recordedAnswers[question.question] ?? recordedAnswers[question.id];
+              const shown = Array.isArray(value) ? value.join(", ") : value;
+              if (!shown) return null;
+              return (
+                <div key={question.id || question.question} className="grid min-w-0 gap-1">
+                  {item.questions.length > 1 ? (
+                    <Text wrap size="meta" tone="muted">
+                      {question.question}
+                    </Text>
+                  ) : null}
+                  <Text wrap size="control" tone="bright">
+                    {shown}
+                  </Text>
+                </div>
+              );
+            })
+          ) : (
+            <>
+              {answers(first)}
+              {!guided &&
+                item.questions.slice(1).map((question) => (
+                  <div key={question.id || question.question} className="grid min-w-0 gap-2 pt-2">
+                    <Text wrap size="control" tone="bright" weight="medium">
+                      {question.question}
+                    </Text>
+                    {answers(question)}
+                  </div>
+                ))}
+            </>
+          )}
         </div>
       )}
     </QuestionPanel>

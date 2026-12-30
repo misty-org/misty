@@ -55,10 +55,6 @@ pub(super) const READ_ONLY: &[&str] = &[
     "folder.list",
     "folder.read",
     "log.work.read",
-    "integration.search",
-    "integration.schemas",
-    "integration.connected",
-    "integration.connect",
     "browser.request_user_action",
     "screen.look",
     "agent.list",
@@ -565,8 +561,9 @@ impl AppToolHost {
                 journal.finish(&call.run_id, &key, &outcome).await;
                 return outcome;
             }
-            let input =
-                match tool_gate::admit_from_host(&self.app, &store, &facts, &call, approved).await {
+            let input = match tool_gate::admit_from_host(&self.app, &store, &facts, &call, approved)
+                .await
+            {
                 Admission::Run(input) => input,
                 Admission::Done(outcome) => {
                     journal.finish(&call.run_id, &key, &outcome).await;

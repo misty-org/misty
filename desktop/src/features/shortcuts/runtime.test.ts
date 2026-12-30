@@ -14,10 +14,10 @@ describe("shortcut dispatcher", () => {
 
   it("runs a tool's shortcut only while that tool is focused", () => {
     useWorkspaceStore.getState().openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
       instancePolicy: "single",
     });
     const spaceHandler = vi.fn();
@@ -69,10 +69,10 @@ describe("shortcut dispatcher", () => {
 
   it("protects typing targets unless a command opts in", () => {
     useWorkspaceStore.getState().openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Files",
-      route: "/agents",
+      route: "/build",
       instancePolicy: "single",
     });
     const handler = vi.fn();
@@ -205,10 +205,10 @@ describe("shortcut dispatcher", () => {
     expect(tabHandler).not.toHaveBeenCalled();
 
     store.openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
       instancePolicy: "multiple",
     });
     expect(dispatchShortcutEvent(two())).toBe(true);

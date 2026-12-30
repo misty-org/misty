@@ -4,11 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiMocks, xtermMocks, resizeMocks, fontMocks } from "./terminal_view.fixture";
 import { TerminalView } from "./TerminalView";
-import {
-  DEFAULT_MONO_STACK,
-  TERMINAL_FONT_SIZE,
-  computedMonoFontStack,
-} from "@/shared/lib/terminal/appearance";
+import { DEFAULT_MONO_STACK, TERMINAL_FONT_SIZE } from "@/shared/lib/terminal/appearance";
 import {
   clearTerminalSessionState,
   receiveTerminalClosed,
@@ -18,18 +14,6 @@ import { TERMINAL_GONE } from "./terminal_api";
 
 const ID = "tab-1";
 const CWD = "/tmp/project";
-
-describe("terminal font", () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it("prefers the computed --font-mono stack, trimmed", () => {
-    vi.spyOn(window, "getComputedStyle").mockReturnValue({
-      getPropertyValue: (name: string) =>
-        name === "--font-mono" ? '  "Foo Bar", monospace  ' : "",
-    } as unknown as CSSStyleDeclaration);
-    expect(computedMonoFontStack()).toBe('"Foo Bar", monospace');
-  });
-});
 
 describe("TerminalView wiring", () => {
   let container: HTMLDivElement | null = null;
@@ -113,7 +97,7 @@ describe("TerminalView wiring", () => {
     expect(term.keyHandler).toBeUndefined();
     expect(term.openedWith).not.toBeNull();
     expect(xtermMocks.fits[0].fit).toHaveBeenCalled();
-    expect(apiMocks.open).toHaveBeenCalledWith(ID, CWD, 80, 24, true, false, undefined);
+    expect(apiMocks.open).toHaveBeenCalledWith(ID, CWD, 80, 24, true, false, undefined, 600, 360);
     expect(fontMocks.load).toHaveBeenCalledWith(expect.stringMatching(/^12.5px .*monospace$/));
   });
 
@@ -166,7 +150,7 @@ describe("TerminalView wiring", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(170);
     });
-    expect(apiMocks.resize).toHaveBeenCalledExactlyOnceWith(ID, term.cols, term.rows);
+    expect(apiMocks.resize).toHaveBeenCalledExactlyOnceWith(ID, term.cols, term.rows, 600, 360);
   });
 
   it("drops a late font load after unmount", async () => {
@@ -213,7 +197,7 @@ describe("TerminalView wiring", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(170);
     });
-    expect(apiMocks.resize).toHaveBeenLastCalledWith(ID, 96, 18);
+    expect(apiMocks.resize).toHaveBeenLastCalledWith(ID, 96, 18, 720, 270);
   });
 
   it("drops a pending resize when the view unmounts first", async () => {
@@ -320,8 +304,10 @@ describe("TerminalView wiring", () => {
       [ID, "\x1b[?1;2c"],
     ]);
     apiMocks.write.mockClear();
-    // A question drawn together with the prompt has nobody left to read its answer.
+    // What the shell asks the terminal is answered at once, before any typing.
     await act(async () => term.emitData("\x1b[4;632;1144t"));
+    expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "\x1b[4;632;1144t");
+    apiMocks.write.mockClear();
     term.modes.bracketedPasteMode = true;
     await drawn();
     expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "ls\x1b[200~ -a\x1b[201~\r");
@@ -440,7 +426,17 @@ describe("TerminalView wiring", () => {
     await flush();
     expect(xtermMocks.instances[0].writes.join("")).toContain("[The shell ended]");
     expect(container!.querySelector(".terminal-host")?.hasAttribute("hidden")).toBe(false);
-    expect(apiMocks.open).toHaveBeenCalledExactlyOnceWith(ID, CWD, 80, 24, true, true, "scope");
+    expect(apiMocks.open).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      CWD,
+      80,
+      24,
+      true,
+      true,
+      "scope",
+      600,
+      360,
+    );
     expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "x");
   });
 

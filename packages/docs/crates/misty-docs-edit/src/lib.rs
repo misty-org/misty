@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The closed editing op set on `v1::Document` (doc 59).
+//! The closed editing op set on `v1::Document`.
 //!
 //! Editing mutates the **same model that is rendered** (`v1::Document`), not the
 //! minimal v0 model the Phase-0 transaction layer edits. This crate is the choke
-//! point (doc 45 I1): [`apply`] takes an [`Operation`] (the closed set, I2),
+//! point: [`apply`] takes an [`Operation`] (the closed set, I2),
 //! mutates the document in place, and returns the **inverse** operation so undo/
 //! redo are just re-applying inverses.
 //!
-//! Positions are the **layout anchor space** shared with hit-testing (doc 58 §3):
+//! Positions are the **layout anchor space** shared with hit-testing:
 //! `(NodeId paragraph, u32 byte_offset)`, a node-relative UTF-8 byte offset into
 //! the paragraph's shaped plain text (`node_plain_text`). No grapheme/affinity
 //! model, no byte↔grapheme bridge — hit-testing, selection, and editing all speak
@@ -17,7 +17,7 @@
 //! The operation set is intentionally additive and bounded: text/paragraph/run,
 //! table structure/properties, exact-range hyperlink edits, and bookmark
 //! create/rename/delete are supported. Partial edits inside nested wrappers and
-//! broader object editing remain explicit follow-ups (doc 59 staging).
+//! broader object editing remain explicit follow-ups.
 
 use misty_docs_model::NodeId;
 use serde::{Deserialize, Serialize};
@@ -33,7 +33,7 @@ use misty_docs_model::v1::{
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::collections::HashSet;
-// A separate `use` line for the field-editing types (doc 59 InsertField slice).
+// A separate `use` line for the field-editing types.
 use misty_docs_model::v1::FieldUpdateState;
 use misty_docs_model::v1::FormFieldKind;
 use misty_docs_model::v1::LineNumbering;
@@ -122,7 +122,7 @@ pub mod refusal;
 // broke on merged cells in a different way.
 pub mod table_structure;
 
-// The identity space one operation mints in (doc 150 §9.3). Its own module because it is
+// The identity space one operation mints in. Its own module because it is
 // the thing that makes `apply` a pure function of (document, operation): with a `Mint`
 // carried by the operation there is no generator in `apply` at all, so an identity this
 // crate creates is one the operation declared, and two replicas name it the same way.
@@ -135,7 +135,7 @@ pub mod mint;
 pub mod protection;
 
 // A PARTICIPANT's access level, which is a different authority from the document's own
-// protection (`152` §10 Q4/Q5). Its own module because the grant is the outer gate and
+// protection. Its own module because the grant is the outer gate and
 // `protection` is the inner one, because the relay needs the same judgement with no document in
 // hand, and because a capability a client could state is a capability a client can forge — so
 // the type that carries one has no constructor that takes anything off a wire.
@@ -457,7 +457,7 @@ pub struct SplitProperties {
 }
 
 /// The closed editing op set (I2). Slice 1 carries the two text ops; structural
-/// and object ops are additive variants (doc 59).
+/// and object ops are additive variants.
 #[derive(Deserialize, Serialize, Clone, Debug, Eq, PartialEq)]
 pub enum Operation {
     /// Insert `text` at a caret position.
@@ -813,7 +813,7 @@ pub enum Operation {
     ///
     /// Every other `SetSection*` operation edits a boundary that already exists,
     /// so before this variant a section could be reformatted but never created:
-    /// `docs/130` §4.3's finding that no operation authors a break was, for the
+    /// the finding that no operation authors a break was, for the
     /// section case, exactly this hole. Page and column breaks needed nothing new
     /// (see [`breaks`]); this is the one addition, and it is one variant rather
     /// than an insert/remove pair because — like
@@ -828,7 +828,7 @@ pub enum Operation {
     ///   followed it — so a section split undoes exactly, list order included.
     ///
     /// Positions are named by [`SectionId`], never by list index, so the anchor is
-    /// a node id like every other operation's (doc 45 I3). Rejected, leaving the
+    /// a node id like every other operation's. Rejected, leaving the
     /// document unchanged, when `at` names no section, when both fields are `None`,
     /// when the inserted boundary's id is already in use, or when the result does
     /// not validate. O(sections) — the list holds one entry per `w:sectPr`, not one
@@ -867,7 +867,7 @@ pub enum Operation {
     /// `Definitions::numbering` and then send only the paragraph re-pointing through the
     /// log. The definition was therefore not in the commit: undo put the paragraph back and
     /// left the definition behind, and a session would have fanned out a paragraph pointing
-    /// at a definition no other replica had. `147`/ADR-005 say every mutation is an
+    /// at a definition no other replica had. The design says every mutation is an
     /// operation; these three make that true rather than nearly true.
     ///
     /// Inverse: the same operation carrying the previous definition, or `None` where there
@@ -956,10 +956,10 @@ pub enum Operation {
     /// `DocumentProtection` is `Copy` and three fields wide, so unlike the
     /// definition operations it needs no `Box`.
     ///
-    /// **Why it exists.** ADR-052 made `readOnly`, `comments` and `trackedChanges`
-    /// *enforced* at this crate's protection check, and nothing could *set* them —
-    /// so a document that arrived protected was permanently restricted in this
-    /// editor while Word and ONLYOFFICE both offer Review ▸ Restrict Editing. The
+    /// **Why it exists.** The design made `readOnly`, `comments` and
+    /// `trackedChanges` *enforced* at this crate's protection check, and nothing
+    /// could *set* them — so a document that arrived protected was permanently
+    /// restricted in this editor while Word offers Review ▸ Restrict Editing. The
     /// capability was enforced and unreachable, which is the sharpest form of the
     /// "modeled is not shipped" failure.
     ///
@@ -970,11 +970,11 @@ pub enum Operation {
     /// or impose one, but never lift a restriction and then edit under the lift.
     ///
     /// **Authority.** The local reader is the only authority there is: a
-    /// host-signed participant grant (`152` §10 Q4) does not exist yet, so anyone
+    /// host-signed participant grant does not exist yet, so anyone
     /// who can open the document can lift its restriction. That is exactly what
     /// Word does with an **unpassworded** restriction. Password material
     /// (`w:hash`, `w:salt`, `w:cryptSpinCount`, …) is deliberately not modelled and
-    /// not verified — ADR-052 records why: this is policy, not security, and
+    /// not verified — the design records why: this is policy, not security, and
     /// verifying a hash would invite the claim that the restriction holds against
     /// an adversary when the legacy hash is removable by editing one XML attribute.
     ///
@@ -1073,7 +1073,7 @@ pub enum Operation {
     /// sequence of them can reach a document that holds a generated table of
     /// contents: the two halves have to land together or neither may land. Hence a
     /// variant rather than a field added to [`Operation::InsertBlocks`], which
-    /// would change that op's shape for every existing caller (ADR-030 I2 is about
+    /// would change that op's shape for every existing caller (the design is about
     /// keeping the set CLOSED and additive, and a new variant is additive).
     ///
     /// Body-level only: a field range inside a table cell or content control is
@@ -1146,7 +1146,7 @@ pub enum Operation {
         reference_id: NodeId,
     },
     /// Mint an empty header or footer body in the matching definition map
-    /// (docs/85 §8.3 `CreateHeaderFooterBody`).
+    /// (`CreateHeaderFooterBody`).
     ///
     /// Creating the body is separate from linking a section to it because the
     /// two are independently useful: unlinking a section ("Link to Previous"
@@ -1172,7 +1172,7 @@ pub enum Operation {
         id: HeaderFooterId,
     },
     /// Point a section's header/footer variant at a body, or remove the
-    /// reference (docs/85 §8.3 `SetSectionRunningRef`).
+    /// reference (`SetSectionRunningRef`).
     ///
     /// `None` is how "Link to Previous" is expressed: OOXML models inheritance by
     /// a section OMITTING a reference, so removing it makes the section inherit
@@ -1189,7 +1189,7 @@ pub enum Operation {
         reference: Option<HeaderFooterId>,
     },
     /// Turn a section's distinct first-page header/footer on or off
-    /// (`w:titlePg`) — Word's "Different First Page" (docs/85 §9-Q6, decided in
+    /// (`w:titlePg`) — Word's "Different First Page" (the design-Q6, decided in
     /// #462). Self-inverse, carrying the previous value.
     ///
     /// The flag only says a First variant APPLIES; the variant's content is a
@@ -1257,8 +1257,8 @@ pub enum Operation {
     /// Replace the footnote or endnote options (`w:footnotePr`/`w:endnotePr`) —
     /// Word's Footnote and Endnote dialog: location, number format, start at and
     /// restart — of one section, or of the document's own defaults in
-    /// `w:settings` when `section` is `None`, leaving every other property alone
-    /// (`docs/153` `page.note.settings`).
+    /// `w:settings` when `section` is `None`, leaving every other property
+    /// alone.
     ///
     /// Self-inverse, carrying the previous options. Rejected (doc left unchanged)
     /// when a value falls outside the model's domain (a number format token over
@@ -1478,9 +1478,9 @@ impl EditError {
     /// variant has one.
     ///
     /// The `refused: ` prefix is the host's marker for "already explained, pass
-    /// it through verbatim" (`webapp/src/edit_errors.mjs`), the same contract
-    /// [`crate::breaks::BreakRefusal::reason`] uses. Every other variant is internal
-    /// vocabulary the host must translate, and returns `None`.
+    /// it through verbatim" (misty-ui's `docs/src/edit_errors.ts`), the same
+    /// contract [`crate::breaks::BreakRefusal::reason`] uses. Every other variant is
+    /// internal vocabulary the host must translate, and returns `None`.
     ///
     /// O(1).
     #[must_use]
@@ -1622,7 +1622,7 @@ fn field_result_refusal(field: &Field) -> FieldRefusal {
 /// no id generator, so it cannot name a node the operation did not pay for. That is what
 /// makes it a pure function of `(doc, mint, op)` and therefore replayable — two replicas
 /// applying the same operation to the same state produce byte-identical documents, node
-/// names included (doc 150 §9.3).
+/// names included.
 ///
 /// The returned inverse must be applied with [`Mint::inverse`] of the same mint, which is
 /// an involution, so undoing and redoing an edit restores the identities it first minted
@@ -2354,9 +2354,9 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
             // **Validated BEFORE the swap, and scoped to what this operation can break.**
             //
             // This used to be a `doc.validate()` after the swap, with a rollback — one
-            // whole-document pass per suggested keystroke, which is `104` HF-111 and the one
-            // violation `107` §4 B1 names by number. Measured on a 200-paragraph document a
-            // suggested keystroke cost five document walks and one whole-document
+            // whole-document pass per suggested keystroke, which is the
+            // one violation the design names by number. Measured on a 200-paragraph document
+            // a suggested keystroke cost five document walks and one whole-document
             // validation against a plain keystroke's two walks and none.
             //
             // What an inline replacement can break is inline invariants: empty runs,
@@ -2369,7 +2369,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
             // The residual, stated rather than hidden: a replacement carrying a node id that
             // already exists ELSEWHERE is not visible from one paragraph and costs
             // O(document) to find. That residual is shared with every other
-            // content-carrying operation (`147` §3.2), is what the per-replica identity
+            // content-carrying operation, is what the per-replica identity
             // partition makes unreachable in practice, and is caught at the next validation
             // point.
             //
@@ -2394,7 +2394,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
             // affected paragraph, so on the owner's 1.3-million-paragraph file that was
             // 1.3M x 1.3M block visits for a command the reader is waiting on.
             // `swap_paragraph_inlines` is O(document + entries) whatever the entry count, and
-            // `107` §4.1 named it as the residual to close.
+            // the design named it as the residual to close.
             let previous_paragraphs = swap_paragraph_inlines(doc, paragraphs)?;
             let previous_comments = comments.as_ref().map(|replacement| {
                 std::mem::replace(&mut doc.definitions_mut().comments, replacement.clone())
@@ -2643,7 +2643,7 @@ pub fn apply(doc: &mut Document, mint: Mint, op: &Operation) -> Result<Operation
                 chart: previous.map(Box::new),
             })
         }
-        // ADR-059. A swap, and deliberately not a validate-and-roll-back like the four
+        // A swap, and deliberately not a validate-and-roll-back like the four
         // definition tables above: every `DocumentProtection` value is in the model's domain
         // (two bools and a five-valued enum) and the field is read by nothing that could be
         // left dangling, so there is no invalid state to refuse. `None` is the absence of a
@@ -3836,9 +3836,9 @@ fn set_object_extent_in_inlines(
             // picture (`embedded_object_items`) and `collect_para_objects` reports it
             // as an inline image, so the host draws resize handles on it. Without
             // this arm those handles answered `NodeNotFound` — the same
-            // selectable-but-uneditable hole HF-214 is about, one node kind over.
-            // Its extent is mandatory in the model, so a `None` request leaves it
-            // unchanged exactly as it does for an anchored drawing.
+            // selectable-but-uneditable hole an earlier change is about, one node
+            // kind over. Its extent is mandatory in the model, so a `None` request
+            // leaves it unchanged exactly as it does for an anchored drawing.
             InlineNode::EmbeddedObject(embedded) if embedded.id == object => {
                 let previous = Some(embedded.extent);
                 if let Some(new) = extent {
@@ -4723,7 +4723,7 @@ fn is_removable_inline_node(node: &InlineNode) -> bool {
 /// on and [`Operation::DeleteObject`] removes.
 ///
 /// `EmbeddedObject` is in the set, and leaving it out was the sharpest form of
-/// the "built is not reachable" failure (`SKILL` §9 rule 4). A chart, diagram or
+/// the "built is not reachable" failure. A chart, diagram or
 /// OLE object paints — as a composed chart box, or as its cached preview
 /// picture — and `misty-docs-wasm`'s `collect_para_objects` reports it as a
 /// selectable object, so the host drew a selection frame and a delete affordance
@@ -5310,8 +5310,8 @@ pub fn caret_run_properties(
     // which is what a rule enumerating its surfaces costs.
     let para = find_paragraph_any(document, node)?;
     // Flatten across final-with-markup wrappers so a caret resting inside a
-    // pending tracked revision reflects that run's formatting (docs/81
-    // REVIEW-GAP-030), not the paragraph default.
+    // pending tracked revision reflects that run's formatting, not the
+    // paragraph default.
     let segs = flatten_run_segments(&para.inlines);
     segs.iter()
         .find(|s| offset > s.start && offset <= s.end)
@@ -5355,10 +5355,9 @@ pub fn run_properties_in_paragraph_range(
     }
     // Descend into final-with-markup-contributing wrappers so a selection that
     // touches a run inside a pending tracked revision (or hyperlink/SDT)
-    // reflects that run's real formatting, matching the copy/layout projections
-    // (docs/81 REVIEW-GAP-030). The editing/split paths keep using
-    // `run_segments` (top-level runs only) because revision-aware splitting is
-    // separate work (REVIEW-GAP-007).
+    // reflects that run's real formatting, matching the copy/layout
+    // projections. The editing/split paths keep using `run_segments` (top-level
+    // runs only) because revision-aware splitting is separate work.
     flatten_run_segments(&para.inlines)
         .into_iter()
         .filter(|s| s.end > start && s.start < end && s.start < s.end)
@@ -5398,7 +5397,7 @@ pub fn run_property_spans(para: &Paragraph) -> Vec<RunPropertySpan<'_>> {
 /// carry "which sub-document am I in".
 ///
 /// So this is derived on demand rather than threaded through op signatures: the
-/// closed op set (doc 45, invariant I2) keeps addressing positions by `NodeId`,
+/// closed op set (invariant I2) keeps addressing positions by `NodeId`,
 /// and resolution finds the surface that id belongs to.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Surface {
@@ -5484,7 +5483,7 @@ fn collect_text_box_blocks<'a>(blocks: &'a [BlockNode], out: &mut Vec<&'a [Block
     // `Hyperlink`, `Field`, so a text box wrapped in an inline content control or
     // in a tracked insertion was not a surface at all: `surface_block_lists` never
     // listed it, and every by-id read and every edit that resolves through a
-    // surface therefore could not see inside it (HF-194/195's shape).
+    // surface therefore could not see inside it (the shape).
     fn from_inlines<'a>(inlines: &'a [InlineNode], out: &mut Vec<&'a [BlockNode]>) {
         for inline in inlines {
             match inline_descent(inline) {
@@ -5902,7 +5901,7 @@ fn find_paragraph_in_group_mut(children: &mut [GroupChild], id: NodeId) -> Optio
 /// The inline half of [`find_paragraph`]. Descent is the one declared container
 /// set, so a paragraph inside a text box inside an inline content control or a
 /// tracked insertion resolves (it descended `TextBox`/`Hyperlink`/`Field`/`Group`
-/// and stopped, which is HF-194/195's shape in the edit crate).
+/// and stopped, which is the shape in the edit crate).
 ///
 /// A shape GROUP can hold text boxes, and groups nest, so a paragraph can be
 /// arbitrarily deep inside one. Their ids are in the same document-wide space
@@ -5980,7 +5979,7 @@ pub fn find_paragraph(blocks: &[BlockNode], id: NodeId) -> Option<&Paragraph> {
 ///
 /// # It counts the blocks the lookup examined, not the ones this crate walked
 ///
-/// `docs/109` HF-184 moved the by-id paragraph walk itself into
+/// An earlier change moved the by-id paragraph walk itself into
 /// `misty_docs_model::v1::locate`, where a bounded route cache can short-circuit
 /// it, so the blocks a lookup examines are now charged partly here and partly to
 /// `misty_docs_model::v1::route_block_visits`. This returns the **sum**, because
@@ -5992,7 +5991,7 @@ pub fn find_paragraph(blocks: &[BlockNode], id: NodeId) -> Option<&Paragraph> {
 /// stops a dead meter passing as a fast engine — and when the walk moved they read
 /// zero and went red while the engine had in fact got *faster*. A meter that
 /// measures one implementation rather than one quantity turns an improvement into
-/// a failure, which is `SKILL`'s "guards assert the guarantee, not the
+/// a failure, which is the house rule "guards assert the guarantee, not the
 /// circumstance" seen from the meter's side.
 #[must_use]
 pub fn block_visits() -> u64 {
@@ -6172,7 +6171,7 @@ fn index_group<'a>(children: &'a [GroupChild], out: &mut ParagraphIndex<'a>) {
 /// `find_paragraph_mut` is a linear scan that reads like an accessor at the call site, so
 /// calling it once per entry is O(entries x document). `Operation::UpdateReviewState` is
 /// given one entry per affected paragraph by "accept all changes", which on a large document
-/// is every paragraph — the quadratic that `107` §4.1 records as still open. This walks the
+/// is every paragraph — the quadratic that the design records as still open. This walks the
 /// surfaces once, keyed by a set, which is the fix that section names.
 ///
 /// # Errors
@@ -6339,7 +6338,7 @@ struct RunSeg {
 /// text — identical to `misty_docs_layout::flow::node_plain_text`'s accounting, so
 /// offsets align with hit-testing.
 ///
-/// # Why `TextBox` and `Group` are zero, and why that is not the HF-213 defect
+/// # Why `TextBox` and `Group` are zero, and why that is not the defect
 ///
 /// A text box and a group carry **separate stories**. Their paragraphs have ids in
 /// the same document-wide space, so a caret can be placed in one, but their byte
@@ -6349,7 +6348,7 @@ struct RunSeg {
 /// would put this function back into disagreement with `node_plain_text`, with
 /// `run_segments`, and with hit-testing — which is the disagreement the comment on
 /// the `Field` arm below records an earlier round of. So zero is the right answer
-/// and HF-213's `_ => 0` was, for these two, hiding a correct decision rather than
+/// and the `_ => 0` was, for these two, hiding a correct decision rather than
 /// a wrong one.
 ///
 /// What was wrong was the **mechanism**. Behind a catch-all, a 30th inline kind
@@ -6471,7 +6470,7 @@ pub fn field_text_len(field: &Field) -> u32 {
 /// Public for the same reason [`field_text_len`] is: the position map in
 /// `misty-docs-transaction` must know how long a paragraph is after an
 /// [`Operation::SetInlines`] or an [`Operation::UpdateReviewState`] rewrote it, so
-/// a caret beyond the new end can be brought back inside it (`107` P-4). One rule,
+/// a caret beyond the new end can be brought back inside it. One rule,
 /// read by both, rather than a second copy that could drift from `apply`'s.
 ///
 /// **O(inlines in the list)**; no document walk.
@@ -6487,8 +6486,8 @@ fn paragraph_text_len(para: &Paragraph) -> u32 {
 
 /// One run's projected byte range and its direct properties, flattened across
 /// the final-with-markup-contributing wrappers so a run inside a pending tracked
-/// revision (or hyperlink/SDT) is visible to read-only reflection queries
-/// (docs/81 REVIEW-GAP-030). Distinct from [`RunSeg`], which the editing/split
+/// revision (or hyperlink/SDT) is visible to read-only reflection queries.
+/// Distinct from [`RunSeg`], which the editing/split
 /// paths use for top-level runs only.
 struct FlatRun<'a> {
     /// Byte offset of the run's first byte in the projected paragraph text.
@@ -6564,7 +6563,7 @@ fn run_segments(inlines: &[InlineNode]) -> Vec<RunSeg> {
 /// A run leaf located by its index path from a paragraph's top-level `inlines`,
 /// descending through editing-transparent wrappers. `path[0]` indexes the
 /// paragraph's inlines; each later element indexes that wrapper's `inlines`.
-/// The mutation-capable counterpart of [`FlatRun`] (docs/86 REVIEW-GAP-007):
+/// The mutation-capable counterpart of [`FlatRun`]:
 /// where `flatten_run_segments` yields `&properties` for read-only reflection,
 /// this yields the path so the editing/split paths can descend into a run
 /// nested inside a `Revision`/`Hyperlink`/`Sdt` wrapper and mutate it.
@@ -6595,7 +6594,7 @@ struct RunPathSeg {
 ///   (see [`field_result_is_editable`]): a `FORMTEXT` blank, a `TOC`, a `SEQ`, a
 ///   `REF`. Text lands INSIDE such a field and stays part of it on write-back.
 /// * `TextBox`, `Group` — **not** transparent, and this is the correct answer
-///   rather than an HF-213 omission. They are separate stories: their paragraphs
+///   rather than an omission. They are separate stories: their paragraphs
 ///   have their own offset spaces, so an offset in *this* paragraph never resolves
 ///   into them. A caret in a box is a position on the box's own paragraph, reached
 ///   by `find_paragraph`, and that walk does enter both.
@@ -6932,7 +6931,7 @@ fn insert_text(
     // Strict interior first, descending into wrappers: an offset *inside* a run
     // nested in a pending insertion / hyperlink / SDT splices into that run, so
     // typing inside a suggestion lands there instead of appending a stray
-    // default-property run at the paragraph end (docs/86 REVIEW-GAP-007). A
+    // default-property run at the paragraph end. A
     // boundary offset falls through to the top-level logic below, which keeps
     // today's behaviour of not silently entering an adjacent wrapper.
     if let Some(seg) = collect_run_paths(inlines)
@@ -7109,7 +7108,7 @@ fn coalesce_adjacent_runs(inlines: &mut Vec<InlineNode>) {
     // Recurse into transparent wrappers so runs left adjacent *inside* a
     // hyperlink/revision/SDT by a nested edit are merged too. Merging never
     // crosses a wrapper boundary (a wrapper between two runs is not a run), so
-    // distinct suggestions and links stay distinct (docs/86 REVIEW-GAP-007).
+    // distinct suggestions and links stay distinct.
     for inline in inlines.iter_mut() {
         if let Some(children) = transparent_children_mut(inline) {
             coalesce_adjacent_runs(children);
@@ -7122,8 +7121,8 @@ fn coalesce_adjacent_runs(inlines: &mut Vec<InlineNode>) {
 /// **run** is then wholly inside or wholly outside the range. A transparent
 /// wrapper (hyperlink, contributing revision, SDT) only *partially* covered is
 /// descended into — its covered runs are removed and the wrapper is pruned if it
-/// empties — so a delete spanning pending and normal text works (docs/86
-/// REVIEW-GAP-007). A partially-covered *atomic* leaf (tab, symbol) still can't
+/// empties — so a delete spanning pending and normal text works. A
+/// partially-covered *atomic* leaf (tab, symbol) still can't
 /// be split, so it is refused (`Unsupported`) rather than silently mis-deleted.
 fn remove_covered_range(
     inlines: &mut Vec<InlineNode>,
@@ -7434,9 +7433,9 @@ fn join_paragraphs_in_inlines(
 /// wrapper straddling the offset is split recursively into two wrappers, one per
 /// side, each keeping the wrapper's identity and the trailing half taking a fresh
 /// id — so pressing Enter inside a pending suggestion, a hyperlink, or an SDT
-/// splits it across the two paragraphs instead of failing (docs/86
-/// REVIEW-GAP-007). At a boundary the inline goes wholly to one side. An atomic
-/// leaf cannot straddle a char-aligned offset, so it remains `Unsupported`.
+/// splits it across the two paragraphs instead of failing. At a boundary the
+/// inline goes wholly to one side. An atomic leaf cannot straddle a char-aligned
+/// offset, so it remains `Unsupported`.
 ///
 /// **O(inlines in this subtree)**.
 //
@@ -8127,7 +8126,7 @@ mod tests {
 
     #[test]
     fn accepting_every_change_is_linear_in_the_document_not_quadratic() {
-        // `107` §4.1 recorded this as the open residual: `UpdateReviewState` resolved each
+        // The design recorded this as the open residual: `UpdateReviewState` resolved each
         // entry with `find_paragraph_mut`, a linear scan, inside a loop over the entries —
         // the same lookup-by-id-inside-a-loop-over-ids that made `documentOutline` never
         // return. "Accept all changes" passes one entry per affected paragraph, so on the
@@ -10139,7 +10138,7 @@ mod tests {
         }
     }
 
-    /// docs/108 Decision 1. Backspace a centred paragraph into a left-aligned one,
+    /// Backspace a centred paragraph into a left-aligned one,
     /// then undo: the centred paragraph must come back centred. The inverse split
     /// used to copy the FIRST paragraph's properties onto both halves, so a heading
     /// or a list item came back as body text and nothing said so.
@@ -10648,7 +10647,7 @@ mod tests {
     }
 
     /// Word's "Line Numbers": a section rule, self-inverse. The
-    /// engine has painted `w:lnNumType` since P1F-36; this is the op that lets a
+    /// engine has painted `w:lnNumType`; this is the op that lets a
     /// user ask for it.
     #[test]
     fn line_numbering_installs_and_restores() {
@@ -11977,7 +11976,7 @@ mod tests {
     /// Everything but the anchor is the type's own default, deliberately: this
     /// fixture is about what happens to a projection when its anchor is removed
     /// positionally, and a hand-built plot area would say nothing about that while
-    /// making the shape harder to read. (`SKILL` §5a warns against reaching for a
+    /// making the shape harder to read. (the house rule warns against reaching for a
     /// default to satisfy the compiler; the warning is about a field whose value the
     /// test is *supposed* to be checking, which is not this.)
     fn chart_fixture(object: NodeId) -> (InlineNode, Chart) {
@@ -12483,7 +12482,7 @@ mod tests {
         assert!(!d.definitions().styles.contains_key(&sid));
     }
 
-    // --- REVIEW-GAP-007: revision-aware range splitting -------------
+    // --- Revision-aware range splitting -------------
 
     /// A hyperlink wrapping one run, for the wrapper-descent tests.
     fn hyperlink(id: u64, run_id: u64, text: &str) -> InlineNode {
@@ -12908,7 +12907,7 @@ mod tests {
 
     #[test]
     fn deleting_one_end_of_a_field_range_is_refused_and_changes_nothing() {
-        // `109` HF-270, measured: removing the block that holds the end marker
+        // Measured: removing the block that holds the end marker
         // used to succeed, leave the document failing `validate` with
         // `UnbalancedFieldRange`, and get the next unrelated edit refused.
         let field = FieldRangeId::new(n(39));
@@ -14211,10 +14210,10 @@ mod tests {
     /// The defect: every keystroke resolved its paragraph by TWO whole-document
     /// walks — `surface_of` for the owning surface and `find_paragraph_mut` for the
     /// paragraph inside it — and the second one counted its own cost, so the engine
-    /// was instrumenting the walk it was doing. `107` §4 says per-interaction work
-    /// is O(1) in document size; this is where that was not true.
+    /// was instrumenting the walk it was doing. The design says per-interaction
+    /// work is O(1) in document size; this is where that was not true.
     ///
-    /// **Guarded by DOUBLING, not by a clock** (`SKILL` §8). The *second* keystroke
+    /// **Guarded by DOUBLING, not by a clock**. The *second* keystroke
     /// in a paragraph — which is what a typing burst is almost entirely made of —
     /// must examine no blocks at either size, and the FIRST one must roughly double,
     /// which is what proves the measurement can see growth at all. Without that
@@ -14778,7 +14777,7 @@ mod tests {
         in_blocks(document.body(), object)
     }
 
-    /// HF-214, the alignment arm: a **chart with a cached preview** inside a field
+    /// The alignment arm: a **chart with a cached preview** inside a field
     /// result is resizable.
     ///
     /// `collect_para_objects` in `misty-docs-wasm` now reports a preview-bearing
@@ -14963,7 +14962,7 @@ mod tests {
             .unwrap_or_default()
     }
 
-    /// HF-213, the part that makes a **fourth** disagreement in the "how long is
+    /// The part that makes a **fourth** disagreement in the "how long is
     /// this paragraph" family fail the build.
     ///
     /// `inline_text_len` and `misty_docs_layout::flow::node_plain_text` are two

@@ -471,7 +471,7 @@ fn an_id_survives_an_insertion_before_it_but_an_index_does_not() {
 
 #[test]
 fn a_snapshot_without_chart_ids_round_trips_byte_identically() {
-    // ADR-010: an additive field must not change the bytes of a snapshot
+    // An additive field must not change the bytes of a snapshot
     // written before it existed.
     let json = r#"{"anchor":{"start":{"row":0,"col":0},"end":{"row":4,"col":4}},"kind":"column"}"#;
     let chart: ChartView = serde_json::from_str(json).expect("older snapshot still loads");
@@ -484,7 +484,7 @@ fn a_snapshot_without_chart_ids_round_trips_byte_identically() {
     );
 }
 
-/// ADR-010 for `RetainedRel::external`, in both directions.
+/// For `RetainedRel::external`, in both directions.
 ///
 /// `RetainedRel` is `deny_unknown_fields`, so the compatibility question is not
 /// whether an old reader tolerates the new field — it will not, and that is what
@@ -675,7 +675,7 @@ fn retained_bytes_cost_about_four_times_their_size_in_a_snapshot() {
 ///
 /// `misty-sheets-formula` has carried `MAX_ROW`/`MAX_COL` since whole-column
 /// references landed — but as an *evaluator* bound, the extent `A:A` spans, and
-/// nothing on the admission side ever consulted it. FID-18 is what that gap
+/// nothing on the admission side ever consulted it. What that gap
 /// costs: a file naming row 4,294,967,295 imported unbounded because the only
 /// copy of the limit lived in a crate the importer's address parser did not ask.
 /// Now the model states it, so if either copy is ever "fixed" alone this fails
@@ -684,7 +684,7 @@ fn retained_bytes_cost_about_four_times_their_size_in_a_snapshot() {
 fn the_grid_bound_agrees_with_the_formula_crate() {
     assert_eq!(crate::GRID_MAX_ROW, misty_sheets_formula::MAX_ROW);
     assert_eq!(crate::GRID_MAX_COL, misty_sheets_formula::MAX_COL);
-    // And it is the limit docs/21 publishes: 2^20 rows x 2^14 columns.
+    // And it is the limit the design publishes: 2^20 rows x 2^14 columns.
     assert_eq!(u64::from(crate::GRID_MAX_ROW) + 1, 1 << 20);
     assert_eq!(u64::from(crate::GRID_MAX_COL) + 1, 1 << 14);
 }
@@ -695,7 +695,7 @@ fn an_address_past_the_grid_is_not_in_it() {
     assert!(CellRef::new(crate::GRID_MAX_ROW, crate::GRID_MAX_COL).in_grid());
     assert!(!CellRef::new(crate::GRID_MAX_ROW + 1, 0).in_grid());
     assert!(!CellRef::new(0, crate::GRID_MAX_COL + 1).in_grid());
-    // The shape FID-18 arrived in: `ZZZZ4294967295`.
+    // The shape it arrived in: `ZZZZ4294967295`.
     assert!(!CellRef::new(4_294_967_294, 475_253).in_grid());
     assert!(
         !CellRange::new(CellRef::new(0, 0), CellRef::new(4_294_967_294, 475_253)).in_grid(),
@@ -777,7 +777,7 @@ mod formula_arena {
     /// second is the one nobody wrote down:
     ///
     /// - N cells carrying the identical expression cost N ASTs, against the
-    ///   arena docs/40 describes and the 1M-cell memory budget.
+    ///   arena the design describes and the 1M-cell memory budget.
     /// - **Nothing ever reclaims.** Every edit that replaces a formula appends
     ///   a new AST and orphans the old one, so retyping one cell's formula grew
     ///   the table once per keystroke-committed edit, for the life of the
@@ -914,7 +914,7 @@ mod formula_arena {
     }
 }
 
-// --- Sheet-protection permission flags (UX-PROT-01) --------------------------
+// --- Sheet-protection permission flags --------------------------
 
 mod protection_flags {
     use crate::SheetProtection;
@@ -989,7 +989,7 @@ mod protection_flags {
 /// notice, and a spreadsheet that quietly rewrites the last bit of every tenth
 /// number is wrong whether or not the difference is visible.
 ///
-/// Found by the `snapshot` fuzz target (`PROD-08`), which is the first thing
+/// Found by the `snapshot` fuzz target, which is the first thing
 /// that ever compared a workbook to itself across that boundary.
 #[test]
 fn a_snapshot_round_trip_changes_no_number() {
@@ -1067,8 +1067,8 @@ mod arena_reclaim {
     /// edits between two formulas leaves a thousand ASTs — and until now a
     /// round trip carried every orphan along with the rest.
     ///
-    /// It falls out of how `PERF-11` converts: the snapshot's formulas are
-    /// rebuilt from the *cells*, because a cell is what says which origin a
+    /// It falls out of how relative storage converts: the snapshot's formulas
+    /// are rebuilt from the *cells*, because a cell is what says which origin a
     /// tree is measured from. A tree nothing points at has no origin, cannot be
     /// converted, and is unreachable anyway — so it goes.
     #[test]
@@ -1123,7 +1123,7 @@ mod snapshot_format_frozen {
     ///
     /// The decision the whole migration rests on: relativity is an in-memory
     /// representation, and what goes on disk and on the wire is what always
-    /// went. `ADR-010` forbids moving `SCHEMA_VERSION`, and snapshots travel
+    /// went. The design forbids moving `SCHEMA_VERSION`, and snapshots travel
     /// between cluster nodes that may not share a build — so a byte that moves
     /// here is a document another node reads wrongly.
     ///
@@ -1299,11 +1299,11 @@ mod string_provenance {
     }
 }
 
-/// The persisted side of `COL-65`: the collaboration server stores a document
+/// The persisted side: the collaboration server stores a document
 /// as this snapshot, so a server one release behind reads a newer server's
 /// snapshot during a rolling deploy.
 ///
-/// ADR-010's answer, pinned for defined names: a field the reader does not
+/// The answer, pinned for defined names: a field the reader does not
 /// know is **refused**, not skipped. Skipping would load the name without its
 /// comment and write the next snapshot without it — the user's note gone with
 /// no error anywhere. A refused snapshot is a loud failure to open, which is
@@ -1348,9 +1348,9 @@ fn a_defined_name_field_an_older_reader_does_not_know_is_refused_not_dropped() {
     assert_eq!(reread, older);
 }
 
-/// The macro library is additive by ADR-010. A workbook without
+/// The macro library is additive by design. A workbook without
 /// macros serializes to exactly the bytes it did before the field existed (the
-/// literal is the pre-`MACRO-02` snapshot), and one with macros round-trips
+/// literal is the snapshot from before macros), and one with macros round-trips
 /// through a snapshot whole.
 #[test]
 fn macros_are_additive_in_the_snapshot() {

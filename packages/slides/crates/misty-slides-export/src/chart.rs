@@ -5,8 +5,8 @@
 //! changes its own nodes, and `c:extLst` entries, `mc:AlternateContent`, unknown attributes
 //! and what the model only names ([`Retained`]) stay where they are.
 //!
-//! Each type's description is generated with its reader from the schema, by
-//! `tools/chart-codegen/generate.py`, into `chart/`. The patch itself is here, and is one
+//! Each type's description, in `chart/`, was generated once with its reader from the schema;
+//! the generator is not in this repository. The patch itself is here, and is one
 //! function for every type. DrawingML inside a chart goes through Tier 1E's and 1F's writers.
 //!
 //! A new [`Retained`] is refused as `SLIDES-EXP-0009`: the model holds its name and nothing else,
@@ -40,7 +40,7 @@ use crate::text::patch_text_body;
 
 #[path = "chart/c.rs"]
 #[rustfmt::skip]
-#[allow(clippy::all)] // Generated, one shape repeated: see tools/chart-codegen/generate.py.
+#[allow(clippy::all)] // Generated, one shape repeated.
 pub(crate) mod c;
 #[path = "chart/c14.rs"]
 #[rustfmt::skip]
@@ -247,7 +247,6 @@ impl N {
 }
 
 /// `c:axId` or `c:crossAx`: `c:CT_UnsignedInt` by the schema, signed by Mac PowerPoint.
-// spec-audit: owner=axId,crossAx
 pub(crate) fn axis_id(v: &AxisId, name: &'static str, space: Space) -> N {
     let mut n = N::new(space, name, &[]);
     n.attr("val", v.val.as_ref());
@@ -277,7 +276,6 @@ pub(crate) fn alternate_content_part(v: &AlternateContentPart) -> N {
     let mut choice = N::new(MC, "Choice", &[]);
     choice.attr("Requires", v.requires.as_ref());
     if let Some(part) = &v.choice {
-        // spec-audit: x:drawing/2010/chartDrawing:<contentPart>
         choice.push(cdr14::cdr14_content_part(part, "contentPart", CDR14));
     }
     n.push(choice);
@@ -290,13 +288,6 @@ pub(crate) fn alternate_content_part(v: &AlternateContentPart) -> N {
 }
 
 /// A part's root, as the model says it should be.
-// spec-audit: c:<chartSpace>
-// spec-audit: c:<userShapes>
-// spec-audit: c:<chart>
-// spec-audit: x:drawing/2014/chartex:<chartSpace>
-// spec-audit: x:drawing/2014/chartex:<chart>
-// spec-audit: x:drawing/2012/chartStyle:<chartStyle>
-// spec-audit: x:drawing/2012/chartStyle:<colorStyle>
 fn root_node(part: &ChartPart) -> N {
     match part {
         ChartPart::Chart(v) => c::c_chart_space(v, "chartSpace", C),
@@ -430,7 +421,7 @@ impl Patch<'_, '_> {
         }
         // Never before what came before it in the model: a repeated choice such as the axes of
         // a plot area (`catAx`, then `valAx`, then `valAx`) runs against the schema's order, and
-        // the second `valAx` would otherwise go before the `catAx` (F-011).
+        // the second `valAx` would otherwise go before the `catAx`.
         let from = prev
             .and_then(|prev| kids.iter().position(|k| k.id == prev.id))
             .map_or(0, |at| at + 1);

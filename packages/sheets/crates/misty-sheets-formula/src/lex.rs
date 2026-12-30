@@ -237,7 +237,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, FormulaError> {
                 i = next;
             }
             // A row number beside a colon is one side of a whole-row reference
-            // (`1:1`, `5:10`, `Sheet1!3:3`), not a number (XL-FEAT-016). Lexed
+            // (`1:1`, `5:10`, `Sheet1!3:3`), not a number. Lexed
             // as a word, as `$1` already is, so the parser treats the two
             // spellings alike. Only a pure digit run qualifies: `1.5:2` is still
             // a number and then a syntax error, as in Excel.

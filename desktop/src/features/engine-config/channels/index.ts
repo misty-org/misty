@@ -5,3 +5,5 @@ export {
   OFFERED_ENGINES,
   type EngineId,
 } from "./engines";
+export { channelsAPI, type ChannelView, type EngineChannels } from "./api";
+export { PSEUDO_DISABLED, PSEUDO_LOCAL } from "./providers";

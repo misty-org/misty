@@ -17,11 +17,14 @@ export function liveSpaceSnapshotState(snapshot: SpacesSnapshot): Partial<Spaces
   };
 }
 
+/** While the server can't answer, the Spaces already shown stay, to read. */
 export async function referenceSpaceSnapshotState(
   error: unknown,
+  shown: boolean,
 ): Promise<Partial<SpacesStore> | null> {
   if (!canUseSpaceReferenceFallback(error)) return null;
   setSpaceReferenceOnly(true);
+  if (shown) return { referenceOnly: true, loading: false, error: null };
   return {
     spaces: [],
     invitations: [],

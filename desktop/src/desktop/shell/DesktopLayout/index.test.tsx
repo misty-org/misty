@@ -47,8 +47,8 @@ vi.mock("@/features/app-windows", async (importOriginal) => {
   };
 });
 
-vi.mock("./AccountIsland", () => ({ AccountIsland: () => null, AccountTab: () => null }));
-vi.mock("./WorkspaceCanvas", () => ({
+vi.mock("./account/AccountIsland", () => ({ AccountIsland: () => null, AccountTab: () => null }));
+vi.mock("./panes/WorkspaceCanvas", () => ({
   WorkspaceCanvas: (props: { titlebarInsets?: { left: number } }) => (
     <div data-testid="workspace-canvas" data-tab-inset={props.titlebarInsets?.left}>
       Workspace Canvas
@@ -56,7 +56,7 @@ vi.mock("./WorkspaceCanvas", () => ({
   ),
 }));
 
-vi.mock("./use_desktop_window_chrome", () => ({
+vi.mock("./window/use_desktop_window_chrome", () => ({
   useDesktopWindowChrome: () => ({
     shouldShowWindowsTitlebarControls: false,
     isWindowMaximized: false,
@@ -68,7 +68,7 @@ vi.mock("./use_desktop_window_chrome", () => ({
   }),
 }));
 
-vi.mock("./use_desktop_bootstrap", () => ({
+vi.mock("./startup/use_desktop_bootstrap", () => ({
   useDesktopBootstrap: () => {
     const location = useLocation();
     return {
@@ -76,14 +76,14 @@ vi.mock("./use_desktop_bootstrap", () => ({
       navigate: vi.fn(),
       app: null,
       settingsLoad: vi.fn(),
-      lastAppRoute: "/agents",
-      lastNonSettingsRouteRef: { current: "/agents" },
+      lastAppRoute: "/build",
+      lastNonSettingsRouteRef: { current: "/build" },
       routeId: location.pathname.slice(1),
     };
   },
 }));
 
-vi.mock("./use_desktop_frame_style", () => ({
+vi.mock("./window/use_desktop_frame_style", () => ({
   useDesktopFrameStyle: () => ({ app: null }),
 }));
 
@@ -108,8 +108,11 @@ vi.mock("@/features/account/AuthContext", async (importOriginal) => ({
   }),
 }));
 
-vi.mock("./AccountMenu", () => ({ AccountMenu: () => null }));
-vi.mock("./SettingsOverlays", () => ({ RemotesOverlay: () => null, SettingsOverlay: () => null }));
+vi.mock("./account/AccountMenu", () => ({ AccountMenu: () => null }));
+vi.mock("./settings/SettingsOverlays", () => ({
+  RemotesOverlay: () => null,
+  SettingsOverlay: () => null,
+}));
 vi.mock("@/features/browser/webviews/BrowserRuntimeBridge", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   BrowserRuntimeBridge: () => null,
@@ -216,7 +219,7 @@ describe("DesktopLayout on Auth Routes", () => {
             <Route element={<DesktopLayout getRouteId={() => "signin" as any} />}>
               <Route path="/signin" element={<SignIn />} />
             </Route>
-            <Route path="/agents" element={<div>Account workspace</div>} />
+            <Route path="/build" element={<div>Account workspace</div>} />
           </Routes>
         </MemoryRouter>,
       );
@@ -236,7 +239,7 @@ describe("DesktopLayout on Auth Routes", () => {
   });
 
   it.each([
-    ["/agents", "1 / 4"],
+    ["/build", "1 / 4"],
     ["/invite/token", "1 / 4"],
     ["/signin", "2"],
   ])("reserves native chrome correctly on %s", async (route, row) => {

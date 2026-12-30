@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { FormFactorProvider, MenuTrigger, TooltipProvider } from "@misty/ui";
+import { MenuTrigger, TooltipProvider } from "@misty/ui";
 import { TaskDisplayMenu } from "./TaskDisplayMenu";
 import { TaskFilterBar } from "./TaskFilterBar";
 import { TaskFilterMenu } from "./TaskFilterMenu";
@@ -22,8 +22,6 @@ const baseDisplay: TaskDisplay = {
   showFinished: false,
   includeSubtasks: true,
   weekStart: 1,
-  wrapTitles: false,
-  showAllPerDay: false,
   folded: [],
   expanded: [],
 };
@@ -145,19 +143,4 @@ it("says what a filter is, opens to change it, and clears or keeps it", () => {
   expect(onFilter).toHaveBeenLastCalledWith(noFilter);
   rerender(bar());
   expect(screen.queryByRole("button", { name: "Save as view" })).toBeNull();
-});
-
-it("shows the same two-column layout choices on touch", () => {
-  const onChange = vi.fn();
-  render(
-    <FormFactorProvider value="touch" scope="local">
-      <TooltipProvider>
-        <TaskDisplayMenu s={pageWith(onChange)} finished />
-      </TooltipProvider>
-    </FormFactorProvider>,
-  );
-  const timelineRadio = screen.getByRole("radio", { name: "Timeline" });
-  expect(timelineRadio.closest("[role=radiogroup]")?.classList.contains("grid-cols-2")).toBe(true);
-  fireEvent.click(timelineRadio);
-  expect(onChange).toHaveBeenCalledWith({ layout: "timeline" });
 });

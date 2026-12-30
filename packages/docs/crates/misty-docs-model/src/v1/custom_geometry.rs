@@ -12,7 +12,7 @@
 //! (`pathLst`). So a preset is not a kind of shape and a freeform another; a preset
 //! is a recipe the standard supplies and a freeform is one the document supplies.
 //! Modelling them as one type is what lets ONE engine
-//! ([`crate::v1::GeometryProgram`]) draw both, and is the structure `docs/119` §3
+//! ([`crate::v1::GeometryProgram`]) draw both, and is the structure the design
 //! measured in the market leader and §6 adopted.
 //!
 //! # Coordinates are values or guide NAMES
@@ -356,7 +356,7 @@ fn is_true(value: &bool) -> bool {
 /// coordinate space, so a coordinate maps to the shape box by `x / width_emu`;
 /// **zero** means the coordinates are in the shape's own space (EMU, or guide
 /// values computed from its extent) and do NOT rescale. The two axes are
-/// independent — the loan-agreement rules in `docs/119` set `@w` and omit `@h`.
+/// independent — the loan-agreement rules in the design set `@w` and omit `@h`.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ShapePath {
@@ -562,7 +562,7 @@ pub struct CustomGeometry {
     pub text_rect: Option<GeometryRect>,
     /// The paths (`a:pathLst/a:path`), painted in order.
     pub paths: Vec<ShapePath>,
-    /// How each path's subpaths decide what is inside (`docs/182` gap G-2).
+    /// How each path's subpaths decide what is inside.
     ///
     /// DrawingML has no such attribute — `CT_Path2D` (ECMA-376 Part 1
     /// §20.1.9.15) carries only `w`, `h`, `fill`, `stroke` and `extrusionOk` —
@@ -656,7 +656,7 @@ impl CustomGeometry {
 
     /// A geometry of these paths, with no guides, handles, connection sites or
     /// text rectangle, filled non-zero. The starting point of the builder: the
-    /// struct is `#[non_exhaustive]` (`SKILL` §5a), so a caller outside this
+    /// struct is `#[non_exhaustive]`, so a caller outside this
     /// crate adds the rest with the `with_*` methods instead of a literal that
     /// every new field would break.
     #[must_use]

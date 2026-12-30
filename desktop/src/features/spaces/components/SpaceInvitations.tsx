@@ -1,5 +1,11 @@
 import { Check, X } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  createSharedWorkspaceAccessApi,
+  type SharedWorkspaceInvite,
+} from "@misty/work/spaces/shared_workspace_access";
+import { subscribeAccountEvents } from "@/api/account_events";
+import { apiRequest } from "@/api/client/request";
 import { shellSwitchSpace } from "@/shell/shell_navigation_port";
 import { useUserStore } from "@/features/account";
 import {
@@ -13,8 +19,49 @@ import { IconButton, ListRow, NavGroupHeading, notify } from "@misty/ui";
 export function SpaceInvitations() {
   const invitations = useSpacesStore((state) => state.invitations);
   const respondInvite = useSpacesStore((state) => state.respondInvite);
+  const accessApi = useMemo(() => createSharedWorkspaceAccessApi(apiRequest), []);
+  const [workspaceInvites, setWorkspaceInvites] = useState<SharedWorkspaceInvite[]>([]);
   const [answering, setAnswering] = useState<string | null>(null);
-  if (!invitations.length) return null;
+
+  const loadWorkspaceInvites = useCallback(async () => {
+    const accountId = useUserStore.getState().me?.id;
+    if (!accountId) {
+      setWorkspaceInvites([]);
+      return;
+    }
+    try {
+      const incoming = await accessApi.incomingInvites();
+      setWorkspaceInvites(incoming.filter((invite) => invite.status === "pending"));
+    } catch {
+      // Offline or unauthenticated: leave current invites untouched.
+    }
+  }, [accessApi]);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      if (!active) return;
+      void loadWorkspaceInvites();
+    };
+    refresh();
+    const accountId = useUserStore.getState().me?.id;
+    const unsubAccount = accountId
+      ? subscribeAccountEvents(accountId, ({ topic }) => {
+          if (topic === "reset" || topic === "workspaces") refresh();
+        })
+      : () => {};
+    const unsubUser =
+      typeof useUserStore.subscribe === "function" ? useUserStore.subscribe(refresh) : () => {};
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      unsubAccount();
+      unsubUser();
+      window.removeEventListener("focus", refresh);
+    };
+  }, [loadWorkspaceInvites]);
+
+  if (!invitations.length && !workspaceInvites.length) return null;
 
   const respond = async (inviteId: string, spaceId: string, spaceName: string, accept: boolean) => {
     setAnswering(inviteId);
@@ -30,6 +77,31 @@ export function SpaceInvitations() {
         message: accept
           ? "The invitation couldn't be accepted."
           : "The invitation couldn't be declined.",
+        tone: "error",
+      });
+    } finally {
+      setAnswering(null);
+    }
+  };
+
+  const respondWorkspaceInvite = async (invite: SharedWorkspaceInvite, accept: boolean) => {
+    const busyKey = `ws:${invite.id}`;
+    setAnswering(busyKey);
+    try {
+      await accessApi.respondInvite(invite.id, accept ? "accept" : "decline");
+      setWorkspaceInvites((prev) => prev.filter((item) => item.id !== invite.id));
+      const label = invite.workspace_name || "shared workspace";
+      if (accept) {
+        notify({ message: `Joined ${label}.` });
+        if (invite.space_id) shellSwitchSpace(invite.space_id);
+      } else {
+        notify({ message: `Declined invitation to ${label}.` });
+      }
+    } catch {
+      notify({
+        message: accept
+          ? "The shared workspace invitation couldn't be accepted."
+          : "The shared workspace invitation couldn't be declined.",
         tone: "error",
       });
     } finally {
@@ -65,6 +137,38 @@ export function SpaceInvitations() {
           }
         />
       ))}
+      {workspaceInvites.map((invite) => {
+        const busyKey = `ws:${invite.id}`;
+        const parts = [
+          invite.space_name ? `Shared workspace in ${invite.space_name}` : "Shared workspace",
+          invite.inviter_name ? `from ${invite.inviter_name}` : "",
+        ].filter(Boolean);
+        return (
+          <ListRow
+            key={busyKey}
+            label={invite.workspace_name || "Shared workspace"}
+            description={parts.join(" ")}
+            trailing={
+              <>
+                <IconButton
+                  label="Accept"
+                  disabled={answering === busyKey}
+                  onClick={() => void respondWorkspaceInvite(invite, true)}
+                >
+                  <Check />
+                </IconButton>
+                <IconButton
+                  label="Decline"
+                  disabled={answering === busyKey}
+                  onClick={() => void respondWorkspaceInvite(invite, false)}
+                >
+                  <X />
+                </IconButton>
+              </>
+            }
+          />
+        );
+      })}
     </section>
   );
 }

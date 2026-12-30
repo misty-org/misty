@@ -3,7 +3,7 @@
 //! Import only. The descriptor advertises `can_export: false` and no exporter
 //! is registered, so `.rtf` never appears in
 //! [`FormatRegistry::export_formats`](crate::FormatRegistry::export_formats).
-//! `docs/110-RTF-IMPORT-PROFILE.md` §11 records what a writer would add.
+//! The design records what a writer would add.
 
 use misty_docs_rtf::RTF_MIME;
 use misty_docs_rtf::RtfCompatibilityReport as RtfReport;
@@ -27,7 +27,7 @@ struct RtfSourceState {
     original_bytes: Option<Vec<u8>>,
 }
 
-/// Built-in RTF importer for the bounded subset in doc 110.
+/// Built-in RTF importer for the bounded subset in the design.
 #[derive(Clone, Debug)]
 pub struct RtfAdapter {
     descriptor: FormatDescriptor,

@@ -1,6 +1,6 @@
-//! Home > Layout on an existing slide (`RIB-02`): the slide moves to another
+//! Home > Layout on an existing slide: the slide moves to another
 //! layout and its placeholders are remapped as PowerPoint does. The matching follows the
-//! slide paste of `PAR-10` (`clipboard.rs`), which already maps placeholders to a
+//! slide paste (`clipboard.rs`), which already maps placeholders to a
 //! layout by kind.
 //!
 //! Each placeholder of the slide is matched to one of the new layout's: a title to a

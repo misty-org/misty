@@ -93,7 +93,11 @@ async fn guarded(app: &AppHandle, work: impl std::future::Future<Output = Result
 }
 
 #[tauri::command]
-pub async fn app_self_update_check(webview: tauri::Webview, app: AppHandle) -> Result<(), String> {
+pub async fn app_self_update_check(
+    webview: tauri::Webview,
+    app: AppHandle,
+    force: Option<bool>,
+) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Updates are available only to Misty.".into());
     }
@@ -103,7 +107,8 @@ pub async fn app_self_update_check(webview: tauri::Webview, app: AppHandle) -> R
     if lock(&PENDING).is_some() {
         return Ok(());
     }
-    guarded(&app, find(&app)).await;
+    let force_check = force.unwrap_or(false);
+    guarded(&app, find(&app, force_check)).await;
     Ok(())
 }
 
@@ -123,7 +128,7 @@ pub async fn app_self_update_download(
     }
     guarded(&app, async {
         if lock(&FOUND).is_none() {
-            find(&app).await?;
+            find(&app, true).await?;
         }
         let found = lock(&FOUND).take();
         match found {
@@ -135,24 +140,93 @@ pub async fn app_self_update_download(
     Ok(())
 }
 
-async fn find(app: &AppHandle) -> Result<(), String> {
+async fn find(app: &AppHandle, force: bool) -> Result<(), String> {
+    let policy = misty_core::protocol::update_policy::HostUpdatePolicy::load();
+    let now = chrono::Utc::now();
+    if let Some(reason) = policy.should_skip_check(now, env!("CARGO_PKG_VERSION"), force) {
+        misty_core::protocol::update_policy::HostUpdateStatus {
+            last_checked_at: Some(now.to_rfc3339()),
+            available_version: None,
+            status: reason.to_owned(),
+            error: None,
+        }
+        .save();
+        set(app, |state| {
+            state.phase = if reason == "pinned_current" {
+                "current"
+            } else {
+                "idle"
+            };
+            state.error = None;
+        });
+        return Ok(());
+    }
+
     set(app, |state| {
         *state = SelfUpdateState {
             phase: "checking",
             ..SelfUpdateState::idle()
         }
     });
-    let updater = app
-        .updater_builder()
-        .timeout(CHECK_TIMEOUT)
-        .build()
-        .map_err(text)?;
-    let Some(update) = updater.check().await.map_err(text)? else {
+    let mut builder = app.updater_builder().timeout(CHECK_TIMEOUT);
+    if let Ok(endpoint) = reqwest::Url::parse(&policy.manifest_url()) {
+        builder = builder.endpoints(vec![endpoint]).map_err(text)?;
+    }
+    if let Ok(builder_with_header) = builder.header("X-Misty-Release-Channel", &policy.channel) {
+        builder = builder_with_header;
+    } else {
+        builder = app.updater_builder().timeout(CHECK_TIMEOUT);
+    }
+    let updater = builder.build().map_err(text)?;
+    let check_result = updater.check().await;
+    let update = match check_result {
+        Ok(Some(update)) => update,
+        Ok(None) => {
+            *lock(&FOUND) = None;
+            misty_core::protocol::update_policy::HostUpdateStatus {
+                last_checked_at: Some(chrono::Utc::now().to_rfc3339()),
+                available_version: None,
+                status: "current".to_owned(),
+                error: None,
+            }
+            .save();
+            set(app, |state| state.phase = "current");
+            return Ok(());
+        }
+        Err(err) => {
+            let msg = text(err);
+            misty_core::protocol::update_policy::HostUpdateStatus {
+                last_checked_at: Some(chrono::Utc::now().to_rfc3339()),
+                available_version: None,
+                status: "error".to_owned(),
+                error: Some(msg.clone()),
+            }
+            .save();
+            return Err(msg);
+        }
+    };
+
+    if !policy.allows_target_version(&update.version) {
         *lock(&FOUND) = None;
+        misty_core::protocol::update_policy::HostUpdateStatus {
+            last_checked_at: Some(chrono::Utc::now().to_rfc3339()),
+            available_version: Some(update.version.clone()),
+            status: "pinned_mismatch".to_owned(),
+            error: None,
+        }
+        .save();
         set(app, |state| state.phase = "current");
         return Ok(());
-    };
+    }
+
     let date = update.raw_json["pub_date"].as_str().map(str::to_owned);
+    misty_core::protocol::update_policy::HostUpdateStatus {
+        last_checked_at: Some(chrono::Utc::now().to_rfc3339()),
+        available_version: Some(update.version.clone()),
+        status: "available".to_owned(),
+        error: None,
+    }
+    .save();
     set(app, |state| {
         state.phase = "available";
         state.version = Some(update.version.clone());

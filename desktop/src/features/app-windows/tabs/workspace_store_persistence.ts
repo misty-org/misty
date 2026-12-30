@@ -44,7 +44,7 @@ function knownClosedItems(value: unknown): ClosedWorkspaceItem[] {
 }
 
 const knownSideKey = (value: unknown): value is string =>
-  typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value) && value !== "spaces";
+  typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value);
 
 function knownAsides(value: unknown): Record<string, AsideWorkspace> | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -78,15 +78,11 @@ export function migrateWorkspaceStore(persisted: unknown, version: number): Work
     };
     return fresh as WorkspaceStore;
   }
-  const legacyLayout = state.side === "spaces";
   return {
     ...state,
-    layout: knownLayout(
-      legacyLayout ? initialWorkspaceLayout() : (state.layout ?? initialWorkspaceLayout()),
-    ),
-    lastUsedViewByGroup: legacyLayout ? {} : state.lastUsedViewByGroup,
+    layout: knownLayout(state.layout ?? initialWorkspaceLayout()),
     activeWindowId: currentWindowId(),
-    closedItems: legacyLayout ? [] : knownClosedItems(state.closedItems),
+    closedItems: knownClosedItems(state.closedItems),
     side: knownSideKey(state.side) ? state.side : undefined,
     asides: knownAsides(state.asides),
   } as WorkspaceStore;

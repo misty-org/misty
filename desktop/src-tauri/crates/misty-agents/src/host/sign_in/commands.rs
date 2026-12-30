@@ -9,7 +9,7 @@ use super::{
 };
 use crate::host::settings::Settings;
 
-pub(crate) const USAGE: &str = "misty-agents host sign-in --server <address> [--name <name>], or host sign-out|status|start|stop|run, host remote-control on|off, host folder allow|remove <folder>, host trust; each also takes --channel <channel> and --without-terminal";
+pub(crate) const USAGE: &str = "misty-agents host sign-in|login --server <address> [--name <name>], or host sign-out|status|start|ensure|stop|run|doctor|logs|link-phone, host remote-control on|off, host folder allow|remove <folder>, host trust, host data init|migrate|recover|cleanup <path>; each also takes --channel <channel> and --without-terminal";
 
 pub(super) const VERSION: &str = env!("CARGO_PKG_VERSION");
 const STARTING: std::time::Duration = std::time::Duration::from_secs(10);
@@ -27,8 +27,13 @@ enum Action {
     RemoveFolder(String),
     Trust,
     Start,
+    Ensure,
     Stop,
     Run,
+    Doctor(Vec<String>),
+    Logs(Vec<String>),
+    LinkPhone(Vec<String>),
+    Data(Vec<String>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -41,7 +46,8 @@ pub(crate) struct Order {
 /// None when the arguments name a host by its session, as Misty's app does.
 pub(crate) fn read(args: &[String]) -> Option<Result<Order, String>> {
     let ours = match args.first()?.as_str() {
-        "sign-in" | "sign-out" | "remote-control" | "folder" | "trust" | "start" | "run" => true,
+        "sign-in" | "login" | "sign-out" | "remote-control" | "folder" | "trust" | "start"
+        | "ensure" | "doctor" | "logs" | "link-phone" | "data" | "run" => true,
         "status" | "stop" => !args.iter().any(|arg| arg == "--session"),
         _ => false,
     };
@@ -49,12 +55,29 @@ pub(crate) fn read(args: &[String]) -> Option<Result<Order, String>> {
 }
 
 fn parse(args: &[String]) -> Result<Order, String> {
+    if matches!(
+        args.first().map(String::as_str),
+        Some("doctor" | "logs" | "link-phone" | "data")
+    ) {
+        let rest = args[1..].to_vec();
+        let action = match args[0].as_str() {
+            "doctor" => Action::Doctor(rest),
+            "logs" => Action::Logs(rest),
+            "link-phone" => Action::LinkPhone(rest),
+            _ => Action::Data(rest),
+        };
+        return Ok(Order {
+            action,
+            channel: misty_core::protocol::paths::channel(!cfg!(debug_assertions), "default"),
+            without_terminal: true,
+        });
+    }
     let mut server = None;
     let mut name = None;
     let mut channel = None;
     let mut without_terminal = false;
     let mut words = Vec::new();
-    let signing_in = args[0] == "sign-in";
+    let signing_in = matches!(args[0].as_str(), "sign-in" | "login");
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value = || {
@@ -72,7 +95,7 @@ fn parse(args: &[String]) -> Result<Order, String> {
         }
     }
     let action = match words.as_slice() {
-        ["sign-in"] => Action::SignIn {
+        ["sign-in"] | ["login"] => Action::SignIn {
             server: server.ok_or("missing --server")?,
             name,
         },
@@ -80,6 +103,7 @@ fn parse(args: &[String]) -> Result<Order, String> {
         ["status"] => Action::Status,
         ["trust"] => Action::Trust,
         ["start"] => Action::Start,
+        ["ensure"] => Action::Ensure,
         ["stop"] => Action::Stop,
         ["run"] => Action::Run,
         ["remote-control", "on"] => Action::RemoteControl(true),
@@ -90,8 +114,9 @@ fn parse(args: &[String]) -> Result<Order, String> {
         ["folder", ..] => return Err("folder takes allow or remove, and one folder".into()),
         _ => return Err("too many arguments".into()),
     };
-    let channel =
-        channel.unwrap_or_else(|| misty_core::protocol::paths::channel(!cfg!(debug_assertions), "default"));
+    let channel = channel.unwrap_or_else(|| {
+        misty_core::protocol::paths::channel(!cfg!(debug_assertions), "default")
+    });
     misty_core::protocol::paths::validate_name(&channel)
         .map_err(|error| error.replacen("session", "channel", 1))?;
     Ok(Order {
@@ -118,10 +143,17 @@ fn carry_out(order: Order) -> Result<i32, String> {
     let computer = Computer {
         home,
         channel: order.channel,
-        open_vault: Box::new(crate::host::realtime::open_vault),
+        open_vault: Box::new(crate::host::remote::realtime::open_vault),
     };
     if order.action == Action::Run {
         return serve(&computer);
+    }
+    match order.action {
+        Action::Doctor(rest) => return Ok(crate::host::cli_tools::run_host_doctor(&rest)),
+        Action::Logs(rest) => return Ok(crate::host::cli_tools::run_host_logs(&rest)),
+        Action::LinkPhone(rest) => return Ok(crate::host::cli_tools::run_link_phone(&rest)),
+        Action::Data(rest) => return Ok(crate::host::cli_tools::run_data_cmd(&rest)),
+        _ => {}
     }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -134,7 +166,8 @@ fn carry_out(order: Order) -> Result<i32, String> {
             Action::Status => return status(&computer).await,
             Action::RemoteControl(on) => remote_control(&computer, on).await?,
             Action::Trust => trust(&computer).await?,
-            Action::Start => start(&computer).await?,
+            Action::Start => start(&computer, false).await?,
+            Action::Ensure => start(&computer, true).await?,
             Action::Stop => stop(&computer)?,
             Action::AllowFolder(folder) => {
                 let folder = allow_folder(&computer.home, &computer.record()?, &folder)?;
@@ -144,7 +177,11 @@ fn carry_out(order: Order) -> Result<i32, String> {
                 let folder = remove_folder(&computer.home, &computer.record()?, &folder)?;
                 println!("Removed {}.", shown(&folder));
             }
-            Action::Run => {}
+            Action::Run
+            | Action::Doctor(_)
+            | Action::Logs(_)
+            | Action::LinkPhone(_)
+            | Action::Data(_) => {}
         }
         Ok(crate::host::OK)
     })
@@ -345,7 +382,11 @@ async fn status(computer: &Computer) -> Result<i32, String> {
             println!("  {}", shown(&folder));
         }
     }
-    Ok(if running { crate::host::OK } else { crate::host::FAILED })
+    Ok(if running {
+        crate::host::OK
+    } else {
+        crate::host::FAILED
+    })
 }
 
 async fn remote_control(computer: &Computer, on: bool) -> Result<(), String> {
@@ -382,12 +423,17 @@ fn signed_in(computer: &Computer, session: &str, paths: &SessionPaths) -> Result
 const SIGNED_OUT: &str =
     "this computer was signed out; run `misty-agents host sign-out`, then sign in again";
 
-async fn start(computer: &Computer) -> Result<(), String> {
+async fn start(computer: &Computer, ensure_linger: bool) -> Result<(), String> {
     let record = computer.record()?;
     let paths = computer.paths(&record.session)?;
     if is_running(&paths) {
-        println!("Misty is already running on this computer.");
-        if !background::installed(&paths) {
+        println!(
+            "Misty is already running on this computer as \"{}\".",
+            shown(&record.device_name)
+        );
+        if ensure_linger {
+            enable_linux_linger();
+        } else if !background::installed(&paths) {
             println!(
                 "To start it with the computer, run `misty-agents host stop`, then this again."
             );
@@ -409,9 +455,47 @@ async fn start(computer: &Computer) -> Result<(), String> {
         "Misty is running on this computer as \"{}\", and starts again when you sign in here.",
         shown(&record.device_name)
     );
-    println!("To keep it running while you're signed out of this computer, run `loginctl enable-linger`.");
+    if ensure_linger {
+        enable_linux_linger();
+    } else {
+        println!("To keep it running while you're signed out of this computer, run `loginctl enable-linger`.");
+    }
     Ok(())
 }
+
+#[cfg(target_os = "linux")]
+fn enable_linux_linger() {
+    let user = std::env::var("USER").unwrap_or_default();
+    if user.is_empty() {
+        return;
+    }
+    let already = std::process::Command::new("loginctl")
+        .args(["show-user", &user, "-p", "Linger", "--value"])
+        .output()
+        .ok()
+        .is_some_and(|out| {
+            out.status.success() && String::from_utf8_lossy(&out.stdout).trim() == "yes"
+        });
+    if already {
+        println!("Systemd linger is already enabled for {user}.");
+        return;
+    }
+    let enabled = std::process::Command::new("loginctl")
+        .args(["enable-linger", &user])
+        .output()
+        .ok()
+        .is_some_and(|out| out.status.success());
+    if enabled {
+        println!("Enabled systemd linger for {user} so Misty stays online after logout.");
+    } else {
+        println!(
+            "Could not enable linger automatically. Run `sudo loginctl enable-linger {user}` to keep Misty running after logout."
+        );
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn enable_linux_linger() {}
 
 fn stop(computer: &Computer) -> Result<(), String> {
     let record = computer.record()?;
@@ -525,12 +609,37 @@ fn system_name() -> Option<String> {
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
+fn wsl_distro_name() -> Option<String> {
+    if let Ok(distro) = std::env::var("WSL_DISTRO_NAME") {
+        let trimmed = distro.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_owned());
+        }
+    }
+    let version = std::fs::read_to_string("/proc/version").ok()?;
+    let lower = version.to_ascii_lowercase();
+    if lower.contains("microsoft") || lower.contains("wsl") {
+        Some("WSL".to_owned())
+    } else {
+        None
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
 fn system_name() -> Option<String> {
     let mut buffer = [0_u8; 256];
     // SAFETY: gethostname writes at most the length given. The last byte stays zero.
     let failed = unsafe { libc::gethostname(buffer.as_mut_ptr().cast(), buffer.len() - 1) };
     let name = std::ffi::CStr::from_bytes_until_nul(&buffer).ok()?;
-    (failed == 0).then(|| name.to_string_lossy().into_owned())
+    if failed != 0 {
+        return None;
+    }
+    let host = name.to_string_lossy().into_owned();
+    if let Some(distro) = wsl_distro_name() {
+        Some(format!("{host} (WSL: {distro})"))
+    } else {
+        Some(host)
+    }
 }
 
 #[cfg(windows)]

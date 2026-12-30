@@ -1,6 +1,6 @@
-//! Formatting as you type: the engine half of `docs/174` TA-05.
+//! Formatting as you type: the engine half.
 //!
-//! Word, Google Docs and ONLYOFFICE turn a paragraph that starts `1. ` or `- `
+//! Word and Google Docs turn a paragraph that starts `1. ` or `- `
 //! into a real list the moment the space is typed, and an immediate Undo gives
 //! the literal text back. That only works if the conversion — removing the typed
 //! marker AND making the paragraph a list item — is ONE undoable action, separate
@@ -8,9 +8,9 @@
 //! `toggleList`) would be two undo steps, and the first Undo would leave a list
 //! item with its marker already gone.
 //!
-//! The host (`webapp/src/input_rules.mjs`) decides WHEN a marker was typed; this
-//! module only performs the conversion, and refuses anything it cannot do
-//! faithfully rather than half-doing it.
+//! The host (misty-ui's `docs/src/input_rules.ts`) decides WHEN a marker was
+//! typed; this module only performs the conversion, and refuses anything it
+//! cannot do faithfully rather than half-doing it.
 //!
 //! # Complexity
 //!

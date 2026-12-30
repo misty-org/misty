@@ -9,7 +9,7 @@
 //! const diff = JSON.parse(job.result());
 //! ```
 //!
-//! One entry point covers all three of `docs/139` §9.1's comparison modes,
+//! One entry point covers all three of the comparison modes,
 //! because every one of them is two byte arrays: a version against the previous
 //! version, a version against the current document (the head checkpoint the
 //! store already holds), or two explicitly chosen versions.
@@ -17,7 +17,7 @@
 //! # What it costs, and where it runs
 //!
 //! A checkpoint is a **fidelity-complete source-format artifact** — real DOCX,
-//! ODT, RTF or TXT bytes, not normalized JSON, because `docs/112` measured that
+//! ODT, RTF or TXT bytes, not normalized JSON, because the design measured that
 //! JSON omits binary resources and the retained source envelope. So a diff parses
 //! two real documents, and its floor is the cost of opening two documents. It
 //! does **not** lay them out: [`import_for_diff`] runs the format registry and
@@ -25,18 +25,18 @@
 //! half of what opening a document costs.
 //!
 //! Both parses and the whole comparison run inside [`WasmVersionDiff::step`], so
-//! the host owns the thread. **There is no Worker in `webapp/` today** — not one
-//! `new Worker` in the whole tree — and putting the engine in one is not a small
-//! change: the wasm module is instantiated once by `main.js` on the main thread
-//! and holds the live document, and sharing that memory with a worker needs
-//! `SharedArrayBuffer`, which needs COOP/COEP response headers that GitHub Pages
-//! cannot send. A *separate* instance in a worker needs no shared memory and is
-//! the right home for this — which is exactly why this facade takes bytes in and
-//! hands JSON out, referencing nothing in the live session. Moving it into a
-//! worker is then a `webapp/` change with no engine change at all.
+//! the host owns the thread. **There is no Worker in the web app today** — not
+//! one `new Worker` in the whole tree — and putting the engine in one is not a
+//! small change: the wasm module is instantiated once by `main.js` on the main
+//! thread and holds the live document, and sharing that memory with a worker
+//! needs `SharedArrayBuffer`, which needs COOP/COEP response headers that GitHub
+//! Pages cannot send. A *separate* instance in a worker needs no shared memory
+//! and is the right home for this — which is exactly why this facade takes bytes
+//! in and hands JSON out, referencing nothing in the live session. Moving it
+//! into a worker is then a web app change with no engine change at all.
 //!
-//! Until that happens the main thread drives it in slices, the way
-//! `webapp/src/background_measure.mjs` already measures the rest of a long
+//! Until that happens the main thread drives it in slices, the way misty-ui's
+//! `docs/src/background_measure.ts` already measures the rest of a long
 //! document between frames, and `cancel()` stops it at the next slice boundary.
 //!
 //! # Complexity
@@ -86,7 +86,7 @@ pub const DEFAULT_DIFF_SLICE: u32 = 4_000;
 /// [`DEFAULT_DIFF_SLICE`], for a host that would otherwise hardcode it.
 ///
 /// A number typed into `version_panel.mjs` is a number with no committed
-/// artifact behind it, which is the `105` EV-002 shape. The engine owns the
+/// artifact behind it, which is the shape. The engine owns the
 /// starting slice because the engine knows what a unit of its own work is.
 #[wasm_bindgen(js_name = defaultDiffSlice)]
 #[must_use]
@@ -515,7 +515,7 @@ fn inline_plain_len(inline: &InlineNode) -> u32 {
 /// projected text. Applying a diff offset directly would therefore place a
 /// revision correctly in a paragraph of plain runs and silently misplace it in
 /// a paragraph holding one of those. (A tab used to be on this list, charged
-/// zero anchor bytes; that was the defect `docs/109` HF-297 fixed, and a tab is
+/// zero anchor bytes; that was the defect an earlier change fixed, and a tab is
 /// now one position in both spaces.)
 ///
 /// Returns `None` when the offset falls *inside* an inline whose two lengths
@@ -749,8 +749,7 @@ impl WasmDocument {
         content_digest_hex(&self.document)
     }
 
-    /// Applies a comparison sidecar to this document as tracked changes
-    /// (**ADR-061**).
+    /// Applies a comparison sidecar to this document as tracked changes.
     ///
     /// `sidecar` is `VersionDiff`'s JSON (`misty-docs-diff` `DIFF_SCHEMA` 1)
     /// produced by comparing `left` = the other document against `right` = THIS
@@ -768,9 +767,9 @@ impl WasmDocument {
     /// Refuses, rather than silently merging, when this document already carries
     /// tracked changes: one `reviewType` cannot hold both "a person suggested
     /// this" and "a comparison computed this" without the two deciding each
-    /// other. ONLYOFFICE resolves it by accepting every existing change first;
-    /// destroying a reviewer's suggestions to run a comparison is the loss
-    /// `docs/158` §2.4 puts first, so this refuses with its own sentence.
+    /// other. Accepting every existing change first would resolve it, but
+    /// destroying a reviewer's suggestions to run a comparison is the worst loss
+    /// available, so this refuses with its own sentence.
     ///
     /// What a tracked change cannot say is **reported** through
     /// `EditResult::pasteLoss` — a whole block the other document has and this
@@ -1023,7 +1022,7 @@ mod tests {
     /// `DiffAnchor` claimed the two spaces were the same; they agree for runs,
     /// symbols, tabs and breaks and disagree for everything whose projected text
     /// and anchor length differ. This used to be shown with a tab, which the anchor
-    /// space charged zero; that was itself the defect `docs/109` HF-297 fixed (a
+    /// space charged zero; that was itself the defect an earlier change fixed (a
     /// suggestion after a tab landed one position early), so a tab now maps
     /// straight through and a non-breaking hyphen — painted, but no byte of plain
     /// text — carries the translation instead.

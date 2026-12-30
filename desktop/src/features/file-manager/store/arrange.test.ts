@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { FileEntry } from "@/features/files";
+import type { FileEntry } from "@/features/file-access";
 import { diskItem } from "@/features/file-manager/model";
 import { arrange, lowerName, useArranged } from "./arrange";
 import { arrangeOrder, type ArrangeRow } from "./arrange_rules";

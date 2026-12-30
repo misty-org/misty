@@ -57,7 +57,7 @@ function OpenBrowser() {
     >
       <BrowserToolbar tab={tab} dialog={dialog} onDialog={setDialog} />
       <FavoritesBar tab={tab} />
-      <div className="flex min-h-0 min-w-0 flex-1 border-t">
+      <div className="relative flex min-h-0 min-w-0 flex-1 border-t">
         {tab ? (
           <WebPage key={tab.id} id={tab.id} />
         ) : (

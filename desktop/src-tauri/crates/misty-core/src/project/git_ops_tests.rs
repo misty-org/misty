@@ -165,8 +165,9 @@ fn a_repositorys_own_programs_never_run() {
 
     std::fs::write(root.join("a.txt"), "two\n").unwrap();
     git_status(root).unwrap();
-    assert!(git_working_diff(root, "all").unwrap().contains("+two"));
-    crate::project::git_blame::git_file_blame(root, "a.txt").unwrap();
+    assert!(git_commit_diff(root, "HEAD", None)
+        .unwrap()
+        .contains("+one"));
     // Skipping a filter could commit the wrong bytes, so writing refuses instead.
     assert!(git_stage(root, &["a.txt".into()])
         .unwrap_err()
@@ -241,7 +242,8 @@ fn a_repositorys_own_filter_runs_only_where_the_person_trusts_it() {
     std::fs::write(repo.path().join(".gitattributes"), "*.txt filter=shout\n").unwrap();
     std::fs::write(repo.path().join("b.txt"), "quiet\n").unwrap();
     assert!(git_stage(repo.path(), &["b.txt".into()]).is_err());
-    crate::project::git::with_trusted_programs(|| git_stage(repo.path(), &["b.txt".into()])).unwrap();
+    crate::project::git::with_trusted_programs(|| git_stage(repo.path(), &["b.txt".into()]))
+        .unwrap();
     assert_eq!(repo.git(&["show", ":b.txt"]).trim(), "QUIET");
     assert!(git_stage(repo.path(), &["b.txt".into()]).is_err());
 }

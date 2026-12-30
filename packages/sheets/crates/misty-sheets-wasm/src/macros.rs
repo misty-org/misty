@@ -7,7 +7,7 @@
 //! workbook edited so the next save writes the macros part. A change that
 //! changes nothing is not submitted, so it leaves no empty undo step.
 //!
-//! Macros are identified by `guid` (ONLYOFFICE's key): names may repeat.
+//! Macros are identified by `guid`: names may repeat.
 
 use super::*;
 use misty_sheets_model::{Macro, MacroLibrary};

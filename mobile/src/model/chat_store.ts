@@ -420,7 +420,6 @@ export const useChats = create<Store>()(
     {
       name: "chats",
       version: 2,
-      migrate: (kept) => kept as Store,
       storage: keptOnPhone(),
       partialize: ({ spaces, people, chats, spaceId, drafts }) => ({ spaces, people, chats, spaceId, drafts }) as Store,
     },
@@ -507,18 +506,39 @@ function withReaction(reactions: SpaceMessage["reactions"] = [], emoji: string, 
     .filter((item) => item.count > 0);
 }
 
+let cachedRowsRef: Lists["rows"] | null = null;
+let cachedPinsRef: Lists["pins"] | null = null;
+let cachedThreadsRef: Lists["threads"] | null = null;
+let cachedMessageIndex = new Map<string, SpaceMessage>();
+
+function messageIndexOf(state: Lists): Map<string, SpaceMessage> {
+  if (
+    state.rows === cachedRowsRef &&
+    state.pins === cachedPinsRef &&
+    state.threads === cachedThreadsRef
+  ) {
+    return cachedMessageIndex;
+  }
+  const index = new Map<string, SpaceMessage>();
+  for (const list of Object.values(state.threads)) {
+    for (const item of list) index.set(item.root.id, item.root);
+  }
+  for (const list of Object.values(state.pins)) {
+    for (const row of list) index.set(row.id, row);
+  }
+  for (const list of Object.values(state.rows)) {
+    for (const row of list) index.set(row.id, row);
+  }
+  cachedRowsRef = state.rows;
+  cachedPinsRef = state.pins;
+  cachedThreadsRef = state.threads;
+  cachedMessageIndex = index;
+  return index;
+}
+
 /** A message by its ID from whatever is loaded. Null when it is known to be deleted. */
 export function lookUp(state: Lists, id: string): SpaceMessage | null | undefined {
-  for (const lists of [state.rows, state.pins])
-    for (const list of Object.values(lists)) {
-      const found = list.find((row) => row.id === id);
-      if (found) return found;
-    }
-  for (const list of Object.values(state.threads)) {
-    const found = list.find((item) => item.root.id === id);
-    if (found) return found.root;
-  }
-  return state.single[id];
+  return messageIndexOf(state).get(id) ?? state.single[id];
 }
 
 // Someone else's messages must not stay in memory for the next account.

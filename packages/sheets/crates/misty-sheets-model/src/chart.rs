@@ -376,7 +376,7 @@ pub struct ImageView {
     /// its frame: a guessed frame means a fabricated aspect ratio, so every
     /// one-cell-anchored photograph rendered visibly squashed.
     ///
-    /// Additive by ADR-010 — defaulted in, skipped out when absent — so
+    /// Additive by design — defaulted in, skipped out when absent — so
     /// `SCHEMA_VERSION` does not move and a workbook without one serializes to
     /// the bytes it always did.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -1,7 +1,9 @@
+import { useEffect, useState, useLayoutEffect, useRef } from "react";
 import {
   AgentLogo,
   Badge,
   Button,
+  ChoiceGroup,
   Dialog,
   DialogBody,
   DialogContent,
@@ -19,7 +21,24 @@ import {
 } from "@misty/ui";
 import { extensionPlace, verdictBadges } from "@misty/work/extensions/extension_items";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@/features/engine-config/channels";
+import { hasTauriInternals } from "@/shared/platform/tauri";
+import { ExtensionToolsSection } from "./ExtensionToolsSection";
 import { kindLabel, type BotOption, type UnifiedExtensionItem } from "./extension_items";
+import {
+  BOT_SCOPE_ALL,
+  botSkillScope,
+  isSkillAssignedToBot,
+  toggleBotInSkillScope,
+  type BotSkillScope,
+  type SkillContentView,
+} from "./skill_management";
+import { SkillInstructions } from "./SkillInstructions";
+
+const botScopeOptions: { value: BotSkillScope; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "all", label: "All bots" },
+  { value: "specific", label: "Specific bots" },
+];
 
 function details(item: UnifiedExtensionItem): PropertyListItem[] {
   const facts: PropertyListItem[] = [{ label: "Type", value: kindLabel(item.kind) }];
@@ -42,6 +61,8 @@ export function ExtensionDetailDialog({
   onClose,
   onToggleEngine,
   onToggleBot,
+  onSetSkillBots,
+  onReadContent,
 }: {
   item: UnifiedExtensionItem;
   bots: readonly BotOption[];
@@ -51,14 +72,58 @@ export function ExtensionDetailDialog({
   onClose: () => void;
   onToggleEngine?: (engineId: string, enabled: boolean) => void;
   onToggleBot?: (botId: string, enabled: boolean) => void;
+  onSetSkillBots?: (bots: string[]) => void;
+  onReadContent?: (extensionId: string) => Promise<SkillContentView>;
 }) {
+  const [pickingSpecificBots, setPickingSpecificBots] = useState(false);
+
+  const isSkill = item.kind === "skill";
+  const isMcp = item.kind === "mcp";
+  const showDirectTools =
+    isMcp &&
+    item.installed &&
+    !readOnly &&
+    hasTauriInternals() &&
+    (Boolean(item.connected && item.url) || item.id.startsWith("local-mcp:"));
+  const latestBots = useRef(item.enabledBots);
+  useLayoutEffect(() => {
+    latestBots.current = item.enabledBots;
+  });
+  useEffect(() => {
+    setPickingSpecificBots(botSkillScope(latestBots.current) === "specific");
+  }, [item.id]);
+
   const showMark = Boolean(item.mark && hasMark(item.mark));
   const canInstall = !readOnly && !item.installed && item.onPrimaryAction;
   const canUpdate = !readOnly && item.hasUpdate && item.onUpdate;
 
+  const currentSkillScope = botSkillScope(item.enabledBots);
+  const shownSkillScope: BotSkillScope =
+    currentSkillScope === "all"
+      ? "all"
+      : currentSkillScope === "specific" || pickingSpecificBots
+        ? "specific"
+        : "off";
+
+  const handleSkillScopeChange = (next: BotSkillScope) => {
+    if (!onSetSkillBots) return;
+    if (next === "off") {
+      setPickingSpecificBots(false);
+      onSetSkillBots([]);
+    } else if (next === "all") {
+      setPickingSpecificBots(false);
+      onSetSkillBots([BOT_SCOPE_ALL]);
+    } else {
+      setPickingSpecificBots(true);
+      if (currentSkillScope === "all") {
+        onSetSkillBots(bots.map((bot) => bot.id));
+      }
+    }
+  };
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent size={isSkill ? "lg" : "md"} layout="scroll">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
             {showMark ? <Mark of={item.mark!} /> : null}
@@ -80,6 +145,17 @@ export function ExtensionDetailDialog({
 
           <PropertyList layout="info" label={`About ${item.name}`} items={details(item)} />
 
+          {isSkill ? (
+            <SkillInstructions
+              item={item}
+              busy={busy}
+              readOnly={readOnly}
+              onReadContent={onReadContent}
+            />
+          ) : null}
+
+          {showDirectTools ? <ExtensionToolsSection item={item} /> : null}
+
           {item.installed && onToggleEngine ? (
             <SettingsSection title="Enabled for engines">
               {OFFERED_ENGINES.map((engine) => (
@@ -100,14 +176,62 @@ export function ExtensionDetailDialog({
             </SettingsSection>
           ) : null}
 
-          {item.installed && onToggleBot && bots.length > 0 ? (
-            <SettingsSection title="Enabled for bots">
+          {item.installed && isSkill && bots.length > 0 && (onSetSkillBots || onToggleBot) ? (
+            <SettingsSection title="Bots" description="Choose which Bots can use this skill.">
+              {onSetSkillBots ? (
+                <SettingsRow label="Applies to" stacked>
+                  <ChoiceGroup<BotSkillScope>
+                    label="Bots that can use this skill"
+                    value={shownSkillScope}
+                    disabled={readOnly}
+                    options={botScopeOptions}
+                    onChange={handleSkillScopeChange}
+                  />
+                </SettingsRow>
+              ) : null}
+              {shownSkillScope === "specific" || !onSetSkillBots
+                ? bots.map((bot) => (
+                    <SettingsRow key={bot.id} label={bot.name} compact>
+                      <Switch
+                        aria-label={`Enable ${item.name} for ${bot.name}`}
+                        checked={isSkillAssignedToBot(item.enabledBots, bot.id)}
+                        disabled={readOnly}
+                        onCheckedChange={(next) => {
+                          if (onSetSkillBots) {
+                            onSetSkillBots(
+                              toggleBotInSkillScope(
+                                item.enabledBots,
+                                bot.id,
+                                next,
+                                bots.map((entry) => entry.id),
+                              ),
+                            );
+                          } else {
+                            onToggleBot?.(bot.id, next);
+                          }
+                        }}
+                      />
+                    </SettingsRow>
+                  ))
+                : null}
+            </SettingsSection>
+          ) : null}
+
+          {item.installed && !isSkill && onToggleBot && bots.length > 0 ? (
+            <SettingsSection
+              title="Enabled for bots"
+              description={
+                isMcp
+                  ? "Allowing a Bot to use an MCP service updates its signed card and asks for confirmation."
+                  : undefined
+              }
+            >
               {bots.map((bot) => (
                 <SettingsRow key={bot.id} label={bot.name} compact>
                   <Switch
                     aria-label={`Enable ${item.name} for ${bot.name}`}
                     checked={item.enabledBots.includes(bot.id)}
-                    disabled={readOnly}
+                    disabled={readOnly || busy}
                     onCheckedChange={(next) => onToggleBot(bot.id, next)}
                   />
                 </SettingsRow>

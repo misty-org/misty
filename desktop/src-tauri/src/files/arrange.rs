@@ -203,7 +203,8 @@ fn kind_folder(name: &str) -> &'static str {
 /// that isn't downloaded, since reading it would fetch it.
 pub(crate) fn media_of(path: &Path) -> io::Result<Option<misty_core::sources::media::Media>> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    if misty_core::sources::media::kind_of(&name).is_none() || files_gate::online_only(&files_gate::stat(path)?)
+    if misty_core::sources::media::kind_of(&name).is_none()
+        || files_gate::online_only(&files_gate::stat(path)?)
     {
         return Ok(None);
     }

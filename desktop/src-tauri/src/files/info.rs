@@ -55,8 +55,8 @@ pub(crate) fn size_parts(
     op: &mut super::progress::Op,
 ) -> Result<Vec<SizePart>, String> {
     let stop = op.stop();
-    let dir =
-        gated::dir(path, misty_core::files::Access::Read).map_err(|error| failed(path, io_text(&error)))?;
+    let dir = gated::dir(path, misty_core::files::Access::Read)
+        .map_err(|error| failed(path, io_text(&error)))?;
     let mut parts = Vec::new();
     for item in dir
         .read_dir()

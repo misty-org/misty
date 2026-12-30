@@ -1,11 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ rows: vi.fn(), picture: vi.fn() }));
+const api = vi.hoisted(() => ({ rows: vi.fn(), picture: vi.fn(), watch: vi.fn() }));
 vi.mock("./browser_log_api", () => ({ browserLogAPI: api }));
 
 import { BrowserLog } from "./BrowserLog";
-import { BROWSER_LOG_EVENT } from "./record_browser_log";
 
 const row = (seq: number, extra: Record<string, unknown> = {}) => ({
   seq,
@@ -28,7 +27,7 @@ const row = (seq: number, extra: Record<string, unknown> = {}) => ({
 
 const rows = [
   row(1, {
-    operation: "browser.navigate",
+    operation: "browser.open",
     target: "https://www.example.com",
     picture: "p1.png",
     verdict: "navigated",
@@ -43,6 +42,7 @@ beforeEach(() => {
   api.picture
     .mockReset()
     .mockImplementation(async (_run: string, picture: string) => `blob:${picture}`);
+  api.watch.mockReset().mockReturnValue(() => undefined);
   Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
@@ -110,7 +110,7 @@ describe("BrowserLog", () => {
     api.rows.mockResolvedValue([...rows, row(5, { operation: "browser.find", target: "Price" })]);
     vi.useFakeTimers();
     act(() => {
-      window.dispatchEvent(new Event(BROWSER_LOG_EVENT));
+      api.watch.mock.lastCall![0]();
       vi.advanceTimersByTime(300);
     });
     vi.useRealTimers();

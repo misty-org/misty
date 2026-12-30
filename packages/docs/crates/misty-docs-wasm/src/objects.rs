@@ -22,14 +22,14 @@
 //!
 //! Every command here is **O(document), ONE walk** — it resolves the owning
 //! paragraph, clones that paragraph's inlines, rewrites them, and commits. None
-//! of it is on the keystroke path (`docs/107` §4 keeps per-keystroke work O(1)
+//! of it is on the keystroke path (the design keeps per-keystroke work O(1)
 //! in document size), and none of it calls a lookup-by-id inside a loop over
 //! ids: where several objects are involved (grouping) the walk collects them
 //! all at once and the loop runs over what the walk already carried.
 //!
 //! # The closed operation set
 //!
-//! Nothing here adds an `Operation` variant (ADR-030 I2 keeps the op set closed
+//! Nothing here adds an `Operation` variant (the design keeps the op set closed
 //! at 53 as an OT seam). Anchors commit as `SetAnchor`; everything structural —
 //! grouping, ungrouping, z-order, rotation, flip, inline↔floating conversion —
 //! commits as `SetInlines` on the owning paragraph, which is how
@@ -55,8 +55,8 @@ use crate::{EMU_PER_TWIP_I64, EditResult, HistoryKind, WasmDocument, to_js};
 // ---------------------------------------------------------------------------
 // The object-geometry refusal family
 //
-// `webapp/src/edit_errors.mjs` passes a refusal through verbatim when it is
-// MARKED and replaces every other one with a single generic sentence — "That
+// misty-ui's `docs/src/edit_errors.ts` passes a refusal through verbatim when it
+// is MARKED and replaces every other one with a single generic sentence — "That
 // edit isn't supported for this selection yet". Every refusal in this family was
 // a bare `String`, so two dozen different causes — an object in the line of
 // text, a group whose members have no size of their own, a position dialog asked
@@ -325,8 +325,8 @@ pub(crate) const NOT_FLOATING_WRAP: &str = refused!(
 //
 // A `false` in `ObjectCapabilities` used to be able to say nothing at all: the
 // payload carries ten booleans, the host gates on bare truthiness, and the
-// reader therefore met a control that did nothing and no explanation — `SKILL`
-// §10's dead control, once per unavailable capability per carrier. These are the
+// reader therefore met a control that did nothing and no explanation — the dead
+// control, once per unavailable capability per carrier. These are the
 // sentences `capability_refusals` publishes beside the bits.
 //
 // They are declared HERE, beside the command refusals above, because several of
@@ -1464,7 +1464,7 @@ impl WasmDocument {
     /// grouped, as `{"can":true}` or `{"can":false,"reason":"…"}`.
     ///
     /// The reason exists so a host ships a DISABLED Group command carrying why
-    /// rather than a dead button (SKILL §10: never a dead control).
+    /// rather than a dead button (never a dead control).
     ///
     /// **O(document), ONE walk.**
     #[wasm_bindgen(js_name = canGroupObjects)]
@@ -1515,7 +1515,7 @@ impl WasmDocument {
 
         // The placed rectangles, collected in ONE pass over the object boxes —
         // not a lookup per id, which is the shape that has already cost this
-        // repository an O(n²) (SKILL §8).
+        // repository an O(n²).
         let boxes: Vec<_> = self
             .object_boxes()
             .into_iter()
@@ -1904,12 +1904,11 @@ impl WasmDocument {
         )
     }
 
-    /// Word's Shape Format ▸ Edit Shape ▸ Change Shape and ONLYOFFICE's Change
-    /// shape (`web-apps/apps/documenteditor/main/app/view/ShapeSettings.js`,
-    /// `btnChangeShape`): swaps the shape `node`'s outline for the preset
-    /// `geometry` — the same `a:prstGeom@prst` tokens `insertShape` takes — as
-    /// one undoable action, keeping everything else the shape has: its size and
-    /// position, fill and outline, text, rotation and flips.
+    /// Word's Shape Format ▸ Edit Shape ▸ Change Shape: swaps the shape
+    /// `node`'s outline for the preset `geometry` — the same `a:prstGeom@prst`
+    /// tokens `insertShape` takes — as one undoable action, keeping everything
+    /// else the shape has: its size and position, fill and outline, text,
+    /// rotation and flips.
     ///
     /// The old preset's adjust values and any custom path are dropped: they are
     /// parameters OF the old outline (a rounded rectangle's corner radius means
@@ -2173,10 +2172,8 @@ impl WasmDocument {
     /// states no size in its header (TIFF, WebP need a decoder this engine does
     /// not carry).
     ///
-    /// The read face of Reset size (ONLYOFFICE's Actual Size, `ImageSettings.js`
-    /// `setOriginalSize` over `asc_getCropOriginalImageSize`) and of Crop to Fit
-    /// and Crop to Fill (`asc_cropFit` / `asc_cropFill`), which need the source's
-    /// proportions. The size is read from the image header on
+    /// The read face of Reset size and of Crop to Fit and Crop to Fill, which
+    /// need the source's proportions. The size is read from the image header on
     /// each call rather than stored at insert, so it is right for an imported
     /// picture as well as for one inserted here.
     ///
@@ -2189,8 +2186,7 @@ impl WasmDocument {
             .unwrap_or_default()
     }
 
-    /// Word's and ONLYOFFICE's Save as Picture (`DocumentHolder.js`
-    /// `textSaveAsPicture`), for a picture: the picture's image file exactly as
+    /// Word's Save as Picture, for a picture: the picture's image file exactly as
     /// the package holds it — the original bytes, uncropped, at full
     /// resolution, which is what Word saves — or `undefined` when `node` is not
     /// a standalone picture or its bytes are not in the package. Its type is [`picture_media_type`](Self::picture_media_type).

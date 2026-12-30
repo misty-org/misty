@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@misty/ui";
-import { ArchiveView } from "@/features/file-manager/ArchiveView";
+import { ArchiveView } from "@/features/file-manager/views/ArchiveView";
 import { nameOf } from "@/features/file-manager/model";
 
 export function ArchiveDialog({

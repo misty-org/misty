@@ -10,15 +10,15 @@
 //! | --- | --- |
 //! | An attribute absent from `pPr` or `rPr` comes from `lstStyle` at the paragraph's level in the same part, then, in PowerPoint, the master | `MS-OI29500` 2.1.1388 and 2.1.1399 |
 //! | `bodyPr` resolves the same way, attribute by attribute, ending at the master | `MS-OI29500` 2.1.1379 |
-//! | Layout placeholder and master placeholder sit between the shape and the master text styles | `docs/22`; the placement of the layout is **Inferred**: the notes name the part, the theme and the master, never a layout |
-//! | The theme's object defaults come after what the shape's own part says and before the master: `txDef`, then `lnDef`, then `spDef` | `MS-OI29500` 2.1.1379 for `bodyPr`, which names all three in this order; 2.1.1388 and 2.1.1399 for `pPr` and `rPr` name the theme's `lstStyle` without saying which, so the same order is **Inferred**. Taking all three for every shape is the note read as written, and whether "corresponding" narrows it to one by shape kind is open until `PV-01`. The layout going before them is **Inferred** |
+//! | Layout placeholder and master placeholder sit between the shape and the master text styles | the design; the placement of the layout is **Inferred**: the notes name the part, the theme and the master, never a layout |
+//! | The theme's object defaults come after what the shape's own part says and before the master: `txDef`, then `lnDef`, then `spDef` | `MS-OI29500` 2.1.1379 for `bodyPr`, which names all three in this order; 2.1.1388 and 2.1.1399 for `pPr` and `rPr` name the theme's `lstStyle` without saying which, so the same order is **Inferred**. Taking all three for every shape is the note read as written, and whether "corresponding" narrows it to one by shape kind is open. The layout going before them is **Inferred** |
 //! | A shape's `p:style/fontRef` gives a run its colour and font, under whatever its own `txBody` says | `MS-OI29500` 20.1.2.2.37 (c): "child elements from txBody ... will override similar style properties defined in the fontRef". That it sits above the layout and the rest is **Inferred** |
 //! | `fontRef` on a picture or a connector gives nothing | `MS-OI29500` 20.1.2.2.37 (a) |
 //! | `defPPr` takes no part | `MS-OI29500` 2.1.1383, 2.1.1387: "Office ignores the defPPr element" |
 //! | `lvl` inside `lvlNpPr` takes no part: a level's slot says its level | `MS-OI29500` 2.1.1406 (b) |
 //! | `pPr/defRPr` takes no part in a run's chain | **Inferred** from `MS-OI29500` 2.1.1398 and 2.1.1399, whose order names only `lstStyle` ancestors |
-//! | The presentation's `defaultTextStyle` comes last, after the master text styles | `docs/22`; **Inferred**: no note names it in the order |
-//! | A non-placeholder takes `otherStyle`, then the default | ECMA-376 19.3.1.51 for `txStyles`; **Inferred** as to how far PowerPoint uses it, open until `PV-01` |
+//! | The presentation's `defaultTextStyle` comes last, after the master text styles | the design; **Inferred**: no note names it in the order |
+//! | A non-placeholder takes `otherStyle`, then the default | ECMA-376 19.3.1.51 for `txStyles`; **Inferred** as to how far PowerPoint uses it, still open |
 //! | A property family is one unit where the schema makes it a choice: spacing, each bullet group, fill, effects, underline line and fill, autofit. A nearer `gradFill` hides a further `solidFill` | **Inferred** from the schema's `choice`; `tabLst` replaces rather than merges, also Inferred |
 //! | `grpFill` in text is `noFill` | `MS-OI29500` 2.1.1298 |
 

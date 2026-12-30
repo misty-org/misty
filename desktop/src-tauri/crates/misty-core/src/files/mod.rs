@@ -48,15 +48,11 @@ pub enum Reach {
     #[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
     HostnameFile,
     DownloadsFolder,
-    RecordedDownload,
     SharedFolder,
     LinkedFolder,
     RepositoryClone,
     PickedFile,
-    BenchmarkKeys,
     EngineConfig,
-    EditorConfig,
-    BundledResources,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     WebsiteData,
     #[cfg(any(test, feature = "test-fixtures"))]
@@ -155,31 +151,8 @@ pub fn check_link(path: &Path, access: Access) -> io::Result<()> {
     allowed.then_some(()).ok_or_else(|| refused(path, access))
 }
 
-pub fn is_picked_file(path: &Path) -> bool {
-    real_path::resolve(path).is_ok_and(|real| {
-        POLICY
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .was_picked(&real)
-    })
-}
-
 pub fn allow_picked_file(path: &Path, access: Access) {
     with_policy(|policy| policy.add(Reach::PickedFile, path, Shape::Exact, access));
-}
-
-pub fn allow_bundled_resources(folder: &Path) {
-    with_policy(|policy| {
-        policy.add(Reach::BundledResources, folder, Shape::Folder, Access::Read);
-    });
-}
-
-pub fn allow_benchmark_keys(path: &Path) {
-    with_policy(|policy| policy.add(Reach::BenchmarkKeys, path, Shape::Exact, Access::Read));
-}
-
-pub fn allow_editor_config_folder(folder: &Path) {
-    with_policy(|policy| policy.add(Reach::EditorConfig, folder, Shape::Folder, Access::Read));
 }
 
 pub fn allow_engine_config_folder(folder: &Path) {
@@ -205,10 +178,6 @@ pub fn allow_downloads_folder(folder: &Path) {
 
 pub fn revoke_downloads_folder() {
     with_policy(|policy| policy.remove_all(Reach::DownloadsFolder));
-}
-
-pub fn allow_recorded_download(path: &Path) {
-    with_policy(|policy| policy.add(Reach::RecordedDownload, path, Shape::Exact, Access::Write));
 }
 
 pub fn allow_shared_folder(folder: &Path, access: Access) {

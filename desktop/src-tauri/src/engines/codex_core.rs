@@ -140,7 +140,16 @@ pub(super) fn tune(spec: &mut HostedSpec, launch: &Launch, prepared: &Prepared) 
     );
     spec.policy = RuntimePolicy::of(mode_of(&launch.permission), true);
     spec.system = prepared.req.system.clone();
-    spec.thread_config = prepared.config.clone();
+    let mut config = prepared.config.clone();
+    if let Some(before_turn) = launch.rollback_before_turn.as_ref() {
+        if !config.is_object() {
+            config = json!({});
+        }
+        if let Some(obj) = config.as_object_mut() {
+            obj.insert("misty_rollback_before_turn".to_owned(), json!(before_turn));
+        }
+    }
+    spec.thread_config = config;
     spec.observe = FRAMES.iter().map(|frame| (*frame).to_owned()).collect();
 }
 

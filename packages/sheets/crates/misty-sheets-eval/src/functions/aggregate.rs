@@ -1,7 +1,7 @@
 //! Aggregates that take a criterion: `COUNTIF`, `SUMIF`, the `*IFS`
 //! family, `SUBTOTAL` and the `D` database functions.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -122,7 +122,7 @@ pub(crate) fn criterion_matches(cell: &Value, op: CritOp, operand: &str) -> bool
     }
 
     // The criterion is text, read as typing it would be: `">=12/31/2026"`
-    // means the date and `"1,234"` the number (`XL-FEAT-019`).
+    // means the date and `"1,234"` the number.
     let operand_num = crate::value::text_to_number(operand);
     let cell_num = match cell {
         Value::Number(n) => Some(*n),
@@ -131,7 +131,7 @@ pub(crate) fn criterion_matches(cell: &Value, op: CritOp, operand: &str) -> bool
         _ => None,
     };
     let ordering = match (cell_num, operand_num) {
-        // The same equality `=` uses (`XL-FEAT-011`).
+        // The same equality `=` uses.
         (Some(a), Some(b)) => crate::approx::approx_cmp(a, b),
         _ => {
             let a = cell.as_text().unwrap_or_default().to_uppercase();

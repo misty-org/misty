@@ -10,8 +10,10 @@ const device = vi.hoisted(() => ({
 }));
 vi.mock("@/features/settings", () => import("@/features/settings/components/DesktopSettingsUI"));
 vi.mock("@/features/account", () => ({ useUserStore: () => device.account }));
-vi.mock("@/features/voice/input_device", () => ({ useSavedInputDevice: () => device.mic }));
-vi.mock("@/features/voice/calls/call_devices", () => ({ useSavedSpeaker: () => device.speaker }));
+vi.mock("@/shared/lib/audio_devices", () => ({
+  useSavedInputDevice: () => device.mic,
+  useSavedSpeaker: () => device.speaker,
+}));
 vi.mock("@misty/work/calls/call_store", () => ({ useCallStore: () => device.inCall }));
 
 const track = { stop: vi.fn(), addEventListener: vi.fn() };

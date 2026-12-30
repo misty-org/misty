@@ -93,6 +93,7 @@ pub(crate) fn read_manifest(
         .map_err(|e| format!("invalid manifest.json: {e}"))
 }
 
+#[cfg(test)]
 pub(crate) fn manifest_key(dir: &Path) -> Option<Vec<u8>> {
     let manifest = read_manifest(dir).ok()?;
     let key = manifest.get("key")?.as_str()?;
@@ -261,12 +262,6 @@ pub(crate) fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// A key of its own for an extension without one. Chromium's id for it is the key's hash, so it
-/// keeps its id, and its data, each time the folder is added again.
-pub(crate) fn unpacked_key(source: &Path) -> Vec<u8> {
-    format!("misty-unpacked:{}", source.display()).into_bytes()
 }
 
 pub(crate) fn pick_best_icon(value: &serde_json::Value) -> Option<String> {

@@ -1,8 +1,8 @@
 //! What Bots were asked and answered before their threads were kept on the server.
 
+use misty_core::storage::store::Store;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use misty_core::storage::store::Store;
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;

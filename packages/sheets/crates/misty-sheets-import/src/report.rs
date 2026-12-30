@@ -1,5 +1,4 @@
 //! The compatibility report and its dual-axis disposition taxonomy.
-//! md`, `docs/35`-style taxonomy.
 
 use std::collections::BTreeMap;
 
@@ -62,10 +61,9 @@ pub const MAX_REPORT_FEATURES: usize = 512;
 
 /// The key every feature past [`MAX_REPORT_FEATURES`] is counted under.
 ///
-/// Counted rather than dropped, because [34](../../../docs/34-SPREADSHEETML-FIDELITY-ARCHITECTURE.md)
-/// is explicit that nothing leaves the system silently: a host that sees
-/// `(overflow)` knows its report is incomplete, where a truncated list would
-/// simply look like a file with fewer problems than it has.
+/// Counted rather than dropped, because the design is explicit that nothing leaves the system
+/// silently: a host that sees `(overflow)` knows its report is incomplete, where a truncated list
+/// would simply look like a file with fewer problems than it has.
 pub const OVERFLOW_FEATURE: &str = "(overflow)";
 
 fn severity(outcome: ModelOutcome) -> u8 {
@@ -206,7 +204,7 @@ mod bound_tests {
     /// Feature keys come from the document — a cell's `t=` attribute reaches
     /// `record` verbatim — so before the cap a workbook with a million distinct
     /// type strings inserted a million `String` keys into an unbounded map,
-    /// while docs/34 stated the report was "bounded … with an `(overflow)`
+    /// while the design stated the report was "bounded … with an `(overflow)`
     /// bucket". The reader's other limits do not help: each cell is legal and
     /// the growth is in the report *about* them.
     #[test]

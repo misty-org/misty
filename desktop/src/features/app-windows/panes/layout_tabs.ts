@@ -71,36 +71,19 @@ export function mapLayoutViews(
   layout: WorkspaceLayout,
   update: (view: WorkspaceView) => WorkspaceView,
 ): WorkspaceLayout {
-  if (!layout.tabs?.length) return { ...layout, root: mapDockTreeViews(layout.root, update) };
-  const tabs = layoutTabs(layout).map((tab) => ({
-    ...tab,
-    root: mapDockTreeViews(tab.root, update),
-  }));
+  if (!layout.tabs?.length) {
+    const root = mapDockTreeViews(layout.root, update);
+    return root === layout.root ? layout : { ...layout, root };
+  }
+  let changed = false;
+  const tabs = layoutTabs(layout).map((tab) => {
+    const root = mapDockTreeViews(tab.root, update);
+    if (root === tab.root) return tab;
+    changed = true;
+    return { ...tab, root };
+  });
+  if (!changed) return layout;
   return activateTab({ ...layout, tabs }, layout.activeTabId ?? tabs[0].id);
-}
-
-export function migrateTabs(layout: WorkspaceLayout): WorkspaceLayout {
-  if (layout.tabs?.length) return layout;
-  const hidden: WorkspaceView[] = [];
-  const visit = (node: WorkspaceDockNode): WorkspaceDockNode => {
-    if (node.type === "split")
-      return { ...node, first: visit(node.first), second: visit(node.second) };
-    const active = node.views.find((tab) => tab.id === node.activeViewId) ?? node.views[0];
-    hidden.push(...node.views.filter((tab) => tab !== active));
-    return { ...node, views: active ? [active] : [], activeViewId: active?.id ?? null };
-  };
-  const root = visit(layout.root);
-  const view = activeLayoutView({ ...layout, root });
-  const active = {
-    id: `layout:${view?.id ?? root.id}`,
-    root,
-    focusedPaneId: layout.focusedPaneId,
-  };
-  return {
-    ...active,
-    tabs: [active, ...hidden.map(singleViewTab)],
-    activeTabId: active.id,
-  };
 }
 
 export function paneViewLabel(view: WorkspaceView | null | undefined): string {
@@ -121,7 +104,7 @@ export function recoverPaneHistoryViews(layout: WorkspaceLayout): WorkspaceLayou
   const visit = (node: WorkspaceDockNode): WorkspaceDockNode => {
     if (node.type === "split")
       return { ...node, first: visit(node.first), second: visit(node.second) };
-    const active = node.views[0];
+    const active = node.views.find((view) => view.id === node.activeViewId) ?? node.views[0];
     if (!active || !node.history?.entries.some((entry) => entry.id !== active.id)) return node;
     changed = true;
     for (const entry of node.history.entries) {

@@ -1,6 +1,6 @@
 //! Everything that changes how a cell looks without changing what it holds.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 

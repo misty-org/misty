@@ -55,7 +55,8 @@ const formOf = (day: string, timezone: string, event?: CalendarEventRecord): For
 /** Adds something to the calendar, or changes what is there. */
 export function ItemForm({ open, day, event, onClose }: { open: boolean; /** The day a new item starts on. */ day: string; event?: CalendarEventRecord; onClose: () => void }) {
   const timezone = useCalendarTimezone();
-  const { createEvent, updateEvent } = useCalendar();
+  const createEvent = useCalendar((state) => state.createEvent);
+  const updateEvent = useCalendar((state) => state.updateEvent);
   const [form, setForm] = useState(() => formOf(day, timezone, event));
   const [picker, setPicker] = useState<Picker>();
   const { doing, problem, setProblem, run } = useDoing();

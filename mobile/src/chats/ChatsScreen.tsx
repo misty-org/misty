@@ -37,6 +37,7 @@ import { findPlaceRule, placeRuleSummary } from "@/permissions/PlaceRuleRow";
 import { PlaceRuleSheet } from "@/permissions/RuleRows";
 import { NameSheet } from "@/shell/NameSheet";
 import { useOpened } from "@/shell/opened";
+import { useShallow } from "zustand/react/shallow";
 import type { PagesNavigation } from "@/shell/pages";
 import { InviteSheet } from "@/spaces/InviteSheet";
 import { ChatFace, Faces } from "./Face";
@@ -44,25 +45,38 @@ import { shortTime } from "./time";
 
 type List = "channels" | "direct";
 
+const EMPTY_VOICE: Record<string, string[]> = {};
+
 /** The Social tab: the open Space's channels, and the direct messages in it. */
 export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const opened = useOpened();
-  const { spaceId, chats, people, rows, read, setMuted } = useChats();
+  const { spaceId, chats, people, rows, read, setMuted } = useChats(
+    useShallow((state) => ({
+      spaceId: state.spaceId,
+      chats: state.chats,
+      people: state.people,
+      rows: state.rows,
+      read: state.read,
+      setMuted: state.setMuted,
+    })),
+  );
   const [list, setList] = useState<List>("channels");
   const [adding, setAdding] = useState(false);
   const [folded, setFolded] = useState<string[]>([]);
   const [heldId, setHeldId] = useState<string>();
   const [holding, setHolding] = useState(false);
   const [voiceId, setVoiceId] = useState<string>();
-  const inVoice = useVoicePresence((state) => state.bySpace[spaceId]) ?? {};
+  const inVoice = useVoicePresence((state) => state.bySpace[spaceId]) ?? EMPTY_VOICE;
   // Only a call this phone is in tells who is speaking.
   const callId = useCallStore((state) => state.active?.place.channelId);
   const speaking = useCallSpeaking();
   const scroller = useRef<ScrollViewInstance>(null);
   const room = useTabBarRoom();
   const record = useSpace(spaceId);
-  const { problem, load, change } = useSpaces();
+  const { problem, load, change } = useSpaces(
+    useShallow((state) => ({ problem: state.problem, load: state.load, change: state.change })),
+  );
   const { problem: failed, run } = useDoing();
   const [sheet, setSheet] = useState<"invite" | "newCategory" | "renameCategory" | "deleteCategory" | "deleteChannel" | "renameMain" | "channelRules">();
   const [category, setCategory] = useState<SpaceChannelCategory>();

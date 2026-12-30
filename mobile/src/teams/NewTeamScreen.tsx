@@ -1,11 +1,10 @@
-import { createGettingStarted } from "@misty/work/tasks/getting_started";
 import { typedRepository } from "@misty/work/tasks/team_source";
 import { Button, ButtonPair, ChoiceGroup, Field, FormBody, Notice, PageHeader } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { me, useChats } from "@/model/chat_store";
+import { useChats } from "@/model/chat_store";
 import { tasksApi, useTasks } from "@/model/task_store";
 import type { Pages } from "@/shell/pages";
 
@@ -33,12 +32,8 @@ export function NewTeamScreen({ navigation }: NativeStackScreenProps<Pages, "New
     setTried(true);
     if (!ready || found?.problem) return;
     void run("create", async () => {
-      const first = !useTasks.getState().teams.some((team) => team.space_id === spaceId);
       const team = await tasksApi.createTeam(spaceId, { name: called, description: description.trim() || undefined, repository_url: found?.url });
-      // The team is there even when the tasks that show the way around couldn't be added.
-      const started = first ? await createGettingStarted(tasksApi, spaceId, team.id, { assignee: me }).then((made) => (useTasks.getState().setStarted(team.id, made), true), () => false) : true;
       await useTasks.getState().load();
-      if (!started) useTasks.setState({ problem: "The getting-started tasks couldn’t be added." });
       useTasks.getState().show(team.id);
       navigation.popToTop();
     });

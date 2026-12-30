@@ -17,7 +17,13 @@ import {
   RowGroupSection,
   RowGroupStack,
 } from "@misty/ui";
-import { disk, type MergePolicy, type OrganizeBy, type Period, type Plan } from "@/features/files";
+import {
+  disk,
+  type MergePolicy,
+  type OrganizeBy,
+  type Period,
+  type Plan,
+} from "@/features/file-access";
 import { countText, messageOf } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";
 

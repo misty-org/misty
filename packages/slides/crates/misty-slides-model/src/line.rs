@@ -1,4 +1,4 @@
-//! Lines as plain typed values (`docs/spec/LINE.md`): `a:CT_LineProperties`, and the
+//! Lines as plain typed values: `a:CT_LineProperties`, and the
 //! Office 2018 sketch extension in its `extLst`.
 
 use crate::color::Percentage;
@@ -174,6 +174,5 @@ pub struct Line {
     /// `tailEnd`.
     pub tail_end: Option<LineEnd>,
     /// `ask:lineSketchStyleProps`, from `extLst`.
-    // spec-audit: x:drawing/2018/sketchyshapes:<lineSketchStyleProps>
     pub sketch: Option<LineSketch>,
 }

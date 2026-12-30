@@ -1,6 +1,6 @@
 //! Saving a document with a chart does not change one byte of the chart.
 //!
-//! This is the invariant `docs/155` §6.1 and ADR-050 part 1 rest on: the typed
+//! This is the invariant the design rest on: the typed
 //! chart model that this programme is adding is a **read projection** of a
 //! retained part, never a replacement for it, so export copies `chart1.xml` and
 //! everything reachable from it rather than regenerating them. The guard exists
@@ -23,7 +23,7 @@
 //!
 //! The parts checked are computed from the source package rather than named here,
 //! so a part added to the fixture tomorrow is covered without anybody remembering
-//! to extend an assertion. `SKILL` §"guards assert the guarantee, not the
+//! to extend an assertion. The house rule: "guards assert the guarantee, not the
 //! circumstance": the guarantee is "every part the chart's closure contains comes
 //! back identical", and a hard-coded list of five names asserts something weaker
 //! and quietly stops tracking the fixture.
@@ -62,7 +62,7 @@ fn assert_identical(part_name: &str, before: &[u8], after: &[u8]) {
     };
     panic!(
         "{part_name} is not byte-identical after a save; the chart closure is \
-         copied, never regenerated (docs/155 §6.1).\n  \
+         copied, never regenerated.\n  \
          source  {} bytes\n  written {} bytes\n  \
          first difference at byte {at}\n    source  …{}…\n    written …{}…",
         before.len(),

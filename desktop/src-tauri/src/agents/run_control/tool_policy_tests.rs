@@ -247,10 +247,6 @@ fn ask_stops_every_change_and_a_screen_with_an_address() {
         decide(&run(false), &plain, "files.read", &json!({})),
         Decision::Run
     );
-    assert_eq!(
-        decide(&run(false), &plain, "integration.execute", &json!({})),
-        Decision::Run
-    );
 }
 
 #[test]
@@ -502,8 +498,10 @@ fn what_the_app_does_itself_follows_the_mode() {
         assert_eq!(in_app(&facts, "help", json!({})), Decision::Run);
     }
     assert!(asks(&in_app(&run(false), "worktree", create.clone())));
+    // Until the person chooses otherwise in the Hub, a new worktree is asked about, unless nothing is.
+    assert!(asks(&in_app(&run(true), "worktree", create.clone())));
     assert_eq!(
-        in_app(&run(true), "worktree", create.clone()),
+        in_app(&no_asking(), "worktree", create.clone()),
         Decision::Run
     );
     assert!(refused_as(
@@ -742,7 +740,6 @@ fn coordinator_placement_requires_review_of_the_exact_branch_and_repo() {
         ("worktree", json!("new-child")),
         ("repo", json!("../project")),
         ("baseBranch", json!("HEAD~1")),
-        ("browser", json!(true)),
     ] {
         let mut bad = task.clone();
         bad[key] = value;

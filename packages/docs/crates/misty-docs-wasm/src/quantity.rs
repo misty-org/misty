@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Measurement units across the JS boundary — ONLYOFFICE's `cmbUnit`, Word's
+//! Measurement units across the JS boundary — Word's
 //! *Measurement units* ("Choose measurement units").
 //!
 //! The engine already holds the hard half: `misty_docs_layout::quantity` parses
@@ -23,11 +23,10 @@
 //!
 //! Every function here speaks [`MeasurementUnit::id`] strings — `"cm"`, `"mm"`,
 //! `"inch"`, `"point"`, `"pica"`. No ordinal, no index, no array position is
-//! exposed, deliberately: ONLYOFFICE carries **two disagreeing unit enums** and
-//! paid for it with a remap ternary copy-pasted into five files. The engine's own
-//! doc comment on `MeasurementUnit::ALL` states the same rule; this module is the
-//! boundary that makes it impossible to break from JS, because there is no
-//! ordinal here to persist.
+//! exposed, deliberately: two lists that disagree about an ordinal need a remap
+//! everywhere they meet. The engine's own doc comment on `MeasurementUnit::ALL`
+//! states the same rule; this module is the boundary that makes it impossible to
+//! break from JS, because there is no ordinal here to persist.
 //!
 //! # Refusals are returned, never rounded to zero
 //!
@@ -56,8 +55,7 @@ use crate::to_js;
 /// `step`).
 ///
 /// The order is the engine's — metric coarse to fine, then imperial, then
-/// typographic — and is **not** ONLYOFFICE's (`cm`, `pt`, `inch`, with no
-/// millimetre or pica at all) nor Word's (inches first). It carries no index,
+/// typographic — and is **not** Word's (inches first). It carries no index,
 /// because an index is the thing a host must never persist.
 ///
 /// `decimalPlaces` is not a taste choice: it is the largest precision for which
@@ -86,7 +84,7 @@ pub fn measurement_units() -> String {
 /// BCP-47 tag. Returns an id from [`measurement_units`].
 ///
 /// Inches for the United States and Canada, centimetres everywhere else — the
-/// rule ONLYOFFICE applies and the two countries whose paper sizes are imperial.
+/// two countries whose paper sizes are imperial.
 /// `"us"`, `"en-US"` and `"en_us"` all give `"inch"`.
 ///
 /// This is a **default**, not a lock: a host stores what the person chose and
@@ -146,7 +144,7 @@ pub fn parse_measurement(text: &str, unit_id: &str) -> Result<i32, JsValue> {
 /// `separator` is `"."` or `","` (the words `"dot"` and `"comma"` are accepted
 /// too, for a host that would rather not pass punctuation). It is explicit
 /// because the engine holds no locale of its own and must not infer one from the
-/// host process — `docs/124` is where the chrome resolves one.
+/// host process — the design is where the chrome resolves one.
 ///
 /// `format` then `parse` is a fixed point for every displayable value, which the
 /// engine holds with an exhaustive guard: what a host shows is what it reads

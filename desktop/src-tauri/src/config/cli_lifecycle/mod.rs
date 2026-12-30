@@ -45,9 +45,13 @@ pub fn engine_bin(engine: &str) -> String {
     if overridden {
         return (crate::config::host::host().engine_bin)(&settings, engine);
     }
-    support::find_program(engine)
+    if let Some(managed) = crate::engines::cli_manage::managed_binary_path(engine) {
+        return managed.to_string_lossy().into_owned();
+    }
+    let binary_name = crate::engines::cli_binary_name(engine);
+    support::find_program(binary_name)
         .map(|path| path.to_string_lossy().into_owned())
-        .unwrap_or_else(|| engine.to_string())
+        .unwrap_or_else(|| binary_name.to_string())
 }
 
 pub fn command_for_binary(bin: &str) -> Command {

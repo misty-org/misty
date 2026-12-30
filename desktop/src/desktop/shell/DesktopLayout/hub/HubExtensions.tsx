@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { McpServersSection } from "@/features/engine-config/mcp";
 import { ExtensionsPage } from "./ExtensionsPage";
 import { HubColumn, HubSection } from "./HubColumn";
@@ -12,14 +13,19 @@ export interface ExtensionsPartProps {
 /** This computer's skills and MCP servers. */
 export function HubExtensions(props: ExtensionsPartProps) {
   const hub = useExtensionHub();
+  const [addServerOpen, setAddServerOpen] = useState(false);
   return (
     <ExtensionsPage
       {...props}
       hub={hub}
+      onAddMcpServer={() => setAddServerOpen(true)}
       servers={
         <HubColumn>
           <HubSection id="mcp-servers" title="MCP servers">
-            <McpServersSection />
+            <McpServersSection
+              addOpenExternal={addServerOpen}
+              onAddOpenExternalChange={setAddServerOpen}
+            />
           </HubSection>
         </HubColumn>
       }

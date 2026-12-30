@@ -8,7 +8,7 @@ use std::time::Duration;
 use misty_core::protocol::{HostError, SessionPaths, PROTOCOL_VERSION};
 use serde::{Deserialize, Serialize};
 
-use crate::host::processes::ProcessRecord;
+use crate::host::runs::processes::ProcessRecord;
 use crate::host::server::Host;
 use crate::host::terminal::handoff::{
     accept_with_timeout, bind_listener, close_raw_fds, expect_line, read_line_unbuffered, recv_fds,
@@ -29,7 +29,7 @@ pub(crate) struct Manifest {
     pub terminals: Vec<TerminalRecord>,
     pub processes: Vec<ProcessRecord>,
     #[serde(default)]
-    pub tokens: Vec<(String, crate::host::runs::Scope)>,
+    pub tokens: Vec<(String, crate::host::runs::run_table::Scope)>,
 }
 
 impl Manifest {

@@ -13,10 +13,10 @@ it("offers a chat only with agents Misty can supervise", () => {
     "opencode2",
     "qodercli",
     "crush",
+    "amp",
   ])
     expect(hasChat(id), id).toBe(true);
-  for (const id of ["muse", "amp", "aider", "claude-agent-teams"])
-    expect(hasChat(id), id).toBe(false);
+  for (const id of ["muse", "aider", "claude-agent-teams"]) expect(hasChat(id), id).toBe(false);
 });
 
 it("knows an agent by the name its program reports", () => {

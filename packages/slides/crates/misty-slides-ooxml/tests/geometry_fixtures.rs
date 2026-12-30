@@ -6,7 +6,8 @@
 
 use misty_slides_geometry::Diagnostic;
 
-/// Every code in `docs/20`, by construction here, so a new variant needs a line.
+/// Every code in the design, by construction here, so a new variant needs a
+/// line.
 #[test]
 fn each_repair_has_its_stable_code() {
     for (diagnostic, code) in [

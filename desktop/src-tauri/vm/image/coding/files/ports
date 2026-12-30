@@ -1,0 +1,55 @@
+#!/usr/bin/python3 -I
+"""Says which ports are listened on in the chat's room and which of its commands does, as JSON."""
+import json
+import os
+
+DOOR = 3128
+
+
+def listening(room):
+    found = {}
+    for name in ("tcp", "tcp6"):
+        try:
+            with open(f"/proc/{room}/net/{name}", encoding="ascii") as table:
+                rows = table.readlines()[1:]
+        except OSError:
+            continue
+        for row in rows:
+            words = row.split()
+            # 0A means that it listens.
+            if len(words) > 9 and words[3] == "0A":
+                found[words[9]] = int(words[1].rsplit(":", 1)[1], 16)
+    return {inode: port for inode, port in found.items() if port != DOOR}
+
+
+def owner_of(pid):
+    try:
+        with open(f"/proc/{pid}/environ", "rb") as said:
+            for word in said.read().split(b"\0"):
+                if word.startswith(b"MISTY_RUN="):
+                    return word[10:].decode("ascii", "replace")
+    except OSError:
+        pass
+    return None
+
+
+def main():
+    with open("/run/misty/room", encoding="ascii") as said:
+        room = int(said.read())
+    wanted = listening(room)
+    ports = {port: None for port in wanted.values()}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        if not wanted:
+            break
+        try:
+            held = [os.readlink(f"/proc/{pid}/fd/{fd}") for fd in os.listdir(f"/proc/{pid}/fd")]
+        except OSError:
+            continue
+        for name in held:
+            if name.startswith("socket:[") and name[8:-1] in wanted:
+                port = wanted[name[8:-1]]
+                ports[port] = ports[port] or owner_of(pid)
+    print(json.dumps([{"port": port, "run": run} for port, run in sorted(ports.items())]))
+
+
+main()

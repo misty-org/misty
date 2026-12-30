@@ -14,7 +14,7 @@ import {
   OptionSelect,
   Switch,
 } from "@misty/ui";
-import { sourcesAPI, type CloudRequest, type SftpServerKey } from "@/features/files";
+import { sourcesAPI, type CloudRequest, type SftpServerKey } from "@/features/file-access";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import { messageOf } from "@/features/file-manager/format";
 import {
@@ -22,8 +22,8 @@ import {
   services,
   type AddedStorage,
   type StorageService,
-} from "@/features/file-manager/storage_services";
-import { startSignIn, type FailedSignIn } from "@/features/file-manager/sign_ins";
+} from "@/features/file-manager/settings/storage_services";
+import { startSignIn, type FailedSignIn } from "@/features/file-manager/settings/sign_ins";
 import { SftpTrustDialog } from "./SftpTrustDialog";
 
 type Kind = "folder" | "cloud";

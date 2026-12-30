@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { createBotAutomationsApi } from "../bots/bot_automations_api";
 import { createBotExchangesApi } from "../bots/bot_exchanges_api";
 import { createBotJobsApi } from "../bots/bot_jobs_api";
 import { createCalendarApi } from "../calendar/calendar_api";
@@ -58,10 +57,9 @@ describe("@misty/work M2-M14 API client factories", () => {
     ]);
   });
 
-  it("bot_jobs_api, bot_automations_api, bot_exchanges_api, calendar_api, and pages_api hit exact endpoints", async () => {
+  it("bot_jobs_api, bot_exchanges_api, calendar_api, and pages_api hit exact endpoints", async () => {
     const { calls, request } = makeRecorder();
     const jobs = createBotJobsApi(request);
-    const automations = createBotAutomationsApi(request);
     const exchanges = createBotExchangesApi(request);
     const calendar = createCalendarApi(request);
     const pages = createPagesApi(request);
@@ -73,10 +71,6 @@ describe("@misty/work M2-M14 API client factories", () => {
     await jobs.heartbeatQueueEntry("qm_1");
     await jobs.stopWaitingQueueEntry("qm_1");
     await jobs.moveQueueEntry("qm_1", { target_device_id: "dev_2", args: "{}", proof: "jwt" });
-
-    await automations.approveScript("auto_1", { script_approval_sig: "sig" });
-    await automations.runNow("auto_1");
-    await automations.history("auto_1", 5);
 
     await exchanges.createGroup({ name: "Study", bot_ids: ["b1", "b2"] });
     await exchanges.sendGroupMessage("grp_1", { body: "Coordinate", target_bot_id: "b1" });
@@ -98,9 +92,6 @@ describe("@misty/work M2-M14 API client factories", () => {
       "POST /me/queued-messages/qm_1/heartbeat",
       "POST /me/queued-messages/qm_1/stop-waiting",
       "POST /me/queued-messages/qm_1/move",
-      "POST /me/automations/auto_1/approve-script",
-      "POST /me/automations/auto_1/run-now",
-      "GET /me/automations/auto_1/runs?limit=5",
       "POST /me/bot-groups",
       "POST /me/bot-groups/grp_1/messages",
       "GET /me/calendar/settings",
@@ -127,13 +118,6 @@ describe("@misty/work M2-M14 API client factories", () => {
           event: { id: "cal_1", title: "Deep work", revision: 2 },
           applied: false,
           suggested_change: { id: "chg_sug", state: "suggested" },
-        };
-      }
-      if (path === "/me/devices/confirmations" && method === "POST") {
-        return {
-          confirmed: false,
-          confirmation: { id: "dc_1", target_device_id: "dev_new", state: "pending" },
-          short_code: "ABCD-1234",
         };
       }
       if (path === "/me/devices/confirmations/dc_1/confirm") {
@@ -182,40 +166,7 @@ describe("@misty/work M2-M14 API client factories", () => {
     expect(updatedResult.applied).toBe(false);
     expect(updatedResult.suggested_change).toMatchObject({ id: "chg_sug" });
 
-    await calendar.applyChange({
-      note: "Reschedule",
-      items: [
-        {
-          op: "update",
-          event_id: "cal_1",
-          title: "Deep work",
-          revision: 2,
-          recurrence: { freq: "weekly" },
-        },
-      ],
-    });
-    expect(calls[2]!.body).toEqual({
-      note: "Reschedule",
-      items: [
-        {
-          op: "update",
-          id: "cal_1",
-          title: "Deep work",
-          expected_revision: 2,
-          recurrence_json: { freq: "weekly" },
-        },
-      ],
-    });
-
     const trust = createDeviceTrustApi(request as never);
-    const createdConf = await trust.createConfirmation({
-      target_device_id: "dev_new",
-      target_name: "New Mac",
-      target_platform: "macos",
-      user_present_jkt: "jkt1",
-      user_present_jwk: { kty: "EC" },
-    });
-    expect(createdConf).toMatchObject({ id: "dc_1", short_code: "ABCD-1234" });
     expect(
       await trust.confirmDevice("dc_1", { short_code: "ABCD1234", signed_note: "jwt" }),
     ).toMatchObject({
@@ -293,39 +244,6 @@ describe("@misty/work M2-M14 API client factories", () => {
         cost_cents: 5,
       },
     });
-
-    const automations = createBotAutomationsApi(request as never);
-    await automations.save({
-      bot_id: "b1",
-      device_id: "d1",
-      name: "Daily",
-      cron_expr: "0 9 * * *",
-      prompt: "Check",
-    });
-    expect(calls.find((c) => c.path === "/me/automations" && c.method === "POST")?.body).toEqual({
-      bot_id: "b1",
-      device_id: "d1",
-      name: "Daily",
-      cron_expr: "0 9 * * *",
-      instructions: "Check",
-    });
-    await automations.save({
-      id: "auto_1",
-      bot_id: "b1",
-      device_id: "d1",
-      name: "Daily updated",
-      cron_expr: "0 10 * * *",
-      prompt: "Check again",
-    });
-    const patchAuto = calls.find((c) => c.path === "/me/automations/auto_1" && c.method === "PATCH")
-      ?.body as Record<string, unknown>;
-    expect(patchAuto).toEqual({
-      device_id: "d1",
-      name: "Daily updated",
-      cron_expr: "0 10 * * *",
-      instructions: "Check again",
-    });
-    expect("bot_id" in patchAuto).toBe(false);
 
     const pages = createPagesApi(request as never);
     const added = await pages.addToLibrary("pg_1", { space_id: "sp_1", name: "brief.md" });

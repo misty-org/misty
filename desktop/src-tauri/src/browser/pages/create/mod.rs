@@ -7,8 +7,11 @@ pub(in crate::browser) use preview::{
     belongs_to as preview_belongs_to, take_event as take_preview_event,
     take_key as take_preview_key,
 };
-pub(in crate::browser) use preview_display::apply_on_main as show_preview_on_main;
 pub use preview_display::Presentation;
+pub(in crate::browser) use preview_display::{
+    apply_on_main as show_preview_on_main, forget as forget_preview_display,
+    reapply_on_main as reapply_preview_display_on_main,
+};
 mod setup;
 use setup::record_request;
 
@@ -30,7 +33,6 @@ fn resolve_requested_store_id(
     if raw.len() != 64 || !raw.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
         return Err("Browser profile store identifier must be 64 lowercase hex characters.".into());
     }
-    data_store_identifier(Some(raw))?;
     Ok(Some(raw.to_owned()))
 }
 
@@ -77,7 +79,7 @@ pub async fn browser_webview_create(
         is_agent_page(&request.id),
     )?;
     external_url(&request.url)?;
-    remember_main_macos_webview(&app, caller.window().label())?;
+    remember_main_macos_webview(&app, caller.window().label()).await?;
     webview_label(&request.id)?;
     let (position, size) = logical_bounds(request.x, request.y, request.width, request.height);
     let position = if request.parked {

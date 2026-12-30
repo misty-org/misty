@@ -30,7 +30,7 @@
 //!   does on its left;
 //! - a **right** child, when it binds looser on its left than its parent does
 //!   on its right — which keeps `1-(2-3)` and `2^(3^2)` bracketed (every
-//!   operator is left-associative, `^` included, as in Excel: XL-FEAT-135) and
+//!   operator is left-associative, `^` included, as in Excel) and
 //!   lets `1+2*3` go bare.
 //!
 //! Prefix `-` and `+` bind tighter than every binary operator (so `-2^2` is
@@ -52,7 +52,7 @@ const ATOM_BP: u8 = u8::MAX;
 /// postfix operand, so `@A1%` is `@(A1%)`: on its right the intersection binds
 /// looser than `%` and tighter than every binary operator. Printed as an atom it
 /// lost the brackets in `(@A1)%`, which then read back as `@(A1%)`, and
-/// `SU(@(@x)%)` printed as `SU(@@x%)`, which does not parse (XL-FEAT-158).
+/// `SU(@(@x)%)` printed as `SU(@@x%)`, which does not parse.
 const INTERSECTION_RIGHT_BP: u8 = 60;
 
 /// The (left, right) binding powers the parser gives a binary operator.
@@ -71,7 +71,7 @@ fn binary_bp(op: BinaryOp) -> (u8, u8) {
         BinaryOp::Concat => (10, 11),
         BinaryOp::Add | BinaryOp::Subtract => (20, 21),
         BinaryOp::Multiply | BinaryOp::Divide => (30, 31),
-        // Left-associative like every other operator, as Excel is (XL-FEAT-135).
+        // Left-associative like every other operator, as Excel is.
         BinaryOp::Power => (40, 41),
     }
 }

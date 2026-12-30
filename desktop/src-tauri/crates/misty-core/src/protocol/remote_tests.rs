@@ -30,7 +30,7 @@ fn targets_are_hosts_ssh_can_reach_and_never_options() {
 #[test]
 fn ssh_runs_without_prompts_on_a_known_host_and_shares_one_connection() {
     let control = Path::new("/home/me/.misty/shared/host/rel/a-1/ssh-%C");
-    let args = ssh_args("me@studio", Some(control), "the command");
+    let args = ssh_args_with_options("me@studio", Some(control), "the command", false);
     let joined = args.join(" ");
     for option in [
         "BatchMode=yes",
@@ -45,35 +45,9 @@ fn ssh_runs_without_prompts_on_a_known_host_and_shares_one_connection() {
     }
     let end = &args[args.len() - 3..];
     assert_eq!(end, ["--", "me@studio", "the command"]);
-    assert!(!ssh_args("studio", None, "x")
+    assert!(!ssh_args_with_options("studio", None, "x", false)
         .join(" ")
         .contains("ControlMaster"));
-}
-
-#[test]
-fn ssh_identity_args_pin_key_and_disable_forwarding() {
-    let args = ssh_args_with_identity(
-        "ssh://misty@127.0.0.1:49222",
-        "bridge",
-        Path::new("/tmp/key"),
-        Some(Path::new("/tmp/kh")),
-    );
-    let joined = args.join(" ");
-    for option in [
-        "IdentitiesOnly=yes",
-        "ForwardAgent=no",
-        "ControlMaster=no",
-        "StrictHostKeyChecking=yes",
-        "-i /tmp/key",
-        "UserKnownHostsFile=/tmp/kh",
-        "GlobalKnownHostsFile=/dev/null",
-    ] {
-        assert!(joined.contains(option), "missing {option} in {joined}");
-    }
-    assert_eq!(
-        &args[args.len() - 3..],
-        ["--", "ssh://misty@127.0.0.1:49222", "bridge"]
-    );
 }
 
 #[test]
@@ -170,16 +144,16 @@ fn the_control_socket_sits_in_a_short_private_place() {
 
 #[test]
 fn ssh_command_validates_target_and_supports_bridge_or_shell() {
-    let plain = ssh_command("me@studio", None).unwrap();
+    let plain = ssh_command_with_options("me@studio", None, false).unwrap();
     assert!(plain.starts_with("ssh "));
     assert!(plain.ends_with("-- me@studio"));
 
-    let bridged = ssh_command("me@studio", Some(("rel", "a-1"))).unwrap();
+    let bridged = ssh_command_with_options("me@studio", Some(("rel", "a-1")), false).unwrap();
     assert!(bridged.contains("-t -- me@studio"));
     assert!(bridged.contains("misty-agents"));
     assert!(bridged.contains("host bridge --session a-1 --channel rel"));
 
-    assert!(ssh_command("-oProxyCommand=x", None).is_err());
+    assert!(ssh_command_with_options("-oProxyCommand=x", None, false).is_err());
 
     let forwarded = ssh_command_with_options("me@studio", None, true).unwrap();
     assert!(forwarded.contains("-A"));

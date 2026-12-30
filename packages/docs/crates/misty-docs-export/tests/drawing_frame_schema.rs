@@ -15,9 +15,9 @@
 //! "unreadable content" — and Word is not available to this repository, so the
 //! guard has to be the schema itself.
 //!
-//! The defects were found one attribute at a time, which is the shape SKILL §10
-//! names: fix the class. So this file does not test the three attributes that
-//! were missing. It states the required attributes and children of every
+//! The defects were found one attribute at a time, which is the shape the house
+//! rule names: fix the class. So this file does not test the three attributes
+//! that were missing. It states the required attributes and children of every
 //! `wp:` element the drawing writers emit (`dml-wordprocessingDrawing.xsd`,
 //! ECMA-376 Part 1, 5th edition), and validates the written body against that
 //! table for every wrap mode, on all three anchor paths, and for the in-line

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 mod application;
+mod cursor;
 mod dock;
 mod event_loop;
 mod fullscreen;
@@ -10,12 +11,12 @@ mod monitor;
 mod progress;
 mod utils;
 mod wake;
-mod webview;
+pub(crate) mod webview;
 mod window;
 
 pub use application::setup_application;
 pub(crate) use application::{
-  AppDelegate, AppDelegateEvent, activate_application, set_application_event_handler,
+    AppDelegate, AppDelegateEvent, activate_application, set_application_event_handler,
 };
 pub(crate) use fullscreen::FullscreenTransition;
 pub(crate) use wake::MainThreadWake;

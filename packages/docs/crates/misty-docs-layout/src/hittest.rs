@@ -3,7 +3,7 @@
 //! [`LayoutSnapshot`] is a read-only view over an immutable [`PaginatedLayout`]
 //! that bridges *screen geometry* and *model positions* — the contract every
 //! editor needs for caret placement, selection painting, mouse hit-testing, and
-//! keyboard navigation. Following the LayoutNG discipline (`43-…` §3, §9), it
+//! keyboard navigation. Following the LayoutNG discipline, it
 //! adds **no** layout cost: each method is a pure walk of the already-placed page
 //! fragments. Everything is computed in twips (the device scale is applied later,
 //! when a [`crate::display`] list is built).
@@ -314,9 +314,9 @@ pub struct TableChrome {
     /// count.
     ///
     /// The host's column strip and its insert discs live in this space and must
-    /// never cover a line of text (`docs/171` §7 item 6): Word and
-    /// Docs never put a table affordance over the paragraph above, and a press
-    /// there must place the caret in that paragraph.
+    /// never cover a line of text: Word and Docs never put a table affordance
+    /// over the paragraph above, and a press there must place the caret in that
+    /// paragraph.
     pub clear_above: Twip,
     /// The free space before the table's leading (left) border, level with its
     /// rows: the distance to the nearest line box painted beside it on that
@@ -790,19 +790,10 @@ impl<'a> LayoutSnapshot<'a> {
     /// `Line::descent` is the maximum over the line's runs: an 11pt misspelling
     /// beside 28pt text was marked 152 twips below its baseline instead of 59.
     ///
-    /// # The competitive standard this matches
+    /// # The underline and the proofing line agree
     ///
-    /// ONLYOFFICE draws the spelling line at the character underline's y, from
-    /// the run's own metrics, never from the line box:
-    /// `sdkjs/word/Editor/Paragraph.js` computes `UnderlineOffset =
-    /// lineMetrics.TextDescent * 0.4`, and
-    /// `sdkjs/word/Editor/Paragraph/draw/line-draw-state.js`'s
-    /// `updateStrikeoutUnderlinePos` sets `underlineY = Baseline - yOffset +
-    /// UnderlineOffset` and then feeds the SAME y to `Underline`, `DUnderline`
-    /// and `Spelling`. Their newer per-handler path agrees:
-    /// `CGraphics.prototype.drawCustomRange` in `sdkjs/word/Drawing/Graphics.js`
-    /// takes `baseLine` as a parameter and uses `0.1 * (baseLine - y0) +
-    /// baseLine` for a spelling range and `0.2 * …` for a grammar one.
+    /// A spelling or grammar line belongs at the character underline's y, from
+    /// the run's own metrics, never from the line box.
     ///
     /// Our own raster renderer already does this — `misty-docs-render` draws
     /// `w:u`/`w:strike` at `baseline_y - metrics.underline.offset` from the
@@ -1586,7 +1577,7 @@ where
 // Fragment visits made by the geometry walks in this module.
 //
 // Compiled only for this crate's own tests, where it is the metric the
-// complexity guard measures: `SKILL.md` §8 requires a *doubling* assertion
+// complexity guard measures: the house rule requires a *doubling* assertion
 // rather than a millisecond threshold, and "how many fragments did the walk look
 // at" is the quantity that doubles for a linear walk and quadruples for a
 // per-cell one. Production builds get an empty function and pay nothing.
@@ -4504,7 +4495,7 @@ mod table_chrome_tests {
         }
     }
 
-    /// `SKILL.md` §8: guard the COMPLEXITY, not milliseconds. A timing threshold
+    /// Guard the COMPLEXITY, not milliseconds. A timing threshold
     /// cannot tell a slow constant from a quadratic; doubling the table can.
     ///
     /// `per_cell` is the shape `table_column_resize_handles` shipped — one

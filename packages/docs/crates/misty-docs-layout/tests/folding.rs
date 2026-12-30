@@ -5,11 +5,7 @@
 //! point of the design, and the thing every guard here is about, is that this is
 //! **reflow and not blanking**: the page count falls. A filter that merely
 //! skipped painting would leave a blank band where the content was, and that is
-//! the one wrong answer with a plausible shape — it is also the only answer
-//! ONLYOFFICE's architecture could reach, since their pagination loop
-//! (`word/Editor/Document.js:3707`) has no visibility filter at the block tier
-//! at all. They have no folding whatever: zero `collaps` hits across the 232-file
-//! Word engine, and they discard `w15:collapsed` structurally.
+//! the one wrong answer with a plausible shape.
 //!
 //! Every guard here was driven **red** by mutating the engine before it was
 //! trusted; the mutation is named on each test.
@@ -349,9 +345,7 @@ fn the_collapsed_heading_stays_visible() {
 }
 
 /// Hiding runs to the next heading whose outline level **number** is the same or
-/// lower, transitively including the deeper headings inside it — ADR-049's range,
-/// and the arithmetic ONLYOFFICE compute for *selection* in
-/// `private_GetNextSiblingOrHigher` (`DocumentOutline.js:400`).
+/// lower, transitively including the deeper headings inside it.
 ///
 /// Mutation that reddens it: compare with `<` instead of `<=` in `fold::step`, so
 /// a following **sibling** heading no longer ends the fold and the rest of the
@@ -682,8 +676,8 @@ fn marker_glyphs(layout: &PaginatedLayout, target: NodeId) -> usize {
 /// A heading **inside a table cell** can be folded, and its range is the rest of
 /// that cell — nothing outside it.
 ///
-/// This is `SKILL`'s uniform-flow rule applied to folding: a cell flows through
-/// the same pipeline the body does, so it gets the same feature, not a
+/// This is the house rule uniform-flow rule applied to folding: a cell flows
+/// through the same pipeline the body does, so it gets the same feature, not a
 /// context-limited subset. It is also the reachable half of the
 /// suppression-scoping decision. The *other* half — a fold armed in the body
 /// leaking into a cell — is unreachable by construction and is stated here rather
@@ -899,7 +893,7 @@ fn doubling_the_hidden_content_does_not_grow_the_layout() {
 /// - a fold **toggle** invalidates it and re-derives the body — one re-shape on a
 ///   gesture, which is allowed;
 /// - typing at a **fixed** fold set reuses it, so a keystroke stays `O(edit)`
-///   rather than re-shaping the body, which would breach `docs/107` §4.
+///   rather than re-shaping the body, which would breach the design.
 ///
 /// Mutation that reddens the first half: drop `retained.folds == folds` from
 /// `begin_build`'s reuse filter — the fold change then serves fragments for

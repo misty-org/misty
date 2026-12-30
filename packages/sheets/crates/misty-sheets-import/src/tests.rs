@@ -154,7 +154,7 @@ fn formula_cells_are_parsed_to_ast_with_cached_value() {
 
 #[test]
 fn unparseable_formula_is_degraded_but_keeps_value_and_text() {
-    // `XL-FEAT-006`: the text is kept as written, not only the cached value —
+    // The text is kept as written, not only the cached value —
     // dropping it is what turned the formula into a constant on the first
     // edited save.
     let rows = r#"<row r="1"><c r="A1"><f>1+</f><v>5</v></c></row>"#;
@@ -921,7 +921,7 @@ fn a_root_relationship_to_a_missing_part_is_counted_rather_than_dropped_silently
 
 /// A retained part whose type the file states with a `<Default Extension>`.
 ///
-/// This is FID-17 at the seam it was lost at. The importer read the
+/// A loss, guarded at the seam it happened at. The importer read the
 /// `<Override>` list and nothing else, so `printerSettings1.bin` — whose type
 /// the file declares perfectly clearly, by extension, the way every real
 /// producer declares a repeated binary part — arrived with
@@ -1050,7 +1050,7 @@ mod admission_budget {
 
     /// **The budget is the document's, not each part's.**
     ///
-    /// This is the whole of `SEC-002`. Every per-part limit was enforced and
+    /// This is the whole of the defect. Every per-part limit was enforced and
     /// every one was passing; nothing added them up, so a package of many parts
     /// multiplied a ceiling nobody had agreed to. Two sheets of 40 cells is 80
     /// cells, and a document allowed 79 must refuse it — a check that ran per
@@ -1084,7 +1084,7 @@ mod admission_budget {
 
     /// **Refused, not truncated.**
     ///
-    /// docs/21 requires failing closed. A workbook admitted with some of its
+    /// The design requires failing closed. A workbook admitted with some of its
     /// cells missing is worse than one refused: it looks fine, and it will be
     /// saved back over the original with the rest gone.
     #[test]
@@ -1100,7 +1100,7 @@ mod admission_budget {
     #[test]
     fn the_refusal_is_diagnosable() {
         let refused = import_package_with(two_sheets(40), with_cells(10)).unwrap_err();
-        // The code docs/20 reserved for this condition, and which nothing
+        // The code the design reserved for this condition, and which nothing
         // emitted until now — minting a fresh one would have left a registered
         // code dead and added an unregistered one beside it.
         assert_eq!(refused.code(), "SHEETS-IMP-0003");
@@ -1193,7 +1193,7 @@ mod cancellation {
 
     /// **An import stops when it is asked to.**
     ///
-    /// The promise docs/07 and docs/21 both make, and which nothing could keep:
+    /// The promise the design make, and which nothing could keep:
     /// a workbook inside every limit and merely enormous held the only thread a
     /// browser has until it finished.
     #[test]
@@ -1673,7 +1673,7 @@ fn a_cf_rule_whose_dxf_paints_nothing_modelled_is_reported() {
 }
 
 /// The same two-sheet package, but the pivot carries the three analytical
-/// features `docs/12` §3.9 names as absent: a **calculated field**, a
+/// features the design names as absent: a **calculated field**, a
 /// **Show Values As** setting, and **date grouping**.
 ///
 /// Five cache fields over a three-column source, which is the shape that makes
@@ -1950,7 +1950,7 @@ fn an_excel_note_carries_its_author_once() {
     // then a run that starts on a new line. The author is also the comment's
     // `authorId`, and the editor heads the note with that. Joining every run
     // into the text showed the name twice — once as the heading, once as the
-    // first line of the body (XL-UX-039).
+    // first line of the body.
     const COMMENTS: &[u8] = br#"<comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Grace</author></authors><commentList><comment ref="B2" authorId="0" shapeId="0"><text><r><rPr><b/><sz val="9"/><color indexed="81"/><rFont val="Tahoma"/><family val="2"/></rPr><t>Grace:</t></r><r><rPr><sz val="9"/><color indexed="81"/><rFont val="Tahoma"/><family val="2"/></rPr><t xml:space="preserve">
 check the total</t></r></text></comment></commentList></comments>"#;
     let import = import_package(package_with_comments(COMMENTS)).unwrap();

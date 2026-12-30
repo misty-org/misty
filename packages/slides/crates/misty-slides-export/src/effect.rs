@@ -1,4 +1,4 @@
-//! Effects as what the tree should say (`docs/spec/EFFECT.md`).
+//! Effects as what the tree should say.
 
 use misty_slides_model::effect::{
     ArtisticEffect, Effect, EffectContainer, EffectProperties, ImageProperties, PictureEffect,
@@ -8,7 +8,6 @@ use misty_slides_model::effect::{
 use crate::drawing::{Node, Space, color_node};
 use crate::fill::fill_node;
 
-// spec-audit: owner=cont,effectDag,alphaMod,blend
 fn container(local: &'static str, c: &EffectContainer) -> Node {
     Node::a(local)
         .lex("type", c.container_type.as_ref())
@@ -17,7 +16,6 @@ fn container(local: &'static str, c: &EffectContainer) -> Node {
 }
 
 /// One effect.
-// spec-audit: owner=effectLst,effectDag,cont,blip,alphaMod,blend
 pub(crate) fn effect_node(e: &Effect) -> Node {
     match e {
         Effect::Container(c) => container("cont", c),
@@ -127,7 +125,6 @@ pub(crate) fn effect_node(e: &Effect) -> Node {
 }
 
 /// `effectLst` or `effectDag`.
-// spec-audit: owner=effectLst,effectDag
 pub(crate) fn effect_properties_node(p: &EffectProperties) -> Node {
     match p {
         EffectProperties::List(list) => Node::a("effectLst").list(list.iter().map(effect_node)),
@@ -135,7 +132,6 @@ pub(crate) fn effect_properties_node(p: &EffectProperties) -> Node {
     }
 }
 
-// spec-audit: owner=foregroundMark,backgroundMark
 fn mark(local: &'static str, m: &RemovalMark) -> Node {
     Node::new(Space::A14, local)
         .pct("x1", m.x1)
@@ -173,7 +169,6 @@ fn artistic_name(effect: ArtisticEffect) -> &'static str {
     }
 }
 
-// spec-audit: owner=imgEffect,imgLayer
 fn picture_effect(e: &PictureEffect) -> Node {
     let kind = e.kind.as_ref().map(|kind| match kind {
         PictureEffectKind::Artistic {
@@ -181,54 +176,6 @@ fn picture_effect(e: &PictureEffect) -> Node {
             transparency,
             parameter,
             // The element comes from `artistic_name`, the parameter from `ArtisticEffect`.
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectBlur/@radius
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectCement/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectCement/@crackSpacing
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectChalkSketch/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectChalkSketch/@pressure
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectCrisscrossEtching/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectCrisscrossEtching/@pressure
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectCutout/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectCutout/@numberOfShades
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectFilmGrain/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectFilmGrain/@grainSize
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectGlass/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectGlass/@scaling
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectGlowDiffused/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectGlowDiffused/@intensity
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectGlowEdges/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectGlowEdges/@smoothness
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectLightScreen/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectLightScreen/@gridSize
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectLineDrawing/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectLineDrawing/@pencilSize
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectMarker/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectMarker/@size
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectMosiaicBubbles/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectMosiaicBubbles/@pressure
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPaintBrush/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPaintBrush/@brushSize
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPaintStrokes/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPaintStrokes/@intensity
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPastelsSmooth/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPastelsSmooth/@scaling
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPencilGrayscale/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPencilGrayscale/@pencilSize
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPencilSketch/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPencilSketch/@pressure
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPhotocopy/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPhotocopy/@detail
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPlasticWrap/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectPlasticWrap/@smoothness
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectTexturizer/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectTexturizer/@scaling
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectWatercolorSponge/@trans
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectWatercolorSponge/@brushSize
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectBrightnessContrast/@bright
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectBrightnessContrast/@contrast
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectColorTemperature/@colorTemp
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectSaturation/@sat
-            // spec-audit: x:drawing/2010/main:CT_PictureEffectSharpenSoften/@amount
         } => Node::new(Space::A14, artistic_name(*effect))
             .pct("trans", *transparency)
             .lex(effect.parameter().0, parameter.as_ref()),
@@ -258,13 +205,11 @@ fn picture_effect(e: &PictureEffect) -> Node {
 }
 
 /// `a14:imgProps`.
-// spec-audit: owner=imgProps,imgLayer
 pub(crate) fn image_properties_node(p: &ImageProperties) -> Node {
     let layer = p.layer.as_ref().map(|l| {
         Node::new(Space::A14, "imgLayer")
             .rel("embed", l.embed.as_ref())
             .list(l.effects.iter().map(picture_effect))
     });
-    // spec-audit: x:drawing/2010/main:<imgProps>
     Node::new(Space::A14, "imgProps").opt(layer)
 }

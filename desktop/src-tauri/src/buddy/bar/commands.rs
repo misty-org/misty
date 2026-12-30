@@ -15,27 +15,10 @@ pub(super) fn check_allowed_window(webview: &Webview) -> Result<(), String> {
     }
 }
 
-struct TurnOrigin {
-    speech_ended_at: Instant,
-    vad_pause_ms: u64,
-    transcribe_ms: u64,
-}
-
-impl TurnOrigin {
-    fn typed_now() -> Self {
-        Self {
-            speech_ended_at: Instant::now(),
-            vad_pause_ms: 0,
-            transcribe_ms: 0,
-        }
-    }
-}
-
 async fn execute_instant(
     app: AppHandle,
-    prompt: String,
     cmd: LocalCommand,
-    origin: TurnOrigin,
+    asked_at: Instant,
     mode: BuddyMode,
     already_confirmed: bool,
 ) -> Result<BuddySnapshot, String> {
@@ -97,7 +80,6 @@ async fn execute_instant(
         }
     }
 
-    let start_of_action_ms = origin.speech_ended_at.elapsed().as_millis() as u64;
     let outcome = if mode == BuddyMode::DryRun && cmd.is_acting() {
         let summary = cmd.summary();
         overlay::show_state(
@@ -112,54 +94,16 @@ async fn execute_instant(
             .await
             .map_err(|e| e.to_string())?
     };
-    let completed_action_ms = origin.speech_ended_at.elapsed().as_millis() as u64;
-    let obs = origin.vad_pause_ms + origin.transcribe_ms;
-    let six = SixClocks {
-        observation_ms: obs,
-        transport_ms: 0,
-        inference_ms: 0,
-        dispatch_ms: start_of_action_ms.saturating_sub(obs),
-        app_response_ms: completed_action_ms.saturating_sub(start_of_action_ms),
-        feedback_ms: 0,
-        start_of_action_ms: Some(start_of_action_ms),
-        completed_action_ms: Some(completed_action_ms),
-        total_ms: Some(completed_action_ms),
-    };
-
+    let completed_action_ms = asked_at.elapsed().as_millis() as u64;
     {
         let mut held = state();
         held.busy = false;
-        held.last_route = Some("local".into());
-        held.last_latency_ms = Some(completed_action_ms);
-        held.last_clocks = Some(six.clone());
-        held.timings = Some(BuddyTimings {
-            vad_pause_ms: origin.vad_pause_ms,
-            transcribe_ms: origin.transcribe_ms,
-            capture_ms: 0,
-            start_of_action_ms: Some(start_of_action_ms),
-            completed_action_ms: Some(completed_action_ms),
-            total_ms: Some(completed_action_ms),
-        });
         match outcome {
             Ok(message) => {
                 held.matcher.record_completed(&cmd);
                 held.status = format!("{message} ({completed_action_ms} ms)");
                 held.answer.clear();
                 held.error.clear();
-                clocks::record(
-                    &prompt,
-                    mode.as_str(),
-                    "instant",
-                    None,
-                    if mode == BuddyMode::DryRun {
-                        "dry_run"
-                    } else if already_confirmed {
-                        "confirmed"
-                    } else {
-                        "ok"
-                    },
-                    six,
-                );
             }
             Err(err) => {
                 held.status.clear();
@@ -175,7 +119,7 @@ async fn execute_instant(
 async fn run_prompt_internal(
     app: AppHandle,
     prompt: String,
-    origin: TurnOrigin,
+    asked_at: Instant,
     already_confirmed: bool,
 ) -> Result<BuddySnapshot, String> {
     let trimmed = prompt.trim().to_string();
@@ -191,7 +135,6 @@ async fn run_prompt_internal(
         held.answer.clear();
         held.active_tool = None;
         held.pending_confirm = None;
-        held.active_prompt = trimmed.clone();
         (held.active_run.take(), held.mode)
     };
     if let Some(run_id) = prior_run {
@@ -201,7 +144,7 @@ async fn run_prompt_internal(
     // 1. Instant local fast-path (runs through Buddy mode & safety gate).
     let local_cmd = { state().matcher.match_input(&trimmed) };
     if let Some(cmd) = local_cmd {
-        return execute_instant(app, trimmed, cmd, origin, mode, already_confirmed).await;
+        return execute_instant(app, cmd, asked_at, mode, already_confirmed).await;
     }
 
     // 2. High-level safety gate for model-planned turns (deny destructive shell / confirm payments, deletes, passwords).
@@ -246,13 +189,14 @@ async fn run_prompt_internal(
     }
 
     // 3. Warm persistent local CLI engine path (Codex / Claude / ACP).
-    let (engine_id, drive_consent, private_mode, speak_replies) = {
+    let (engine_id, current_chat, drive_consent, private_mode, speak_replies) = {
         let mut held = state();
         if !crate::engines::installed(&held.engine_id) {
             held.engine_id = default_engine_id();
         }
         (
             held.engine_id.clone(),
+            held.chat.clone(),
             held.drive_consent,
             held.private_mode,
             held.speak_replies,
@@ -260,7 +204,7 @@ async fn run_prompt_internal(
     };
     if mode == BuddyMode::Drive && !drive_consent {
         let message =
-            "Drive mode needs consent. Enable \"Allow Drive mode\" in Settings → Agents → Buddy, or switch to Background, Dry-run, or Guide."
+            "Drive mode needs consent. Enable \"Allow Drive mode\" in Hub → Agents → Buddy, or switch to Background, Dry-run, or Guide."
                 .to_string();
         {
             let mut held = state();
@@ -290,21 +234,17 @@ async fn run_prompt_internal(
         return Err(message);
     }
 
+    let chat = chat_for_turn(&current_chat, &engine_id);
+    if works_in_panel(&chat) {
+        return Err(refuse_while_working());
+    }
+
     let run_id = format!("{RUN_PREFIX}{}", uuid::Uuid::new_v4().simple());
     {
         let mut held = state();
         held.busy = true;
         held.active_run = Some(run_id.clone());
-        held.run_started = Some(origin.speech_ended_at);
         held.arbiter.reset();
-        held.timings = Some(BuddyTimings {
-            vad_pause_ms: origin.vad_pause_ms,
-            transcribe_ms: origin.transcribe_ms,
-            capture_ms: 0,
-            start_of_action_ms: None,
-            completed_action_ms: None,
-            total_ms: None,
-        });
         held.status = if private_mode {
             "Reading active app (Private mode)…".into()
         } else {
@@ -321,7 +261,6 @@ async fn run_prompt_internal(
     }
 
     // Capture primary display (unless Private mode is on) + macOS AX tree upfront.
-    let capture_started = Instant::now();
     let (screenshot, ax_summary) = tokio::task::spawn_blocking(move || {
         let frame = if !private_mode && screen_recording_granted() {
             capture_frame(None).ok()
@@ -333,14 +272,8 @@ async fn run_prompt_internal(
     })
     .await
     .map_err(|e| e.to_string())?;
-    let capture_ms = capture_started.elapsed().as_millis() as u64;
-    {
-        let mut held = state();
-        if let Some(timings) = held.timings.as_mut() {
-            timings.capture_ms = capture_ms;
-        }
-    }
 
+    let started_at_ms = now_epoch_ms();
     let mut attachments = Vec::new();
     let mut prompt_sections = Vec::new();
     if let Some(frame) = screenshot {
@@ -361,8 +294,6 @@ async fn run_prompt_internal(
     prompt_sections.push(format!("User request ({} mode): {trimmed}", mode.as_str()));
 
     let full_prompt = prompt_sections.join("\n\n");
-    // Keep the stored engine session identity stable across the Buddy rename.
-    let conversation_id = format!("desktop-copilot-{engine_id}");
     let permission_mode = if mode == BuddyMode::Guide {
         "plan"
     } else {
@@ -375,9 +306,10 @@ async fn run_prompt_internal(
     };
 
     let body = json!({
-        "account": "desktop-copilot",
-        "conversation_id": conversation_id,
+        "account": chat.account,
+        "conversation_id": chat.id,
         "prompt": full_prompt,
+        "said": trimmed,
         "buddy": true,
         "permission_mode": permission_mode,
         "collaboration_mode": collaboration_mode,
@@ -392,22 +324,33 @@ async fn run_prompt_internal(
         },
     });
 
-    {
+    // Something typed in the panel while the screen was read goes first.
+    let typed_first = works_in_panel(&chat);
+    let stopped = {
         let mut held = state();
-        if held.active_run.as_deref() != Some(run_id.as_str()) {
-            return Ok(snapshot_with_app(Some(&app)));
+        let stopped = held.active_run.as_deref() != Some(run_id.as_str());
+        if !stopped && typed_first {
+            held.active_run = None;
+        } else if !stopped {
+            held.status = format!("Asking {}…", crate::engines::engine_name(&engine_id));
         }
-        held.status = format!("Asking {}…", crate::engines::engine_name(&engine_id));
+        stopped
+    };
+    if stopped {
+        return Ok(snapshot_with_app(Some(&app)));
+    }
+    if typed_first {
+        return Err(refuse_while_working());
     }
     emit_state();
 
+    crate::agents::run_control::local_runs::note_account(&run_id, &chat.account);
     if let Err(err) = crate::engines::runs::start(&app, run_id.clone(), body).await {
         {
             let mut held = state();
             if held.active_run.as_deref() == Some(run_id.as_str()) {
                 held.busy = false;
                 held.active_run = None;
-                held.run_started = None;
                 held.status.clear();
                 held.error = err.clone();
             }
@@ -417,7 +360,70 @@ async fn run_prompt_internal(
         return Err(err);
     }
 
+    // A window puts the turn into its chat, where the panel shows it and the next message goes on from it.
+    let remembers = {
+        let mut held = state();
+        let before = held.remembered();
+        // The person may have opened another chat meanwhile.
+        if held.chat == current_chat {
+            held.chat = chat.clone();
+        }
+        held.turns.push(BuddyTurn {
+            run_id,
+            prompt: trimmed,
+            started_at_ms,
+            chat,
+        });
+        let over = held.turns.len().saturating_sub(MOST_TURNS_WAITING);
+        held.turns.drain(..over);
+        let now = held.remembered();
+        (now != before).then_some(now)
+    };
+    if let Some(now) = remembers {
+        remember(&now);
+    }
+    emit_state();
+
     Ok(snapshot_with_app(Some(&app)))
+}
+
+/// The chat the next turn goes into: the one Buddy is in, or a new one when there is none for this agent.
+fn chat_for_turn(current: &BuddyChat, engine_id: &str) -> BuddyChat {
+    let account = if current.account.is_empty() {
+        crate::host::signed_account().unwrap_or_else(|| "local".into())
+    } else {
+        current.account.clone()
+    };
+    let id = if current.id.is_empty() || current.engine != engine_id {
+        let random = uuid::Uuid::new_v4().simple().to_string();
+        format!("sess_{}", &random[..16])
+    } else {
+        current.id.clone()
+    };
+    BuddyChat {
+        account,
+        id,
+        engine: engine_id.to_owned(),
+    }
+}
+
+/// Whether something typed in the panel is still being answered in this chat.
+fn works_in_panel(chat: &BuddyChat) -> bool {
+    crate::engines::runs::has_other_live_turn(&chat.account, &chat.id, RUN_PREFIX)
+}
+
+fn refuse_while_working() -> String {
+    let message =
+        "Buddy is still answering in its panel. Wait for it, or stop it there.".to_string();
+    {
+        let mut held = state();
+        held.busy = false;
+        held.status.clear();
+        held.error = message.clone();
+    }
+    overlay::show_state(CompanionMood::Paused, None, Some("Still answering".into()));
+    emit_state();
+    message
 }
 
 pub(super) async fn finish_voice_capture(app: AppHandle) -> Result<BuddySnapshot, String> {
@@ -448,14 +454,12 @@ pub(super) async fn finish_voice_capture(app: AppHandle) -> Result<BuddySnapshot
         return Ok(snapshot_with_app(Some(&app)));
     }
 
-    let (speech_ended_at, vad_pause_ms) = voice
+    let speech_ended_at = voice
         .detector
         .lock()
-        .map(|d| {
-            let ended = d.last_voiced_at().unwrap_or_else(Instant::now);
-            (ended, d.silence_ms())
-        })
-        .unwrap_or_else(|_| (Instant::now(), 0));
+        .ok()
+        .and_then(|d| d.last_voiced_at())
+        .unwrap_or_else(Instant::now);
 
     {
         let mut held = state();
@@ -465,7 +469,6 @@ pub(super) async fn finish_voice_capture(app: AppHandle) -> Result<BuddySnapshot
     overlay::show_state(CompanionMood::Thinking, None, Some("Transcribing…".into()));
     emit_state();
 
-    let transcribe_started = Instant::now();
     let pending_early = voice
         .early_task
         .lock()
@@ -483,7 +486,6 @@ pub(super) async fn finish_voice_capture(app: AppHandle) -> Result<BuddySnapshot
 
     match transcription {
         Ok((transcript, _provider)) => {
-            let transcribe_ms = transcribe_started.elapsed().as_millis() as u64;
             let text = transcript.trim().to_string();
             if text.is_empty() {
                 {
@@ -494,17 +496,7 @@ pub(super) async fn finish_voice_capture(app: AppHandle) -> Result<BuddySnapshot
                 emit_state();
                 return Ok(snapshot_with_app(Some(&app)));
             }
-            run_prompt_internal(
-                app,
-                text,
-                TurnOrigin {
-                    speech_ended_at,
-                    vad_pause_ms,
-                    transcribe_ms,
-                },
-                false,
-            )
-            .await
+            run_prompt_internal(app, text, speech_ended_at, false).await
         }
         Err(err) => {
             {
@@ -552,12 +544,25 @@ pub fn buddy_bar_set_config(
     patch: BuddyConfigPatch,
 ) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
-    {
+    let remembers = {
         let mut held = state();
-        if let Some(engine_id) = patch.engine_id {
-            if BUDDY_ENGINES.contains(&engine_id.as_str()) {
-                held.engine_id = engine_id;
-            }
+        let before = held.remembered();
+        if let Some(name) = patch.name {
+            held.name = normalize_buddy_name(&name);
+        }
+        if let Some(chat) = patch.chat {
+            held.chat = chat;
+            held.settle_engine();
+        }
+        if let Some(engine_id) = patch.usual_engine_id.filter(|id| is_buddy_engine(id)) {
+            held.usual_engine = Some(engine_id);
+            held.settle_engine();
+        }
+        if let Some(engine_id) = patch.engine_id.filter(|id| is_buddy_engine(id)) {
+            held.pick_engine(engine_id);
+        }
+        if let Some(kept) = patch.kept_turns {
+            held.turns.retain(|turn| !kept.contains(&turn.run_id));
         }
         if let Some(drive_consent) = patch.drive_consent {
             held.drive_consent = drive_consent;
@@ -579,6 +584,11 @@ pub fn buddy_bar_set_config(
                 speech_reply::stop();
             }
         }
+        let now = held.remembered();
+        (now != before).then_some(now)
+    };
+    if let Some(now) = remembers {
+        remember(&now);
     }
     emit_state();
     Ok(snapshot_with_app(Some(&app)))
@@ -591,7 +601,7 @@ pub async fn buddy_bar_run(
     prompt: String,
 ) -> Result<BuddySnapshot, String> {
     check_allowed_window(&webview)?;
-    run_prompt_internal(app, prompt, TurnOrigin::typed_now(), false).await
+    run_prompt_internal(app, prompt, Instant::now(), false).await
 }
 
 #[tauri::command]
@@ -605,10 +615,7 @@ pub async fn buddy_bar_confirm(
     let (pending, mode) = {
         let mut held = state();
         let taken = held.pending_confirm.take().filter(|c| c.view.id == id);
-        if taken.is_none() {
-            return Ok(snapshot_with_app(Some(&app)));
-        }
-        if !approve {
+        if taken.is_some() && !approve {
             held.status = "Cancelled.".into();
         }
         (taken, held.mode)
@@ -625,19 +632,9 @@ pub async fn buddy_bar_confirm(
     }
 
     match stored.action {
-        PendingAction::Instant(cmd) => {
-            execute_instant(
-                app,
-                stored.view.summary,
-                cmd,
-                TurnOrigin::typed_now(),
-                mode,
-                true,
-            )
-            .await
-        }
+        PendingAction::Instant(cmd) => execute_instant(app, cmd, Instant::now(), mode, true).await,
         PendingAction::Prompt(prompt) => {
-            run_prompt_internal(app, prompt, TurnOrigin::typed_now(), true).await
+            run_prompt_internal(app, prompt, Instant::now(), true).await
         }
     }
 }

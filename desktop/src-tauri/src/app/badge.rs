@@ -22,7 +22,11 @@ pub(crate) fn badge_text(count: u32) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn app_set_badge(webview: Webview, app: AppHandle<DynRuntime>, count: u32) -> Result<(), String> {
+pub fn app_set_badge(
+    webview: Webview,
+    app: AppHandle<DynRuntime>,
+    count: u32,
+) -> Result<(), String> {
     let label = webview.label().to_string();
     if !crate::browser::app_windows::is_person_window(&label) {
         return Err("Only Misty's own windows can change the app's icon.".into());

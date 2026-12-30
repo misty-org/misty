@@ -9,12 +9,18 @@ import type { PagesNavigation } from "@/shell/pages";
 import { TeamMark } from "../TeamMark";
 
 /** Which tasks the page is about: those of the whole Space, or one team's. */
-export function ScopeSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (scope: TaskScope) => void }) {
+export function ScopeSheet(props: { open: boolean; onClose: () => void; onPick: (scope: TaskScope) => void }) {
+  if (!props.open) return null;
+  return <OpenScopeSheet {...props} />;
+}
+
+function OpenScopeSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (scope: TaskScope) => void }) {
   const navigation = useNavigation<PagesNavigation>();
-  const { teams, scope } = useTasks();
+  const teams = useTasks((state) => state.teams);
+  const scope = useTasks((state) => state.scope);
   const spaceId = useChats((state) => state.spaceId);
   // Counted only while it shows, as there can be thousands.
-  const waiting = useTasks((state) => (open ? state.tasks : undefined))?.filter((task) => viewHolds("active", task, "") && !task.archived_at);
+  const waiting = useTasks((state) => state.tasks).filter((task) => viewHolds("active", task, "") && !task.archived_at);
   const go = (page: "Teams" | "NewTeam") => {
     onClose();
     navigation.navigate(page);

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { useWorkspaceStructuredSessionStore } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_structured_session_store";
+import { useWorkspaceStructuredSessionStore } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_structured_session_store";
 import { agentsPageOf, pageWorkspaceId } from "./page_workspace";
 
 it("keeps each account's chats beside a page apart from Work's", () => {

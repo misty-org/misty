@@ -34,7 +34,12 @@ const AGENTS: &[(&str, &[&str])] = &[
     ("dsh", &["dsh-tui", "dst"]),
     ("devin", &["devin"]),
     ("fx", &["fx"]),
+    ("amp", &["amp"]),
+    ("reasonix", &["reasonix"]),
 ];
+
+/// Chat agents backed by the OpenCode CLI when installed, each with its own API provider routing.
+const OPENCODE_BACKED_AGENTS: &[&str] = &["openrouter", "huggingface"];
 
 pub(super) async fn verify_folder<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
@@ -102,15 +107,21 @@ pub async fn project_terminal_agent_list<R: tauri::Runtime>(
     let agents = tokio::task::spawn_blocking(|| {
         let config = crate::config::channels::read_config()?;
         let search = search_path()?;
-        Ok::<Vec<_>, String>(
-            AGENTS
-                .iter()
-                .filter(|(id, commands)| {
-                    enabled(id, &config) && binary(id, commands, &search).is_some()
-                })
-                .map(|(id, _)| *id)
-                .collect(),
-        )
+        let mut found: Vec<&'static str> = AGENTS
+            .iter()
+            .filter(|(id, commands)| {
+                enabled(id, &config) && binary(id, commands, &search).is_some()
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        if found.contains(&"opencode") {
+            for id in OPENCODE_BACKED_AGENTS {
+                if enabled(id, &config) {
+                    found.push(*id);
+                }
+            }
+        }
+        Ok::<Vec<_>, String>(found)
     })
     .await
     .map_err(|_| "Couldn't check installed agents.")??;

@@ -1,6 +1,6 @@
 //! Financial: annuities, depreciation, bonds, coupons and bill discounting.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;

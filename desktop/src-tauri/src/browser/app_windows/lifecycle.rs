@@ -190,7 +190,6 @@ pub fn window_event(window: &Window, event: &tauri::WindowEvent) {
                 crate::browser::close_window_pages(&app, &closed);
             });
             crate::agents::run_control::local_tools::window_closed(label);
-            crate::agents::keep_awake::window_closed(window.app_handle(), label);
             crate::project::terminal::close_window(label);
             crate::voice::close_share_audio_window(window.app_handle(), label);
             crate::devices::simulators::stream::close_window(label);

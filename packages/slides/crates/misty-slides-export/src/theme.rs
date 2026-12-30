@@ -95,7 +95,6 @@ fn patch_text_attribute(
 
 /// Set one slot of the theme's colour scheme. This is the "edit a theme colour"
 /// the fidelity contract is written against.
-// spec-audit: owner=themeElements,clrScheme
 pub fn set_scheme_color(
     tree: &mut XmlTree,
     slot: ColorSchemeIndex,
@@ -116,21 +115,18 @@ fn set_slot(
 }
 
 /// Set the colour scheme's name.
-// spec-audit: owner=clrScheme
 pub fn set_color_scheme_name(tree: &mut XmlTree, name: &str) -> Result<bool, ExportError> {
     let el = step(tree, theme_elements(tree)?, "clrScheme")?;
     patch_text_attribute(tree, el, "name", name)
 }
 
 /// Set the font scheme's name.
-// spec-audit: owner=fontScheme
 pub fn set_font_scheme_name(tree: &mut XmlTree, name: &str) -> Result<bool, ExportError> {
     let el = step(tree, theme_elements(tree)?, "fontScheme")?;
     patch_text_attribute(tree, el, "name", name)
 }
 
 /// Set the typeface of a font scheme's `latin`, `ea` or `cs`.
-// spec-audit: owner=majorFont,minorFont,latin,ea,cs
 pub fn set_typeface(
     tree: &mut XmlTree,
     role: FontRole,
@@ -145,7 +141,6 @@ pub fn set_typeface(
 
 /// Set one attribute of a `CT_ColorMapping` element: `p:clrMap` on a master,
 /// `a:overrideClrMapping`.
-// spec-audit: owner=clrMap
 pub fn set_color_map_slot(
     tree: &mut XmlTree,
     map: ElementId,
@@ -158,7 +153,6 @@ pub fn set_color_map_slot(
 /// Make a `clrMapOvr` hold this choice, replacing the other. An override with the
 /// same values as the one there changes nothing; a colour map's `extLst` is kept
 /// when the choice stays an override. A map with slots absent keeps those absent.
-// spec-audit: owner=clrMapOvr,overrideClrMapping
 pub fn set_color_map_override(
     tree: &mut XmlTree,
     holder: ElementId,

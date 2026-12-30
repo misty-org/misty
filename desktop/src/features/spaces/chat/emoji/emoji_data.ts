@@ -6,18 +6,28 @@ import { loadEmojiData } from "@misty/work/emoji/load_emoji";
 export * from "@misty/work/emoji/emoji_catalog";
 export { loadEmojiData };
 
-export function useEmojiData(): EmojiData | null {
-  const [loaded, setLoaded] = useState<EmojiData | null>(null);
+let cachedEmojiData: EmojiData | null = null;
+
+export function useEmojiData(enabled = true): EmojiData | null {
+  const [loaded, setLoaded] = useState<EmojiData | null>(() => cachedEmojiData);
   useEffect(() => {
+    if (!enabled) return;
+    if (cachedEmojiData) {
+      setLoaded((current) => current ?? cachedEmojiData);
+      return;
+    }
     let live = true;
     loadEmojiData()
-      .then((found) => live && setLoaded(found))
+      .then((found) => {
+        cachedEmojiData = found;
+        if (live) setLoaded(found);
+      })
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, []);
-  return loaded;
+  }, [enabled]);
+  return enabled ? loaded : null;
 }
 
 export const useFrequentEmoji = createDeviceSetting<string[]>({

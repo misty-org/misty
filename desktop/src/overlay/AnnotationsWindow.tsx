@@ -11,7 +11,7 @@ import {
   type UserStroke,
 } from "@misty/ui";
 import { buddyAPI } from "@/features/buddy/buddy_api";
-import { buddyControls } from "@/features/buddy/buddy_controls";
+import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddy_controls";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "annotations";
@@ -30,6 +30,7 @@ function AnnotationsApp() {
   const [glow, setGlow] = useState<ScreenAnnotationGlow>({ active: false, waiting: false });
   const [drawMode, setDrawMode] = useState(false);
   const [userStrokes, setUserStrokes] = useState<UserStroke[]>([]);
+  const [buddyName, setBuddyName] = useState<string | undefined>();
 
   const renderMath = useCallback((latex: string) => {
     try {
@@ -58,6 +59,17 @@ function AnnotationsApp() {
       })
       .catch(() => undefined);
 
+    void buddyControls
+      .state()
+      .then((snap) => {
+        if (active) setBuddyName(snap.name || undefined);
+      })
+      .catch(() => undefined);
+
+    const unlistenState = listen<BuddySnapshot>("misty://buddy-state", (event) => {
+      if (active) setBuddyName(event.payload.name || undefined);
+    });
+
     const unlisten = listen<ExtendedAnnotationsSnapshot>("misty://buddy-annotations", (event) => {
       if (!active) return;
       setItems(event.payload.items ?? []);
@@ -78,6 +90,7 @@ function AnnotationsApp() {
       active = false;
       window.removeEventListener("keydown", onKeyDown);
       void unlisten.then((stop) => stop()).catch(() => undefined);
+      void unlistenState.then((stop) => stop()).catch(() => undefined);
     };
   }, [drawMode]);
 
@@ -97,6 +110,7 @@ function AnnotationsApp() {
       onExitDrawMode={() => {
         void buddyAPI.setDrawMode(false).catch(() => undefined);
       }}
+      buddyName={buddyName}
     />
   );
 }

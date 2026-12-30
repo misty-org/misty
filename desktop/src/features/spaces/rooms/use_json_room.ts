@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { notify } from "@misty/ui";
 import type { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
+import {
+  errorTextOf,
+  isOfflineLikeError,
+  registerSyncFlusher,
+  syncStatusActions,
+} from "@/features/sync";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
@@ -71,6 +77,27 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
         const publish = () => {
           const now = made.state();
           if (!now.loaded) return;
+          const syncId = `doc:${artifact.id}`;
+          if (now.unsaved) {
+            if (now.connected) {
+              syncStatusActions.markSyncing(syncId, {
+                kind: "document",
+                title: artifact.name,
+                pendingCount: 1,
+              });
+            } else {
+              syncStatusActions.markOfflineWaiting(syncId, {
+                kind: "document",
+                title: artifact.name,
+                pendingCount: 1,
+              });
+            }
+          } else {
+            syncStatusActions.markSynced(syncId, {
+              kind: "document",
+              title: artifact.name,
+            });
+          }
           setOpened({
             state: "ready",
             doc: made.room.doc,
@@ -97,8 +124,9 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
       controller.abort();
       off?.();
       room?.close();
+      syncStatusActions.removeItem(`doc:${artifact.id}`);
     };
-  }, [live, spaceId, artifact.id, appId, round]);
+  }, [live, spaceId, artifact.id, artifact.name, appId, round]);
 
   useEffect(() => {
     if (live) return;
@@ -114,7 +142,20 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
       loaded = resolve;
     });
     setOpened({ state: "loading" });
+    const syncId = `doc:${artifact.id}`;
     const showUnsaved = (unsaved: boolean) => {
+      if (unsaved) {
+        syncStatusActions.markSyncing(syncId, {
+          kind: "document",
+          title: artifact.name,
+          pendingCount: 1,
+        });
+      } else {
+        syncStatusActions.markSynced(syncId, {
+          kind: "document",
+          title: artifact.name,
+        });
+      }
       if (!current) return;
       setOpened((now) =>
         now.state === "ready" && now.unsaved !== unsaved ? { ...now, unsaved } : now,
@@ -142,11 +183,37 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
           savedVersion = saved.current_version;
           announceArtifact(saved);
           if (!dirty) showUnsaved(false);
-        } catch {
+        } catch (cause) {
+          dirty = true;
+          if (isOfflineLikeError(cause)) {
+            syncStatusActions.markOfflineWaiting(syncId, {
+              kind: "document",
+              title: artifact.name,
+              pendingCount: 1,
+            });
+          } else {
+            syncStatusActions.markSyncError(
+              syncId,
+              errorTextOf(cause, `${artifact.name} couldn't be saved.`),
+              {
+                kind: "document",
+                title: artifact.name,
+                pendingCount: 1,
+              },
+            );
+          }
           notify({ message: `${artifact.name} couldn't be saved.`, tone: "error" });
         }
       });
+      return saving;
     };
+    const stopFlusher = registerSyncFlusher(
+      `json-room:${artifact.id}`,
+      async () => {
+        if (dirty) await save();
+      },
+      syncId,
+    );
     const saveSoon = () => {
       dirty = true;
       showUnsaved(true);
@@ -208,11 +275,13 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
     })();
     return () => {
       current = false;
+      stopFlusher();
       doc.off("update", onUpdate);
-      if (dirty) save();
+      if (dirty) void save();
       void saving.finally(() => {
         agents?.stop();
         doc.destroy();
+        if (!dirty) syncStatusActions.removeItem(syncId);
       });
     };
   }, [live, spaceId, artifact.id, artifact.name, round]);

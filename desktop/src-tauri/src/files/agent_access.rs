@@ -195,7 +195,11 @@ pub(crate) fn forget(connection: &Connection, agent: &str, root: &Path) -> Resul
 
 /// Writes down where a closed folder is now, once nothing is left at the place it was closed at.
 pub(crate) fn follow(connection: &Connection, refusal: &Refusal, now: &Path) -> Result<(), String> {
-    if refusal.root == now || !matches!(misty_core::files::disk::agent_finds_folder(&refusal.root), Ok(None))
+    if refusal.root == now
+        || !matches!(
+            misty_core::files::disk::agent_finds_folder(&refusal.root),
+            Ok(None)
+        )
     {
         return Ok(());
     }
@@ -317,7 +321,11 @@ fn set(connection: &Connection, agent: &str, root: &Path, allowed: Allowed) -> R
         }
         Allowed::Change | Allowed::Ask | Allowed::Read => {}
     }
-    if misty_core::files::disk::agent_finds_folder(root).ok().flatten() != Some(true) {
+    if misty_core::files::disk::agent_finds_folder(root)
+        .ok()
+        .flatten()
+        != Some(true)
+    {
         return Err("That folder isn't there any more.".into());
     }
     forget(connection, agent, root)?;

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Builds the Docs, Sheets, Slides and Canvas engines from packages/ into ../misty-ui.
-# Docs' PDF importer (docs/pkg-pdf) is prebuilt: its source isn't in this repo.
 set -euo pipefail
 command -v wasm-opt >/dev/null || { echo "Install binaryen first: it provides wasm-opt." >&2; exit 1; }
 packages="$(cd "$(dirname "$0")/../packages" && pwd)"

@@ -133,7 +133,7 @@ export function useArtifactContent(
         const blob = await artifactsAPI.content(spaceId, artifactId, version);
         if (!live) return;
         if (asText !== "html") url = URL.createObjectURL(blob);
-        const textLimit = asText === "html" ? 1024 * 1024 : TEXT_LIMIT;
+        const textLimit = asText === "html" ? 10 * 1024 * 1024 : TEXT_LIMIT;
         const text = asText && blob.size <= textLimit ? await blob.text() : undefined;
         if (live) setContent({ state: "ready", url, text });
       } catch (cause) {

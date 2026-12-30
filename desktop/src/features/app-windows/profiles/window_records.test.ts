@@ -92,11 +92,11 @@ function closedWindow(url: string, id: string) {
 function view(url: string, id: string) {
   return {
     id,
-    surfaceId: "agents",
-    groupKey: "tool:agents",
+    surfaceId: "work",
+    groupKey: "app:workbench",
     instanceKey: id,
     title: url,
-    route: `/agents?conversation=${encodeURIComponent(url)}`,
+    route: `/build?conversation=${encodeURIComponent(url)}`,
     sidebarVisible: false,
     state: {},
     createdAt: 1,

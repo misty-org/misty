@@ -3638,6 +3638,202 @@
       "undo": "earlier_version"
     },
     {
+      "action": "comments_list",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "status",
+        "limit",
+        "mirrorToWorkspace"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "library",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "LibraryCommentsList",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "description": "From library_list",
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "mirrorToWorkspace": {
+            "type": "boolean"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "library",
+        "rule": "read"
+      },
+      "private_rule": false,
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "List comment threads on a Library page, document, sheet, slide, canvas, or HTML artifact (optionally mirroring open threads into .misty/comments/)",
+      "title": "List document and canvas comments",
+      "undo": "none"
+    },
+    {
+      "action": "comments_reply",
+      "allowed_fields": [
+        "spaceId",
+        "threadId",
+        "body",
+        "mentions",
+        "requestId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "library",
+      "execution": "host_server",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "id": "LibraryCommentsReply",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "mentions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "requestId": {
+            "description": "Any ID you make up. A repeat with the same one isn't done twice",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "threadId",
+          "body"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "library",
+        "rule": "edit"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "threadId",
+        "body"
+      ],
+      "safety": "admin",
+      "starts_more": false,
+      "summary": "Post a reply on a Space Library artifact comment thread as the owner (always asks owner)",
+      "title": "Reply to a document comment",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "comments_resolve",
+      "allowed_fields": [
+        "spaceId",
+        "threadId",
+        "resolved",
+        "status"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "library",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "LibraryCommentsResolve",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "resolved": {
+            "type": "boolean"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "threadId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "library",
+        "rule": "edit"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "threadId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Mark a Space Library artifact comment thread resolved or open",
+      "title": "Resolve or reopen a document comment",
+      "undo": "reverse_action"
+    },
+    {
       "action": "delete",
       "allowed_fields": [
         "spaceId",
@@ -5187,6 +5383,205 @@
       "undo": "none"
     },
     {
+      "action": "create",
+      "allowed_fields": [
+        "kind",
+        "title",
+        "summary",
+        "diffPreview",
+        "payload"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "proposals",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "ProposalsCreate",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "diffPreview": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "trigger",
+              "connector",
+              "sandbox_setup",
+              "skill_change",
+              "dashboard_metric"
+            ],
+            "type": "string"
+          },
+          "payload": {
+            "description": "Structured proposal fields for the chosen kind",
+            "type": "object"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "kind",
+        "title",
+        "summary"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Propose a trigger, MCP connector, Bot computer setup script, skill change, or dashboard metric as an approval card. Enforces Skill Store governance (Frozen blocks skill changes, Supervised queues for owner approval, Self-evolving applies skill changes with history)",
+      "title": "Propose a change for approval",
+      "undo": "none"
+    },
+    {
+      "action": "request",
+      "allowed_fields": [
+        "secretName",
+        "reason",
+        "allowedDomains"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "secrets",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SecretsRequest",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "allowedDomains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "secretName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secretName",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "secretName",
+        "reason"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Ask the owner to seal a secret in this computer's local vault via a masked card. The value never enters chat or logs",
+      "title": "Request a secret securely",
+      "undo": "none"
+    },
+    {
+      "action": "http",
+      "allowed_fields": [
+        "secretName",
+        "url",
+        "method",
+        "headers",
+        "body",
+        "headerName",
+        "headerPrefix"
+      ],
+      "ask_read_only": false,
+      "audience": "external",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "secrets",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SecretsHttp",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "headerName": {
+            "type": "string"
+          },
+          "headerPrefix": {
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "method": {
+            "type": "string"
+          },
+          "secretName": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secretName",
+          "url"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "secretName",
+        "url"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Send an outbound HTTP/HTTPS request from this computer using a vault secret injected into an HTTP header without exposing the secret value. Enforces secret allowed domains, Bot secret broker rules, public-address checks, and Bot site blocks",
+      "title": "Make a secret-brokered HTTP request",
+      "undo": "none"
+    },
+    {
       "action": "read",
       "allowed_fields": [
         "page",
@@ -5409,8 +5804,24 @@
                   "description": "The agent's ID from agents.list",
                   "type": "string"
                 },
+                "folder": {
+                  "description": "Alias for targetFolder",
+                  "type": "string"
+                },
+                "hostId": {
+                  "description": "Alias for targetHostId",
+                  "type": "string"
+                },
                 "projectId": {
                   "description": "The project it works in, from projects.list. Left out, it is the project of this job",
+                  "type": "string"
+                },
+                "targetFolder": {
+                  "description": "Optional absolute folder path for the child agent (asks owner confirmation if outside the current folder)",
+                  "type": "string"
+                },
+                "targetHostId": {
+                  "description": "Optional confirmed online computer ID from computers.list to run the child agent on",
                   "type": "string"
                 },
                 "task": {
@@ -5429,7 +5840,7 @@
               ],
               "type": "object"
             },
-            "maxItems": 3,
+            "maxItems": 6,
             "minItems": 1,
             "type": "array"
           }
@@ -5454,7 +5865,7 @@
       ],
       "safety": "write",
       "starts_more": true,
-      "summary": "Start up to 3 coding agents on parts of a big job. Each works in a project as its own chat, which the owner can open, and goes on after your reply. Say everything the agent needs in `task`, and give agents that work at the same time different files",
+      "summary": "Start up to 6 coding agents on parts of a big job, in this folder, another folder, or another of the owner's online computers. Each works as its own chat and goes on after your reply",
       "title": "Start coding agents",
       "undo": "none"
     },
@@ -5562,6 +5973,82 @@
       "undo": "none"
     },
     {
+      "action": "send_message",
+      "allowed_fields": [
+        "targetConversationId",
+        "targetAgentId",
+        "targetDeviceId",
+        "targetLabel",
+        "body",
+        "waitForReply",
+        "timeoutSecs",
+        "replyToId",
+        "requestId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "agents",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "AgentsSendMessage",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "replyToId": {
+            "type": "string"
+          },
+          "requestId": {
+            "description": "Any ID you make up. A repeat with the same one isn't done twice",
+            "type": "string"
+          },
+          "targetAgentId": {
+            "type": "string"
+          },
+          "targetConversationId": {
+            "type": "string"
+          },
+          "targetDeviceId": {
+            "type": "string"
+          },
+          "targetLabel": {
+            "type": "string"
+          },
+          "timeoutSecs": {
+            "type": "integer"
+          },
+          "waitForReply": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "body"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Send a message to any other active chat or agent owned by the same owner, locally or across the owner's confirmed computers, optionally waiting for a reply",
+      "title": "Message any of your agents",
+      "undo": "none"
+    },
+    {
       "action": "stop",
       "allowed_fields": [
         "taskId"
@@ -5615,7 +6102,7 @@
       "callers": "both",
       "card_covered": true,
       "domain": "automations",
-      "execution": "host_server",
+      "execution": "host_local",
       "fixed_limit": "none",
       "home": "host",
       "id": "AutomationsList",
@@ -5644,8 +6131,8 @@
       "required_fields": [],
       "safety": "read",
       "starts_more": false,
-      "summary": "List a Bot's recurring schedules and cron automations",
-      "title": "List scheduled automations",
+      "summary": "List scheduled Bot workflows in Automations on this computer",
+      "title": "List Bot automations",
       "undo": "none"
     },
     {
@@ -5658,7 +6145,7 @@
       "callers": "both",
       "card_covered": true,
       "domain": "automations",
-      "execution": "host_server",
+      "execution": "host_local",
       "fixed_limit": "none",
       "home": "host",
       "id": "AutomationsGet",
@@ -5691,8 +6178,8 @@
       ],
       "safety": "read",
       "starts_more": false,
-      "summary": "Get details and recent run history for one scheduled automation",
-      "title": "Get scheduled automation",
+      "summary": "Get details and recent run history for one Bot workflow in Automations",
+      "title": "Get Bot automation",
       "undo": "none"
     },
     {
@@ -5700,21 +6187,17 @@
       "allowed_fields": [
         "automationId",
         "botId",
-        "deviceId",
         "name",
         "cronExpr",
         "timezone",
-        "prompt",
-        "scriptText",
-        "scriptTools",
-        "timeLimitSeconds"
+        "prompt"
       ],
       "ask_read_only": false,
       "audience": "owner_only",
       "callers": "both",
       "card_covered": false,
       "domain": "automations",
-      "execution": "host_server",
+      "execution": "host_local",
       "fixed_limit": "none",
       "home": "host",
       "id": "AutomationsSave",
@@ -5734,29 +6217,11 @@
             "description": "Minute, hour, day, month and weekday, such as 0 9 * * 1-5",
             "type": "string"
           },
-          "deviceId": {
-            "description": "From computers_list",
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
           "prompt": {
             "type": "string"
-          },
-          "scriptText": {
-            "description": "Bash, run instead of a prompt. `misty teams.task_list '{\"spaceId\":\"…\"}'` calls an action, after `misty permissions.read` for its page. It can read, and change only what is the owner's own. What it prints wakes the Bot when it is new",
-            "type": "string"
-          },
-          "scriptTools": {
-            "description": "The actions the script uses, such as teams.task_list. The owner approves it with these",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "timeLimitSeconds": {
-            "type": "integer"
           },
           "timezone": {
             "description": "Such as Europe/Paris. Left out, it is the owner's",
@@ -5765,9 +6230,9 @@
         },
         "required": [
           "botId",
-          "deviceId",
           "name",
-          "cronExpr"
+          "cronExpr",
+          "prompt"
         ],
         "type": "object"
       },
@@ -5783,14 +6248,14 @@
       "read_sensitivity": "public",
       "required_fields": [
         "botId",
-        "deviceId",
         "name",
-        "cronExpr"
+        "cronExpr",
+        "prompt"
       ],
       "safety": "write",
       "starts_more": true,
-      "summary": "Create or update a recurring cron schedule or script automation for a Bot (scripts always require owner approval)",
-      "title": "Create or update schedule automation",
+      "summary": "Create or update a scheduled Bot workflow in Automations on this computer",
+      "title": "Create or update Bot automation",
       "undo": "reverse_action"
     },
     {
@@ -5804,7 +6269,7 @@
       "callers": "both",
       "card_covered": false,
       "domain": "automations",
-      "execution": "host_server",
+      "execution": "host_local",
       "fixed_limit": "none",
       "home": "host",
       "id": "AutomationsSetEnabled",
@@ -5842,8 +6307,8 @@
       ],
       "safety": "write",
       "starts_more": true,
-      "summary": "Turn a scheduled Bot automation on or off",
-      "title": "Enable or pause schedule automation",
+      "summary": "Pause or resume a scheduled Bot workflow in Automations",
+      "title": "Enable or pause Bot automation",
       "undo": "reverse_action"
     },
     {
@@ -5856,7 +6321,7 @@
       "callers": "both",
       "card_covered": false,
       "domain": "automations",
-      "execution": "host_server",
+      "execution": "host_local",
       "fixed_limit": "none",
       "home": "host",
       "id": "AutomationsTrash",
@@ -5889,61 +6354,9 @@
       ],
       "safety": "write",
       "starts_more": false,
-      "summary": "Soft-delete a scheduled automation (30-day retention; undo with automations_restore)",
-      "title": "Trash schedule automation",
-      "undo": "trash"
-    },
-    {
-      "action": "restore",
-      "allowed_fields": [
-        "automationId",
-        "requestId"
-      ],
-      "ask_read_only": false,
-      "audience": "owner_only",
-      "callers": "both",
-      "card_covered": false,
-      "domain": "automations",
-      "execution": "host_server",
-      "fixed_limit": "none",
-      "home": "host",
-      "id": "AutomationsRestore",
-      "idempotent": true,
-      "input_schema": {
-        "additionalProperties": false,
-        "properties": {
-          "automationId": {
-            "description": "From automations_list",
-            "type": "string"
-          },
-          "requestId": {
-            "description": "Any ID you make up. A repeat with the same one isn't done twice",
-            "type": "string"
-          }
-        },
-        "required": [
-          "automationId"
-        ],
-        "type": "object"
-      },
-      "output_schema": {
-        "additionalProperties": true,
-        "type": "object"
-      },
-      "permission": {
-        "page": "bots",
-        "rule": "schedules"
-      },
-      "private_rule": false,
-      "read_sensitivity": "public",
-      "required_fields": [
-        "automationId"
-      ],
-      "safety": "write",
-      "starts_more": true,
-      "summary": "Restore a trashed scheduled automation (undoes automations_trash)",
-      "title": "Restore schedule automation",
-      "undo": "reverse_action"
+      "summary": "Delete a scheduled Bot workflow from Automations on this computer",
+      "title": "Delete Bot automation",
+      "undo": "none"
     },
     {
       "action": "run_now",
@@ -5955,7 +6368,7 @@
       "callers": "both",
       "card_covered": false,
       "domain": "automations",
-      "execution": "host_server",
+      "execution": "host_local",
       "fixed_limit": "none",
       "home": "host",
       "id": "AutomationsRunNow",
@@ -5988,8 +6401,8 @@
       ],
       "safety": "write",
       "starts_more": true,
-      "summary": "Trigger an immediate run of a scheduled automation",
-      "title": "Run scheduled automation now",
+      "summary": "Trigger an immediate run of a scheduled Bot workflow in Automations",
+      "title": "Run Bot automation now",
       "undo": "none"
     },
     {
@@ -6003,7 +6416,7 @@
       "callers": "both",
       "card_covered": true,
       "domain": "automations",
-      "execution": "host_server",
+      "execution": "host_local",
       "fixed_limit": "none",
       "home": "host",
       "id": "AutomationsHistory",
@@ -6039,7 +6452,7 @@
       ],
       "safety": "read",
       "starts_more": false,
-      "summary": "Get past run history and results for a scheduled automation",
+      "summary": "Get past run history and results for a workflow in Automations",
       "title": "Read automation run history",
       "undo": "none"
     },
@@ -6751,7 +7164,7 @@
       ],
       "ask_read_only": false,
       "audience": "owner_only",
-      "callers": "bot_only",
+      "callers": "both",
       "card_covered": true,
       "domain": "screen",
       "execution": "host_local",
@@ -6793,7 +7206,7 @@
       "allowed_fields": [],
       "ask_read_only": false,
       "audience": "owner_only",
-      "callers": "bot_only",
+      "callers": "both",
       "card_covered": true,
       "domain": "screen",
       "execution": "host_local",
@@ -6829,7 +7242,7 @@
       ],
       "ask_read_only": false,
       "audience": "owner_only",
-      "callers": "bot_only",
+      "callers": "both",
       "card_covered": true,
       "domain": "screen",
       "execution": "host_local",
@@ -6877,7 +7290,7 @@
       ],
       "ask_read_only": false,
       "audience": "owner_only",
-      "callers": "bot_only",
+      "callers": "both",
       "card_covered": true,
       "domain": "screen",
       "execution": "host_local",
@@ -6928,7 +7341,7 @@
       ],
       "ask_read_only": false,
       "audience": "owner_only",
-      "callers": "bot_only",
+      "callers": "both",
       "card_covered": true,
       "domain": "screen",
       "execution": "host_local",
@@ -6992,7 +7405,7 @@
       ],
       "ask_read_only": false,
       "audience": "owner_only",
-      "callers": "bot_only",
+      "callers": "both",
       "card_covered": true,
       "domain": "screen",
       "execution": "host_local",
@@ -7053,7 +7466,7 @@
       ],
       "ask_read_only": false,
       "audience": "owner_only",
-      "callers": "bot_only",
+      "callers": "both",
       "card_covered": true,
       "domain": "screen",
       "execution": "host_local",
@@ -7120,7 +7533,7 @@
       ],
       "ask_read_only": false,
       "audience": "owner_only",
-      "callers": "bot_only",
+      "callers": "both",
       "card_covered": true,
       "domain": "screen",
       "execution": "host_local",
@@ -10706,7 +11119,11 @@
         "spaceId",
         "title",
         "kind",
+        "docType",
+        "taskId",
+        "threadId",
         "notebookId",
+        "parentArtifactId",
         "markdown"
       ],
       "ask_read_only": false,
@@ -10722,6 +11139,9 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "docType": {
+            "type": "string"
+          },
           "kind": {
             "enum": [
               "page",
@@ -10736,8 +11156,17 @@
             "description": "The artifactId of a notebook",
             "type": "string"
           },
+          "parentArtifactId": {
+            "type": "string"
+          },
           "spaceId": {
             "description": "From spaces_list",
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "threadId": {
             "type": "string"
           },
           "title": {
@@ -10766,7 +11195,7 @@
       ],
       "safety": "write",
       "starts_more": false,
-      "summary": "Create a Markdown note page or a notebook in a Space Library (private to owner unless placed inside a notebook)",
+      "summary": "Create a Markdown note page, typed planning/review doc (spec, ticket, story, review, walkthrough, brief, plan), or a notebook in a Space Library",
       "title": "Create notebook or Markdown page",
       "undo": "trash"
     },
@@ -10906,7 +11335,8 @@
       "allowed_fields": [
         "spaceId",
         "artifactId",
-        "notebookId"
+        "notebookId",
+        "parentArtifactId"
       ],
       "ask_read_only": false,
       "audience": "space_members",
@@ -10927,6 +11357,9 @@
           },
           "notebookId": {
             "description": "The artifactId of a notebook. Left out, it leaves its notebook",
+            "type": "string"
+          },
+          "parentArtifactId": {
             "type": "string"
           },
           "spaceId": {
@@ -10956,9 +11389,227 @@
       ],
       "safety": "write",
       "starts_more": false,
-      "summary": "Move a Markdown page into or out of a notebook (never widens visibility)",
+      "summary": "Move a Markdown page into or out of a notebook or nest it under another document (never widens visibility)",
       "title": "Move notebook page",
       "undo": "reverse_action"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "canvas",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "CanvasRead",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "description": "From library_list",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "artifactId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "library",
+        "rule": "read"
+      },
+      "private_rule": false,
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "Read elements, labels, coordinates, and play-through flows from a Space Library whiteboard canvas",
+      "title": "Read visual canvas",
+      "undo": "none"
+    },
+    {
+      "action": "draw",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "title",
+        "elements",
+        "flows",
+        "replace",
+        "taskId",
+        "parentArtifactId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "canvas",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "CanvasDraw",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "description": "From library_list",
+            "type": "string"
+          },
+          "elements": {
+            "description": "Canvas elements to add or update (rectangle, ellipse, diamond, text, arrow, line, frame)",
+            "items": {
+              "properties": {
+                "backgroundColor": {
+                  "type": "string"
+                },
+                "height": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "strokeColor": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "rectangle",
+                    "ellipse",
+                    "diamond",
+                    "text",
+                    "arrow",
+                    "line",
+                    "frame"
+                  ],
+                  "type": "string"
+                },
+                "width": {
+                  "type": "number"
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "flows": {
+            "description": "Optional play-through flows referencing element IDs",
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "steps": {
+                  "items": {
+                    "properties": {
+                      "elementId": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "elementId",
+                      "label"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "name",
+                "steps"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "parentArtifactId": {
+            "type": "string"
+          },
+          "replace": {
+            "description": "When true, replaces existing canvas elements instead of appending",
+            "type": "boolean"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "elements"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "library",
+        "rule": "edit"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "elements"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Create or update shapes, frames, text, connectors, and play-through flows on a Space Library whiteboard canvas",
+      "title": "Draw on visual canvas",
+      "undo": "earlier_version"
     },
     {
       "action": "list",
@@ -11124,6 +11775,1672 @@
       "starts_more": false,
       "summary": "Capture a PNG screenshot from a booted simulator into the working folder",
       "title": "Capture simulator screenshot",
+      "undo": "none"
+    },
+    {
+      "action": "tap",
+      "allowed_fields": [
+        "udid",
+        "x",
+        "y",
+        "platform"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "device",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "DeviceTap",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "platform": {
+            "type": "string"
+          },
+          "udid": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "x",
+        "y"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Send a tap gesture at (x, y) on a booted iOS Simulator or Android emulator",
+      "title": "Tap on simulator",
+      "undo": "none"
+    },
+    {
+      "action": "swipe",
+      "allowed_fields": [
+        "udid",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "durationMs",
+        "platform"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "device",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "DeviceSwipe",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "durationMs": {
+            "type": "integer"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "udid": {
+            "type": "string"
+          },
+          "x1": {
+            "type": "integer"
+          },
+          "x2": {
+            "type": "integer"
+          },
+          "y1": {
+            "type": "integer"
+          },
+          "y2": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x1",
+          "y1",
+          "x2",
+          "y2"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "x1",
+        "y1",
+        "x2",
+        "y2"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Send a swipe gesture from (x1, y1) to (x2, y2) on a booted simulator",
+      "title": "Swipe on simulator",
+      "undo": "none"
+    },
+    {
+      "action": "type_text",
+      "allowed_fields": [
+        "udid",
+        "text",
+        "platform"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "device",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "DeviceTypeText",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "platform": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "udid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "text"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Type text into the focused field on a booted iOS Simulator or Android emulator",
+      "title": "Type text on simulator",
+      "undo": "none"
+    },
+    {
+      "action": "rotate",
+      "allowed_fields": [
+        "udid",
+        "orientation",
+        "platform"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "device",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "DeviceRotate",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "orientation": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "udid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orientation"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "orientation"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Rotate a booted simulator to portrait or landscape",
+      "title": "Rotate simulator",
+      "undo": "none"
+    },
+    {
+      "action": "forward",
+      "allowed_fields": [
+        "host",
+        "remotePort",
+        "localPort",
+        "label"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "ports",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "PortsForward",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "localPort": {
+            "type": "integer"
+          },
+          "remotePort": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "remotePort"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "host",
+        "remotePort"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Forward a loopback dev server port (>=1024) from an SSH project host to localhost",
+      "title": "Forward remote dev port",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "ports",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "PortsList",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "List active localhost dev server port forwards",
+      "title": "List forwarded dev ports",
+      "undo": "none"
+    },
+    {
+      "action": "close",
+      "allowed_fields": [
+        "id"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "ports",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "PortsClose",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "id"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Stop an active dev server port forward by ID",
+      "title": "Close forwarded dev port",
+      "undo": "none"
+    },
+    {
+      "action": "run",
+      "allowed_fields": [
+        "argv",
+        "cwd",
+        "checkKind",
+        "label",
+        "timeoutSecs"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "proof",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "ProofRun",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "argv": {
+            "description": "The program and its arguments, one by one. For a pipe, use [\"sh\", \"-c\", \"…\"]",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "checkKind": {
+            "enum": [
+              "test",
+              "typecheck",
+              "lint",
+              "build",
+              "other"
+            ],
+            "type": "string"
+          },
+          "cwd": {
+            "description": "A folder inside this chat's folder. Left out, the folder itself",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "timeoutSecs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "argv",
+          "checkKind"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "my_work",
+        "rule": "commands"
+      },
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [
+        "argv",
+        "checkKind"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Run a test, a typecheck, a linter or a build in this chat's folder and keep its real result as proof. Misty runs it and records what happened, also when it fails",
+      "title": "Run a check and keep its result",
+      "undo": "none"
+    },
+    {
+      "action": "add",
+      "allowed_fields": [
+        "path",
+        "label"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "proof",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "ProofAdd",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "path": {
+            "description": "A picture or a video inside this chat's folder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "label"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "path",
+        "label"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Keep a picture or a screen recording from this chat's folder as proof of the work",
+      "title": "Add a picture or a recording",
+      "undo": "none"
+    },
+    {
+      "action": "checklist",
+      "allowed_fields": [
+        "items"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "proof",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "ProofChecklist",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "done": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "description": "Of an item that is there. Left out, it is a new one",
+                  "type": "string"
+                },
+                "label": {
+                  "description": "What has to be true when the work is done. A new item needs it",
+                  "type": "string"
+                },
+                "proofIds": {
+                  "description": "The proofs that show it, from proof_run and proof_add. Done needs one that passed",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "skip": {
+                  "description": "Why you can't do it",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "items"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Add or update what has to be true when the work is done, and name the proof of each. Only a person can mark one as reviewed",
+      "title": "Update the checklist",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "proof",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "ProofRead",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "Read this chat's checks, pictures, recordings and checklist",
+      "title": "Read the proof",
+      "undo": "none"
+    },
+    {
+      "action": "at",
+      "allowed_fields": [
+        "at",
+        "inMinutes",
+        "note",
+        "requestId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "wake",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "WakeAt",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "A time such as 2026-03-09T14:00:00Z",
+            "type": "string"
+          },
+          "inMinutes": {
+            "maximum": 43200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "description": "What to do in that turn, written for yourself",
+            "type": "string"
+          },
+          "requestId": {
+            "description": "Any ID you make up. A repeat with the same one isn't done twice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "note"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Take a turn in this chat at a time or after some minutes. Say in `note` what to do then",
+      "title": "Go on at a time",
+      "undo": "none"
+    },
+    {
+      "action": "command",
+      "allowed_fields": [
+        "argv",
+        "cwd",
+        "note",
+        "timeoutSecs",
+        "requestId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "wake",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "WakeCommand",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "argv": {
+            "description": "The program and its arguments, one by one. For a pipe, use [\"sh\", \"-c\", \"…\"]",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "cwd": {
+            "description": "A folder inside this chat's folder. Left out, the folder itself",
+            "type": "string"
+          },
+          "note": {
+            "description": "What to do in that turn, written for yourself",
+            "type": "string"
+          },
+          "requestId": {
+            "description": "Any ID you make up. A repeat with the same one isn't done twice",
+            "type": "string"
+          },
+          "timeoutSecs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "argv",
+          "note"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "my_work",
+        "rule": "commands"
+      },
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [
+        "argv",
+        "note"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Run a long command in the background and take a turn in this chat when it ends, with its result",
+      "title": "Go on when a command ends",
+      "undo": "none"
+    },
+    {
+      "action": "chat",
+      "allowed_fields": [
+        "sessionId",
+        "note",
+        "requestId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "wake",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "WakeChat",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "What to do in that turn, written for yourself",
+            "type": "string"
+          },
+          "requestId": {
+            "description": "Any ID you make up. A repeat with the same one isn't done twice",
+            "type": "string"
+          },
+          "sessionId": {
+            "description": "From chats_list or build_list_threads",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "note"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "sessionId",
+        "note"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Take a turn in this chat when another of the owner's chats on this computer finishes what it is doing",
+      "title": "Go on when a chat finishes",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "wake",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "WakeList",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "List the times, commands and chats this chat waits for",
+      "title": "List what this chat waits for",
+      "undo": "none"
+    },
+    {
+      "action": "cancel",
+      "allowed_fields": [
+        "wakeId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "wake",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "WakeCancel",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "wakeId": {
+            "description": "From wake_list, or the answer that set it",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wakeId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "wakeId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Stop waiting for one of them. A background command is stopped too",
+      "title": "Stop waiting",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmRead",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "Read the plan, what each chat does and which files it owns, the shared notes and rules, the reports and the open questions",
+      "title": "Read the swarm",
+      "undo": "none"
+    },
+    {
+      "action": "plan",
+      "allowed_fields": [
+        "parts"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmPlan",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "parts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "agent": {
+                  "description": "An agent's ID from agents_list. Left out, the one the owner chose",
+                  "type": "string"
+                },
+                "dependsOn": {
+                  "description": "The ids of parts that have to be done first",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "drop": {
+                  "description": "Take a part that hasn't started out of the plan",
+                  "type": "boolean"
+                },
+                "files": {
+                  "description": "The files and folders only this part changes, such as src/api/",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "description": "A short name such as api or phone-ui. One that is there is changed",
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "title": {
+                  "description": "A few words the owner sees",
+                  "type": "string"
+                },
+                "work": {
+                  "description": "Complete instructions for its chat",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "my_work",
+        "rule": "start_agents"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "parts"
+      ],
+      "safety": "write",
+      "starts_more": true,
+      "summary": "Coordinator only. Add or change parts of the plan: each becomes a chat with its own branch, waits for the ones it depends on, and owns the files you name. They start by themselves, as many at once as the owner allows",
+      "title": "Plan the swarm",
+      "undo": "none"
+    },
+    {
+      "action": "note",
+      "allowed_fields": [
+        "key",
+        "text",
+        "noteKind"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmNote",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "noteKind": {
+            "enum": [
+              "note",
+              "rule"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "key",
+        "text"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Coordinator only. Write a note or a rule that every chat of the swarm reads. The same key replaces it, and empty text takes it away",
+      "title": "Keep a shared note or rule",
+      "undo": "none"
+    },
+    {
+      "action": "message",
+      "allowed_fields": [
+        "partId",
+        "body",
+        "requestId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmMessage",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "partId": {
+            "description": "The id of a part, from swarm_read. \"coordinator\" is the coordinator",
+            "type": "string"
+          },
+          "requestId": {
+            "description": "Any ID you make up. A repeat with the same one isn't done twice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "partId",
+          "body"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "partId",
+        "body"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Send another chat of the swarm a message. Two chats can write to each other 16 times, and then the coordinator decides",
+      "title": "Message a chat of the swarm",
+      "undo": "none"
+    },
+    {
+      "action": "answer",
+      "allowed_fields": [
+        "questionId",
+        "answer",
+        "askOwner"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmAnswer",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "askOwner": {
+            "type": "boolean"
+          },
+          "questionId": {
+            "description": "From swarm_read",
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "questionId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Coordinator only. Answer what a chat of the swarm asked, or pass it to the owner when it is the owner's to decide",
+      "title": "Answer a question",
+      "undo": "none"
+    },
+    {
+      "action": "report",
+      "allowed_fields": [
+        "outcome",
+        "summary",
+        "notChecked"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmReport",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "notChecked": {
+            "description": "What you couldn't check",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "done",
+              "blocked"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "outcome",
+        "summary"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Say what you did, what you checked and what is left, when your part of the swarm is done or can't go on. Commit first",
+      "title": "Report your part",
+      "undo": "none"
+    },
+    {
+      "action": "ask",
+      "allowed_fields": [
+        "question",
+        "options",
+        "requestId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmAsk",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "question": {
+            "type": "string"
+          },
+          "requestId": {
+            "description": "Any ID you make up. A repeat with the same one isn't done twice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "question"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Ask the coordinator what you can't decide. Finish your reply after it. The answer comes as a new turn",
+      "title": "Ask the coordinator",
+      "undo": "none"
+    },
+    {
+      "action": "stop",
+      "allowed_fields": [
+        "partId",
+        "again",
+        "work"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmStop",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "again": {
+            "type": "boolean"
+          },
+          "partId": {
+            "description": "The id of a part, from swarm_read. \"coordinator\" is the coordinator",
+            "type": "string"
+          },
+          "work": {
+            "description": "New instructions for the part, together with again",
+            "type": "string"
+          }
+        },
+        "required": [
+          "partId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "partId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Coordinator only. Stop the chat of one part, or start it again with new instructions",
+      "title": "Stop a part of the swarm",
+      "undo": "none"
+    },
+    {
+      "action": "integrate",
+      "allowed_fields": [
+        "checks"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmIntegrate",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "description": "Commands to run on the joined branch, each as a program and its arguments",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "maxItems": 8,
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "my_work",
+        "rule": "worktrees"
+      },
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Coordinator only. Join the finished branches into the swarm's own branch and run its checks there. A conflict goes back to the chat that made it",
+      "title": "Join the finished branches",
+      "undo": "none"
+    },
+    {
+      "action": "finish",
+      "allowed_fields": [
+        "summary",
+        "notChecked"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "swarm",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SwarmFinish",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "notChecked": {
+            "description": "What you couldn't check",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "summary"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Coordinator only. End the swarm with a report for the owner, once its branch is joined and checked",
+      "title": "Finish the swarm",
+      "undo": "none"
+    },
+    {
+      "action": "run",
+      "allowed_fields": [
+        "argv",
+        "cwd",
+        "background",
+        "label",
+        "timeoutSecs"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": false,
+      "domain": "machine",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "MachineRun",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "argv": {
+            "description": "The program and its arguments, one by one. For a pipe, use [\"sh\", \"-c\", \"…\"]",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "background": {
+            "type": "boolean"
+          },
+          "cwd": {
+            "description": "A folder inside this chat's folder. Left out, the folder itself",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "timeoutSecs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "argv"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "my_work",
+        "rule": "commands"
+      },
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [
+        "argv"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Run a command on this chat's own small computer, in its copy of the project. Set background for a server or a long command",
+      "title": "Run a command on this chat's computer",
+      "undo": "none"
+    },
+    {
+      "action": "processes",
+      "allowed_fields": [],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "machine",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "MachineProcesses",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "List the background commands on this chat's computer, the ports they listen on, and its processor, memory and disk",
+      "title": "List its processes",
+      "undo": "none"
+    },
+    {
+      "action": "output",
+      "allowed_fields": [
+        "processId",
+        "offset"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "machine",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "MachineOutput",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "description": "Where to go on, from `next` of the answer before",
+            "type": "integer"
+          },
+          "processId": {
+            "description": "From machine_run or machine_processes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "processId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "private",
+      "required_fields": [
+        "processId"
+      ],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "Read what a background command on this chat's computer printed",
+      "title": "Read a command's output",
+      "undo": "none"
+    },
+    {
+      "action": "stop",
+      "allowed_fields": [
+        "processId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "machine",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "MachineStop",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "processId": {
+            "description": "From machine_run or machine_processes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "processId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "processId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Stop a background command on this chat's computer",
+      "title": "Stop a background command",
+      "undo": "none"
+    },
+    {
+      "action": "preview",
+      "allowed_fields": [
+        "port",
+        "label"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "chat_only",
+      "card_covered": true,
+      "domain": "machine",
+      "execution": "host_local",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "MachinePreview",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "port"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": null,
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "port"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Open an app that listens on a port of this chat's computer in the chat's Browser tab",
+      "title": "Preview the app",
       "undo": "none"
     },
     {
@@ -11736,7 +14053,6 @@
         "worktree",
         "repo",
         "baseBranch",
-        "browser",
         "keepOpen",
         "requestId"
       ],
@@ -11754,11 +14070,6 @@
         "additionalProperties": false,
         "dependencies": {
           "baseBranch": {
-            "properties": {
-              "browser": {
-                "const": false
-              }
-            },
             "required": [
               "worktree"
             ]
@@ -11777,11 +14088,8 @@
         },
         "properties": {
           "baseBranch": {
-            "description": "Exact short name of an existing local branch. Requires an explicit worktree and no browser. Omit to use the current repository’s original base commit.",
+            "description": "Exact short name of an existing local branch. Requires an explicit worktree. Omit to use the current repository’s original base commit.",
             "type": "string"
-          },
-          "browser": {
-            "type": "boolean"
           },
           "effort": {
             "description": "Reasoning effort listed for this model on the selected CLI.",
@@ -11797,7 +14105,7 @@
             "type": "string"
           },
           "repo": {
-            "description": "Exact lowercase github.com/owner/name or gitlab.com/group/name of a local clone. Private non-channel runs only. Requires new-top-level, baseBranch and no browser. Never include a URL, path or .git suffix.",
+            "description": "Exact lowercase github.com/owner/name or gitlab.com/group/name of a local clone. Private non-channel runs only. Requires new-top-level and baseBranch. Never include a URL, path or .git suffix.",
             "type": "string"
           },
           "requestId": {
@@ -11854,7 +14162,6 @@
         "worktree",
         "repo",
         "baseBranch",
-        "browser",
         "keepOpen",
         "requestId"
       ],
@@ -11872,11 +14179,6 @@
         "additionalProperties": false,
         "dependencies": {
           "baseBranch": {
-            "properties": {
-              "browser": {
-                "const": false
-              }
-            },
             "required": [
               "worktree"
             ]
@@ -11895,11 +14197,8 @@
         },
         "properties": {
           "baseBranch": {
-            "description": "Exact short name of an existing local branch. Requires an explicit worktree and no browser. Omit to use the current repository’s original base commit.",
+            "description": "Exact short name of an existing local branch. Requires an explicit worktree. Omit to use the current repository’s original base commit.",
             "type": "string"
-          },
-          "browser": {
-            "type": "boolean"
           },
           "displayName": {
             "type": "string"
@@ -11918,7 +14217,7 @@
             "type": "string"
           },
           "repo": {
-            "description": "Exact lowercase github.com/owner/name or gitlab.com/group/name of a local clone. Private non-channel runs only. Requires new-top-level, baseBranch and no browser. Never include a URL, path or .git suffix.",
+            "description": "Exact lowercase github.com/owner/name or gitlab.com/group/name of a local clone. Private non-channel runs only. Requires new-top-level and baseBranch. Never include a URL, path or .git suffix.",
             "type": "string"
           },
           "requestId": {
@@ -13291,7 +15590,7 @@
             "type": "string"
           },
           "value": {
-            "description": "app.appearance.theme: \"system\", \"dark\" or \"light\". app.appearance.reduce_motion: true or false. app.zoom: a number from 0.5 to 2. app.diffs.layout: \"auto\", \"unified\" or \"split\". app.diffs.wrap: true or false. app.diffs.color_scheme: \"red-green\" or \"blue-orange\".",
+            "description": "app.appearance.theme: \"system\", \"dark\" or \"light\". app.appearance.reduce_motion: true or false. app.zoom: a number from 0.5 to 3.3. app.diffs.layout: \"auto\", \"unified\" or \"split\". app.diffs.wrap: true or false. app.diffs.color_scheme: \"red-green\" or \"blue-orange\".",
             "type": [
               "string",
               "number",
@@ -13917,6 +16216,124 @@
       "undo": "none"
     },
     {
+      "action": "shared_list",
+      "allowed_fields": [
+        "spaceId",
+        "workspaceId"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "chats",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "ChatsSharedList",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "work",
+        "rule": "read"
+      },
+      "private_rule": false,
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "List shared workspaces in a Space, or list chats inside one shared workspace (read-only)",
+      "title": "List shared workspace chats",
+      "undo": "none"
+    },
+    {
+      "action": "shared_read",
+      "allowed_fields": [
+        "spaceId",
+        "workspaceId",
+        "chatId",
+        "before",
+        "limit"
+      ],
+      "ask_read_only": false,
+      "audience": "owner_only",
+      "callers": "both",
+      "card_covered": true,
+      "domain": "chats",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "ChatsSharedRead",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "type": "string"
+          },
+          "chatId": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "workspaceId",
+          "chatId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "work",
+        "rule": "read"
+      },
+      "private_rule": false,
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "workspaceId",
+        "chatId"
+      ],
+      "safety": "read",
+      "starts_more": false,
+      "summary": "Read collaborator turns from a shared workspace chat as marked reference data (read-only)",
+      "title": "Read a shared workspace chat",
+      "undo": "none"
+    },
+    {
       "action": "list",
       "allowed_fields": [],
       "ask_read_only": false,
@@ -14195,7 +16612,6 @@
         "text",
         "latex",
         "svg",
-        "dom_selector",
         "sketchy",
         "anchor",
         "keep",
@@ -14240,11 +16656,6 @@
           "display_id": {
             "description": "Display id from computer_list_displays; omit for the main display.",
             "type": "integer"
-          },
-          "dom_selector": {
-            "description": "Optional CSS selector for Tier 2 browser scroll-locking.",
-            "maxLength": 256,
-            "type": "string"
           },
           "height": {
             "description": "Height in screenshot pixels (for box, highlight, ellipse, svg).",

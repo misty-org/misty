@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, notify } from "@misty/ui";
 import { messageOf } from "@/features/agents/grants/folder_words";
 import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
-import type { FolderAnswer, FolderQuestion } from "@/features/files";
+import type { FolderAnswer, FolderQuestion } from "@/features/file-access";
 import { liveAgentName } from "@/shared/lib/live_agents_port";
 import { answerFolderQuestion, folderQuestionText, useFolderQuestion } from "./folder_questions";
 
@@ -62,7 +62,7 @@ function FolderQuestionCard({ question }: { question: FolderQuestion }) {
             <span className="block">{question.path}</span>
             <span className="block">
               {question.change ? "This lets it read them too. " : ""}
-              Misty remembers your answer. Change it in Settings, Agents.
+              Misty remembers your answer. Change it in Hub, Agents.
             </span>
           </>
         }

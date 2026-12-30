@@ -73,8 +73,8 @@ id_newtype!(
     ///
     /// A projection is derived data *about* a retained package part, so it gets a
     /// definition id of its own rather than living on the `EmbeddedObject` node it
-    /// describes (`docs/45` invariant I4). The node is named by
-    /// `Chart::object`, which is the anchor (invariant I3).
+    /// describes. The node is named by `Chart::object`, which is the anchor
+    /// (invariant I3).
     ChartId
 );
 id_newtype!(

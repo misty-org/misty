@@ -20,7 +20,7 @@ static SECRET: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 #[derive(Serialize, Debug)]
-pub(super) struct Excerpt {
+pub(in crate::project::forge) struct Excerpt {
     pub text: String,
     pub truncated: bool,
 }
@@ -33,7 +33,7 @@ fn tail(text: &str, bytes: usize) -> &str {
     &text[start..]
 }
 
-pub(super) fn excerpt(text: &str) -> Option<Excerpt> {
+pub(in crate::project::forge) fn excerpt(text: &str) -> Option<Excerpt> {
     // Keep bounded line references even when every byte is a newline.
     let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
     let mut recent = Vec::new();

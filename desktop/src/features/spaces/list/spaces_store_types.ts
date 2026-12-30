@@ -31,6 +31,7 @@ export interface SpacesStore {
   loadMembers: (spaceId: string) => Promise<void>;
   createSpace: (request: CreateSpaceRequest) => Promise<CreateSpaceResult>;
   renameSpace: (spaceId: string, name: string) => Promise<Space>;
+  setTrashRetention: (spaceId: string, days: number) => Promise<Space>;
   invite: (spaceId: string, email: string) => Promise<string>;
   respondInvite: (inviteId: string, accept: boolean) => Promise<"joined" | "pending" | "declined">;
   removeMember: (spaceId: string, userId: string) => Promise<void>;

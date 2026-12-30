@@ -5,7 +5,7 @@
 //! This does **not** implement a second diff algorithm. A paragraph's text is
 //! projected to a sequence of extended-grapheme-cluster hashes and handed to
 //! [`crate::align::align`], the same anchored Myers aligner the block level uses.
-//! Two implementations of one rule diverge (SKILL §8), and the grapheme level is
+//! Two implementations of one rule diverge, and the grapheme level is
 //! where a second one would have been written by reflex.
 //!
 //! # Tokens built from graphemes, not bare graphemes

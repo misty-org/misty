@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useState } from "react";
 import { Users } from "lucide-react";
 import {
   EmptyState,
@@ -32,13 +32,14 @@ function topHoisted(member: SpaceMember, roles: SpaceRoleDef[] | undefined) {
   return memberRoles(member, roles).find((role) => role.hoist)?.id;
 }
 
-export function ChatMemberList(props: {
+export const ChatMemberList = memo(function ChatMemberList(props: {
   space: Space;
   spaceId: string;
   currentUserId?: string;
+  participants?: ReadonlyArray<{ user_id?: string }>;
   visibleTo?: (member: SpaceMember) => boolean;
 }) {
-  const { spaceId } = props;
+  const { spaceId, participants } = props;
   const people = useSpacesStore((state) => state.membersBySpace[spaceId]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -63,9 +64,23 @@ export function ChatMemberList(props: {
   const roles = useSpaceRoles(spaceId);
 
   const visibleTo = props.visibleTo;
+  const participantSet = useMemo(
+    () =>
+      participants
+        ? new Set(
+            participants.map((person) => person.user_id).filter((id): id is string => Boolean(id)),
+          )
+        : null,
+    [participants],
+  );
   const visiblePeople = useMemo(
-    () => (people ?? []).filter((member) => !visibleTo || visibleTo(member)),
-    [people, visibleTo],
+    () =>
+      (people ?? []).filter(
+        (member) =>
+          (!participantSet || participantSet.has(member.user_id)) &&
+          (!visibleTo || visibleTo(member)),
+      ),
+    [participantSet, people, visibleTo],
   );
 
   const query = searchValue.trim().toLowerCase();
@@ -172,7 +187,7 @@ export function ChatMemberList(props: {
       )}
     </MemberList>
   );
-}
+});
 
 function MemberItem(props: {
   space: Space;

@@ -111,7 +111,7 @@ impl<'a> StyleCascade<'a> {
     /// (`w:tblInd`), the default cell margins (`w:tblCellMar`, per edge), the
     /// cell spacing (`w:tblCellSpacing`), the alignment (`w:jc`), the layout
     /// algorithm (`w:tblLayout`) and the banding periods
-    /// (`w:tblStyleRowBandSize`/`w:tblStyleColBandSize`). Before HF-402 none of them cascaded: a table
+    /// (`w:tblStyleRowBandSize`/`w:tblStyleColBandSize`). Earlier none of them cascaded: a table
     /// style's margins and indent were parsed into the model and then never
     /// read, so every styled table was laid out with Word's built-in 108-twip
     /// margins and no indent whatever its style said. Borders and shading

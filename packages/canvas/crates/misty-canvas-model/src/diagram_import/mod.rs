@@ -2,8 +2,8 @@
 // Copyright 2026 CasualOffice
 
 //! Diagram import: draw.io (`.drawio`, diagrams.net `.xml`) and Excalidraw
-//! (`.excalidraw`) files → board shapes in the web model (`web/packages/board/src/model.ts`), plus
-//! a report of what does not convert exactly (AGENTS.md rule 7: nothing is dropped silently).
+//! (`.excalidraw`) files → board shapes in the web model (misty-ui's `canvas/board/model.ts`),
+//! plus a report of what does not convert exactly (AGENTS.md rule 7: nothing is dropped silently).
 //!
 //! Untrusted input: the caller caps the file at `MAX_IMPORT_BYTES` (5 MB). Here: inflated
 //! draw.io pages are capped ([`MAX_INFLATED`]), XML is parsed by `roxmltree` with DTDs refused

@@ -3,9 +3,11 @@ compile_error!(
     "Misty needs panics to unwind: with panic=abort, one failed agent run closes the whole browser."
 );
 
+pub mod auto_judge;
+pub mod auto_policy;
 pub(crate) mod browser_log;
+pub mod decision_log;
 pub mod engine_modes;
-pub mod host_lookup;
 pub mod local_runs;
 pub mod local_tools;
 mod page_check;

@@ -78,9 +78,49 @@ impl CodexSource for FakeCodex {
     }
 }
 
+struct FakeHttp {
+    answers: Mutex<std::collections::HashMap<ProviderId, Result<HttpLimits, HttpProviderFailure>>>,
+}
+
+impl FakeHttp {
+    fn empty() -> Self {
+        Self {
+            answers: Mutex::new(std::collections::HashMap::new()),
+        }
+    }
+
+    fn with(provider: ProviderId, answer: Result<HttpLimits, HttpProviderFailure>) -> Self {
+        let mut map = std::collections::HashMap::new();
+        map.insert(provider, answer);
+        Self {
+            answers: Mutex::new(map),
+        }
+    }
+}
+
+impl HttpProviderSource for FakeHttp {
+    fn read_rate_limits(
+        &self,
+        provider: ProviderId,
+    ) -> BoxFuture<'_, Result<HttpLimits, HttpProviderFailure>> {
+        let answer = self
+            .answers
+            .lock()
+            .unwrap()
+            .get(&provider)
+            .cloned()
+            .unwrap_or(Err(HttpProviderFailure::NoCredentials(None)));
+        Box::pin(async move {
+            tokio::task::yield_now().await;
+            answer
+        })
+    }
+}
+
 struct Harness {
     claude: FakeClaude,
     codex: FakeCodex,
+    http: FakeHttp,
     store: Store,
     clock: AtomicI64,
 }
@@ -96,6 +136,17 @@ impl Harness {
         Self {
             claude,
             codex: FakeCodex::new(answers),
+            http: FakeHttp::empty(),
+            store: Store::new(false),
+            clock: AtomicI64::new(T0),
+        }
+    }
+
+    fn with_http(http: FakeHttp) -> Self {
+        Self {
+            claude: FakeClaude::no_credentials(),
+            codex: FakeCodex::new(vec![Err(CodexFailure::NotInstalled)]),
+            http,
             store: Store::new(false),
             clock: AtomicI64::new(T0),
         }
@@ -111,6 +162,8 @@ impl Harness {
         let env = Env {
             claude: &self.claude,
             codex: &self.codex,
+            http: &self.http,
+            fetch_codex_reset_fallback: false,
             now: &now,
         };
         lookup(&env, &self.store, ids, refresh).await
@@ -288,7 +341,7 @@ async fn codex_updates_merge_into_the_last_read() {
 fn passive_snapshots_read_cli_events_without_fetching() {
     let harness = Harness::new(vec![Ok(codex_body())]);
     let initial = cached_from(&harness.store);
-    assert_eq!(initial.providers.len(), 2);
+    assert_eq!(initial.providers.len(), ProviderId::COUNT);
     assert!(initial.providers.iter().all(|row| row.status == "noData"));
     record_codex_into(
         &harness.store,
@@ -371,6 +424,7 @@ async fn persists_grok_and_agy_snapshots_across_restart() {
         }],
         credits: None,
         using_overage: None,
+        reset_credits: None,
         fetched_at: T0,
     };
     first.replace_key("grok", &good);
@@ -422,21 +476,55 @@ async fn serialized_output_carries_no_account_details() {
 
 #[test]
 fn resolve_ids_defaults_dedupes_and_rejects_unknown() {
-    assert_eq!(
-        resolve_ids(None).unwrap(),
-        vec![ProviderId::Claude, ProviderId::Codex]
-    );
+    assert_eq!(resolve_ids(None).unwrap(), ProviderId::ALL.to_vec());
     assert_eq!(
         resolve_ids(Some(vec![
             "codex".into(),
             " codex ".into(),
-            "claude".into()
+            "claude".into(),
+            "kilocode".into(),
+            "hf".into(),
         ]))
         .unwrap(),
-        vec![ProviderId::Codex, ProviderId::Claude]
+        vec![
+            ProviderId::Codex,
+            ProviderId::Claude,
+            ProviderId::Kilo,
+            ProviderId::HuggingFace
+        ]
     );
     let error = resolve_ids(Some(vec!["x".repeat(100)])).unwrap_err();
     assert!(error.len() < 100);
+}
+
+#[tokio::test]
+async fn http_provider_fetches_persists_and_surfaces_no_credentials() {
+    let harness = Harness::with_http(FakeHttp::with(
+        ProviderId::Kimi,
+        Ok(HttpLimits {
+            plan: Some("Advanced".into()),
+            windows: vec![LimitWindow {
+                id: "five_hour".into(),
+                kind: KIND_SESSION.into(),
+                label: Some("5-hour".into()),
+                used_percent: 87.0,
+                window_seconds: Some(SESSION_WINDOW_SECONDS),
+                resets_at: Some(T0 + 3_600_000),
+                status: None,
+            }],
+            credits: None,
+            using_overage: None,
+            source: "Kimi Code API",
+        }),
+    ));
+    let response = harness
+        .get(&[ProviderId::Kimi, ProviderId::Cursor], false)
+        .await;
+    assert_eq!(response.providers[0].id, "kimi");
+    assert_eq!(response.providers[0].status, "ok");
+    assert_eq!(response.providers[0].windows[0].used_percent, 87.0);
+    assert_eq!(response.providers[1].id, "cursor");
+    assert_eq!(response.providers[1].status, "noData");
 }
 
 #[test]

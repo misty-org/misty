@@ -1,8 +1,8 @@
 import { GroupRow, MistyMark, RowGroup, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Code, FileText, LifeBuoy, PackageOpen, Scale, Server, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react-native";
+import { Bug, Code, FileText, LifeBuoy, PackageOpen, Scale, Server, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react-native";
 import { View } from "react-native";
-import { openLink } from "@/account/links";
+import { openLink, openProblemReportDraft } from "@/account/links";
 import { useAccount } from "@/model/account_store";
 import { serverName } from "@/model/servers";
 import type { Pages } from "@/shell/pages";
@@ -37,6 +37,7 @@ export function AboutScreen({ navigation }: NativeStackScreenProps<Pages, "About
         <GroupRow label="View source" icon={Code} onPress={() => void openLink("source")} />
       </RowGroup>
       <RowGroup>
+        <GroupRow label="Report a problem" icon={Bug} onPress={() => void openProblemReportDraft()} />
         <GroupRow label="Contact support" icon={LifeBuoy} onPress={() => void openLink("support")} />
         <GroupRow label="Report a security problem" icon={ShieldAlert} onPress={() => void openLink("security")} />
       </RowGroup>

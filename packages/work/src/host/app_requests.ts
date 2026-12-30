@@ -46,6 +46,28 @@ export interface AppRequests
     args: { workspace: string; query: string };
     answer: { files: WorkspaceFile[] };
   };
+  "host.browsers.list": {
+    args: Record<string, never>;
+    answer: { tabs: Array<{ id: string; title: string; url: string }> };
+  };
+  "host.browser.snapshot": {
+    args: { tabId: string };
+    answer: {
+      title?: string;
+      url?: string;
+      isSigninPage?: boolean;
+      pngBase64?: string;
+      dataUrl?: string;
+    };
+  };
+  "host.browser.action": {
+    args: {
+      tabId: string;
+      action: "back" | "forward" | "reload" | "navigate";
+      url?: string;
+    };
+    answer: { ok: boolean };
+  };
 }
 
 export type AppRequestOp = keyof AppRequests;

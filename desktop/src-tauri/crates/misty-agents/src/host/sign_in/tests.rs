@@ -9,7 +9,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
 
 use super::*;
-use crate::host::realtime::{lock, MemoryVault};
+use crate::host::remote::realtime::{lock, MemoryVault};
 
 const ACCOUNT: &str = "acct-1";
 const CURRENT: &str = "/v1/me/device-confirmations/current";

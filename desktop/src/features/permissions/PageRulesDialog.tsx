@@ -18,6 +18,9 @@ import {
   Text,
 } from "@misty/ui";
 import { pageWords, type RulePage } from "@misty/work/permissions/page_rules";
+import { hasTauriInternals } from "@/shared/platform/tauri";
+import { ApprovalDecisionLog } from "./ApprovalDecisionLog";
+import { AutoPolicySection } from "./AutoPolicySection";
 import { PageRuleRows, PlaceRuleRows, RuleNotes } from "./RuleRows";
 import { usePermissionDocuments } from "./use_permission_documents";
 
@@ -128,18 +131,24 @@ const allRulePages: readonly RulePage[] = [
   "settings",
 ];
 
-/** What agents may read, change, remember and share on one page. */
+type RulesDialogTab = "page" | "auto" | "log";
+
+/** What agents may read, change, remember and share on one page, plus Auto mode policy & decision log. */
 export function PageRulesDialog({
   sides: initialSides,
   initialPage,
+  initialTab = "page",
   resolveSides,
   onClose,
 }: {
   sides?: RuleSide[];
   initialPage?: RulePage;
+  initialTab?: RulesDialogTab;
   resolveSides?: (page: RulePage) => RuleSide[];
   onClose(): void;
 }) {
+  const native = hasTauriInternals();
+  const [tab, setTab] = useState<RulesDialogTab>(native ? initialTab : "page");
   const [selectedPage, setSelectedPage] = useState<RulePage>(
     initialPage ?? initialSides?.[0]?.page ?? "my_work",
   );
@@ -153,35 +162,55 @@ export function PageRulesDialog({
   }));
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="md" layout="scroll">
+      <DialogContent size={tab === "page" ? "md" : "lg"} layout="scroll">
         <DialogHeader>
           <DialogTitle>Agent permissions</DialogTitle>
         </DialogHeader>
         <DialogBody>
           <div className="grid gap-4">
-            {resolveSides ? (
-              <Field label="Page">
-                <OptionSelect
-                  aria-label="Page"
-                  value={selectedPage}
-                  options={pageOptions}
-                  onValueChange={(next) => {
-                    const page = next as RulePage;
-                    setSelectedPage(page);
-                    setChosen(resolveSides(page)[0]?.id ?? "");
-                  }}
-                />
-              </Field>
-            ) : null}
-            {sides.length > 1 ? (
+            {native ? (
               <ChoiceGroup
-                label="Whose rules"
-                value={side.id}
-                options={sides.map(({ id, label }) => ({ value: id, label }))}
-                onChange={setChosen}
+                label="Permissions view"
+                value={tab}
+                options={[
+                  { value: "page", label: "Page rules" },
+                  { value: "auto", label: "Auto policy" },
+                  { value: "log", label: "Decision log" },
+                ]}
+                onChange={(next) => setTab(next as RulesDialogTab)}
               />
             ) : null}
-            <SideRules key={`${selectedPage}:${side.id}`} side={side} />
+            {tab === "auto" ? (
+              <AutoPolicySection includeDecisionLog={false} />
+            ) : tab === "log" ? (
+              <ApprovalDecisionLog compact />
+            ) : (
+              <>
+                {resolveSides ? (
+                  <Field label="Page">
+                    <OptionSelect
+                      aria-label="Page"
+                      value={selectedPage}
+                      options={pageOptions}
+                      onValueChange={(next) => {
+                        const page = next as RulePage;
+                        setSelectedPage(page);
+                        setChosen(resolveSides(page)[0]?.id ?? "");
+                      }}
+                    />
+                  </Field>
+                ) : null}
+                {sides.length > 1 ? (
+                  <ChoiceGroup
+                    label="Whose rules"
+                    value={side.id}
+                    options={sides.map(({ id, label }) => ({ value: id, label }))}
+                    onChange={setChosen}
+                  />
+                ) : null}
+                <SideRules key={`${selectedPage}:${side.id}`} side={side} />
+              </>
+            )}
           </div>
         </DialogBody>
       </DialogContent>

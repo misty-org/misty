@@ -668,9 +668,7 @@ impl<'a> Packer<'a> {
         // what each folder holds is counted against what came by.
         let whole = who == walk::WalkFor::Files;
         let mut owed = if whole {
-            gated::dir(source, Access::Read, who)?
-                .read_dir()?
-                .len()
+            gated::dir(source, Access::Read, who)?.read_dir()?.len()
         } else {
             0
         };

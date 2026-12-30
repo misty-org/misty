@@ -306,14 +306,14 @@ fn formula_text(wb: &Workbook, sheet: usize, row: u32, col: u32) -> Option<Strin
 
 /// A cell's formula as it is **stored**, not as it prints.
 ///
-/// `CI-018`: this used to be `wb.formula(h).to_string()`, and that comparison
-/// was green over real drift. Under `PERF-11` a stored tree holds *offsets* from
-/// the cell that carries it, while `Display` renders it at origin `(0, 0)` — so
-/// the rendering is not a function of the tree alone, and it is not injective.
-/// Every negative offset resolves off-sheet and prints `#REF!`, which collapses
-/// a whole family of distinct trees onto one string: `SUM(B1:C1)` and
-/// `SUM(C1:C1)` stored in `H1` are the offsets `-6..-5` and `-5..-5`, and both
-/// print `SUM(#REF!:#REF!)`.
+/// This used to be `wb.formula(h).to_string()`, and that comparison
+/// was green over real drift. Under relative storage a stored tree holds
+/// *offsets* from the cell that carries it, while `Display` renders it at origin
+/// `(0, 0)` — so the rendering is not a function of the tree alone, and it is
+/// not injective. Every negative offset resolves off-sheet and prints `#REF!`,
+/// which collapses a whole family of distinct trees onto one string:
+/// `SUM(B1:C1)` and `SUM(C1:C1)` stored in `H1` are the offsets `-6..-5` and
+/// `-5..-5`, and both print `SUM(#REF!:#REF!)`.
 ///
 /// So `tree` is what equality is decided on: the offsets themselves, which is
 /// what the workbook actually holds. Comparing them is only meaningful because
@@ -344,14 +344,14 @@ struct CellSnap {
 
 /// One sheet, as anything reading the workbook would see it.
 ///
-/// `DATA-SORT-01`: this used to be the name and the cells alone, and that is a
+/// This used to be the name and the cells alone, and that is a
 /// gate hole rather than a simplification. A sheet is not only its cells —
 /// which rows are hidden, where the merges are, what the autofilter excludes
 /// and where a table sits are all state a reader renders, and none of it was
 /// compared. So `assert_round_trip` could watch an inverse restore every value
 /// on the sheet while leaving `filter_hidden` naming rows that no longer hold
-/// the data it was computed from, and stay green: the exact shape of
-/// `DATA-SORT-01`, invisible to the strongest round-trip helper the crate has.
+/// the data it was computed from, and stay green: a shape invisible to the
+/// strongest round-trip helper the crate has.
 ///
 /// `SheetMetadata::capture` is used rather than a hand-listed subset for the
 /// reason the bundle exists at all (see [`crate::SheetMetadata`]): the field
@@ -413,13 +413,13 @@ fn assert_round_trip(mut wb: Workbook, op: Operation) {
     assert_eq!(observable(&wb), before);
 }
 
-/// `DATA-SORT-01`: a sheet is not only its cells, and the round-trip helper
+/// A sheet is not only its cells, and the round-trip helper
 /// has to know that.
 ///
 /// Two sheets holding identical values while disagreeing about which rows the
 /// filter hides are **different sheets** — one draws the row, the other does
 /// not — and until this test existed `observable` called them equal. That is
-/// the hole `DATA-SORT-01` fell through: every `assert_round_trip` in the crate
+/// the hole that defect fell through: every `assert_round_trip` in the crate
 /// compares `observable`, so an operation whose inverse restored all the data
 /// and left the hidden set naming rows that no longer held the data it was
 /// computed from was indistinguishable, to this crate's strongest round-trip
@@ -1336,7 +1336,7 @@ fn structural_op_on_missing_sheet_errors() {
     );
 }
 
-// ---- Sheet-collection ops (M1-1): insert / remove / rename / move / tab color
+// ---- Sheet-collection ops: insert / remove / rename / move / tab color
 
 fn named_sheet(ns: u64, name: &str) -> Sheet {
     Sheet::new(SheetId(Id::from_parts(ns, 1)), name)
@@ -1459,7 +1459,7 @@ fn removing_a_sheet_breaks_the_chart_series_that_named_it() {
 
 /// **And a new sheet of the same name does not inherit it.**
 ///
-/// This is the half that made `CHT-08` worse than a broken chart: the series
+/// This is the half that made it worse than a broken chart: the series
 /// kept the *name*, so anything later called `Other` — an import, a duplicate,
 /// a sheet a collaborator added — was silently plotted in its place. A chart
 /// showing somebody else's numbers under the old series' name is a lie the
@@ -1532,9 +1532,9 @@ fn undoing_the_removal_restores_the_broken_series() {
 /// rewrites series across the *whole workbook* — so a chart living on `S` and
 /// plotting `Other` was rewritten by a delete on `Other` that never captured
 /// `S`. Undo re-opened the band and left the series broken, permanently. The
-/// same shape as `PIV-06`, which `sheets_sourcing` already fixed for pivots one
-/// function away; charts never got the counterpart, and `sheets_charting` — the
-/// helper this needs — was sitting there for the `RemoveSheet` path.
+/// same shape as the pivot defect `sheets_sourcing` already fixed for pivots
+/// one function away; charts never got the counterpart, and `sheets_charting` —
+/// the helper this needs — was sitting there for the `RemoveSheet` path.
 #[test]
 fn undoing_a_column_delete_restores_a_chart_on_another_sheet() {
     let mut wb = workbook_with_a_cross_sheet_chart();
@@ -1781,7 +1781,7 @@ fn rename_sheet_rewrites_cross_sheet_refs_and_undoes() {
     assert_eq!(formula_text(&wb, 1, 0, 0).as_deref(), Some("Data!A1+1"));
 }
 
-// ---- Defined names (M5-1): undoable define / rename / delete
+// ---- Defined names: undoable define / rename / delete
 
 #[test]
 fn set_defined_names_is_self_inverse() {
@@ -2401,11 +2401,11 @@ mod clearing_history {
 
 /// **A version-5 peer and this build still read each other's operations.**
 ///
-/// The fix for COL-30 needed the inverse of a chart removal to carry bytes, and
+/// One fix needed the inverse of a chart removal to carry bytes, and
 /// a new `Operation` *variant* would have been a wire break — an older client
 /// cannot parse a variant it has never heard of, which is exactly the failure
-/// COL-38 describes. A new **field** is not, on three conditions, and this
-/// pins all three:
+/// an earlier change describes. A new **field** is not, on three conditions,
+/// and this pins all three:
 ///
 /// 1. the forward operation serialises byte-identically to before, so ordinary
 ///    editing traffic is unchanged;
@@ -3496,7 +3496,7 @@ fn a_move_never_produces_a_ref_error() {
     }
 }
 
-/// A sweep of the region `CI-018` made invisible.
+/// A sweep of the region an earlier change made invisible.
 ///
 /// A reference to the *left of* or *above* its own cell is a negative offset,
 /// and the old comparison rendered every one of those as `#REF!` — so an
@@ -3701,7 +3701,7 @@ fn moving_columns_undoes_exactly() {
     apply(&mut wb, inverse).unwrap();
 
     assert_eq!(observable(&wb), observable(&before));
-    // `observable` above now compares the stored offsets themselves (`CI-018`),
+    // `observable` above now compares the stored offsets themselves,
     // so these no longer carry the check. They stay because they say what the
     // answer *is*: the whole point of the case at H1 is that `SUM(B1:C1)` comes
     // back, and a reader should not have to decode offsets to see it.
@@ -3714,7 +3714,7 @@ fn moving_columns_undoes_exactly() {
     assert_eq!(wb.defined_names, before.defined_names);
 }
 
-/// The shape `observable()` used to be blind to (`CI-018`), as a round trip
+/// The shape `observable()` used to be blind to, as a round trip
 /// that leans on nothing else.
 ///
 /// `SUM(B1:C1)` held in `H1` is stored as the offsets `-6..-5`. Rendered
@@ -4121,7 +4121,7 @@ fn a_whole_column_reference_follows_a_column_move_and_ignores_a_row_move() {
     assert_eq!(formula_text(&wb, 0, 4, 7).as_deref(), Some("SUM(D:D)"));
 }
 
-/// 3-D references across sheet edits (XL-FEAT-017), Microsoft's rules for each
+/// 3-D references across sheet edits, Microsoft's rules for each
 /// ("Create a 3-D reference to the same cell range on multiple worksheets"):
 /// a sheet deleted between the endpoints leaves the text alone (it is resolved
 /// by position); an endpoint deleted moves one sheet inward, and undo puts it
@@ -4178,7 +4178,7 @@ fn three_d_references_follow_sheet_edits_as_excel_does() {
 }
 
 /// `B2#` and `@B2:B9` are calls in the tree (`ANCHORARRAY`, `SINGLE`), so they
-/// shift as their operands do (XL-FEAT-015); a deleted anchor is `#REF!`, as
+/// shift as their operands do; a deleted anchor is `#REF!`, as
 /// Excel shows it, rather than a call nobody wrote.
 #[test]
 fn spill_and_intersection_operators_shift_with_their_operands() {
@@ -4212,7 +4212,7 @@ fn spill_and_intersection_operators_shift_with_their_operands() {
     );
 }
 
-/// The row twin of the test above (XL-FEAT-016): `3:3` follows rows inserted
+/// The row twin of the test above: `3:3` follows rows inserted
 /// above it, ignores columns, and is `#REF!` once its row is deleted — what
 /// Excel does with `=SUM(3:3)`.
 #[test]
@@ -4258,7 +4258,7 @@ fn a_whole_row_reference_shifts_with_rows_and_ignores_columns() {
 }
 
 // ---------------------------------------------------------------------------
-// `PIV-06`: a column shift under a pivot's source has to renumber its fields.
+// A column shift under a pivot's source has to renumber its fields.
 // ---------------------------------------------------------------------------
 
 /// `A1:C10` on `S`, grouped by column 0, split by column 1, summing column 2,
@@ -4319,9 +4319,9 @@ fn pivot_fields(wb: &Workbook) -> (u32, Vec<u32>, Vec<u32>, Vec<u32>) {
 /// left the row field reading `0`, which after the delete names *Rep* rather
 /// than *Region* — a pivot that silently groups by a different thing. And it
 /// left the measure reading `2` against a two-column source, which is
-/// `<field x="2"/>` under `<cacheFields count="2"/>`: the out-of-range index
-/// `PIV-05` closed on the import side, reopened by an ordinary edit. Excel
-/// opens that file as damaged.
+/// `<field x="2"/>` under `<cacheFields count="2"/>`: the out-of-range index an
+/// earlier change closed on the import side, reopened by an ordinary edit.
+/// Excel opens that file as damaged.
 ///
 /// Dropping — rather than a `#REF!` marker, as a chart series gets — is argued
 /// at `renumber_pivot_fields`: an index has nowhere to record a break, in this
@@ -4383,10 +4383,11 @@ fn deleting_a_source_column_renumbers_a_pivots_fields_and_drops_the_lost_one() {
     }
 }
 
-/// **The quieter half of `PIV-06`.** An insert and a drag never take a column
-/// away, so every index stays in range and no file is damaged and no prompt
-/// appears — the pivot just summarises a different column than the one the user
-/// chose. That makes these two worse to leave than the delete, not better.
+/// **The quieter half of the pivot defect.** An insert and a drag never take a
+/// column away, so every index stays in range and no file is damaged and no
+/// prompt appears — the pivot just summarises a different column than the one
+/// the user chose. That makes these two worse to leave than the delete, not
+/// better.
 #[test]
 fn inserting_and_dragging_source_columns_renumber_a_pivots_fields() {
     // A column inserted between A and B widens the source; everything at or
@@ -4576,7 +4577,7 @@ fn undoing_a_saved_edit_is_visible_to_a_host_watching_edits_applied() {
     );
 }
 
-/// `XL-UX-036`: a value and the column widening it caused are one undo step,
+/// A value and the column widening it caused are one undo step,
 /// and a mark from before an undo cannot group anything.
 #[test]
 fn group_since_folds_a_gesture_into_one_undo_step() {
@@ -4622,7 +4623,7 @@ fn group_since_folds_a_gesture_into_one_undo_step() {
     );
 }
 
-/// A gesture longer than the undo bound is still one step (`CI-039`). The
+/// A gesture longer than the undo bound is still one step. The
 /// editor keeps 100 entries; a macro writing 101 cells pushed 101,
 /// the bound trimmed the oldest before the run could be grouped, and the run
 /// failed with "could not be made one undo step". Entries since a mark are held

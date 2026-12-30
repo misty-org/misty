@@ -12,11 +12,11 @@ const fixture = resolve(
 
 const page = (id: string): WorkspaceView => ({
   id,
-  surfaceId: "agents",
-  groupKey: "tool:agents",
+  surfaceId: "work",
+  groupKey: "app:workbench",
   instanceKey: id,
-  title: "Agents",
-  route: "/agents?chat=one",
+  title: "Build",
+  route: "/build?chat=one",
   sidebarVisible: true,
   state: null,
   createdAt: 1_700_000_000_000,

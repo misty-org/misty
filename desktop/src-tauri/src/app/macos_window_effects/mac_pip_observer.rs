@@ -1,9 +1,10 @@
-use std::ffi::c_void;
+use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{class, msg_send, sel};
-use objc2_foundation::NSString;
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSString};
 use tauri::AppHandle;
 
 static FLOATING: AtomicBool = AtomicBool::new(false);
@@ -50,8 +51,11 @@ unsafe fn floating_window_visible(window: *mut AnyObject) -> Option<bool> {
 
 pub fn install(app: &AppHandle) {
     let handle = app.clone();
-    let block = block2::RcBlock::new(move |notification: *mut c_void| unsafe {
-        let window: *mut AnyObject = msg_send![notification as *mut AnyObject, object];
+    let block = block2::RcBlock::new(move |notification: NonNull<NSNotification>| unsafe {
+        let Some(window) = notification.as_ref().object() else {
+            return;
+        };
+        let window = Retained::as_ptr(&window) as *mut AnyObject;
         if let Some(visible) = floating_window_visible(window) {
             #[cfg(debug_assertions)]
             eprintln!("pip-observer: floating window notification, visible {visible}");
@@ -59,20 +63,15 @@ pub fn install(app: &AppHandle) {
         }
     });
     unsafe {
-        let center: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
-        let nil: *mut AnyObject = std::ptr::null_mut();
+        let center = NSNotificationCenter::defaultCenter();
         for name in [
             "NSWindowDidChangeOcclusionStateNotification",
             "NSWindowWillCloseNotification",
         ] {
             let name = NSString::from_str(name);
-            let _: *mut AnyObject = msg_send![
-                center,
-                addObserverForName: &*name,
-                object: nil,
-                queue: nil,
-                usingBlock: &*block as *const _ as *const c_void
-            ];
+            let token =
+                center.addObserverForName_object_queue_usingBlock(Some(&name), None, None, &block);
+            std::mem::forget(token);
         }
     }
     std::mem::forget(block);

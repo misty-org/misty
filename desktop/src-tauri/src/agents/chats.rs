@@ -1,14 +1,11 @@
 pub mod commands;
-mod messages;
 pub(crate) mod storage;
 #[cfg(test)]
 mod tests;
 
-use rusqlite::OptionalExtension;
-use serde::Serialize;
-use serde_json::{json, Value};
-
+use misty_core::clock::now_ms;
 use misty_core::storage::store::Store;
+use rusqlite::OptionalExtension;
 
 const KINDS: &[&str] = &[
     "conversation",
@@ -22,8 +19,6 @@ const KINDS: &[&str] = &[
     "composer",
 ];
 const MAX_DOCUMENT_BYTES: usize = 16 * 1024 * 1024;
-const CHAT_MESSAGE_PAGE_SIZE: usize = 50;
-const MAX_CHAT_MESSAGE_PAGE_SIZE: usize = 100;
 
 fn valid_key(value: &str) -> bool {
     !value.is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
@@ -43,126 +38,6 @@ fn check_document(document: &str) -> Result<(), String> {
         return Err("invalid_agent_chat".into());
     }
     Ok(())
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentChatMessagePage {
-    pub messages: Vec<String>,
-    pub before_seq: Option<i64>,
-    pub has_older: bool,
-}
-
-fn read_message_page(
-    connection: &rusqlite::Connection,
-    account: &str,
-    conversation: &str,
-    before_seq: Option<i64>,
-    limit: usize,
-) -> rusqlite::Result<AgentChatMessagePage> {
-    let limit = limit.clamp(1, MAX_CHAT_MESSAGE_PAGE_SIZE);
-    let mut statement = connection.prepare(
-        "SELECT seq, document FROM agent_chat_messages
-         WHERE account = ?1 AND conversation = ?2 AND (?3 IS NULL OR seq < ?3)
-         ORDER BY seq DESC LIMIT ?4",
-    )?;
-    let rows = statement.query_map(
-        rusqlite::params![account, conversation, before_seq, (limit + 1) as i64],
-        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
-    )?;
-    let mut rows = rows.collect::<Result<Vec<_>, _>>()?;
-    let has_older = rows.len() > limit;
-    rows.truncate(limit);
-    rows.reverse();
-    let before_seq = rows.first().map(|(seq, _)| *seq);
-    Ok(AgentChatMessagePage {
-        messages: rows.into_iter().map(|(_, document)| document).collect(),
-        before_seq,
-        has_older,
-    })
-}
-
-fn update_recall(
-    transaction: &rusqlite::Transaction<'_>,
-    account: &str,
-    conversation: &str,
-    agent: &str,
-    message: &Value,
-) -> rusqlite::Result<()> {
-    let Some(id) = message["id"].as_str() else {
-        return Ok(());
-    };
-    if let Some(rowid) = transaction
-        .query_row(
-            "SELECT recall_rowid FROM chat_recall_seen
-             WHERE account = ?1 AND conversation = ?2 AND message = ?3",
-            rusqlite::params![account, conversation, id],
-            |row| row.get::<_, i64>(0),
-        )
-        .optional()?
-    {
-        transaction.execute("DELETE FROM chat_recall WHERE rowid = ?1", [rowid])?;
-        transaction.execute(
-            "DELETE FROM chat_recall_seen WHERE account = ?1 AND conversation = ?2 AND message = ?3",
-            rusqlite::params![account, conversation, id],
-        )?;
-    }
-    let text = message["content"].as_str().unwrap_or("");
-    let state = message["state"].as_str().unwrap_or("completed");
-    if state != "completed" || text.trim().is_empty() {
-        return Ok(());
-    }
-    transaction.execute(
-        "INSERT INTO chat_recall (text, account, agent_id, conversation, role, at, message)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        rusqlite::params![
-            text,
-            account,
-            agent,
-            conversation,
-            message["role"].as_str().unwrap_or(""),
-            message["createdAt"].as_str().unwrap_or(""),
-            id,
-        ],
-    )?;
-    let rowid = transaction.last_insert_rowid();
-    transaction.execute(
-        "INSERT INTO chat_recall_seen (account, conversation, message, recall_rowid)
-         VALUES (?1, ?2, ?3, ?4)",
-        rusqlite::params![account, conversation, id, rowid],
-    )?;
-    Ok(())
-}
-
-fn delete_recall_message(
-    transaction: &rusqlite::Transaction<'_>,
-    account: &str,
-    conversation: &str,
-    message: &str,
-) -> rusqlite::Result<()> {
-    if let Some(rowid) = transaction
-        .query_row(
-            "SELECT recall_rowid FROM chat_recall_seen
-             WHERE account = ?1 AND conversation = ?2 AND message = ?3",
-            rusqlite::params![account, conversation, message],
-            |row| row.get::<_, i64>(0),
-        )
-        .optional()?
-    {
-        transaction.execute("DELETE FROM chat_recall WHERE rowid = ?1", [rowid])?;
-        transaction.execute(
-            "DELETE FROM chat_recall_seen WHERE account = ?1 AND conversation = ?2 AND message = ?3",
-            rusqlite::params![account, conversation, message],
-        )?;
-    }
-    Ok(())
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or_default()
 }
 
 #[derive(Clone)]
@@ -189,31 +64,9 @@ impl AgentChatsService {
             let rows = statement
                 .query_map(rusqlite::params![account, kind], |row| row.get(0))
                 .map_err(|e| e.to_string())?;
-            let mut documents = rows
+            let documents = rows
                 .collect::<Result<Vec<String>, _>>()
                 .map_err(|e| e.to_string())?;
-            if kind == "conversation" {
-                for document in &mut documents {
-                    let Ok(mut value) = serde_json::from_str::<Value>(document) else {
-                        continue;
-                    };
-                    let Some(id) = value["id"].as_str() else {
-                        continue;
-                    };
-                    let page =
-                        read_message_page(&connection, &account, id, None, CHAT_MESSAGE_PAGE_SIZE)
-                            .map_err(|e| e.to_string())?;
-                    let messages: Vec<Value> = page
-                        .messages
-                        .iter()
-                        .filter_map(|message| serde_json::from_str(message).ok())
-                        .collect();
-                    value["messages"] = json!(messages);
-                    value["messageBeforeSeq"] = json!(page.before_seq);
-                    value["hasOlderMessages"] = json!(page.has_older);
-                    *document = serde_json::to_string(&value).map_err(|e| e.to_string())?;
-                }
-            }
             Ok(documents)
         })
         .await

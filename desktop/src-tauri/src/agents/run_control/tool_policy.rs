@@ -11,6 +11,7 @@ pub(crate) struct RunFacts {
     pub(crate) task_id: String,
     pub(crate) mode_id: String,
     pub(crate) accepts_edits: bool,
+    pub(crate) auto_judge: bool,
     pub(crate) bypass: bool,
     pub(crate) planning: bool,
     pub(crate) person_prompt: String,
@@ -48,7 +49,10 @@ impl RunFacts {
             agent_id: text("agent_id"),
             task_id: text("task_id"),
             mode_id: mode.map(|mode| mode.id.to_owned()).unwrap_or_default(),
+            // Auto (judge) mode must NOT set accepts_edits: true so MCP file writes/edits
+            // always reach auto_judge::evaluate (enforcing guardrails & plain-language rules).
             accepts_edits: matches!(kind, Some(ModeKind::Edits | ModeKind::NoAsking)),
+            auto_judge: kind == Some(ModeKind::Auto),
             bypass: kind == Some(ModeKind::NoAsking),
             planning: kind == Some(ModeKind::Plans),
             person_prompt: if delegated {
@@ -76,6 +80,8 @@ impl RunFacts {
             ModeKind::Plans
         } else if self.bypass {
             ModeKind::NoAsking
+        } else if self.auto_judge {
+            ModeKind::Auto
         } else if self.accepts_edits {
             ModeKind::Edits
         } else {
@@ -291,9 +297,10 @@ pub(crate) fn action_safety_for_input(
     if domain == "help" {
         return misty_agents::tools::ActionSafety::Read;
     }
-    misty_agents::tools::lookup(domain, action).map_or(misty_agents::tools::ActionSafety::Write, |spec| {
-        spec.effective_safety(input)
-    })
+    misty_agents::tools::lookup(domain, action)
+        .map_or(misty_agents::tools::ActionSafety::Write, |spec| {
+            spec.effective_safety(input)
+        })
 }
 
 pub(crate) fn orchestration_offered(facts: &RunFacts, action: &str) -> bool {
@@ -326,19 +333,26 @@ pub(crate) fn refused_first(
         ));
     }
     (facts.planning
-        && action_safety_for_input(domain, action, input) != misty_agents::tools::ActionSafety::Read)
+        && action_safety_for_input(domain, action, input)
+            != misty_agents::tools::ActionSafety::Read)
         .then(|| ("plan_mode", PLAN_MODE.to_owned()))
 }
 
 /// A tool's input as the shared catalog has it: only its own fields, with secrets out and long text cut, and the
 /// run's folder for the project, which the app's tools leave out.
-pub(super) fn gate_params(spec: &misty_agents::tools::ActionSpec, input: &Value, folder: &str) -> Value {
+pub(super) fn gate_params(
+    spec: &misty_agents::tools::ActionSpec,
+    input: &Value,
+    folder: &str,
+) -> Value {
     let mut params = serde_json::Map::new();
     for field in spec.allowed_fields {
         let value: Value = match input.get(*field) {
-            Some(Value::String(text)) => {
-                misty_agents::engine::redact::clip(&misty_agents::engine::redact::redact_secrets(text), MOST_CHECKED).into()
-            }
+            Some(Value::String(text)) => misty_agents::engine::redact::clip(
+                &misty_agents::engine::redact::redact_secrets(text),
+                MOST_CHECKED,
+            )
+            .into(),
             Some(value) => value.clone(),
             None if *field == misty_agents::tools::PROJECT_ID_FIELD => folder.into(),
             None if spec.required_fields.contains(field) => "".into(),
@@ -358,6 +372,33 @@ fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -
     let action = action_of(input);
     if let Some((code, message)) = refused_first(facts, domain, action, input) {
         return Decision::Refuse { code, message };
+    }
+    if domain == "worktree" && action == "create" {
+        match misty_core::project::repo_scripts::read_agent_worktree_policy() {
+            misty_core::project::repo_scripts::AgentWorktreePolicy::Never => {
+                return Decision::Refuse {
+                    code: "worktree_policy_never",
+                    message: "Creating git worktrees by agents is turned off in Hub › Git.".into(),
+                };
+            }
+            misty_core::project::repo_scripts::AgentWorktreePolicy::Ask => {
+                if !facts.bypass {
+                    return Decision::Ask {
+                        kind: "action",
+                        why: "Allow this agent to create a new git worktree?".into(),
+                    };
+                }
+            }
+            misty_core::project::repo_scripts::AgentWorktreePolicy::Allow => {
+                if !taint.page_read
+                    && !taint.private_read
+                    && taint.outside.is_empty()
+                    && !facts.planning
+                {
+                    return Decision::Run;
+                }
+            }
+        }
     }
     let safety = action_safety_for_input(domain, action, input);
     let kind = if safety == ActionSafety::Destructive {
@@ -409,7 +450,6 @@ fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -
         card: &card,
         target_bot_card: None,
         involved_teams: None,
-        automation_has_script: false,
         script_is_approved: false,
         document: None,
         tab_url: None,
@@ -466,12 +506,6 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                         message: super::worker_target::INVALID.into(),
                     };
                 };
-                if input["browser"] == true {
-                    return Decision::Refuse {
-                        code: "invalid_worktree",
-                        message: "Disable the browser for a detached checkout.".into(),
-                    };
-                }
                 match decide(facts, taint, "agent.delegate", input) {
                     denied @ Decision::Refuse { .. } => denied,
                     _ => ask(&target.prompt()),
@@ -481,11 +515,10 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 if !matches!(
                     input["worktree"].as_str(),
                     Some("new-child" | "new-top-level")
-                ) || input["browser"] == true
-                {
+                ) {
                     return Decision::Refuse {
                         code: "invalid_worktree",
-                        message: "Use new-child or new-top-level with browser disabled for a detached checkout.".into(),
+                        message: "Use new-child or new-top-level for a detached checkout.".into(),
                     };
                 }
                 match decide(facts, taint, "agent.delegate", input) {

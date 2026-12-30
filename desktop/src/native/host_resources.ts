@@ -9,6 +9,24 @@ export interface HostResources {
 }
 
 /** The host exposes only aggregate data. Older workers omit disk capacity. */
+export interface HostProcessUsage {
+  pid: number;
+  parentPid?: number | null;
+  name: string;
+  kind: "agent" | "shell" | "vm" | "misty" | "other";
+  cpuPercent: number;
+  memoryBytes: number;
+  stoppable: boolean;
+}
+
+export async function readHostProcesses(): Promise<HostProcessUsage[]> {
+  return invoke<HostProcessUsage[]>("project_host_processes");
+}
+
+export async function stopHostProcess(pid: number, force = false): Promise<void> {
+  await invoke<void>("project_host_process_stop", { pid, force });
+}
+
 export async function readHostResources(includeDisk = false): Promise<HostResources> {
   const { cpuPercent, cpuCount, memoryTotal, memoryUsed, disk } = await (includeDisk
     ? invoke<HostResources>("project_host_resources", { includeDisk: true })

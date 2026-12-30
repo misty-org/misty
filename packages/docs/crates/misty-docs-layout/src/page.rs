@@ -1,10 +1,10 @@
 //! Paginated output — the immutable page fragments the paginator produces.
 //!
-//! Following the LayoutNG discipline (`42-…` §1.4), the paginator *produces*
-//! immutable [`Page`]s and painting + hit-testing are read-only walks of them.
-//! Each page records the model range it spans and the placement of every
-//! fragment, which is exactly what makes incremental re-pagination (the
-//! stabilization halt) and hit-testing cheap (`43-…` §3.5, §9).
+//! Following the LayoutNG discipline, the paginator *produces* immutable
+//! [`Page`]s and painting + hit-testing are read-only walks of them. Each page
+//! records the model range it spans and the placement of every fragment, which
+//! is exactly what makes incremental re-pagination (the stabilization halt) and
+//! hit-testing cheap.
 
 use misty_docs_model::NodeId;
 use misty_docs_model::v1::SectionId;
@@ -31,7 +31,7 @@ use crate::units::{Point, Rect, Size, Twip};
 /// only state that determines everything below it — so two paginations that
 /// reach the same [`FlowPos`] over identical downstream content lay out
 /// identically from there. That is the key the incremental paginator matches on
-/// to reuse pages unchanged (the stabilization halt, `43-…` §3.4).
+/// to reuse pages unchanged (the stabilization halt).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Deserialize, Serialize)]
 pub struct FlowPos {
     /// Index of the fragment in the galley.
@@ -640,7 +640,7 @@ pub struct Page {
     /// One-past-last model position on this page.
     pub end: ModelPos,
     /// The half-open galley span this page covers — the flow provenance the
-    /// incremental paginator uses to reuse pages (`43-…` §3.4).
+    /// incremental paginator uses to reuse pages.
     pub flow: FlowSpan,
 }
 

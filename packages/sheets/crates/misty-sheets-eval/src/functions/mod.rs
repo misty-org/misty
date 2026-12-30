@@ -10,7 +10,7 @@ use crate::eval::Evaluator;
 use crate::value::{Value, number_to_text};
 
 // The families this library splits into. Each is a section heading the old
-// single file already carried; `MNT-002` made the module system enforce what
+// single file already carried; splitting it made the module system enforce what
 // the comments had been asserting. Re-exported flat so the dispatch below —
 // and every sibling — names a function exactly as it always did.
 mod aggregate;
@@ -47,7 +47,7 @@ pub(crate) use text::*;
 ///
 /// For the dynamic-array functions Excel reads an empty argument as an
 /// omitted one, so its documented default applies; evaluated, it is a blank —
-/// zero — which is a different answer (`XL-FEAT-018`). The legacy functions do
+/// zero — which is a different answer. The legacy functions do
 /// read it as zero (`VLOOKUP(x,r,2,)` is an exact match), so this is used where
 /// a function's own default is meant, not everywhere.
 pub(crate) fn given(args: &[Expr], i: usize) -> Option<&Expr> {
@@ -1363,7 +1363,7 @@ pub(crate) fn dispatch(ev: &mut Evaluator<'_>, sheet: usize, name: &str, args: &
         "WEEKDAY" => eval_weekday(ev, sheet, args),
         "EDATE" => eval_edate(ev, sheet, args, false),
         "EOMONTH" => eval_edate(ev, sheet, args, true),
-        // --- Logical / info (M6-2) ---
+        // --- Logical / info ---
         "IFS" => eval_ifs(ev, sheet, args),
         "SWITCH" => eval_switch(ev, sheet, args),
         "IFNA" => eval_ifna(ev, sheet, args),
@@ -1420,7 +1420,7 @@ pub(crate) fn dispatch(ev: &mut Evaluator<'_>, sheet: usize, name: &str, args: &
         }),
         "ISEVEN" => eval_parity(ev, sheet, args, true),
         "ISODD" => eval_parity(ev, sheet, args, false),
-        // --- Statistics (M6-2) ---
+        // --- Statistics ---
         "MEDIAN" => eval_median(ev, sheet, args),
         "LARGE" => eval_large_small(ev, sheet, args, true),
         "SMALL" => eval_large_small(ev, sheet, args, false),
@@ -1428,7 +1428,7 @@ pub(crate) fn dispatch(ev: &mut Evaluator<'_>, sheet: usize, name: &str, args: &
         "STDEV" | "STDEV.S" => eval_stdev(ev, sheet, args, true),
         "STDEVP" | "STDEV.P" => eval_stdev(ev, sheet, args, false),
         "SUMPRODUCT" => eval_sumproduct(ev, sheet, args),
-        // --- Multi-criteria aggregates (M6-2) ---
+        // --- Multi-criteria aggregates ---
         "SUMIFS" => eval_ifs_aggregate(ev, sheet, args, IfsKind::Sum),
         "MAXIFS" => eval_ifs_aggregate(ev, sheet, args, IfsKind::Max),
         "MINIFS" => eval_ifs_aggregate(ev, sheet, args, IfsKind::Min),
@@ -1445,7 +1445,7 @@ pub(crate) fn dispatch(ev: &mut Evaluator<'_>, sheet: usize, name: &str, args: &
         | "DSTDEV" | "DSTDEVP" | "DVAR" | "DVARP" => eval_database(ev, sheet, name, args),
         "AVERAGEIFS" => eval_ifs_aggregate(ev, sheet, args, IfsKind::Average),
         "COUNTIFS" => eval_countifs(ev, sheet, args),
-        // --- Shape / text (M6-2) ---
+        // --- Shape / text ---
         "ROWS" => eval_dim(ev, sheet, args, true),
         "COLUMNS" => eval_dim(ev, sheet, args, false),
         "ROW" => eval_row_col(ev, args, true),
@@ -1491,7 +1491,7 @@ pub(crate) fn eval_if(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) -> Va
     // The condition is read in array context: `IF(A1:A5>2, …)` is a column of
     // five decisions, not one. Collapsing it to the corner answered the first
     // row's decision for every row — `SUM(IF(A1:A5>2,1,0))` was 0 where Excel
-    // says 3 (`XL-FEAT-003`). A scalar context still collapses the result, in
+    // says 3. A scalar context still collapses the result, in
     // `eval_expr`, so `=IF(A1>2,…)` in a cell is unchanged.
     let condition = ev.eval_expr_array(sheet, &args[0]);
     if let Value::Array { .. } = condition {
@@ -1552,8 +1552,7 @@ pub(crate) fn eval_iferror(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) 
 /// Microsoft: "If value is an array formula, IFERROR returns an array of
 /// results for each cell in the range specified in value." Reading the value in
 /// scalar context answered for its first element only, so
-/// `IFERROR(1/C1:C3,0)` spilled one cell and `SUM(IFERROR(…))` summed one
-/// (`XL-FEAT-137`).
+/// `IFERROR(1/C1:C3,0)` spilled one cell and `SUM(IFERROR(…))` summed one.
 ///
 /// The fallback is still evaluated only when something needs replacing — the
 /// laziness both functions exist for. When it is an array too it is read
@@ -1606,7 +1605,7 @@ pub(crate) fn replace_errors(
 /// identically: text and blanks inside a reference or an array are ignored,
 /// text typed as an argument must read as a logical, and no logical anywhere
 /// is `#VALUE!`. AND/OR used to coerce every cell, so one label in a range
-/// made the whole answer `#VALUE!` (`XL-FEAT-131`).
+/// made the whole answer `#VALUE!`.
 pub(crate) fn eval_and_or(
     ev: &mut Evaluator<'_>,
     sheet: usize,
@@ -1794,8 +1793,7 @@ pub(crate) fn exceeds_text_limit(text: &str) -> bool {
 }
 
 /// `CONCAT` and `CONCATENATE`. A result longer than a cell may hold is
-/// `#VALUE!`, as Microsoft documents for both, and as `REPT` already was
-/// (`XL-FEAT-132`).
+/// `#VALUE!`, as Microsoft documents for both, and as `REPT` already was.
 pub(crate) fn eval_concat(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) -> Value {
     let mut out = String::new();
     for arg in args {
@@ -1942,7 +1940,7 @@ pub(crate) fn flatten_values(ev: &mut Evaluator<'_>, sheet: usize, arg: &Expr) -
         out
     } else {
         // An array argument is every one of its elements: `COUNTA({1,"a"})`
-        // is 2 and `CONCAT({"a","b"})` is "ab" (XL-FEAT-014). Collapsing it
+        // is 2 and `CONCAT({"a","b"})` is "ab". Collapsing it
         // to the corner answered for one element, a plausible wrong number.
         match ev.eval_expr_array(sheet, arg) {
             Value::Array { cells, .. } => cells,

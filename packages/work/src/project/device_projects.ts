@@ -131,5 +131,3 @@ export function createDeviceProjects(port: DeviceProjectsPort) {
     listDeviceFolders,
   };
 }
-
-export type DeviceProjects = ReturnType<typeof createDeviceProjects>;

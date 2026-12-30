@@ -1,4 +1,5 @@
 use super::*;
+use misty_core::text::clip_bytes as clip;
 
 pub(super) fn shown_url(url: &str) -> String {
     let mut shown = url::Url::parse(url)
@@ -17,17 +18,6 @@ fn origin(url: &str) -> String {
     url::Url::parse(url)
         .map(|url| url.origin().ascii_serialization())
         .unwrap_or_default()
-}
-
-fn clip(text: &str, max: usize) -> &str {
-    if text.len() <= max {
-        return text;
-    }
-    let mut end = max;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    &text[..end]
 }
 
 pub(in crate::browser::agent_pages::page_agent) fn splice_trees(
@@ -112,18 +102,4 @@ pub(in crate::browser::agent_pages::page_agent) fn merge_skills(
         }
     }
     json!(merged)
-}
-
-pub(in crate::browser::agent_pages::page_agent) fn append_markdown(
-    markdown: &str,
-    frames: &[FrameRead],
-) -> String {
-    let mut out = markdown.to_owned();
-    for frame in frames {
-        out.push_str(&format!(
-            "\n\n---\nEmbedded frame from {}:\n\n{}",
-            frame.url, frame.text
-        ));
-    }
-    out
 }

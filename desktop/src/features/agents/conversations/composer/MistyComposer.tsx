@@ -2,49 +2,68 @@ import {
   composerSubmissionIntentForKey,
   ComposerFollowUp,
   ComposerDraftAttachment,
-  ComposerReferenceChip,
   ComposerImageGallery,
   DropdownMenu,
   DropdownMenuContent,
+  IconButton,
+  RowTools,
   MenuItem,
   MenuTrigger,
   MessageComposer,
   MessageComposerSend,
+  Progress,
+  Spinner,
+  Surface,
+  Text,
   type ActionBarItem,
   type PathLineSegment,
 } from "@misty/ui";
-import { ImagePlus, Plus, ScanLine } from "lucide-react";
-import { MAX_CONTEXT_CHIPS } from "./rich_draft_context";
+import { Paperclip, Pencil, Plus, RotateCw, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { FileNameIcon } from "@/features/file-access";
 import { useFileDropZone } from "@/shared/hooks/use_file_drop_zone";
 import { formatBytes } from "@/shared/lib/format";
 import { pickFiles } from "@/shared/lib/file_pick";
-import { validateMistyImage } from "./misty_image_values";
+import { checkAttachment } from "@misty/work/host/queued_messages";
 import { composerPaste, isPasteAsTextShortcut } from "./composer_paste";
+import { isPastedText, pastedText } from "./pasted_text";
+import { PastedTextDialog } from "./PastedTextDialog";
 import type { MistyImageAttachment } from "@misty/work/conversation/conversation_types";
 
-import {
-  CONTEXT_MIME,
-  composerContextRecords,
-  encodeContextFragment,
-  matchesContextFragment,
-  withoutReference,
-} from "./controls/context_references";
-
-const referenceNames = {
-  thread: "Thread",
-  model: "Model",
-  mention: "File",
-  project: "Project",
-  pull: "Request",
-};
-
-const ATTACHABLE = "image/jpeg,image/png,image/webp,.pdf,.docx,.txt,.md,.csv,.json";
-
-export function MistyComposer(props: {
+export function MistyComposer({
+  value,
+  onChange,
+  textareaRef: propTextareaRef,
+  attachments: propAttachments,
+  maxAttachments: propMaxAttachments,
+  foldLargePastes,
+  onAddFiles,
+  onRetryAttachment,
+  onEditText,
+  onRemoveAttachment,
+  onSubmit,
+  submitLabel,
+  onQueue,
+  onKeyDown,
+  addMenuItems,
+  items: propItems,
+  end,
+  path,
+  sendControl,
+  disabled: propDisabled,
+  sendBlocked,
+  validationMessage,
+  busy,
+  placeholder,
+  popup,
+  attachedChips,
+  roomy,
+  status,
+  className,
+  onError,
+}: {
   value: string;
-  referenceScope?: string;
   onChange: (value: string) => void;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   attachments?: MistyImageAttachment[];
@@ -52,13 +71,13 @@ export function MistyComposer(props: {
   foldLargePastes?: boolean;
   onAddFiles?: (files: File[]) => void | Promise<void>;
   onRetryAttachment?: (attachment: MistyImageAttachment) => void | Promise<void>;
-  onEditAttachment?: (attachment: MistyImageAttachment, file: File) => Promise<void>;
+  /** Takes a long paste as it was changed in its editor. Empty means it is gone. */
+  onEditText?: (attachment: MistyImageAttachment, text: string) => void;
   onRemoveAttachment?: (attachment: MistyImageAttachment) => void | Promise<void>;
   onSubmit: () => void;
   submitLabel?: string;
   onQueue?: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-  onCapture?: () => void;
   addMenuItems?: ReactNode;
   items?: ActionBarItem[];
   end?: ReactNode;
@@ -70,6 +89,7 @@ export function MistyComposer(props: {
   validationMessage?: string;
   busy?: boolean;
   placeholder?: string;
+  /** Commands or mentions to pick from, as a `SuggestionPopup` with `composer`. */
   popup?: ReactNode;
   attachedChips?: ReactNode;
   roomy?: boolean;
@@ -78,23 +98,14 @@ export function MistyComposer(props: {
   onError?: (message: string) => void;
 }) {
   const localTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const textareaRef = props.textareaRef ?? localTextareaRef;
-  const copyScope = useMemo(
-    () => (props.referenceScope ? crypto.randomUUID() : undefined),
-    [props.referenceScope],
-  );
-  const references = useMemo(
-    () => (copyScope ? composerContextRecords(props.value) : []),
-    [copyScope, props.value],
-  );
+  const textareaRef = propTextareaRef ?? localTextareaRef;
   const pasteAsTextUntil = useRef(0);
-  const attachments = props.attachments ?? [];
-  const validationMessage = props.validationMessage;
+  const attachments = propAttachments ?? [];
   const [preview, setPreview] = useState<MistyImageAttachment>();
-  const edit = props.disabled ? undefined : props.onEditAttachment;
-  const maxAttachments = props.maxAttachments ?? 0;
+  const [openText, setOpenText] = useState<{ file: MistyImageAttachment; text: string }>();
+  const maxAttachments = propMaxAttachments ?? 0;
   const accept = (files: File[]) => {
-    if (props.disabled) return;
+    if (propDisabled) return;
     try {
       const noun = files.every((file) => file.type.startsWith("image/")) ? "image" : "file";
       const room = maxAttachments - attachments.length;
@@ -103,64 +114,80 @@ export function MistyComposer(props: {
           `Misty accepts up to ${maxAttachments} ${noun}${maxAttachments === 1 ? "" : "s"} here.`,
         );
       const selected = files.slice(0, room);
-      selected.forEach(validateMistyImage);
-      if (selected.length < files.length)
-        props.onError?.(`Only the first ${room} ${noun}${room === 1 ? " was" : "s were"} added.`);
-      void props
-        .onAddFiles?.(selected)
-        ?.catch((error: unknown) =>
-          props.onError?.(
-            error instanceof Error ? error.message : "Misty could not attach this file.",
-          ),
-        );
+      const valid: File[] = [];
+      let firstValidationError: string | undefined;
+      for (const file of selected) {
+        try {
+          checkAttachment(file);
+          valid.push(file);
+        } catch (error) {
+          firstValidationError ??=
+            error instanceof Error ? error.message : "Misty could not attach that file.";
+        }
+      }
+      if (firstValidationError) {
+        onError?.(firstValidationError);
+      } else if (selected.length < files.length) {
+        onError?.(`Only the first ${room} ${noun}${room === 1 ? " was" : "s were"} added.`);
+      }
+      if (!valid.length) return;
+      void onAddFiles?.(valid)?.catch((error: unknown) =>
+        onError?.(error instanceof Error ? error.message : "Misty could not attach this file."),
+      );
     } catch (error) {
-      props.onError?.(error instanceof Error ? error.message : "Misty could not attach that file.");
+      onError?.(error instanceof Error ? error.message : "Misty could not attach that file.");
     }
   };
   const dropZone = useFileDropZone<HTMLDivElement>(accept, {
-    disabled: props.disabled || !props.onAddFiles,
-    onError: props.onError,
+    disabled: propDisabled || !onAddFiles,
+    onError,
     area: true,
   });
   const ready = attachments.every((item) => item.state === "ready");
   const canSend =
     !validationMessage &&
-    Boolean(props.value.trim() || attachments.some((item) => item.state === "ready"));
-  const queue = props.value.trim() && !attachments.length ? props.onQueue : undefined;
-  const disabled = Boolean(props.disabled || props.sendBlocked || props.busy || !canSend || !ready);
+    Boolean(value.trim() || attachments.some((item) => item.state === "ready"));
+  const queue = value.trim() && !attachments.length ? onQueue : undefined;
+  const disabled = Boolean(propDisabled || sendBlocked || busy || !canSend || !ready);
   const addRows = (
     <>
-      {props.onAddFiles ? (
+      {onAddFiles ? (
         <MenuItem
-          icon={ImagePlus}
+          icon={Paperclip}
           label="Attach files"
           onSelect={() =>
             void pickFiles({
               title: "Attach files",
-              accept: ATTACHABLE,
               multiple: maxAttachments > 1,
-            }).then((files) => files.length && accept(files))
+            })
+              .then((files) => files.length && accept(files))
+              .catch((error: unknown) =>
+                onError?.(
+                  typeof error === "string"
+                    ? error
+                    : error instanceof Error
+                      ? error.message
+                      : "Misty could not open that file.",
+                ),
+              )
           }
         />
       ) : null}
-      {props.onCapture ? (
-        <MenuItem icon={ScanLine} label="Capture part of the screen" onSelect={props.onCapture} />
-      ) : null}
-      {props.addMenuItems}
+      {addMenuItems}
     </>
   );
   // Some chats take words only, and an empty menu says nothing.
-  const canAdd = Boolean(props.onAddFiles || props.onCapture || props.addMenuItems);
+  const canAdd = Boolean(onAddFiles || addMenuItems);
   const add: ActionBarItem = {
     id: "add",
     icon: Plus,
     label: "Add",
     priority: 100,
-    disabled: props.disabled,
+    disabled: propDisabled,
     menu: addRows,
     render: () => (
       <DropdownMenu>
-        <MenuTrigger label="Add" iconOnly icon={Plus} disabled={props.disabled} />
+        <MenuTrigger label="Add" iconOnly icon={Plus} disabled={propDisabled} />
         <DropdownMenuContent align="start" side="top" data-misty-layer-portal>
           {addRows}
         </DropdownMenuContent>
@@ -173,71 +200,31 @@ export function MistyComposer(props: {
         ref={dropZone.ref}
         variant="dock"
         validationMessage={validationMessage}
-        roomy={props.roomy}
-        status={props.status}
+        roomy={roomy}
+        status={status}
         dragging={dropZone.dragging}
-        className={props.className}
+        className={className}
         {...dropZone.handlers}
         data-misty-universal-composer
         inputRef={textareaRef}
         inputProps={{
           "data-global-misty-launcher-input": true,
-          value: props.value,
-          onChange: (event) => props.onChange(event.target.value),
+          value,
+          onChange: (event) => onChange(event.target.value),
           onBlur: () => {
             pasteAsTextUntil.current = 0;
-          },
-          onCopy: (event) => {
-            if (!copyScope || props.disabled) return;
-            const field = event.currentTarget;
-            const text = field.value.slice(field.selectionStart, field.selectionEnd);
-            const record = encodeContextFragment(text, copyScope);
-            if (!record) return;
-            event.clipboardData.setData("text/plain", text);
-            try {
-              event.clipboardData.setData(CONTEXT_MIME, record);
-            } catch {
-              // Plain text is still an editable, complete reference.
-            }
-            event.preventDefault();
           },
           onPaste: (event) => {
             const plain = Date.now() <= pasteAsTextUntil.current;
             pasteAsTextUntil.current = 0;
-            if (props.disabled) return;
-            if (!plain && copyScope && !event.clipboardData.files?.length) {
-              const raw = event.clipboardData.getData(CONTEXT_MIME);
-              if (raw) {
-                event.preventDefault();
-                event.stopPropagation();
-                const text = event.clipboardData.getData("text/plain");
-                if (!matchesContextFragment(raw, text, copyScope)) {
-                  props.onError?.(
-                    "This reference changed or belongs to another composer. Use Paste as Plain Text to insert only the visible text.",
-                  );
-                  return;
-                }
-                const field = event.currentTarget;
-                const caret = field.selectionStart + text.length;
-                const next =
-                  field.value.slice(0, field.selectionStart) +
-                  text +
-                  field.value.slice(field.selectionEnd);
-                props.onChange(next);
-                requestAnimationFrame(() => {
-                  if (field === textareaRef.current && field.value === next)
-                    field.setSelectionRange(caret, caret);
-                });
-                return;
-              }
-            }
-            if (!props.onAddFiles) return;
+            if (propDisabled) return;
+            if (!onAddFiles) return;
             const paste = composerPaste(
               event.clipboardData,
               attachments.map((file) => file.name),
               maxAttachments - attachments.length,
               plain,
-              !!props.foldLargePastes,
+              !!foldLargePastes,
             );
             if (!paste.inline) {
               event.preventDefault();
@@ -256,7 +243,7 @@ export function MistyComposer(props: {
               return;
             }
             pasteAsTextUntil.current = 0;
-            props.onKeyDown?.(event);
+            onKeyDown?.(event);
             if (event.defaultPrevented) return;
             const intent = composerSubmissionIntentForKey({
               event,
@@ -267,66 +254,117 @@ export function MistyComposer(props: {
             event.preventDefault();
             if (disabled) return;
             if (intent === "queue") queue?.();
-            else props.onSubmit();
+            else onSubmit();
           },
-          disabled: props.disabled,
+          disabled: propDisabled,
           "aria-label": "Message",
-          placeholder: props.placeholder ?? "Ask anything…",
+          placeholder: placeholder ?? "Ask anything…",
         }}
         context={
-          attachments.length || props.attachedChips || references.length ? (
+          attachments.length || attachedChips ? (
             <>
-              {props.attachedChips}
-              {references.slice(0, MAX_CONTEXT_CHIPS).map((record) => (
-                <ComposerReferenceChip
-                  key={record.contextId + ":" + record.start}
-                  label={record.label}
-                  kind={referenceNames[record.kind]}
-                  disabled={props.disabled}
-                  onRemove={() => {
-                    if (textareaRef.current?.value === props.value)
-                      props.onChange(withoutReference(props.value, record));
-                  }}
-                />
-              ))}
-              {attachments.map((attachment) => (
-                <ComposerDraftAttachment
-                  key={attachment.id}
-                  name={attachment.name}
-                  details={formatBytes(attachment.byteSize)}
-                  preview={
-                    attachment.mimeType.startsWith("image/") ? attachment.previewUrl : undefined
-                  }
-                  state={attachment.state}
-                  onPreview={() => setPreview(attachment)}
-                  progress={attachment.progress}
-                  onRetry={
-                    props.onRetryAttachment && !props.disabled
-                      ? () => void props.onRetryAttachment?.(attachment)
-                      : undefined
-                  }
-                  error={attachment.error}
-                  onRemove={() => void props.onRemoveAttachment?.(attachment)}
-                />
-              ))}
+              {attachedChips}
+              {attachments.map((attachment) =>
+                attachment.mimeType.startsWith("image/") ? (
+                  <ComposerDraftAttachment
+                    key={attachment.id}
+                    name={attachment.name}
+                    details={formatBytes(attachment.byteSize)}
+                    preview={attachment.previewUrl}
+                    state={attachment.state}
+                    onPreview={() => setPreview(attachment)}
+                    progress={attachment.progress}
+                    onRetry={
+                      onRetryAttachment && !propDisabled
+                        ? () => void onRetryAttachment(attachment)
+                        : undefined
+                    }
+                    error={attachment.error}
+                    onRemove={() => void onRemoveAttachment?.(attachment)}
+                  />
+                ) : (
+                  <Surface
+                    key={attachment.id}
+                    tone="well"
+                    radius="lg"
+                    className="relative flex max-w-48 min-w-0 shrink-0 items-center gap-1.5 overflow-hidden py-1 pr-1 pl-2"
+                  >
+                    {attachment.state === "preparing" || attachment.state === "uploading" ? (
+                      <Spinner label={`Preparing ${attachment.name}`} />
+                    ) : (
+                      <FileNameIcon name={attachment.name} />
+                    )}
+                    <div className="min-w-0">
+                      <Text full size="meta">
+                        {attachment.name}
+                      </Text>
+                      {attachment.state === "failed" ? (
+                        <Text full size="caption" tone="failed" role="alert">
+                          {attachment.error || "Failed"}
+                        </Text>
+                      ) : (
+                        <Text size="caption" tone="muted">
+                          {formatBytes(attachment.byteSize)}
+                        </Text>
+                      )}
+                    </div>
+                    {attachment.state === "failed" && onRetryAttachment && !propDisabled ? (
+                      <IconButton
+                        label={`Retry ${attachment.name}`}
+                        onClick={() => void onRetryAttachment(attachment)}
+                      >
+                        <RotateCw />
+                      </IconButton>
+                    ) : null}
+                    {onEditText && !propDisabled && isPastedText(attachment) ? (
+                      <RowTools>
+                        <IconButton
+                          label={`Open ${attachment.name}`}
+                          onClick={() =>
+                            setOpenText({ file: attachment, text: pastedText(attachment) })
+                          }
+                        >
+                          <Pencil />
+                        </IconButton>
+                      </RowTools>
+                    ) : null}
+                    <IconButton
+                      size="sm"
+                      variant="quiet"
+                      label={`Remove ${attachment.name}`}
+                      onClick={() => void onRemoveAttachment?.(attachment)}
+                    >
+                      <X />
+                    </IconButton>
+                    {attachment.state === "uploading" ? (
+                      <Progress
+                        variant="media"
+                        aria-label="Uploading"
+                        value={Math.round((attachment.progress ?? 0) * 100)}
+                        className="absolute inset-x-0 bottom-0"
+                      />
+                    ) : null}
+                  </Surface>
+                ),
+              )}
             </>
           ) : null
         }
-        overlay={props.popup}
-        path={props.path}
-        items={[...(canAdd ? [add] : []), ...(props.items ?? [])]}
+        suggestions={popup}
+        path={path}
+        items={[...(canAdd ? [add] : []), ...(propItems ?? [])]}
         end={
           <>
-            {props.end}
-            {props.sendControl ??
+            {end}
+            {sendControl ??
               (queue ? (
-                <ComposerFollowUp disabled={disabled} onSteer={props.onSubmit} onQueue={queue} />
+                <ComposerFollowUp disabled={disabled} onSteer={onSubmit} onQueue={queue} />
               ) : (
                 <MessageComposerSend
-                  label={props.submitLabel ?? "Send message"}
+                  label={submitLabel ?? "Send message"}
                   disabled={disabled}
-                  busy={props.busy}
-                  onClick={() => props.onSubmit()}
+                  busy={busy}
+                  onClick={() => onSubmit()}
                 />
               ))}
           </>
@@ -342,13 +380,22 @@ export function MistyComposer(props: {
               name: file.name,
               details: formatBytes(file.byteSize),
               mimeType: file.mimeType,
-              save: edit ? (replacement) => edit(file, replacement) : undefined,
             }))}
           selectedId={preview.id}
           onSelect={(id) => setPreview(attachments.find((file) => file.id === id))}
           onClose={() => setPreview(undefined)}
         />
       )}
+      {openText ? (
+        <PastedTextDialog
+          key={openText.file.id}
+          text={openText.text}
+          onClose={(text) => {
+            setOpenText(undefined);
+            if (text !== openText.text) onEditText?.(openText.file, text);
+          }}
+        />
+      ) : null}
     </>
   );
 }

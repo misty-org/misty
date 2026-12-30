@@ -172,13 +172,13 @@ fn typescript() -> String {
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn the_generated_typescript_is_current() {
-    let path =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/features/files/api/ops.ts");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../src/features/file-access/api/ops.ts");
     let made = typescript();
     let kept = std::fs::read_to_string(&path).unwrap_or_default();
     if kept != made {
         std::fs::write(&path, &made).expect("write ops.ts");
-        panic!("src/features/files/api/ops.ts was out of date and has been written again; review and commit it");
+        panic!("src/features/file-access/api/ops.ts was out of date and has been written again; review and commit it");
     }
 }
 

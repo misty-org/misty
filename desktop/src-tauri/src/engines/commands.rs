@@ -1,17 +1,10 @@
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;
+pub(super) use crate::project::person_window;
 
 use super::support::EngineState;
 use super::{store, EngineInfo};
-
-pub(super) fn person_window<R: tauri::Runtime>(webview: &tauri::Webview<R>) -> Result<(), String> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
-        Ok(())
-    } else {
-        Err("Only a profile's window can do this.".into())
-    }
-}
 
 pub(super) fn space_key(space: &str) -> Result<String, String> {
     let key = space.trim();
@@ -92,7 +85,9 @@ pub async fn engine_workspace_notes<R: tauri::Runtime>(
     person_window(&webview)?;
     blocking(move || {
         let folder = crate::config::support::ensure_allowed(&folder)?;
-        Ok(misty_agents::recall::workspace::workspace_notes(&engine, &folder))
+        Ok(misty_agents::recall::workspace::workspace_notes(
+            &engine, &folder,
+        ))
     })
     .await
 }

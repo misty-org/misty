@@ -3,12 +3,11 @@ import { persist } from "zustand/middleware";
 
 const defaultAppRoute = "/build";
 const workspaceRoutes = [
-  "/agents",
   "/spaces",
   "/build",
-  "/work",
   "/tasks",
   "/bots",
+  "/office",
   "/browser",
   "/files",
   "/calendar",
@@ -57,12 +56,7 @@ export function isRememberableAppRoute(path: string): boolean {
 function normalizeRememberedRoute(path: string): string | null {
   if (typeof path !== "string") return null;
   const pathname = path.split(/[?#]/, 1)[0];
-  if (
-    ["/home", "/new", "/editor", "/apps/browser"].includes(pathname) ||
-    pathname.startsWith("/home/")
-  )
-    return defaultAppRoute;
-  if (pathname === "/apps/agents") return path.replace("/apps/agents", "/agents");
+  if (pathname === "/new") return defaultAppRoute;
   if (!workspaceRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`)))
     return null;
   return path.split("#", 1)[0];

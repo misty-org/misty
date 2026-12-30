@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { addedMsOf, tagsText } from "@/features/file-manager/date_added";
+import { addedMsOf, tagsText } from "@/features/file-manager/views/date_added";
 import { kindOf } from "@/features/file-manager/format";
 import { itemShape, type FileItem } from "@/features/file-manager/model";
 import { arrangeOrder, type ArrangeAsk, type ArrangeRow } from "./arrange_rules";

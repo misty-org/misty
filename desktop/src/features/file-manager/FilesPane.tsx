@@ -1,5 +1,5 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
-import { FilesMap } from "./FilesMap";
+import { FilesMap } from "./views/FilesMap";
 import {
   memo,
   useCallback,
@@ -12,28 +12,35 @@ import {
   type ReactNode,
 } from "react";
 import { Portal, Surface, type CollectionItem } from "@misty/ui";
-import type { IndexStatus } from "@/features/files";
-import { keyCommands } from "./browser_parts";
-import { ColumnsArea } from "./FilesColumnsArea";
+import type { IndexStatus } from "@/features/file-access";
+import { keyCommands } from "./views/browser_parts";
+import { ColumnsArea } from "./views/FilesColumnsArea";
 import { canCreateIn, canPasteIn } from "./file_actions";
-import { canDropIn, carryFiles, dragAcross, draggedItems, dragOut, takesDrop } from "./file_drag";
-import { collectionItem } from "./FileItems";
-import { useFilesChoices, type FilesSort } from "./files_choices";
+import {
+  canDropIn,
+  carryFiles,
+  dragAcross,
+  draggedItems,
+  dragOut,
+  takesDrop,
+} from "./transfers/file_drag";
+import { collectionItem } from "./views/FileItems";
+import { useFilesChoices, type FilesSort } from "./settings/files_choices";
 import { handleFilesKey } from "./files_keys";
 import { FilesMain, type BackgroundMenu, type MainListing } from "./FilesMain";
 import { PaneFooter, PaneInspector, PaneQuickLook, PaneToolbar } from "./FilesPaneParts";
 import { ItemMenuFor } from "./ItemMenu";
-import { finderOrdered } from "./list_folder";
+import { finderOrdered } from "./views/list_folder";
 import { browsable, placeInside, placeKey, takesItems, type FileItem } from "./model";
-import { wantsNewTab } from "./new_tab_press";
-import { UnpinDialog } from "./PinRows";
+import { wantsNewTab } from "./tabs/new_tab_press";
+import { UnpinDialog } from "./sidebar/PinRows";
 import { PaneContext, usePane, type PaneAPI } from "./pane_context";
 import { useArranged } from "./store/arrange";
 import { BrowserStoreContext, useBrowser } from "./store/browser_store";
 import { useListing } from "./store/listing_cache";
 import { useTabsStore } from "./store/tabs_store";
-import { useIndexSearch, useIndexStatus } from "./use_listing";
-import { filtering, narrowOf, passes } from "./search_filters";
+import { useIndexSearch, useIndexStatus } from "./views/use_listing";
+import { filtering, narrowOf, passes } from "./search/search_filters";
 
 /** Where the active pane draws its toolbar and inspector; the other pane is given none. */
 export interface PaneSlots {

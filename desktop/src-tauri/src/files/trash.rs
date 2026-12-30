@@ -312,7 +312,8 @@ mod system {
 
     fn same_drive_as_folder(path: &Path) -> Option<bool> {
         use std::os::unix::fs::MetadataExt;
-        let dev = |path: &Path| misty_core::files::disk::fs_files::metadata(path).map(|meta| meta.dev());
+        let dev =
+            |path: &Path| misty_core::files::disk::fs_files::metadata(path).map(|meta| meta.dev());
         Some(dev(path).ok()? == dev(path.parent()?).ok()?)
     }
 
@@ -431,7 +432,8 @@ mod system {
         let (folder, wanted) =
             super::gated::parent_for(original, super::Access::Write, who).map_err(text)?;
         let landed =
-            misty_core::files::disk::place::rename_keep_both(&held, &name, &folder, &wanted).map_err(text)?;
+            misty_core::files::disk::place::rename_keep_both(&held, &name, &folder, &wanted)
+                .map_err(text)?;
         if let Some((up, aside)) = from
             .parent()
             .and_then(|aside| super::gated::split(aside).ok())

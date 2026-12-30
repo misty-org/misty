@@ -1,7 +1,7 @@
 import { EmptyState, Notice, PageHeader, PaneLoading } from "@misty/ui-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { workspaceGone, type useAsked } from "@/model/asked";
+import { workspaceGone } from "@/model/asked";
 import { useStore } from "@/model/store";
 
 /** A workspace and the computer it is on. */
@@ -22,7 +22,7 @@ export type AskedPageProps<Answer> = {
   computer?: { name: string; online: boolean };
   /** Said when there is no computer to ask. */
   nowhere?: string;
-  asked: Pick<ReturnType<typeof useAsked>, "problem" | "loading"> & { answer?: Answer; reload: () => unknown };
+  asked: { answer?: Answer; problem?: string; loading: boolean; reload: () => unknown };
   /** Why the last thing done here failed. */
   problem?: string;
   /** Stays in place over what was asked, such as which list is shown. */

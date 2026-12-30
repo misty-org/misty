@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Search, Server } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { BrowserSearchPanel } from "@misty/ui";
 import { browserSearchName } from "@/features/browser/browser_search";
@@ -63,6 +63,8 @@ function Panel({ request }: { request: SearchRequest }) {
         icon:
           row.kind === "go" || row.kind === "search" ? (
             <Search />
+          ) : row.kind === "local" ? (
+            <Server />
           ) : (
             <SiteMark url={row.url} icon={row.icon} />
           ),

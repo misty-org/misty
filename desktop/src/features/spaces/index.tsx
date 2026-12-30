@@ -9,7 +9,6 @@ export { spacesResyncEvent } from "./list/spaces_resync";
 export { useSpacesConnection } from "./list/spaces_connection";
 export { SpaceInvitationRedemption } from "./components/SpaceInvitationRedemption";
 
-export { artifactGateway } from "./artifacts/artifact_gateway";
 export { spaceRequest, spacesAPI } from "./api/api";
 export { loadSpaceMembers } from "./chat/load_space_members";
 export { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
@@ -38,22 +37,20 @@ export { SpaceSectionView } from "./overview/SpaceSectionView";
 export { SpaceWindowBridge } from "./SpaceWindowBridge";
 export { setViewingPlace } from "./list/create_spaces_realtime_actions";
 export { useWindowSpace } from "./components/space-row/use_window_space";
-export { SpaceAvatar, spaceTone, useSpaceTint } from "./components/SpaceAvatar";
+export { SpaceAvatar, spaceTone } from "./components/SpaceAvatar";
 export { SpacePresence } from "./components/space-row/SpaceBarItems";
 export { searchSpaceText, type SpaceSearchHit } from "./search/space_search";
 export { MessageContextPreview } from "./search/MessageContextPreview";
 
 export { SpaceSections } from "./chat/sidebar/SpaceSections";
-export { SpaceSelector } from "./components/space-row/SpaceSelector";
 export { SpaceDialogs, type SpaceDialog } from "./components/space-row/SpaceDialogs";
 export { SpaceSettingsItems } from "./components/space-row/SpaceMenuItems";
 export { canChangeSpacePicture, useSpacePictureEditor } from "./components/UseSpacePictureEditor";
 export { GlobalCreateSpaceDialog } from "./create/GlobalCreateSpaceDialog";
 export { NoSpaces } from "./create/NoSpaces";
-export { NewSpaceRequests } from "./create/NewSpaceRequests";
 export { inviteToken } from "@misty/work/spaces/invite_token";
 export { connectStatusControl } from "./rooms/status_control";
-export { artifactIdFromRoute, useAgentPaceStore } from "./rooms/agent_pace";
+export { artifactIdFromRoute } from "./routes/space_route";
 export { roomKinds } from "./rooms/room_kinds";
 export { preloadSpaceSection } from "./overview/SpaceSectionView";
 export { useSpaceConversations } from "./chat/sidebar/use_space_conversations";
@@ -79,23 +76,21 @@ export {
   useBlockedIds,
   type BlockedPerson,
 } from "./members/blocks";
-export { MemberFace } from "./members/MemberFace";
 export { conversationName, directPeer } from "./chat/sidebar/conversation_groups";
 export { channelAudience } from "@misty/work/spaces/channel_audience";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
-export { loadSpaceTeams, useTeamListResource } from "./tasks/use_tasks";
+export { useTeamListResource } from "./tasks/use_tasks";
 export {
   followProjectCheckouts,
   useProjectRepositoryStore,
-} from "./tasks/project_repository_store";
+} from "./code-review/project_repository_store";
 export type { SpaceTeam } from "@misty/work/tasks/task_types";
 export { WorkDraftDialog } from "./tasks/WorkDraftDialog";
 export { useSpaceGallery } from "./search/use_space_gallery";
 export { kindIcon } from "./search/gallery_icons";
 export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
-export { spaceAgentsPath } from "./routes/space_route";
 export { useSearchableArtifacts } from "./artifacts/artifact_search";
 export { useArtifactThumbs } from "./artifacts/use_artifact_content";
 export type { Artifact } from "./artifacts/artifact_types";
@@ -120,8 +115,8 @@ export {
 export { blankOfficeFilesPort, nativeEditorsPort } from "./overview/section_ports";
 export { SpaceInvitations } from "./components/SpaceInvitations";
 
-export { projectRepositoryPort } from "./tasks/project_ports";
-export { SourceControlSection } from "./tasks/SourceControlSection";
+export { projectRepositoryPort } from "./code-review/project_ports";
+export { SourceControlSection } from "./code-review/SourceControlSection";
 export { isPrivateAudience } from "@misty/work/spaces/channel_audience";
-export { issueTemplateSource } from "./tasks/issue_templates";
-export { promptForDevice } from "./tasks/source_instructions";
+export { issueTemplateSource } from "./code-review/issue_templates";
+export { promptForDevice } from "./code-review/source_instructions";

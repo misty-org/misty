@@ -9,7 +9,7 @@ use crate::engine::adapter::{
 };
 use crate::engine::capabilities::Capabilities;
 use crate::engine::ids::RequestId;
-use crate::engine::items::Item;
+use crate::engine::items::{InputIntent, Item};
 use crate::engine::output::TurnRecord;
 use crate::engine::AcpFlavor;
 
@@ -199,7 +199,11 @@ async fn someone_elses_message_waits_in_the_queue() {
 
 #[tokio::test]
 async fn an_engine_that_cannot_steer_queues_the_senders_message() {
-    let (runner, _) = runner(EngineKind::Acp(AcpFlavor::Grok), |_| {});
+    let engine = EngineKind::Acp(AcpFlavor::Grok);
+    let mut session = Fake::new(engine);
+    session.caps.turns.supports_active_steering = false;
+    let settings = RunnerConfig::new(ThreadId::from("thread"), engine);
+    let runner = TurnRunner::new(RunnerCore::new(settings, Arc::new(|_| {})), session);
     runner.send(input("t1", "ana", "hi"), "c1").await.unwrap();
     let queued = runner.send(input("t2", "ana", "more"), "c2").await;
     assert_eq!(queued, Ok(SendOutcome::Queue(QueueReason::NoSteering)));
@@ -503,7 +507,7 @@ async fn a_usage_limit_schedules_one_wake_at_the_reset_with_its_reason() {
     let kept = Arc::clone(&woken);
     runner
         .core()
-        .with_waker(Arc::new(move |wake| kept.lock().unwrap().push(wake)));
+        .set_waker(Some(Arc::new(move |wake| kept.lock().unwrap().push(wake))));
     runner
         .send(input("t1", "ana", "write it"), "c1")
         .await
@@ -529,9 +533,6 @@ async fn a_usage_limit_schedules_one_wake_at_the_reset_with_its_reason() {
     assert_eq!(fired.len(), 1);
     assert_eq!(fired[0].turn, TurnId::from("t1"));
     assert_eq!(runner.core().pending_wake(), None);
-    let again = TurnRunner::<Fake>::resend_input(&fired[0]);
-    assert_eq!(again.text, RESUME_AFTER_LIMIT_PROMPT);
-    assert_eq!(again.sender, "ana");
 }
 
 #[tokio::test(start_paused = true)]
@@ -543,7 +544,7 @@ async fn a_new_message_drops_the_wake() {
     let kept = Arc::clone(&woken);
     runner
         .core()
-        .with_waker(Arc::new(move |wake| kept.lock().unwrap().push(wake)));
+        .set_waker(Some(Arc::new(move |wake| kept.lock().unwrap().push(wake))));
     runner
         .send(input("t1", "ana", "write it"), "c1")
         .await
@@ -597,7 +598,7 @@ async fn a_refused_stop_or_a_queued_message_keeps_the_senders_wake() {
     let (runner, _) = runner(EngineKind::Claude, |config| {
         config.resume_after_limit = true;
     });
-    runner.core().with_waker(Arc::new(|_wake: Wake| {}));
+    runner.core().set_waker(Some(Arc::new(|_wake: Wake| {})));
     runner
         .send(input("t1", "ana", "write it"), "c1")
         .await
@@ -629,7 +630,7 @@ async fn the_senders_stop_with_nothing_running_drops_the_wake() {
     let (runner, _) = runner(EngineKind::Claude, |config| {
         config.resume_after_limit = true;
     });
-    runner.core().with_waker(Arc::new(|_wake: Wake| {}));
+    runner.core().set_waker(Some(Arc::new(|_wake: Wake| {})));
     runner
         .send(input("t1", "ana", "write it"), "c1")
         .await

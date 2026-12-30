@@ -183,133 +183,6 @@ pub const POLICY_ONLY_RULES: &[PolicyRuleSpec] = &[
     },
 ];
 
-/// A group of actions, in words for an agent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct DomainInfo {
-    pub name: &'static str,
-    pub description: &'static str,
-}
-
-/// Domains carried out by Misty's background program (`HostMcpServer`) for ordinary chats.
-pub const HOST_DOMAINS: &[DomainInfo] = &[
-    DomainInfo {
-        name: "permissions",
-        description: "What the person lets agents do on each page. Read a page's permissions before you use that page.",
-    },
-    DomainInfo {
-        name: "spaces",
-        description: "The person's Spaces: their channels, messages, threads and members. Take a Space's ID from spaces.list.",
-    },
-    DomainInfo {
-        name: "teams",
-        description: "Teams of a Space, with their tasks, comments, labels, relations and links, and the projects teams share.",
-    },
-    DomainInfo {
-        name: "library",
-        description: "Files of a Space's Library: browse, read, save files from your working folder, and earlier versions.",
-    },
-    DomainInfo {
-        name: "notebook",
-        description: "Notebooks and pages of a Space's Library, written in Markdown.",
-    },
-    DomainInfo {
-        name: "docs",
-        description: "Text documents in a Space's Library (.docx and similar).",
-    },
-    DomainInfo {
-        name: "sheets",
-        description: "Spreadsheets in a Space's Library (.xlsx and similar).",
-    },
-    DomainInfo {
-        name: "slides",
-        description: "Presentations in a Space's Library (.pptx).",
-    },
-    DomainInfo {
-        name: "calendar",
-        description: "The person's own calendar: events, free time and work sessions.",
-    },
-    DomainInfo {
-        name: "memory",
-        description: "What Misty remembers for the person: search it, read one memory, keep a fact, or forget one.",
-    },
-    DomainInfo {
-        name: "pages",
-        description: "The person's own notes, attached to Bot reports or calendar sessions.",
-    },
-    DomainInfo {
-        name: "bots",
-        description: "The person's Bots: read their reports, ask them a question, or give them a job.",
-    },
-    DomainInfo {
-        name: "automations",
-        description: "When the person's Bots work by themselves.",
-    },
-    DomainInfo {
-        name: "workspaces",
-        description: "Legacy synced workspaces (for Build folders and threads, use the build domain).",
-    },
-    DomainInfo {
-        name: "chats",
-        description: "The person's other chats with agents.",
-    },
-    DomainInfo {
-        name: "computers",
-        description: "The person's computers and what each can do.",
-    },
-    DomainInfo {
-        name: "projects",
-        description: "The project folders on this computer: list them and search their files.",
-    },
-];
-
-/// Domains carried out by the desktop app itself (in the run's folder or in its window) for ordinary chats.
-pub const LOCAL_DOMAINS: &[DomainInfo] = &[
-    DomainInfo {
-        name: "agents",
-        description: "List, start, wait for, message, or stop local coding agents.",
-    },
-    DomainInfo {
-        name: "app",
-        description: "Control the Misty desktop app UI: read UI state, open valid desktop pages, manage allowlisted preferences, and notify.",
-    },
-    DomainInfo {
-        name: "build",
-        description: "Manage personal Build folders and threads: list folders, add a linked folder, list threads, create a thread, and open it.",
-    },
-    DomainInfo {
-        name: "files",
-        description: "Files on this device: list, search, read, write, move, copy, archive, version history, and OS Trash.",
-    },
-    DomainInfo {
-        name: "worktree",
-        description: "Manage Git worktrees with automatic misty.json setup, copy/symlink, and settle lifecycle hooks.",
-    },
-    DomainInfo {
-        name: "preview",
-        description: "See the open Build workspace and show a running dev server in its live preview.",
-    },
-    DomainInfo {
-        name: "device",
-        description: "Discover and control local mobile simulators and emulators (iOS Simulator / Android ADB).",
-    },
-    DomainInfo {
-        name: "theme",
-        description: "Inspect and switch the Misty desktop appearance theme.",
-    },
-    DomainInfo {
-        name: "forge",
-        description: "List, read, create, push feature branches, review, and manage Git forge issues and pull requests.",
-    },
-    DomainInfo {
-        name: "orchestration",
-        description: "Coordinate local workers in this thread. Use run-create, task-create with deps, dispatch and worker-show. Reuse requestId for recovery. Private inbox messages never post to Team.",
-    },
-    DomainInfo {
-        name: "computer",
-        description: "Buddy only: see the person's screen, point at things on it, and use the mouse, the keyboard and apps.",
-    },
-];
-
 #[derive(Debug, Clone, Serialize)]
 pub struct ActionSpec {
     pub id: ActionId,
@@ -453,7 +326,7 @@ pub fn writable_setting_allowlist() -> &'static [&'static str] {
 
 /// What each of those settings can be, for the agent.
 pub(crate) const SETTING_VALUES: &str = "app.appearance.theme: \"system\", \"dark\" or \"light\". \
-app.appearance.reduce_motion: true or false. app.zoom: a number from 0.5 to 2. \
+app.appearance.reduce_motion: true or false. app.zoom: a number from 0.5 to 3.3. \
 app.diffs.layout: \"auto\", \"unified\" or \"split\". app.diffs.wrap: true or false. \
 app.diffs.color_scheme: \"red-green\" or \"blue-orange\".";
 
@@ -472,19 +345,6 @@ pub fn window_action_specs() -> Vec<&'static ActionSpec> {
     catalog()
         .iter()
         .filter(|spec| spec.window_executable())
-        .collect()
-}
-
-/// Chat-available action names for a domain (excludes `Never` and `BotOnly`).
-pub fn chat_domain_actions(domain: &str) -> Vec<&'static str> {
-    catalog()
-        .iter()
-        .filter(|spec| {
-            spec.domain == domain
-                && spec.fixed_limit != FixedLimit::Never
-                && spec.callers != ActionCallers::BotOnly
-        })
-        .map(|spec| spec.action)
         .collect()
 }
 
@@ -666,6 +526,9 @@ const CATALOG: &[ActionSpec] = {
         spec(LibraryRename, "library", "rename", "Rename Library file", "Rename a file or document in a Space Library", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "artifactId", "name"], &["spaceId", "artifactId", "name"], false, Perm::Rule(Library, "organize")),
         spec(LibraryVersionsList, "library", "versions_list", "List Library file versions", "List saved version history for a Library file", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true, Perm::Rule(Library, READ)),
         spec(LibraryVersionRestore, "library", "version_restore", "Restore Library file version", "Restore an earlier saved version of a Library file", Write, true, Public, Host, Both, HostServer, U::EarlierVersion, SpaceMembers, FL::None, &["spaceId", "artifactId", "version"], &["spaceId", "artifactId", "version"], false, Perm::Rule(Library, "organize")),
+        spec(LibraryCommentsList, "library", "comments_list", "List document and canvas comments", "List comment threads on a Library page, document, sheet, slide, canvas, or HTML artifact (optionally mirroring open threads into .misty/comments/)", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId", "status", "limit", "mirrorToWorkspace"], &["spaceId"], true, Perm::Rule(Library, READ)),
+        spec(LibraryCommentsReply, "library", "comments_reply", "Reply to a document comment", "Post a reply on a Space Library artifact comment thread as the owner (always asks owner)", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::AlwaysAsk, &["spaceId", "threadId", "body", "mentions", "requestId"], &["spaceId", "threadId", "body"], false, Perm::Rule(Library, "edit")),
+        spec(LibraryCommentsResolve, "library", "comments_resolve", "Resolve or reopen a document comment", "Mark a Space Library artifact comment thread resolved or open", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "threadId", "resolved", "status"], &["spaceId", "threadId"], true, Perm::Rule(Library, "edit")),
         spec(LibraryDelete, "library", "delete", "Delete Library file permanently", "Permanently delete a Library file (prohibited)", Destructive, false, Public, Host, Both, Disallowed, U::None, SpaceMembers, FL::Never, &["spaceId", "artifactId"], &["spaceId", "artifactId"], false, Perm::None),
 
         // --- MEMORY AS FILES (M3) ---
@@ -701,6 +564,11 @@ const CATALOG: &[ActionSpec] = {
         spec(BotsConversationTitle, "bots", "conversation_title", "Set conversation title", "Name this conversation after its subject, in a few words", Write, true, Public, Host, BotOnly, HostLocal, U::ReverseAction, OwnerOnly, FL::None, &["title"], &["title"], true, Perm::None),
         spec(BotsChecklist, "bots", "checklist", "Update job checklist", "Keep this job's checklist: what has to be true at the end. Mark an item done with the factIds that prove it, or skip it and say why. An item you leave out stays as it is", Write, true, Public, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["items"], &["items"], true, Perm::None),
 
+        // --- PROPOSALS & SECRETS ---
+        spec(ProposalsCreate, "proposals", "create", "Propose a change for approval", "Propose a trigger, MCP connector, Bot computer setup script, skill change, or dashboard metric as an approval card. Enforces Skill Store governance (Frozen blocks skill changes, Supervised queues for owner approval, Self-evolving applies skill changes with history)", Write, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["kind", "title", "summary", "diffPreview", "payload"], &["kind", "title", "summary"], true, Perm::None),
+        spec(SecretsRequest, "secrets", "request", "Request a secret securely", "Ask the owner to seal a secret in this computer's local vault via a masked card. The value never enters chat or logs", Write, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["secretName", "reason", "allowedDomains"], &["secretName", "reason"], true, Perm::None),
+        spec(SecretsHttp, "secrets", "http", "Make a secret-brokered HTTP request", "Send an outbound HTTP/HTTPS request from this computer using a vault secret injected into an HTTP header without exposing the secret value. Enforces secret allowed domains, Bot secret broker rules, public-address checks, and Bot site blocks", Write, false, Outside, Host, Both, HostLocal, U::None, External, FL::None, &["secretName", "url", "method", "headers", "body", "headerName", "headerPrefix"], &["secretName", "url"], true, Perm::None),
+
         // --- PERMISSIONS DOCUMENTS ---
         spec(PermissionsRead, "permissions", "read", "Read permissions document", "Read what you may do on a page before you use it. Call with no page to see where you are (Spaces, computer, owner, pages and what asks). Pages of a Space (social, tasks, library, work) need its spaceId. The owner's own pages are my_work, bots, calendar, hub and settings", Read, true, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["page", "spaceId"], &[], true, Perm::None).ask_ro(),
 
@@ -708,20 +576,20 @@ const CATALOG: &[ActionSpec] = {
         spec(ProjectsList, "projects", "list", "List project folders", "List the project folders on this computer and whether you may already work in them", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(MyWork, READ)),
         spec(ProjectsSearch, "projects", "search", "Search project files", "Search a project's files for text. Files that git ignores are left out. A Bot searches its own copy once it has one", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "query", "path", "limit"], &["projectId", "query"], true, Perm::Rule(MyWork, READ)).priv_rule(),
         spec(AgentsList, "agents", "list", "List coding agents", "List the coding agents on this computer with what each is good at, and the ones this conversation started", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
-        spec(AgentsStart, "agents", "start", "Start coding agents", "Start up to 3 coding agents on parts of a big job. Each works in a project as its own chat, which the owner can open, and goes on after your reply. Say everything the agent needs in `task`, and give agents that work at the same time different files", Write, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["tasks"], &["tasks"], true, Perm::Rule(MyWork, "start_agents")).starts_more_flag(),
+        spec(AgentsStart, "agents", "start", "Start coding agents", "Start up to 6 coding agents on parts of a big job, in this folder, another folder, or another of the owner's online computers. Each works as its own chat and goes on after your reply", Write, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["tasks"], &["tasks"], true, Perm::Rule(MyWork, "start_agents")).starts_more_flag(),
         spec(AgentsWait, "agents", "wait", "Wait for coding agents", "Wait up to a minute for the agents this conversation started and read what they did. Call it again until all_finished is true, or finish your reply and let them work", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["taskId"], &[], true, Perm::None),
         spec(AgentsMessage, "agents", "message", "Message a started agent", "Send a private note or follow-up to a local worker started in this conversation", Write, false, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["to", "body", "followUp", "run", "requestId"], &["to", "body"], false, Perm::None),
+        spec(AgentsSendMessage, "agents", "send_message", "Message any of your agents", "Send a message to any other active chat or agent owned by the same owner, locally or across the owner's confirmed computers, optionally waiting for a reply", Write, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["targetConversationId", "targetAgentId", "targetDeviceId", "targetLabel", "body", "waitForReply", "timeoutSecs", "replyToId", "requestId"], &["body"], true, Perm::None),
         spec(AgentsStop, "agents", "stop", "Stop a started agent", "Ask the owner to stop one live agent started by this run", Destructive, false, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["taskId"], &["taskId"], false, Perm::None),
 
-        // --- AUTOMATIONS (M9/M13) ---
-        spec(AutomationsList, "automations", "list", "List scheduled automations", "List a Bot's recurring schedules and cron automations", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["botId"], &[], true, Perm::Rule(Bots, READ)),
-        spec(AutomationsGet, "automations", "get", "Get scheduled automation", "Get details and recent run history for one scheduled automation", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["automationId"], &["automationId"], true, Perm::Rule(Bots, READ)),
-        spec(AutomationsSave, "automations", "save", "Create or update schedule automation", "Create or update a recurring cron schedule or script automation for a Bot (scripts always require owner approval)", Write, false, Public, Host, Both, HostServer, U::ReverseAction, OwnerOnly, FL::None, &["automationId", "botId", "deviceId", "name", "cronExpr", "timezone", "prompt", "scriptText", "scriptTools", "timeLimitSeconds"], &["botId", "deviceId", "name", "cronExpr"], false, Perm::Rule(Bots, "schedules")).starts_more_flag(),
-        spec(AutomationsSetEnabled, "automations", "set_enabled", "Enable or pause schedule automation", "Turn a scheduled Bot automation on or off", Write, true, Public, Host, Both, HostServer, U::ReverseAction, OwnerOnly, FL::None, &["automationId", "enabled"], &["automationId", "enabled"], false, Perm::Rule(Bots, "schedules")).starts_more_flag(),
-        spec(AutomationsTrash, "automations", "trash", "Trash schedule automation", "Soft-delete a scheduled automation (30-day retention; undo with automations_restore)", Write, true, Public, Host, Both, HostServer, U::Trash, OwnerOnly, FL::None, &["automationId"], &["automationId"], false, Perm::Rule(Bots, "schedules")),
-        spec(AutomationsRestore, "automations", "restore", "Restore schedule automation", "Restore a trashed scheduled automation (undoes automations_trash)", Write, true, Public, Host, Both, HostServer, U::ReverseAction, OwnerOnly, FL::None, &["automationId", "requestId"], &["automationId"], false, Perm::Rule(Bots, "schedules")).starts_more_flag(),
-        spec(AutomationsRunNow, "automations", "run_now", "Run scheduled automation now", "Trigger an immediate run of a scheduled automation", Write, false, Public, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["automationId"], &["automationId"], false, Perm::Rule(Bots, "schedules")).starts_more_flag(),
-        spec(AutomationsHistory, "automations", "history", "Read automation run history", "Get past run history and results for a scheduled automation", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["automationId", "limit"], &["automationId"], true, Perm::Rule(Bots, READ)),
+        // --- AUTOMATIONS (local workflows on this computer) ---
+        spec(AutomationsList, "automations", "list", "List Bot automations", "List scheduled Bot workflows in Automations on this computer", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["botId"], &[], true, Perm::Rule(Bots, READ)),
+        spec(AutomationsGet, "automations", "get", "Get Bot automation", "Get details and recent run history for one Bot workflow in Automations", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["automationId"], &["automationId"], true, Perm::Rule(Bots, READ)),
+        spec(AutomationsSave, "automations", "save", "Create or update Bot automation", "Create or update a scheduled Bot workflow in Automations on this computer", Write, false, Public, Host, Both, HostLocal, U::ReverseAction, OwnerOnly, FL::None, &["automationId", "botId", "name", "cronExpr", "timezone", "prompt"], &["botId", "name", "cronExpr", "prompt"], false, Perm::Rule(Bots, "schedules")).starts_more_flag(),
+        spec(AutomationsSetEnabled, "automations", "set_enabled", "Enable or pause Bot automation", "Pause or resume a scheduled Bot workflow in Automations", Write, true, Public, Host, Both, HostLocal, U::ReverseAction, OwnerOnly, FL::None, &["automationId", "enabled"], &["automationId", "enabled"], false, Perm::Rule(Bots, "schedules")).starts_more_flag(),
+        spec(AutomationsTrash, "automations", "trash", "Delete Bot automation", "Delete a scheduled Bot workflow from Automations on this computer", Write, true, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["automationId"], &["automationId"], false, Perm::Rule(Bots, "schedules")),
+        spec(AutomationsRunNow, "automations", "run_now", "Run Bot automation now", "Trigger an immediate run of a scheduled Bot workflow in Automations", Write, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["automationId"], &["automationId"], false, Perm::Rule(Bots, "schedules")).starts_more_flag(),
+        spec(AutomationsHistory, "automations", "history", "Read automation run history", "Get past run history and results for a workflow in Automations", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["automationId", "limit"], &["automationId"], true, Perm::Rule(Bots, READ)),
 
         // --- BROWSER (M8/M14) ---
         spec(BrowserOpen, "browser", "open", "Open webpage in browser", "Open a website URL in a browser tab (signed-out temporary profile or Bot's My sites)", Read, false, Outside, Browser, Both, HostBrowser, U::None, OwnerOnly, FL::None, &["url", "mode", "tabId"], &["url"], true, Perm::None),
@@ -741,14 +609,14 @@ const CATALOG: &[ActionSpec] = {
         spec(BrowserSubmitForm, "browser", "submit_form", "Submit website form", "Submit a website form or irreversible action (permanently prohibited for Bots)", Destructive, false, Public, Browser, Both, Disallowed, U::None, External, FL::NeverForBots, &[], &[], false, Perm::None),
 
         // --- THE SCREEN OF A BOT'S OWN COMPUTER ---
-        spec(ScreenLook, "screen", "look", "Look at the screen", "See what is on the screen of your own computer: its windows, and the text and numbered controls of the one in front or the one you name. Look again after every action, because the numbers change", Read, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["window", "picture"], &[], true, Perm::None),
-        spec(ScreenWindows, "screen", "windows", "List open windows", "List the open windows on your own computer", Read, true, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
-        spec(ScreenClick, "screen", "click", "Click a control", "Click a control on the screen of your own computer, by its number from the last look", Write, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["control", "double"], &["control"], true, Perm::None),
-        spec(ScreenType, "screen", "type", "Type into a field", "Type text into a field on the screen of your own computer, by its number from the last look. The answer says what the field holds afterwards", Write, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["control", "text"], &["control", "text"], true, Perm::None),
-        spec(ScreenKey, "screen", "key", "Press a key", "Press a key or a shortcut in a window on your own computer", Write, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["window", "key", "modifiers"], &["window", "key"], true, Perm::None),
-        spec(ScreenScroll, "screen", "scroll", "Scroll a window", "Scroll a window on your own computer", Read, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["window", "direction", "amount"], &["window", "direction"], true, Perm::None),
-        spec(ScreenDrag, "screen", "drag", "Drag in a window", "Drag from one point to another in a window on your own computer. It does not work in its browser", Write, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["window", "from", "to"], &["window", "from", "to"], true, Perm::None),
-        spec(ScreenOpen, "screen", "open", "Open an app", "Open an app on your own computer, or its browser at an address you may reach", Write, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["app", "address"], &[], true, Perm::None),
+        spec(ScreenLook, "screen", "look", "Look at the screen", "See what is on the screen of your own computer: its windows, and the text and numbered controls of the one in front or the one you name. Look again after every action, because the numbers change", Read, false, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["window", "picture"], &[], true, Perm::None),
+        spec(ScreenWindows, "screen", "windows", "List open windows", "List the open windows on your own computer", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
+        spec(ScreenClick, "screen", "click", "Click a control", "Click a control on the screen of your own computer, by its number from the last look", Write, false, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["control", "double"], &["control"], true, Perm::None),
+        spec(ScreenType, "screen", "type", "Type into a field", "Type text into a field on the screen of your own computer, by its number from the last look. The answer says what the field holds afterwards", Write, false, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["control", "text"], &["control", "text"], true, Perm::None),
+        spec(ScreenKey, "screen", "key", "Press a key", "Press a key or a shortcut in a window on your own computer", Write, false, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["window", "key", "modifiers"], &["window", "key"], true, Perm::None),
+        spec(ScreenScroll, "screen", "scroll", "Scroll a window", "Scroll a window on your own computer", Read, false, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["window", "direction", "amount"], &["window", "direction"], true, Perm::None),
+        spec(ScreenDrag, "screen", "drag", "Drag in a window", "Drag from one point to another in a window on your own computer. It does not work in its browser", Write, false, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["window", "from", "to"], &["window", "from", "to"], true, Perm::None),
+        spec(ScreenOpen, "screen", "open", "Open an app", "Open an app on your own computer, or its browser at an address you may reach", Write, false, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["app", "address"], &[], true, Perm::None),
 
         // --- LOCKED COMMAND TOOL (M6/M14 — Bot isolated scratch clones only) ---
         spec(CommandClonePrepare, "command", "clone_prepare", "Prepare clean git copy", "Create this job's own clean git clone and working branch before editing files or running commands (never touches the owner's copy)", Write, false, Private, Host, BotOnly, HostLocal, U::Trash, OwnerOnly, FL::None, &["projectId", "baseBranch"], &["projectId"], true, Perm::Rule(MyWork, "commands")),
@@ -812,16 +680,57 @@ const CATALOG: &[ActionSpec] = {
         spec(SlidesRead, "slides", "read", "Read presentation slides (deck)", "Read slides, shape text, tables, and chart data from a PowerPoint / .pptx presentation deck", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId", "slide"], &["spaceId", "artifactId"], true, Perm::Rule(Library, READ)),
         spec(SlidesEdit, "slides", "edit", "Edit presentation slides (deck)", "Apply typed edits to a PowerPoint / .pptx presentation deck (EMU coordinates: 914400/inch)", Write, false, Public, Host, Both, HostLocal, U::EarlierVersion, SpaceMembers, FL::None, &["spaceId", "artifactId", "baseVersion", "copyName", "ops"], &["spaceId", "artifactId", "ops"], false, Perm::Rule(Library, "edit")),
         spec(SlidesRender, "slides", "render", "Render presentation slide image", "Render a slide of a PowerPoint / .pptx presentation deck as a visual PNG image", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId", "slideIndex"], &["spaceId", "artifactId"], true, Perm::Rule(Library, READ)),
-        spec(NotebookCreate, "notebook", "create", "Create notebook or Markdown page", "Create a Markdown note page or a notebook in a Space Library (private to owner unless placed inside a notebook)", Write, false, Public, Host, Both, HostLocal, U::Trash, SpaceMembers, FL::None, &["spaceId", "title", "kind", "notebookId", "markdown"], &["spaceId", "title"], false, Perm::Rule(Library, "create")),
+        spec(NotebookCreate, "notebook", "create", "Create notebook or Markdown page", "Create a Markdown note page, typed planning/review doc (spec, ticket, story, review, walkthrough, brief, plan), or a notebook in a Space Library", Write, false, Public, Host, Both, HostLocal, U::Trash, SpaceMembers, FL::None, &["spaceId", "title", "kind", "docType", "taskId", "threadId", "notebookId", "parentArtifactId", "markdown"], &["spaceId", "title"], false, Perm::Rule(Library, "create")),
         spec(NotebookRead, "notebook", "read", "Read notebook or Markdown page", "Read a Markdown note page or list the pages inside a Space Library notebook", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true, Perm::Rule(Library, READ)),
         spec(NotebookWrite, "notebook", "write", "Write Markdown notebook page", "Append, replace text, or overwrite Markdown content on a notebook page", Write, false, Public, Host, Both, HostLocal, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "artifactId", "markdown", "find", "all", "mode"], &["spaceId", "artifactId", "markdown"], false, Perm::Rule(Library, "edit")),
-        spec(NotebookMove, "notebook", "move", "Move notebook page", "Move a Markdown page into or out of a notebook (never widens visibility)", Write, true, Public, Host, Both, HostLocal, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "artifactId", "notebookId"], &["spaceId", "artifactId"], false, Perm::Rule(Library, "organize")),
+        spec(NotebookMove, "notebook", "move", "Move notebook page", "Move a Markdown page into or out of a notebook or nest it under another document (never widens visibility)", Write, true, Public, Host, Both, HostLocal, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "artifactId", "notebookId", "parentArtifactId"], &["spaceId", "artifactId"], false, Perm::Rule(Library, "organize")),
+        spec(CanvasRead, "canvas", "read", "Read visual canvas", "Read elements, labels, coordinates, and play-through flows from a Space Library whiteboard canvas", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true, Perm::Rule(Library, READ)),
+        spec(CanvasDraw, "canvas", "draw", "Draw on visual canvas", "Create or update shapes, frames, text, connectors, and play-through flows on a Space Library whiteboard canvas", Write, false, Public, Host, Both, HostLocal, U::EarlierVersion, SpaceMembers, FL::None, &["spaceId", "artifactId", "title", "elements", "flows", "replace", "taskId", "parentArtifactId"], &["spaceId", "elements"], false, Perm::Rule(Library, "edit")),
 
         // --- DEVICE (Local mobile simulators / emulators, chat-only) ---
         spec(DeviceList, "device", "list", "List simulator devices", "List available local iOS Simulators and Android emulators", Read, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], false, Perm::None),
         spec(DeviceBoot, "device", "boot", "Boot simulator device", "Boot a simulator device by UDID", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["udid"], &["udid"], false, Perm::None),
         spec(DeviceOpenUrl, "device", "open_url", "Open URL on simulator", "Open a URL inside a booted simulator device", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["udid", "url"], &["url"], false, Perm::None),
         spec(DeviceScreenshot, "device", "screenshot", "Capture simulator screenshot", "Capture a PNG screenshot from a booted simulator into the working folder", Read, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["udid", "path"], &[], false, Perm::None),
+        spec(DeviceTap, "device", "tap", "Tap on simulator", "Send a tap gesture at (x, y) on a booted iOS Simulator or Android emulator", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["udid", "x", "y", "platform"], &["x", "y"], false, Perm::None),
+        spec(DeviceSwipe, "device", "swipe", "Swipe on simulator", "Send a swipe gesture from (x1, y1) to (x2, y2) on a booted simulator", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["udid", "x1", "y1", "x2", "y2", "durationMs", "platform"], &["x1", "y1", "x2", "y2"], false, Perm::None),
+        spec(DeviceTypeText, "device", "type_text", "Type text on simulator", "Type text into the focused field on a booted iOS Simulator or Android emulator", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["udid", "text", "platform"], &["text"], false, Perm::None),
+        spec(DeviceRotate, "device", "rotate", "Rotate simulator", "Rotate a booted simulator to portrait or landscape", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["udid", "orientation", "platform"], &["orientation"], false, Perm::None),
+        spec(PortsForward, "ports", "forward", "Forward remote dev port", "Forward a loopback dev server port (>=1024) from an SSH project host to localhost", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["host", "remotePort", "localPort", "label"], &["host", "remotePort"], false, Perm::None),
+        spec(PortsList, "ports", "list", "List forwarded dev ports", "List active localhost dev server port forwards", Read, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], false, Perm::None),
+        spec(PortsClose, "ports", "close", "Close forwarded dev port", "Stop an active dev server port forward by ID", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["id"], &["id"], false, Perm::None),
+
+        // --- PROOF ---
+        spec(ProofRun, "proof", "run", "Run a check and keep its result", "Run a test, a typecheck, a linter or a build in this chat's folder and keep its real result as proof. Misty runs it and records what happened, also when it fails", Write, false, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["argv", "cwd", "checkKind", "label", "timeoutSecs"], &["argv", "checkKind"], false, Perm::Rule(MyWork, "commands")),
+        spec(ProofAdd, "proof", "add", "Add a picture or a recording", "Keep a picture or a screen recording from this chat's folder as proof of the work", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["path", "label"], &["path", "label"], true, Perm::None),
+        spec(ProofChecklist, "proof", "checklist", "Update the checklist", "Add or update what has to be true when the work is done, and name the proof of each. Only a person can mark one as reviewed", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["items"], &["items"], true, Perm::None),
+        spec(ProofRead, "proof", "read", "Read the proof", "Read this chat's checks, pictures, recordings and checklist", Read, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
+
+        // --- WAKING THIS CHAT ---
+        spec(WakeAt, "wake", "at", "Go on at a time", "Take a turn in this chat at a time or after some minutes. Say in `note` what to do then", Write, false, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["at", "inMinutes", "note", "requestId"], &["note"], true, Perm::None),
+        spec(WakeCommand, "wake", "command", "Go on when a command ends", "Run a long command in the background and take a turn in this chat when it ends, with its result", Write, false, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["argv", "cwd", "note", "timeoutSecs", "requestId"], &["argv", "note"], false, Perm::Rule(MyWork, "commands")),
+        spec(WakeChat, "wake", "chat", "Go on when a chat finishes", "Take a turn in this chat when another of the owner's chats on this computer finishes what it is doing", Write, false, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["sessionId", "note", "requestId"], &["sessionId", "note"], true, Perm::None),
+        spec(WakeList, "wake", "list", "List what this chat waits for", "List the times, commands and chats this chat waits for", Read, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
+        spec(WakeCancel, "wake", "cancel", "Stop waiting", "Stop waiting for one of them. A background command is stopped too", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["wakeId"], &["wakeId"], true, Perm::None),
+
+        // --- SWARMS ---
+        spec(SwarmRead, "swarm", "read", "Read the swarm", "Read the plan, what each chat does and which files it owns, the shared notes and rules, the reports and the open questions", Read, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
+        spec(SwarmPlan, "swarm", "plan", "Plan the swarm", "Coordinator only. Add or change parts of the plan: each becomes a chat with its own branch, waits for the ones it depends on, and owns the files you name. They start by themselves, as many at once as the owner allows", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["parts"], &["parts"], true, Perm::Rule(MyWork, "start_agents")).starts_more_flag(),
+        spec(SwarmNote, "swarm", "note", "Keep a shared note or rule", "Coordinator only. Write a note or a rule that every chat of the swarm reads. The same key replaces it, and empty text takes it away", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["key", "text", "noteKind"], &["key", "text"], true, Perm::None),
+        spec(SwarmMessage, "swarm", "message", "Message a chat of the swarm", "Send another chat of the swarm a message. Two chats can write to each other 16 times, and then the coordinator decides", Write, false, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["partId", "body", "requestId"], &["partId", "body"], true, Perm::None),
+        spec(SwarmAnswer, "swarm", "answer", "Answer a question", "Coordinator only. Answer what a chat of the swarm asked, or pass it to the owner when it is the owner's to decide", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["questionId", "answer", "askOwner"], &["questionId"], true, Perm::None),
+        spec(SwarmReport, "swarm", "report", "Report your part", "Say what you did, what you checked and what is left, when your part of the swarm is done or can't go on. Commit first", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["outcome", "summary", "notChecked"], &["outcome", "summary"], true, Perm::None),
+        spec(SwarmAsk, "swarm", "ask", "Ask the coordinator", "Ask the coordinator what you can't decide. Finish your reply after it. The answer comes as a new turn", Write, false, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["question", "options", "requestId"], &["question"], true, Perm::None),
+        spec(SwarmStop, "swarm", "stop", "Stop a part of the swarm", "Coordinator only. Stop the chat of one part, or start it again with new instructions", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["partId", "again", "work"], &["partId"], true, Perm::None),
+        spec(SwarmIntegrate, "swarm", "integrate", "Join the finished branches", "Coordinator only. Join the finished branches into the swarm's own branch and run its checks there. A conflict goes back to the chat that made it", Write, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["checks"], &[], true, Perm::Rule(MyWork, "worktrees")),
+        spec(SwarmFinish, "swarm", "finish", "Finish the swarm", "Coordinator only. End the swarm with a report for the owner, once its branch is joined and checked", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["summary", "notChecked"], &["summary"], true, Perm::None),
+
+        // --- A CHAT'S OWN COMPUTER ---
+        spec(MachineRun, "machine", "run", "Run a command on this chat's computer", "Run a command on this chat's own small computer, in its copy of the project. Set background for a server or a long command", Write, false, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["argv", "cwd", "background", "label", "timeoutSecs"], &["argv"], false, Perm::Rule(MyWork, "commands")),
+        spec(MachineProcesses, "machine", "processes", "List its processes", "List the background commands on this chat's computer, the ports they listen on, and its processor, memory and disk", Read, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::None),
+        spec(MachineOutput, "machine", "output", "Read a command's output", "Read what a background command on this chat's computer printed", Read, true, Private, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["processId", "offset"], &["processId"], true, Perm::None),
+        spec(MachineStop, "machine", "stop", "Stop a background command", "Stop a background command on this chat's computer", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["processId"], &["processId"], true, Perm::None),
+        spec(MachinePreview, "machine", "preview", "Preview the app", "Open an app that listens on a port of this chat's computer in the chat's Browser tab", Write, true, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["port", "label"], &["port"], true, Perm::None),
 
         // --- ORCHESTRATION (32 chat-only local coordinator actions) ---
         spec(OrchestrationRunCreate, "orchestration", "run-create", "Create coordinator run", "Create and bind a local coordinator run to this thread", Write, false, Public, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["objective", "requestId"], &["objective"], false, Perm::None),
@@ -835,8 +744,8 @@ const CATALOG: &[ActionSpec] = {
         spec(OrchestrationGateCreate, "orchestration", "gate-create", "Create decision gate", "Block an idle task pending a decision", Write, false, Public, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "task", "question", "options", "requestId"], &["task", "question"], false, Perm::None),
         spec(OrchestrationGateResolve, "orchestration", "gate-resolve", "Resolve decision gate", "Resolve a pending decision once. This does not grant tool permissions", Write, false, Public, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "gate", "resolution", "requestId"], &["gate", "resolution"], false, Perm::None),
         spec(OrchestrationGateList, "orchestration", "gate-list", "List decision gates", "List decisions for this run or task", Read, true, Private, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "task", "status"], &[], false, Perm::None),
-        spec(OrchestrationDispatch, "orchestration", "dispatch", "Dispatch ready task", "Start one ready task in a local child on an installed CLI", Write, false, Public, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "task", "engine", "model", "effort", "worktree", "repo", "baseBranch", "browser", "keepOpen", "requestId"], &["task"], false, Perm::None),
-        spec(OrchestrationWorkerStart, "orchestration", "worker-start", "Start coordinator worker", "Create and launch a local task. Without an active run, creates a run", Write, false, Public, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "spec", "taskTitle", "displayName", "engine", "model", "effort", "worktree", "repo", "baseBranch", "browser", "keepOpen", "requestId"], &["spec"], false, Perm::None),
+        spec(OrchestrationDispatch, "orchestration", "dispatch", "Dispatch ready task", "Start one ready task in a local child on an installed CLI", Write, false, Public, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "task", "engine", "model", "effort", "worktree", "repo", "baseBranch", "keepOpen", "requestId"], &["task"], false, Perm::None),
+        spec(OrchestrationWorkerStart, "orchestration", "worker-start", "Start coordinator worker", "Create and launch a local task. Without an active run, creates a run", Write, false, Public, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "spec", "taskTitle", "displayName", "engine", "model", "effort", "worktree", "repo", "baseBranch", "keepOpen", "requestId"], &["spec"], false, Perm::None),
         spec(OrchestrationDispatchShow, "orchestration", "dispatch-show", "Show dispatch receipt", "Inspect a dispatch receipt and latest outcome", Read, true, Private, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "dispatch"], &["dispatch"], false, Perm::None),
         spec(OrchestrationBrief, "orchestration", "brief", "Read worker brief", "Retrieve the assignment sent to this worker", Read, true, Private, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "dispatch"], &["dispatch"], false, Perm::None),
         spec(OrchestrationWorkerShow, "orchestration", "worker-show", "Show coordinator worker", "Inspect one local worker and its task", Read, true, Private, Host, ChatOnly, DesktopApp, U::None, OwnerOnly, FL::None, &["run", "dispatch"], &["dispatch"], false, Perm::None),
@@ -875,6 +784,8 @@ const CATALOG: &[ActionSpec] = {
         spec(WorkspacesList, "workspaces", "list", "List legacy synced workspaces", "List legacy synced Work workspaces (for personal Build folders and threads, use build_list_folders and build_list_threads)", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(MyWork, READ)),
         spec(ChatsList, "chats", "list", "List recent agent chats", "List the owner's recent coding-agent chats and conversations", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["limit"], &[], true, Perm::Rule(MyWork, READ)).priv_rule(),
         spec(ChatsRead, "chats", "read", "Read agent chat messages", "Read the words of one of the owner's chats: what was asked, what was answered and which tools were used", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["sessionId", "before", "limit"], &["sessionId"], true, Perm::Rule(MyWork, READ)).priv_rule(),
+        spec(ChatsSharedList, "chats", "shared_list", "List shared workspace chats", "List shared workspaces in a Space, or list chats inside one shared workspace (read-only)", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "workspaceId"], &["spaceId"], true, Perm::Rule(Work, READ)),
+        spec(ChatsSharedRead, "chats", "shared_read", "Read a shared workspace chat", "Read collaborator turns from a shared workspace chat as marked reference data (read-only)", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "workspaceId", "chatId", "before", "limit"], &["spaceId", "workspaceId", "chatId"], true, Perm::Rule(Work, READ)),
         spec(ComputersList, "computers", "list", "List Misty computers", "List the owner's reachable computers, devices, and their capabilities", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(Hub, READ)),
         spec(TerminalsOpen, "terminals", "open", "Open terminal", "Open or control a workspace terminal (prohibited for Bots)", Admin, false, Private, Host, Both, Disallowed, U::None, OwnerOnly, FL::NeverForBots, &["cwd", "command"], &[], false, Perm::None),
         spec(AccountSecurityChange, "account", "security_change", "Change account security", "Modify password, 2FA, sign-in, or remote control (permanently prohibited)", Admin, false, Private, Host, Both, Disallowed, U::None, OwnerOnly, FL::Never, &[], &[], false, Perm::None),
@@ -884,7 +795,7 @@ const CATALOG: &[ActionSpec] = {
         on_screen(ComputerAction::ListDisplays, "list_displays", "List displays", "List the connected displays with their ids, sizes and scale factors.", Read, false, &[], &[]),
         on_screen(ComputerAction::GetAppState, "get_app_state", "Read the app in front", "Read the frontmost app's accessibility tree (macOS): a short text snapshot of its controls (role, label, position, actions) with refs for computer_press_element and computer_set_element_value. Much cheaper than a screenshot; try it first for app work.", Read, true, &[], &[]),
         on_screen(ComputerAction::Wait, "wait", "Wait for the screen", "Wait for the screen to settle (after opening an app, say), then take a fresh screenshot.", Read, true, &["ms"], &["ms"]),
-        on_screen(ComputerAction::Annotate, "annotate", "Point something out", "Draw Buddy visual guidance on the screen (\"label\" beacon, \"box\" frame, \"highlight\" marker, \"circle\", \"ellipse\", \"line\", \"arrow\", numbered \"step\" badge, floating \"card\", \"math\" LaTeX equation via KaTeX, or sanitized \"svg\" vector diagram). Never clicks or acts. Coordinates are in screenshot pixels.", Read, false, &["kind", "x", "y", "width", "height", "radius", "to_x", "to_y", "step", "color", "text", "latex", "svg", "dom_selector", "sketchy", "anchor", "keep", "clear_previous", "display_id"], &["kind", "x", "y"]),
+        on_screen(ComputerAction::Annotate, "annotate", "Point something out", "Draw Buddy visual guidance on the screen (\"label\" beacon, \"box\" frame, \"highlight\" marker, \"circle\", \"ellipse\", \"line\", \"arrow\", numbered \"step\" badge, floating \"card\", \"math\" LaTeX equation via KaTeX, or sanitized \"svg\" vector diagram). Never clicks or acts. Coordinates are in screenshot pixels.", Read, false, &["kind", "x", "y", "width", "height", "radius", "to_x", "to_y", "step", "color", "text", "latex", "svg", "sketchy", "anchor", "keep", "clear_previous", "display_id"], &["kind", "x", "y"]),
         on_screen(ComputerAction::ClearAnnotations, "clear_annotations", "Clear drawings", "Clear all active Buddy drawings, labels, equations, and highlights from the screen.", Read, false, &[], &[]),
         on_screen(ComputerAction::ShowDiagram, "show_diagram", "Show a diagram", "Open a floating draggable card rendering a Mermaid diagram (flowchart, sequence, class, state, erDiagram) with optional Excalidraw sketch toggle.", Read, false, &["title", "mermaid", "sketch", "caption"], &["title", "mermaid"]),
         on_screen(ComputerAction::ShowImage, "show_image", "Show a picture", "Open a floating draggable card showing a rendered raster image (PNG/JPEG/WebP/GIF data URL or local file path).", Read, false, &["title", "data_url", "path", "caption"], &["title"]),

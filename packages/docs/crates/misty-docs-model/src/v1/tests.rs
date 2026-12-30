@@ -360,7 +360,7 @@ fn list_style_snapshot(body_level: u8) -> Vec<u8> {
 
 #[test]
 fn a_level_reached_only_through_a_num_style_link_is_accepted() {
-    // `docs/142` LST-34: validation used to require the level to be a `w:lvl` of
+    // Validation used to require the level to be a `w:lvl` of
     // the abstract the instance NAMES, which refuses the shape every Word List
     // Style writes — and which the layout engine renders. Validation, layout and
     // import now share one predicate (`NumberingResolver::level`), so the document
@@ -2875,7 +2875,7 @@ fn a_snapshot_without_a_fill_rule_reads_as_non_zero_and_even_odd_round_trips() {
     );
 }
 
-/// `docs/182` G-1: `Definitions` written before the font-program slot existed
+/// `Definitions` written before the font-program slot existed
 /// still read (empty), an empty slot is not written, and a populated one
 /// round-trips through a validated document.
 #[test]
@@ -4591,7 +4591,7 @@ fn negative_word_count_is_rejected() {
     ));
 }
 
-// ---- P1F-39: altChunk, hyphens, positional tab ----------------------------
+// ---- altChunk, hyphens, positional tab ----------------------------
 
 fn alt_chunk_part() -> EmbeddedPart {
     EmbeddedPart {
@@ -4605,7 +4605,7 @@ fn alt_chunk_part() -> EmbeddedPart {
 #[test]
 fn hyphens_and_positional_tab_and_alt_chunk_validate_and_round_trip_json() {
     // A paragraph carrying the two hyphen glyphs and a positional tab, plus a
-    // block-level alt chunk — all the P1F-39 additive nodes at once.
+    // block-level alt chunk — all the additive nodes at once.
     let paragraph = BlockNode::Paragraph(Paragraph {
         id: tid(1),
         properties: ParagraphProperties::default().into(),
@@ -4735,9 +4735,9 @@ fn typed_math_projection_depth_is_bounded() {
     ));
 }
 
-// ---- docs/111 stage 1: the model's per-paragraph memory cost ---------------
+// ---- The model's per-paragraph memory cost ---------------
 
-/// A document that populates every property field `docs/111` stage 1 moved out
+/// A document that populates every property field the design moved out
 /// of line, written in the model's own canonical field order so re-serializing
 /// it must reproduce these exact bytes: paragraph `borders`, paragraph
 /// `propChange`, paragraph `markRevision`, and run `propChange`.
@@ -4770,7 +4770,7 @@ const NO_BOXED_FIELD_POPULATED: &str = concat!(
     r#""sections":[],"media":{}}}"#,
 );
 
-/// `docs/111` stage 1 moved the rarely-populated property fields out of line
+/// The design moved the rarely-populated property fields out of line
 /// (`borders`, paragraph `propChange`/`markRevision`, run `propChange`). That is
 /// a memory-layout change only: `Option<Box<T>>` serializes exactly as
 /// `Option<T>` does, and an absent field must still be omitted rather than
@@ -4797,7 +4797,7 @@ fn boxed_property_fields_serialize_exactly_as_the_unboxed_values_did() {
     }
 }
 
-/// No boxed field loses its payload on the way through JSON (`SKILL.md` §12, no
+/// No boxed field loses its payload on the way through JSON (no
 /// silent data loss): every value that went in comes back out.
 #[test]
 fn boxed_property_fields_survive_a_json_round_trip_with_their_values() {
@@ -4880,7 +4880,7 @@ fn an_absent_border_set_is_indistinguishable_from_an_empty_one() {
     assert_eq!(parsed, absent);
 }
 
-/// The per-paragraph memory budget from `docs/111` §3.1, as a committed
+/// The per-paragraph memory budget from the design, as a committed
 /// artifact: a paragraph of 130 characters cost 1,565 bytes of model, of which
 /// 1,216 bytes were two property structs holding nothing.
 ///
@@ -4903,7 +4903,7 @@ fn the_model_stays_inside_its_per_paragraph_memory_budget() {
     // one per node (`super::Shared`). Their ceilings below still matter —
     // a document with a thousand distinct formats holds a thousand of them.
     //
-    // One of `docs/111` §4's numbers does not land, and is worth recording
+    // One of the numbers does not land, and is worth recording
     // rather than rounding away: `RunProperties` ~192 counted a 160-byte
     // `revision: Option<Revision>` field that this struct has never had
     // (`Revision` is an inline node, not a run property), so 352 is the whole
@@ -5012,7 +5012,7 @@ fn the_model_stays_inside_its_per_paragraph_memory_budget() {
     assert_eq!(size_of::<Option<Box<MarkRevision>>>(), size_of::<usize>());
 }
 
-// ---- docs/111 stage 1b: the block enum's rare, large variants -------------
+// ---- The block enum's rare, large variants -------------
 
 /// A canonical document holding both variants stage 1b moved out of line — a
 /// `BlockNode::Table` (was 800 bytes by value) and a `BlockNode::Sdt` (384) —
@@ -5041,7 +5041,7 @@ const BOTH_BOXED_BLOCK_VARIANTS: &str = concat!(
     r#""sections":[],"media":{}}}"#,
 );
 
-/// `docs/111` stage 1b boxed `BlockNode`'s two rare, large variants. `Box<T>`
+/// The design boxed `BlockNode`'s two rare, large variants. `Box<T>`
 /// serializes exactly as `T` does — but "exactly" is the whole claim, so it is
 /// pinned rather than asserted: the JSON a table and a block content control
 /// produce is byte-for-byte what the unboxed enum produced, tag and field order
@@ -5064,8 +5064,8 @@ fn boxed_block_variants_serialize_exactly_as_the_unboxed_values_did() {
     );
 }
 
-/// Nothing inside a boxed variant is lost on the way through JSON (`SKILL.md`
-/// §12, no silent data loss): the table's grid, row, cell and nested paragraph
+/// Nothing inside a boxed variant is lost on the way through JSON (no silent
+/// data loss): the table's grid, row, cell and nested paragraph
 /// all come back, and so does the content control's alias and its symbol.
 #[test]
 fn boxed_block_variants_survive_a_json_round_trip_with_their_contents() {
@@ -5104,11 +5104,11 @@ fn boxed_block_variants_survive_a_json_round_trip_with_their_contents() {
     assert_eq!(symbol.char, 0xF0FC);
 }
 
-// ---- docs/111 stage 1c: formatting is stored once, not once per node -----
+// ---- Formatting is stored once, not once per node -----
 
 /// A paragraph and a run must **reference** their formatting, never embed it.
 ///
-/// This is the shape the whole of `docs/111` stage 1c rests on. The property
+/// This is the shape the whole of the design rests on. The property
 /// structs themselves are still 304 and 352 bytes — they did not shrink, and
 /// they are not supposed to; what changed is that a document holds one copy
 /// per distinct value rather than one copy per node. The guard is therefore a
@@ -5174,7 +5174,7 @@ fn a_node_costs_less_than_the_formatting_it_carries() {
 /// A body of default-formatted paragraphs holds **one** property set between
 /// them, not one each.
 ///
-/// This is the measurement `docs/111` §4c reports, expressed small enough to
+/// This is the measurement the design reports, expressed small enough to
 /// assert: build a thousand paragraphs the way an importer does and require
 /// that every one of them references the same entry — and that the entry is
 /// the *process-wide* default one.
@@ -6112,7 +6112,7 @@ fn deleting_the_paragraph_that_holds_a_chart_leaves_a_document_that_still_accept
     document.body_mut().push(paragraph_block(tid(6)));
     document
         .validate()
-        .expect("the next unrelated edit must be accepted, which is what HF-257 broke");
+        .expect("the next unrelated edit must be accepted");
 }
 
 /// The `charts` table is additive: a document without one serializes exactly as

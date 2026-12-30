@@ -1,8 +1,10 @@
 export { ChatFind } from "./ChatFind";
-export { spaceChatFindKey, useChatFindStore } from "./find_store";
 export {
-  findStringMatches,
-  findTextMatches,
-  highlightSupported,
-  type TextSearchOptions,
-} from "./dom_text_search";
+  botChatFindKey,
+  buildThreadFindKey,
+  sharedWorkspaceFindKey,
+  spaceChatFindKey,
+  useChatFindStore,
+  workspaceSessionFindKey,
+} from "./find_store";
+export { findStringMatches, highlightSupported, type TextSearchOptions } from "./dom_text_search";

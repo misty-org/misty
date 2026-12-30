@@ -109,7 +109,7 @@ pub fn check_mode(
         }
         BuddyMode::Drive => {
             if !drive_consent {
-                Err("Drive mode needs consent. Turn on \"Allow Drive mode\" in Settings → Agents → Buddy first.".into())
+                Err("Drive mode needs consent. Turn on \"Allow Drive mode\" in Hub → Agents → Buddy first.".into())
             } else {
                 Ok(())
             }

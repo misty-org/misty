@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod passkeys;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -16,7 +17,6 @@ pub(crate) mod signins;
 pub(crate) mod site_data_commands;
 pub(crate) use agent_pages::page::AgentPage;
 pub(crate) use agent_pages::page_agent::{page_controls, scope_site};
-use input::interact::interact_browser;
 
 use pages::native_views::*;
 mod types;
@@ -39,10 +39,6 @@ pub use session::*;
 
 use crate::browser::input::shortcuts::BrowserShortcutBinding;
 
-const MAX_SNAPSHOT_CHARS: usize = 256 * 1024;
-const MAX_INTERACTIVE_ELEMENTS: usize = 500;
-const AGENT_DOWNLOAD_WINDOW_SECONDS: i64 = 30;
-use crate::browser::site_data::profile_store::data_store_identifier;
 #[derive(Clone, Default)]
 struct RendererState {
     native: usize,

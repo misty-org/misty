@@ -1,8 +1,9 @@
 import { UserPlus, X } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useState } from "react";
 
 import { Button, IconButton, Surface, Text } from "@misty/ui";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { SpaceDialogs, type SpaceDialog } from "./space-row/SpaceDialogs";
 
 export function SpaceSetupCards({
   spaceId,
@@ -16,7 +17,10 @@ export function SpaceSetupCards({
   dismissible?: boolean;
 }) {
   const [dismissed, setDismissed] = useState(false);
-  if (dismissed || !showInvitation || !isOwner) return null;
+  const [dialog, setDialog] = useState<SpaceDialog>(null);
+  const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));
+  const close = useCallback(() => setDialog(null), []);
+  if (dismissed || !showInvitation || !isOwner || !space) return null;
 
   return (
     <Surface tone="faint" radius="xl" className="mx-4 mt-3 grid gap-3 overflow-hidden p-3">
@@ -36,12 +40,11 @@ export function SpaceSetupCards({
         ) : null}
       </div>
       <div className="flex gap-2">
-        <Button asChild variant="secondary">
-          <Link to={`/spaces/${encodeURIComponent(spaceId)}/settings/members?invite=1`}>
-            <UserPlus /> Invite people
-          </Link>
+        <Button variant="secondary" icon={UserPlus} onClick={() => setDialog("invite")}>
+          Invite people
         </Button>
       </div>
+      <SpaceDialogs space={space} open={dialog} onClose={close} />
     </Surface>
   );
 }

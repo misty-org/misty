@@ -65,7 +65,11 @@ CREATE TABLE IF NOT EXISTS steps (
 CREATE TABLE IF NOT EXISTS waits (
     run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE, key TEXT NOT NULL, until INTEGER, question TEXT,
     PRIMARY KEY (run_id, key));
-CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS secrets (
+    name TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL,
+    allowed_domains TEXT NOT NULL DEFAULT '[]'
+);
 CREATE TABLE IF NOT EXISTS accounts (
     id TEXT PRIMARY KEY, service TEXT NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tables (
@@ -105,6 +109,23 @@ impl Store {
             .busy_timeout(std::time::Duration::from_secs(5))
             .map_err(text)?;
         connection.execute_batch(SCHEMA).map_err(text)?;
+        connection
+            .execute_batch(crate::workflows::triggers::SCHEMA)
+            .map_err(text)?;
+        // Safe migration for existing databases created before `allowed_domains`.
+        let _ = connection.execute(
+            "ALTER TABLE secrets ADD COLUMN allowed_domains TEXT NOT NULL DEFAULT '[]'",
+            [],
+        );
+        // The same for ones from before other things than a schedule could start a workflow.
+        for column in [
+            "ALTER TABLE workflows ADD COLUMN paused INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE workflows ADD COLUMN schedule_failures INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE runs ADD COLUMN depth INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE runs ADD COLUMN outside INTEGER NOT NULL DEFAULT 0",
+        ] {
+            let _ = connection.execute(column, []);
+        }
         let store = Self {
             connection: Mutex::new(connection),
             files,
@@ -155,7 +176,9 @@ impl Store {
         let workflows = self.rows(
             "SELECT id, folder_id, name, live, updated_at, json_extract(body, '$.description'),
                     (SELECT max(number) FROM versions WHERE workflow_id = workflows.id),
-                    (SELECT min(next_at) FROM due WHERE workflow_id = workflows.id)
+                    (SELECT min(next_at) FROM due WHERE workflow_id = workflows.id), paused,
+                    (SELECT json_group_array(kind) FROM triggers WHERE workflow_id = workflows.id),
+                    (SELECT max(error) FROM triggers WHERE workflow_id = workflows.id)
              FROM workflows ORDER BY position, created_at",
             [],
             |row| {
@@ -168,6 +191,9 @@ impl Store {
                     "description": row.get::<_, Option<String>>(5)?.unwrap_or_default(),
                     "newest": row.get::<_, Option<i64>>(6)?,
                     "nextRunAt": row.get::<_, Option<i64>>(7)?,
+                    "paused": row.get::<_, bool>(8)?,
+                    "listens": parsed(&row.get::<_, String>(9)?),
+                    "trouble": row.get::<_, Option<String>>(10)?,
                 }))
             },
         )?;
@@ -291,13 +317,46 @@ impl Store {
             .map_err(text)
     }
 
+    pub(crate) fn paused(&self, id: &str) -> Done<bool> {
+        let found = self.rows(
+            "SELECT 1 FROM workflows WHERE id = ?1 AND paused = 1",
+            [id],
+            |_| Ok(()),
+        )?;
+        Ok(!found.is_empty())
+    }
+
+    /// Updates consecutive scheduled-run failure count and returns `(failures, workflow_name)`.
+    pub(crate) fn record_schedule_outcome(&self, id: &str, failed: bool) -> Done<(i64, String)> {
+        if failed {
+            self.run(
+                "UPDATE workflows SET schedule_failures = schedule_failures + 1 WHERE id = ?1",
+                [id],
+            )?;
+        } else {
+            self.run(
+                "UPDATE workflows SET schedule_failures = 0 WHERE id = ?1",
+                [id],
+            )?;
+        }
+        self.db()
+            .query_row(
+                "SELECT schedule_failures, name FROM workflows WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(text)
+            .map(|row| row.unwrap_or((0, String::new())))
+    }
+
     // Runs
 
     pub(crate) fn add_run(&self, run: &NewRun<'_>) -> Done<()> {
         self.run(
             "INSERT INTO runs (id, workflow_id, workflow_name, version, body, trigger, from_block, conversation, status,
-                               input, started_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'running', ?9, ?10)",
+                               input, started_at, depth, outside)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'running', ?9, ?10, ?11, ?12)",
             params![
                 run.id,
                 run.workflow["id"].as_str(),
@@ -309,6 +368,8 @@ impl Store {
                 run.conversation,
                 run.input.to_string(),
                 now(),
+                run.depth,
+                run.outside,
             ],
         )?;
         self.run(
@@ -322,12 +383,11 @@ impl Store {
     pub(crate) fn runs(&self, asked: &Value) -> Done<Value> {
         let search = asked["search"].as_str().unwrap_or_default().trim();
         let rows = self.rows(
-            "SELECT id, workflow_id, workflow_name, version, trigger, status, error, started_at, ended_at, conversation
-             FROM runs WHERE (?1 IS NULL OR workflow_id = ?1) AND (?2 IS NULL OR status = ?2)
+            &format!("{RUN_ROW} WHERE (?1 IS NULL OR workflow_id = ?1) AND (?2 IS NULL OR status = ?2)
                AND (?3 IS NULL OR trigger = ?3) AND (?4 IS NULL OR started_at >= ?4)
                AND (?5 IS NULL OR started_at < ?5)
                AND (?6 = '' OR workflow_name LIKE '%' || ?6 || '%' OR error LIKE '%' || ?6 || '%' OR id = ?6)
-             ORDER BY started_at DESC LIMIT ?7",
+             ORDER BY started_at DESC LIMIT ?7"),
             params![
                 asked["workflow"].as_str(),
                 asked["status"].as_str(),
@@ -344,12 +404,7 @@ impl Store {
 
     pub(crate) fn run_row(&self, id: &str) -> Done<Value> {
         self.db()
-            .query_row(
-                "SELECT id, workflow_id, workflow_name, version, trigger, status, error, started_at, ended_at, conversation
-                 FROM runs WHERE id = ?1",
-                [id],
-                run_row,
-            )
+            .query_row(&format!("{RUN_ROW} WHERE id = ?1"), [id], run_row)
             .map_err(|_| "That run is gone.".into())
     }
 
@@ -458,7 +513,16 @@ pub(crate) struct NewRun<'a> {
     pub from: Option<&'a str>,
     pub conversation: Option<&'a str>,
     pub input: &'a Value,
+    pub depth: i64,
+    pub outside: bool,
 }
+
+const RUN_ROW: &str =
+    "SELECT id, workflow_id, workflow_name, version, trigger, status, error, started_at, ended_at, conversation,
+            (SELECT json_group_array(event_chats.id) FROM event_chats WHERE run_id = runs.id AND started = 1),
+            (SELECT count(*) FROM waits WHERE run_id = runs.id AND question IS NOT NULL),
+            (SELECT title FROM events WHERE run_id = runs.id)
+     FROM runs";
 
 fn run_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
     Ok(json!({
@@ -472,5 +536,8 @@ fn run_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
         "startedAt": row.get::<_, i64>(7)?,
         "endedAt": row.get::<_, Option<i64>>(8)?,
         "conversation": row.get::<_, Option<String>>(9)?,
+        "chats": parsed(&row.get::<_, String>(10)?),
+        "asks": row.get::<_, i64>(11)?,
+        "event": row.get::<_, Option<String>>(12)?,
     }))
 }

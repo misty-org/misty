@@ -29,7 +29,8 @@ const words: Record<string, string> = {
   wrong_device: "This belongs to another computer.",
   automation_disabled: "Turn this automation on first.",
   script_approval_required: "Approve this automation’s script before it runs.",
-  bot_to_bot_disabled: "Bots are not allowed to talk to each other. You can allow it in Settings.",
+  bot_to_bot_disabled:
+    "Bots are not allowed to talk to each other. You can allow it in Hub, under Agents.",
   delegation_depth_exceeded: "A Bot that was given work by another Bot can’t pass it on again.",
   same_bot_exchange: "Choose two different Bots.",
   bot_busy: "This Bot is busy with another job.",

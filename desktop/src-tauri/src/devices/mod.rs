@@ -1,9 +1,4 @@
 pub mod agent_control_commands;
-pub mod agent_grants;
-pub(crate) mod agent_jobs;
 pub mod biometrics;
-pub mod commands;
-pub mod identity;
-pub mod key;
-pub mod records;
 pub mod simulators;
+pub mod simulators_extra;

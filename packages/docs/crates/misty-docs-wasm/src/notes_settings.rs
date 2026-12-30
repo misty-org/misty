@@ -1,6 +1,5 @@
 //! Footnotes and endnotes: the options dialog, going to the next or previous
-//! note, and converting one kind to the other (`docs/153` `page.note.settings`,
-//! `page.note.goto`, `page.note.convert`).
+//! note, and converting one kind to the other.
 //!
 //! # The options
 //!

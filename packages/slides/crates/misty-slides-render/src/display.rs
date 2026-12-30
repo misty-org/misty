@@ -1,5 +1,5 @@
 //! The backend-neutral display list: the one contract between building a slide's
-//! scene and any backend that paints it (`docs/42` §Display list).
+//! scene and any backend that paints it.
 //!
 //! Painter's order, deterministic, nothing a backend has to decide, and pictures carried by
 //! package path rather than by bytes. Every item is a path with a transform, a fill and

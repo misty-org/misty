@@ -1,4 +1,4 @@
-//! Goal Seek — Excel's Data ▸ What-If Analysis ▸ Goal Seek (XL-FEAT-032).
+//! Goal Seek — Excel's Data ▸ What-If Analysis ▸ Goal Seek.
 //!
 //! Find the input `x` for which `f(x)` reaches a target. The function is a
 //! black box: the caller evaluates the workbook with the changing cell set to

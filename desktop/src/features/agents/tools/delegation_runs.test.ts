@@ -1,14 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { deferred } from "@/tests/deferred";
-import type * as RunContextsModule from "./run_contexts";
 
 const run = vi.hoisted(() => ({
   created: [] as Record<string, unknown>[],
   follow: vi.fn(),
   canceled: [] as string[],
   followers: new Map<string, (event: { type: string }) => void>(),
-  settle: vi.fn(),
-  tabs: vi.fn(),
   begin: vi.fn(),
   resolve: vi.fn(),
   verify: vi.fn(),
@@ -51,15 +48,6 @@ vi.mock("@/features/agents/runs/local-run/delegation_target", () => ({
   resolveDelegationTargets: run.resolve,
   assertDelegationScope: run.verify,
 }));
-vi.mock("./device_job", () => ({
-  buildDeviceJob: (input: unknown) => input,
-  settleDeviceJob: run.settle,
-  deviceJobMs: 1000,
-}));
-vi.mock("./run_contexts", async (load) => ({
-  ...(await load<typeof RunContextsModule>()),
-  openedTabs: run.tabs,
-}));
 
 import { cancelSubAgentsOf, delegatedWorker, launchDelegation } from "./delegation_runs";
 import { localDocuments } from "@/features/agents/conversations/state/local_chats";
@@ -75,14 +63,6 @@ const start = (
 const stop = (taskId: string) =>
   delegatedWorker("parent", taskId, { stop: true, signal: new AbortController().signal });
 
-const tabScope = {
-  deviceId: "device-1",
-  kind: "browser_tab" as const,
-  opaqueRef: "scope-ref",
-  capabilities: ["browser.spawn_tabs"],
-  metadata: { task_id: "task-9" },
-};
-
 beforeEach(async () => {
   const { rows, settings } = await import("./run-state/fake_misty_db.test_support");
   rows.clear();
@@ -91,13 +71,11 @@ beforeEach(async () => {
   run.canceled.length = 0;
   run.followers.clear();
   run.follow.mockReset();
-  run.settle.mockReset();
-  run.tabs.mockReset();
   run.begin.mockReset();
   run.verify.mockReset();
   run.resolve.mockReset();
   run.publish.mockReset();
-  await rememberRun("parent", "chat", { agentId: "agent" } as AiInvocationRequest, [tabScope], {
+  await rememberRun("parent", "chat", { agentId: "agent" } as AiInvocationRequest, {
     account: "me",
   });
 });
@@ -111,7 +89,7 @@ const target = {
   model: "gpt-5",
 };
 
-it("verifies the whole batch before opening tabs, starts local targets under the same parent, and reports task IDs", async () => {
+it("verifies the whole batch, starts local targets under the same parent, and reports task IDs", async () => {
   await rememberRun(
     "parent",
     "chat",
@@ -121,7 +99,6 @@ it("verifies the whole batch before opening tabs, starts local targets under the
       windowLabel: "team-window",
       permissionMode: "ask",
     } as AiInvocationRequest,
-    [tabScope],
     { account: "me", engineId: "claude" },
   );
   const tasks = [
@@ -131,12 +108,6 @@ it("verifies the whole batch before opening tabs, starts local targets under the
   ];
   const second = { ...target, engine: "claude", model: "sonnet" };
   run.resolve.mockResolvedValue([target, second, undefined]);
-  run.settle.mockResolvedValue({ ok: true, output: { tabs: ["t1", "t2", "t3"] } });
-  run.tabs.mockReturnValue([
-    { opaqueRef: "tab-1" },
-    { opaqueRef: "tab-2" },
-    { opaqueRef: "tab-3" },
-  ]);
   run.follow.mockResolvedValue({ state: "completed", events: [] });
   await start({ tasks });
   expect(run.resolve).toHaveBeenCalledWith(
@@ -146,9 +117,6 @@ it("verifies the whole batch before opening tabs, starts local targets under the
       engineId: "claude",
     }),
     tasks,
-  );
-  expect(run.resolve.mock.invocationCallOrder[0]!).toBeLessThan(
-    run.settle.mock.invocationCallOrder[0]!,
   );
   expect(run.created[0]).toMatchObject({
     agentId: "agent",
@@ -178,31 +146,25 @@ it("verifies the whole batch before opening tabs, starts local targets under the
       delegation: { children: children.map((child) => expect.objectContaining(child)) },
     }),
   );
-  expect(JSON.stringify(await childrenOf("me", "parent"))).not.toMatch(
-    /on-request|tab-1|team-window/,
-  );
+  expect(JSON.stringify(await childrenOf("me", "parent"))).not.toMatch(/on-request|team-window/);
   await start({ tasks });
   expect(run.resolve).toHaveBeenCalledTimes(1);
   expect(run.created).toHaveLength(3);
-  expect(run.settle).toHaveBeenCalledTimes(1);
 });
 
-it("never opens tabs or starts the first task when a later CLI is unavailable or unresolved", async () => {
+it("never starts the first task when a later CLI is unavailable or unresolved", async () => {
   const tasks = [{ goal: "legacy" }, { goal: "needs CLI", engine: "codex" }];
   run.resolve
     .mockRejectedValueOnce(new Error("disabled CLI"))
     .mockResolvedValueOnce([undefined, undefined]);
   await expect(start({ tasks })).rejects.toThrow("disabled CLI");
   await expect(start({ tasks })).rejects.toThrow("target is unavailable");
-  expect(run.settle).not.toHaveBeenCalled();
   expect(run.created).toEqual([]);
   expect(await childrenOf("me", "parent")).toEqual([]);
 });
 
-it("rechecks target scope after tab creation and before launching", async () => {
+it("rechecks target scope before launching", async () => {
   run.resolve.mockResolvedValue([{ ...target, spaceId: "" }]);
-  run.settle.mockResolvedValue({ ok: true, output: { tabs: ["t"] } });
-  run.tabs.mockReturnValue([{ opaqueRef: "t" }]);
   run.verify.mockImplementation(() => {
     throw new Error("account changed");
   });
@@ -210,38 +172,6 @@ it("rechecks target scope after tab creation and before launching", async () => 
     "account changed",
   );
   expect(run.created).toHaveLength(0);
-});
-
-it("opens a browser tab for each sub-agent and hands each its own", async () => {
-  run.settle.mockResolvedValue({ ok: true, output: { tabs: ["t1", "t2"] } });
-  run.tabs.mockReturnValue([{ opaqueRef: "tab-1" }, { opaqueRef: "tab-2" }]);
-  run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await start({ tasks: [{ goal: "Look up one" }, { goal: "Look up two" }] });
-  expect(run.settle.mock.calls[0]![0]).toMatchObject({
-    operation: "browser.spawn_tabs",
-    config: { agentId: "agent", taskId: "task-9" },
-    input: { count: 2, scopeId: "scope-ref" },
-  });
-  expect(run.created.map((item) => item.deviceContexts)).toEqual([
-    [{ opaqueRef: "tab-1" }],
-    [{ opaqueRef: "tab-2" }],
-  ]);
-});
-
-it("says so when the tabs couldn't be opened", async () => {
-  run.settle.mockResolvedValue({ ok: false });
-  await expect(start({ tasks: [{ goal: "Look" }] })).rejects.toThrow("could not open browser tabs");
-  expect(run.created).toHaveLength(0);
-});
-
-it("runs without tabs when this run has no browser to open them in", async () => {
-  await rememberRun("solo", "chat", { agentId: "agent" } as AiInvocationRequest, [], {
-    account: "me",
-  });
-  run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await start({ tasks: [{ goal: "Look" }] }, { runId: "solo" });
-  expect(run.settle).not.toHaveBeenCalled();
-  expect(run.created[0]).toMatchObject({ deviceContexts: [] });
 });
 
 it("refuses an unknown run and a call with no id", async () => {
@@ -309,10 +239,6 @@ it("records each launch before the next, then replays just the missing slots aft
   const batch = {
     tasks: [{ goal: "first", context: "private note" }, { goal: "second" }, { goal: "third" }],
   };
-  run.settle.mockResolvedValue({ ok: true, output: { tabs: [] } });
-  run.tabs
-    .mockReturnValueOnce([{ opaqueRef: "one" }, { opaqueRef: "two" }, { opaqueRef: "three" }])
-    .mockReturnValueOnce([{ opaqueRef: "next-two" }, { opaqueRef: "next-three" }]);
   run.begin.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => {
     expect(await childrenOf("me", "parent")).toMatchObject([{ taskIndex: 0, runId: "child-1" }]);
     throw new Error("could not launch");
@@ -332,16 +258,11 @@ it("records each launch before the next, then replays just the missing slots aft
   ).rejects.toThrow("call changed");
   run.follow.mockResolvedValue({ state: "completed", events: [] });
   await start(batch);
-  expect(run.settle.mock.calls[1]![0].input).toMatchObject({
-    count: 2,
-    labels: ["second", "third"],
-  });
   expect(run.created.map((row) => row.idempotencyKey)).toEqual([
     "delegate:parent:call:0",
     "delegate:parent:call:1",
     "delegate:parent:call:2",
   ]);
-  expect(run.created[1]?.deviceContexts).toEqual([{ opaqueRef: "next-two" }]);
   expect(await childrenOf("me", "parent")).toHaveLength(3);
   expect(run.canceled).toEqual([]);
 });
@@ -398,7 +319,6 @@ async function workerFixture(parentRunId = "parent", spaceId = "", account = "me
     "worker",
     "",
     { agentId: "agent", spaceId, windowLabel: "worker-window" } as AiInvocationRequest,
-    [],
     {
       account,
       parentRunId,
@@ -505,7 +425,6 @@ async function lineage(depth: number) {
         permissionMode: "ask",
         collaborationMode: "act",
       } as AiInvocationRequest,
-      [],
       { account: "me", engineId: "claude", parentRunId },
     );
     if (parentRunId)
@@ -581,7 +500,6 @@ it("allows an approved fourth level local worker on another engine and no fifth 
     {
       parentRunId: "w3",
       delegatedFrom: "w3",
-      deviceContexts: [],
       delegationTarget: { engine: "codex", parentRunId: "w3" },
     },
   ]);
@@ -604,7 +522,6 @@ it("requires trusted approval, explicit browser false and no new checkout for ne
     }),
   ).rejects.toThrow("same workspace");
   expect(run.resolve).not.toHaveBeenCalled();
-  expect(run.settle).not.toHaveBeenCalled();
   expect(run.created).toHaveLength(0);
 });
 
@@ -628,7 +545,6 @@ it("refuses cyclic and cross-Space ancestry and never cancels foreign descendant
     "w1",
     "chat",
     { agentId: "agent", spaceId: "team", windowLabel: "here" } as AiInvocationRequest,
-    [],
     { account: "me", engineId: "claude", parentRunId: "w2" },
   );
   await expect(nested("w2", "w1")).rejects.toThrow("verified local assignment");
@@ -637,7 +553,6 @@ it("refuses cyclic and cross-Space ancestry and never cancels foreign descendant
     "w2",
     "chat",
     { agentId: "agent", spaceId: "elsewhere", windowLabel: "here" } as AiInvocationRequest,
-    [],
     { account: "me", engineId: "claude", parentRunId: "w1" },
   );
   await expect(nested("w2", "w1")).rejects.toThrow("verified local assignment");
@@ -658,7 +573,6 @@ it("never raises the root's limit when a descendant has a higher setting", async
       permissionMode: "ask",
       collaborationMode: "act",
     } as AiInvocationRequest,
-    [],
     { account: "me", engineId: "claude", nestedWorkerMaxDepth: 2 },
   );
   await expect(nested("w2", "w1")).rejects.toThrow("at most 2 levels");

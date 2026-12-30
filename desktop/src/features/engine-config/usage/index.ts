@@ -15,5 +15,6 @@ export {
   type HistoryOptions,
   type HistoryResult,
   type HistoryScope,
+  type UsageSample,
 } from "./history/report";
 export { windowLength } from "@misty/work/usage/provider_usage";

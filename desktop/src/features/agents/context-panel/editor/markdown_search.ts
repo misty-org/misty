@@ -1,8 +1,6 @@
-import {
-  findTextMatches,
-  highlightSupported,
-  type TextSearchOptions,
-} from "@/features/agents/conversations/view/navigation/dom_text_search";
+import type { TextSearchOptions } from "@misty/work/search/text_matches";
+import { findTextMatches } from "@/features/agents/conversations/view/navigation/dom_text_search";
+import { highlightSupported } from "@/features/chat-find";
 
 const HIGHLIGHT_ALL = "misty-md-search";
 const HIGHLIGHT_CURRENT = "misty-md-search-current";

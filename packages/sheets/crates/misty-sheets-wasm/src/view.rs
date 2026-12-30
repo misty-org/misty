@@ -1,7 +1,7 @@
 //! What the viewer sees rather than what the workbook holds: freeze,
 //! gridlines, personal views, page setup and printing.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -776,11 +776,11 @@ mod field_code_agreement {
     /// The HTML print path and the PDF must read a header the same way.
     ///
     /// There were two parsers for one language. `hf_sections` here, and
-    /// `misty_sheets_layout::print::parse_header_footer`, which `IO-10` wrote
-    /// for the PDF. The layout one is the owner — it is the one with the
-    /// refusals, the `differentFirst`/`differentOddEven` variants and the
-    /// per-run styling — and this one silently dropped `&B` and `&I` and knew
-    /// nothing about the variants.
+    /// `misty_sheets_layout::print::parse_header_footer`, which an earlier
+    /// change wrote for the PDF. The layout one is the owner — it is the one
+    /// with the refusals, the `differentFirst`/`differentOddEven` variants and
+    /// the per-run styling — and this one silently dropped `&B` and `&I` and
+    /// knew nothing about the variants.
     ///
     /// The cost was one file printing two different headers: the browser's and
     /// the PDF's, from the same bytes. `print.rs`'s own module doc names that

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
+import { useWorkspaceStore } from "@/features/app-windows";
 
 export const tabSides = ["left", "right"] as const;
 export type TabSide = (typeof tabSides)[number];
@@ -12,7 +13,10 @@ export interface StoredDockingLayout {
   navigation: string;
   tabs: string;
 }
-export const defaultDockingLayout: DockingLayout = { navigation: "right", tabs: "left" };
+export const defaultDockingLayout: DockingLayout = {
+  navigation: "right",
+  tabs: "left",
+};
 export function normalizeDockingLayout(layout: StoredDockingLayout): DockingLayout {
   const tabs: TabSide = layout.tabs === "right" ? "right" : "left";
   return { tabs, navigation: tabs === "left" ? "right" : "left" };
@@ -60,3 +64,11 @@ const newWindowLayout = createDeviceSetting<DockingLayout>({
 newWindowLayout.subscribe((state) => {
   if (state.loaded) useDockingLayoutStore.setState({ initialLayout: state.value });
 });
+
+/** Puts the sidebar on one side of the window, in this window and new ones. */
+export function setSidebarSide(tabs: TabSide) {
+  const next: DockingLayout = { tabs, navigation: tabs === "left" ? "right" : "left" };
+  useDockingLayoutStore.setState({ initialLayout: next });
+  newWindowLayout.getState().set(next);
+  useWorkspaceStore?.getState?.().setWindowDockingLayout?.(next);
+}

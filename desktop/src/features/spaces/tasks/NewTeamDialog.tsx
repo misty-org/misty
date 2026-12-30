@@ -17,19 +17,21 @@ import {
   Input,
   OptionSelect,
   Text,
-  useTouch,
 } from "@misty/ui";
 import { pickPaths } from "@/shared/lib/file_pick";
-import { projectRepositoryPort } from "./project_ports";
+import { projectRepositoryPort } from "@/features/spaces/code-review/project_ports";
 import { saveProjectRepository } from "./use_tasks";
 import { tasksAPI } from "./tasks_api";
 import type { SpaceTeam } from "@misty/work/tasks/task_types";
-import type { SpaceName } from "./TeamPicker";
-import { shortRepoName, useProjectRepositoryStore } from "./project_repository_store";
+import type { SpaceName } from "./TeamOptions";
+import {
+  shortRepoName,
+  useProjectRepositoryStore,
+} from "@/features/spaces/code-review/project_repository_store";
 
 import { shareableRemote, typedRepository } from "@misty/work/tasks/team_source";
 
-import { useRepositoryKey } from "./use_checkout_picker";
+import { useRepositoryKey } from "@/features/spaces/code-review/use_checkout_picker";
 
 type SourceStep = "sources" | ProjectSource;
 
@@ -64,7 +66,6 @@ export function LinkRepositoryDialog(props: LinkRepositoryProps) {
 function TeamSourceDialog(props: CreateTeamProps | LinkRepositoryProps) {
   const { spaceId, onClose } = props;
   const linking = "team" in props;
-  const touch = useTouch();
   const live = useRef(false);
   useLayoutEffect(() => {
     live.current = true;
@@ -269,7 +270,7 @@ function TeamSourceDialog(props: CreateTeamProps | LinkRepositoryProps) {
             <ProjectSourcePicker
               initialQuery={query}
               purpose={linking ? "link" : "team"}
-              allowLocal={!touch && Boolean(projectRepositoryPort.maybe())}
+              allowLocal={Boolean(projectRepositoryPort.maybe())}
               onSelect={openSource}
             />
           ) : (

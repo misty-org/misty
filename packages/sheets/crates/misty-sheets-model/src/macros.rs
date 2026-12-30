@@ -1,15 +1,14 @@
 //! Macros kept in the workbook.
 //!
-//! A macro here is JavaScript written against ONLYOFFICE's Office API — the
-//! model docs/99 adopted — and it lives **in the document**, as ONLYOFFICE
-//! keeps it, so a workbook carries its macros between the two programs.
+//! A macro here is JavaScript written against an `Api` object, and it lives
+//! **in the document**, so a workbook carries its macros between the programs
+//! that read them.
 //!
-//! # The file format is ONLYOFFICE's, read and written as it is
+//! # The file format, read and written as it is
 //!
-//! ONLYOFFICE stores a document's macros in one package part,
-//! `xl/jsaProject.bin`, reached from `xl/workbook.xml` by a relationship of
-//! type `http://schemas.onlyoffice.com/jsaProject`. Despite the extension the
-//! part is UTF-8 JSON — the string its editor holds in `CDocumentMacros.Data`:
+//! A document's macros are one package part, `xl/jsaProject.bin`, reached from
+//! `xl/workbook.xml` by a relationship of type [`JSA_PROJECT_REL_TYPE`].
+//! Despite the extension the part is UTF-8 JSON:
 //!
 //! ```json
 //! {"macrosArray":[{"guid":"…","name":"Macro 1","autostart":false,"value":"(function(){…})();"}],
@@ -27,10 +26,9 @@
 //! Macros window writes back, `current` included).
 //!
 //! The model below is that data with names a reader of this crate can follow:
-//! `value` is [`Macro::source`]. `current` — the row ONLYOFFICE's window had
-//! selected — is window state rather than document content and is not kept;
-//! the writer emits the first row, which is what ONLYOFFICE selects when the
-//! field is absent anyway.
+//! `value` is [`Macro::source`]. `current` — the row a macros window had
+//! selected — is window state rather than document content and is not kept; the
+//! writer emits the first row.
 //!
 //! # Bounds
 //!
@@ -49,11 +47,11 @@ pub const MAX_MACRO_SOURCE_BYTES: usize = 1 << 20;
 /// The largest whole library, in bytes of source.
 pub const MAX_LIBRARY_SOURCE_BYTES: usize = 8 << 20;
 
-/// The relationship type ONLYOFFICE gives the macros part.
+/// The relationship type of the macros part.
 pub const JSA_PROJECT_REL_TYPE: &str = "http://schemas.onlyoffice.com/jsaProject";
 /// Where an `.xlsx` carries it.
 pub const JSA_PROJECT_PART: &str = "xl/jsaProject.bin";
-/// The content type ONLYOFFICE declares for it (`sdkjs` `common/openxml.js`).
+/// The content type declared for it.
 pub const JSA_PROJECT_CONTENT_TYPE: &str = "application/octet-stream";
 
 /// One macro: a named script, and whether it asks to run when the workbook
@@ -65,11 +63,11 @@ pub const JSA_PROJECT_CONTENT_TYPE: &str = "application/octet-stream";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Macro {
-    /// Stable identity, ONLYOFFICE's `guid`. Names may repeat; this does not.
+    /// Stable identity, the part's `guid`. Names may repeat; this does not.
     pub guid: String,
     /// The name shown in the Macros window.
     pub name: String,
-    /// The JavaScript, ONLYOFFICE's `value`.
+    /// The JavaScript, the part's `value`.
     pub source: String,
     /// Asks to run on open. Only ever a request: the editor asks the person
     /// first ("Trust").
@@ -78,8 +76,8 @@ pub struct Macro {
 }
 
 /// A custom-function library: a script that registers worksheet
-/// functions through `Api.AddCustomFunction`. Kept in its own list, as
-/// ONLYOFFICE keeps it, so the storage need not change when they run.
+/// functions through `Api.AddCustomFunction`. Kept in its own list, as the part
+/// keeps it, so the storage need not change when they run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CustomFunctionSource {
@@ -106,7 +104,7 @@ pub struct MacroLibrary {
 /// Why a library was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MacroError {
-    /// The part is not the JSON ONLYOFFICE writes.
+    /// The part is not the JSON described in the module docs.
     Malformed(String),
     /// Over one of the bounds above.
     TooLarge(&'static str),
@@ -239,9 +237,9 @@ impl MacroLibrary {
         out
     }
 
-    /// Read ONLYOFFICE's `jsaProject.bin` (see the module docs).
+    /// Read a `jsaProject.bin` (see the module docs).
     ///
-    /// Lenient where ONLYOFFICE is — a missing `guid` is given one, derived
+    /// Lenient about the details — a missing `guid` is given one, derived
     /// from the position so the same file always reads the same; a missing
     /// `autostart` is off; keys it does not write are ignored — and strict
     /// about the shape and the bounds.
@@ -332,7 +330,7 @@ impl MacroLibrary {
         Ok(library)
     }
 
-    /// Write ONLYOFFICE's `jsaProject.bin`: the JSON its editor reads back.
+    /// Write the `jsaProject.bin` JSON.
     #[must_use]
     pub fn to_jsa_project(&self) -> String {
         use serde_json::json;
@@ -375,11 +373,10 @@ mod tests {
         }
     }
 
-    /// What ONLYOFFICE's Macros window writes (`MacrosDialog.js` `_handleInput`
-    /// plus `Serialize.js` folding the custom functions in) reads as the model,
-    /// and writing it back gives JSON ONLYOFFICE reads the same way.
+    /// A macros part written elsewhere, custom functions folded in, reads as
+    /// the model, and writing it back gives JSON that reads the same way.
     #[test]
-    fn onlyoffice_json_reads_and_writes_back() {
+    fn jsa_project_json_reads_and_writes_back() {
         let written = r#"{"macrosArray":[{"guid":"7a1f","name":"Macro 1","autostart":true,"value":"(function()\n{\n\tApi.GetActiveSheet().GetRange(\"B2\").SetValue(42);\n})();"},{"guid":"7a20","name":"Tidy","autostart":false,"value":"x"}],"current":1,"customFunctions":{"macrosArray":[{"guid":"cf1","name":"Function 1","value":"Api.AddCustomFunction(function ADD(a,b){return a+b;});"}]}}"#;
         let lib = MacroLibrary::from_jsa_project(written.as_bytes()).expect("reads");
         assert_eq!(lib.macros.len(), 2);

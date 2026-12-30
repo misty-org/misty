@@ -41,7 +41,7 @@
 //! | Family | Rule | Evidence |
 //! | --- | --- | --- |
 //! | Transform | The nearest level whose `xfrm` has both `off` and `ext`, as a unit; `rot` and flips from that same `xfrm`, absent meaning the schema default | Inferred |
-//! | Colour map | Slide override, else layout override, else the master's `clrMap` | `docs/22`; `effective_color_map`; open under BEH-04 |
+//! | Colour map | Slide override, else layout override, else the master's `clrMap` | the design; `effective_color_map`; still open |
 //! | Background | Slide `bg`, else layout `bg`, else master `bg` | ECMA-376 19.3.1.1; inheritance Inferred |
 //! | Header, footer | Layout `hf`, else master `hf`, as a unit; an absent attribute of a present `hf` is the schema's `true` | Inferred |
 //! | Master shapes | Hidden if the slide or the layout says `showMasterSp="0"`; layout shapes hidden if the slide does | ECMA-376 19.3.1.38, 19.3.1.39; the slide hiding both is Inferred |

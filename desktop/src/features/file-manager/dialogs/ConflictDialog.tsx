@@ -10,8 +10,8 @@ import {
   Label,
   Text,
 } from "@misty/ui";
-import type { Resolution } from "@/features/files";
-import type { TakenName } from "@/features/file-manager/cloud_moves";
+import type { Resolution } from "@/features/file-access";
+import type { TakenName } from "@/features/file-manager/transfers/cloud_moves";
 import { formatBytes, formatDate } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";
 

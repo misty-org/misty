@@ -1,22 +1,21 @@
+use std::future::Future;
+
 use base64::Engine;
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+use serde_json::json;
 use tauri::{AppHandle, Runtime, Webview};
 
-use super::windows::account_of_window;
+use super::run_steps::clip;
+use super::windows::{account_of_window, emit_to_own};
 
 const MAX_ENTRIES: i64 = 4000;
-const MAX_TEXT: usize = 400;
 const MAX_PICTURE_BYTES: usize = 400_000;
 const JPEG: &str = "data:image/jpeg;base64,";
+const CHANGED: &str = "misty://agent-browser-log";
 
-fn clip(text: &str) -> String {
-    text.trim().chars().take(MAX_TEXT).collect()
-}
-
-#[derive(Debug, Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-pub struct LogEntryIn {
+#[derive(Debug, Default)]
+pub(crate) struct LogEntryIn {
     pub run_id: String,
     pub call_id: String,
     pub scope_id: String,
@@ -29,7 +28,6 @@ pub struct LogEntryIn {
     pub error: String,
     pub note: String,
     pub duration_ms: i64,
-    pub picture: Option<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -169,46 +167,46 @@ fn person_account<R: Runtime>(webview: &Webview<R>) -> Result<String, String> {
     Ok(account_of_window(webview.label()).unwrap_or_default())
 }
 
-#[tauri::command]
-pub async fn agent_browser_log_record<R: Runtime>(
-    app: AppHandle<R>,
-    webview: Webview<R>,
+/// Logs one action of an agent on its page, adds a picture of the page once it is taken, and tells the account's windows.
+pub(crate) async fn note(
+    app: &AppHandle,
+    account: String,
     entry: LogEntryIn,
-) -> Result<(), String> {
-    let account = person_account(&webview)?;
+    picture: impl Future<Output = Option<String>> + Send + 'static,
+) {
     let (Some(store), Some(base)) = (
-        super::step_pictures::store_of(&app),
-        super::step_pictures::folder(&app),
+        super::step_pictures::store_of(app),
+        super::step_pictures::folder(app),
     ) else {
-        return Ok(());
+        return;
     };
-    let picture = entry
-        .picture
-        .as_deref()
-        .and_then(|data| data.strip_prefix(JPEG))
-        .and_then(|data| base64::engine::general_purpose::STANDARD.decode(data).ok())
-        .filter(|bytes| bytes.len() <= MAX_PICTURE_BYTES);
-    tokio::task::spawn_blocking(move || -> Result<(), String> {
-        let connection = store.connect().map_err(|error| error.to_string())?;
+    let (app, run_id) = (app.clone(), entry.run_id.clone());
+    let (owner, log) = (account.clone(), store.clone());
+    let logged = tauri::async_runtime::spawn_blocking(move || {
+        let connection = log.connect().ok()?;
         let now = chrono::Utc::now().timestamp_millis();
-        let Some((root, seq)) =
-            record(&connection, &account, &entry, now).map_err(|error| error.to_string())?
-        else {
-            return Ok(());
-        };
-        if let Some(bytes) = picture {
-            let directory = base.join(super::step_pictures::safe(&root));
-            let name = format!("{}.jpg", uuid::Uuid::new_v4().simple());
-            let saved = misty_core::files::fs::create_dir_all(&directory)
-                .and_then(|()| misty_core::files::fs::write(directory.join(&name), &bytes));
-            if saved.is_ok() {
-                set_picture(&connection, &root, seq, &name).map_err(|error| error.to_string())?;
-            }
+        record(&connection, &owner, &entry, now).ok()?
+    });
+    let Some((root, seq)) = logged.await.ok().flatten() else {
+        return;
+    };
+    tauri::async_runtime::spawn(async move {
+        let taken = picture.await.and_then(|data| {
+            let data = data.strip_prefix(JPEG)?;
+            base64::engine::general_purpose::STANDARD.decode(data).ok()
+        });
+        if let Some(bytes) = taken.filter(|bytes| bytes.len() <= MAX_PICTURE_BYTES) {
+            let _ = tauri::async_runtime::spawn_blocking(move || {
+                let directory = base.join(super::step_pictures::safe(&root));
+                let name = format!("{}.jpg", uuid::Uuid::new_v4().simple());
+                misty_core::files::fs::create_dir_all(&directory).ok()?;
+                misty_core::files::fs::write(directory.join(&name), &bytes).ok()?;
+                set_picture(&store.connect().ok()?, &root, seq, &name).ok()
+            })
+            .await;
         }
-        Ok(())
-    })
-    .await
-    .map_err(|error| error.to_string())?
+        emit_to_own(&app, &account, CHANGED, json!({ "runId": run_id }));
+    });
 }
 
 #[tauri::command]

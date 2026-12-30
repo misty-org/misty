@@ -399,21 +399,22 @@ async fn cold_restart_adoption_requires_matching_account_global_scope_and_folder
     note_window(window, ACCOUNT);
 
     let mine_id = "mode-terminal-adopted-mine";
-    let mk = |id: &str, account: Option<&str>, folder: PathBuf| misty_core::protocol::TerminalInfo {
-        id: id.into(),
-        account: account.map(str::to_owned),
-        window: "prev-window".into(),
-        folder,
-        seq: 11,
-        created: false,
-        running: true,
-        title: Some("zsh".into()),
-        resume_command: None,
-        agent: None,
-        state: misty_core::protocol::AgentState::Idle,
-        custom_label: None,
-        cwd: None,
-    };
+    let mk =
+        |id: &str, account: Option<&str>, folder: PathBuf| misty_core::protocol::TerminalInfo {
+            id: id.into(),
+            account: account.map(str::to_owned),
+            window: "prev-window".into(),
+            folder,
+            seq: 11,
+            created: false,
+            running: true,
+            title: Some("zsh".into()),
+            resume_command: None,
+            agent: None,
+            state: misty_core::protocol::AgentState::Idle,
+            custom_label: None,
+            cwd: None,
+        };
 
     record_adoptable(
         ACCOUNT,

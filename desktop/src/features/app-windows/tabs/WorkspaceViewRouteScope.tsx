@@ -13,6 +13,8 @@ import {
   type To,
 } from "react-router-dom";
 import { workspaceSurfaceFromRoute } from "./route_surface";
+import { pressAsksForNewTab } from "./new_tab_press";
+import { pageHasTabs, pageOfRoute } from "./pages";
 import { dockLeaves } from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceView } from "./workspace_views";
 import { useWorkspaceStore } from "./use_workspace_store";
@@ -135,6 +137,24 @@ export function WorkspaceViewRouteScope(props: { tab: WorkspaceView; children: R
       const resolved = resolvePath(to, location.pathname);
       const nextRoute = createPath(resolved);
       const destination = workspaceSurfaceFromRoute(nextRoute);
+      const page = pageOfRoute(nextRoute);
+      if (destination && !options?.replace) {
+        const store = useWorkspaceStore.getState();
+        const pane = dockLeaves(store.layout.root).find((item) =>
+          item.views.some((view) => view.id === props.tab.id),
+        );
+        // A row of tabs is one page's. What opens from it on another page goes there.
+        const leavesTabs = (pane?.views.length ?? 0) > 1 && pageOfRoute(route) !== page;
+        const asksForTab = pressAsksForNewTab() && pageHasTabs(page);
+        if (leavesTabs || asksForTab) {
+          const request = { ...destination, route: nextRoute };
+          const opened = asksForTab
+            ? store.addTab({ ...request, paneId: pane?.id })
+            : store.openSurface(request);
+          outerNavigate(opened.route, { ...options, state, replace: true });
+          return;
+        }
+      }
       const sameDestination =
         destination &&
         destination.surfaceId === props.tab.surfaceId &&
@@ -168,7 +188,14 @@ export function WorkspaceViewRouteScope(props: { tab: WorkspaceView; children: R
       push: (to, state, options) => commit(to, state, options),
       replace: (to, state, options) => commit(to, state, { ...options, replace: true }),
     };
-  }, [location.pathname, outerNavigate, props.tab.id, props.tab.groupKey, props.tab.surfaceId]);
+  }, [
+    location.pathname,
+    outerNavigate,
+    props.tab.id,
+    props.tab.groupKey,
+    props.tab.surfaceId,
+    route,
+  ]);
 
   const navigationContext = useMemo(
     () => ({ basename: "/", navigator, static: false, useTransitions: false, future: {} }),

@@ -42,17 +42,10 @@ pub fn invoke_handler() -> impl Fn(Invoke<DynRuntime>) -> bool + Send + Sync + '
             crate::app::macos_window_effects::window_zoom::window_zoom_toggle,
             crate::app::commands::app_snapshot,
             crate::agents::commands::agents_device_snapshot,
-            crate::agents::commands::agents_list_scoped_files,
             crate::browser::commands::link_preview_fetch,
             crate::browser::commands::browser_site_icon,
-            crate::agents::commands::agents_prepare_scoped_document,
-            crate::devices::commands::jobs::device_sign_run_grants,
-            crate::devices::commands::jobs::device_verify_job,
-            crate::agents::commands::device_shell_job,
-            crate::agents::commands::device_shell_cancel,
             crate::agents::commands::agents_share_folder,
             crate::agents::commands::agents_forget_folder,
-            crate::devices::commands::jobs::device_read_shared_file,
             crate::account::commands::check_system,
             crate::account::commands::save_authenticated_user,
             crate::account::commands::sign_out_misty,
@@ -61,10 +54,7 @@ pub fn invoke_handler() -> impl Fn(Invoke<DynRuntime>) -> bool + Send + Sync + '
             crate::app::badge::app_set_badge,
             crate::voice::share_audio::voice_share_audio_start,
             crate::voice::share_audio::voice_share_audio_stop,
-            crate::agents::commands::agent_workspace_acquire,
             crate::agents::commands::power_keep_awake,
-            crate::agents::commands::agent_workspace_release,
-            crate::agents::commands::agent_workspace_bind_scope,
         ));
     move |invoke: Invoke<DynRuntime>| {
         if !crate::app::trusted_windows::app_command_policy::allows_command(

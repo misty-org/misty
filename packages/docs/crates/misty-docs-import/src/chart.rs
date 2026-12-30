@@ -6,10 +6,7 @@
 //! 1. **The cache is the data.** A `c:ser` names its values twice — a `c:f`
 //!    formula into an embedded workbook, and a `c:numCache`/`c:strCache` holding
 //!    what that formula evaluated to when the producer last saved. The cache is
-//!    what Word paints and what ONLYOFFICE's *document* editor paints
-//!    (their `recalculateReferences` returns immediately when
-//!    there is no worksheet, and a worksheet is only ever set from their
-//!    spreadsheet code). So the cache is what this reader reads.
+//!    what Word paints. So the cache is what this reader reads.
 //! 2. **`c:f` is carried verbatim and never parsed.** It is stored so a
 //!    regenerated part can re-emit it unchanged, and for no other purpose. This
 //!    module contains no cell reference, sheet name, range or operator handling,
@@ -17,18 +14,17 @@
 //!    engine inside a document editor, and `misty-sheets` is a separate product.
 //! 3. **The embedded workbook is a pointer, never bytes, and is never opened.**
 //!    `c:externalData@r:id` becomes an `EmbeddedPart` — a relationship id, a
-//!    relationship type and a part name (`docs/45` invariant I4). The bytes stay
+//!    relationship type and a part name. The bytes stay
 //!    in the opaque side-table, byte-preserved.
 //!
 //! # Declining is a first-class outcome
 //!
-//! `docs/155` §6.1 consequence 3: *a projection failure is never a document
-//! failure.* A chart part that is malformed, over-limit, or of an out-of-scope
-//! family yields **no projection** and the chart behaves exactly as it does
-//! today — the part is still retained byte-for-byte and the loss is still
-//! reported. Every error inside this module is therefore converted into a
-//! [`ChartDecline`] rather than propagated: [`read_chart_part`] returns no
-//! `Result`.
+//! *a projection failure is never a document failure.* A chart part that is
+//! malformed, over-limit, or of an out-of-scope family yields **no projection**
+//! and the chart behaves exactly as it does today — the part is still retained
+//! byte-for-byte and the loss is still reported. Every error inside this module
+//! is therefore converted into a [`ChartDecline`] rather than propagated:
+//! [`read_chart_part`] returns no `Result`.
 //!
 //! # What "unconsumed" means here
 //!
@@ -119,7 +115,7 @@ pub(crate) struct ChartRead {
     pub(crate) declined: Option<ChartDecline>,
     /// Local names of constructs inside the part the projection does not MODEL,
     /// deduplicated and in a deterministic order — what the import report names.
-    /// Since `docs/155` §17 this is a superset of what is LOST: most of these
+    /// This is a superset of what is LOST: most of these
     /// are carried verbatim and survive a regenerated save, and only the ones
     /// that could not be carried make the projection [`ChartCoverage::Partial`].
     pub(crate) unconsumed: BTreeSet<String>,
@@ -139,7 +135,7 @@ impl ChartRead {
 /// Reads one chart part into a typed projection.
 ///
 /// `object` is the `EmbeddedObject` node this projection describes (the
-/// `docs/45` I3 anchor). `external_data` resolves `c:externalData@r:id` against
+/// anchor). `external_data` resolves `c:externalData@r:id` against
 /// the **chart part's own** relationships — a chart's workbook hangs off
 /// `word/charts/_rels/chartN.xml.rels`, not the main document's — and is handed
 /// in already resolved so this module never reaches for a package.
@@ -204,7 +200,7 @@ pub(crate) struct ChartPartOutcome {
     /// difference between that and an answer to "what about my chart did you not
     /// understand?". The other decline reasons (malformed, over-bound, nothing to
     /// project) add nothing the part row does not already carry, so they are not
-    /// propagated — `35`'s rule that a finding must describe a loss the reader can
+    /// propagated — the rule that a finding must describe a loss the reader can
     /// act on.
     pub(crate) out_of_scope_family: Option<String>,
 }
@@ -575,8 +571,8 @@ struct Capture {
 /// Elements the projection models AND whose verbatim form is kept, because the
 /// model holds their meaning but not their formatting.
 ///
-/// A `c:txPr` is one since `docs/155` §19: its run defaults are the
-/// container's [`ChartFont`], and the bytes stay only when they say more.
+/// A `c:txPr` is one: its run defaults are the container's [`ChartFont`], and
+/// the bytes stay only when they say more.
 const fn shadowed(scope: Scope, local: &[u8]) -> bool {
     matches!(
         (scope, local),
@@ -930,7 +926,7 @@ impl Parser {
             // `SilentSkip`, not `Leaf`: a no-op takes its subtree with it. `Leaf`
             // descends, so the children of a `c:extLst` would each be
             // dispositioned on their own and reported — findings describing losses
-            // that did not happen, which is the HF-174 defect in the one place the
+            // that did not happen, which is the defect in the one place the
             // code is trying to avoid it.
             return Ok(Step::SilentSkip);
         }
@@ -1054,7 +1050,7 @@ impl Parser {
                 self.value_text = Some(String::new());
                 Ok(Step::Leaf)
             }
-            // ---- `docs/155` §19: text bodies, trendlines, error bars ----
+            // ---- Text bodies, trendlines, error bars ----
             (Scope::TextBody | Scope::RunProperties | Scope::Trendline | Scope::ErrorBars, _) => {
                 self.on_format_start(scope, local, element)
             }
@@ -1887,8 +1883,8 @@ impl Parser {
             return;
         };
         // A shadow the model fully holds is regenerated exactly; keeping its
-        // bytes would only make every round trip carry a redundant copy. Since
-        // `docs/155` §19 a title's rich text is no exception: its paragraph and
+        // bytes would only make every round trip carry a redundant copy. A
+        // title's rich text is no exception: its paragraph and
         // run properties are read into `ChartTitle::font`, and everything they
         // hold that the font cannot say marks the shadow lossy on the way.
         if capture.shadow && !capture.lossy {
@@ -2078,12 +2074,12 @@ fn signed(element: &BytesStart<'_>) -> Option<i32> {
 #[path = "chart_tests.rs"]
 mod tests;
 
-/// The `docs/155` §19 reader.
+/// The design reader.
 #[path = "chart_format.rs"]
 mod format;
 use format::{ErrorBarsDraft, FontDraft, LineOwner, TrendlineDraft};
 
-/// The `docs/155` §19 guards: fonts, axis titles, dashes, trendlines and error
+/// The design guards: fonts, axis titles, dashes, trendlines and error
 /// bars. In their own file so `chart.rs` does not grow its test module further.
 #[cfg(test)]
 #[path = "chart_format_tests.rs"]

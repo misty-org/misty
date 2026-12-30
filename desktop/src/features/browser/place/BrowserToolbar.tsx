@@ -1,8 +1,13 @@
-import { BrowserAddress, FramedBar } from "@misty/ui";
+import { useState } from "react";
+import { KeyRound, MonitorSmartphone } from "lucide-react";
+import { BrowserAddress, FramedBar, IconButton } from "@misty/ui";
 import { BrowserNavigationButtons } from "@/features/browser/webviews/BrowserNavigationButtons";
 import { editAddress } from "./browser_actions";
 import { useBrowserDialogs } from "./BrowserDialogs";
 import { BrowserMenu, type BrowserDialog } from "./BrowserMenu";
+import { BrowserPageControls } from "./BrowserPageControls";
+import { BrowserPasskeysDialog } from "./BrowserPasskeyCard";
+import { RemoteBrowserTabsDialog } from "./RemoteBrowserTabSurface";
 import type { WebTab } from "./browser_tabs";
 import { SignInsButton } from "./SignInsButton";
 import { SiteInfo } from "./SiteInfo";
@@ -21,6 +26,8 @@ export function BrowserToolbar({
 }) {
   const page = useLivePage(tab?.id ?? null);
   const id = tab?.id ?? "";
+  const [passkeysOpen, setPasskeysOpen] = useState(false);
+  const [remoteTabsOpen, setRemoteTabsOpen] = useState(false);
   const { switchProfile, dialogs } = useBrowserDialogs(tab, dialog, onDialog);
   return (
     <>
@@ -46,9 +53,22 @@ export function BrowserToolbar({
           </>
         }
       >
+        <IconButton label="Passkeys" onClick={() => setPasskeysOpen(true)}>
+          <KeyRound />
+        </IconButton>
+        <IconButton label="Tabs on other computers" onClick={() => setRemoteTabsOpen(true)}>
+          <MonitorSmartphone />
+        </IconButton>
+        <BrowserPageControls tab={tab} />
         <SignInsButton />
       </FramedBar>
       {dialogs}
+      <BrowserPasskeysDialog
+        open={passkeysOpen}
+        tabUrl={tab?.url}
+        onClose={() => setPasskeysOpen(false)}
+      />
+      <RemoteBrowserTabsDialog open={remoteTabsOpen} onClose={() => setRemoteTabsOpen(false)} />
     </>
   );
 }

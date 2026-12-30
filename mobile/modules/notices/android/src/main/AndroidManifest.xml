@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
   <queries>
     <package android:name="com.google.android.gms" />
   </queries>
@@ -14,5 +15,7 @@
         <action android:name="com.google.android.c2dm.intent.RECEIVE" />
       </intent-filter>
     </receiver>
+    <!-- Started only by the buttons of Misty's own notifications. -->
+    <service android:name=".NoticeAnswerService" android:exported="false" />
   </application>
 </manifest>

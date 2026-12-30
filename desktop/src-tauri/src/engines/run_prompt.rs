@@ -184,7 +184,8 @@ pub(super) fn save_files(attachments: &Value, run_id: &str) -> Vec<PathBuf> {
             path = dir.join(format!("{suffix}-{name}"));
             suffix += 1;
         }
-        if misty_core::files::fs::create_dir_all(&dir).is_err() || misty_core::files::fs::write(&path, &bytes).is_err()
+        if misty_core::files::fs::create_dir_all(&dir).is_err()
+            || misty_core::files::fs::write(&path, &bytes).is_err()
         {
             continue;
         }

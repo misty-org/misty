@@ -1,15 +1,10 @@
 use super::*;
 
 #[test]
-fn a_run_being_proposed_is_still_going_and_one_nobody_knows_is_missing() {
-    let answer = [json!({ "type": "local.artifact_answer", "text": "{}" })];
-    assert_eq!(follow_state(&answer, false), "running");
+fn a_run_in_progress_is_still_going_and_one_nobody_knows_is_missing() {
     assert_eq!(follow_state(&[], true), "running");
     assert_eq!(follow_state(&[], false), "missing");
-    let ended = [
-        answer[0].clone(),
-        json!({ "type": "invocation.completed", "state": "completed" }),
-    ];
+    let ended = [json!({ "type": "invocation.completed", "state": "completed" })];
     assert_eq!(follow_state(&ended, false), "completed");
 }
 
@@ -23,31 +18,9 @@ fn a_window_cannot_end_a_run_or_raise_a_card() {
     ] {
         assert!(!publishable(kind), "{kind}");
     }
-    for kind in [
-        "screen.request",
-        "plan.proposed",
-        "assistant.message",
-        "artifact.proposed",
-    ] {
+    for kind in ["screen.request", "plan.proposed", "assistant.message"] {
         assert!(publishable(kind), "{kind}");
     }
-}
-
-#[test]
-fn only_a_run_waiting_for_its_proposal_can_be_ended_by_it() {
-    let waiting = [json!({ "type": "local.artifact_answer", "text": "{}" })];
-    assert!(may_end_proposal(&waiting, "invocation.completed"));
-    assert!(may_end_proposal(&waiting, "invocation.failed"));
-    assert!(!may_end_proposal(&waiting, "invocation.canceled"));
-    assert!(!may_end_proposal(
-        &[json!({ "type": "response.delta" })],
-        "invocation.completed"
-    ));
-    let ended = [
-        waiting[0].clone(),
-        json!({ "type": "invocation.completed", "state": "completed" }),
-    ];
-    assert!(!may_end_proposal(&ended, "invocation.failed"));
 }
 
 #[test]

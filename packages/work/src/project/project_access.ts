@@ -2,7 +2,6 @@ import type { GitConflictChange, GitConflictFile } from "@misty/ui/review";
 import type { GitCommitChange, GitCommitState } from "../git/repository_types";
 import { parseRemoteFolder } from "./remote_folder";
 import type {
-  ProjectGitBlameLine,
   ProjectGitBranchesSnapshot,
   ProjectGitCommitSummary,
   ProjectGitRemoteInfo,
@@ -116,8 +115,8 @@ export type ProjectRequest =
   | { op: "gitSwitchBranch"; name: string; create?: boolean }
   | { op: "gitBranchCreate"; name: string; startPoint?: string | null; checkout?: boolean }
   | { op: "gitRemotesList" }
+  | { op: "gitFetchBranch"; branch: string }
   | { op: "gitPushSafe"; setUpstream?: boolean }
-  | { op: "gitFileBlame"; relative: string }
   | { op: "gitWorktreeList" }
   | { op: "gitWorktreeAdd"; path: string; branch: string; createBranch?: boolean }
   | ProjectChangeRequest;
@@ -140,7 +139,6 @@ export type ProjectResponse =
   | { kind: "gitReview"; data: ProjectGitReview }
   | { kind: "gitMutation"; data: { outcome?: string } }
   | { kind: "gitRemotes"; data: ProjectGitRemoteInfo[] }
-  | { kind: "gitBlame"; data: ProjectGitBlameLine[] }
   | { kind: "gitWorktrees"; data: ProjectGitWorktreeItem[] }
   | { kind: "text"; data: { text: string } };
 
@@ -314,15 +312,16 @@ export function createProjectClient(target: ProjectTarget, call: ProjectCall) {
     async gitRemotesList(): Promise<ProjectGitRemoteInfo[]> {
       return expectKind(await call(target, { op: "gitRemotesList" }), "gitRemotes").data;
     },
+    /** Brings one branch of `origin` up to date there, without touching a file. */
+    async gitFetchBranch(branch: string): Promise<void> {
+      expectKind(await call(target, { op: "gitFetchBranch", branch }), "ok");
+    },
     /** Pushes the open branch. Never replaces what the remote has. */
     async gitPushSafe(opts?: { setUpstream?: boolean }): Promise<{ outcome?: string }> {
       return expectKind(
         await call(target, { op: "gitPushSafe", setUpstream: opts?.setUpstream ?? false }),
         "gitMutation",
       ).data;
-    },
-    async gitFileBlame(relative: string): Promise<ProjectGitBlameLine[]> {
-      return expectKind(await call(target, { op: "gitFileBlame", relative }), "gitBlame").data;
     },
     async gitWorktreeList(): Promise<ProjectGitWorktreeItem[]> {
       return expectKind(await call(target, { op: "gitWorktreeList" }), "gitWorktrees").data;

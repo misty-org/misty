@@ -1,5 +1,6 @@
 use super::AgentPage;
 use base64::Engine;
+use misty_core::text::clip_bytes as clip;
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -14,14 +15,6 @@ fn ring_shown(shown: bool) -> String {
         "(() => {{ const ring = document.getElementById('{RING}'); if (ring) ring.style.visibility = '{}'; }})()",
         if shown { "" } else { "hidden" }
     )
-}
-
-fn clip(text: &str, most: usize) -> &str {
-    let mut end = text.len().min(most);
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    &text[..end]
 }
 
 fn described(cookie: &Value, hidden: bool) -> Value {

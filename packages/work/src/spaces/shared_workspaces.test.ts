@@ -77,7 +77,7 @@ describe("the server's shared workspaces", () => {
         online: [],
         stop_reason: "",
         archived_at: undefined,
-        members: [{ user_id: "ana", setup_version: 0 }],
+        members: [{ user_id: "ana", setup_version: 0, allow_teammate_answers: false }],
       }),
     ]);
   });

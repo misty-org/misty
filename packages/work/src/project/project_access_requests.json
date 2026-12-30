@@ -133,8 +133,8 @@
     "setUpstream": true
   },
   {
-    "op": "gitFileBlame",
-    "relative": "a.ts"
+    "op": "gitFetchBranch",
+    "branch": "topic"
   },
   {
     "op": "gitWorktreeList"

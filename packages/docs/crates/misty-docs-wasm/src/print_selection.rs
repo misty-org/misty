@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Print ▸ Selection (`docs/153` `shell.print-selection`): a throwaway copy of
-//! the document that holds only the selected content, for the print path to
-//! paginate and print.
+//! Print ▸ Selection: a throwaway copy of the document that holds only the
+//! selected content, for the print path to paginate and print.
 //!
 //! # The shape, and why
 //!
 //! Word prints a selection by flowing ONLY the selected content onto fresh
 //! pages from the top of page one, with the document's page setup, headers and
-//! footers; ONLYOFFICE does the same (`Asc.c_oAscPrintType.Selection`, set by
-//! the document context menu's `txtPrintSelection` in
-//! `web-apps/apps/documenteditor/main/app/view/DocumentHolder.js`). That is a
-//! *document*, not a crop of the painted pages, so the copy is built the way the
-//! redline view builds its copy (`compare_view.rs`): a normalized snapshot of
-//! this session opened as a second session the host prints and frees. The live
-//! session is never edited, so nothing reaches its undo stack, its dirty state
-//! or a shared room.
+//! footers. That is a *document*, not a crop of the painted pages, so the copy
+//! is built the way the redline view builds its copy (`compare_view.rs`): a
+//! normalized snapshot of this session opened as a second session the host
+//! prints and frees. The live session is never edited, so nothing reaches its
+//! undo stack, its dirty state or a shared room.
 //!
 //! What the copy keeps: the selected text with every property it had, whole
 //! tables the selection crosses (Word keeps a table whole when a selection

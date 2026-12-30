@@ -58,8 +58,6 @@ export interface TaskDisplay {
   showFinished: boolean;
   includeSubtasks: boolean;
   weekStart: WeekStart;
-  wrapTitles: boolean;
-  showAllPerDay: boolean;
   folded: string[];
   expanded: string[];
 }
@@ -75,8 +73,6 @@ export const defaultDisplay: TaskDisplay = {
   showFinished: false,
   includeSubtasks: true,
   weekStart: 1,
-  wrapTitles: false,
-  showAllPerDay: false,
   folded: ["closed", "canceled", "archived"],
   expanded: [],
 };
@@ -287,50 +283,6 @@ export function viewFilter(viewId: string, me: string): SubjectFilter[] {
   if (viewId === "active") return only("status", ["todo", "in_progress", "in_review"]);
   if (viewId === "backlog") return only("status", ["backlog"]);
   return [];
-}
-
-/** The views a list started with before it had the ones above. One that was changed is kept. */
-const formerViews: readonly TeamView[] = [
-  { id: "tasks", name: "Tasks", layout: "list" },
-  { id: "board", name: "Board", layout: "board" },
-  { id: "roadmap", name: "Roadmap", layout: "timeline" },
-];
-
-const isFormer = (view: TeamView) =>
-  formerViews.some(
-    (item) => item.id === view.id && item.name === view.name && item.layout === view.layout,
-  );
-
-/** Kept views as they were read, or nothing when they can't be used. */
-export function readTeamViews(stored: unknown): TeamViews | undefined {
-  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return undefined;
-  const raw = stored as { views?: unknown; activeId?: unknown };
-  if (!Array.isArray(raw.views)) return undefined;
-  const read = raw.views
-    .filter(
-      (item): item is { id: string; name: string; layout: string } =>
-        Boolean(item) &&
-        typeof item === "object" &&
-        typeof (item as TeamView).id === "string" &&
-        typeof (item as TeamView).name === "string" &&
-        typeof (item as { layout?: unknown }).layout === "string",
-    )
-    // The calendar is a page of its own now. A view that was laid out as one is a list.
-    .filter((item) => item.id !== "calendar")
-    .map((item) => (item.layout === "calendar" ? { ...item, layout: "list" as const } : item))
-    .filter((item): item is TeamView => Object.hasOwn(layoutNames, item.layout))
-    .map((item) => ({ id: item.id, name: item.name, layout: item.layout }));
-  const views = [
-    ...builtInViews.map((view) => ({
-      ...view,
-      layout: read.find((item) => item.id === view.id)?.layout ?? view.layout,
-    })),
-    ...read.filter((view) => !isBuiltInView(view.id) && !isFormer(view)),
-  ];
-  const activeId = views.some((item) => item.id === raw.activeId)
-    ? String(raw.activeId)
-    : defaultViews.activeId;
-  return { views, activeId };
 }
 
 export const activeView = ({ views, activeId }: TeamViews) =>

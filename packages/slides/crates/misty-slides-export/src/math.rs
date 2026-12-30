@@ -20,7 +20,6 @@ const MC: &[&str] = &[MARKUP_COMPATIBILITY];
 const NS_M: &[&str] = misty_slides_import::math::schema::NS_M;
 
 /// `a14:m`'s content.
-// spec-audit: owner=m
 pub(crate) fn patch_text_math(
     w: &mut Writer<'_>,
     el: &Elem,
@@ -69,7 +68,6 @@ pub(crate) fn inline_name(m: &InlineMath) -> (&'static [&'static str], &'static 
     if m.alternate.is_some() {
         (MC, "mc", "AlternateContent")
     } else {
-        // spec-audit: x:drawing/2010/main:<m>
         (A14, "a14", "m")
     }
 }

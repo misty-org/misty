@@ -10,7 +10,6 @@ const MARKED: &[&str] = &[
     "files.places",
     "files.read",
     "files.search",
-    "integration.execute",
 ];
 
 pub(super) fn marked(name: &str, result: Value) -> Value {
@@ -38,7 +37,7 @@ mod tests {
 
     #[test]
     fn marks_what_comes_from_outside_and_leaves_the_rest() {
-        let marked_object = marked("integration.execute", json!({ "data": 1 }));
+        let marked_object = marked("files.list", json!({ "data": 1 }));
         assert_eq!(marked_object["data"], 1);
         assert!(marked_object["untrusted_note"].is_string());
         let wrapped = marked("files.read", json!([1, 2]));

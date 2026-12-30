@@ -2,11 +2,9 @@ import {
   recoverPaneHistoryViews,
   isEmptyTab,
   layoutTabs,
-  migrateTabs,
   activateTab,
 } from "@/features/app-windows/panes/layout_tabs";
 import { reconcileGroupIdentities } from "@/features/app-windows/panes/group_identity";
-import { tidyTabGroups } from "@/features/app-windows/panes/tab_groups";
 import {
   capDockLeaves,
   createDockLeaf,
@@ -40,11 +38,11 @@ export function initialWorkspaceLayout(): WorkspaceLayout {
 }
 
 export function normalizeWorkspaceLayout(layout: WorkspaceLayout): WorkspaceLayout {
-  const migrated = recoverPaneHistoryViews(migrateTabs(layout));
-  const activeId = migrated.activeTabId ?? layoutTabs(migrated)[0].id;
-  const noTabs = layoutTabs(migrated).every(isEmptyTab);
-  const tabs = layoutTabs(migrated).map((tab) => {
-    const source = tab.id === activeId ? migrated : tab;
+  const recovered = recoverPaneHistoryViews(layout);
+  const activeId = recovered.activeTabId ?? layoutTabs(recovered)[0].id;
+  const noTabs = layoutTabs(recovered).every(isEmptyTab);
+  const tabs = layoutTabs(recovered).map((tab) => {
+    const source = tab.id === activeId ? recovered : tab;
     const root = normalizeDockNode(
       fillEmptyDockLeaves(
         capDockLeaves(source.root, maxWorkspacePanes),
@@ -60,7 +58,7 @@ export function normalizeWorkspaceLayout(layout: WorkspaceLayout): WorkspaceLayo
     });
     return { ...tab, ...normalized };
   });
-  return tidyTabGroups(activateTab({ ...migrated, tabs }, activeId));
+  return activateTab({ ...recovered, tabs }, activeId);
 }
 
 export function initialWorkspaceWindow(): WorkspaceWindowsState {

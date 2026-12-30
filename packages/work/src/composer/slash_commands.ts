@@ -1,4 +1,5 @@
 import type { EngineCatalog, EngineCatalogItem } from "./engine_catalog_types";
+import { WORKFLOW_BUILT_IN_SLASH_COMMANDS } from "./workflow_skills";
 
 export interface ComposerSlashTrigger {
   kind: "slash-command" | "skill";
@@ -11,7 +12,12 @@ export interface ComposerSlashTrigger {
 export interface BuiltInSlashCommand {
   name: string;
   description: string;
-  run: () => void;
+  /** Runs right away. `rest` is what else the box holds once the command is taken out of it. */
+  run?: (rest?: string) => void;
+  /** When set, selecting this built-in inserts text into the draft instead of running immediately. */
+  insert?: string;
+  /** When true, this built-in only activates at the start of a message. */
+  promptStartOnly?: boolean;
   /** When false, this built-in is omitted from the menu. */
   available?: boolean;
 }
@@ -23,7 +29,10 @@ export type SlashMenuItem =
       name: string;
       label: string;
       description: string;
-      run: () => void;
+      run?: (rest?: string) => void;
+      insert?: string;
+      disabled?: boolean;
+      disabledReason?: string;
     }
   | {
       id: string;
@@ -33,6 +42,8 @@ export type SlashMenuItem =
       name: string;
       label: string;
       description: string;
+      disabled?: boolean;
+      disabledReason?: string;
     }
   | {
       id: string;
@@ -42,13 +53,34 @@ export type SlashMenuItem =
       name: string;
       label: string;
       description: string;
+      disabled?: boolean;
+      disabledReason?: string;
     };
+
+export const PROMPT_START_ONLY_REASON = "Only allowed at the start of the message";
+
+/** Built-in Misty composer commands offered alongside provider commands and skills. */
+export const MISTY_BUILT_IN_SLASH_COMMANDS: readonly BuiltInSlashCommand[] = [
+  {
+    name: "btw",
+    description: "Ask a quick side question in a forked conversation without interrupting",
+    insert: "/btw ",
+    promptStartOnly: true,
+  },
+  {
+    name: "side",
+    description: "Start a side conversation forked from this chat",
+    insert: "/side ",
+    promptStartOnly: true,
+  },
+  ...WORKFLOW_BUILT_IN_SLASH_COMMANDS,
+];
 
 const BOUNDARY_CHARS = new Set(["-", "_", "/", ":", " "]);
 
 /**
- * Detect a `/` slash command or `$` skill trigger ending at `cursor`. Provider slash commands
- * only activate at the start of the prompt.
+ * Detect a `/` slash command or `$` skill trigger ending at `cursor`, either at the start of the
+ * message or after whitespace (allowing several commands and skills in one message).
  */
 export function detectSlashTrigger(text: string, cursor: number): ComposerSlashTrigger | null {
   const safeCursor = Math.max(0, Math.min(cursor, text.length));
@@ -133,7 +165,12 @@ function scoreItem(item: SlashMenuItem, rawQuery: string): number | null {
   return Number.isFinite(best) ? best : null;
 }
 
-function typeOrder(type: SlashMenuItem["type"]): number {
+function typeOrder(type: SlashMenuItem["type"], skillFirst: boolean): number {
+  if (skillFirst) {
+    if (type === "skill") return 0;
+    if (type === "slash-command") return 1;
+    return 2;
+  }
   if (type === "slash-command") return 0;
   if (type === "provider-slash-command") return 1;
   return 2;
@@ -141,86 +178,136 @@ function typeOrder(type: SlashMenuItem["type"]): number {
 
 /**
  * Build, filter, rank, and deduplicate composer slash/skill items in this order: built-in app
- * commands -> provider slash commands -> skills.
+ * commands -> provider slash commands -> skills (or skills first when triggered with `$`).
  */
 export function buildSlashMenuItems(input: {
   trigger: ComposerSlashTrigger;
   provider: string;
   catalog: EngineCatalog;
   builtIn?: readonly BuiltInSlashCommand[];
+  /** Include Misty's built-in commands (such as `/btw` and `/side`). */
+  includeMistyBuiltIns?: boolean;
+  /** Keep prompt-start-only commands visible as disabled rows when typing mid-message. */
+  showDisabledProviderCommands?: boolean;
+  /** Include commands alongside skills when triggered with `$`. */
+  includeCommandsWithDollar?: boolean;
 }): SlashMenuItem[] {
-  const { trigger, provider, catalog, builtIn = [] } = input;
+  const {
+    trigger,
+    provider,
+    catalog,
+    builtIn = [],
+    includeMistyBuiltIns = false,
+    showDisabledProviderCommands = false,
+    includeCommandsWithDollar = false,
+  } = input;
 
-  if (trigger.kind === "skill") {
-    const skills: SlashMenuItem[] = catalog.skills.map((skill) => ({
-      id: `skill:${provider}:${skill.name}`,
-      type: "skill",
-      provider,
-      skill,
-      name: skill.name,
-      label: `$${skill.name}`,
-      description: skill.description || skill.argumentHint || "Run skill",
-    }));
-    return rankAndDedupe(skills, trigger.query);
-  }
+  const isDollar = trigger.kind === "skill";
+  const skillLabel = (name: string) => (isDollar ? `$${name}` : `/skill:${name}`);
 
-  const activeBuiltIns = builtIn.filter((cmd) => cmd.available !== false);
-  const builtInNames = new Set(activeBuiltIns.map((cmd) => cmd.name.toLowerCase()));
-
-  const builtInItems: SlashMenuItem[] = activeBuiltIns.map((cmd) => ({
-    id: `slash:${cmd.name}`,
-    type: "slash-command",
-    name: cmd.name,
-    label: `/${cmd.name}`,
-    description: cmd.description,
-    run: cmd.run,
-  }));
-
-  // Provider commands only show at prompt start. Built-ins with the same name (e.g. /clear) take
-  // precedence over provider commands.
-  const providerItems: SlashMenuItem[] = trigger.atPromptStart
-    ? catalog.commands
-        .filter((cmd) => !builtInNames.has(cmd.name.toLowerCase()))
-        .map((command) => ({
-          id: `provider-slash-command:${provider}:${command.name}`,
-          type: "provider-slash-command",
-          provider,
-          command,
-          name: command.name,
-          label: `/${command.name}`,
-          description: command.description || command.argumentHint || "Run provider command",
-        }))
-    : [];
-
-  const skillItems: SlashMenuItem[] = catalog.skills.map((skill) => ({
+  const makeSkillItem = (skill: EngineCatalogItem): SlashMenuItem => ({
     id: `skill:${provider}:${skill.name}`,
     type: "skill",
     provider,
     skill,
     name: skill.name,
-    label: `/skill:${skill.name}`,
+    label: skillLabel(skill.name),
     description: skill.description || skill.argumentHint || "Run skill",
-  }));
+  });
 
-  return rankAndDedupe([...builtInItems, ...providerItems, ...skillItems], trigger.query);
+  if (isDollar && !includeCommandsWithDollar) {
+    return rankAndDedupe(catalog.skills.map(makeSkillItem), trigger.query, true);
+  }
+
+  const combinedBuiltIns = includeMistyBuiltIns
+    ? [...builtIn, ...MISTY_BUILT_IN_SLASH_COMMANDS]
+    : [...builtIn];
+  const seenBuiltIns = new Set<string>();
+  const activeBuiltIns: BuiltInSlashCommand[] = [];
+  for (const cmd of combinedBuiltIns) {
+    if (cmd.available === false) continue;
+    const key = cmd.name.toLowerCase();
+    if (seenBuiltIns.has(key)) continue;
+    seenBuiltIns.add(key);
+    activeBuiltIns.push(cmd);
+  }
+  const builtInNames = new Set(activeBuiltIns.map((cmd) => cmd.name.toLowerCase()));
+
+  const builtInItems: SlashMenuItem[] = activeBuiltIns.flatMap((cmd): SlashMenuItem[] => {
+    const startBlocked = Boolean(cmd.promptStartOnly && !trigger.atPromptStart);
+    if (startBlocked && !showDisabledProviderCommands) return [];
+    return [
+      {
+        id: `slash:${cmd.name}`,
+        type: "slash-command",
+        name: cmd.name,
+        label: `/${cmd.name}`,
+        description: cmd.description,
+        run: cmd.run,
+        insert: cmd.insert,
+        ...(startBlocked ? { disabled: true, disabledReason: PROMPT_START_ONLY_REASON } : {}),
+      },
+    ];
+  });
+  const builtInItemNames = new Set(builtInItems.map((item) => item.name.toLowerCase()));
+
+  // Built-ins (including Misty workflow skills) take precedence over duplicate catalog skills with the same name.
+  const skillItems: SlashMenuItem[] = catalog.skills
+    .filter((skill) => !builtInItemNames.has(skill.name.toLowerCase()))
+    .map(makeSkillItem);
+
+  // Provider commands only run at prompt start. Mid-message they are omitted unless the caller asks
+  // to display them disabled with an explanation. Built-ins with the same name take precedence.
+  const providerItems: SlashMenuItem[] =
+    trigger.atPromptStart || showDisabledProviderCommands
+      ? catalog.commands
+          .filter((cmd) => !builtInNames.has(cmd.name.toLowerCase()))
+          .map((command) => ({
+            id: `provider-slash-command:${provider}:${command.name}`,
+            type: "provider-slash-command" as const,
+            provider,
+            command,
+            name: command.name,
+            label: `/${command.name}`,
+            description: command.description || command.argumentHint || "Run provider command",
+            ...(!trigger.atPromptStart
+              ? { disabled: true, disabledReason: PROMPT_START_ONLY_REASON }
+              : {}),
+          }))
+      : [];
+
+  const ordered = isDollar
+    ? [...skillItems, ...builtInItems, ...providerItems]
+    : [...builtInItems, ...providerItems, ...skillItems];
+
+  return rankAndDedupe(ordered, trigger.query, isDollar);
 }
 
-function rankAndDedupe(items: readonly SlashMenuItem[], query: string): SlashMenuItem[] {
+function rankAndDedupe(
+  items: readonly SlashMenuItem[],
+  query: string,
+  skillFirst: boolean,
+): SlashMenuItem[] {
   const normalized = normalizeQuery(query);
-  const ranked: Array<{ item: SlashMenuItem; score: number; tie: string }> = [];
+  const ranked: Array<{ item: SlashMenuItem; disabled: number; score: number; tie: string }> = [];
 
   for (const item of items) {
     const score = normalized ? scoreItem(item, normalized) : 0;
     if (score === null) continue;
     ranked.push({
       item,
+      disabled: item.disabled ? 1 : 0,
       score,
-      tie: `${typeOrder(item.type)}\0${item.name.toLowerCase()}`,
+      tie: `${typeOrder(item.type, skillFirst)}\0${item.name.toLowerCase()}`,
     });
   }
 
   if (normalized) {
-    ranked.sort((a, b) => a.score - b.score || a.tie.localeCompare(b.tie));
+    ranked.sort(
+      (a, b) => a.disabled - b.disabled || a.score - b.score || a.tie.localeCompare(b.tie),
+    );
+  } else {
+    ranked.sort((a, b) => a.disabled - b.disabled);
   }
 
   const seen = new Set<string>();
@@ -239,13 +326,15 @@ function rankAndDedupe(items: readonly SlashMenuItem[], query: string): SlashMen
 export function applySlashSelection(
   text: string,
   trigger: ComposerSlashTrigger,
-  item: Exclude<SlashMenuItem, { type: "slash-command" }>,
+  item: SlashMenuItem,
 ): { text: string; cursor: number } {
   const rawInsert =
-    item.type === "provider-slash-command"
-      ? item.command.insert || `/${item.command.name} `
-      : item.skill.insert ||
-        (trigger.kind === "skill" ? `$${item.skill.name} ` : `/${item.skill.name} `);
+    item.type === "slash-command"
+      ? item.insert || `/${item.name} `
+      : item.type === "provider-slash-command"
+        ? item.command.insert || `/${item.command.name} `
+        : item.skill.insert ||
+          (trigger.kind === "skill" ? `$${item.skill.name} ` : `/${item.skill.name} `);
   const insert = rawInsert.endsWith(" ") ? rawInsert : `${rawInsert} `;
   const nextText = text.slice(0, trigger.rangeStart) + insert + text.slice(trigger.rangeEnd);
   return { text: nextText, cursor: trigger.rangeStart + insert.length };

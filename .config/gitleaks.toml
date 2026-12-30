@@ -23,24 +23,39 @@ id = "generic-api-key"
 [[rules.allowlists]]
 description = "Message ids in recorded engine sessions"
 condition = "AND"
-paths = ['''^desktop/src-tauri/crates/engine/testdata/''']
+paths = ['''^desktop/src-tauri/crates/misty-agents/testdata/''']
 regexTarget = "match"
 regexes = ['''api_message_id":"msg_[A-Za-z0-9]+''']
 [[rules.allowlists]]
-description = "Placeholder tokens"
+description = "Placeholder keys in tests, and names of local storage keys"
 condition = "AND"
 paths = [
-  '''^desktop/src-tauri/src/engines/hosted_tests\.rs$''',
-  '''^desktop/src-tauri/crates/host/terminal/platform/windows/notifications\.rs$''',
+  '''^desktop/src/features/agents/bots/bot_results_store\.ts$''',
+  '''^desktop/src-tauri/crates/misty-agents/src/engine/history_seed\.rs$''',
+  '''^desktop/src-tauri/src/agents/run_control/decision_log\.rs$''',
+  '''^desktop/src-tauri/src/config/usage_limits/cursor\.rs$''',
+  '''^desktop/src-tauri/src/engines/agent_host_tests\.rs$''',
+  '''^desktop/src-tauri/src/project/server_wizard_tests\.rs$''',
+  '''^desktop/src-tauri/src/project/server_wizard/access\.rs$''',
 ]
-regexTarget = "match"
-regexes = ['''0123456789abcdef''']
+regexTarget = "line"
+regexes = [
+  '''BOT_[A-Z]+_KEY = "misty\.bots\.''',
+  '''(?:supersecret|My api_key=|hmcp_test|AAAAC3Nza|q83vEjRWe|eyJhbGciO)''',
+]
+
+[[rules]]
+id = "curl-auth-header"
+[[rules.allowlists]]
+description = "A made-up header in a redaction test"
+regexTarget = "line"
+regexes = ['''Bearer supersecret123''']
 
 [[rules]]
 id = "jwt"
 [[rules.allowlists]]
 description = "The example proof published in RFC 9449"
 condition = "AND"
-paths = ['''^desktop/src-tauri/crates/session/lib\.rs$''']
+paths = ['''^desktop/src-tauri/crates/misty-core/src/auth/mod\.rs$''']
 regexTarget = "line"
 regexes = ['''const RFC_9449_PROOF''']

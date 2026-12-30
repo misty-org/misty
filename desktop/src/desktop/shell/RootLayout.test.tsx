@@ -32,7 +32,7 @@ vi.mock("@/features/account", () => ({
 }));
 vi.mock("@/features/settings", () => ({ useDocumentAppAppearance: () => undefined }));
 vi.mock("@/setup/ShortcutRuntime", () => ({ ShortcutRuntime: () => null }));
-vi.mock("@/features/agents", () => ({ RunNotifier: () => null, HostAlerts: () => null }));
+vi.mock("@/features/agents", () => ({ HostAlerts: () => null }));
 vi.mock("@/features/app-windows", () => ({ TrayVisibility: () => null }));
 vi.mock("@/shared/hooks/use_app_zoom", () => ({ useAppZoom: () => host.zoom }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.tauri }));

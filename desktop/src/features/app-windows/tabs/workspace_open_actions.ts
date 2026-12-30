@@ -1,7 +1,9 @@
 import {
+  activateTab,
   allLayoutViews,
   appendTab,
   appendTabBehind,
+  layoutTabs,
   mapLayoutViews,
   singleViewTab,
 } from "@/features/app-windows/panes/layout_tabs";
@@ -14,9 +16,10 @@ import {
 import type {
   OpenWorkspaceSurfaceRequest,
   WorkspaceLayout,
+  WorkspacePane,
   WorkspaceView,
 } from "./workspace_views";
-import { onePerPage, pageOfRoute } from "./pages";
+import { onePerPage, pageHasTabs, pageOfRoute, type MistyPage } from "./pages";
 import {
   canCloseWorkspaceView,
   compareViewRecency,
@@ -38,6 +41,41 @@ function viewsOfPage(layout: WorkspaceLayout, route: string): WorkspaceView[] {
     );
 }
 
+const activeViewOf = (pane: WorkspacePane): WorkspaceView | undefined =>
+  pane.views.find((view) => view.id === pane.activeViewId) ?? pane.views[0];
+
+/** Where a new tab of a page goes: the asked pane, the one in front, or the page's last used one. */
+function paneOfPage(layout: WorkspaceLayout, page: MistyPage, paneId?: string) {
+  const places = layoutTabs(layout).flatMap((tab) =>
+    dockLeaves(tab.root).flatMap((pane) => {
+      const view = activeViewOf(pane);
+      return view && (view.placeholder ? pane.id === paneId : pageOfRoute(view.route) === page)
+        ? [{ tab, pane, view }]
+        : [];
+    }),
+  );
+  return (
+    places.find(({ pane }) => pane.id === paneId) ??
+    places.find(({ pane }) => pane.id === layout.focusedPaneId) ??
+    places.sort((a, b) => compareViewRecency(a.view, b.view))[0]
+  );
+}
+
+function viewFor(request: OpenWorkspaceSurfaceRequest, now: number): WorkspaceView {
+  return {
+    id: createDockId("tab"),
+    surfaceId: request.surfaceId,
+    groupKey: request.groupKey,
+    instanceKey: createDockId("tab"),
+    title: request.title,
+    route: request.route,
+    sidebarVisible: request.sidebarVisible ?? true,
+    state: request.state ?? {},
+    createdAt: now,
+    lastFocusedAt: now,
+  };
+}
+
 export function workspaceOpenActions(
   set: StoreApi<WorkspaceStore>["setState"],
   get: () => WorkspaceStore,
@@ -49,6 +87,7 @@ export function workspaceOpenActions(
   | "openDestination"
   | "commitPlaceholder"
   | "addSurface"
+  | "addTab"
   | "newTab"
 > {
   const showInPage = (open: WorkspaceView, request: OpenWorkspaceSurfaceRequest) => {
@@ -92,16 +131,24 @@ export function workspaceOpenActions(
       const pane =
         findDockLeaf(current.layout.root, request.paneId ?? current.layout.focusedPaneId) ??
         dockLeaves(current.layout.root)[0];
-      const previous = pane.views[0];
+      const previous = activeViewOf(pane);
+      // Another page never takes the place of one tab among several.
+      const mayReplace =
+        pane.views.length < 2 ||
+        (previous && pageOfRoute(previous.route) === pageOfRoute(request.route));
       const replacePane =
         !request.background &&
+        mayReplace &&
         Boolean(previous?.placeholder || previous?.fresh) &&
         (!request.forceNew || Boolean(request.paneId));
       // An empty pane beside another was opened to hold what is picked next.
       const fillsSplit = replacePane && dockLeaves(current.layout.root).length > 1;
       if (!request.forceNew && !fillsSplit) {
         const [open] = viewsOfPage(current.layout, request.route);
-        if (open && request.background) return open;
+        if (open && request.background)
+          return open.route === request.route || !pageHasTabs(pageOfRoute(request.route))
+            ? open
+            : get().addTab(request);
         if (open) {
           get().focusView(open.id);
           if (open.route !== request.route && canCloseWorkspaceView(open))
@@ -110,25 +157,16 @@ export function workspaceOpenActions(
         }
       }
       const now = nextWorkspaceFocusTimestamp(current.layout);
-      const tab: WorkspaceView = {
-        id: createDockId("tab"),
-        surfaceId: request.surfaceId,
-        groupKey: request.groupKey,
-        instanceKey: createDockId("tab"),
-        title: request.title,
-        route: request.route,
-        sidebarVisible: request.sidebarVisible ?? true,
-        state: request.state ?? {},
-        createdAt: now,
-        lastFocusedAt: now,
-      };
+      const tab = viewFor(request, now);
       const layout = replacePane
         ? {
             ...current.layout,
             focusedPaneId: pane.id,
             root: mapDockLeaf(current.layout.root, pane.id, (leaf) => ({
               ...leaf,
-              views: [tab],
+              views: previous
+                ? leaf.views.map((view) => (view.id === previous.id ? tab : view))
+                : [tab],
               activeViewId: tab.id,
               history: undefined,
             })),
@@ -177,6 +215,46 @@ export function workspaceOpenActions(
       }));
     },
     addSurface: (request) => get().openSurface({ ...request, forceNew: true }),
+    addTab: (request) => {
+      const page = pageOfRoute(request.route);
+      if (!pageHasTabs(page)) return get().openSurface(request);
+      const open = viewsOfPage(get().layout, request.route)[0];
+      if (!request.forceNew && open?.route === request.route) {
+        if (!request.background) get().focusView(open.id);
+        return open;
+      }
+      const current = get();
+      const place = paneOfPage(current.layout, page, request.paneId);
+      if (!place) return get().openSurface({ ...request, forceNew: true, paneId: undefined });
+      const { background } = request;
+      const now = nextWorkspaceFocusTimestamp(current.layout);
+      const added = { ...viewFor(request, now), ...(background ? { lastFocusedAt: 0 } : {}) };
+      const root = mapDockLeaf(place.tab.root, place.pane.id, (pane) => {
+        const at = pane.views.findIndex((view) => view.id === place.view.id);
+        const views = [...pane.views];
+        views.splice(place.view.placeholder ? at : at + 1, place.view.placeholder ? 1 : 0, added);
+        const stays = background && !place.view.placeholder;
+        return { ...pane, views, activeViewId: stays ? pane.activeViewId : added.id };
+      });
+      const tabs = layoutTabs(current.layout).map((tab) =>
+        tab.id === place.tab.id
+          ? { ...tab, root, focusedPaneId: background ? tab.focusedPaneId : place.pane.id }
+          : tab,
+      );
+      const shown = background ? (current.layout.activeTabId ?? place.tab.id) : place.tab.id;
+      set({
+        ...withLayout(current, activateTab({ ...current.layout, tabs }, shown)),
+        ...(background
+          ? {}
+          : {
+              lastUsedViewByGroup: {
+                ...current.lastUsedViewByGroup,
+                ...lastUsedUpdatesForView(added, added.id),
+              },
+            }),
+      });
+      return added;
+    },
     newTab: (route) => {
       const current = get(),
         idle = createDefaultWorkspaceView(),

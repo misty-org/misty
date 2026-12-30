@@ -14,7 +14,7 @@ use crate::{BrowserEngineEvent, CefBrowserManager, NativeWindowHandle};
 use cef::*;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::ffi::{c_void, CString};
+use std::ffi::{CString, c_void};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -29,7 +29,6 @@ struct Page {
     below: bool,
     full_screen: bool,
     closing: bool,
-    profile: String,
 }
 
 struct Profile {
@@ -326,16 +325,11 @@ pub(crate) fn open(
                     below,
                     full_screen: false,
                     closing: false,
-                    profile: spec.profile_id.clone(),
                 },
             );
         });
-        let mut window_delegate = PageWindow::new(
-            tab_id.clone(),
-            RefCell::new(view),
-            initial,
-            manager.clone(),
-        );
+        let mut window_delegate =
+            PageWindow::new(tab_id.clone(), RefCell::new(view), initial, manager.clone());
         if window_create_top_level(Some(&mut window_delegate)).is_none() {
             PAGES.with(|pages| pages.borrow_mut().remove(&tab_id));
             crate::live::on_browser_closed(&tab_id);
@@ -692,19 +686,15 @@ pub fn opened_since_on_ui_thread(_before: usize) -> bool {
     false
 }
 
-pub fn profile_on_ui_thread(tab_id: &str) -> Option<String> {
-    page(tab_id, |page| page.profile.clone())
-}
-
 #[cfg(windows)]
 mod os {
-    use crate::tab::TabBounds;
     use crate::NativeWindowHandle;
+    use crate::tab::TabBounds;
     use windows::Win32::Foundation::{HWND, POINT};
     use windows::Win32::Graphics::Gdi::ClientToScreen;
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, GWLP_HWNDPARENT, WS_EX_TOOLWINDOW,
+        GWL_EXSTYLE, GWLP_HWNDPARENT, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_TOOLWINDOW,
     };
 
     pub(super) fn screen_rect(parent: NativeWindowHandle, bounds: TabBounds) -> cef::Rect {
@@ -733,15 +723,19 @@ mod os {
         unsafe {
             SetWindowLongPtrW(child_hwnd, GWLP_HWNDPARENT, parent.0 as isize);
             let ex_style = GetWindowLongPtrW(child_hwnd, GWL_EXSTYLE);
-            SetWindowLongPtrW(child_hwnd, GWL_EXSTYLE, ex_style | WS_EX_TOOLWINDOW.0 as isize);
+            SetWindowLongPtrW(
+                child_hwnd,
+                GWL_EXSTYLE,
+                ex_style | WS_EX_TOOLWINDOW.0 as isize,
+            );
         }
     }
 }
 
 #[cfg(target_os = "linux")]
 mod os {
-    use crate::tab::TabBounds;
     use crate::NativeWindowHandle;
+    use crate::tab::TabBounds;
     use std::ffi::CString;
 
     pub(super) fn screen_rect(parent: NativeWindowHandle, bounds: TabBounds) -> cef::Rect {
@@ -822,8 +816,8 @@ mod os {
 
 #[cfg(not(any(windows, target_os = "linux")))]
 mod os {
-    use crate::tab::TabBounds;
     use crate::NativeWindowHandle;
+    use crate::tab::TabBounds;
 
     pub(super) fn screen_rect(_parent: NativeWindowHandle, bounds: TabBounds) -> cef::Rect {
         cef::Rect {

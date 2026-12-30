@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
-import { loadRunEntry, rememberRun, type RunEntry } from "./run_contexts";
+import { loadRunEntry, rememberRun } from "./run_contexts";
 
 const store = vi.hoisted(() => ({ revision: 0, state: null as unknown, conflicts: 0 }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
@@ -29,19 +29,8 @@ const request = (over: Partial<AiInvocationRequest> = {}) =>
     permissionMode: "auto",
     collaborationMode: "act",
     executionMode: "agent",
-    attachmentIds: ["file-1"],
-    attachmentNames: { "file-1": "a.pdf" },
     ...over,
   }) as AiInvocationRequest;
-
-const browserTab = {
-  deviceId: "device",
-  kind: "browser_tab" as const,
-  opaqueRef: "tab-scope-1",
-  capabilities: ["browser.snapshot"],
-  metadata: { app_id: "browser", window_label: "main" },
-  runGrant: { payload: "p", signature: "s" },
-};
 
 beforeEach(() => {
   store.revision = 0;
@@ -50,24 +39,23 @@ beforeEach(() => {
 });
 
 it("binds Space tools to the originating window without adding a screen grant", async () => {
-  await rememberRun("run", undefined, request({ spaceId: "space", windowLabel: undefined }), []);
+  await rememberRun("run", undefined, request({ spaceId: "space", windowLabel: undefined }));
   expect(await loadRunEntry("run")).toMatchObject({
     windowLabel: "",
     toolsWindowLabel: "tools-host",
   });
-  await rememberRun("explicit", undefined, request(), []);
+  await rememberRun("explicit", undefined, request());
   expect(await loadRunEntry("explicit")).toMatchObject({
     windowLabel: "main",
     toolsWindowLabel: "main",
   });
-  await rememberRun("personal", undefined, request({ windowLabel: undefined }), []);
+  await rememberRun("personal", undefined, request({ windowLabel: undefined }));
   expect((await loadRunEntry("personal"))?.toolsWindowLabel).toBe("");
 });
 
 it("carries what the run was sent with", async () => {
-  await rememberRun("run", "conversation", request(), [browserTab]);
-  const entry = (await loadRunEntry("run")) as RunEntry;
-  expect(entry).toMatchObject({
+  await rememberRun("run", "conversation", request());
+  expect(await loadRunEntry("run")).toMatchObject({
     agentId: "agent",
     taskId: "task",
     windowLabel: "main",
@@ -75,47 +63,34 @@ it("carries what the run was sent with", async () => {
     permissionMode: "auto",
     collaborationMode: "act",
     executionMode: "agent",
-    attachments: [{ id: "file-1", name: "a.pdf" }],
-  });
-  expect(entry.contexts[0]).toMatchObject({
-    opaqueRef: "tab-scope-1",
-    runGrant: browserTab.runGrant,
   });
 });
 
 it("survives anything a window remembers: another read finds it", async () => {
-  await rememberRun("run", undefined, request(), []);
-  await rememberRun("other", undefined, request(), []);
+  await rememberRun("run", undefined, request());
+  await rememberRun("other", undefined, request());
   expect(await loadRunEntry("run")).not.toBeNull();
   expect(await loadRunEntry("other")).not.toBeNull();
 });
 
 it("reads any mode it doesn't know as Ask", async () => {
-  await rememberRun("run", undefined, request({ permissionMode: undefined }), []);
+  await rememberRun("run", undefined, request({ permissionMode: undefined }));
   expect((await loadRunEntry("run"))?.permissionMode).toBe("ask");
 });
 
 it("retries when another window saved first, keeping both", async () => {
-  await rememberRun("first", undefined, request(), []);
+  await rememberRun("first", undefined, request());
   store.conflicts = 2;
-  await rememberRun("second", undefined, request(), []);
+  await rememberRun("second", undefined, request());
   expect(await loadRunEntry("first")).not.toBeNull();
   expect(await loadRunEntry("second")).not.toBeNull();
 });
 
-it("keeps the tabs it had when the same request is sent again", async () => {
-  const second = { ...browserTab, opaqueRef: "tab-scope-2" };
-  await rememberRun("run", undefined, request(), [browserTab, second]);
-  await rememberRun("run", undefined, request(), [browserTab]);
-  const entry = (await loadRunEntry("run")) as RunEntry;
-  expect(entry.contexts.map((item) => item.opaqueRef)).toEqual(["tab-scope-1", "tab-scope-2"]);
-});
-
 it("forgets runs older than a day", async () => {
-  await rememberRun("old", undefined, request(), []);
+  await rememberRun("old", undefined, request());
   const now = Date.now();
   const spy = vi.spyOn(Date, "now").mockReturnValue(now + 25 * 3_600_000);
-  await rememberRun("new", undefined, request(), []);
+  await rememberRun("new", undefined, request());
   spy.mockRestore();
   const runs = (store.state as { runs: Record<string, unknown> }).runs;
   expect(Object.keys(runs)).toEqual(["new"]);

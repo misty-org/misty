@@ -18,7 +18,7 @@ import {
   useNotice,
   type MessageTool,
 } from "@misty/ui";
-import { LinkPreviews } from "@/features/files";
+import { LinkPreviews } from "@/features/file-access";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import { MessageAttachments } from "./MessageAttachments";

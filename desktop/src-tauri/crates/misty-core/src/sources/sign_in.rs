@@ -1,5 +1,5 @@
 //! Signing in to Google Drive, OneDrive and Dropbox, under clients the person registers with each
-//! vendor and enters in Settings, on a computer or a phone. A sign-in uses PKCE and a state value,
+//! vendor and enters in Hub, on a computer or a phone. A sign-in uses PKCE and a state value,
 //! opens the vendor's own page in the system's browser, and listens for the answer on this device.
 //! Google and Microsoft take any port there; Dropbox matches its redirect exactly, so its sign-in
 //! always listens on 127.0.0.1:53682. Whoever asks keeps the tokens; this module only gets them.
@@ -122,7 +122,9 @@ fn vendor(service: &str, clients: &ClientIds) -> Option<Vendor> {
 fn ready_vendor(service: &str, clients: &ClientIds) -> Result<Vendor, String> {
     let vendor = vendor(service, clients).ok_or("Misty doesn't sign in to that storage.")?;
     if vendor.client_id.is_empty() {
-        return Err("Add that storage's client ID in Settings, then sign in again.".into());
+        return Err(
+            "Add that storage's client ID in Hub, under Storage, then sign in again.".into(),
+        );
     }
     Ok(vendor)
 }
@@ -172,7 +174,7 @@ fn tokens_of(accepted: bool, answer: &Value) -> Result<Secrets, String> {
         return Err(match answer["error"].as_str() {
             Some("invalid_grant") => "That sign-in ended. Sign in again.",
             Some("invalid_client" | "unauthorized_client") => {
-                "The storage refused the client in Settings. Check its ID and secret."
+                "The storage refused the client in Hub, under Storage. Check its ID and secret."
             }
             _ => "The storage didn't accept the sign-in.",
         }

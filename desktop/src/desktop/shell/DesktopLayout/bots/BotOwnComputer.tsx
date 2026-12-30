@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, SettingsRow, Switch, Text, useConfirmDelete } from "@misty/ui";
+import { Moon, RotateCcw, SlidersHorizontal, Sun } from "lucide-react";
+import { ActionBar, SettingsRow, Switch, Text, notify, useConfirmDelete } from "@misty/ui";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
 import {
   botComputerState,
   prepareBotComputer,
   resetBotComputer,
+  sleepBotComputer,
+  wakeBotComputer,
   type BotComputerState,
 } from "@/native/bot_computer";
-import { formatBytes } from "@/shared/lib/format";
+import { errorText, formatBytes } from "@/shared/lib/format";
 import { saveBotChange } from "./bot_cards";
+import { BotComputerManageDialog } from "./BotOwnComputerPanels";
 import type { BotComputer } from "./use_computers";
 
 function stateWords(state: BotComputerState): string {
@@ -17,16 +21,24 @@ function stateWords(state: BotComputerState): string {
       ? state.download_bytes
         ? `Downloading, ${Math.min(99, Math.floor((state.got_bytes / state.download_bytes) * 100))}%`
         : "Downloading"
-      : { none: "Not used yet", starting: "Starting", running: "On", stopped: "Off" }[state.state];
+      : {
+          none: "Not used yet",
+          starting: "Starting",
+          running: "On",
+          sleeping: "Sleeping (state saved)",
+          stopped: "Off",
+        }[state.state];
   return state.bytes ? `${doing}, ${formatBytes(state.bytes)}` : doing;
 }
 
-/** Whether a Bot works in a small computer of its own, what that one is doing, and the way to erase it. */
+/** Whether a Bot works in a small computer of its own, what that one is doing, sleep/wake, setup scripts, refused requests, and reset. */
 export function BotOwnComputer({ bot, computer }: { bot: StoredBotRecord; computer: BotComputer }) {
   const { botId } = bot;
   const on = Boolean(bot.card.own_computer);
   const { here } = computer;
   const [state, setState] = useState<BotComputerState | null>(null);
+  const [powerBusy, setPowerBusy] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
   const { confirm, dialog } = useConfirmDelete();
 
   const read = useCallback(
@@ -52,7 +64,35 @@ export function BotOwnComputer({ bot, computer }: { bot: StoredBotRecord; comput
     if (!here || !next || !useBotsStore.getState().botsById[botId]?.card.own_computer) return;
     await prepareBotComputer(botId)
       .then(setState)
-      .catch(() => undefined);
+      .catch((cause: unknown) => {
+        notify({ message: errorText(cause), tone: "error" });
+      });
+  };
+
+  const handleSleep = async () => {
+    setPowerBusy(true);
+    try {
+      const next = await sleepBotComputer(botId);
+      setState(next);
+      notify({ message: `${bot.name}’s computer is sleeping with its disk snapshot preserved.` });
+    } catch (cause) {
+      notify({ tone: "error", message: errorText(cause) });
+    } finally {
+      setPowerBusy(false);
+    }
+  };
+
+  const handleWake = async () => {
+    setPowerBusy(true);
+    try {
+      const next = await wakeBotComputer(botId);
+      setState(next);
+      notify({ message: `${bot.name}’s computer woke up.` });
+    } catch (cause) {
+      notify({ tone: "error", message: errorText(cause) });
+    } finally {
+      setPowerBusy(false);
+    }
   };
 
   const shown = here ? state : null;
@@ -61,6 +101,9 @@ export function BotOwnComputer({ bot, computer }: { bot: StoredBotRecord; comput
     shown && !on && shown.state === "none" && shown.download_bytes
       ? ` Downloads ${formatBytes(shown.download_bytes)} the first time.`
       : "";
+  const canSleep = shown?.state === "running";
+  const canWake = shown?.state === "sleeping" || shown?.state === "stopped";
+
   return (
     <>
       <SettingsRow
@@ -81,22 +124,69 @@ export function BotOwnComputer({ bot, computer }: { bot: StoredBotRecord; comput
           <Text size="meta" tone="muted">
             {stateWords(shown)}
           </Text>
-          <Button
+          <ActionBar
+            label="Computer actions"
             size="sm"
-            disabled={!shown.bytes}
-            onClick={() =>
-              void confirm({
-                title: `Reset ${bot.name}’s computer?`,
-                what: "Everything on it is erased for good. Its chat, its settings and your own files stay.",
-                confirmLabel: "Reset",
-                onConfirm: () => resetBotComputer(botId).then(read),
-              })
-            }
-          >
-            Reset
-          </Button>
+            width="content"
+            items={[
+              ...(canSleep
+                ? [
+                    {
+                      id: "sleep",
+                      icon: Moon,
+                      label: "Sleep",
+                      variant: "secondary" as const,
+                      priority: 3,
+                      disabled: powerBusy,
+                      onSelect: () => void handleSleep(),
+                    },
+                  ]
+                : canWake
+                  ? [
+                      {
+                        id: "wake",
+                        icon: Sun,
+                        label: "Wake",
+                        variant: "secondary" as const,
+                        priority: 3,
+                        disabled: powerBusy || Boolean(cannot),
+                        onSelect: () => void handleWake(),
+                      },
+                    ]
+                  : []),
+              {
+                id: "manage",
+                icon: SlidersHorizontal,
+                label: "Setup & network",
+                variant: "secondary",
+                priority: 2,
+                onSelect: () => setManageOpen(true),
+              },
+              {
+                id: "reset",
+                icon: RotateCcw,
+                label: "Reset",
+                priority: 1,
+                disabled: !shown.bytes || powerBusy,
+                onSelect: () =>
+                  void confirm({
+                    title: `Reset ${bot.name}’s computer?`,
+                    what: "Everything on it is erased for good. Its chat, its settings and your own files stay.",
+                    confirmLabel: "Reset",
+                    onConfirm: () => resetBotComputer(botId).then(read),
+                  }),
+              },
+            ]}
+          />
         </SettingsRow>
       ) : null}
+      <BotComputerManageDialog
+        open={manageOpen}
+        botId={botId}
+        botName={bot.name}
+        allowedHosts={bot.card.allowed_network_hosts ?? []}
+        onClose={() => setManageOpen(false)}
+      />
       {dialog}
     </>
   );

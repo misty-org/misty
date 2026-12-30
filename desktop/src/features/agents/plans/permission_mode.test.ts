@@ -10,12 +10,6 @@ const conversation = (
 ): ConversationCollaboration => ({
   mode: "act",
   permissionMode: "",
-  agentPermissionMode: "auto",
-  checklists: [],
-  plan: null,
-  planHistory: [],
-  questionSets: [],
-  runningInvocationId: "",
   ...overrides,
 });
 

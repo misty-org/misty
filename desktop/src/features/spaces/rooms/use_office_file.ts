@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { notify } from "@misty/ui";
+import { isPdf } from "@misty/work/files/file_kinds";
+import {
+  errorTextOf,
+  isOfflineLikeError,
+  registerSyncFlusher,
+  syncStatusActions,
+} from "@/features/sync";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import {
@@ -126,6 +133,8 @@ export function useOfficeFile(
 
   const show = useCallback((bytes: Uint8Array, version = 0) => {
     shown.current = Math.max(shown.current, version);
+    // A PDF is never put in an open editor. Its viewer takes the editor's place.
+    if (isPdf(bytes)) remoteBytesRef.current = null;
     if (remoteBytesRef.current) {
       void remoteBytesRef.current(bytes);
       return;
@@ -141,6 +150,11 @@ export function useOfficeFile(
   });
 
   const saveSoon = useCallback(() => {
+    syncStatusActions.markSyncing(`doc:${latest.current.id}`, {
+      kind: "document",
+      title: latest.current.name,
+      pendingCount: 1,
+    });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       timer.current = 0;
@@ -148,15 +162,30 @@ export function useOfficeFile(
     }, SAVE_AFTER_MS);
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const syncId = `doc:${id}`;
+    const saving = saves.current;
+    const stopFlusher = registerSyncFlusher(
+      `office-file:${id}`,
+      async () => {
+        if (timer.current) {
+          window.clearTimeout(timer.current);
+          timer.current = 0;
+          saveRef.current?.();
+        }
+      },
+      syncId,
+    );
+    return () => {
+      stopFlusher();
       if (timer.current) {
         window.clearTimeout(timer.current);
         saveRef.current?.();
+      } else if (!saving.failed && saving.running === 0) {
+        syncStatusActions.removeItem(syncId);
       }
-    },
-    [],
-  );
+    };
+  }, [id]);
 
   // Both kept: the person's is the newest version, and the agent's is one of the versions in the file's details.
   const tellBothKept = useCallback(() => {
@@ -248,9 +277,31 @@ export function useOfficeFile(
             tellBothKept();
           }
           announceArtifact(saved);
+          syncStatusActions.markSynced(`doc:${latest.current.id}`, {
+            kind: "document",
+            title: latest.current.name,
+          });
           void broadcastBytes(copy, saved.current_version);
-        } catch {
+        } catch (cause) {
           now.failed = true;
+          const syncId = `doc:${latest.current.id}`;
+          if (isOfflineLikeError(cause)) {
+            syncStatusActions.markOfflineWaiting(syncId, {
+              kind: "document",
+              title: latest.current.name,
+              pendingCount: 1,
+            });
+          } else {
+            syncStatusActions.markSyncError(
+              syncId,
+              errorTextOf(cause, "Changes couldn't be saved."),
+              {
+                kind: "document",
+                title: latest.current.name,
+                pendingCount: 1,
+              },
+            );
+          }
           // An agent that saved at the same moment stood in the way. It is tried again.
           if (!held.current || held.current.retried)
             notify({ message: "Changes couldn't be saved.", tone: "error" });

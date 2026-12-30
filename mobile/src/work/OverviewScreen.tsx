@@ -31,7 +31,9 @@ import { usePlace, useStore } from "@/model/store";
 import { readTurn } from "@/model/turn_reading";
 import type { Conversation } from "@/model/types";
 import type { Pages, PagesNavigation } from "@/shell/pages";
+import { BuildRows } from "./chat_work/BuildRows";
 import { backgroundWork } from "./TasksScreen";
+import { ThreadMediaPanel } from "./ThreadMediaPanel";
 
 const icons: Record<string, LucideIcon> = {
   tokens: ArrowDownUp,
@@ -98,6 +100,7 @@ function Overview({ conversation, navigation }: { conversation: Conversation; na
         <GroupRow icon={GitPullRequest} label="Pull requests" onPress={() => navigation.navigate("PullRequests", { workspaceId })} />
         <GroupRow icon={CircleDot} label="Issues" onPress={() => navigation.navigate("Issues", { workspaceId })} />
       </Group>
+      <BuildRows conversation={conversation} navigation={navigation} />
       <Group title="Session">
         <GroupRow face={<AgentLogo agent={conversation.engine_id} />} label="Agent" value={[engineName(conversation.engine_id), model].filter(Boolean).join(" · ")} />
         {effort ? <GroupRow icon={Gauge} label="Effort" value={effortLabel(effort)} /> : null}
@@ -121,6 +124,11 @@ function Overview({ conversation, navigation }: { conversation: Conversation; na
           ))}
         </View>
       ) : null}
+      <ThreadMediaPanel
+        computerId={computer?.id}
+        computerName={computer?.name}
+        online={Boolean(computer?.online)}
+      />
       {facts.length ? <Group title="Turns"><Facts facts={facts} /></Group> : null}
     </ScrollView>
   );

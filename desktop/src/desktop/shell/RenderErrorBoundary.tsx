@@ -39,10 +39,8 @@ export class RenderErrorBoundary extends Component<
           variant="secondary"
           size="lg"
           onClick={() => {
-            if (this.state.error && isHookOrderMismatch(this.state.error)) {
-              clearVolatileWorkspaceSnapshots();
+            if (this.state.error && isHookOrderMismatch(this.state.error))
               clearHookOrderRecoveryAttempt();
-            }
             if (typeof window !== "undefined") {
               window.location.reload();
               return;
@@ -58,36 +56,18 @@ export class RenderErrorBoundary extends Component<
 }
 
 const hookOrderRecoveryKey = "misty.renderRecovery.hookOrder.v1";
-const explorerWorkspaceResetKey = "misty.explorer.resetWorkspaceOnNextLoad.v1";
-const volatileWorkspaceSnapshotKeys = [
-  "misty.explorer.fileTable.columnWidths",
-  "misty.explorer.fileTable.columnOrder",
-  "misty.providers.multipanel.v1",
-];
 
 function recoverFromHookOrderMismatch(error: Error): void {
   if (!isHookOrderMismatch(error) || typeof window === "undefined") return;
   try {
     if (window.sessionStorage.getItem(hookOrderRecoveryKey)) return;
     window.sessionStorage.setItem(hookOrderRecoveryKey, "1");
-    window.localStorage.setItem(explorerWorkspaceResetKey, "1");
-    clearVolatileWorkspaceSnapshots();
     window.location.reload();
   } catch {}
 }
 
 function isHookOrderMismatch(error: Error): boolean {
   return /Rendered (more|fewer) hooks than/i.test(error.message);
-}
-
-function clearVolatileWorkspaceSnapshots(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(explorerWorkspaceResetKey, "1");
-    for (const key of volatileWorkspaceSnapshotKeys) {
-      window.localStorage.removeItem(key);
-    }
-  } catch {}
 }
 
 function clearHookOrderRecoveryAttempt(): void {

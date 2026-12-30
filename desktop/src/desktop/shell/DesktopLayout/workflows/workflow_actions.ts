@@ -1,10 +1,26 @@
+import { notify } from "@misty/ui";
 import type { Workflow } from "@misty/workflows";
 import { editorFor } from "./workflow_editor";
 import { createWorkflow } from "./workflow_files";
 import { asWorkflow, emptyWorkflow } from "./workflow_graph";
-import { askHost, attempt, readWorkflow } from "./workflow_host";
+import { askHost, attempt, readWorkflow, startRun } from "./workflow_host";
 import { useListStore } from "./workflow_lists";
 import { openPlace } from "./workflow_paths";
+
+/** Runs what is live now, without waiting for its time or for something to happen. */
+export async function runNow(id: string): Promise<void> {
+  const run = await attempt(() => startRun({ id, live: true }));
+  if (run)
+    notify({
+      message: `${run.workflowName} is running`,
+      action: { label: "Open", onSelect: () => openPlace({ view: "logs", id: run.id }) },
+    });
+}
+
+/** While it is paused, nothing starts it by itself. */
+export async function pauseWorkflow(id: string, paused: boolean): Promise<void> {
+  await attempt(() => askHost("pause", { id, paused }));
+}
 
 /** A name no other workflow has. */
 export function freeWorkflowName(wanted: string): string {

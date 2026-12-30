@@ -20,7 +20,12 @@ import {
   nextWorkspaceFocusTimestamp,
   removeDockView,
 } from "./workspace_view_operations";
-import { rememberClosedWorkspaceView, restoreClosedWorkspaceItem } from "./closed_workspace_items";
+import {
+  joinsOpenPane,
+  pushClosedWorkspaceItem,
+  rememberClosedWorkspaceView,
+  restoreClosedWorkspaceItem,
+} from "./closed_workspace_items";
 import { maxWorkspacePanes } from "./workspace_views";
 import type { StoreApi } from "zustand";
 import type { WorkspaceStore } from "./use_workspace_store";
@@ -34,13 +39,10 @@ export function workspaceTabActions(
   | "focusPane"
   | "focusView"
   | "selectTab"
-  | "renameTab"
-  | "reorderTabs"
   | "closeTab"
   | "closeView"
   | "reopenClosedView"
-  | "cycleView"
-  | "selectView"
+  | "clearClosedViews"
 > {
   return {
     focusPane: (paneId) => {
@@ -110,33 +112,6 @@ export function workspaceTabActions(
       else set(withLayout(current, activateTab(current.layout, id)));
       return view;
     },
-    renameTab: (id, title) => {
-      const current = get();
-      set(
-        withLayout(current, {
-          ...current.layout,
-          tabs: layoutTabs(current.layout).map((tab) =>
-            tab.id === id ? { ...tab, title: title.trim() || undefined } : tab,
-          ),
-        }),
-      );
-    },
-    reorderTabs: (ids) => {
-      const current = get(),
-        tabs = layoutTabs(current.layout);
-      if (
-        ids.length !== tabs.length ||
-        new Set(ids).size !== ids.length ||
-        ids.some((id) => !tabs.some((tab) => tab.id === id))
-      )
-        return;
-      set(
-        withLayout(current, {
-          ...current.layout,
-          tabs: ids.map((id) => tabs.find((tab) => tab.id === id)!),
-        }),
-      );
-    },
     closeTab: (id) => {
       if (!canCloseWorkspaceView()) return false;
       const current = get(),
@@ -157,15 +132,12 @@ export function workspaceTabActions(
       set({
         ...withLayout(current, activateTab({ ...current.layout, tabs: remaining }, next.id)),
         closedItems: view
-          ? [
-              {
-                view,
-                windowId: current.activeWindowId,
-                paneId: closing.focusedPaneId,
-                tab: closing,
-              },
-              ...current.closedItems,
-            ].slice(0, 20)
+          ? pushClosedWorkspaceItem(current.closedItems, {
+              view,
+              windowId: current.activeWindowId,
+              paneId: closing.focusedPaneId,
+              tab: closing,
+            })
           : current.closedItems,
       });
       return true;
@@ -187,8 +159,7 @@ export function workspaceTabActions(
       const updated = {
         ...owner,
         root,
-        focusedPaneId:
-          owner.focusedPaneId === pane.id ? dockLeaves(root)[0].id : owner.focusedPaneId,
+        focusedPaneId: findDockLeaf(root, owner.focusedPaneId)?.id ?? dockLeaves(root)[0].id,
       };
       const layout = {
         ...current.layout,
@@ -196,13 +167,10 @@ export function workspaceTabActions(
       };
       set({
         ...withLayout(current, activateTab(layout, current.layout.activeTabId ?? owner.id)),
-        closedItems: [
-          {
-            ...rememberClosedWorkspaceView(owner, view, current.activeWindowId),
-            tabId: owner.id,
-          },
-          ...current.closedItems,
-        ].slice(0, 20),
+        closedItems: pushClosedWorkspaceItem(current.closedItems, {
+          ...rememberClosedWorkspaceView(owner, view, current.activeWindowId),
+          tabId: owner.id,
+        }),
       });
       return true;
     },
@@ -215,7 +183,10 @@ export function workspaceTabActions(
       if (closed.tab) layout = appendTab(current.layout, closed.tab);
       else {
         const owner = layoutTabs(current.layout).find((tab) => tab.id === closed.tabId);
-        if (owner && dockLeaves(owner.root).length < maxWorkspacePanes) {
+        if (
+          owner &&
+          (joinsOpenPane(owner, closed) || dockLeaves(owner.root).length < maxWorkspacePanes)
+        ) {
           const restored = restoreClosedWorkspaceItem(owner, closed, closed.view);
           const updated = {
             ...owner,
@@ -231,7 +202,7 @@ export function workspaceTabActions(
           );
         } else {
           const restored = singleViewTab(closed.view);
-          if (closed.pane) {
+          if (closed.pane && closed.panePlacement) {
             restored.root = closed.pane;
             restored.focusedPaneId = closed.pane.id;
           }
@@ -242,19 +213,8 @@ export function workspaceTabActions(
       get().focusView(closed.view.id);
       return closed.view;
     },
-    cycleView: (direction) => {
-      const current = get(),
-        tabs = layoutTabs(current.layout);
-      const index = Math.max(
-        0,
-        tabs.findIndex((tab) => tab.id === current.layout.activeTabId),
-      );
-      return get().selectTab(tabs[(index + direction + tabs.length) % tabs.length].id);
-    },
-    selectView: (index) => {
-      const tabs = layoutTabs(get().layout);
-      const tab = index === "last" ? tabs[tabs.length - 1] : tabs[index];
-      return tab ? get().selectTab(tab.id) : null;
+    clearClosedViews: () => {
+      if (get().closedItems.length) set({ closedItems: [] });
     },
   };
 }

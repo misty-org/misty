@@ -1,7 +1,7 @@
 // Copyright The opendoc Authors
 // SPDX-License-Identifier: Apache-2.0
 
-//! A geometry's fill rule reaches the pixels (`docs/182` gap G-2).
+//! A geometry's fill rule reaches the pixels.
 //!
 //! A PDF page fills a ring by drawing two same-wound squares with `f*`: under
 //! even-odd the inner square is a hole, under non-zero it is not. The model now

@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use rusqlite::params;
 use misty_core::storage::store::Store;
+use rusqlite::params;
 use tauri::{AppHandle, State, Webview};
 
 use crate::agents::run_control::windows::account_of_window;

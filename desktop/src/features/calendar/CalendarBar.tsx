@@ -60,9 +60,7 @@ export function CalendarBar({
     { value: "day", label: "Day", shortcut: "D" },
     { value: "week", label: "Week", shortcut: "W" },
     { value: "month", label: "Month", shortcut: "M" },
-    ...(look.view === "days"
-      ? [{ value: "days" as const, label: `${look.count} days` }]
-      : []),
+    ...(look.view === "days" ? [{ value: "days" as const, label: `${look.count} days` }] : []),
   ];
   return (
     <FramedBar
@@ -99,7 +97,7 @@ export function CalendarBar({
           <Search />
         </IconButton>
       ) : null}
-      <Button variant="secondary" icon={CalendarPlus} aria-label="New item" onClick={onNew}>
+      <Button variant="primary" icon={CalendarPlus} aria-label="New item" onClick={onNew}>
         New
       </Button>
       <DropdownMenu>

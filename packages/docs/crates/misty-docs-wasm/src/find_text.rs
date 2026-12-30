@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The engine half of regular-expression Find & Replace (`docs/153`
-//! `shell.find-regex`).
+//! The engine half of regular-expression Find & Replace.
 //!
 //! # Why the pattern runs in JavaScript
 //!
@@ -20,10 +19,6 @@
 //! - [`replace_ranges_each`](WasmDocument::replace_ranges_each): Replace All
 //!   where every match has its OWN replacement (`$1` differs per match), as one
 //!   undoable action, exactly like `replaceRanges` for a literal query.
-//!
-//! ONLYOFFICE's search panel offers the same option
-//! (`web-apps/apps/common/main/lib/view/SearchPanel.js`, `textMatchUsingRegExp`)
-//! and passes the pattern to the engine as a flag on the search settings.
 //!
 //! **Complexity**: `searchable_text` is O(document) once per scan, which is what
 //! the literal scan already costs; `replace_ranges_each` is O(matches) ordering

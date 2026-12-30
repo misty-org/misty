@@ -69,7 +69,7 @@ export function WorkComposer({
     setCaret((at) => next.length - (text.length - Math.min(at, text.length)));
     useAgents.getState().write(draft, next);
   };
-  const { onPick, ...suggestions } = useSuggestions({ computer: bot ? undefined : computer, engine, workspaceId, text, caret, write });
+  const { onPick, ...suggestions } = useSuggestions({ computer: bot ? undefined : computer, engine, workspaceId, bot, text, caret, write });
   const type = (words: string) => {
     const joined = text && !/\s$/.test(text) ? `${text} ${words}` : text + words;
     useAgents.getState().write(draft, joined);

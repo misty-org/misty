@@ -1,9 +1,15 @@
-import { useContext, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useDiffDisplay } from "@/features/settings/diff_display";
 import { useTurnWorkingFile } from "./use_turn_working_file";
 import { ReviewDraftContext } from "./turn_review_context";
 import { turnReviewFiles } from "@misty/work/turns/turn_review";
-import { Button, Text, TurnChanges, TurnReviewDialog } from "@misty/ui";
+import { Badge, Button, Text, Tooltip, TurnChanges, TurnReviewDialog, notify } from "@misty/ui";
+import { workDraftPort } from "@/shared/lib/work_draft_port";
+import { parseRemoteFolder } from "@misty/work/project/remote_folder";
+import { hasTauriInternals } from "@/shared/platform/tauri";
+import { turnUndoPreview, type TurnUndoPreview } from "@/native/turn_undo";
+import { TurnUndoDialog } from "./TurnUndoDialog";
+import { useTurnUndoStatus } from "./turn_undo_store";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
 import { ProjectFolder } from "@/features/agents/progress/project_folder";
@@ -13,7 +19,8 @@ import { EngineThinking } from "@/features/agents/conversations/view/engine/Engi
 import { EngineTasks } from "@/features/agents/conversations/view/engine/EngineTodos";
 import { LiveStatus } from "@/features/agents/conversations/view/status/LiveStatus";
 import { openTool } from "@/features/agents/tool_host";
-import type { Item } from "@misty/work/turns/turn_item_types";
+import { EngineMcpAppView } from "@/features/agents/connected-apps/EngineMcpAppView";
+import type { Item, ItemOf } from "@misty/work/turns/turn_item_types";
 import { cardLine, turnBody, type TurnBody } from "@misty/work/turns/turn_body";
 import { TurnApprovalCard } from "./TurnApprovalCard";
 import type { TurnView } from "@misty/work/turns/turn_view";
@@ -25,13 +32,13 @@ export function TurnItemsBody(props: {
   conversationId?: string;
   view: TurnBody;
   live: boolean;
+  working?: boolean;
   startedAt?: number;
   engine?: TurnView;
   runBy?: string;
   tokens?: number;
   helpers?: ReactNode;
   asks?: ReactNode;
-  extras?: ReactNode;
 }) {
   const { live, view } = props;
   const answering = props.engine ? props.engine.answering || !live : true;
@@ -42,6 +49,17 @@ export function TurnItemsBody(props: {
   const status = turnPhrase({ progress: view.progress, engine: props.engine, writing, folder });
   const waiting = view.approvals.length > 0 || status.waiting;
   const phrase = view.approvals.length ? "Waiting for you" : status.phrase;
+  const mcpApps = useMemo(
+    () => view.items.filter((item): item is ItemOf<"mcp_app"> => item.type === "mcp_app"),
+    [view.items],
+  );
+  const toolById = useMemo(() => {
+    const map = new Map<string, ItemOf<"tool">>();
+    for (const item of view.items) {
+      if (item.type === "tool") map.set(item.id, item);
+    }
+    return map;
+  }, [view.items]);
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {!steps.length && view.thinking ? (
@@ -149,7 +167,17 @@ export function TurnItemsBody(props: {
         }
         return null;
       })}
-      {props.extras}
+      {mcpApps.map((app) => {
+        const parentTool = app.parentId ? toolById.get(app.parentId) : undefined;
+        return (
+          <EngineMcpAppView
+            key={app.id}
+            item={app}
+            toolInput={parentTool?.input}
+            toolResult={parentTool?.output}
+          />
+        );
+      })}
       {view.todos.todos.length ? (
         <EngineTasks todos={view.todos.todos} note={view.todos.note} live={live} />
       ) : null}
@@ -164,11 +192,12 @@ export function TurnItemsBody(props: {
           output={runningOutput(view.progress)}
         />
       ) : null}
-      {!live && view.changes.length ? (
+      {!live ? (
         <ReviewableChanges
           key={props.runId}
           runId={props.runId}
           conversationId={props.conversationId}
+          working={Boolean(props.working)}
           view={view}
         />
       ) : null}
@@ -180,25 +209,111 @@ interface ReviewProps {
   view: TurnBody;
   runId: string;
   conversationId?: string;
+  working?: boolean;
 }
 
-function ReviewableChanges({ view, conversationId, runId }: ReviewProps) {
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return "Couldn't inspect this turn's changes.";
+}
+
+function ReviewableChanges({ view, conversationId, runId, working }: ReviewProps) {
   const [selected, setSelected] = useState("");
+  const [undoOpen, setUndoOpen] = useState(false);
+  const [undoLoading, setUndoLoading] = useState(false);
+  const [undoError, setUndoError] = useState("");
+  const [undoPreview, setUndoPreview] = useState<TurnUndoPreview | null>(null);
   const folder = useContext(ProjectFolder);
+  const remote = Boolean(parseRemoteFolder(folder));
+  const localCapable = Boolean(conversationId) && hasTauriInternals() && !remote;
+  const undoStatus = useTurnUndoStatus(conversationId, runId, localCapable);
+
+  const openUndo = useCallback(async () => {
+    if (!conversationId || !localCapable) return;
+    setUndoOpen(true);
+    setUndoLoading(true);
+    setUndoError("");
+    setUndoPreview(null);
+    try {
+      const preview = await turnUndoPreview(conversationId, runId);
+      setUndoPreview(preview);
+    } catch (cause) {
+      setUndoError(errorMessage(cause));
+    } finally {
+      setUndoLoading(false);
+    }
+  }, [conversationId, localCapable, runId]);
+
+  const hasVisibleChanges = view.changes.length > 0;
+  const hasSnapshotChanges = Boolean(
+    undoStatus && (undoStatus.fileCount > 0 || undoStatus.artifactCount > 0),
+  );
+  if (!hasVisibleChanges && !hasSnapshotChanges) return null;
+
+  const undoDisabledReason = working
+    ? "Wait for the current turn to finish before undoing."
+    : remote
+      ? "Changes can be restored only on the computer that captured them."
+      : !localCapable
+        ? "Undo is available on the desktop app."
+        : undefined;
+
+  const undoControl = undoStatus?.revertedAtMs ? (
+    <Badge tone="amber">Undone</Badge>
+  ) : undoDisabledReason ? (
+    <Tooltip content={undoDisabledReason}>
+      <span>
+        <Button size="sm" variant="quiet" disabled>
+          Undo
+        </Button>
+      </span>
+    </Tooltip>
+  ) : (
+    <Button size="sm" variant="quiet" onClick={() => void openUndo()}>
+      Undo
+    </Button>
+  );
+
+  const snapshotLabel = () => {
+    const parts: string[] = [];
+    if (undoStatus?.fileCount) {
+      parts.push(undoStatus.fileCount === 1 ? "1 file" : `${undoStatus.fileCount} files`);
+    }
+    if (undoStatus?.artifactCount) {
+      parts.push(
+        undoStatus.artifactCount === 1 ? "1 artifact" : `${undoStatus.artifactCount} artifacts`,
+      );
+    }
+    return parts.length ? `${parts.join(", ")} changed` : "Turn changes";
+  };
+
   return (
     <>
-      <TurnChanges
-        files={view.changes.map((file) => ({
-          ...file,
-          shown: projectPath(file.path, folder),
-          onOpen: () => setSelected(file.path),
-        }))}
-        action={
-          <Button size="sm" onClick={() => openTool("changes")}>
-            Review changes
-          </Button>
-        }
-      />
+      {hasVisibleChanges ? (
+        <TurnChanges
+          files={view.changes.map((file) => ({
+            ...file,
+            shown: projectPath(file.path, folder),
+            onOpen: () => setSelected(file.path),
+          }))}
+          action={
+            <div className="flex items-center gap-1.5">
+              {undoControl}
+              <Button size="sm" onClick={() => openTool("changes")}>
+                Review changes
+              </Button>
+            </div>
+          }
+        />
+      ) : (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-edge px-3 py-2">
+          <Text as="span" bare size="meta" tone="muted">
+            {snapshotLabel()}
+          </Text>
+          <div className="flex items-center gap-1.5">{undoControl}</div>
+        </div>
+      )}
       {selected && (
         <SelectedReview
           selected={selected}
@@ -208,6 +323,17 @@ function ReviewableChanges({ view, conversationId, runId }: ReviewProps) {
           onClose={() => setSelected("")}
         />
       )}
+      {conversationId ? (
+        <TurnUndoDialog
+          open={undoOpen}
+          onOpenChange={setUndoOpen}
+          conversationId={conversationId}
+          runId={runId}
+          preview={undoPreview}
+          loading={undoLoading}
+          loadError={undoError}
+        />
+      ) : null}
     </>
   );
 }
@@ -226,7 +352,37 @@ function SelectedReview({
 }) {
   const display = useDiffDisplay();
   const resolveWorkingFile = useTurnWorkingFile(conversationId, runId, view.items);
-  const onDraft = useContext(ReviewDraftContext);
+  const contextDraft = useContext(ReviewDraftContext);
+  // If a Build thread view hasn't mounted ReviewDraftProvider directly, fall back
+  // lazily to appending into the active non-archived Build thread's unsent draft.
+  const fallbackDraft = useMemo(() => {
+    if (contextDraft || !conversationId) return undefined;
+    const port = workDraftPort.maybe();
+    if (!port) return undefined;
+    const targetId = `build-thread:${conversationId}`;
+    const hasThread = port
+      .targets()
+      .some((target) => target.id === targetId || target.id === conversationId);
+    if (!hasThread) return undefined;
+    return (comment: string) => {
+      const trimmed = comment.trim();
+      if (!trimmed) return;
+      try {
+        if (port.append) port.append(targetId, trimmed);
+        else port.open(targetId, trimmed);
+        notify({ message: "Added review note to composer draft." });
+      } catch (cause) {
+        notify({
+          tone: "error",
+          message:
+            cause instanceof Error && cause.message
+              ? cause.message
+              : "Couldn’t add review note to composer draft.",
+        });
+      }
+    };
+  }, [contextDraft, conversationId]);
+  const onDraft = contextDraft ?? fallbackDraft;
   const files = useMemo(
     () => turnReviewFiles(view.changes, view.items),
     [view.changes, view.items],

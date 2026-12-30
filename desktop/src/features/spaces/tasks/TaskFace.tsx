@@ -47,8 +47,6 @@ export function useSpacesPeople(spaceIds: readonly string[]) {
   }, [joined, membersBySpace]);
 }
 
-export type SpacesPeople = ReturnType<typeof useSpacesPeople>;
-
 export function assigneeName(task: Pick<SpaceTask, "assignee_user_id">, people: TaskPeople) {
   if (task.assignee_user_id)
     return (

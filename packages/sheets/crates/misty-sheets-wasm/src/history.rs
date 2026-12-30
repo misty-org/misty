@@ -1,6 +1,6 @@
 //! Undo and redo.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -89,7 +89,7 @@ pub fn session_can_redo() -> bool {
 /// **Always a package, whatever the session was opened from** — the editor's
 /// "Save as Excel" writes these bytes to a name ending `.xlsx`, and a session
 /// that opened a `.csv` handing back CSV here would put one format's bytes
-/// under another's name. That is the defect `WOPI-05` exists to remove, and
+/// under another's name. That is the defect this removes, and
 /// making this method format-native would have reintroduced it pointing the
 /// other way. [`session_save_native`] is the one that follows the format.
 #[wasm_bindgen]

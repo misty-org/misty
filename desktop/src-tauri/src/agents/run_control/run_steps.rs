@@ -4,10 +4,10 @@ use serde_json::Value;
 
 const KEPT_DAYS: i64 = 90;
 const MAX_STEPS: i64 = 2000;
-const MAX_TEXT: usize = 400;
+pub(super) const MAX_TEXT: usize = 400;
 const MAX_DEPTH: usize = 8;
 
-fn clip(text: &str) -> String {
+pub(super) fn clip(text: &str) -> String {
     text.trim().chars().take(MAX_TEXT).collect()
 }
 

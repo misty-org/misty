@@ -3,11 +3,10 @@ import {
   useCallDevices,
   useSavedCamera,
   useSavedNoiseReduction,
-  useSavedSpeaker,
 } from "./calls/call_devices";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { useSavedInputDevice } from "./input_device";
+import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audio_devices";
 
 const SYSTEM_DEFAULT = "__system_default__";
 

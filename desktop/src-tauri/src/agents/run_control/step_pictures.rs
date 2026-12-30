@@ -22,7 +22,9 @@ pub(super) fn folder<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     )
 }
 
-pub(super) fn store_of<R: Runtime>(app: &AppHandle<R>) -> Option<misty_core::storage::store::Store> {
+pub(super) fn store_of<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Option<misty_core::storage::store::Store> {
     Some(
         app.try_state::<crate::app::runtime::MistyRuntime>()?
             .environment

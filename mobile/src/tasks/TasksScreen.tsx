@@ -22,7 +22,7 @@ import { ListPage, useListGroups } from "./page/ListPage";
 import { layoutIcons, NewViewSheet, ViewMenu } from "./page/PageSheets";
 import { SchedulePage } from "./page/SchedulePage";
 import { ScopeSheet } from "./page/ScopeSheet";
-import { Started } from "./page/Started";
+import { useShallow } from "zustand/react/shallow";
 import { useTasksPage, useWasRead } from "./page/use_tasks_page";
 import { ViewSheet } from "./page/ViewSheet";
 import { TaskActions } from "./TaskActions";
@@ -35,7 +35,18 @@ export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. Th
   const navigation = useNavigation<PagesNavigation>();
   const page = useTasksPage();
   const { scope, team, view, views, display, filter, viewed, picked, held } = page;
-  const { ready, problem, setups, show, changeViews, setFilter, load, loadFinished } = useTasks();
+  const { ready, problem, setups, show, changeViews, setFilter, load, loadFinished } = useTasks(
+    useShallow((state) => ({
+      ready: state.ready,
+      problem: state.problem,
+      setups: state.setups,
+      show: state.show,
+      changeViews: state.changeViews,
+      setFilter: state.setFilter,
+      load: state.load,
+      loadFinished: state.loadFinished,
+    })),
+  );
   const teams = useSpaceTeams();
   const heldTask = useTasks((state) => state.tasks.find((task) => task.id === held?.id));
   const spaceIds = useChats((state) => state.spaces.map((space) => space.id).join(" "));
@@ -100,7 +111,6 @@ export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. Th
         <IconButton label="View" icon={SlidersHorizontal} onPress={() => setSheet("view")} />
       </View>
       {problem && ready ? <Notice tone="error" message={problem} action={{ label: "Try again", onPress: refresh }} className="mx-3 mb-2" /> : null}
-      {team && !picked ? <Started teamId={team.id} onOpen={(task) => navigation.navigate("Task", { id: task.id, spaceId: task.space_id })} /> : null}
     </>
   );
   const empty =

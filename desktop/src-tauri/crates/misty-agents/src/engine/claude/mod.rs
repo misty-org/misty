@@ -5,7 +5,7 @@ pub mod translate;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
@@ -29,6 +29,7 @@ use crate::engine::output::{
 };
 use crate::engine::private_files::{self, PrivateFile};
 use crate::engine::transport::{ProcessControl, Spawner, Stdin};
+use misty_core::clock::now_ms;
 
 use args::Resume;
 use translate::{Effect, State, Stop};
@@ -38,13 +39,6 @@ pub const CONTROL_TIMEOUT: Duration = Duration::from_secs(10);
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
-}
 
 pub fn needs_own_turn(text: &str) -> bool {
     let text = text.trim_start();
@@ -96,7 +90,7 @@ impl ClaudeAdapter {
     pub fn open(&self, input: OpenSession, out: OutputSink) -> ClaudeSession {
         let resume = input.resume.as_ref().map(|native| Resume {
             session: native.session_id.clone(),
-            at: native.last_message.clone().filter(|_| native.fork),
+            at: native.last_message.clone().filter(|at| !at.is_empty()),
             fork: native.fork,
         });
         let native = input
@@ -716,7 +710,11 @@ impl EngineSession for ClaudeSession {
                     })
                 }
                 None => {
-                    let thread = lock(&self.shared.launch).open.thread.clone();
+                    let thread = {
+                        let mut launch = lock(&self.shared.launch);
+                        launch.resume = None;
+                        launch.open.thread.clone()
+                    };
                     self.shared.state(|state| *state = State::new(thread, None));
                     None
                 }

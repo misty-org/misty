@@ -462,7 +462,7 @@ fn convert_model(model: roxmltree::Node, out: &mut Out) {
     }
     let is_vertex = |id: &str| by_id.get(id).is_some_and(|i| cells[*i].vertex);
     let is_edge = |id: &str| by_id.get(id).is_some_and(|i| cells[*i].edge);
-    // Board groups exported by Misty Canvas (`group;mistyGroup=1`, DGM-14.6; `ocGroup=1` in
+    // Board groups exported by Misty Canvas (`group;mistyGroup=1`; `ocGroup=1` in
     // files exported before the rename): their children get
     // `group`; the group cell itself is not a shape.
     let board_groups: HashSet<&str> = cells

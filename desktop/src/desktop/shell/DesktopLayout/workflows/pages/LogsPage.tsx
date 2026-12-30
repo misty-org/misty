@@ -1,12 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, RefreshCw, ScrollText } from "lucide-react";
-import { Badge, ChoiceGroup, CollectionFilterMenu, EmptyState, IconButton } from "@misty/ui";
+import { Download, Play, RefreshCw, ScrollText, Workflow as WorkflowIcon } from "lucide-react";
+import {
+  Badge,
+  ChoiceGroup,
+  CollectionFilterMenu,
+  EmptyState,
+  IconButton,
+  MenuItem,
+} from "@misty/ui";
 import type { RunStatus, RunTrigger } from "@misty/workflows";
-import { atText, statusTones, statusWords, tookText, triggerWords } from "../run_words";
-import { download } from "../workflow_files";
-import { askHost, attempt, onWorkflowEvent, type Run } from "../workflow_host";
-import { useList } from "../workflow_lists";
-import { openPlace } from "../workflow_paths";
+import {
+  atText,
+  runState,
+  statusWords,
+  tookText,
+  triggerWords,
+} from "@/desktop/shell/DesktopLayout/workflows/run_words";
+import { runNow } from "@/desktop/shell/DesktopLayout/workflows/workflow_actions";
+import { download } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+import {
+  askHost,
+  attempt,
+  onWorkflowEvent,
+  type Run,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { openChat, openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
 import { writeCsv } from "./csv";
 import { Listing, Name, Quiet } from "./Listing";
 import { RunDetailsPane } from "./RunDetailsPane";
@@ -112,6 +131,25 @@ export function LogsPage({ at }: { at: string }) {
       onSearch={setSearch}
       selected={open}
       onOpen={(run) => setOpen(run.id)}
+      menu={(run) => (
+        <>
+          {run.chats.map((chat, index) => (
+            <MenuItem
+              key={chat}
+              label={run.chats.length > 1 ? `Open chat ${index + 1}` : "Open chat"}
+              onSelect={() => openChat(chat)}
+            />
+          ))}
+          {workflows.find(({ id }) => id === run.workflowId)?.live ? (
+            <MenuItem icon={Play} label="Run now" onSelect={() => void runNow(run.workflowId)} />
+          ) : null}
+          <MenuItem
+            icon={WorkflowIcon}
+            label="Open workflow"
+            onSelect={() => openPlace({ view: "workflow", id: run.workflowId })}
+          />
+        </>
+      )}
       body={
         view === "dashboard" && runs ? (
           <RunsDashboard
@@ -129,9 +167,12 @@ export function LogsPage({ at }: { at: string }) {
         { title: "Date", show: ({ startedAt }) => <Quiet>{atText(startedAt)}</Quiet> },
         {
           title: "Status",
-          show: ({ status: now }) => <Badge tone={statusTones[now]}>{statusWords[now]}</Badge>,
+          show: (run) => <Badge tone={runState(run).tone}>{runState(run).words}</Badge>,
         },
-        { title: "Trigger", show: (run) => <Quiet>{triggerWords[run.trigger]}</Quiet> },
+        {
+          title: "Trigger",
+          show: (run) => <Quiet>{run.event ?? triggerWords[run.trigger]}</Quiet>,
+        },
         {
           title: "Duration",
           show: ({ startedAt, endedAt }) => <Quiet>{tookText(startedAt, endedAt)}</Quiet>,

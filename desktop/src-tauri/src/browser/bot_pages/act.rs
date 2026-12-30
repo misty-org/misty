@@ -174,9 +174,7 @@ pub(in crate::browser) fn how_long(arguments: &Value) -> Duration {
 /// Whether the page has loaded, or shows what was named.
 pub(in crate::browser) async fn shows(view: &AgentPage, selector: &str) -> Result<bool, String> {
     if selector.is_empty() {
-        let found = call(view, "waitCheck", json!({}), false)
-            .await
-            .unwrap_or_default();
+        let found = call(view, "waitCheck", json!({})).await.unwrap_or_default();
         return Ok(found["ready"] == true && found["challenge"] != true);
     }
     Ok(ask(view, json!({ "selector": selector }), SHOWS).await?["shows"] == true)
@@ -329,12 +327,10 @@ pub(in crate::browser) async fn settled(view: &AgentPage) {
     let started = Instant::now();
     tokio::time::sleep(Duration::from_millis(400)).await;
     while started.elapsed() < Duration::from_secs(15) {
-        let found = call(view, "waitCheck", json!({}), false)
-            .await
-            .unwrap_or_default();
+        let found = call(view, "waitCheck", json!({})).await.unwrap_or_default();
         if found["ready"] == true {
             let quiet = json!({ "quietMs": 300, "maxMs": 2_000 });
-            if call(view, "settle", quiet, false).await.is_ok() {
+            if call(view, "settle", quiet).await.is_ok() {
                 return;
             }
         }

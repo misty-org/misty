@@ -7,11 +7,7 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 // Window tools (`app.*`, `theme.*`, `preview.*`, `build.*`) belong to the signed-in owner's
 // personal window rather than a single Space. Switching the bottom Space switcher must never
 // break an open Build thread, and offline/no-Space sessions must keep working.
-export async function checkDomainOwner(
-  runId: string,
-  signal: AbortSignal,
-  lifetime: AbortSignal,
-) {
+export async function checkDomainOwner(runId: string, signal: AbortSignal, lifetime: AbortSignal) {
   const account = agentAccountId();
   const generation = readAPISessionGeneration();
   const { profile, windowId } = useProfileWindowStore.getState();

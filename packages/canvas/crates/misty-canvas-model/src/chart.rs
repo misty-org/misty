@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! SHEET-06 (frame 4h): the linked chart block (`chart` node, `core.chart`) for exports. A chart
+//! The linked chart block (`chart` node, `core.chart`) for exports. A chart
 //! reads a sheet range (computed values) or a database grouped by one field with an aggregate;
-//! exports write the values it draws as a table. The rules mirror the editor's
-//! `web/packages/editor/src/editor/chart/data.ts`; keep them equal.
+//! exports write the values it draws as a table. The rules mirror the editor's misty-ui's
+//! `canvas/editor/editor/chart/data.ts`; keep them equal.
 
 use serde_json::Value;
 

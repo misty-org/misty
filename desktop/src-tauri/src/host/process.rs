@@ -108,8 +108,16 @@ mod tests {
         });
         assert_eq!(account_of(&body), "acct");
         let notes = notes_of(&body);
-        assert_eq!(notes[0], misty_core::protocol::RunNote::Engine("claude".into()));
-        assert_eq!(notes[1], misty_core::protocol::RunNote::Agent("Scout".into()));
-        assert!(matches!(&notes[2], misty_core::protocol::RunNote::Request(raw) if raw.contains("thread-1")));
+        assert_eq!(
+            notes[0],
+            misty_core::protocol::RunNote::Engine("claude".into())
+        );
+        assert_eq!(
+            notes[1],
+            misty_core::protocol::RunNote::Agent("Scout".into())
+        );
+        assert!(
+            matches!(&notes[2], misty_core::protocol::RunNote::Request(raw) if raw.contains("thread-1"))
+        );
     }
 }

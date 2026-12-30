@@ -1,4 +1,21 @@
-import { saveNoticeFilter, type AgentNotices, type DueReminder, type PhoneNoticeFilter, type TaskNotices } from "@misty/work/notices/phone_notices";
+import {
+  DEFAULT_PHONE_SEVERITIES,
+  agentNoticesFromSeverities,
+  deleteHostNotificationPreferences,
+  fetchNotificationPreferences,
+  normalizeSeverityMap,
+  resolveHostSeverities,
+  saveNoticeFilter,
+  saveNotificationPreferences,
+  severitiesFromAgentNotices,
+  type AgentNotices,
+  type DueReminder,
+  withNoticeKind,
+  type NoticeKind,
+  type PhoneNoticeFilter,
+  type SeverityToggleMap,
+  type TaskNotices,
+} from "@misty/work/notices/phone_notices";
 import { chatMuteId, withMuted, type SpaceNotices } from "@misty/work/spaces/message_notices";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -12,6 +29,8 @@ import { server } from "./server";
 type NoticeState = {
   spaces: SpaceNotices;
   agents: AgentNotices;
+  severities: SeverityToggleMap;
+  hostSeverities: Record<string, SeverityToggleMap>;
   tasks: TaskNotices;
   due: DueReminder;
   /** Whole Spaces. A chat knows itself whether it is muted. */
@@ -19,6 +38,9 @@ type NoticeState = {
   /** Why the server doesn't know the latest of these. */
   problem?: string;
   choose: (next: Partial<Pick<NoticeState, "spaces" | "agents" | "tasks" | "due">>) => void;
+  setKind: (kind: NoticeKind, on: boolean, hostDeviceId?: string) => void;
+  clearHostOverride: (hostDeviceId: string) => void;
+  loadPreferences: () => Promise<void>;
   muteSpace: (id: string, on: boolean) => void;
   save: () => Promise<void>;
 };
@@ -36,12 +58,64 @@ export const useNotices = create<NoticeState>()(
     (set, get) => ({
       spaces: "mentions",
       agents: "all",
+      severities: { ...DEFAULT_PHONE_SEVERITIES },
+      hostSeverities: {},
       tasks: "all",
       due: "day_before",
       mutedSpaces: [],
       choose: (next) => {
-        set(next);
+        if (next.agents !== undefined) {
+          const severities = severitiesFromAgentNotices(next.agents, get().severities);
+          set({ ...next, severities });
+          void saveNotificationPreferences(server, "", severities).catch(() => undefined);
+        } else {
+          set(next);
+        }
         void get().save();
+      },
+      setKind: (kind, on, hostDeviceId) => {
+        const current = get();
+        if (hostDeviceId) {
+          const base = resolveHostSeverities(
+            { default: current.severities, hosts: current.hostSeverities },
+            hostDeviceId,
+          );
+          const nextHost = withNoticeKind(base, kind, on);
+          set({ hostSeverities: { ...current.hostSeverities, [hostDeviceId]: nextHost } });
+          void saveNotificationPreferences(server, hostDeviceId, nextHost)
+            .then(() => set({ problem: undefined }))
+            .catch((reason) => set({ problem: reasonOf(reason) }));
+          return;
+        }
+        const nextSeverities = withNoticeKind(current.severities, kind, on);
+        const agents = agentNoticesFromSeverities(nextSeverities);
+        set({ severities: nextSeverities, agents });
+        void Promise.all([
+          saveNotificationPreferences(server, "", nextSeverities),
+          get().save(),
+        ])
+          .then(() => set({ problem: undefined }))
+          .catch((reason) => set({ problem: reasonOf(reason) }));
+      },
+      clearHostOverride: (hostDeviceId) => {
+        const nextHosts = { ...get().hostSeverities };
+        delete nextHosts[hostDeviceId];
+        set({ hostSeverities: nextHosts });
+        void deleteHostNotificationPreferences(server, hostDeviceId)
+          .then(() => set({ problem: undefined }))
+          .catch((reason) => set({ problem: reasonOf(reason) }));
+      },
+      loadPreferences: async () => {
+        try {
+          const remote = await fetchNotificationPreferences(server, DEFAULT_PHONE_SEVERITIES);
+          set({
+            severities: remote.default,
+            hostSeverities: remote.hosts,
+            agents: agentNoticesFromSeverities(remote.default),
+          });
+        } catch {
+          // Offline or older server: keep locally persisted preferences.
+        }
       },
       muteSpace: (id, on) => {
         set({ mutedSpaces: withMuted(get().mutedSpaces, id, on) });
@@ -58,7 +132,40 @@ export const useNotices = create<NoticeState>()(
         }
       },
     }),
-    { name: "notices", storage: keptOnPhone(), partialize: ({ spaces, agents, tasks, due, mutedSpaces }) => ({ spaces, agents, tasks, due, mutedSpaces }) },
+    {
+      name: "notices",
+      storage: keptOnPhone(),
+      partialize: ({ spaces, agents, severities, hostSeverities, tasks, due, mutedSpaces }) => ({
+        spaces,
+        agents,
+        severities,
+        hostSeverities,
+        tasks,
+        due,
+        mutedSpaces,
+      }),
+      merge: (persisted, current) => {
+        const raw = (persisted && typeof persisted === "object" ? persisted : {}) as Partial<NoticeState>;
+        const severities = raw.severities
+          ? normalizeSeverityMap(raw.severities, DEFAULT_PHONE_SEVERITIES)
+          : raw.agents
+            ? severitiesFromAgentNotices(raw.agents, DEFAULT_PHONE_SEVERITIES)
+            : { ...DEFAULT_PHONE_SEVERITIES };
+        const hostSeverities: Record<string, SeverityToggleMap> = {};
+        if (raw.hostSeverities && typeof raw.hostSeverities === "object") {
+          for (const [hostId, map] of Object.entries(raw.hostSeverities)) {
+            if (hostId) hostSeverities[hostId] = normalizeSeverityMap(map, severities);
+          }
+        }
+        return {
+          ...current,
+          ...raw,
+          severities,
+          hostSeverities,
+          agents: agentNoticesFromSeverities(severities),
+        };
+      },
+    },
   ),
 );
 
@@ -66,6 +173,7 @@ export const useNotices = create<NoticeState>()(
 export function keepNoticesSaved() {
   const mutedNow = () => filterOf(useNotices.getState()).muted.join();
   let told = mutedNow();
+  void useNotices.getState().loadPreferences();
   void useNotices.getState().save();
   const stops = [
     useChats.subscribe(() => {

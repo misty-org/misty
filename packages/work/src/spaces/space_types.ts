@@ -14,6 +14,7 @@ export interface Space {
   is_shared: boolean;
   avatar_version?: number;
   avatar_decoration?: AvatarDecoration;
+  trash_retention_days?: number;
   permissions?: SpacePermission[];
   created_at: string;
   updated_at: string;

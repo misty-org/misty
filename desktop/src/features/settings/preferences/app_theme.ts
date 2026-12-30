@@ -1,4 +1,7 @@
 import { useAppThemeStore, type ResolvedAppTheme } from "./use_app_theme_store";
+import { appThemeChangedEvent, applyNamedThemeForMode } from "./theme_catalog";
+
+export { appThemeChangedEvent };
 
 export type AppThemeMode = "system" | ResolvedAppTheme;
 
@@ -6,8 +9,6 @@ type AppThemeSnapshot = {
   themeId: string;
   mode: ResolvedAppTheme;
 };
-
-export const appThemeChangedEvent = "misty://app-theme-changed";
 
 let current = snapshotFor("dark");
 
@@ -65,5 +66,6 @@ function applySnapshot(snapshot: AppThemeSnapshot): void {
   root.dataset.mistyTheme = snapshot.themeId;
   root.classList.toggle("dark", !light);
   root.style.colorScheme = snapshot.mode;
+  applyNamedThemeForMode(snapshot.mode, { notify: false });
   useAppThemeStore.getState().setResolvedTheme(snapshot.mode);
 }

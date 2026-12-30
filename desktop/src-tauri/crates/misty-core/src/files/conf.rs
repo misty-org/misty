@@ -185,7 +185,8 @@ pub fn folder_of(root: &str, misty_root: &Path) -> Result<PathBuf, String> {
         return Err(refuse());
     }
     for step in [misty_root.join(kind), full.clone()] {
-        if crate::files::fs::symlink_metadata(&step).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        if crate::files::fs::symlink_metadata(&step).is_ok_and(|meta| meta.file_type().is_symlink())
+        {
             return Err(refuse());
         }
     }

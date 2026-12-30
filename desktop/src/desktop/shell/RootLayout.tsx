@@ -6,7 +6,7 @@ import { ConfirmThisDevice, DevicePreferencesBridge, SecurityNotices } from "@/f
 import { useDocumentAppAppearance } from "@/features/settings";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { ShortcutRuntime } from "@/setup/ShortcutRuntime";
-import { HostAlerts, RunNotifier } from "@/features/agents";
+import { HostAlerts } from "@/features/agents";
 import { TrayVisibility } from "@/features/app-windows";
 import { useAppZoom } from "@/shared/hooks/use_app_zoom";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -15,15 +15,19 @@ import { useEffect, useRef } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 import { installMistyDeepLinkHandler } from "@/routing/deep_links";
+function AppZoomController() {
+  const appZoom = useAppZoom();
+  useShortcutHandler("app.zoom_in", appZoom.zoomIn);
+  useShortcutHandler("app.zoom_out", appZoom.zoomOut);
+  useShortcutHandler("app.zoom_reset", appZoom.resetZoom);
+  return <AppZoomIndicator visible={appZoom.indicatorVisible} percent={appZoom.zoomPercent} />;
+}
+
 export function RootLayout(props: {
   isDeepLinkRouteAllowed: (route: string) => boolean;
   resolveAuthDeepLinkRoute: () => string;
 }) {
   const navigate = useNavigate();
-  const appZoom = useAppZoom();
-  useShortcutHandler("app.zoom_in", appZoom.zoomIn);
-  useShortcutHandler("app.zoom_out", appZoom.zoomOut);
-  useShortcutHandler("app.zoom_reset", appZoom.resetZoom);
   useDocumentAppAppearance();
   const setupLoadStarted = useRef(false);
   const { loadSystem } = useNativeSessionStore(
@@ -57,7 +61,7 @@ export function RootLayout(props: {
     if (!hasTauriInternals()) return;
     let stop: (() => void) | undefined;
     let left = false;
-    void import("./DesktopLayout/workbench/workspaces/files/agent_reviews").then((reviews) => {
+    void import("./DesktopLayout/build-page/workspaces/files/agent_reviews").then((reviews) => {
       if (!left) stop = reviews.watchAgentEdits();
     });
     return () => {
@@ -72,14 +76,13 @@ export function RootLayout(props: {
         <SecurityNotices />
         <ConfirmThisDevice />
         <ShortcutRuntime />
-        <RunNotifier />
         <HostAlerts />
         <TrayVisibility />
         <RenderErrorBoundary>
           <AuthenticatedTreeOutlet />
         </RenderErrorBoundary>
       </AuthProvider>
-      <AppZoomIndicator visible={appZoom.indicatorVisible} percent={appZoom.zoomPercent} />
+      <AppZoomController />
     </>
   );
 }

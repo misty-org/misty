@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { BuddyRichCard } from "@misty/ui";
+import { safeDiagram } from "@misty/work/markdown/diagram_source";
 import {
   buddyAPI,
   type BuddyRichCardPayload,
@@ -11,6 +12,7 @@ import {
   type Scene3dObject,
   type Scene3dSpec,
 } from "@/features/buddy/buddy_api";
+import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddy_controls";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "rich-card";
@@ -25,6 +27,12 @@ function MermaidView({ code, sketch }: { code: string; sketch: boolean }) {
   useEffect(() => {
     let alive = true;
     setErr("");
+    // An agent wrote it, and a picture or style in it would be fetched from the web.
+    const safe = safeDiagram(code).code;
+    if (safe === undefined) {
+      setErr("Misty didn’t draw this, because it could load something from the web.");
+      return;
+    }
     void (async () => {
       try {
         const mermaidMod = await import("mermaid");
@@ -36,7 +44,7 @@ function MermaidView({ code, sketch }: { code: string; sketch: boolean }) {
           look: sketch ? "handDrawn" : "classic",
         });
         const id = `buddy-mermaid-${Math.random().toString(36).slice(2)}`;
-        const result = await mermaid.render(id, code);
+        const result = await mermaid.render(id, safe);
         if (alive) setSvg(result.svg);
       } catch (e) {
         if (alive) setErr(e instanceof Error ? e.message : String(e));
@@ -260,6 +268,7 @@ function Scene3dView({
 
 function RichCardApp() {
   const [payload, setPayload] = useState<BuddyRichCardPayload | null>(null);
+  const [buddyName, setBuddyName] = useState<string | undefined>();
   const [sketch, setSketch] = useState(false);
   const [copied, setCopied] = useState(false);
   const [explode, setExplode] = useState(0);
@@ -287,6 +296,17 @@ function RichCardApp() {
       })
       .catch(() => undefined);
 
+    void buddyControls
+      .state()
+      .then((snap) => {
+        if (active) setBuddyName(snap.name || undefined);
+      })
+      .catch(() => undefined);
+
+    const unlistenState = listen<BuddySnapshot>("misty://buddy-state", (event) => {
+      if (active) setBuddyName(event.payload.name || undefined);
+    });
+
     const unlisten = listen<BuddyRichCardSnapshot>("misty://buddy-card", (event) => {
       if (active) applyPayload(event.payload.payload);
     });
@@ -294,6 +314,7 @@ function RichCardApp() {
     return () => {
       active = false;
       void unlisten.then((stop) => stop()).catch(() => undefined);
+      void unlistenState.then((stop) => stop()).catch(() => undefined);
     };
   }, [applyPayload]);
 
@@ -335,6 +356,7 @@ function RichCardApp() {
       onAskPart={(part) => {
         void buddyAPI.cardAskPart(part.label, part.description).catch(() => undefined);
       }}
+      buddyName={buddyName}
       onDragHandleMouseDown={handleDragStart}
       onClose={handleClose}
     >

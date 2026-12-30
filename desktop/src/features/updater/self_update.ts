@@ -44,8 +44,8 @@ export function followSelfUpdate() {
     .catch(() => undefined);
 }
 
-export const checkSelfUpdate = () =>
-  hasTauriInternals() ? invoke<void>("app_self_update_check") : Promise.resolve();
+export const checkSelfUpdate = (force = false) =>
+  hasTauriInternals() ? invoke<void>("app_self_update_check", { force }) : Promise.resolve();
 
 export const downloadSelfUpdate = () => invoke<void>("app_self_update_download");
 

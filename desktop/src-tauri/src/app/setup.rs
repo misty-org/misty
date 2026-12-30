@@ -1,6 +1,5 @@
 use crate::app::runtime::MistyRuntime;
 use crate::app::tray;
-use crate::browser::agent_pages::agent_control::BrowserExecutionState;
 use crate::browser::BrowserSessionState;
 use crate::voice;
 use tauri::Manager;
@@ -50,6 +49,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // the places it may read.
     crate::sources_app::open();
     crate::background::start(app.handle());
+    crate::devices::simulators_extra::ensure_idle_watcher();
     {
         let handle = app.handle().clone();
         crate::app::first_draw::after_first_draw(move || {
@@ -60,9 +60,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         });
     }
     app.manage(BrowserSessionState::default());
-    app.manage(crate::agents::task_scopes::AgentWorkspaceState::default());
     app.manage(voice::ShareAudioState::default());
-    app.manage(BrowserExecutionState::default());
     if let Err(error) = tray::setup(app) {
         let error = std::io::Error::other(error);
         eprintln!("Could not set up the tray: {error}");

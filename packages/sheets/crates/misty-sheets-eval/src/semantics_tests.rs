@@ -1,12 +1,12 @@
 //! How numbers compare and how text becomes a number — the two places where a
 //! formula that is right in Excel quietly gives a different answer here.
 //!
-//! `XL-FEAT-011`: binary floating point makes `0.1+0.2` one unit in the last
+//! Binary floating point makes `0.1+0.2` one unit in the last
 //! place away from `0.3`. Excel answers `=0.1+0.2=0.3` with TRUE, and a money
 //! model's `IF(total=budget, …)` and `COUNTIF(…, 0.3)` depend on it.
 //!
-//! `XL-FEAT-019`: typed entry reads `1,234`, `$5.00`, `50%` and `12/31/2026`
-//! (`XL-FEAT-001`); `VALUE`, `DATEVALUE`, `TIMEVALUE` and the implicit coercion
+//! Typed entry reads `1,234`, `$5.00`, `50%` and `12/31/2026`; `VALUE`,
+//! `DATEVALUE`, `TIMEVALUE` and the implicit coercion
 //! in `="1,234"*1` have to read them the same way, through the same parser.
 
 use misty_sheets_formula::parse;
@@ -68,8 +68,6 @@ fn truth(formula: &str) -> bool {
         other => panic!("={formula} gave {other:?}, expected TRUE/FALSE"),
     }
 }
-
-// ------------------------------------------------------------ XL-FEAT-011
 
 /// The headline case, every comparison operator, and both orders.
 #[test]
@@ -170,8 +168,6 @@ fn criteria_and_lookups_use_the_same_equality() {
     assert_eq!(text_at(&wb, 8), "hit", "SWITCH");
     assert_eq!(at(&wb, 9), CellValue::Number(1.0), "COUNTIF(A1,\">=0.3\")");
 }
-
-// ------------------------------------------------------------ XL-FEAT-019
 
 /// 2026-12-31 as an Excel serial (2026-01-01 is 46023).
 const DEC_31_2026: f64 = 46387.0;

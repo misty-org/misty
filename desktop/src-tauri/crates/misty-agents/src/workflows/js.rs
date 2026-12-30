@@ -91,7 +91,8 @@ impl Loader for Services {
         name: &str,
         _attributes: Option<ImportAttributes<'js>>,
     ) -> rquickjs::Result<Module<'js>> {
-        let source = crate::workflows::pack::module(name).ok_or_else(|| rquickjs::Error::new_loading(name))?;
+        let source = crate::workflows::pack::module(name)
+            .ok_or_else(|| rquickjs::Error::new_loading(name))?;
         Module::declare(ctx.clone(), name, source)
     }
 }

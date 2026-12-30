@@ -1,0 +1,12 @@
+#!/bin/sh
+# What a chat's command gets on top of what a Bot's does.
+export SHELL=/bin/bash XDG_RUNTIME_DIR=/run/bot DOCKER_HOST=unix:///run/bot/docker.sock
+export PATH=/home/bot/.local/bin:/home/bot/.cargo/bin:/home/bot/go/bin:$PATH
+# Tools that drive a browser use the one that is here instead of getting their own.
+export CHROME_BIN=/usr/bin/chromium PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium PUPPETEER_SKIP_DOWNLOAD=1
+export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
+# Java doesn't read the usual names for a proxy.
+java="-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=3128 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=3128"
+export MAVEN_OPTS="$java" GRADLE_OPTS="$java"
+export npm_config_update_notifier=false COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+exec /usr/local/lib/misty/env "$@"

@@ -10,7 +10,6 @@ use misty_core::storage::environment::AppEnvironmentSnapshot;
 pub struct AppSnapshot {
     app_name: &'static str,
     version: &'static str,
-    migration_stage: &'static str,
     environment: AppEnvironmentSnapshot,
 }
 
@@ -19,7 +18,6 @@ pub async fn app_snapshot(state: State<'_, MistyRuntime>) -> APIResult<AppSnapsh
     Ok(AppSnapshot {
         app_name: "Misty",
         version: env!("CARGO_PKG_VERSION"),
-        migration_stage: "desktop",
         environment: state.environment.snapshot(),
     })
 }

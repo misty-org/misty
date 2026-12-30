@@ -1,6 +1,6 @@
 //! Version history: capture, list, name, hide and restore.
 //!
-//! The engine and SDK half was built by `SAVE-08`; this is the half that lets a
+//! The engine and SDK half came first; this is the half that lets a
 //! browser reach it. Nothing here decides policy — the store owns retention and
 //! the SDK owns what a restore means. These are bindings, and they are thin on
 //! purpose.
@@ -72,7 +72,7 @@ pub fn session_capture_version(
 /// too is asking a different question and does not have a binding for it yet.
 ///
 /// `bytes` is the **uncompressed** size, which is what the retention arithmetic
-/// uses; see `SAVE-13` for why compression is the host's to do.
+/// uses; compression is the host's to do.
 #[wasm_bindgen]
 pub fn session_versions() -> String {
     with_session(|s| {
@@ -183,14 +183,14 @@ pub fn session_restore_version(id: f64, at_ms: f64) -> Result<String, JsError> {
 
 // --- Persistence ------------------------------------------------
 //
-// `SAVE-08` made the store host-agnostic with `into_parts`/`from_parts` for
-// exactly this, and `HIST-01` reached it from the editor — but nothing carried
-// it across a reload, so a version survived until the tab closed and no longer.
-// A history you lose by pressing F5 is not a history.
+// An earlier change made the store host-agnostic with `into_parts`/`from_parts`
+// for exactly this, and a later one reached it from the editor — but nothing
+// carried it across a reload, so a version survived until the tab closed and no
+// longer. A history you lose by pressing F5 is not a history.
 //
 // Three bindings rather than one blob, because the host stores it in two pieces
 // and should not have to take a megabyte apart to read a date. The metadata is
 // small, JSON, and enough to draw the whole panel; the bytes are fetched only
-// when a version is actually restored. It is the same split
-// `webapp/editor.drafts.js` already keeps for drafts (`meta` and `bytes` object
+// when a version is actually restored. It is the same split the web editor
+// already keeps for drafts (`meta` and `bytes` object
 // stores), for the same reason.

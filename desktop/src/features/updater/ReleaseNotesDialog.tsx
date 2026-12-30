@@ -13,6 +13,7 @@ import {
   Text,
 } from "@misty/ui";
 import { type ReleaseNotes, takeReleaseNotes } from "./release_notes";
+import { openWhatsNewTourDialog } from "./WhatsNewTourDialog";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -61,6 +62,16 @@ export function ReleaseNotesDialog() {
           </Text>
         </DialogBody>
         <DialogFooter>
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={() => {
+              setNotes(null);
+              openWhatsNewTourDialog();
+            }}
+          >
+            Take the tour
+          </Button>
           <Button variant="primary" size="lg" autoFocus onClick={() => setNotes(null)}>
             Done
           </Button>

@@ -326,3 +326,99 @@ fn a_large_answer_is_shortened_and_says_so() {
         .unwrap()
         .contains("500000 characters in all"));
 }
+
+fn heard(key: &str, who: triggers::Who) -> triggers::Happened {
+    triggers::Happened {
+        key: key.to_owned(),
+        at: now(),
+        title: "Someone asked".into(),
+        who,
+        output: json!({"text": "Fix it"}),
+        about: json!({}),
+        chat: None,
+    }
+}
+
+/// A live workflow that listens to a chat, whose block is filled with an event by hand.
+async fn listening(all: &Workflows) -> triggers::Trigger {
+    let made = workflow(
+        vec![
+            block(
+                "when",
+                "chat_trigger",
+                json!({"event": "any", "people": "ana@example.com"}),
+            ),
+            block(
+                "end",
+                "response",
+                json!({"data": "{\"got\": \"<when.text>\"}"}),
+            ),
+        ],
+        &[("when", "source", "end")],
+    );
+    all.handle(json!({"do": "save", "workflow": made}))
+        .await
+        .unwrap();
+    all.handle(json!({"do": "deploy", "id": "w"}))
+        .await
+        .unwrap();
+    all.0.store.trigger("w", "when").unwrap().unwrap()
+}
+
+async fn runs(all: &Workflows) -> Vec<Value> {
+    let found = all.handle(json!({"do": "runs"})).await.unwrap();
+    found.as_array().unwrap().clone()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_event_starts_one_run_and_only_for_listed_people() {
+    use triggers::Who;
+    let (all, _) = open(&folder("events"));
+    let trigger = listening(&all).await;
+    let ana = || Who::Person(vec!["U1".into(), "Ana@Example.com".into()]);
+    all.0.happened(&trigger, vec![heard("one", ana())]).unwrap();
+    all.0.happened(&trigger, vec![heard("one", ana())]).unwrap();
+    all.0
+        .happened(
+            &trigger,
+            vec![
+                heard("two", Who::Person(vec!["U2".into()])),
+                heard("three", Who::Unknown),
+            ],
+        )
+        .unwrap();
+    let started = runs(&all).await;
+    assert_eq!(started.len(), 1, "{started:?}");
+    assert_eq!(started[0]["trigger"], "finished");
+    let ended = finish(&all, &started[0]).await;
+    assert_eq!(ended["status"], "done", "{ended}");
+    assert_eq!(ended["output"]["got"], "Fix it");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paused_workflow_starts_nothing_and_a_missed_event_waits_for_the_person() {
+    use triggers::Who;
+    let (all, _) = open(&folder("missed"));
+    let trigger = listening(&all).await;
+    all.0
+        .store
+        .run(
+            "INSERT INTO away (from_at, to_at) VALUES (?1, ?2)",
+            params![now() - 60_000, now() + 60_000],
+        )
+        .unwrap();
+    all.0
+        .happened(&trigger, vec![heard("one", Who::Nobody)])
+        .unwrap();
+    assert!(runs(&all).await.is_empty());
+    let missed = all.handle(json!({"do": "missed"})).await.unwrap();
+    assert_eq!(missed[0]["canRun"], true, "{missed}");
+    all.handle(json!({"do": "missed.run", "events": [missed[0]]}))
+        .await
+        .unwrap();
+    assert_eq!(runs(&all).await.len(), 1);
+    all.handle(json!({"do": "pause", "id": "w", "paused": true}))
+        .await
+        .unwrap();
+    assert!(all.0.store.trigger("w", "when").unwrap().is_none());
+}

@@ -2,14 +2,13 @@
 //!
 //! # Why this exists
 //!
-//! `docs/153` `shell.export-html`, rank 3. ONLYOFFICE's Download-as grid offers
-//! **HTML (Zipped)** — a folder of files: the markup plus every picture as a
-//! sibling, delivered as a `.zip` a reader has to unpack before anything
-//! displays. Ours is **one file**: the pictures are `data:` URIs inside it, the
-//! stylesheet is inline, and nothing it references is off the disk. That is the
-//! same local-first argument the rest of this product rests on, applied to an
-//! export: a file you can open in a browser with the network off, or attach to
-//! a mail, is more useful than an archive.
+//! The usual HTML export is a folder of files: the markup plus every picture as
+//! a sibling, often delivered as a `.zip` a reader has to unpack before
+//! anything displays. This one is **one file**: the pictures are `data:` URIs
+//! inside it, the stylesheet is inline, and nothing it references is off the
+//! disk. That is the same local-first argument the rest of this product rests
+//! on, applied to an export: a file you can open in a browser with the network
+//! off, or attach to a mail, is more useful than an archive.
 //!
 //! # It looks like the document, because it is resolved like the page
 //!
@@ -17,7 +16,7 @@
 //! Heading 1, a table style with a banded header — and in the theme those
 //! styles name. An exporter that reads only direct formatting writes a heading
 //! as browser-default black serif and a table as the browser's grid, which is
-//! what this one did until ADR-066. Now every paragraph, run and
+//! what this one did. Now every paragraph, run and
 //! table cell is resolved through the same `misty_docs_layout` cascade the
 //! canvas paints with — document defaults, table style and its conditional
 //! regions, paragraph style chain, character style, direct formatting — and
@@ -61,7 +60,7 @@
 //!
 //! One pass over the body, so O(nodes); a style's resolved class is computed
 //! once; a picture is copied once into its `data:` URI. Media are resolved by
-//! one B-tree lookup per drawing, never by a scan (`SKILL` §8).
+//! one B-tree lookup per drawing, never by a scan.
 
 mod css;
 mod drawing;

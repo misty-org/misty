@@ -12,7 +12,6 @@ use crate::project::files::{
 };
 use crate::project::find::{self, FoundItem};
 use crate::project::forge;
-use crate::project::git_blame::{self, GitBlameLine};
 use crate::project::git_client::{self, GitRemoteInfo};
 use crate::project::git_commit_actions::{self, Change, CommitState, Outcome};
 use crate::project::git_conflicts::{self, Conflict, Resolution};
@@ -140,12 +139,13 @@ pub enum ProjectRequest {
         checkout: bool,
     },
     GitRemotesList,
+    /// Brings one branch of `origin` up to date here, without touching any file.
+    GitFetchBranch {
+        branch: String,
+    },
     GitPushSafe {
         #[serde(default)]
         set_upstream: bool,
-    },
-    GitFileBlame {
-        relative: String,
     },
     GitWorktreeList,
     GitWorktreeAdd {
@@ -243,7 +243,6 @@ pub enum ProjectResponse {
         outcome: String,
     },
     GitRemotes(Vec<GitRemoteInfo>),
-    GitBlame(Vec<GitBlameLine>),
     GitWorktrees(Vec<GitWorktreeItem>),
     /// Nothing once the file is resolved.
     GitConflict(Option<Conflict>),
@@ -418,15 +417,16 @@ impl LocalProjectAccess {
             ProjectRequest::GitRemotesList => Ok(ProjectResponse::GitRemotes(
                 git_client::git_remotes_list(root)?,
             )),
+            ProjectRequest::GitFetchBranch { branch } => {
+                git_client::git_fetch_branch(root, &branch)?;
+                Ok(ProjectResponse::Ok)
+            }
             ProjectRequest::GitPushSafe { set_upstream } => {
                 git_client::git_push(root, set_upstream)?;
                 Ok(ProjectResponse::GitMutation {
                     outcome: "pushed".into(),
                 })
             }
-            ProjectRequest::GitFileBlame { relative } => Ok(ProjectResponse::GitBlame(
-                git_blame::git_file_blame(root, &relative)?,
-            )),
             ProjectRequest::GitWorktreeList => Ok(ProjectResponse::GitWorktrees(
                 git_worktree::git_worktree_list(root)?,
             )),

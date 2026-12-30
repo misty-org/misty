@@ -3,8 +3,7 @@
 //! Provides a single intentional Chromium + CDP browser engine across desktop
 //! (macOS, Windows, Linux child views) and headless remote `Bots` (`misty-agents host`),
 //! with full MV3 Chrome extension support, Chrome Web Store one-click installs,
-//! network-layer `SiteBlocks` + SSRF protection, and a scoped loopback CDP proxy
-//! for `browser-use/browser-harness-js`.
+//! and network-layer `SiteBlocks` + SSRF protection.
 
 pub mod tauri_runtime;
 pub use tauri_runtime::*;
@@ -16,7 +15,6 @@ pub mod bot_click_lock;
 pub mod bot_network_lock;
 mod bot_network_rules;
 pub mod bot_profile;
-pub mod cdp_proxy;
 pub mod chrome;
 pub mod cookies;
 mod crx;
@@ -37,7 +35,6 @@ pub mod previews;
 pub mod profile;
 pub mod site_data;
 pub mod tab;
-pub mod toolbar;
 
 use serde::{Deserialize, Serialize};
 #[cfg(target_os = "macos")]
@@ -179,61 +176,12 @@ pub type NativeWindowHandle = cef::sys::cef_window_handle_t;
 /// Legacy fallback error string if Chromium could not start on this system.
 pub const UNAVAILABLE: &str = "The Browser is currently unavailable on this system.";
 
-/// The framework inside this app's own bundle. Child processes run in
-/// Chromium's sandbox, which can read only what the bundle holds.
-#[cfg(target_os = "macos")]
-fn bundled_framework() -> Option<PathBuf> {
-    let framework = std::env::current_exe()
-        .ok()?
-        .parent()?
-        .join("../Frameworks/Chromium Embedded Framework.framework");
-    framework.exists().then_some(framework)
-}
-
-/// Chromium looks for its helper by this program's name, and ends the whole app
-/// when the helper isn't there. Check first, so Misty can say so instead.
-#[cfg(target_os = "macos")]
-fn helper_beside(program: &Path) -> Result<(), String> {
-    let name = program
-        .file_name()
-        .map(|name| format!("{} Helper", name.to_string_lossy()))
-        .unwrap_or_default();
-    let found = program.parent().is_some_and(|folder| {
-        folder
-            .join(format!("../Frameworks/{name}.app/Contents/MacOS/{name}"))
-            .is_file()
-    });
-    if found {
-        Ok(())
-    } else {
-        Err(format!(
-            "Chromium's helper `{name}` is missing from this app."
-        ))
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn load_bundled_framework() -> bool {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-
-    bundled_framework()
-        .and_then(|path| path.join("Chromium Embedded Framework").canonicalize().ok())
-        .and_then(|path| CString::new(path.as_os_str().as_bytes()).ok())
-        .is_some_and(|path| unsafe { cef::sys::cef_load_library(path.as_ptr().cast()) == 1 })
-}
-
 /// Global CEF runtime handle coordinating profiles, tabs, extensions, downloads,
-/// network guards, and the scoped CDP proxy.
+/// and network guards.
 pub struct CefBrowserManager {
     /// Root folder for browser profiles (`<data folder>/profiles`).
     profiles_root: PathBuf,
     initialized: Mutex<bool>,
-    /// `true` only when `CefBrowserManager::initialize_cef()` initialized CEF itself
-    /// (standalone examples). When attached to `tauri-runtime-cef`, `false` so CEF
-    /// shutdown stays exclusively owned by `tauri-runtime-cef`.
-    owns_cef: Mutex<bool>,
-    start_error: Mutex<Option<String>>,
     pub profiles: Arc<profile::ProfileRegistry>,
     pub tabs: Arc<tab::TabRegistry>,
     pub extensions: Arc<extensions::ExtensionManager>,
@@ -241,7 +189,6 @@ pub struct CefBrowserManager {
     pub network_guard: Arc<network_guard::NetworkGuard>,
     pub bot_network_lock: Arc<bot_network_lock::BotNetworkLockRegistry>,
     pub bot_click_lock: Arc<bot_click_lock::BotClickLock>,
-    pub cdp_proxy: Arc<cdp_proxy::ScopedCdpProxy>,
     event_sink: Mutex<Option<EventSink>>,
     key_sink: Mutex<Option<KeySink>>,
 }
@@ -271,17 +218,9 @@ impl CefBrowserManager {
         let network_guard = Arc::new(network_guard::NetworkGuard::default());
         let bot_network_lock = Arc::new(bot_network_lock::BotNetworkLockRegistry::default());
         let bot_click_lock = Arc::new(bot_click_lock::BotClickLock);
-        let cdp_proxy = Arc::new(cdp_proxy::ScopedCdpProxy::with_bot_locks(
-            tabs.clone(),
-            network_guard.clone(),
-            bot_network_lock.clone(),
-            bot_click_lock.clone(),
-        ));
         Self {
             profiles_root,
             initialized: Mutex::new(false),
-            owns_cef: Mutex::new(false),
-            start_error: Mutex::new(None),
             profiles,
             tabs,
             extensions,
@@ -289,7 +228,6 @@ impl CefBrowserManager {
             network_guard,
             bot_network_lock,
             bot_click_lock,
-            cdp_proxy,
             event_sink: Mutex::new(None),
             key_sink: Mutex::new(None),
         }
@@ -382,9 +320,6 @@ impl CefBrowserManager {
             .map_err(|e| format!("failed to create CEF profiles root: {e}"))?;
         crate::chrome::watch_strays();
         crate::tauri_runtime::set_post_pump_hook(post_pump_hook);
-        if let Ok(mut owns) = self.owns_cef.lock() {
-            *owns = false;
-        }
         *init = true;
         Ok(true)
     }
@@ -415,165 +350,21 @@ impl CefBrowserManager {
         TURN.with(|turn| turn.borrow_mut().depth -= 1);
     }
 
-    /// Initialize CEF Chrome Runtime on the main UI thread (standalone examples only).
-    ///
-    /// Safe to call multiple times (idempotent). Returns `Ok(true)` if CEF
-    /// native Chromium initialized, or `Ok(false)` if CEF framework binaries
-    /// have not been bundled yet (e.g. unit-test environments without CEF).
-    ///
-    /// On macOS, call it before the app's run loop is entered. Chromium watches that loop
-    /// from here on, and leaving one it never saw entered ends the process.
-    pub fn initialize_cef(&self) -> Result<bool, String> {
-        let started = self.initialize();
-        if let (Err(error), Ok(mut slot)) = (&started, self.start_error.lock()) {
-            *slot = Some(error.clone());
-        }
-        started
-    }
-
-    /// Why Chromium could not start, if it was tried and failed.
-    pub fn start_error(&self) -> Option<String> {
-        self.start_error.lock().ok().and_then(|slot| slot.clone())
-    }
-
-    /// Only the standalone smoke example uses this, with a disposable profile.
-    #[cfg(all(debug_assertions, target_os = "macos"))]
-    pub fn initialize_smoke_test(&self) -> Result<bool, String> {
-        let parent = std::env::temp_dir()
-            .canonicalize()
-            .map_err(|e| e.to_string())?;
-        let root = self
-            .profiles_root
-            .canonicalize()
-            .map_err(|e| e.to_string())?;
-        if root.parent() != Some(parent.as_path())
-            || !root
-                .file_name()
-                .is_some_and(|s| s.to_string_lossy().starts_with("misty-cef-test-"))
-        {
-            return Err("A disposable smoke profile is required.".into());
-        }
-        self.initialize()
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    fn initialize(&self) -> Result<bool, String> {
-        Err(UNAVAILABLE.to_owned())
-    }
-
-    #[cfg(target_os = "macos")]
-    fn initialize(&self) -> Result<bool, String> {
-        let mut init = self
-            .initialized
-            .lock()
-            .map_err(|_| "CEF runtime lock poisoned".to_owned())?;
-        if *init {
-            return Ok(true);
-        }
-
-        if bundled_framework().is_none() {
-            return Ok(false);
-        }
-
-        std::fs::create_dir_all(&self.profiles_root)
-            .map_err(|e| format!("failed to create CEF profiles root: {e}"))?;
-
-        helper_beside(&std::env::current_exe().map_err(|error| error.to_string())?)?;
-        if !load_bundled_framework() {
-            return Ok(false);
-        }
-        crate::app_copies::remove_stale();
-        crate::macos_app::ensure_cr_app_protocol();
-        crate::chrome::watch_strays();
-
-        let _ = cef::api_hash(cef::sys::CEF_API_VERSION_LAST, 0);
-
-        let root_cache = cef::CefString::from(self.profiles_root.to_string_lossy().as_ref());
-        let dedicated = !cfg!(debug_assertions)
-            && dedicated_keychain(&self.profiles_root)
-                .map_err(|e| format!("Cannot determine the Browser Keychain entry: {e}"))?;
-        let settings = cef::Settings {
-            keychain_service_name: if dedicated {
-                cef::CefString::from("Misty Browser Safe Storage")
-            } else {
-                Default::default()
-            },
-            keychain_account_name: if dedicated {
-                cef::CefString::from("Misty Browser")
-            } else {
-                Default::default()
-            },
-            root_cache_path: root_cache,
-            external_message_pump: 1,
-            command_line_args_disabled: 1,
-            no_sandbox: 0,
-            ..Default::default()
-        };
-
-        let main_args = cef::args::Args::new();
-        let mut app = Some(app::MistyApp::new(self.extensions.take_for_launch()));
-        let ok = cef::initialize(
-            Some(main_args.as_main_args()),
-            Some(&settings),
-            app.as_mut(),
-            std::ptr::null_mut(),
-        );
-        if ok != 1 {
-            return Err("Chromium could not start.".to_owned());
-        }
-
-        if let Ok(mut owns) = self.owns_cef.lock() {
-            *owns = true;
-        }
-        *init = true;
-        Ok(true)
-    }
-
-    /// Pump one slice of the CEF message loop when `external_message_pump` is enabled.
-    #[cfg(target_os = "macos")]
-    pub fn pump_message_loop(&self) {
-        if self.is_initialized() {
-            let waiting = TURN.with(|turn| {
-                let mut turn = turn.borrow_mut();
-                turn.pumped = true;
-                turn.depth += 1;
-                std::mem::take(&mut turn.waiting)
-            });
-            for event in waiting {
-                self.deliver(event);
-            }
-            cef::do_message_loop_work();
-            crate::chrome::adopt_strays(self);
-            crate::chrome::hold_popup();
-            crate::chrome::finish_switch();
-            TURN.with(|turn| turn.borrow_mut().depth -= 1);
-        }
-    }
-
     pub fn is_initialized(&self) -> bool {
         self.initialized.lock().map(|g| *g).unwrap_or(false)
     }
 
-    /// Cleanly shut down CEF on application exit.
+    /// Closes every page on application exit, before the runtime shuts CEF down.
     pub fn shutdown(&self) {
         // Chromium crashes if it is shut down around a page that is still open.
         if self.is_initialized() && !crate::chrome::close_all() {
             return;
         }
         self.tabs.close_all();
-        // Shutdown can run nested AppKit/UI events. Stop pumping and release the lock before
-        // entering CEF. When attached to `tauri-runtime-cef`, `owns_cef` is `false` so
-        // `tauri-runtime-cef` performs the single process-wide `cef::shutdown()`.
-        let running = self
-            .initialized
-            .lock()
-            .is_ok_and(|mut init| std::mem::take(&mut *init));
-        let owns = self
-            .owns_cef
-            .lock()
-            .is_ok_and(|mut owns| std::mem::take(&mut *owns));
-        if running && owns {
-            cef::shutdown();
+        // `tauri-runtime-cef` performs the single process-wide `cef::shutdown()`, which can run
+        // nested AppKit/UI events, so stop the work done after each pump first.
+        if let Ok(mut init) = self.initialized.lock() {
+            *init = false;
         }
     }
 }
@@ -603,9 +394,7 @@ pub fn dedicated_keychain(root: &Path) -> std::io::Result<bool> {
 }
 
 #[cfg(all(test, target_os = "macos"))]
-mod helper_tests {
-    use super::helper_beside;
-
+mod keychain_tests {
     #[test]
     fn keychain_choice_survives_restarts_and_preserves_existing_profiles() {
         let fresh = tempfile::tempdir().unwrap();
@@ -616,22 +405,5 @@ mod helper_tests {
         std::fs::create_dir(legacy.path().join("Default")).unwrap();
         assert!(!super::dedicated_keychain(legacy.path()).unwrap());
         assert!(!super::dedicated_keychain(legacy.path()).unwrap());
-    }
-
-    #[test]
-    fn the_helper_is_named_after_the_program_not_the_app() {
-        let app = tempfile::tempdir().unwrap();
-        let contents = app.path().join("Misty.app/Contents");
-        let program = contents.join("MacOS/misty-desktop");
-        std::fs::create_dir_all(contents.join("MacOS")).unwrap();
-        let add = |name: &str| {
-            let folder = contents.join(format!("Frameworks/{name}.app/Contents/MacOS"));
-            std::fs::create_dir_all(&folder).unwrap();
-            std::fs::write(folder.join(name), "").unwrap();
-        };
-        add("Misty Helper");
-        assert!(helper_beside(&program).is_err());
-        add("misty-desktop Helper");
-        assert!(helper_beside(&program).is_ok());
     }
 }

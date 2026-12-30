@@ -1,4 +1,4 @@
-//! Read SmartArt (Tier 1K, `docs/spec/DGM.md`), and what the generated readers of
+//! Read SmartArt (Tier 1K), and what the generated readers of
 //! diagrams, equations and ink share.
 //!
 //! One diagram is five parts reached through a slide's relationships. Each is read on its
@@ -526,7 +526,6 @@ pub(crate) fn read_style(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<ShapeSt
 }
 
 /// `a:CT_NonVisualDrawingProps`: identity only. Its hyperlinks and `extLst` are reported.
-// spec-audit: owner=cNvPr
 pub(crate) fn read_identity(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<DrawingIdentity> {
     let mut e = el.clone();
     let out = DrawingIdentity {
@@ -543,7 +542,6 @@ pub(crate) fn read_identity(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<Draw
     Ok(out)
 }
 
-// spec-audit: owner=cNvSpPr
 pub(crate) fn read_nv_shape(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<NvShapeProps> {
     let mut e = el.clone();
     let out = NvShapeProps {
@@ -600,7 +598,6 @@ pub(crate) fn read_color_item(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<Op
 }
 
 /// `a:CT_BackgroundFormatting`, `a:CT_WholeE2oFormatting`.
-// spec-audit: a:CT_WholeE2oFormatting/ln
 pub(crate) fn read_formatting(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<Formatting> {
     c.finish(el);
     let mut out = Formatting::default();

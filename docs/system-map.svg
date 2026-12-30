@@ -134,7 +134,7 @@
   </g>
   <text font-family="Arial, sans-serif" x="1272" y="1389" font-size="27" font-weight="700" fill="#ffc581" text-anchor="start">Dedicated Bot computer</text>
   <text font-family="Arial, sans-serif" x="1224" y="1430" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Always-on host  /  durable recovery</text>
-  <text font-family="Arial, sans-serif" x="1224" y="1461" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Stores and runs its schedules</text>
+  <text font-family="Arial, sans-serif" x="1224" y="1461" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Runs its local Automations workflows</text>
   <text font-family="Arial, sans-serif" x="1224" y="1492" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Hands work to A or B through the server</text>
   <text font-family="Arial, sans-serif" x="1224" y="1523" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Reports back in one personal thread</text>
   <rect x="56" y="1576" width="1688" height="120" fill="#181e35" stroke="#364965" stroke-width="1.7" rx="18"/>

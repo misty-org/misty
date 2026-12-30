@@ -12,7 +12,6 @@ members = [
     "crates/misty-docs-ooxml",
     "crates/misty-docs-package",
     "crates/misty-docs-pdf",
-    "crates/misty-docs-pdf-wire",
     "crates/misty-docs-render",
     "crates/misty-docs-review",
     "crates/misty-docs-rtf",
@@ -44,7 +43,6 @@ misty-docs-odf = { path = "crates/misty-docs-odf", version = "=0.0.1" }
 misty-docs-ooxml = { path = "crates/misty-docs-ooxml", version = "=0.0.1" }
 misty-docs-package = { path = "crates/misty-docs-package", version = "=0.0.1" }
 misty-docs-pdf = { path = "crates/misty-docs-pdf", version = "=0.0.1" }
-misty-docs-pdf-wire = { path = "crates/misty-docs-pdf-wire", version = "=0.0.1" }
 misty-docs-render = { path = "crates/misty-docs-render", version = "=0.0.1" }
 misty-docs-review = { path = "crates/misty-docs-review", version = "=0.0.1" }
 misty-docs-rtf = { path = "crates/misty-docs-rtf", version = "=0.0.1" }

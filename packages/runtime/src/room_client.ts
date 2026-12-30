@@ -5,7 +5,6 @@ import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
 import type { Unsubscribe } from "./types.js";
 import { MistyError, asMistyError, safely } from "./errors.js";
-import { historyOver, type RoomHistory } from "./history.js";
 import type { RoomWireOptions, RoomOpened } from "./protocol.js";
 import { retryDelay } from "./timing.js";
 import {
@@ -58,7 +57,6 @@ export interface RoomClient {
   readonly linked: boolean;
   readonly connected: boolean;
   readonly lost: MistyError | null;
-  readonly history: RoomHistory;
   identity(clientId: number): Identity | null;
   onLost(listener: (error: MistyError) => void): Unsubscribe;
   onConnection(listener: (connected: boolean) => void): Unsubscribe;
@@ -66,8 +64,6 @@ export interface RoomClient {
   onSync(listener: (synced: boolean) => void): Unsubscribe;
   onClose(listener: (code: number, reason: string) => void): Unsubscribe;
   onProblem(listener: (problem: MistyError) => void): Unsubscribe;
-  onMessage(listener: (message: Record<string, unknown>) => void): Unsubscribe;
-  send(message: Record<string, unknown>): boolean;
   sendUpdate(update: Uint8Array): boolean;
   applySync(message: Uint8Array): void;
   tapSync(tap: SyncTap): Unsubscribe;
@@ -152,7 +148,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
   const syncListeners = new Set<(synced: boolean) => void>();
   const closeListeners = new Set<(code: number, reason: string) => void>();
   const problemListeners = new Set<(problem: MistyError) => void>();
-  const messageListeners = new Set<(message: Record<string, unknown>) => void>();
   let resolveSynced!: () => void;
   let rejectSynced!: (error: Error) => void;
   const synced = new Promise<void>((resolve, reject) => {
@@ -270,7 +265,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
         tooLarge = true;
       } else problem(problemFor(message.code, message.message));
     }
-    each(messageListeners, message);
   };
 
   const dropRemoteStates = () => {
@@ -414,16 +408,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
   doc.on("update", onUpdate);
   awareness.on("update", onAwareness);
 
-  const history = historyOver({
-    send: (message) => client.send({ option: "history", ...message }),
-    onMessage: (listener) =>
-      client.onMessage((message) => {
-        if (message.option === "history") listener(message);
-      }),
-    onDown: (listener) => client.onStatus((status) => status === "disconnected" && listener()),
-    available: () => (latest === null ? undefined : latest.options.history === true),
-  });
-
   const client: RoomClient = {
     key,
     space,
@@ -447,7 +431,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
     get lost() {
       return lost;
     },
-    history,
     identity(clientId) {
       const said = identityOf(awareness.getStates().get(clientId));
       if (said || clientId !== doc.clientID) return said;
@@ -483,15 +466,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
     onProblem(listener) {
       problemListeners.add(listener);
       return () => problemListeners.delete(listener);
-    },
-    onMessage(listener) {
-      messageListeners.add(listener);
-      return () => messageListeners.delete(listener);
-    },
-    send(message) {
-      if (!admitted || !conn || destroyed) return false;
-      conn.sendText(message);
-      return true;
     },
     sendUpdate(update) {
       return sendRaw(
@@ -547,7 +521,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
       syncListeners.clear();
       closeListeners.clear();
       problemListeners.clear();
-      messageListeners.clear();
     },
   };
 

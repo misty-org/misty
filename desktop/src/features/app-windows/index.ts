@@ -1,4 +1,4 @@
-export * from "./panes/dock_registry";
+export * from "./panes/dock_sizes";
 export * from "./panes/dock_tree";
 export * from "./panes/layout_tabs";
 export * from "./tabs/workspace_views";
@@ -11,7 +11,11 @@ export { enterSpaceOfRoute, spaceOfRoute } from "./tabs/route_space";
 export * from "./tabs/pages";
 export { useWindowDockingLayout } from "./panes/use_window_docking_layout";
 export * from "./tabs/use_workspace_store";
+export { closedItemViews, type ClosedWorkspaceItem } from "./tabs/closed_workspace_items";
 export { useFocusedPaneHistory } from "./panes/use_focused_pane_history";
+export { paneHistoryEntries } from "./panes/pane_history";
+export { pressAsksForNewTab } from "./tabs/new_tab_press";
+export { useFocusedPageTravel, useReportPageTravel } from "./panes/page_travel";
 export * from "./tabs/use_workspace_view_title";
 export * from "./tabs/workspace_default_view";
 export * from "./tabs/workspace_view_operations";
@@ -30,11 +34,13 @@ export {
   tabLabel,
   workspaceTabsById,
 } from "./panes/layout_tabs";
+export { useDockingMode } from "./panes/docking_mode";
 export { liftPanePresentation } from "./panes/pane_drag_presentation";
 export { panePlacement } from "./panes/pane_placement";
 export { usePaneSwapMode, type PaneSwapDirection } from "./panes/pane_swap_mode";
 export {
   closeWindow,
+  consumePendingNewWindowRoute,
   currentProfile,
   currentWindowId,
   firstProfileId,
@@ -42,6 +48,7 @@ export {
   isLinkTargetWindow,
   onHostWindow,
   openNewWindow,
+  openRouteInNewWindow,
   useProfileWindowStore,
   type ProfileEntry,
 } from "./profiles/profile_window";
@@ -57,6 +64,7 @@ export {
   reloadBlocked,
   reserveMistyUpdate,
   setWorkspaceFileDirty,
+  workspaceViewHasUnsavedChanges,
 } from "./recovery/unsaved_changes";
 export { useWorkspaceRecoveryRetry } from "./recovery/use_workspace_recovery_retry";
 export { nativeWorkspaceRecoveryEnabled } from "./recovery/workspace_recovery_platform";
@@ -73,11 +81,9 @@ export {
   type WorkspaceDockNode,
   type WorkspaceLayout,
   type WorkspaceTab,
-  type WorkspaceTabGroup,
   type WorkspaceView,
 } from "./tabs/workspace_views";
-export { canShowSideBySide } from "./panes/tab_groups";
-export { isRetiredWebRoute, workspaceSurfaceFromRoute } from "./tabs/route_surface";
+export { workspaceSurfaceFromRoute } from "./tabs/route_surface";
 export {
   onSpaceWindowSwitch,
   spaceWindow,
@@ -104,12 +110,16 @@ export {
 export {
   browserBlockingOverlayOpen,
   browserNoticeShown,
+  collectTrackedOverlayElements,
+  isOverlayRelevantNode,
 } from "./page-runtime/browser_blocking_overlay";
 export {
+  hasBrowserWebviewSuspensions,
   isBrowserLayoutMoving,
   reconcileBrowserOverlayState,
   setBrowserPointerGestureActive,
   setBrowserWebviewsSuspended,
+  useBrowserOverlay,
 } from "./page-runtime/browser_overlay_runtime";
 export {
   adoptedPages,
@@ -137,7 +147,6 @@ export { type BrowserBounds, type BrowserTheme } from "./page-runtime/page_runti
 
 export { startProfileWindow } from "./profiles/profile_window";
 
-export { browserHomeUrl } from "./addresses/browser_home";
 export {
   spacesDirectory,
   spacesSnapshot,

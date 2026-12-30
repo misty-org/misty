@@ -16,7 +16,7 @@
 //! # Why the check lives here and not in the facade
 //!
 //! The sibling engine enforces read-only *at the operation* rather than by hiding a toolbar,
-//! **including inside a batch** (`152` §10 Q5). Three reasons that shape is right here too:
+//! **including inside a batch**. Three reasons that shape is right here too:
 //!
 //! 1. an operation is the only thing that can be judged — a toolbar tells you what a host
 //!    offered, not what it sent;
@@ -57,7 +57,7 @@
 //! Word's Restrict Editing pane is **two independent restrictions**, and only one of them is
 //! `w:edit`. The other is `w:documentProtection/@w:formatting`, which Microsoft's SDK names
 //! *"Only Allow Formatting With Unlocked Styles"*, whose companion is `w:style/@w:locked`
-//! (ECMA-376 §17.7.4.6, *"Style Cannot Be Applied"*). `165` §7.6 measured all three of
+//! (ECMA-376 §17.7.4.6, *"Style Cannot Be Applied"*). The design measured all three of
 //! `w:formatting`, `w:locked` and `w:latentStyles/@w:defLockedState` as imported, exported,
 //! and **consumed by nothing** — the "modeled is not shipped" failure, three constructs deep,
 //! inside the one feature family whose whole job is to refuse. `refuse_if_formatting_locked`
@@ -78,8 +78,8 @@
 //! 1. **Redefining a style is refused, locked or not.** Only a locked style's definition is
 //!    normatively immutable, but a restriction that forbids setting one run bold while
 //!    allowing `Normal`'s `w:rPr` to be rewritten has bought nothing: the second is strictly
-//!    the more powerful of the two gestures. A rule a caller can walk around is a suggestion
-//!    (`SKILL` §12), so the narrower sourced reading is not the one taken, and the locked case
+//!    the more powerful of the two gestures. A rule a caller can walk around is a suggestion,
+//!    so the narrower sourced reading is not the one taken, and the locked case
 //!    keeps its own more specific refusal. Numbering definitions are refused for the identical
 //!    reason — a list's appearance is formatting held in a definition table.
 //! 2. **`SetParagraphProperties` is judged by projection, not by variant**, the same way
@@ -110,7 +110,7 @@
 //! # Complexity
 //!
 //! O(the inlines the operation names) — never O(document). A protection check runs on the
-//! keystroke path, so it may not walk the document (`107` §4 B1); the paragraphs are
+//! keystroke path, so it may not walk the document; the paragraphs are
 //! resolved once, and only for the levels that need the projection. `readOnly` needs no
 //! projection at all and is O(operations). The formatting axis adds one `BTreeMap` lookup per
 //! style it has to grade and is behind a `bool` that is false in every unprotected document.
@@ -198,7 +198,7 @@ impl ProtectionRefusal {
 /// the document's policy and is read for exactly one thing: whether
 /// [`Operation::SetDocumentProtection`] is exempt (see [`exempt_from_protection`]). Pass
 /// [`Capabilities::local`] where there is no session, which is the standalone mode and the
-/// behaviour ADR-052 shipped. The *participant's* own check is
+/// behaviour the design shipped. The *participant's* own check is
 /// [`crate::access::refuse_if_not_permitted`] and it runs **before** this one — the grant is
 /// the outer gate.
 ///
@@ -432,7 +432,7 @@ fn without_style(properties: &ParagraphProperties) -> ParagraphProperties {
 /// installs or lifts the restriction itself — **and only for a participant whose grant lets
 /// them manage protection.**
 ///
-/// # The ordering trap, and why this function is the whole of ADR-059's subtlety
+/// # The ordering trap, and why this function is the whole of the subtlety
 ///
 /// A batch is judged on its **worst** operation. Without this exemption the operation that
 /// *lifts* a restriction is refused by the restriction it is lifting:
@@ -440,7 +440,7 @@ fn without_style(properties: &ParagraphProperties) -> ParagraphProperties {
 /// [`ProtectionRefusal::ReadOnly`], `readOnly` becomes a **one-way door**, and a document
 /// that arrived protected can never be unprotected in this editor. That is strictly worse
 /// than not enforcing protection at all — the user loses a document rather than gaining a
-/// policy — so it is the one case this module must get right. Word and ONLYOFFICE both offer
+/// policy — so it is the one case this module must get right. Word offers
 /// Review ▸ Restrict Editing in both directions.
 ///
 /// The exemption is unconditional and symmetric: it covers **imposing** a restriction as well
@@ -453,18 +453,18 @@ fn without_style(properties: &ParagraphProperties) -> ParagraphProperties {
 /// in the batch is judged against the restriction that was in force when the batch arrived.
 /// A batch may lift a restriction, and a batch may edit, but a batch may **not** lift a
 /// restriction and then edit under the lift: `[SetDocumentProtection(None), InsertText]` is
-/// refused on the `InsertText`. That is the conservative reading and it keeps ADR-052's "a
+/// refused on the `InsertText`. That is the conservative reading and it keeps the "a
 /// batch is judged whole" true.
 ///
-/// # Who may do this — `152` §10 Q4, answered
+/// # Who may do this — the design, answered
 ///
 /// *The document* says "do not edit me", and only a **grant** can say who may overrule it.
-/// `152` §10 Q4/Q5 recorded that as owed and ADR-059 named this function as the single place
-/// that would have to learn the difference. It now has:
+/// The design/Q5 recorded that as owed and the design named this function as the single
+/// place that would have to learn the difference. It now has:
 ///
 /// - **No session** — [`Capabilities::local`], the standalone mode. The local reader is the
 ///   only authority and may lift the restriction, exactly what Word does with an
-///   **unpassworded** restriction and exactly what ADR-052 shipped. Unchanged.
+///   **unpassworded** restriction and exactly what the design shipped. Unchanged.
 /// - **In a room** — the capabilities the host signed. A read-only guest, a commenter and a
 ///   suggester are **not** exempt: their `SetDocumentProtection` is refused by
 ///   [`crate::access::refuse_if_not_permitted`] before this is reached, and refused again
@@ -476,7 +476,7 @@ fn without_style(properties: &ParagraphProperties) -> ParagraphProperties {
 /// restriction" — is now true only where it should be: on your own machine, with your own file.
 ///
 /// Password material (`w:hash`, `w:salt`, `w:cryptSpinCount`) is still deliberately not
-/// modelled and never verified. That has not changed and is not what this closes: ADR-052
+/// modelled and never verified. That has not changed and is not what this closes: the design
 /// records that the document's protection is policy and not security, and checking a hash would
 /// advertise a boundary that does not exist, since the legacy hash is removable by editing one
 /// attribute in the XML. A *grant* is a different matter — it is held by the host and signed by
@@ -964,7 +964,7 @@ fn after_projection(inlines: &[InlineNode]) -> Vec<InlineNode> {
     out
 }
 
-/// Whether `op` only **resolves** tracked changes — `143` §10's `review` class, exactly.
+/// Whether `op` only **resolves** tracked changes — the `review` class, exactly.
 ///
 /// # Why this is exact, where the module's notes once said it could not be
 ///
@@ -1081,7 +1081,7 @@ fn collect_revision_ids(inlines: &[InlineNode], out: &mut Vec<NodeId>) {
 /// suggester). Only a run whose id `held` does NOT contain is joined, and only
 /// onto an immediately preceding run with identical properties, so identity is
 /// still compared everywhere it existed before: a held run that comes back
-/// re-minted still differs (the ADR-052 convention `is_review_only` relies on),
+/// re-minted still differs (the convention `is_review_only` relies on),
 /// and a fresh run with other formatting, or other text, still differs.
 ///
 /// O(inlines) plus O(held ids) to index them.
@@ -1575,7 +1575,7 @@ mod tests {
         );
     }
 
-    /// **ADR-059's ordering trap, and the guard the whole feature rests on.**
+    /// **the ordering trap, and the guard the whole feature rests on.**
     ///
     /// A batch is judged on its WORST operation, so before `exempt_from_protection` existed
     /// the operation that lifts a restriction was refused by the restriction it lifts: a
@@ -1832,7 +1832,7 @@ mod tests {
              across an accept"
         );
 
-        // And that is a CONVENTION this module has kept since ADR-052 rather than something new
+        // And that is a CONVENTION this module has kept rather than something new
         // `is_review_only` introduced — asserted, because a reader has every reason to check.
         // `is_tracked_only` compares the same way: a tracked deletion that re-wrapped the text
         // under a fresh run id is not the same before-state.
@@ -1857,7 +1857,7 @@ mod tests {
                     vec![run(999, "abc")]
                 )])
             ),
-            "`is_tracked_only` has compared ids since ADR-052, so `is_review_only` doing the \
+            "`is_tracked_only` compares ids, so `is_review_only` doing the \
              same is one convention rather than two"
         );
     }
@@ -2218,7 +2218,7 @@ mod tests {
     // ---- the `w:formatting` axis -------------------------------------------------------
     //
     // The second of Word's two restrictions, and the one that was imported, exported, carried
-    // through the dialog and enforced by nothing (`165` §7.6). Every guard below was driven
+    // through the dialog and enforced by nothing. Every guard below was driven
     // RED by deleting the enforcement rather than by hiding a control; the mutations and their
     // output are in the commit message.
 
@@ -2249,7 +2249,7 @@ mod tests {
         });
         // Built from the crate's own helper rather than a twenty-field literal: a field added
         // to `Style` on a sibling branch is a breaking change to every literal with nothing
-        // for a merge to conflict on (`SKILL` §5a shape 1).
+        // for a merge to conflict on.
         let mut style = crate::references::caption_style(None);
         style.locked = locked;
         definitions.styles.insert(styled(), style);
@@ -2586,7 +2586,7 @@ mod tests {
         }
     }
 
-    // --- `docs/181` §12: tracked formatting, paragraph changes, splits and the
+    // --- Tracked formatting, paragraph changes, splits and the
     // numbering a suggested list needs are suggestions, and nothing else is. ---
 
     use misty_docs_model::v1::{

@@ -90,7 +90,7 @@ describe("Hub extension list", () => {
     expect(visibleExtensions(items, "available", "NOTION").map((item) => item.id)).toEqual([
       "remote:notion",
     ]);
-    expect(visibleExtensions(items, "available", "review")).toEqual([]);
+    expect(visibleExtensions(items, "available", "reviews a change")).toEqual([]);
   });
 
   it("says in words what a row is and which engines it is on", () => {

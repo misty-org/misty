@@ -7,8 +7,8 @@
 //! inline) and `TextBox`, `Group` (block in inline). Written out ad hoc, each walk
 //! implemented three or four of the six and stopped behind a `_ =>` arm — and the
 //! matrix over this crate's `lib.rs` said so. Every walk decided the set for
-//! itself, silently, which is why one defect kept arriving in a new place: HF-191,
-//! Four in one day, all the same shape.
+//! itself, silently, which is why one defect kept arriving in a new place: four in
+//! one day, all the same shape.
 //!
 //! This module held the declaration when it was first closed, and its own header
 //! reported the remaining defect as a row: `misty-docs-wasm` had closed the same

@@ -5,7 +5,7 @@ import {
   localTimezoneName,
   previewRunsForSchedule,
   scheduleValueFromCron,
-} from "../../bots/automation_schedule_adapter";
+} from "./automation_schedule_adapter";
 
 /** When a workflow runs by itself. */
 export function ScheduleField({

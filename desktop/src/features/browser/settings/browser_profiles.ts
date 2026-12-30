@@ -33,6 +33,8 @@ export interface BrowserCookieImportRequest {
   sourceId: string;
   domains?: string[];
   profileId: string;
+  cookieFileText?: string;
+  cookieFileName?: string;
 }
 
 export interface CookieImportResult {

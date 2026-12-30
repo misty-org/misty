@@ -1,7 +1,7 @@
 //! Formula services the editor asks for without editing anything: parsing,
 //! validation, the function catalogue and previews.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -73,8 +73,8 @@ pub fn format_preview(value: f64, code: &str) -> String {
 }
 
 /// A General number shortened to at most `max_chars` characters — fewer
-/// decimals, or scientific — as Excel does when the column is too narrow
-/// (`XL-UX-152`). Empty when nothing fits, and the host shows `#####`. Pure, so
+/// decimals, or scientific — as Excel does when the column is too narrow. Empty
+/// when nothing fits, and the host shows `#####`. Pure, so
 /// the painter can ask for successively shorter budgets until it fits.
 #[wasm_bindgen]
 pub fn general_fit(value: f64, max_chars: usize) -> String {
@@ -184,7 +184,7 @@ pub fn session_cell_input(sheet: usize, row: u32, col: u32) -> String {
 /// The input text cannot say this. A date or a time edits as its typed form
 /// (`1/5/2026`, `9:30`, see [`session_cell_input`]) and a boolean as `TRUE`, so
 /// a host that guessed the type from that string would read all three as text.
-/// AutoComplete and the column pick list (`XL-UX-017`) offer only text entries,
+/// AutoComplete and the column pick list offer only text entries,
 /// and offering a date there turned a typed `1` into the date it completed to.
 #[wasm_bindgen]
 #[must_use]

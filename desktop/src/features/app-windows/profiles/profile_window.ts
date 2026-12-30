@@ -73,6 +73,15 @@ export async function refreshProfileWindow(): Promise<void> {
   }>("profile_window_info").catch(() => null);
   const profile = parseProfileEntry(info?.profile);
   if (!info || !profile) return;
+  const current = useProfileWindowStore.getState();
+  if (
+    current.windowId === info.windowId &&
+    current.profile.id === profile.id &&
+    current.profile.name === profile.name &&
+    current.profile.order === profile.order
+  ) {
+    return;
+  }
   useProfileWindowStore.setState({
     windowId: info.windowId,
     profile,
@@ -114,6 +123,38 @@ export async function isLinkTargetWindow(): Promise<boolean> {
 
 export function openNewWindow() {
   return invoke("profile_window_new");
+}
+
+const PENDING_WINDOW_ROUTE_KEY = "misty:pending-window-route";
+
+export function openRouteInNewWindow(route: string) {
+  try {
+    localStorage.setItem(PENDING_WINDOW_ROUTE_KEY, JSON.stringify({ route, at: Date.now() }));
+  } catch {
+    // ignore storage failures
+  }
+  return invoke("profile_window_new");
+}
+
+export function consumePendingNewWindowRoute(): string | null {
+  try {
+    const raw = localStorage.getItem(PENDING_WINDOW_ROUTE_KEY);
+    if (!raw) return null;
+    localStorage.removeItem(PENDING_WINDOW_ROUTE_KEY);
+    const parsed = JSON.parse(raw) as { route?: unknown; at?: unknown } | null;
+    if (
+      parsed &&
+      typeof parsed.route === "string" &&
+      parsed.route.startsWith("/") &&
+      typeof parsed.at === "number" &&
+      Date.now() - parsed.at < 30_000
+    ) {
+      return parsed.route;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 export function closeWindow() {

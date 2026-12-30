@@ -815,11 +815,11 @@ mod conditional_formatting {
 
     /// **A highlight rule reaches the display list.**
     ///
-    /// This is `RND-05`: the rules were resolved inside `misty-sheets-wasm`, a
-    /// host crate the render path cannot depend on, so the canvas showed them
-    /// and every headless PNG — thumbnail, preview, server-side export — showed
-    /// a sheet of plain cells. Not because the logic was missing, but because
-    /// it was in the wrong crate.
+    /// The defect this guards: the rules were resolved inside
+    /// `misty-sheets-wasm`, a host crate the render path cannot depend on, so
+    /// the canvas showed them and every headless PNG — thumbnail, preview,
+    /// server-side export — showed a sheet of plain cells. Not because the
+    /// logic was missing, but because it was in the wrong crate.
     #[test]
     fn a_highlight_rule_paints_the_headless_render_too() {
         let wb = sheet_with_rule(CfRule::GreaterThan(40.0), "FF0000");
@@ -921,12 +921,13 @@ mod conditional_formatting {
 
     /// **A data bar reaches the display list, at the width the value earns.**
     ///
-    /// This is `RND-07`: `conditional::effect_for` has always resolved the
-    /// fraction and the colour, and nothing consumed it — the display list had
-    /// no primitive for a partial-width rectangle inside a cell, so the browser
-    /// canvas drew bars from its own payload and every headless PNG did not.
-    /// The fraction is the whole point of the item, so it is what is asserted:
-    /// a bar that reached the list at a constant width would still be wrong.
+    /// The defect this guards: `conditional::effect_for` has always resolved
+    /// the fraction and the colour, and nothing consumed it — the display list
+    /// had no primitive for a partial-width rectangle inside a cell, so the
+    /// browser canvas drew bars from its own payload and every headless PNG did
+    /// not. The fraction is the whole point of the item, so it is what is
+    /// asserted: a bar that reached the list at a constant width would still be
+    /// wrong.
     #[test]
     fn a_data_bar_reaches_the_display_list_at_the_right_fraction() {
         let wb = sheet_with_rule(CfRule::DataBar("638EC6".to_owned()), "");
@@ -1363,8 +1364,8 @@ mod charts {
         assert_eq!(series_colors(&wb, 1), vec!["AA0000"], "this file's accent");
     }
 
-    /// The seventh series must not repeat the first's fill — the whole of
-    /// `CHT-09`, asserted as a property rather than as one literal so it keeps
+    /// The seventh series must not repeat the first's fill — the whole rule,
+    /// asserted as a property rather than as one literal so it keeps
     /// holding if the theme or the variant table changes.
     #[test]
     fn no_two_of_the_first_twelve_series_share_a_colour() {
@@ -1893,7 +1894,7 @@ mod charts {
     // --- The bar plot's bound ----------------------------------
 
     /// A frame 400x300 CSS pixels, in twips, which is the size the measurement
-    /// in `docs/84` §3.5 was taken at.
+    /// in the design was taken at.
     fn frame_400x300() -> crate::Rect {
         crate::Rect {
             x: 0,
@@ -2124,8 +2125,8 @@ mod charts {
     ///
     /// A capped series is a series drawing a prefix of itself. Layout has no
     /// compatibility report to write that into, so the legend carries it — the
-    /// same place and the same reason `CHT-08` puts `#REF!`. Drawing the first
-    /// 65,536 of a million and looking finished is the `CHT-05` silent lie.
+    /// same place and the same reason a broken reference puts `#REF!`. Drawing
+    /// the first 65,536 of a million and looking finished is the silent lie.
     #[test]
     fn a_truncated_series_says_so_in_the_legend() {
         let wb = wide_workbook(4, 1, 99);
@@ -2152,7 +2153,7 @@ mod charts {
 
     /// **The band read answers exactly what the point read answered**.
     ///
-    /// The residual after `CHT-06` was cell *reading*: `ref_numbers` did one
+    /// The residual after that was cell *reading*: `ref_numbers` did one
     /// `BTreeMap` descent per cell, sixty thousand of them a frame for a
     /// 10,000-row six-series chart. It does one ordered `row_band` traversal
     /// per reference now, which is a different algorithm over the same data —
@@ -2288,7 +2289,7 @@ mod charts {
     /// One polyline per series is 12 display-list items for six series over
     /// 10,000 rows — and **1,181,094 bytes of JSON across the wasm boundary,
     /// every frame**, which is larger than the 722 KB the *uncapped* bar plot
-    /// was fixed for under `CHT-06`. An item count is not a size, and the item
+    /// was fixed for. An item count is not a size, and the item
     /// count is what the existing gate looks at.
     #[test]
     fn a_line_plot_is_bounded_in_points_and_not_only_in_items() {
@@ -2412,10 +2413,10 @@ mod charts {
     /// **Scatter emitted one polygon per point, uncapped**.
     ///
     /// 10,000 rows x 6 series was 60,006 display-list items and **7,181,064
-    /// bytes of JSON per frame**, ten times the uncapped bar plot `CHT-06` was
-    /// opened for. `CHT-06`'s min-max bucket cannot be reused: a bar's ink is a
-    /// rectangle from zero to its value and a marker's is four pixels around
-    /// its own position, so the bound is on positions instead.
+    /// bytes of JSON per frame**, ten times the uncapped bar plot an earlier
+    /// change was opened for. The min-max bucket cannot be reused: a bar's ink
+    /// is a rectangle from zero to its value and a marker's is four pixels
+    /// around its own position, so the bound is on positions instead.
     #[test]
     fn a_scatter_plot_is_bounded_by_the_positions_a_plot_can_distinguish() {
         for rows in [1_000u32, 10_000] {
@@ -2628,7 +2629,7 @@ mod charts {
         assert_eq!(fills, palette, "the wedges lost their own colours");
     }
 
-    // --- CHT-05: the picture stops being a plausible lie --------------------
+    // --- The picture stops being a plausible lie --------------------
     //
     // The measured defect: a stacked column, a 100%-stacked bar, a combination
     // chart and a secondary-axis chart each produced a display list
@@ -3409,7 +3410,7 @@ mod header_footer {
             .unwrap_or_default()
     }
 
-    /// **The counter counts.** `IO-10`'s first named gap: `&P` had nothing to
+    /// **The counter counts.** The first named gap: `&P` had nothing to
     /// resolve against, so a printed sheet carried no page number at all.
     #[test]
     fn the_page_counter_is_the_page_it_is_printed_on() {

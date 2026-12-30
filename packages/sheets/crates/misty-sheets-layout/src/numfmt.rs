@@ -264,7 +264,7 @@ pub fn format_general(value: f64) -> String {
     format!("{rounded}")
 }
 
-/// General's fit-to-width rule (`XL-UX-152`): the General rendering of `value`
+/// General's fit-to-width rule: the General rendering of `value`
 /// in at most `max_chars` characters, or `None` when no shortening fits — the
 /// caller then shows `#####`.
 ///
@@ -941,7 +941,7 @@ fn pad_denominator(digits: &str, pat: &[char]) -> String {
     format!("{}{digits}{}", "0".repeat(zeros), " ".repeat(spaces))
 }
 
-/// Render a value through a fraction section (`XL-FEAT-021`).
+/// Render a value through a fraction section.
 fn format_fraction(value: f64, spec: &FractionSpec, is_custom_negative: bool) -> String {
     let target = if is_custom_negative {
         value.abs()
@@ -2226,7 +2226,7 @@ mod format_defect_tests {
     }
 }
 
-/// Fraction codes (`XL-FEAT-021`). Expected strings follow Excel: the `# ???/???`
+/// Fraction codes. Expected strings follow Excel: the `# ???/???`
 /// rows are Microsoft's own example ("Number format codes" support article,
 /// 5.25 → `5 1/4`, 5.3 → `5 3/10`, "numerators of fractions aligned"); the
 /// rest follow the same layout rule — `?` pads the numerator on the left and
@@ -2332,7 +2332,7 @@ mod fraction_tests {
     }
 }
 
-/// General's fit-to-width rule (`XL-UX-152`). Microsoft: General "rounds numbers
+/// General's fit-to-width rule. Microsoft: General "rounds numbers
 /// that have decimals" when the cell is not wide enough, and "uses scientific
 /// (exponential) notation for large numbers" ("Available number formats in
 /// Excel"). Which of the two wins for a small number is not documented; the

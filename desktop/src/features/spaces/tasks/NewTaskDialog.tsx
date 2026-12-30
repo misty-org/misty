@@ -41,7 +41,7 @@ import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { assigneeOptions, priorityOptions, statusChoiceOptions } from "./TaskProperties";
 import { PlanPickers } from "./TaskPlanProperties";
-import { teamIcon, teamOptions, type SpaceName } from "./TeamPicker";
+import { teamIcon, teamOptions, type SpaceName } from "./TeamOptions";
 import { recurrenceWords } from "@misty/work/tasks/recurrence";
 import {
   statusChoiceChange,

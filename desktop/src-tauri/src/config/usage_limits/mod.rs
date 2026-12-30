@@ -1,25 +1,37 @@
-//! Plan limits for Claude Code, Codex, Grok, and Antigravity.
+//! Plan limits for Claude Code, Codex, Grok, Antigravity, Cursor, Kimi, Kilo Code, OpenRouter,
+//! OpenCode Go, and Hugging Face.
 //!
 //! * Codex: Misty starts the person's own `codex app-server` and asks it
-//!   `account/rateLimits/read`; during runs, the engine adapter also hands over each
-//!   `account/rateLimits/updated` notification ([`record_codex_rate_limits`]).
+//!   `account/rateLimits/read` (and redeems banked reset credits via `engine_codex_use_reset`);
+//!   during runs, the engine adapter also hands over each `account/rateLimits/updated` notification
+//!   ([`record_codex_rate_limits`]).
 //! * Claude Code: Misty reads the local Claude Code OAuth credential (macOS Keychain or
 //!   `~/.claude/.credentials.json`) to query Anthropic's usage endpoint directly, and falls back
 //!   to passive `rate_limit_event` stream-json events ([`record_claude_rate_limit`]) when no
-//!   OAuth credential is present. Credentials stay strictly local and are never logged, sent to
-//!   Misty servers, or returned to the renderer.
+//!   OAuth credential is present.
+//! * Cursor, Kimi, Kilo Code, OpenRouter, OpenCode Go, and Hugging Face: Misty reads each
+//!   provider's local credentials/API key on this computer only and queries its official HTTPS
+//!   usage/credits endpoint with strict timeouts.
 //! * Grok & Antigravity: checked via each local CLI's usage subcommand (with local xAI billing
 //!   fallback for Grok when `grok usage --json` reports unsupported).
 //!
-//! Callers see plan labels, window percentages and reset times only. Each provider has a 60 s
-//! result cache, and its last good result is kept in `misty.db` on this computer.
+//! Credentials stay strictly local and are never logged, sent to Misty servers, or returned to the
+//! renderer. Callers see plan labels, window percentages, credits, saved reset counts, and reset
+//! times only. Each provider has a 60 s result cache, and its last good result is kept in
+//! `misty.db` on this computer.
 
 mod claude;
 pub mod cli_usage;
 mod codex;
+mod cursor;
 mod grok;
+mod huggingface;
 mod iso_time;
+mod kilo;
+mod kimi;
 mod net;
+mod opencode;
+mod openrouter;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -30,7 +42,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use claude::{ClaudeFailure, ClaudeOAuthSource, ClaudeSource};
-use codex::{CodexAppServer, CodexFailure, CodexSource};
+use codex::{BoxFuture, CodexAppServer, CodexFailure, CodexResetOutcome, CodexSource};
 use store::{GoodData, Store, CACHE_TTL_MS, REFRESH_MIN_INTERVAL_MS};
 
 pub const KIND_SESSION: &str = "session";
@@ -63,6 +75,32 @@ pub struct Credits {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ResetCredit {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reset_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub granted_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResetCredits {
+    pub available_count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credits: Option<Vec<ResetCredit>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProviderLimits {
     pub id: String,
     pub status: String,
@@ -70,6 +108,8 @@ pub struct ProviderLimits {
     pub windows: Vec<LimitWindow>,
     pub credits: Option<Credits>,
     pub using_overage: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reset_credits: Option<ResetCredits>,
     pub fetched_at: Option<i64>,
     pub error: Option<String>,
     pub source: String,
@@ -81,30 +121,135 @@ pub struct LimitsResponse {
     pub providers: Vec<ProviderLimits>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodexUseResetResult {
+    pub outcome: String,
+    pub limits: ProviderLimits,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HttpLimits {
+    pub plan: Option<String>,
+    pub windows: Vec<LimitWindow>,
+    pub credits: Option<Credits>,
+    pub using_overage: Option<bool>,
+    pub source: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum HttpProviderFailure {
+    NoCredentials(Option<String>),
+    SignedOut(Option<String>),
+    Offline(Option<String>),
+    Error(String),
+}
+
+pub trait HttpProviderSource: Send + Sync {
+    fn read_rate_limits(
+        &self,
+        provider: ProviderId,
+    ) -> BoxFuture<'_, Result<HttpLimits, HttpProviderFailure>>;
+}
+
+pub struct LiveHttpSources;
+
+impl HttpProviderSource for LiveHttpSources {
+    fn read_rate_limits(
+        &self,
+        provider: ProviderId,
+    ) -> BoxFuture<'_, Result<HttpLimits, HttpProviderFailure>> {
+        Box::pin(async move {
+            match provider {
+                ProviderId::Cursor => cursor::read_rate_limits().await,
+                ProviderId::Kimi => kimi::read_rate_limits().await,
+                ProviderId::Kilo => kilo::read_rate_limits().await,
+                ProviderId::OpenRouter => openrouter::read_rate_limits().await,
+                ProviderId::OpenCode => opencode::read_rate_limits().await,
+                ProviderId::HuggingFace => huggingface::read_rate_limits().await,
+                ProviderId::Claude | ProviderId::Codex => {
+                    Err(HttpProviderFailure::NoCredentials(None))
+                }
+            }
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProviderId {
     Claude,
     Codex,
+    Cursor,
+    Kimi,
+    Kilo,
+    OpenRouter,
+    OpenCode,
+    HuggingFace,
 }
 
 impl ProviderId {
-    const ALL: [ProviderId; 2] = [ProviderId::Claude, ProviderId::Codex];
+    pub const COUNT: usize = 8;
+    const ALL: [ProviderId; Self::COUNT] = [
+        ProviderId::Claude,
+        ProviderId::Codex,
+        ProviderId::Cursor,
+        ProviderId::Kimi,
+        ProviderId::Kilo,
+        ProviderId::OpenRouter,
+        ProviderId::OpenCode,
+        ProviderId::HuggingFace,
+    ];
+
+    pub fn index(self) -> usize {
+        match self {
+            ProviderId::Claude => 0,
+            ProviderId::Codex => 1,
+            ProviderId::Cursor => 2,
+            ProviderId::Kimi => 3,
+            ProviderId::Kilo => 4,
+            ProviderId::OpenRouter => 5,
+            ProviderId::OpenCode => 6,
+            ProviderId::HuggingFace => 7,
+        }
+    }
 
     pub fn as_str(self) -> &'static str {
         match self {
             ProviderId::Claude => "claude",
             ProviderId::Codex => "codex",
+            ProviderId::Cursor => "cursor",
+            ProviderId::Kimi => "kimi",
+            ProviderId::Kilo => "kilo",
+            ProviderId::OpenRouter => "openrouter",
+            ProviderId::OpenCode => "opencode",
+            ProviderId::HuggingFace => "huggingface",
         }
     }
 
     pub fn parse(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|p| p.as_str() == id)
+        match id.trim().to_ascii_lowercase().as_str() {
+            "claude" | "claude-code" => Some(ProviderId::Claude),
+            "codex" => Some(ProviderId::Codex),
+            "cursor" => Some(ProviderId::Cursor),
+            "kimi" => Some(ProviderId::Kimi),
+            "kilo" | "kilocode" => Some(ProviderId::Kilo),
+            "openrouter" => Some(ProviderId::OpenRouter),
+            "opencode" | "opencode-go" | "opencode2" => Some(ProviderId::OpenCode),
+            "huggingface" | "hf" | "hugging-face" => Some(ProviderId::HuggingFace),
+            _ => None,
+        }
     }
 
     fn source(self) -> &'static str {
         match self {
             ProviderId::Claude => "Claude Code runs",
             ProviderId::Codex => "codex app-server",
+            ProviderId::Cursor => "Cursor dashboard",
+            ProviderId::Kimi => "Kimi Code API",
+            ProviderId::Kilo => "Kilo Code API",
+            ProviderId::OpenRouter => "OpenRouter API",
+            ProviderId::OpenCode => "OpenCode Go API",
+            ProviderId::HuggingFace => "Hugging Face billing",
         }
     }
 }
@@ -135,6 +280,8 @@ impl Status {
 pub struct Env<'a> {
     pub claude: &'a dyn ClaudeSource,
     pub codex: &'a dyn CodexSource,
+    pub http: &'a dyn HttpProviderSource,
+    pub fetch_codex_reset_fallback: bool,
     pub now: &'a (dyn Fn() -> i64 + Send + Sync),
 }
 
@@ -170,11 +317,82 @@ pub async fn engine_cached_usage_limits<R: tauri::Runtime>(
     Ok(response)
 }
 
+#[tauri::command]
+pub async fn engine_codex_use_reset<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    credit_id: Option<String>,
+    idempotency_key: Option<String>,
+) -> Result<CodexUseResetResult, String> {
+    crate::project::person_window(&webview)?;
+    let clean_credit_id = match credit_id {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                None
+            } else if trimmed.chars().count() > 128 || trimmed.chars().any(char::is_control) {
+                return Err("Invalid Codex reset credit identifier.".into());
+            } else {
+                Some(trimmed.to_owned())
+            }
+        }
+        None => None,
+    };
+    let clean_key = match idempotency_key {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                uuid::Uuid::new_v4().to_string()
+            } else if trimmed.chars().count() > 128 || trimmed.chars().any(char::is_control) {
+                return Err("Invalid idempotency key.".into());
+            } else {
+                trimmed.to_owned()
+            }
+        }
+        None => uuid::Uuid::new_v4().to_string(),
+    };
+
+    let outcome = codex::consume_reset_credit(clean_credit_id.as_deref(), &clean_key).await?;
+    match outcome {
+        CodexResetOutcome::Reset => {
+            let limits = force_refresh_codex().await;
+            Ok(CodexUseResetResult {
+                outcome: outcome.as_str().into(),
+                limits,
+            })
+        }
+        CodexResetOutcome::NothingToReset => Err(
+            "No Codex usage limit is currently reached, so your saved reset was not spent.".into(),
+        ),
+        CodexResetOutcome::NoCredit => Err("No saved Codex resets remain.".into()),
+        CodexResetOutcome::AlreadyRedeemed => {
+            Err("That saved Codex reset has already been used.".into())
+        }
+    }
+}
+
+async fn force_refresh_codex() -> ProviderLimits {
+    let env = Env {
+        claude: &ClaudeOAuthSource,
+        codex: &CodexAppServer,
+        http: &LiveHttpSources,
+        fetch_codex_reset_fallback: true,
+        now: &system_now_ms,
+    };
+    let slot = STORE.slot(ProviderId::Codex);
+    let mut state = slot.state.lock().await;
+    let result = fetch_codex(&env, &STORE).await;
+    state.last_result = Some((result.clone(), (env.now)()));
+    slot.bump();
+    result
+}
+
 pub async fn get(providers: Option<Vec<String>>, refresh: bool) -> Result<LimitsResponse, String> {
     let ids = resolve_ids(providers)?;
     let env = Env {
         claude: &ClaudeOAuthSource,
         codex: &CodexAppServer,
+        http: &LiveHttpSources,
+        fetch_codex_reset_fallback: true,
         now: &system_now_ms,
     };
     Ok(lookup(&env, &STORE, &ids, refresh).await)
@@ -210,6 +428,7 @@ pub fn record_claude_into(store: &Store, event: &Value, now: i64) {
         None,
         None,
         Some(update.using_overage),
+        None,
         now,
     );
 }
@@ -224,6 +443,7 @@ pub fn record_codex_into(store: &Store, params: &Value, now: i64) {
         parsed.plan,
         parsed.credits,
         None,
+        parsed.reset_credits,
         now,
     );
 }
@@ -285,6 +505,7 @@ async fn resolve(
     let result = match provider {
         ProviderId::Claude => fetch_claude(env, store).await,
         ProviderId::Codex => fetch_codex(env, store).await,
+        other => fetch_http_provider(env, store, other).await,
     };
     state.last_result = Some((result.clone(), (env.now)()));
     slot.bump();
@@ -344,6 +565,7 @@ async fn fetch_claude(env: &Env<'_>, store: &Store) -> ProviderLimits {
         windows: parsed.windows,
         credits: None,
         using_overage: parsed.using_overage,
+        reset_credits: None,
         fetched_at: now,
     };
     store.replace(provider, &good);
@@ -369,18 +591,61 @@ async fn fetch_codex(env: &Env<'_>, store: &Store) -> ProviderLimits {
         Err(CodexFailure::Error(reason)) => return stale(Status::Error).error(&reason).build(),
     };
     let now = (env.now)();
-    let Some(parsed) = codex::parse_read(&body, now) else {
+    let Some(mut parsed) = codex::parse_read(&body, now) else {
         return stale(Status::Error).error("unexpected answer").build();
     };
+    if parsed.reset_credits.is_none() && env.fetch_codex_reset_fallback {
+        parsed.reset_credits = codex::fetch_reset_credits_fallback().await;
+    }
     let good = GoodData {
         plan: parsed.plan,
         windows: parsed.windows,
         credits: parsed.credits,
         using_overage: None,
+        reset_credits: parsed.reset_credits,
         fetched_at: now,
     };
     store.replace(provider, &good);
     View::new(provider, Status::Ok).data(Some(&good)).build()
+}
+
+async fn fetch_http_provider(env: &Env<'_>, store: &Store, provider: ProviderId) -> ProviderLimits {
+    let last_good = store.last_good(provider);
+    let stale = |status: Status| View::new(provider, status).data(last_good.as_ref());
+    let parsed = match env.http.read_rate_limits(provider).await {
+        Ok(parsed) => parsed,
+        Err(HttpProviderFailure::NoCredentials(hint)) => {
+            return match last_good {
+                Some(good) => View::new(provider, Status::Ok).data(Some(&good)).build(),
+                None => View::new(provider, Status::NoData).error_opt(hint).build(),
+            };
+        }
+        Err(HttpProviderFailure::SignedOut(detail)) => {
+            return View::new(provider, Status::SignedOut)
+                .error_opt(detail)
+                .build();
+        }
+        Err(HttpProviderFailure::Offline(detail)) => {
+            return stale(Status::Offline).error_opt(detail).build();
+        }
+        Err(HttpProviderFailure::Error(reason)) => {
+            return stale(Status::Error).error(&reason).build()
+        }
+    };
+    let now = (env.now)();
+    let good = GoodData {
+        plan: parsed.plan,
+        windows: parsed.windows,
+        credits: parsed.credits,
+        using_overage: parsed.using_overage,
+        reset_credits: None,
+        fetched_at: now,
+    };
+    store.replace(provider, &good);
+    View::new(provider, Status::Ok)
+        .data(Some(&good))
+        .source(parsed.source)
+        .build()
 }
 
 struct View<'a> {
@@ -435,6 +700,7 @@ impl<'a> View<'a> {
             windows: self.data.map(|d| d.windows.clone()).unwrap_or_default(),
             credits: self.data.and_then(|d| d.credits.clone()),
             using_overage: self.data.and_then(|d| d.using_overage),
+            reset_credits: self.data.and_then(|d| d.reset_credits.clone()),
             fetched_at: self.data.map(|d| d.fetched_at),
             error: self.error,
             source: self

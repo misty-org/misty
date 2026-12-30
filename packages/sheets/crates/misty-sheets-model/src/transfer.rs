@@ -4,11 +4,12 @@
 //! The browser editor opens and saves in a Web Worker so the page stays
 //! responsive. A worker has its own WebAssembly instance and its own memory —
 //! without `SharedArrayBuffer`, which needs cross-origin isolation the static
-//! host cannot send (see `webapp/macro.worker.js`), nothing can be shared — so
-//! the model has to cross as bytes, and the side that installs it pays to read
-//! them on **its** thread. Read as one snapshot that is one long call: 128 ms
-//! for 250,000 cells, measured, on the thread the grid is drawn from. Read in
-//! parts, each a few milliseconds, the frames go on between them.
+//! host cannot send (see misty-ui's `sheets/src/macro.worker.ts`), nothing can
+//! be shared — so the model has to cross as bytes, and the side that installs
+//! it pays to read them on **its** thread. Read as one snapshot that is one
+//! long call: 128 ms for 250,000 cells, measured, on the thread the grid is
+//! drawn from. Read in parts, each a few milliseconds, the frames go on between
+//! them.
 //!
 //! # Why not the snapshot
 //!
@@ -18,7 +19,7 @@
 //! needed between two engines of one build, which share the in-memory form,
 //! and both are paid by the thread this exists to protect. This format is
 //! **never persisted and never crosses a build**: the worker loads the very
-//! wasm the page did (`?b=BUILD`). It is not a protocol, so ADR-016's
+//! wasm the page did (`?b=BUILD`). It is not a protocol, so the
 //! `PROTOCOL_VERSION` does not apply; the schema version is still checked, as a
 //! guard against exactly the build skew that must not happen.
 //!

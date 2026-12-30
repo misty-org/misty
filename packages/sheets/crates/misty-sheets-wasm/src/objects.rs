@@ -1,18 +1,19 @@
 //! Things anchored to the grid rather than in it: charts, pivots, images,
 //! comments, hyperlinks and defined names.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
 /// One chart's paint items, for the frame the canvas has already computed.
 ///
-/// **The point of `RND-10`, made small enough to land.** The canvas painted
-/// charts from its own JavaScript — `drawPie`, `drawBarChart`, `drawLineChart`,
-/// `drawAxes`, `drawLegend` — while the PNG renderer painted the same charts
-/// from `misty_sheets_layout::chart::push_chart`. Two implementations of one
-/// picture, so every fix had to be made twice and a divergence between them was
-/// invisible until somebody compared a screen to an export.
+/// **One picture for every surface, made small enough to land.** The canvas
+/// painted charts from its own JavaScript — `drawPie`, `drawBarChart`,
+/// `drawLineChart`, `drawAxes`, `drawLegend` — while the PNG renderer painted
+/// the same charts from `misty_sheets_layout::chart::push_chart`. Two
+/// implementations of one picture, so every fix had to be made twice and a
+/// divergence between them was invisible until somebody compared a screen to an
+/// export.
 ///
 /// The frame comes *from* the caller rather than being derived here. A chart is
 /// anchored in cells, and the canvas already resolves that to pixels every
@@ -337,8 +338,8 @@ pub fn session_set_hyperlink(
 /// The hyperlink covering a cell as JSON, or `null`.
 ///
 /// A stored hyperlink answers first. Otherwise a cell whose formula is a
-/// `HYPERLINK()` call answers with its **evaluated** link argument
-/// (`XL-FEAT-139`) — the cell displays the friendly name, so its value cannot
+/// `HYPERLINK()` call answers with its **evaluated** link argument — the cell
+/// displays the friendly name, so its value cannot
 /// say where it goes. A target starting `#` is a place in this workbook and is
 /// reported as `location`, without the `#`; anything else is `target`.
 /// `formula` is `true` for that second kind, so the dialog does not offer to
@@ -487,7 +488,7 @@ pub(crate) fn current_region(
     row: u32,
     col: u32,
 ) -> (u32, u32, u32, u32) {
-    // Excel's current region (`XL-UX-175`): grow the rectangle until the
+    // Excel's current region: grow the rectangle until the
     // row above, the row below and the columns either side — corners
     // included — are all blank. A ragged region grows to its bounding box,
     // which is what a user means by "this table" even when one corner is
@@ -534,7 +535,7 @@ pub(crate) fn current_region(
 /// A sheet name as it is written before the `!` of a reference: bare when it
 /// is a plain identifier nothing else can be read as, else in single quotes
 /// with any quote inside doubled — `Sheet1`, `'My Sheet'`, `'A1'`, `'R1C1'`,
-/// `'2024'` (XL-UX-166).
+/// `'2024'`.
 ///
 /// **The formula printer's rule, not a copy of it.** The answer is read off
 /// `CellReference`'s own `Display`, so the editor's dialogs, the name box, a
@@ -1534,7 +1535,7 @@ pub(crate) fn plan_set_name(
         return Err(DUPLICATE_NAME);
     }
     // An edit keeps what the dialog does not show — `hidden`, a macro's
-    // `function` and the rest — rather than resetting it (`XL-FEAT-124`).
+    // `function` and the rest — rather than resetting it.
     let attributes = editing
         .and_then(|(old, s)| wb.defined_names.iter().find(|d| same(d, old, s)))
         .map(|d| d.attributes.clone())
@@ -1707,7 +1708,7 @@ fn delete_names(doomed: impl Fn(&DefinedName) -> bool) -> Result<(), JsError> {
 /// `sheet` is the scope's sheet index (`-1` for the workbook) and `scope` what
 /// Excel's Scope column shows — the sheet's name, or `Workbook`.
 ///
-/// Hidden names are reported, not left out, and marked `hidden` (`XL-FEAT-124`):
+/// Hidden names are reported, not left out, and marked `hidden`:
 /// they are still defined and still resolve, so a caller resolving a typed name
 /// needs them. Excel's lists — Name Manager, the name box, Go To — filter them.
 #[wasm_bindgen]
@@ -1976,7 +1977,7 @@ pub fn session_adopt_clock(now_serial: f64, seed: f64) {
     });
 }
 
-// `chart_kind_name` and `format_json_number` stood here until `CHT-13`. Both
+// `chart_kind_name` and `format_json_number` stood here. Both
 // existed only for the resolved-values payload `session_charts` returned, and
 // `chart_kind_name` was a second copy of `chart_kind_token` above — the one
 // the chart *definition* wire still uses.
@@ -2150,18 +2151,18 @@ enum Cover {
 ///
 /// 1. **There is nothing for the browser to disagree *with*.** `misty-sheets-layout`
 ///    does not paginate. It computes axes, viewports, display lists and charts;
-///    `grep -rn paginat crates/` finds one comment. The claim in
-///    `docs/12` §6 that "`misty-sheets-layout` + `render` paginate" is not true
+///    `grep -rn paginat crates/` finds one comment. The claim in the design that
+///    "`misty-sheets-layout` + `render` paginate" is not true
 ///    of the code, and this function could not have wired up something that
 ///    does not exist. There is also no print preview and no page-layout view,
 /// so the only thing a user compares the paper against is
 ///    **the screen grid** — and screen fidelity is what column widths, merges
 ///    and borders buy.
 /// 2. **A paginator here would be a second layout engine for the same grid.**
-///    That is the exact fault `RND-10` removed when the canvas stopped drawing
-///    charts its own way; re-introducing it for printing would mean every
-///    layout fix had to be made twice, with the divergence invisible until
-///    somebody held a printout against a screenshot.
+///    That is the exact fault an earlier change removed when the canvas stopped
+///    drawing charts its own way; re-introducing it for printing would mean
+///    every layout fix had to be made twice, with the divergence invisible
+///    until somebody held a printout against a screenshot.
 /// 3. **It would still print through the browser**, so its breaks would have to
 ///    be forced against the browser's own — solving a disagreement by creating
 ///    one.
@@ -2376,7 +2377,7 @@ pub fn session_print_html(sheet: usize) -> String {
         //
         // **This used to claim Excel does not scale the header and footer with
         // the sheet. It does**: `scaleWithDoc` defaults to true, and
-        // the PDF path honours it since `IO-10`. What is true is that *this*
+        // the PDF path honours it. What is true is that *this*
         // path cannot — the header lives in a CSS page-margin box, outside the
         // element `zoom` applies to, because the browser paginates here.
         // So a fit-to-page workbook's header prints at a different
@@ -2743,7 +2744,7 @@ mod retunable_tests {
     }
 }
 
-/// Excel's New Name / Edit Name rules (`XL-UX-022`).
+/// Excel's New Name / Edit Name rules.
 #[cfg(test)]
 mod defined_name_tests {
     use super::*;
@@ -2839,7 +2840,7 @@ mod defined_name_tests {
         assert_eq!(session_names(), "[]");
     }
 
-    /// `XL-FEAT-124`: a hidden name is reported as hidden, so the editor's
+    /// A hidden name is reported as hidden, so the editor's
     /// lists can leave it out, and editing or redefining a name does not
     /// quietly unhide it or strip its macro attributes.
     #[test]
@@ -2909,7 +2910,7 @@ mod hyperlink_tests {
         serde_json::from_str(&session_hyperlink_at(sheet, row, col)).expect("json")
     }
 
-    /// **A `HYPERLINK()` cell is a link** (`XL-FEAT-139`). Only stored links
+    /// **A `HYPERLINK()` cell is a link**. Only stored links
     /// were reported, so a formula link drew as plain text and a click did
     /// nothing. Its target is the link argument *evaluated* — the cell shows
     /// the friendly name — and a `#` target is a place in this workbook.
@@ -2964,7 +2965,7 @@ mod hyperlink_tests {
 mod sheet_quoting_tests {
     use super::sheet_name_quoted;
 
-    /// XL-UX-166: a sheet named like a reference is written quoted, the way
+    /// A sheet named like a reference is written quoted, the way
     /// the formula printer writes it; a plain name stays bare.
     #[test]
     fn a_sheet_named_like_a_reference_is_quoted() {
@@ -2988,7 +2989,7 @@ mod sheet_quoting_tests {
 
 #[cfg(test)]
 mod current_region {
-    //! `session_block_bounds` is Excel's *current region* (`XL-UX-175`): the
+    //! `session_block_bounds` is Excel's *current region*: the
     //! rectangle bounded on every side by a blank row and a blank column. Sort
     //! from a single cell, Ctrl+A's first press and Ctrl+T all act on it, so a
     //! block that stops short of it sorts half a table.

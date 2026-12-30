@@ -1,4 +1,4 @@
-import type { Deleted, Failure, FileHead } from "@/features/files";
+import type { Deleted, Failure, FileHead } from "@/features/file-access";
 import type { FileItem, FileSource } from "@/features/file-manager/model";
 
 export type SourceKind = FileSource["kind"];

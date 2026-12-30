@@ -26,7 +26,7 @@ pub enum Diagnostic {
 }
 
 impl Diagnostic {
-    /// The stable diagnostic code, in `docs/20`.
+    /// The stable diagnostic code.
     pub fn code(self) -> &'static str {
         match self {
             Self::UnknownOperator => "SLIDES-GEF-0001",

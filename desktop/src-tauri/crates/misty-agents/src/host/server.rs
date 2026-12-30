@@ -2,9 +2,10 @@ use std::fs::File;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use interprocess::TryClone as _;
+use misty_core::clock::now_ms_u64 as now_ms;
 use misty_core::protocol::wire::{read_message, FramingError, MAX_FRAME};
 use misty_core::protocol::{
     ClientKind, ClientMessage, HostError, HostEvent, HostFrame, HostInfo, Reply, Request,
@@ -14,18 +15,17 @@ use serde::Serialize;
 
 use crate::host::api::Api;
 use crate::host::clients::{Client, Clients};
-use crate::host::engines::Engines;
-use crate::host::journal::Journal;
 use crate::host::notify::Notices;
-use crate::host::outbox::{Outbox, OUTBOX_LIMIT};
-use crate::host::peer::{self, Peer, PeerClass, PeerPolicy};
-use crate::host::processes::Processes;
-use crate::host::project_bridge::ProjectBridge;
-use crate::host::project_folders::{ProjectFolders, Refusal};
-use crate::host::realtime::Realtime;
-use crate::host::runs::Runs;
+use crate::host::projects::project_bridge::ProjectBridge;
+use crate::host::projects::project_folders::{ProjectFolders, Refusal};
+use crate::host::remote::peer::{self, Peer, PeerClass, PeerPolicy};
+use crate::host::remote::realtime::Realtime;
+use crate::host::runs::engines::Engines;
+use crate::host::runs::journal::Journal;
+use crate::host::runs::outbox::{Outbox, OUTBOX_LIMIT};
+use crate::host::runs::processes::Processes;
+use crate::host::runs::run_table::Runs;
 use crate::host::settings::Settings;
-use crate::host::shells::Shells;
 use crate::host::terminal::ipc::{self, LocalStream};
 use crate::host::terminal::shutdown::{ServerStop, ShutdownReason};
 use crate::host::terminals::Terminals;
@@ -79,6 +79,8 @@ pub(crate) fn terminal_may(body: &ClientMessage) -> bool {
                     ..Default::default()
                 }
         }
+        // `misty start|list|resume|follow|hand-over`.
+        ClientMessage::Build { area, .. } => area == "command",
         _ => false,
     }
 }
@@ -94,14 +96,13 @@ pub(crate) struct Host {
     terminals: Arc<Terminals>,
     processes: Arc<Processes>,
     engines: Arc<Engines>,
-    shells: Arc<Shells>,
     runs: Arc<Runs>,
     settings: Arc<Settings>,
     realtime: Arc<Realtime>,
-    remote: Arc<crate::host::remote_control::RemoteControl>,
+    remote: Arc<crate::host::remote::remote_control::RemoteControl>,
     project_bridge: Arc<ProjectBridge>,
-    providers: Arc<crate::host::provider_probe::ProviderProbeCache>,
-    worktrees: Arc<crate::host::git::Worktrees>,
+    providers: Arc<crate::host::runs::provider_probe::ProviderProbeCache>,
+    worktrees: Arc<crate::host::projects::git::Worktrees>,
     runtime: tokio::runtime::Runtime,
     next_client: AtomicU64,
 }
@@ -130,13 +131,6 @@ fn refused((code, message): Refusal) -> HostError {
 
 fn json_reply(value: &impl serde::Serialize) -> Reply {
     Reply::Json(serde_json::to_string(value).unwrap_or_default())
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 #[cfg(unix)]
@@ -246,7 +240,6 @@ pub(crate) fn start_with(
         .thread_name("misty-host-runtime")
         .build()?;
     let clients = Arc::new(Clients::default());
-    let shells = Arc::new(Shells::new(policy.own_exe.clone()));
     let journal = Arc::new(Journal::new(paths.dir.join("runs")));
     match journal.load_keeping(carried) {
         Ok(loaded) => tracing::info!(
@@ -259,7 +252,7 @@ pub(crate) fn start_with(
     }
     let settings = Arc::new(Settings::load(paths.dir.join("settings.json")));
     let notices = Arc::new(Notices::native(settings.clone()));
-    let bin = crate::host::runs::prepare_bin(&paths.dir, &policy.own_exe);
+    let bin = crate::host::runs::run_table::prepare_bin(&paths.dir, &policy.own_exe);
     let runs = Runs::new(
         journal,
         clients.clone(),
@@ -267,7 +260,7 @@ pub(crate) fn start_with(
         paths.api_socket.clone(),
         bin,
     );
-    let worktrees: Arc<crate::host::git::Worktrees> = Arc::default();
+    let worktrees: Arc<crate::host::projects::git::Worktrees> = Arc::default();
     let terminals = Terminals::with_persistence_and_notices(
         clients.clone(),
         paths.dir.join("terminals"),
@@ -281,12 +274,13 @@ pub(crate) fn start_with(
     )
     .bind(&paths.api_socket)?;
     #[cfg(not(test))]
-    let vault = crate::host::realtime::open_vault(&paths).unwrap_or_else(|error| {
+    let vault = crate::host::remote::realtime::open_vault(&paths).unwrap_or_else(|error| {
         tracing::warn!(%error, "couldn't configure the host's credential vault directory");
-        Arc::new(crate::host::realtime::Keychain)
+        Arc::new(crate::host::remote::realtime::Keychain)
     });
     #[cfg(test)]
-    let vault: Arc<dyn crate::host::realtime::Vault> = Arc::new(crate::host::realtime::MemoryVault::new());
+    let vault: Arc<dyn crate::host::remote::realtime::Vault> =
+        Arc::new(crate::host::remote::realtime::MemoryVault::new());
     let realtime = Realtime::new(&paths.session, vault.clone());
     let processes = Processes::new(clients.clone(), runs.clone());
     let engines = Engines::new(
@@ -311,14 +305,14 @@ pub(crate) fn start_with(
         )
     };
     let project_bridge = ProjectBridge::new(project_folders);
-    project_bridge.reach_servers(crate::host::ssh_projects::SshProjects::new(
+    project_bridge.reach_servers(crate::host::remote::ssh_projects::SshProjects::new(
         paths.clone(),
         "ssh".into(),
         runtime.handle().clone(),
         clients.clone(),
     ));
-    let mcp: Arc<crate::host::mcp_proxy::McpProxy> = Arc::default();
-    let remote = crate::host::remote_control::RemoteControl::new(
+    let mcp: Arc<crate::host::mcp::mcp_proxy::McpProxy> = Arc::default();
+    let remote = crate::host::remote::remote_control::RemoteControl::new(
         &paths.dir,
         settings.clone(),
         clients.clone(),
@@ -348,6 +342,7 @@ pub(crate) fn start_with(
                 r.sweep_wakes(false);
                 r.look_at_memory();
                 r.look_at_shared_workspaces();
+                r.look_for_agent_messages();
             });
         }));
     }
@@ -367,7 +362,6 @@ pub(crate) fn start_with(
         terminals,
         processes,
         engines,
-        shells,
         runs,
         settings,
         realtime,
@@ -391,12 +385,13 @@ fn end_with_the_sign_in(host: &Arc<Host>) {
     realtime.on_owner_ended(Arc::new(move || {
         let host = host.clone();
         // The host holds its runtime, which can't be dropped on one of its own threads.
-        let _ = crate::host::terminal::thread_spawn::spawn_named("misty-host-signed-out", move || {
-            if let Some(host) = host.upgrade() {
-                lock(&host.stop_runs).get_or_insert(StopRuns::End);
-                host.request_stop(ShutdownReason::SignedOut);
-            }
-        });
+        let _ =
+            crate::host::terminal::thread_spawn::spawn_named("misty-host-signed-out", move || {
+                if let Some(host) = host.upgrade() {
+                    lock(&host.stop_runs).get_or_insert(StopRuns::End);
+                    host.request_stop(ShutdownReason::SignedOut);
+                }
+            });
     }));
 }
 
@@ -427,11 +422,10 @@ impl Host {
             match stream {
                 Ok(stream) => {
                     let host = self.clone();
-                    if let Err(err) =
-                        crate::host::terminal::thread_spawn::spawn_named("misty-host-client", move || {
-                            host.serve_client(stream)
-                        })
-                    {
+                    if let Err(err) = crate::host::terminal::thread_spawn::spawn_named(
+                        "misty-host-client",
+                        move || host.serve_client(stream),
+                    ) {
                         tracing::warn!(%err, "couldn't start a client thread");
                     }
                 }
@@ -459,7 +453,6 @@ impl Host {
         if !handoff {
             self.terminals.close_all();
         }
-        self.shells.end_all();
         if !handoff && self.stop_runs() != Some(StopRuns::Keep) {
             self.processes.end_all();
         }
@@ -663,8 +656,6 @@ impl Host {
     pub(crate) fn busy(&self) -> Option<&'static str> {
         if self.engines.busy() {
             Some("an agent's turn is still going")
-        } else if self.shells.running() > 0 {
-            Some("an agent's command is running")
         } else {
             None
         }
@@ -723,7 +714,10 @@ impl Host {
         self.handing_off.store(true, Ordering::SeqCst);
     }
 
-    fn host_session(&self, request: misty_core::protocol::HostSessionRequest) -> Result<Reply, HostError> {
+    fn host_session(
+        &self,
+        request: misty_core::protocol::HostSessionRequest,
+    ) -> Result<Reply, HostError> {
         use misty_core::protocol::HostSessionRequest as Asked;
         match request {
             Asked::Status => Ok(Reply::Session(self.realtime.status())),
@@ -764,7 +758,7 @@ impl Host {
             terminals: self.terminals.count(),
             running,
             waiting,
-            shell_jobs: self.shells.running(),
+            shell_jobs: 0,
         }
     }
 

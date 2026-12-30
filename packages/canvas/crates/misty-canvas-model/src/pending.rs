@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Queued uploads (OFF-05): an image or file added offline is inserted
-//! with `src` (images) or `url` (file attachments) = `misty-pending:<uuid>` and `pendingBy =
-//! <userId>`, and rewritten to the uploaded URL on reconnect. The scheme is accepted only from
-//! the person it names: a new or changed pending reference must carry the writer's own id
-//! (MOD-01). Exports draw a placeholder ([`crate::export::PENDING_TEXT`]); nothing fetches it.
+//! Queued uploads: an image or file added offline is inserted with `src` (images) or `url`
+//! (file attachments) = `misty-pending:<uuid>` and `pendingBy = <userId>`, and rewritten to
+//! the uploaded URL on reconnect. The scheme is accepted only from the person it names: a new
+//! or changed pending reference must carry the writer's own id. Exports draw a placeholder
+//! ([`crate::export::PENDING_TEXT`]); nothing fetches it.
 
 use serde_json::Value;
 

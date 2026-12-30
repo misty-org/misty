@@ -143,7 +143,49 @@ pub fn session(
         .ok()
 }
 
-pub(super) fn keep_run_session(
+pub(crate) fn session_for_chat(
+    store: &Store,
+    account: &str,
+    conversation: &str,
+    engine: &str,
+) -> Option<(String, String)> {
+    store
+        .connect()
+        .ok()?
+        .query_row(
+            "SELECT session_id, folder FROM engine_sessions
+             WHERE account = ?1 AND conversation_id = ?2 AND engine = ?3",
+            [account, conversation, engine],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )
+        .ok()
+}
+
+pub(crate) fn latest_session_for_chat(
+    store: &Store,
+    account: &str,
+    conversation: &str,
+) -> Option<(String, String, String)> {
+    store
+        .connect()
+        .ok()?
+        .query_row(
+            "SELECT engine, session_id, folder FROM engine_sessions
+             WHERE account = ?1 AND conversation_id = ?2
+             ORDER BY updated_at DESC LIMIT 1",
+            [account, conversation],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .ok()
+}
+
+pub(crate) fn keep_run_session(
     store: &Store,
     account: &str,
     conversation: &str,

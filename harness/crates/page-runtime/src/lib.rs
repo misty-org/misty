@@ -34,17 +34,11 @@ pub const RUNTIME: &str = concat!(
     include_str!("../js/page_verify.js")
 );
 
-/// The page-world network counter (`js/page_network.js`), which a host may install at document
-/// start in the page's own world so settles wait for the page's fetch and XHR calls. Unlike the
-/// runtime it is visible to the page, so a host turns it on deliberately.
-pub const NETWORK: &str = include_str!("../js/page_network.js");
-
-pub const DIALOGS: &str = include_str!("../js/page_dialogs.js");
-
-pub const CONSOLE: &str = include_str!("../js/page_console.js");
-
 pub const WEBMCP: &str = include_str!("../js/page_webmcp.js");
 
+/// The page-world scripts, which a host may install at document start in the page's own world.
+/// The network counter (`js/page_network.js`) lets settles wait for the page's fetch and XHR
+/// calls. Unlike the runtime they are visible to the page, so a host turns them on deliberately.
 pub const PAGE: &str = concat!(
     include_str!("../js/page_dialogs.js"),
     "\n",
@@ -57,13 +51,7 @@ pub mod browser {
     pub const AGENT_CURSOR: &str = include_str!("../js/browser/agent_cursor.js");
     pub const AGENT_INPUT_GUARD: &str = include_str!("../js/browser/agent_input_guard.js");
     pub const AGENT_RING: &str = include_str!("../js/browser/agent_ring.js");
-    pub const INSPECTION_CLICK: &str = include_str!("../js/browser/inspection_click.js");
-    pub const INSPECTION_INTERACT: &str = include_str!("../js/browser/inspection_interact.js");
-    pub const INSPECTION_SNAPSHOT: &str = include_str!("../js/browser/inspection_snapshot.js");
-    pub const INSPECTION_TYPE: &str = include_str!("../js/browser/inspection_type.js");
-    pub const INSPECTION_UPLOAD: &str = include_str!("../js/browser/inspection_upload.js");
     pub const PAGE_MEDIA: &str = include_str!("../js/browser/page_media.js");
-    pub const SEMANTIC_SNAPSHOT: &str = include_str!("../js/browser/semantic_snapshot.js");
 }
 
 /// The global the runtime defines in its world.

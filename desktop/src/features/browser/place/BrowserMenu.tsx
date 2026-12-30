@@ -5,6 +5,7 @@ import {
   Code2,
   Cookie,
   Copy,
+  Crosshair,
   Download,
   Ellipsis,
   ExternalLink,
@@ -13,6 +14,9 @@ import {
   HatGlasses,
   History,
   Minus,
+  MonitorSmartphone,
+  Palette,
+  PenTool,
   Plus,
   Printer,
   Puzzle,
@@ -39,6 +43,7 @@ import {
   Text,
 } from "@misty/ui";
 import { useBrowserProfiles } from "@/features/browser/settings/browser_profiles";
+import { appearanceOptions, pageAppearance } from "@/features/browser/settings/browser_display";
 import { openSettings } from "@/features/settings";
 import { invokeShortcutCommand, ShortcutText } from "@/features/shortcuts";
 import { pageLabel } from "@/features/browser/webviews/page_label";
@@ -55,7 +60,14 @@ import {
   useExtensions,
 } from "./extensions";
 import { useFindRequest } from "./find_request";
+import {
+  startElementPick,
+  startPageAnnotation,
+  stopElementPick,
+  usePageAnnotate,
+} from "./page_annotate_store";
 import { SiteMark } from "./SiteMark";
+import { setViewportAppearance, toggleViewportBar, useTabViewport } from "./viewport_store";
 import {
   downloadFrom,
   inspectPage,
@@ -156,7 +168,11 @@ export function BrowserMenu({
   const profiles = useBrowserProfiles(person || undefined);
   const { bookmarks, favorites } = useBrowserLibrary();
   const extensions = useExtensions((state) => state.items);
+  const viewport = useTabViewport(tab);
+  const picking = usePageAnnotate((state) => Boolean(tab && state.picking?.tabId === tab.id));
+  const capturing = usePageAnnotate((state) => state.capturing);
   const live = Boolean(page.view) && !page.failure;
+  const privateTab = Boolean(tab?.private);
   const url = tab?.url ?? "";
   const saved = bookmarks.some((site) => site.url === url);
   const activeProfile =
@@ -317,6 +333,33 @@ export function BrowserMenu({
         <MenuSeparator />
         <ZoomRow tab={live ? tab?.id : undefined} zoom={page.zoom} />
         <MenuItem
+          icon={MonitorSmartphone}
+          label="Responsive viewport"
+          disabled={!tab}
+          count={
+            viewport.mode === "device" ? (
+              <Text size="caption" tone="muted" className="tabular-nums">
+                {viewport.width} × {viewport.height}
+              </Text>
+            ) : undefined
+          }
+          onSelect={() => tab && toggleViewportBar(tab.id)}
+        />
+        <MenuItem
+          icon={Crosshair}
+          label={picking ? "Stop picking element" : "Pick element for chat"}
+          disabled={!live || privateTab}
+          reason={privateTab ? "Private tabs can't be shared with agents." : undefined}
+          onSelect={() => (picking ? stopElementPick() : void startElementPick(tab))}
+        />
+        <MenuItem
+          icon={PenTool}
+          label="Annotate page"
+          disabled={!live || privateTab || capturing}
+          reason={privateTab ? "Private tabs can't be captured for chat." : undefined}
+          onSelect={() => void startPageAnnotation(tab)}
+        />
+        <MenuItem
           icon={Search}
           label="Find…"
           shortcut={<ShortcutText commandId="browser.find_in_page" />}
@@ -324,6 +367,17 @@ export function BrowserMenu({
           onSelect={() => useFindRequest.getState().ask()}
         />
         <MenuSubmenu icon={Wrench} label="More tools" width="lg">
+          <MenuSubmenu icon={Palette} label="Website appearance" disabled={!tab}>
+            <MenuRadioGroup
+              value={viewport.appearance}
+              onValueChange={(value) => tab && setViewportAppearance(tab.id, pageAppearance(value))}
+            >
+              {appearanceOptions.map((option) => (
+                <MenuRadioItem key={option.value} value={option.value} label={option.label} />
+              ))}
+            </MenuRadioGroup>
+          </MenuSubmenu>
+          <MenuSeparator />
           <MenuItem
             icon={Printer}
             label="Print…"

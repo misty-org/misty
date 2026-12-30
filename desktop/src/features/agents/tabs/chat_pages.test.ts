@@ -103,7 +103,6 @@ it("wakes a page as the chat's own, never with the person's sign-ins", async () 
   const [made] = commands("browser_webview_create");
   expect(made!.args.request).toMatchObject({ scopeId: "chat-page-1", url: "https://example.com/" });
   expect(made!.args.request.personStore).toBeUndefined();
-  expect(commands("agent_workspace_bind_scope")).toHaveLength(0);
   // The agent woke it: it is the same tab, not a second one.
   await sleepAgentTab("chat-page-1", true);
   opened("chat-page-1", { viewId: "agent-9", runId: "run-2" });

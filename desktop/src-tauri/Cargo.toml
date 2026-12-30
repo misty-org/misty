@@ -25,7 +25,7 @@ members = [
 [lib]
 name = "misty_lib"
 path = "src/lib.rs"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["cdylib", "rlib"]
 
 [[bin]]
 name = "misty-desktop"
@@ -53,8 +53,6 @@ tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process"
 reqwest = { version = "0.13.4", default-features = false, features = ["cookies", "json", "query", "rustls-no-provider", "socks", "stream"] }
 aes-gcm = "0.10"
 regex = "1"
-# A small local HTTP server: routing, state/path extractors and raw responses.
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 arboard = "3.6.1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6.0.0"
@@ -85,7 +83,6 @@ git2 = { version = "0.20", default-features = false, features = ["vendored-libgi
 trash = "5"
 zeroize = "1"
 image = { version = "0.25.10", default-features = false, features = ["hdr", "png", "pnm", "jpeg", "webp"] }
-ed25519-dalek = "2"
 futures-util = { version = "0.3", features = ["sink"] }
 # The engine layer (src/engines) and engine settings (src/engine_config): the CLIs' TOML
 # configs, a lock for live registries and caches, process trees and figures for the
@@ -140,7 +137,6 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 objc2-quartz-core = "0.3.2"
 objc2-core-graphics = "0.3.2"
 objc2-core-foundation = { version = "0.3.2", features = ["CFDictionary", "std", "CFBase", "CFData", "CFError", "CFNumber", "CFString"] }
-objc2-security = { version = "0.3.2", default-features = false, features = ["std", "SecAccessControl", "SecBase", "SecItem", "SecKey"] }
 objc2-application-services = "0.3.2"
 objc2-core-services = { version = "0.3.2", default-features = false, features = ["std", "FSEvents", "dispatch2"] }
 objc2-core-media = "0.3.2"
@@ -318,7 +314,7 @@ opt-level = 3
 
 # The helper programs, built by build.rs into a target folder of their own, one Cargo run per
 # profile. Each keeps what it had as a project of its own: small binaries that start and are
-# checked fast; the document worker and the page reader unwind (the worker catches pdf-extract's
+# checked fast; the document worker unwinds (the worker catches pdf-extract's
 # panics), the others abort.
 # Optimize the shipped host independently of its optional app packages.
 # Keep unwinding: a failed agent run has to end its own task and leave the browser running, and
@@ -378,8 +374,9 @@ opt-level = 3
 opt-level = 3
 
 [dev-dependencies]
+# A small local HTTP server: routing, state/path extractors and raw responses.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 ctor = "0.8"
-p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
 # The engine layer's tests drive commands on Tauri's mock runtime and pause tokio's clock.
 tauri = { version = "3.0.0-alpha.7", features = ["test"] }
 tokio = { version = "1", features = ["test-util"] }

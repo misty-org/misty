@@ -2,11 +2,11 @@ use std::sync::{Arc, Mutex};
 
 use base64::engine::general_purpose::STANDARD_NO_PAD;
 use base64::Engine as _;
+use misty_core::auth::ProofKey;
 use misty_core::protocol::HostError;
 use serde::{Deserialize, Serialize};
-use misty_core::auth::ProofKey;
 
-use crate::host::realtime::{
+use crate::host::remote::realtime::{
     self, endpoint, lock, refreshed, send_once, send_proved, Call, Failure, Nonce, Vault,
     HOST_SESSION_PATH, REQUEST_TIMEOUT, SERVICE,
 };
@@ -297,6 +297,56 @@ impl OwnerSession {
             )));
         }
         read_json(response).await
+    }
+
+    /// Sends an authenticated DPoP-proved POST request using the owner's own session,
+    /// optionally attaching `X-Misty-Device-Id` for device-bound endpoints such as `/auth/device/pair`.
+    pub(crate) async fn post_with_device(
+        &self,
+        path: &str,
+        device_id: Option<&str>,
+        body: &serde_json::Value,
+    ) -> Result<serde_json::Value, Failure> {
+        let url = endpoint(&self.caller.base, path);
+        let mut did_refresh = false;
+        for _ in 0..2 {
+            let access = match lock(&self.access).clone() {
+                Some(access) => access,
+                None => {
+                    did_refresh = true;
+                    self.refresh().await?
+                }
+            };
+            let response = realtime::send_proved_with_device(
+                &self.caller.http,
+                &self.caller.key,
+                &self.caller.nonce,
+                Call {
+                    method: reqwest::Method::POST,
+                    url: &url,
+                    credential: Some(&access),
+                    access: Some(&access),
+                    body,
+                },
+                device_id,
+            )
+            .await?;
+            let status = response.status();
+            if status.as_u16() == 401 && !did_refresh {
+                did_refresh = true;
+                self.refresh().await?;
+                continue;
+            }
+            if !status.is_success() {
+                return Err(Failure::Server(format!(
+                    "the server didn't answer ({status})"
+                )));
+            }
+            return read_json(response).await;
+        }
+        Err(Failure::Server(
+            "the server rejected the session after refresh".into(),
+        ))
     }
 
     pub(crate) async fn sign_out(&self) -> bool {

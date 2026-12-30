@@ -15,7 +15,7 @@ export const draftTitles = {
   request: "Draft pull request",
 };
 
-export const noInstructions = "Save your writing instructions in Settings under Git first.";
+export const noInstructions = "Save your writing instructions in Hub, under Git, first.";
 
 export function canGuide(pr: Omit<Guide, "kind">) {
   return (

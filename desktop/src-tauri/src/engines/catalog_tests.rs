@@ -55,9 +55,10 @@ fn lists_user_and_project_items_and_prefers_the_project() {
         .iter()
         .any(|c| c.name == "git:sync" && c.insert == "/git:sync "));
     assert!(catalog.commands.iter().any(|c| c.name == "compact"));
-    assert_eq!(catalog.skills[0].insert, "/pdf ");
+    let pdf = catalog.skills.iter().find(|s| s.name == "pdf").unwrap();
+    assert_eq!(pdf.insert, "/pdf ");
     let codex = catalog_for("codex", &home, None);
-    assert!(codex.skills.is_empty());
+    assert!(codex.skills.iter().all(|skill| skill.source == "builtin"));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -205,6 +206,7 @@ fn codex_reads_project_agents_codex_and_plugin_skills() {
     let skills: Vec<(&str, &str)> = catalog
         .skills
         .iter()
+        .filter(|skill| skill.source != "builtin")
         .map(|skill| (skill.name.as_str(), skill.source))
         .collect();
     assert_eq!(
@@ -216,10 +218,10 @@ fn codex_reads_project_agents_codex_and_plugin_skills() {
             ("shared-worker", "user"),
         ]
     );
-    assert!(catalog
-        .skills
-        .iter()
-        .all(|skill| skill.insert.starts_with('$')));
+    // Misty's own workflows start the same way for every agent.
+    assert!(catalog.skills.iter().all(|skill| skill
+        .insert
+        .starts_with(if skill.source == "builtin" { '/' } else { '$' })));
     assert!(catalog
         .commands
         .iter()
@@ -250,6 +252,7 @@ fn antigravity_reads_its_own_skill_and_plugin_folders() {
     let skills: Vec<(&str, &str)> = catalog
         .skills
         .iter()
+        .filter(|s| s.source != "builtin")
         .map(|s| (s.name.as_str(), s.source))
         .collect();
     assert_eq!(
@@ -281,4 +284,20 @@ fn grok_reads_its_own_and_claude_skill_folders() {
     assert!(skills.contains(&"grok-worker"));
     assert!(skills.contains(&"claude-worker"));
     assert!(skills.contains(&"demo:hello"));
+}
+
+#[test]
+fn meta_lines_strip_quotes_and_accept_hint_spellings() {
+    let mut description = None;
+    let mut hint = None;
+    parse_meta_line("description: 'Quoted'", &mut description, &mut hint);
+    parse_meta_line("argument_hint: <file>", &mut description, &mut hint);
+    assert_eq!(description.as_deref(), Some("Quoted"));
+    assert_eq!(hint.as_deref(), Some("<file>"));
+    parse_meta_line("description: \"\"", &mut description, &mut hint);
+    assert_eq!(
+        description.as_deref(),
+        Some("Quoted"),
+        "an empty value keeps the old one"
+    );
 }

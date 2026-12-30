@@ -1,7 +1,13 @@
 import type { BotCardSpec } from "@misty/work/bots/bot_card_types";
 import { isRaisingBotPowers } from "@misty/work/bots/bot_card_words";
 import { computersForBots, engineOn, firstBotCard, leadBot } from "@misty/work/bots/bot_setup";
-import { confirmed, getServerBot, listServerBots, saveSignedBot } from "@misty/work/bots/bots_api";
+import {
+  confirmed,
+  getServerBot,
+  listServerBots,
+  saveSignedBot,
+  type SaveSignedBotInput,
+} from "@misty/work/bots/bots_api";
 import { makeConversationId } from "@misty/work/bots/bot_conversations";
 import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
 import { DOMAIN_BOT_CARD, botCardSignPayload } from "@misty/work/devices/signed_records";
@@ -120,6 +126,86 @@ export async function saveBotChange(
     });
   } catch (error) {
     tellFailure(error);
+  }
+}
+
+/** Pauses or resumes a Bot on the server by toggling `disabled` on its signed record. */
+export async function setBotDisabled(
+  bot: StoredBotRecord,
+  disabled: boolean,
+): Promise<StoredBotRecord> {
+  const signed = await signCard({
+    account: bot.account,
+    botId: bot.botId,
+    version: (bot.cardVersion || 0) + 1,
+    card: bot.card,
+    raising: false,
+    reason: disabled ? `Pause ${bot.name}` : `Resume ${bot.name}`,
+  });
+  const saved = await saveSignedBot(apiRequest, {
+    id: bot.botId,
+    thread_id: bot.sessionId,
+    name: bot.name,
+    avatar: bot.avatar ?? "",
+    ...topLevel(bot.card),
+    ...signed,
+    disabled,
+    expected_revision: bot.revision,
+  } as SaveSignedBotInput);
+  return useBotsStore.getState().applySignedBot(saved);
+}
+
+/** Archives or unarchives a Bot with Undo support. */
+export async function archiveBot(bot: StoredBotRecord, archived: boolean): Promise<boolean> {
+  try {
+    const signed = await signCard({
+      account: bot.account,
+      botId: bot.botId,
+      version: (bot.cardVersion || 0) + 1,
+      card: bot.card,
+      raising: false,
+      reason: archived ? `Archive ${bot.name}` : `Restore ${bot.name}`,
+    });
+    const saved = await saveSignedBot(apiRequest, {
+      id: bot.botId,
+      thread_id: bot.sessionId,
+      name: bot.name,
+      avatar: bot.avatar ?? "",
+      ...topLevel(bot.card),
+      ...signed,
+      archived,
+      expected_revision: bot.revision,
+    });
+    const updated = useBotsStore.getState().applySignedBot(saved);
+    notify({
+      message: archived ? `Archived ${bot.name}` : `Restored ${bot.name}`,
+      action: {
+        label: "Undo",
+        onSelect: () => void archiveBot(updated, !archived),
+      },
+    });
+    return true;
+  } catch (error) {
+    tellFailure(error);
+    return false;
+  }
+}
+
+/** Creates a duplicate copy of a Bot with its own fresh chat thread. */
+export async function cloneBot(bot: StoredBotRecord): Promise<StoredBotRecord | null> {
+  try {
+    const copyName = `${bot.name} Copy`;
+    const cloned = await createBot({
+      account: bot.account,
+      name: copyName,
+      avatar: bot.avatar ?? undefined,
+      card: { ...bot.card },
+    });
+    notify({ message: `Created copy “${cloned.name}”.` });
+    return cloned;
+  } catch (error) {
+    tellFailure(error);
+    return null;
   }
 }
 

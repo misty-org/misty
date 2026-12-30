@@ -10,6 +10,11 @@ it("reads the part, its list and the section a link asked for", () => {
   });
   expect(hubPlace("/hub?part=extensions&at=mcp-servers").view).toBe("servers");
   expect(hubPlace("/hub?at=server").part).toBe("server");
+  expect(hubPlace("/hub?at=worktrees&row=Managed+worktrees")).toMatchObject({
+    part: "git",
+    at: "worktrees",
+    row: "Managed worktrees",
+  });
 });
 
 it("keeps the addresses from before the Hub had parts", () => {

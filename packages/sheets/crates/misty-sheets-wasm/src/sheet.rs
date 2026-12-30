@@ -1,6 +1,6 @@
 //! Sheets themselves: adding, renaming, ordering, visibility and protection.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -250,7 +250,7 @@ pub fn session_cell_protection(sheet: usize, row: u32, col: u32) -> String {
 /// `locked` / `formula_hidden` across a whole range, as JSON
 /// `{locked, hidden}` where each is `true`, `false` or `null` for a mixed
 /// range — what Format Cells ▸ Protection shows as checked, clear or
-/// indeterminate (`XL-UX-044`).
+/// indeterminate.
 ///
 /// Walks the stored cells rather than the rectangle, so a whole-column
 /// selection costs what the sheet holds, not a million lookups; a rectangle
@@ -449,8 +449,8 @@ pub fn session_used_bounds(sheet: usize) -> String {
 /// How a data bar is drawn, so the canvas need not decide for itself.
 ///
 /// The editor paints its own data bars — there is no display list across this
-/// boundary, and building one is a much larger change than `RND-08` reads as.
-/// What that row is really about is the two renderers being able to drift
+/// boundary, and building one is a much larger change than it sounds. What
+/// matters here is the two renderers being able to drift
 /// apart, and they could: the inset, the alpha and the default colour were
 /// written out twice and agreed only because somebody had copied them.
 ///

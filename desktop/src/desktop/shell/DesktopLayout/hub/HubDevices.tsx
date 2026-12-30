@@ -14,9 +14,12 @@ import {
 import { TerminalConnectionCheck, thisComputerDeviceId } from "@/features/agents";
 import { DeviceHubSection } from "@/features/devices/hub";
 import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@/features/settings";
-import { globalScopeKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
-import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/MobilePairingSection";
-import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/workbench/HostPicker";
+import {
+  globalScopeKey,
+  useNavigationOwner,
+} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/account/MobilePairingSection";
+import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/build-page/HostPicker";
 import type { HubSection as HubSectionId } from "@/shared/lib/hub_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { HubColumn, HubSection } from "./HubColumn";

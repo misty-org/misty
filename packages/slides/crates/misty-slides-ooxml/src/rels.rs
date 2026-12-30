@@ -33,7 +33,7 @@ const MAX_REPORTED_ID_BYTES: usize = 64;
 
 impl Relationship {
     /// This relationship's id, if it may appear in a finding: an `xsd:NCName`, as the
-    /// schema types it, of ordinary length (`DOC-009`).
+    /// schema types it, of ordinary length.
     ///
     /// A part chooses its ids, so an id can hold anything a value can: an id of any
     /// other form still works as an id, and is left out of the report.
@@ -301,7 +301,7 @@ mod tests {
         assert_eq!(rels[0].mode, TargetMode::Internal);
     }
 
-    /// `DOC-009`: what the contract allows in a message is a checked form.
+    /// What the contract allows in a message is a checked form.
     #[test]
     fn only_a_short_ncname_id_may_be_reported() {
         let rel = |id: &str| Relationship {

@@ -66,7 +66,7 @@ pub enum Insert {
     /// A line ending in an arrowhead.
     Arrow,
     /// Any preset of the Shapes gallery, by its table name, which is also its
-    /// `ST_ShapeType` token (`SHAPE-01`). A line preset is a connector; its ends are
+    /// `ST_ShapeType` token. A line preset is a connector; its ends are
     /// [`Ends`].
     Preset(&'static str, Ends),
     /// Insert > WordArt: a text box holding "Your text here" in style

@@ -3,6 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use rusqlite::params;
 use serde_json::Value;
 
+use misty_core::clock::now_ms;
 use misty_core::storage::store::Store;
 
 const PRIVATE: &str = "private";
@@ -105,14 +106,11 @@ pub(crate) fn reads_private(name: &str, input: &Value) -> bool {
     if is_bot_signed_in_browser_read(name, input) {
         return true;
     }
-    match name {
-        "folder.read" | "shell.run" | "artifacts.list" | "artifacts.read" => return true,
-        "integration.execute" => {
-            let slug = input.get("tool_slug").and_then(Value::as_str).unwrap_or("");
-            return crate::agents::connected_apps::policy::classify(slug, &[])
-                == crate::agents::connected_apps::policy::Kind::Read;
-        }
-        _ => {}
+    if matches!(
+        name,
+        "folder.read" | "shell.run" | "artifacts.list" | "artifacts.read"
+    ) {
+        return true;
     }
     if name.starts_with("files.") && !matches!(name, "files.write" | "files.create_folder") {
         return true;
@@ -332,13 +330,6 @@ pub(crate) fn urls_in_code(code: &str) -> Vec<String> {
         .collect()
 }
 
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or_default()
-}
-
 fn mark(store: &Store, runs: &[String], kind: &str) -> rusqlite::Result<()> {
     let connection = store.connect()?;
     for run in runs {
@@ -378,7 +369,11 @@ pub(crate) fn note_on_page(store: &Store, family: &[String], site: &str) {
 }
 
 /// Adds what the background program read for the run, so a later step in the app knows about it.
-pub(crate) fn absorb(store: &Store, family: &[String], reads: &misty_core::protocol::agent_runs::AgentReads) {
+pub(crate) fn absorb(
+    store: &Store,
+    family: &[String],
+    reads: &misty_core::protocol::agent_runs::AgentReads,
+) {
     if reads.private {
         let _ = mark(store, family, PRIVATE);
     }

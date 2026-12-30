@@ -17,7 +17,9 @@ pub(super) fn check_open(
     }
     if private
         && (!((scratch && misty_core::protocol::valid_scratch_shell_id(id))
-            || (misty_core::protocol::valid_agent_terminal_id(id) && !scratch && attach_only == Some(true)))
+            || (misty_core::protocol::valid_agent_terminal_id(id)
+                && !scratch
+                && attach_only == Some(true)))
             || !matches!(
                 (attach_only, replay),
                 (Some(true), _) | (Some(false), Some(false))

@@ -286,8 +286,8 @@ pub struct CaptionSpec {
     /// The caption label, e.g. `"Figure"`. Also the `SEQ` sequence name, which
     /// is why two labels never share a counter.
     pub label: String,
-    /// The author's own trailing text, inserted verbatim after the number (Word
-    /// and ONLYOFFICE both call this the *additional* text).
+    /// The author's own trailing text, inserted verbatim after the number (the
+    /// *additional* text).
     pub text: String,
     /// Above or below the captioned item.
     pub position: CaptionPosition,

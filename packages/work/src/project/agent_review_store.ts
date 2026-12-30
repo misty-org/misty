@@ -34,9 +34,23 @@ export const getAgentReview = (path: string) => useAgentReviewStore.getState().r
 
 function put(path: string, review: AgentReview | undefined) {
   const { reviews } = useAgentReviewStore.getState();
-  if (!review && !reviews.has(path)) return;
+  const existing = reviews.get(path);
+  const keep = review && review.base !== review.text ? review : undefined;
+  if (!keep && !existing) return;
+  if (
+    keep &&
+    existing &&
+    keep.base === existing.base &&
+    keep.text === existing.text &&
+    keep.changes === existing.changes &&
+    keep.crlf === existing.crlf &&
+    keep.askedIn === existing.askedIn &&
+    (keep.runs?.length ?? 0) === (existing.runs?.length ?? 0)
+  ) {
+    return;
+  }
   const next = new Map(reviews);
-  if (review && review.base !== review.text) next.set(path, review);
+  if (keep) next.set(path, keep);
   else next.delete(path);
   useAgentReviewStore.setState({ reviews: next });
 }

@@ -3,7 +3,6 @@ use std::{path::Path, ptr, sync::Mutex};
 use windows_sys::Win32::{
     Foundation::{LocalFree, ERROR_ALREADY_EXISTS},
     Security::{
-        Authorization::ConvertSidToStringSidW,
         DeriveCapabilitySidsFromName, FreeSid,
         Isolation::{
             CreateAppContainerProfile, DeleteAppContainerProfile,
@@ -142,22 +141,6 @@ impl Capability {
 
     pub fn sid(&self) -> PSID {
         self.sid
-    }
-
-    pub fn sid_string(&self) -> Result<String, String> {
-        let mut text: *mut u16 = ptr::null_mut();
-        // SAFETY: a valid SID; the string is LocalAlloc'd and freed below.
-        if unsafe { ConvertSidToStringSidW(self.sid, &mut text) } == 0 {
-            return Err("Windows could not describe the sandbox.".into());
-        }
-        // SAFETY: a NUL-terminated string from the conversion above.
-        let value = unsafe {
-            let length = (0..).take_while(|&index| *text.add(index) != 0).count();
-            String::from_utf16_lossy(std::slice::from_raw_parts(text, length))
-        };
-        // SAFETY: allocated by the conversion above.
-        unsafe { LocalFree(text.cast()) };
-        Ok(value)
     }
 
     pub fn grant(&self, path: &Path, access: Access) -> Result<(), String> {

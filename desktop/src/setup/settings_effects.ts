@@ -1,5 +1,5 @@
 import { configureStartupPreference } from "@/shell";
-import { configureLinkPreviews } from "@/features/files";
+import { configureLinkPreviews } from "@/features/file-access";
 import { onSettingsApplied, settingsBoolean } from "@/features/settings";
 
 function applyFeatureSettings(document: Record<string, unknown>): void {

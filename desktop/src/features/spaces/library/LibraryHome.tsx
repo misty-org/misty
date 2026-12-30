@@ -1,276 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDownAZ,
-  ArrowDownWideNarrow,
-  CalendarClock,
-  Info,
-  Layers,
-  Plus,
-  Upload,
-} from "lucide-react";
-import {
-  ChoiceGroup,
-  CollectionFilterMenu,
   CollectionItems,
   CollectionPage,
-  CollectionSearch,
-  CollectionSortMenu,
-  CollectionViewToggle,
-  DropdownMenu,
-  DropdownMenuContent,
   EmptyState,
   ErrorState,
-  FramedBar,
-  IconButton,
   LibraryCreateShelf,
   LibraryNotebookPreview,
   LibrarySection,
   LibraryVisualPreview,
-  MenuTrigger,
   OnlyYouMark,
   PaneLoading,
-  Separator,
-  ToolbarDivider,
-  createUiMemory,
-  useCollectionView,
-  useTouch,
   type CollectionItem,
-  type CollectionSortDirection,
   type LibraryCreateItem,
 } from "@misty/ui";
 import { libraryMatches, updatedSince } from "@misty/work/files/library_list";
-import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import {
-  ARTIFACT_VISUAL_LABELS,
   artifactVersionsText,
   formatArtifactBytes,
   formatArtifactRelativeDate,
   sortArtifacts,
-  type ArtifactSortOrder,
-  type ArtifactVisualKind,
 } from "@/features/spaces/artifacts/artifact_kinds";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { LibraryZipButton } from "@/features/spaces/artifacts/LibraryZipButton";
 import { useArtifactThumbs } from "@/features/spaces/artifacts/use_artifact_content";
 import { prefetchLibraryArtifact, warmLibraryKind } from "./library_warmup";
 import { useLibrary } from "./LibraryProvider";
-import { ItemIcon, ItemMenu, NewAnything } from "./LibraryMenus";
+import { ItemIcon, ItemMenu } from "./LibraryMenus";
+import { LibrarySelectionBar } from "./LibrarySelectionBar";
+import { ALL, type HomeView, type Section } from "./library_home_view";
 import { isShared, kindName, kindOf, titleOf } from "./library_shelf";
-
-export type Show = "all" | "private" | "shared";
-type Section = "recent" | "artifacts";
-
-const ALL = "all";
-
-const detailsMemory = createUiMemory<boolean>({
-  scope: "library-details",
-  normalize: (stored) => (typeof stored === "boolean" ? stored : undefined),
-});
-
-const sortOptions = [
-  {
-    value: "updated",
-    label: "Last updated",
-    icon: CalendarClock,
-    directions: ["Newest first", "Oldest first"],
-  },
-  { value: "name", label: "Name", icon: ArrowDownAZ, directions: ["A to Z", "Z to A"] },
-  { value: "type", label: "Type", icon: Layers, directions: ["A to Z", "Z to A"] },
-  {
-    value: "size",
-    label: "Size",
-    icon: ArrowDownWideNarrow,
-    directions: ["Largest first", "Smallest first"],
-  },
-] as const;
-
-export function useHomeView() {
-  const [show, setShow] = useState<Show>("all");
-  const [view, setView] = useCollectionView("library-home", "list");
-  const [query, setQuery] = useState("");
-  const [kindFilter, setKindFilter] = useState<string[]>([]);
-  const [updated, setUpdated] = useState(ALL);
-  const [order, setOrder] = useState<ArtifactSortOrder>("updated");
-  const [direction, setDirection] = useState<CollectionSortDirection>("asc");
-  const [selection, setSelection] = useState<{ id: string | null; section: Section }>({
-    id: null,
-    section: "artifacts",
-  });
-  const detailsShown = detailsMemory.useEntry("shown") ?? true;
-  const setDetailsShown = (shown: boolean) => detailsMemory.set("shown", shown);
-  const setPicked = (id: string | null, section: Section = "artifacts") =>
-    setSelection({ id, section });
-  return {
-    show,
-    setShow,
-    view,
-    setView,
-    query,
-    setQuery,
-    kindFilter,
-    setKindFilter,
-    updated,
-    setUpdated,
-    order,
-    setOrder,
-    direction,
-    setDirection,
-    selection,
-    picked: selection.id,
-    setPicked,
-    detailsShown,
-    setDetailsShown,
-  };
-}
-export type HomeView = ReturnType<typeof useHomeView>;
-
-export function LibraryHomeBar({ home }: { home: HomeView }) {
-  const { spaceId, spaceName, shelf, loaded, canWrite, upload, uploading } = useLibrary();
-  const touch = useTouch();
-  const filtered = home.kindFilter.length > 0 || home.updated !== ALL;
-  const kindOptions = useMemo(
-    () => [...new Set(shelf.items.map((item) => kindOf(item)))] as ArtifactVisualKind[],
-    [shelf.items],
-  );
-  const search = (
-    <CollectionSearch
-      aria-label="Search the library"
-      placeholder="Search the library"
-      containerClassName="w-full flex-1"
-      value={home.query}
-      onChange={(event) => home.setQuery(event.target.value.slice(0, 2048))}
-      onClear={() => home.setQuery("")}
-    />
-  );
-  return (
-    <div className="@container/library-bar flex min-w-0 flex-col">
-      <FramedBar
-        aria-label="Library"
-        start={
-          <div className="flex min-w-0 items-center gap-2">
-            <MobileBackSlot />
-            <ChoiceGroup<Show>
-              label="Show"
-              value={home.show}
-              onChange={home.setShow}
-              options={[
-                { value: "all", label: "All" },
-                { value: "private", label: "Private" },
-                { value: "shared", label: "Shared" },
-              ]}
-            />
-          </div>
-        }
-      >
-        {touch ? null : (
-          <div className="hidden @[760px]/library-bar:flex">
-            <CollectionSearch
-              aria-label="Search the library"
-              placeholder="Search the library"
-              containerClassName="w-44 xl:w-52"
-              value={home.query}
-              onChange={(event) => home.setQuery(event.target.value.slice(0, 2048))}
-              onClear={() => home.setQuery("")}
-            />
-          </div>
-        )}
-        {!touch && canWrite ? (
-          <IconButton
-            label={uploading ? "Uploading files" : "Upload files"}
-            disabled={uploading || !loaded}
-            onClick={() => upload({ shared: home.show === "shared" })}
-          >
-            <Upload />
-          </IconButton>
-        ) : null}
-        {touch ? null : (
-          <LibraryZipButton
-            space={spaceId}
-            files={shelf.items.filter((item) => kindOf(item) !== "page" && !item.notebook)}
-          />
-        )}
-        <CollectionFilterMenu
-          label="Filter library"
-          active={filtered}
-          onReset={() => {
-            home.setKindFilter([]);
-            home.setUpdated(ALL);
-          }}
-          groups={[
-            {
-              label: "Type",
-              value: ALL,
-              picked: home.kindFilter,
-              defaultValue: ALL,
-              onChange: () => home.setKindFilter([]),
-              onToggle: (kind, on) =>
-                home.setKindFilter(
-                  kind === ALL
-                    ? []
-                    : on
-                      ? [...home.kindFilter, kind]
-                      : home.kindFilter.filter((k) => k !== kind),
-                ),
-              options: [
-                { value: ALL, label: "All types" },
-                ...kindOptions.map((k) => ({
-                  value: k,
-                  label: ARTIFACT_VISUAL_LABELS[k],
-                })),
-              ],
-            },
-            {
-              label: "Updated",
-              value: home.updated,
-              defaultValue: ALL,
-              onChange: home.setUpdated,
-              options: [
-                { value: ALL, label: "Any time" },
-                { value: "today", label: "Today" },
-                { value: "week", label: "Last 7 days" },
-                { value: "month", label: "Last 30 days" },
-              ],
-            },
-          ]}
-        />
-        <CollectionSortMenu
-          value={home.order}
-          options={sortOptions}
-          onChange={(next) => {
-            home.setOrder(next);
-            home.setDirection("asc");
-          }}
-          direction={home.direction}
-          onDirectionChange={home.setDirection}
-        />
-        <ToolbarDivider />
-        <CollectionViewToggle value={home.view} onChange={home.setView} />
-        <ToolbarDivider />
-        {touch ? null : (
-          <IconButton
-            label={home.detailsShown ? "Hide details" : "Show details"}
-            aria-pressed={home.detailsShown}
-            onClick={() => home.setDetailsShown(!home.detailsShown)}
-          >
-            <Info />
-          </IconButton>
-        )}
-        {canWrite ? (
-          <DropdownMenu>
-            <MenuTrigger icon={Plus} label="New" value="New" />
-            <DropdownMenuContent align="end">
-              <NewAnything shared={home.show === "shared"} />
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-      </FramedBar>
-      <div className={touch ? undefined : "@[760px]/library-bar:hidden"}>
-        <Separator />
-        <FramedBar size="tools" start={search} />
-      </div>
-    </div>
-  );
-}
 
 function useCards(items: Artifact[]) {
   const { shelf, nameOf, open } = useLibrary();
@@ -321,11 +78,22 @@ function useCards(items: Artifact[]) {
 
 export function LibraryHome({ home }: { home: HomeView }) {
   const { shelf, loaded, error, retry, canWrite, start, change } = useLibrary();
-  const touch = useTouch();
-  const { show, view, kindFilter, updated, order, direction, selection, picked, setPicked } = home;
+  const {
+    show,
+    view,
+    kindFilter,
+    updated,
+    order,
+    direction,
+    selection,
+    selectedIds,
+    picked,
+    setPicked,
+    setSelectedIds,
+  } = home;
   const [recentPerRow, setRecentPerRow] = useState(5);
   const words = home.query.trim().toLocaleLowerCase();
-  const filtered = kindFilter.length > 0 || updated !== ALL;
+  const filtered = show !== ALL || kindFilter.length > 0 || updated !== ALL;
   const since = updatedSince(updated, Date.now());
 
   const scoped = useMemo(
@@ -372,40 +140,71 @@ export function LibraryHome({ home }: { home: HomeView }) {
   const card = useCards(thumbTargets);
 
   const pickOrOpen =
-    (section: Section) => (event: { detail: number }, id: string, openItem: () => void) => {
-      if (event.detail === 1 && !touch) setPicked(id, section);
-      else openItem();
+    (section: Section) =>
+    (
+      event: { detail: number; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean },
+      id: string,
+      openItem: () => void,
+    ) => {
+      if (event.detail !== 1) {
+        openItem();
+        return;
+      }
+      if (event.metaKey || event.ctrlKey) {
+        const current = selection.section === section ? selectedIds : [];
+        const exists = current.includes(id);
+        setSelectedIds(exists ? current.filter((item) => item !== id) : [...current, id], section);
+        return;
+      }
+      if (event.shiftKey && selection.section === section && selectedIds.length > 0) {
+        const list = section === "recent" ? recentArtifacts : shown;
+        const anchor = list.findIndex((item) => item.id === selectedIds[selectedIds.length - 1]);
+        const target = list.findIndex((item) => item.id === id);
+        if (anchor >= 0 && target >= 0) {
+          const [lo, hi] = anchor < target ? [anchor, target] : [target, anchor];
+          setSelectedIds(
+            list.slice(lo, hi + 1).map((item) => item.id),
+            section,
+          );
+          return;
+        }
+      }
+      setPicked(id, section);
     };
 
+  const selectedArtifacts = useMemo(
+    () => selectedIds.flatMap((id) => shelf.find(id) ?? []),
+    [selectedIds, shelf],
+  );
   const createItems: LibraryCreateItem[] = [
     {
       kind: "docs",
       label: "Docs",
-      onCreate: () => start("docs", { shared: show === "shared" }),
+      onCreate: () => start("docs", { shared: false }),
       onPrepare: () => void warmLibraryKind("docs"),
     },
     {
       kind: "slides",
       label: "Slides",
-      onCreate: () => start("slides", { shared: show === "shared" }),
+      onCreate: () => start("slides", { shared: false }),
       onPrepare: () => void warmLibraryKind("slides"),
     },
     {
       kind: "sheets",
       label: "Sheets",
-      onCreate: () => start("sheets", { shared: show === "shared" }),
+      onCreate: () => start("sheets", { shared: false }),
       onPrepare: () => void warmLibraryKind("sheets"),
     },
     {
       kind: "notebook",
       label: "Notebook",
-      onCreate: () => start("notebook", { shared: show === "shared" }),
+      onCreate: () => start("notebook", { shared: false }),
       onPrepare: () => void warmLibraryKind("page"),
     },
     {
       kind: "whiteboard",
       label: "Whiteboard",
-      onCreate: () => start("whiteboard", { shared: show === "shared" }),
+      onCreate: () => start("whiteboard", { shared: false }),
       onPrepare: () => void warmLibraryKind("whiteboard"),
     },
   ];
@@ -468,6 +267,9 @@ export function LibraryHome({ home }: { home: HomeView }) {
         if (event.key === "Escape" && !event.defaultPrevented) setPicked(null);
       }}
     >
+      {selectedArtifacts.length > 1 && canWrite ? (
+        <LibrarySelectionBar items={selectedArtifacts} onDone={() => setPicked(null)} />
+      ) : null}
       {showCreate ? <LibraryCreateShelf items={createItems} /> : null}
       {showRecent ? (
         <LibrarySection title="Recent">
@@ -478,7 +280,7 @@ export function LibraryHome({ home }: { home: HomeView }) {
             categoryLabel="Type"
             creatorLabel="Made by"
             showLastActivity
-            selectedIds={picked && inRecent ? [picked] : []}
+            selectedIds={inRecent ? selectedIds : []}
             onSelect={pickOrOpen("recent")}
             onShownOrder={(_ids, perRow) => setRecentPerRow(Math.max(1, perRow))}
           />
@@ -496,7 +298,7 @@ export function LibraryHome({ home }: { home: HomeView }) {
           creatorLabel="Made by"
           fields={["Size", "Versions", "Who can see it"]}
           showLastActivity
-          selectedIds={picked && !inRecent ? [picked] : []}
+          selectedIds={!inRecent ? selectedIds : []}
           onSelect={pickOrOpen("artifacts")}
           drag={
             canWrite
@@ -504,9 +306,18 @@ export function LibraryHome({ home }: { home: HomeView }) {
                   canDropHere: () => false,
                   onDrop: (target: string | null, ids: string[]) => {
                     if (!target) return;
+                    const dest = shelf.find(target);
+                    if (!dest) return;
                     for (const id of ids) {
                       const item = shelf.find(id);
-                      if (item && !item.notebook) change(item, { notebookId: target });
+                      if (item && item.id !== dest.id && !shelf.isDescendant(dest.id, item.id)) {
+                        change(
+                          item,
+                          dest.notebook && !item.notebook
+                            ? { notebookId: dest.id, parentArtifactId: null }
+                            : { parentArtifactId: dest.id, notebookId: null },
+                        );
+                      }
                     }
                   },
                 }

@@ -1,5 +1,3 @@
-const SENSITIVE_KEY =
-  /(authorization|cookie|password|secret|token|email|name|path|file|folder|query|clipboard|content|body|url)/i;
 const TOKEN = /\b(?:bearer\s+)?[A-Za-z0-9_-]{20,}\b/gi;
 const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const WINDOWS_PATH = /\b[A-Za-z]:\\(?:[^\s\\]+\\)*[^\s\\]*/g;
@@ -16,22 +14,6 @@ export function redactText(value: string): string {
     .replace(UNIX_PATH, (match) => `${match.startsWith(" ") ? " " : ""}[REDACTED_PATH]`)
     .replace(TOKEN, "[REDACTED_TOKEN]")
     .replace(FILE_NAME, "[REDACTED_USER_DATA]");
-}
-
-export function redactRecord(value: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      SENSITIVE_KEY.test(key) ? "[REDACTED_USER_DATA]" : redactValue(item),
-    ]),
-  );
-}
-
-function redactValue(value: unknown): unknown {
-  if (typeof value === "string") return redactText(value);
-  if (Array.isArray(value)) return value.map(redactValue);
-  if (value && typeof value === "object") return redactRecord(value as Record<string, unknown>);
-  return value;
 }
 
 function redactUrl(value: string): string {

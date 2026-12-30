@@ -122,7 +122,10 @@ fn a_transfer_is_named_by_what_it_moves_and_where() {
         dir: "/tmp".into(),
     })
     .unwrap();
-    assert_eq!(misty_core::jobs::Job::label(&many), "Copying 2 items from Photos place");
+    assert_eq!(
+        misty_core::jobs::Job::label(&many),
+        "Copying 2 items from Photos place"
+    );
     let up = SourceTransferJob::new(Direction::Upload {
         source: source.id.0.clone(),
         folder: "x".into(),

@@ -13,7 +13,7 @@
 //! it uses `skrifa`, which is already here for the raster backend, for the
 //! metrics and glyph ids, and writes the file itself.
 //!
-//! Faces are embedded as **subsets** (`XL-FEAT-140`, `subset.rs`): the
+//! Faces are embedded as **subsets** (`subset.rs`): the
 //! glyphs a page draws keep their ids and every other outline is emptied, so a
 //! line of Carlito no longer carries the 628 KB face and a CJK slice carries
 //! only the characters on the page. A CFF-flavoured face, which that subsetter
@@ -203,7 +203,7 @@ struct Faces {
 /// past the cap is still kept, so nothing is under-reported, only unlisted.
 pub const MAX_REPORTED_CHARS: usize = 65_536;
 
-/// The text half of an export's report (`XL-FEAT-140`).
+/// The text half of an export's report.
 ///
 /// - `undrawn`: characters no loaded face could draw, so the page shows a gap
 ///   where they are. Never silent: the SDK names them in the compatibility
@@ -564,7 +564,7 @@ fn write_faces(objects: &mut Objects, faces: &Faces) -> Vec<usize> {
         let to_thousandths = |v: f32| (f64::from(v) * 1000.0 / upem).round();
         let glyph_metrics = font.glyph_metrics(Size::unscaled(), LocationRef::default());
 
-        // Only the glyphs the pages draw (`XL-FEAT-140`). A CJK slice is a
+        // Only the glyphs the pages draw. A CJK slice is a
         // few hundred glyphs and Carlito three thousand; a cell uses a dozen.
         // Glyph ids are kept, so nothing else in the document changes. A face
         // the subsetter cannot read (CFF) is embedded whole, as before. The
@@ -1106,7 +1106,7 @@ struct Run {
     /// The run's total advance, in twips at the requested size.
     advance: f64,
     /// Drawn emboldened: fill and stroke, for bold asked of a CJK face that
-    /// ships no bold (`XL-FEAT-140`).
+    /// ships no bold.
     synthetic: bool,
     /// What the run says, when the glyphs cannot say it themselves.
     ///
@@ -1205,7 +1205,7 @@ fn shape(
     let upem = f64::from(metrics.units_per_em.max(1));
 
     // One decision per character, shared with the raster backend and with
-    // `advance_width` (`XL-FEAT-140`): which face draws it, and — for East
+    // `advance_width`: which face draws it, and — for East
     // Asian text — which slice the host should supply if it is not loaded.
     let resolved: Vec<(char, fonts::Resolved)> = content
         .chars()
@@ -1217,7 +1217,7 @@ fn shape(
 
     // The shaper first, on exactly the terms the raster backend uses it: one
     // face for the whole run, `crate::single_face_for` deciding which. Same
-    // rule, same call, same glyphs — which is what `RND-05` asks for, and what
+    // rule, same call, same glyphs — which is the point, and what
     // stopped being true the moment the PDF walked the string per `char` while
     // the PNG shaped it. Arabic drawn per `char` is not slightly wrong: the
     // letters do not join and the word runs backwards.

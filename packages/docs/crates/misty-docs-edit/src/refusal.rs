@@ -2,13 +2,13 @@
 //!
 //! # The loss this closes
 //!
-//! `webapp/src/edit_errors.mjs` passes a refusal through VERBATIM when it is
-//! marked, and replaces every other one with a single generic sentence — "that
-//! edit isn't supported for this selection yet". Most engine errors deserve
-//! that: `OffsetOutOfRange` is internal vocabulary. But a refusal the engine
-//! computed a specific reason for — *which* constraint, *which* row, what to do
-//! instead — loses that reason at the facade, and the reader is sent to inspect
-//! a selection that is fine.
+//! misty-ui's `docs/src/edit_errors.ts` passes a refusal through VERBATIM when
+//! it is marked, and replaces every other one with a single generic sentence —
+//! "that edit isn't supported for this selection yet". Most engine errors
+//! deserve that: `OffsetOutOfRange` is internal vocabulary. But a refusal the
+//! engine computed a specific reason for — *which* constraint, *which* row,
+//! what to do instead — loses that reason at the facade, and the reader is sent
+//! to inspect a selection that is fine.
 //!
 //! # The shape
 //!
@@ -41,7 +41,7 @@
 //! marking a machine field inside a text record.
 //!
 //! This is also the placeholder `to_js` names: when `SdkError` finally crosses
-//! the boundary with `code`/`severity` (doc 57 §5.5), this key is what its
+//! the boundary with `code`/`severity`, this key is what its
 //! reader-facing code field carries. `misty_docs_sdk::ErrorCode`'s twelve values
 //! class a failure for a PROGRAM; these key a sentence for a PERSON, and a
 //! taxonomy that answers both answers neither well.
@@ -50,7 +50,7 @@
 //! once. Nothing walks a document.
 
 /// The host's marker for "already explained, pass it through verbatim"
-/// (`webapp/src/edit_errors.mjs`).
+/// (misty-ui's `docs/src/edit_errors.ts`).
 pub const MARKER: &str = "refused: ";
 
 /// Separates the reader's sentence from the stable routing code.

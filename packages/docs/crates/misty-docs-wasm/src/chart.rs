@@ -8,7 +8,7 @@
 //! could already replace a chart's whole definition transactionally, the DOCX
 //! writer could already regenerate the part — and the facade exposed exactly one
 //! chart method. So a reader could insert a picture of three made-up series and
-//! nothing else: `SKILL` §9 rule 4, "built is not reachable", in its most
+//! nothing else: the house rule, "built is not reachable", in its most
 //! expensive form, because the feature *looks* finished from the ribbon.
 //!
 //! Everything here is the missing half of that: one read, one write, and the
@@ -16,9 +16,7 @@
 //!
 //! # The interaction this serves, and where it comes from
 //!
-//! Stated from knowledge of the two products rather than from source — neither
-//! ONLYOFFICE checkout is present in this tree, and a citation nobody can open
-//! is worse than none:
+//! Stated from knowledge of the product rather than from source:
 //!
 //! * **Word** answers "how do I put data in a chart" with *Chart Design ▸ Edit
 //!   Data* (also on the chart's right-click menu), which opens a small
@@ -35,7 +33,7 @@
 //! The common denominator, and the thing the complaint actually asks for, is a
 //! **grid of rows and columns that applies as you type**: rows are categories,
 //! columns are series. That is the shape this facade speaks, and it is the shape
-//! `webapp/src/chart_data.mjs` renders.
+//! misty-ui's `docs/src/chart_data.ts` renders.
 //!
 //! # One mutation path
 //!
@@ -72,7 +70,7 @@
 //! exactly the grid, so Word's own *Edit Data* opens the numbers the chart shows.
 //! The view says so (`replacesWorkbook`) BEFORE the first edit, because replacing
 //! a producer's workbook discards whatever else it held — formulas, other sheets
-//! — and that is the reader's decision to make knowingly (`docs/155` §12 Q-A).
+//! — and that is the reader's decision to make knowingly.
 //!
 //! # When authoring is REFUSED
 //!
@@ -85,8 +83,8 @@
 //! group (chart type, axis) it is plotted in.
 //!
 //! A refused chart is still **read**, and its grid is still shown — disabled,
-//! with the sentence. A control that vanishes cannot be told from a bug (`SKILL`
-//! §10), and "you cannot edit this one, here is why" is an answer.
+//! with the sentence. A control that vanishes cannot be told from a bug, and
+//! "you cannot edit this one, here is why" is an answer.
 //!
 //! # Complexity
 //!
@@ -310,8 +308,8 @@ pub(crate) struct ChartDataView {
     /// editor's fields carry a `maxlength` rather than letting a reader type past
     /// a limit and only then be told.
     pub(crate) title_limit: usize,
-    /// The chart's elements and axes — what ONLYOFFICE's Chart Elements menu
-    /// and Advanced Settings show.
+    /// The chart's elements and axes — what a chart's elements menu and
+    /// settings show.
     pub(crate) format: ChartFormatView,
 }
 
@@ -435,8 +433,8 @@ struct AxisPatch {
 }
 
 /// The colour palettes the editor offers, in gallery order: the theme's own
-/// colourful rotation (no explicit fills — exactly what Word and ONLYOFFICE
-/// draw for a new chart), then one monochromatic palette per theme accent.
+/// colourful rotation (no explicit fills — exactly what Word draws for a new
+/// chart), then one monochromatic palette per theme accent.
 /// Theme colours rather than RGB, so a palette follows the document's theme.
 pub(crate) const CHART_PALETTES: [&str; 7] = [
     "colorful", "mono-1", "mono-2", "mono-3", "mono-4", "mono-5", "mono-6",
@@ -1918,7 +1916,7 @@ mod tests {
 
     /// **A cell that is not a number says which cell, and what to type instead.**
     ///
-    /// `SKILL` §10's "say something when it refuses", against the live
+    /// The "say something when it refuses", against the live
     /// counter-example of an edit refused as `ValueTooLarge`: a refusal aimed at a
     /// ninety-cell grid has to name the cell.
     #[test]
@@ -2075,7 +2073,7 @@ mod tests {
         assert_eq!(
             chart_authoring_refusal(&combo),
             None,
-            "a column+column combination chart is editable (docs/155 §19)"
+            "a column+column combination chart is editable"
         );
     }
 
@@ -2345,7 +2343,7 @@ mod tests {
             );
         }
         // Seven families; with their stacked, 100% stacked, marker and smooth
-        // variants, seventeen choices (ONLYOFFICE's picker).
+        // variants, seventeen choices.
         assert_eq!(
             CHART_GALLERY.len(),
             17,

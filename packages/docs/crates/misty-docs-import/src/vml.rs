@@ -1065,7 +1065,7 @@ fn parse_opacity(value: &str) -> Option<u8> {
     Some((fraction.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
-/// Parses one VML scalar that may be written either plainly (`315`, `0.3`) or in
+/// Parses one VML scalar that may be written either plainly (`0.3`) or in
 /// the `65536`-based fixed-point form (`19661f`), which is how `arcsize`,
 /// `v:imagedata@gain`/`@blacklevel` and `style`'s `rotation` are all spelled.
 /// Returns `None` for anything unparseable or non-finite, so a caller degrades to
@@ -1996,7 +1996,7 @@ impl Shapetype {
             formulas: Vec::new(),
             spt: attr(element, b"spt")
                 .and_then(|value| value.trim().parse::<f64>().ok())
-                // `o:spt` is written as a float (`202`, `75.0`).
+                // `o:spt` is written as a float (`75.0`).
                 .map(|value| value as u32),
             filled: attr(element, b"filled").as_deref().map(parse_bool),
             stroked: attr(element, b"stroked").as_deref().map(parse_bool),

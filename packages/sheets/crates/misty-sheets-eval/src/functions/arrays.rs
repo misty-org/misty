@@ -1,4 +1,4 @@
-//! The 2022 array-shaping functions (`XL-FEAT-013`): `VSTACK`, `HSTACK`,
+//! The 2022 array-shaping functions: `VSTACK`, `HSTACK`,
 //! `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`, `TOROW`, `WRAPROWS`,
 //! `WRAPCOLS`, `EXPAND`, `RANDARRAY`, `TEXTSPLIT`, `TEXTBEFORE`, `TEXTAFTER`,
 //! `ARRAYTOTEXT`, `VALUETOTEXT` and `TRIMRANGE`.
@@ -504,10 +504,9 @@ fn text_around(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr], before: bool
     }
     let mut found = find_all(&text, &delims, fold);
     // The edge counted is the one the search runs towards — the end for a
-    // positive instance, the start for a negative one — for both functions
-    // (XL-FEAT-159). Tying it to the function instead made
-    // `TEXTAFTER("abc","x",,,1)` return the whole text where Excel and
-    // LibreOffice 26.2 return "".
+    // positive instance, the start for a negative one — for both functions.
+    // Tying it to the function instead made `TEXTAFTER("abc","x",,,1)` return
+    // the whole text where Excel and LibreOffice 26.2 return "".
     if match_end {
         if instance > 0.0 {
             found.push((text.len(), text.len()));

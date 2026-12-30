@@ -230,9 +230,10 @@ export function createPathLinkProvider(options: {
 export function createUrlLinkProvider(options: {
   term: Terminal;
   onActivate: (url: string) => void;
+  onActivateExternal?: (url: string) => void;
   localPorts?: boolean;
 }): ILinkProvider {
-  const { term, onActivate } = options;
+  const { term, onActivate, onActivateExternal } = options;
   return {
     provideLinks(y, callback) {
       const log = logicalLineAt(term, y);
@@ -261,7 +262,9 @@ export function createUrlLinkProvider(options: {
           text,
           decorations: { pointerCursor: true, underline: true },
           activate: (event) => {
-            if (holdsLinkModifier(event)) onActivate(url);
+            if (!holdsLinkModifier(event)) return;
+            if (event.shiftKey && onActivateExternal) onActivateExternal(url);
+            else onActivate(url);
           },
         });
       }

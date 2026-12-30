@@ -11,7 +11,7 @@
 //! A new `extLst` entry needs its `uri`. `presenceInfo`'s is in `fixtures/real`;
 //! `threadingInfo`'s is Inferred. No deck here holds a modern comment, so those of reactions
 //! and tasks are not known: an entry can be patched where a file has one, and adding the first
-//! is refused as `SLIDES-EXP-0009`, until `PV-01` or a real deck says what to write.
+//! is refused as `SLIDES-EXP-0009`, until PowerPoint or a real deck says what to write.
 
 use std::collections::HashMap;
 
@@ -298,7 +298,6 @@ pub(crate) fn point_node(space: Space, local: &'static str, p: &Point) -> Node {
 
 // ---------------------------------------------------------------- modern
 
-// spec-audit: owner=author
 fn author_node(a: &Author) -> Node {
     Node::new(P188, "author")
         .lex("id", a.id.as_ref())
@@ -309,8 +308,6 @@ fn author_node(a: &Author) -> Node {
 }
 
 /// Patch an `authors` tree to say `after`. Returns the nodes changed.
-// spec-audit: owner=authorLst
-// spec-audit: x:powerpoint/2018/8/main:<authorLst>
 pub fn patch_authors(
     tree: &mut XmlTree,
     part: &str,
@@ -356,8 +353,6 @@ pub fn patch_authors(
     Ok(changes)
 }
 
-// spec-audit: owner=reactions
-// spec-audit: x:powerpoint/2022/03/main:<reactions>
 fn reactions_node(r: &Reactions) -> Node {
     Node::new(P223, "reactions").list(r.rxn.iter().map(|x| {
         Node::new(P223, "rxn")
@@ -370,7 +365,6 @@ fn reactions_node(r: &Reactions) -> Node {
     }))
 }
 
-// spec-audit: owner=event
 fn action_node(a: &TaskAction) -> Node {
     match a {
         TaskAction::Assign(id) => Node::new(P228, "asgn").lex("authorId", id.as_ref()),
@@ -386,8 +380,6 @@ fn action_node(a: &TaskAction) -> Node {
     }
 }
 
-// spec-audit: owner=taskDetails
-// spec-audit: x:powerpoint/2022/08/main:<taskDetails>
 fn task_node(t: &TaskDetails) -> Node {
     Node::new(P228, "taskDetails").opt(t.history.as_ref().map(|h| {
         Node::new(P228, "history").list(h.event.iter().map(|e| {
@@ -407,7 +399,6 @@ fn task_node(t: &TaskDetails) -> Node {
     }))
 }
 
-// spec-audit: owner=cm
 fn threaded_node(c: &ThreadedComment) -> Node {
     Node::new(P188, "cm")
         .lex("id", c.id.as_ref())
@@ -425,7 +416,6 @@ fn threaded_node(c: &ThreadedComment) -> Node {
         .opt(c.pos.as_ref().map(|p| point_node(P188, "pos", p)))
 }
 
-// spec-audit: owner=reply
 fn reply_node(c: &CommentReply) -> Node {
     Node::new(P188, "reply")
         .lex("id", c.id.as_ref())
@@ -616,8 +606,6 @@ fn patch_threaded(
 }
 
 /// Patch a modern comments tree to say `after`. Returns the nodes changed.
-// spec-audit: owner=cmLst
-// spec-audit: x:powerpoint/2018/8/main:<cmLst>
 #[allow(clippy::too_many_arguments)]
 pub fn patch_threaded_comments(
     tree: &mut XmlTree,

@@ -5,9 +5,8 @@ import type {
   SignedBotRecord,
 } from "@misty/work/bots/bot_card_types";
 import { botWorkspaceId, parseBotWorkspaceId, type BotRecord } from "@misty/work/bots/bot_identity";
-import type { SignedBotCardPayload } from "@misty/work/bots/bots_api";
-import { botsPersistencePort, type PersistedBotEntry } from "./persistence_port";
-import { useSessionRegistry, createLogicalSessionId } from "./session_registry";
+import { botsPersistencePort } from "./persistence_port";
+import { useSessionRegistry } from "./session_registry";
 
 export { botWorkspaceId, parseBotWorkspaceId, type BotRecord };
 
@@ -29,29 +28,6 @@ export interface StoredBotRecord extends BotRecord {
   revision: number;
 }
 
-export type UpsertBotInput = Omit<
-  BotRecord,
-  "botId" | "sessionId" | "archived" | "createdAt" | "updatedAt" | "deviceId" | "deviceName"
-> & {
-  botId?: string;
-  sessionId?: string;
-  deviceId?: string | null;
-  deviceName?: string;
-  defaultDeviceId?: string | null;
-  usualSpaceId?: string | null;
-  permissionMode?: BotPermissionMode;
-  dailyMinutesLimit?: number;
-  dailyUsdLimitCents?: number;
-  cardVersion?: number;
-  card?: BotCardSpec;
-  cardSignature?: string;
-  signedByDeviceId?: string;
-  signedAt?: string | null;
-  requiresReconfirm?: boolean;
-  disabledAt?: string | null;
-  revision?: number;
-};
-
 export function createBotId(): string {
   const rand =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -60,7 +36,7 @@ export function createBotId(): string {
   return `bot_${rand}`;
 }
 
-export function defaultBotCard(input: {
+function defaultBotCard(input: {
   job?: string;
   provider?: string;
   model?: string;
@@ -204,12 +180,8 @@ interface BotsStoreState {
   hydrated: boolean;
   hydrate: (account: string) => Promise<void>;
   nameComputers: (computers: Readonly<Record<string, string>>) => void;
-  upsertBot: (input: UpsertBotInput) => Promise<StoredBotRecord>;
   applySignedBot: (signed: SignedBotRecord) => StoredBotRecord;
-  /** The folder its computer says the Bot works in. */
-  noteFolder: (botId: string, folder: string) => void;
   deleteBot: (botId: string) => Promise<void>;
-  listBots: () => StoredBotRecord[];
 }
 
 function syncBotIntoSessionRegistry(bot: StoredBotRecord): void {
@@ -222,7 +194,6 @@ function syncBotIntoSessionRegistry(bot: StoredBotRecord): void {
     workspaceId: botWorkspaceId(bot.botId),
     workspaceName: bot.name,
     checkoutId: "bot",
-    checkoutLabel: bot.locationOverride || "Bot",
     activeDeviceId: deviceId,
     activeDeviceName:
       bot.deviceName || (deviceId === "local" ? "This computer" : deviceId || "Choose a device"),
@@ -242,10 +213,6 @@ const byId = (bots: readonly StoredBotRecord[]) =>
 
 const signedMapOf = (bots: readonly StoredBotRecord[]) =>
   Object.fromEntries(bots.map((bot) => [bot.botId, toSignedBotRecord(bot)]));
-
-function isPersistedEntry(value: BotRecord | PersistedBotEntry): value is PersistedBotEntry {
-  return "record" in value && typeof value.record === "object" && value.record !== null;
-}
 
 export const useBotsStore = create<BotsStoreState>((set, get) => {
   const named = (bot: StoredBotRecord): StoredBotRecord => ({
@@ -275,7 +242,7 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
         const entries = await persistence.listWithSigned(account).catch(() => null);
         if (entries) {
           bots = entries
-            .filter((entry) => entry.record?.botId && !entry.record.archived)
+            .filter((entry) => Boolean(entry.record?.botId))
             .map((entry) =>
               named(hydrateStoredBot(entry.record, entry.signed, before[entry.record.botId])),
             );
@@ -284,7 +251,7 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
         const rows = await persistence.list(account).catch(() => null);
         if (rows) {
           bots = rows
-            .filter((row) => row?.botId && !row.archived)
+            .filter((row) => Boolean(row?.botId))
             .map((row) => named(hydrateStoredBot(row, undefined, before[row.botId])));
         }
       }
@@ -311,113 +278,6 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
       set({ botsById: byId(next), signedById: signedMapOf(next) });
     },
 
-    async upsertBot(input) {
-      const now = Date.now();
-      const existing = input.botId ? get().botsById[input.botId] : undefined;
-      const rawDevice =
-        input.defaultDeviceId !== undefined
-          ? input.defaultDeviceId
-          : input.deviceId !== undefined
-            ? input.deviceId
-            : (existing?.defaultDeviceId ?? null);
-      const defaultDeviceId = rawDevice?.trim() || null;
-      const usualSpaceId =
-        input.usualSpaceId !== undefined
-          ? input.usualSpaceId
-          : (existing?.usualSpaceId ?? null);
-      const permissionMode: BotPermissionMode =
-        input.permissionMode ?? existing?.permissionMode ?? "ask";
-      const dailyMinutes = input.dailyMinutesLimit ?? existing?.dailyMinutesLimit ?? 60;
-      const dailyUsd = input.dailyUsdLimitCents ?? existing?.dailyUsdLimitCents ?? 0;
-      const provider = input.provider.trim().toLowerCase() || "claude";
-      const model = input.model?.trim() || "";
-      const instructions = input.instructions?.trim() || "";
-      const card: BotCardSpec =
-        input.card ??
-        (existing?.card
-          ? {
-              ...existing.card,
-              job: instructions || existing.card.job,
-              provider,
-              model,
-              usual_space_id: usualSpaceId,
-              default_device_id: defaultDeviceId,
-              permission_mode: permissionMode,
-              daily_minutes_limit: dailyMinutes,
-              daily_usd_limit_cents: dailyUsd,
-            }
-          : defaultBotCard({
-              job: instructions,
-              provider,
-              model,
-              usualSpaceId,
-              defaultDeviceId,
-              permissionMode,
-              dailyMinutesLimit: dailyMinutes,
-              dailyUsdLimitCents: dailyUsd,
-            }));
-
-      const record: StoredBotRecord = {
-        botId: input.botId || createBotId(),
-        account: input.account || get().account || "local",
-        name: input.name.trim(),
-        avatar: input.avatar ?? null,
-        deviceId: defaultDeviceId,
-        deviceName:
-          input.deviceName?.trim() ||
-          (defaultDeviceId ? get().computers[defaultDeviceId] || defaultDeviceId : ""),
-        locationOverride: input.locationOverride?.trim() || null,
-        provider,
-        model,
-        instructions,
-        sessionId: input.sessionId || existing?.sessionId || createLogicalSessionId(),
-        archived: false,
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-        defaultDeviceId,
-        usualSpaceId,
-        permissionMode,
-        dailyMinutesLimit: dailyMinutes,
-        dailyUsdLimitCents: dailyUsd,
-        cardVersion: input.cardVersion ?? existing?.cardVersion ?? 1,
-        card,
-        cardSignature: input.cardSignature ?? existing?.cardSignature ?? "",
-        signedByDeviceId: input.signedByDeviceId ?? existing?.signedByDeviceId ?? "",
-        signedAt: input.signedAt ?? existing?.signedAt ?? null,
-        requiresReconfirm: input.requiresReconfirm ?? existing?.requiresReconfirm ?? false,
-        disabledAt: input.disabledAt ?? existing?.disabledAt ?? null,
-        isLead: existing?.isLead ?? false,
-        revision: input.revision ?? existing?.revision ?? 0,
-      };
-
-      const signedPayload: SignedBotCardPayload = {
-        usual_space_id: record.usualSpaceId,
-        permission_mode: record.permissionMode,
-        daily_minutes_limit: record.dailyMinutesLimit,
-        daily_usd_limit_cents: record.dailyUsdLimitCents,
-        card: record.card,
-        card_version: record.cardVersion,
-        card_signature: record.cardSignature || undefined,
-        signed_by_device_id: record.signedByDeviceId || undefined,
-      };
-
-      const persistence = botsPersistencePort.maybe();
-      let persisted: StoredBotRecord = record;
-      if (persistence) {
-        const result = await persistence.upsert(record, existing, signedPayload);
-        persisted = isPersistedEntry(result)
-          ? named(hydrateStoredBot(result.record, result.signed, record))
-          : named(hydrateStoredBot(result, undefined, record));
-      }
-
-      syncBotIntoSessionRegistry(persisted);
-      set((state) => ({
-        botsById: { ...state.botsById, [persisted.botId]: persisted },
-        signedById: { ...state.signedById, [persisted.botId]: toSignedBotRecord(persisted) },
-      }));
-      return persisted;
-    },
-
     applySignedBot(signed) {
       const existing = get().botsById[signed.id];
       const account = existing?.account || get().account || signed.owner_user_id || "local";
@@ -428,18 +288,6 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
         signedById: { ...state.signedById, [stored.botId]: signed },
       }));
       return stored;
-    },
-
-    noteFolder(botId, folder) {
-      const bot = get().botsById[botId];
-      const locationOverride = folder || null;
-      if (!bot || (bot.locationOverride ?? null) === locationOverride) return;
-      const next = { ...bot, locationOverride };
-      set((state) => ({ botsById: { ...state.botsById, [botId]: next } }));
-      void botsPersistencePort
-        .maybe()
-        ?.keep?.(next)
-        .catch(() => undefined);
     },
 
     async deleteBot(botId) {
@@ -456,12 +304,6 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
         delete nextSigned[botId];
         return { botsById: nextBots, signedById: nextSigned };
       });
-    },
-
-    listBots() {
-      return Object.values(get().botsById)
-        .filter((bot) => !bot.archived)
-        .sort((a, b) => b.updatedAt - a.updatedAt);
     },
   };
 });

@@ -1,8 +1,8 @@
 # misty-docs preset shape geometry table, format 1.
-# GENERATED from ECMA-376 Part 1 `presetShapeDefinitions.xml` by
-# `cargo run -p misty-docs-import --example generate_preset_shapes`.
+# GENERATED once from ECMA-376 Part 1 `presetShapeDefinitions.xml` by a generator
+# that is not in this repository.
 # Provenance and terms: crates/misty-docs-model/data/README.md.
-# Do not edit by hand; the loader verifies this checksum of the body.
+# Edit with care: the loader verifies this checksum of the body.
 # body-fnv1a64: 2f9f42af4159822d
 shape accentBorderCallout1
 av adj1 val 18750

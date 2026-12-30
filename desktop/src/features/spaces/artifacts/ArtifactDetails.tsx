@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Eye, RotateCcw, Trash2 } from "lucide-react";
+import { Download, ExternalLink, Eye, GitCompareArrows, RotateCcw, Trash2 } from "lucide-react";
 import {
   ActivityItem,
   LibraryVisualPreview,
@@ -21,6 +21,7 @@ import { PlaceRules } from "@/features/permissions";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { isShared } from "@/features/spaces/library/library_shelf";
 import { roomOf } from "@/features/spaces/rooms/room_kinds";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { announceArtifact } from "./artifact_events";
 import {
   artifactKind,
@@ -33,6 +34,8 @@ import {
 } from "./artifact_kinds";
 import type { Artifact, ArtifactVersion } from "./artifact_types";
 import { ArtifactContentPreview } from "./ArtifactContentPreview";
+import { ArtifactVersionDiffDialog } from "./ArtifactVersionDiffDialog";
+import { docTypeMeta } from "./doc_types";
 import { useArtifactThumbs } from "./use_artifact_content";
 import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 
@@ -77,10 +80,10 @@ function ArtifactPreview({
         )}
       </div>
     );
-  if (shown && htmlArtifact(artifact) && shown.size > 1024 * 1024)
+  if (shown && htmlArtifact(artifact) && shown.size > 10 * 1024 * 1024)
     return (
       <Text tone="muted" wrap>
-        Download this file to read it. HTML previews support files up to 1 MB.
+        Download this file to read it. HTML previews support files up to 10 MB.
       </Text>
     );
   return (
@@ -114,6 +117,15 @@ function useArtifactVersions(artifact: Artifact) {
   return { versions, error, reload: () => setRound((value) => value + 1) };
 }
 
+function versionActorSuffix(version: ArtifactVersion): string {
+  if (version.actor_kind === "agents") return " (several agents)";
+  if (version.actor_kind === "agent" || version.actor_bot_id || version.actor_run_id) {
+    return version.actor_agent_label ? ` (${version.actor_agent_label})` : " (agent)";
+  }
+  if (version.actor_kind === "external") return " (external)";
+  return "";
+}
+
 function ArtifactActivity(props: {
   artifact: Artifact;
   versions: ArtifactVersion[] | null;
@@ -122,6 +134,7 @@ function ArtifactActivity(props: {
   busy: boolean;
   onRetry(): void;
   onPreview(version: number): void;
+  onCompare(version: number, baseVersion?: number): void;
   onDownload(version: number): void;
   onRestore(version: ArtifactVersion): void;
   onDelete(version: ArtifactVersion): void;
@@ -144,13 +157,16 @@ function ArtifactActivity(props: {
     people.members.find((member) => member.user_id === version.saved_by_user_id)?.name ?? "Someone";
   return (
     <ul className="flex min-h-0 flex-col gap-4 overflow-y-auto p-3">
-      {versions.map((version) => {
+      {versions.map((version, index) => {
         const current = version.version === artifact.current_version;
+        const parent = versions[index + 1];
+        const chatId = version.actor_conversation_id;
+        const botId = version.actor_bot_id;
         return (
           <ActivityItem
             key={version.version}
             face={<TaskPersonFace userId={version.saved_by_user_id || undefined} people={people} />}
-            actor={nameOf(version)}
+            actor={`${nameOf(version)}${versionActorSuffix(version)}`}
             action={version.version === first && first === 1 ? "made it" : "saved a new version"}
             subject={{
               label: `Version ${version.version}`,
@@ -168,6 +184,26 @@ function ArtifactActivity(props: {
                   label="Preview"
                   onSelect={() => props.onPreview(version.version)}
                 />
+                {parent ? (
+                  <MenuItem
+                    icon={GitCompareArrows}
+                    label={`Compare with v${parent.version}`}
+                    onSelect={() => props.onCompare(version.version, parent.version)}
+                  />
+                ) : null}
+                {chatId || botId ? (
+                  <MenuItem
+                    icon={ExternalLink}
+                    label="Open agent chat"
+                    onSelect={() =>
+                      requestOpenRoute(
+                        botId
+                          ? `/bots?bot=${encodeURIComponent(botId)}`
+                          : `/build?thread=${encodeURIComponent(chatId ?? "")}`,
+                      )
+                    }
+                  />
+                ) : null}
                 <MenuItem
                   icon={Download}
                   label="Download"
@@ -215,6 +251,7 @@ export function ArtifactDetails(props: {
   const [shown, setShown] = useState(props.version ?? artifact.current_version);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"details" | "activity">("details");
+  const [diffPair, setDiffPair] = useState<{ target: number; base?: number } | null>(null);
   const { versions, error, reload } = useArtifactVersions(artifact);
   const { confirm, dialog } = useConfirmDelete();
 
@@ -224,10 +261,11 @@ export function ArtifactDetails(props: {
   }, [artifact.id, artifact.current_version, pinned]);
 
   const madeBy = names.member(artifact.created_by);
+  const typed = docTypeMeta(artifact.doc_type);
 
   const projects = artifact.project_id && names.project(artifact.project_id);
   const facts: PropertyListItem[] = [
-    { label: "Type", value: artifactTypeLabel(artifact) },
+    { label: "Type", value: typed ? typed.label : artifactTypeLabel(artifact) },
     { label: "Size", value: formatArtifactBytes(artifact.size) },
     { label: "Versions", value: String(artifact.version_count) },
     { label: "Made by", value: madeBy || "Someone in this Space" },
@@ -299,6 +337,7 @@ export function ArtifactDetails(props: {
             setShown(version);
             setTab("details");
           }}
+          onCompare={(target, base) => setDiffPair({ target, base })}
           onDownload={download}
           onRestore={restore}
           onDelete={(version) => void removeVersion(version)}
@@ -317,6 +356,16 @@ export function ArtifactDetails(props: {
           ) : null}
         </RowGroupStack>
       )}
+      {diffPair && versions ? (
+        <ArtifactVersionDiffDialog
+          open
+          artifact={artifact}
+          versions={versions}
+          initialTargetVersion={diffPair.target}
+          initialBaseVersion={diffPair.base}
+          onClose={() => setDiffPair(null)}
+        />
+      ) : null}
       {dialog}
     </SidePanel>
   );

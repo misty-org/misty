@@ -1,4 +1,4 @@
-//! Where a hyperlink goes (`XL-FEAT-139`).
+//! Where a hyperlink goes.
 //!
 //! Two questions a host asks before it can follow a link, answered here rather
 //! than in the host so every host answers them the same way:

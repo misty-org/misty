@@ -121,7 +121,8 @@ impl Check {
 
 /// Misty's own folder, the same one whoever is signed in.
 fn folder() -> Result<PathBuf, String> {
-    misty_core::files::paths::misty_home_dir().ok_or_else(|| "Misty can\u{2019}t find its own folder.".into())
+    misty_core::files::paths::misty_home_dir()
+        .ok_or_else(|| "Misty can\u{2019}t find its own folder.".into())
 }
 
 fn read_saved(folder: &Path) -> Vec<Progress> {

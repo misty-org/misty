@@ -17,7 +17,7 @@
 //!
 //! The dangerous way to do this is to write a second, cheaper paginator for
 //! heights. Then a document can paginate differently depending on which tier
-//! answered, which is exactly the divergence `docs/113` §5 forbids. Instead the
+//! answered, which is exactly the divergence the design forbids. Instead the
 //! paginator in [`crate::paginate`] is generic over the [`Paginable`] trait
 //! below, and both tiers implement it: there is one walk, one set of break
 //! rules, one splitter. The tiers differ only in what a placed fragment *is*
@@ -187,7 +187,7 @@ impl FragmentMeasure {
     /// This is the adapter that measures an *existing* galley. Building
     /// measures directly as paragraphs are shaped — so the full galley never
     /// becomes resident at all — is the flow-engine half of the change and is
-    /// not landed yet; `docs/113` §6 step 4 records what is left.
+    /// not landed yet; the design records what is left.
     #[must_use]
     pub fn of(fragment: &BlockFragment) -> Self {
         match fragment {
@@ -258,7 +258,7 @@ pub fn measure_galley(fragments: &[BlockFragment]) -> Vec<FragmentMeasure> {
 /// fragment. Keeping the list minimal is the point: it is the proof surface for
 /// "pagination needs heights, not glyphs" — if a glyph-bearing accessor ever has
 /// to be added here, the measure tier has stopped being sufficient and the claim
-/// in `docs/113` §3.2 has to be revisited.
+/// in the design has to be revisited.
 pub trait Paginable: Clone + Sized {
     /// The cell type carried by a table row in this tier.
     type Cell: PaginableCell<Fragment = Self>;
@@ -835,7 +835,7 @@ const MEASURE_SINK_LOOKBACK: usize = 2;
 /// The measure tier's sink: projects each fragment as soon as it can no longer
 /// be mutated, and drops the glyph-bearing form.
 ///
-/// This is what makes `docs/113` §3.2 true of *peak* memory and not only of
+/// This is what makes the design true of *peak* memory and not only of
 /// resident memory. At most `MEASURE_SINK_LOOKBACK` (two) shaped paragraphs exist
 /// at once, whatever the document's length, so the flow engine's own
 /// high-water mark stops scaling with the document.
@@ -871,7 +871,7 @@ impl MeasureSink {
     /// form — the sink's live lookback.
     ///
     /// Never more than `MEASURE_SINK_LOOKBACK` (two), whatever the document's
-    /// length. That bound is the memory claim of `docs/113` §6 step 4, so it
+    /// length. That bound is the memory claim of the design, so it
     /// is observable rather than only asserted in prose.
     #[must_use]
     pub fn shaped_len(&self) -> usize {

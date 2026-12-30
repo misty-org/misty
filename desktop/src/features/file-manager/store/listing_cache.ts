@@ -1,9 +1,15 @@
 import { useCallback, useEffect } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { disk, fileEvents, onFilesEvent, sourcesEvent, type FolderDelta } from "@/features/files";
+import {
+  disk,
+  fileEvents,
+  onFilesEvent,
+  sourcesEvent,
+  type FolderDelta,
+} from "@/features/file-access";
 import { messageOf } from "@/features/file-manager/format";
-import { listPlace } from "@/features/file-manager/list_folder";
+import { listPlace } from "@/features/file-manager/views/list_folder";
 import { diskItem, placeKey, type FileItem, type FilesPlace } from "@/features/file-manager/model";
 
 export type ListingStatus = "loading" | "ready" | "failed";

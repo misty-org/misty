@@ -8,7 +8,7 @@ import {
   Text,
   notify,
 } from "@misty/ui";
-import { teamOptions, type SpaceName } from "./TeamPicker";
+import { teamOptions, type SpaceName } from "./TeamOptions";
 import type { TeamSetup, SpaceTeam, TaskStatus } from "@misty/work/tasks/task_types";
 
 /**

@@ -25,11 +25,6 @@ const tabs = restoredAgentTabs();
 const pending = new Map<string, Promise<unknown>>();
 let timer: ReturnType<typeof setInterval> | undefined;
 let shownScope: string | undefined;
-const kept = new Set<string>();
-
-export function keepAgentTab(scopeId: string) {
-  if (tabs.has(scopeId)) kept.add(scopeId);
-}
 
 const serial = <T>(scopeId: string, work: () => Promise<T>): Promise<T> => {
   const next = (pending.get(scopeId) ?? Promise.resolve()).then(work, work);
@@ -154,8 +149,6 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
         ...(shown ?? agentPageBounds()),
       },
     });
-    if (!finished && !isChatPage(scopeId))
-      await invoke("agent_workspace_bind_scope", { taskId: tab.taskId, scopeId });
     if (!shown) await invoke("browser_webview_hide", { request: { id } });
   } catch {
     await invoke("browser_webview_close", { request: { id } }).catch(() => undefined);
@@ -204,9 +197,7 @@ export async function sleepTaskTabs(taskId: string) {
   await Promise.allSettled(
     mine.map((tab) => {
       tab.busy = 0;
-      return kept.has(tab.scopeId) || recent.has(tab.scopeId)
-        ? undefined
-        : sleepAgentTab(tab.scopeId);
+      return recent.has(tab.scopeId) ? undefined : sleepAgentTab(tab.scopeId);
     }),
   );
   forgetOldest();
@@ -230,7 +221,6 @@ export function forgetAgentTab(scopeId: string) {
   const view = tabs.get(scopeId)?.viewId;
   if (view) setBrowserRuntimeKeepLive(view, false);
   tabs.delete(scopeId);
-  kept.delete(scopeId);
   removeBrowserTab(scopeId);
 }
 
@@ -247,7 +237,6 @@ function forgetOldest() {
 
 export function resetAgentTabs() {
   tabs.clear();
-  kept.clear();
   pending.clear();
   shownScope = undefined;
   resetMemoryPressure();

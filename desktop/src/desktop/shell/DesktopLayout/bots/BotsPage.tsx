@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MonitorPlay, SlidersHorizontal, X } from "lucide-react";
+import { ListTree, MonitorPlay, Phone, SlidersHorizontal, Users, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Button,
@@ -8,6 +8,9 @@ import {
   FramedBar,
   FramedPage,
   IconButton,
+  MenuCheckItem,
+  MenuItem,
+  MenuSeparator,
   PaneLoading,
   Text,
   notify,
@@ -15,6 +18,7 @@ import {
   type FramedPageColumn,
 } from "@misty/ui";
 import { botSummary } from "@misty/work/bots/bot_conversations";
+import { startVoiceCall } from "@/features/agents/voice_calls";
 import { useWorkspaceViewShown } from "@/features/app-windows";
 import { useAuth } from "@/features/account";
 import { OwnerQuestion, useActionQuestions } from "@/features/agents";
@@ -23,13 +27,15 @@ import { finishBotSiteSignIn, openBotSiteSignIn } from "@/native/agent_control";
 import { errorText } from "@/shared/lib/format";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
-import { CloseSplit } from "@/desktop/shell/DesktopLayout/workbench/CloseSplit";
+import { CloseSplit } from "@/desktop/shell/DesktopLayout/build-page/CloseSplit";
+import { workflowsPath } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
 import { showChatOf } from "./agent_chat";
-import { automationsPath } from "./bot_automations";
-import { removeBot } from "./bot_cards";
+import { archiveBot, cloneBot, removeBot } from "./bot_cards";
 import { botsPath, botsPlace, refreshWaiting, useBotChats } from "./bot_chats";
 import { BotChat } from "./BotChat";
+import { useBotDetailedView } from "./BotChatEnhancements";
 import { BotItems, RenameBotDialog } from "./BotItems";
+import { BotWorkersOverviewDialog } from "./BotWorkersPanel";
 import { BotScreenPanel } from "./BotScreenPanel";
 import { BotSettings, type BotSettingsTab } from "./BotSettings";
 import { NewBotChat } from "./NewBotChat";
@@ -170,6 +176,7 @@ function sideColumn(
         </IconButton>
       </FramedBar>
     ),
+    headerLine: false,
     content: screen ? (
       <BotScreenPanel
         key={bot.botId}
@@ -192,10 +199,9 @@ function sideColumn(
 
 /**
  * A Bot: the chat, header and composer a thread of Build has. What only a Bot has, its screen and
- * its settings, opens beside the chat, and what it does by itself is in Automations. The sidebar
- * lists the Bots.
+ * its settings, opens beside the chat. The sidebar lists the Bots.
  */
-export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
+function BotPlace({ route, tabId }: { route: string; tabId: string }) {
   const navigate = useNavigate();
   const account = useAuth().user?.id ?? "";
   const computers = useComputers();
@@ -225,8 +231,10 @@ export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
   const chatId = forGroup?.id ?? bot?.sessionId ?? "";
   const computer = computerOf(computers, bot?.defaultDeviceId ?? null);
   const state = useSide(bot);
+  const { detailed, setDetailed } = useBotDetailedView(bot?.botId ?? "");
   const toggle = (side: Side) => state.setSide(state.side === side ? "" : side);
   const [renaming, setRenaming] = useState(false);
+  const [workersOpen, setWorkersOpen] = useState(false);
   useWorkspaceViewTitleSafe(tabId, bot?.name ?? (place.waiting ? "Your agent asks" : "New Bot"));
 
   // The Bot on screen stays the same one when another moves up in the list. A page behind another one moves nobody.
@@ -242,10 +250,14 @@ export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
     return () => useActionQuestions.setState({ openBotChat: "" });
   }, [openBotChat]);
 
-  const botId = bot?.botId ?? "";
   const editSchedule = useCallback(
-    (automation?: string) => requestOpenRoute(automationsPath({ bot: botId, automation })),
-    [botId],
+    (automation?: string) =>
+      requestOpenRoute(
+        automation
+          ? workflowsPath({ view: "workflow", id: automation })
+          : workflowsPath({ view: "chat" }),
+      ),
+    [],
   );
 
   const work = place.waiting ? (
@@ -258,6 +270,8 @@ export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
       bot={bot}
       chatId={chatId}
       computer={computer}
+      showAllSteps={detailed}
+      onShowAllSteps={() => setDetailed(true)}
       onAbout={() => state.showSettings("about")}
       onEditSchedule={editSchedule}
       onSignInPage={state.showAsked}
@@ -271,7 +285,14 @@ export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
       }}
     />
   ) : (
-    <NewBotChat account={account} computers={computers} />
+    <NewBotChat
+      key={`new:${place.fromThread}:${place.seedTitle}:${place.seedJob}`}
+      account={account}
+      computers={computers}
+      seedTitle={place.seedTitle || undefined}
+      fromThread={place.fromThread || undefined}
+      seedJob={place.seedJob || undefined}
+    />
   );
 
   const actions: ActionBarItem[] = [
@@ -298,14 +319,41 @@ export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
       name={bot?.name ?? (place.waiting ? "Your agent asks" : "New Bot")}
       menu={
         bot ? (
-          <BotItems
-            onRename={() => setRenaming(true)}
-            onDelete={() =>
-              void removeBot(bot).then((gone) => {
-                if (gone) void navigate(botsPath(), { replace: true });
-              })
-            }
-          />
+          <>
+            <MenuItem
+              icon={Phone}
+              label="Start voice call"
+              onSelect={() => startVoiceCall(chatId)}
+            />
+            <MenuItem icon={Users} label="Running workers" onSelect={() => setWorkersOpen(true)} />
+            <MenuCheckItem
+              icon={ListTree}
+              label="Show all steps"
+              checked={detailed}
+              closeOnSelect
+              onCheckedChange={setDetailed}
+            />
+            <MenuSeparator />
+            <BotItems
+              archived={Boolean(bot.archived)}
+              onRename={() => setRenaming(true)}
+              onClone={() =>
+                void cloneBot(bot).then((copy) => {
+                  if (copy) void navigate(botsPath({ bot: copy.botId }));
+                })
+              }
+              onArchive={() =>
+                void archiveBot(bot, !bot.archived).then((ok) => {
+                  if (ok && !bot.archived) void navigate(botsPath(), { replace: true });
+                })
+              }
+              onDelete={() =>
+                void removeBot(bot).then((gone) => {
+                  if (gone) void navigate(botsPath(), { replace: true });
+                })
+              }
+            />
+          </>
         ) : undefined
       }
       actions={bot ? actions : undefined}
@@ -317,10 +365,21 @@ export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
     <FramedPage
       autoSaveId="bots"
       header={header}
+      headerLine={false}
       end={bot ? sideColumn(bot, computers, state) : null}
     >
       {renaming && bot ? <RenameBotDialog bot={bot} onClose={() => setRenaming(false)} /> : null}
+      <BotWorkersOverviewDialog
+        open={workersOpen}
+        focusBotId={bot?.botId}
+        onClose={() => setWorkersOpen(false)}
+      />
       {work}
     </FramedPage>
   );
+}
+
+/** The Bots page. */
+export function BotsPage(props: { route: string; tabId: string }) {
+  return <BotPlace {...props} />;
 }

@@ -8,7 +8,7 @@
 //! id references, [`crate::refs`]). The engine sees an ordinary workbook: stored references are
 //! turned into A1 from the current order, every cell is entered as if typed, and the workbook is
 //! recalculated. The output is each cell's display text (`12.5`, `#DIV/0!`, `$1,200.00`).
-//! Values are never written back to the document (ADR-078's rule).
+//! Values are never written back to the document (the rule).
 
 use std::collections::{BTreeMap, BTreeSet};
 

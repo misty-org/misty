@@ -1,4 +1,4 @@
-//! The per-cell byte gate that `docs/23` and `docs/30` T1 promised.
+//! The per-cell byte gate that the design promised.
 //!
 //! Both said the per-cell byte ceiling "is asserted by the memory benchmark".
 //! It was not asserted anywhere: the benchmark harness validates its report's
@@ -25,9 +25,9 @@ use misty_sheets_model::{Cell, CellRef, CellValue, FormulaHandle, StringId, Styl
 /// The ceiling for one cell record.
 ///
 /// Thirty-two bytes, down from eighty: `StyleId` and `StringId` became
-/// `NonZeroU32` under [ADR-013](../../../docs/58-INTERNED-ID-WIDTH.md), having
-/// been a `u32` index inside a 128-bit box with a constant namespace tag around
-/// it. The ceiling is what a cell costs **today**, so that growth is a decision
+/// `NonZeroU32` under the design, having been a `u32` index inside a 128-bit
+/// box with a constant namespace tag around it. The ceiling is what a cell
+/// costs **today**, so that growth is a decision
 /// somebody makes rather than something that happens.
 const CELL_CEILING: usize = 32;
 
@@ -37,7 +37,7 @@ const CELL_CEILING: usize = 32;
 /// is the payload for one cell, excluding node metadata.
 const ENTRY_CEILING: usize = 40;
 
-/// The capacity target from `docs/30` T1.
+/// The capacity target from the design T1.
 const TARGET_CELLS: usize = 1_000_000;
 
 /// The budget that target has to fit inside, in bytes.
@@ -76,16 +76,12 @@ fn a_million_cells_fit_the_budget() {
 
 /// Where a cell's bytes go, pinned so a widening is visible as such.
 ///
-/// This is the test that made ADR-013's case: it recorded a `StringId` at
+/// This is the test that made the case: it recorded a `StringId` at
 /// sixteen bytes and an `Option<StyleId>` at thirty-two, against a design
 /// document describing both as interned indices. Now it records that they are.
 #[test]
 fn the_interned_ids_are_indices_and_cost_what_an_index_costs() {
-    assert_eq!(
-        size_of::<StringId>(),
-        4,
-        "a shared-string id is an index, which is what docs/23 always said"
-    );
+    assert_eq!(size_of::<StringId>(), 4, "a shared-string id is an index");
     assert_eq!(
         size_of::<Option<StyleId>>(),
         4,
@@ -115,7 +111,7 @@ fn the_interned_ids_are_indices_and_cost_what_an_index_costs() {
 /// So this builds the thing. It is still **payload**, not resident memory:
 /// measuring that needs a counting allocator, which needs `unsafe`, which this
 /// workspace forbids — a rule worth more than the number. The remaining gap is
-/// tracked as `PERF-10` rather than implied away by a test that says "memory".
+/// stated rather than implied away by a test that says "memory".
 #[test]
 fn a_million_cells_can_actually_be_held() {
     use misty_sheets_model::{Id, Sheet, SheetId};

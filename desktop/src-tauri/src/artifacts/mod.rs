@@ -1,6 +1,7 @@
 pub(crate) mod canvas_model;
 pub(crate) mod canvas_server;
 pub(crate) mod commands;
+pub(crate) mod disk_sync;
 pub(crate) mod docs_engine;
 pub(crate) mod guard;
 pub(crate) mod media;
@@ -52,6 +53,12 @@ pub(crate) struct Artifact {
 pub(crate) struct Kept {
     pub notebook: bool,
     pub notebook_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub parent_artifact_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub doc_type: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub task_id: String,
     /// The page a file was put inside. It is as private as that page.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub page_id: String,
@@ -74,6 +81,14 @@ pub(crate) struct Place {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub notebook_id: String,
     #[serde(skip_serializing_if = "String::is_empty")]
+    pub parent_artifact_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub doc_type: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub task_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub thread_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub page_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shared: Option<bool>,
@@ -81,6 +96,12 @@ pub(crate) struct Place {
     pub icon: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub position: Option<f64>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub actor_kind: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub actor_agent_label: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub actor_conversation_id: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -135,10 +156,6 @@ struct Page {
 }
 
 pub(crate) struct Tags<'a> {
-    #[allow(dead_code)]
-    pub agent_id: &'a str,
-    #[allow(dead_code)]
-    pub thread_id: &'a str,
     pub path: &'a str,
     pub place: Place,
 }
@@ -301,10 +318,12 @@ async fn staged(source: &Source) -> Result<Staged, String> {
         Source::Bytes(bytes) => {
             let scratch = Scratch::new()?;
             let (to, bytes) = (scratch.0.clone(), bytes.clone());
-            tokio::task::spawn_blocking(move || misty_core::files::fs::write(&to, bytes.as_slice()))
-                .await
-                .map_err(|error| error.to_string())?
-                .map_err(|error| format!("Misty couldn't keep the file to upload: {error}"))?;
+            tokio::task::spawn_blocking(move || {
+                misty_core::files::fs::write(&to, bytes.as_slice())
+            })
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(|error| format!("Misty couldn't keep the file to upload: {error}"))?;
             Ok(Staged::Written(scratch))
         }
     }
@@ -485,6 +504,19 @@ pub(crate) async fn add_version(
     source: &Source,
     base_version: Option<u64>,
 ) -> Result<Artifact, String> {
+    add_version_with_actor(server, space, id, source, base_version, None, None, None).await
+}
+
+pub(crate) async fn add_version_with_actor(
+    server: &Server,
+    space: &str,
+    id: &str,
+    source: &Source,
+    base_version: Option<u64>,
+    actor_kind: Option<&str>,
+    actor_agent_label: Option<&str>,
+    actor_conversation_id: Option<&str>,
+) -> Result<Artifact, String> {
     let file = staged(source).await?;
     let base = match base_version.filter(|version| *version > 0) {
         Some(expected) => expected,
@@ -495,7 +527,16 @@ pub(crate) async fn add_version(
     };
     let upload_id = upload(server, space, file.path()).await?;
     let version = base + 1;
-    let body = json!({ "upload_id": upload_id, "version": version });
+    let mut body = json!({ "upload_id": upload_id, "version": version });
+    if let Some(kind) = actor_kind.filter(|s| !s.is_empty()) {
+        body["actor_kind"] = json!(kind);
+    }
+    if let Some(label) = actor_agent_label.filter(|s| !s.is_empty()) {
+        body["actor_agent_label"] = json!(label);
+    }
+    if let Some(conv) = actor_conversation_id.filter(|s| !s.is_empty()) {
+        body["actor_conversation_id"] = json!(conv);
+    }
     match server
         .json::<Wire>(
             Method::POST,

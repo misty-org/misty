@@ -5,12 +5,12 @@ mod move_batch;
 mod move_entry;
 mod review;
 mod trash_recovery;
-use crate::project::file_ops::move_to_trash;
-use crate::project::git_dirs::spelling as workspace_spelling;
 use crate::files::{
     disk::{checked::CheckedDir, place::rename_new},
     Access,
 };
+use crate::project::file_ops::move_to_trash;
+use crate::project::git_dirs::spelling as workspace_spelling;
 use std::{
     ffi::OsStr,
     fs::Metadata,

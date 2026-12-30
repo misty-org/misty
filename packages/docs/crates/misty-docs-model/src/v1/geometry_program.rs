@@ -1226,7 +1226,7 @@ mod tests {
         assert_eq!(
             first(geometry(20, 0)),
             (100.0, 10.0),
-            "the axes are independent (docs/119's loan rules set @w and not @h)"
+            "the axes are independent (a line rule may set @w and not @h)"
         );
     }
 

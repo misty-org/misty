@@ -331,7 +331,6 @@ fn run(name: &str, input: &Value, wanted: &Wanted) -> Result<Value, String> {
                 latex: input["latex"].as_str().map(str::to_string),
                 clip_rect: None,
                 anchor,
-                dom_selector: input["dom_selector"].as_str().map(str::to_string),
                 sketchy,
                 clear_previous,
                 keep,

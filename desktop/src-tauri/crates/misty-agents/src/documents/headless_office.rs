@@ -20,7 +20,7 @@ mod runners;
 #[path = "headless_office_store.rs"]
 mod store;
 
-pub use store::{FilesystemArtifactStore, InMemoryArtifactStore};
+pub use store::InMemoryArtifactStore;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -805,7 +805,9 @@ mod tests {
         ];
         for (name, good) in calls {
             let key = ArtifactKey::new("space-1", name);
-            let bytes = crate::documents::document_from_text(name, "Old").unwrap().unwrap();
+            let bytes = crate::documents::document_from_text(name, "Old")
+                .unwrap()
+                .unwrap();
             store.insert(StoredArtifact {
                 key: key.clone(),
                 filename: name.into(),

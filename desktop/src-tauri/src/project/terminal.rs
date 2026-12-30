@@ -437,7 +437,11 @@ fn agent_state(state: misty_core::protocol::AgentState) -> &'static str {
     }
 }
 
-fn lent_folders(db: &misty_core::storage::store::Store, account: &str, folder: &Path) -> Vec<(PathBuf, bool)> {
+fn lent_folders(
+    db: &misty_core::storage::store::Store,
+    account: &str,
+    folder: &Path,
+) -> Vec<(PathBuf, bool)> {
     let Some(chat) = crate::engines::chat_folder::chat_of_folder(db, folder) else {
         return Vec::new();
     };

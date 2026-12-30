@@ -10,12 +10,12 @@
 //! header names its first entry, which is all it takes — so a caller can learn
 //! what a file is here and open it a layer up, where the format crates are.
 //!
-//! That split is [ADR-022](../../../docs/08-ADR-REGISTER.md), which amends
-//! `docs/19`: this crate was once described as the adapter registry and the
-//! single entry point for opening a spreadsheet. It never was. Dispatch grew in
-//! `misty-sheets-sdk`, which is the entry point hosts actually call; detection
-//! belongs down here, where it costs no dependencies. Giving this crate the
-//! whole OOXML stack so the sentence came true was considered and rejected.
+//! That split is the design, which amends the design: this crate was once
+//! described as the adapter registry and the single entry point for opening a
+//! spreadsheet. It never was. Dispatch grew in `misty-sheets-sdk`, which is the
+//! entry point hosts actually call; detection belongs down here, where it costs
+//! no dependencies. Giving this crate the whole OOXML stack so the sentence
+//! came true was considered and rejected.
 
 use misty_sheets_model::{Cell, CellRef, CellValue, Id, Sheet, SheetId, Style, StyleId, Workbook};
 
@@ -63,7 +63,7 @@ pub fn delimiter_for_extension(ext: &str) -> Option<u8> {
 /// Typing is deliberately conservative in two places, both so that reading is
 /// lossless rather than merely convenient:
 ///
-/// * A field whose integer part carries a **leading zero** (`007`, `0042`)
+/// * A field whose integer part carries a **leading zero** (`0042`)
 ///   stays text. Excel turns these into numbers and the zeros are gone for
 ///   good; since zip codes, part numbers and account IDs are exactly the fields
 ///   that look like this, that conversion is silent data loss and a round-trip
@@ -126,7 +126,7 @@ fn date_style(workbook: &mut Workbook, code: &str) -> StyleId {
 /// fields place nothing, and `a,,,` and `a` read back as the same row holding
 /// the same one cell. They are padding, not data.
 ///
-/// This is the whole of `IO-02`. Walking the bounding box — every row of the
+/// This is the whole of the fix. Walking the bounding box — every row of the
 /// extent by every column of it — pads every line out to the widest, so three
 /// cells at `A1`, `(0, n-1)` and `(n, 0)` cost `n²` cell lookups and `n²`
 /// bytes: 16 KiB of input exhausted 2 GiB. Walking the populated cells instead,
@@ -318,7 +318,7 @@ fn days_in_month(year: i32, month: u32) -> u32 {
 /// shortest decimal that reads back as the same `f64`, so nothing beyond the
 /// deliberate rounding is lost.
 ///
-/// Deriving decimal *places* from the magnitude instead is `IO-01`. It cannot
+/// Deriving decimal *places* from the magnitude instead is a defect. It cannot
 /// express the digits a small value needs — `(14 - magnitude).clamp(0, 15)`
 /// asked for sixteen or more and was given fifteen — so `format!("{n:.15}")`
 /// rendered `1e-16` as `0.000000000000000` and the cell was written **`0`**.
@@ -358,8 +358,8 @@ fn format_number(n: f64) -> String {
         // finite fields. That half is reached, by `seeds/delimited/
         // magnitudes.psv`. The other half cannot be, since a mantissa of at
         // least 1 cannot round to zero; it is stated because turning a value
-        // into zero is the whole of `IO-01`, and a guard against it does not
-        // belong in the reader alone.
+        // into zero is the whole of that defect, and a guard against it does
+        // not belong in the reader alone.
         Ok(rounded) if rounded.is_finite() && rounded != 0.0 => rounded,
         _ => n,
     };

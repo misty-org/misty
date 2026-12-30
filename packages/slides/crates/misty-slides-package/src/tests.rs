@@ -381,7 +381,7 @@ fn a_capped_read_refuses_before_decompressing() {
     assert_eq!(pkg.consumed(), 4);
 }
 
-// ---- PKG-01, PKG-02, PKG-03, SEC-017 -------------------------------------------
+// ---- Limits -------------------------------------------
 
 fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));

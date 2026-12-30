@@ -22,7 +22,8 @@ pub struct Table {
     pub rows: Vec<Vec<String>>,
 }
 
-/// Most cells an imported workbook may hold (MOD-01 sets the block cap once measured).
+/// Most cells an imported workbook may hold (the block's own cap is still to be
+/// measured).
 pub const MAX_IMPORT_CELLS: usize = 200_000;
 /// Most rows plus columns an imported workbook's sheets may span, summed over its sheets. Each
 /// row and column is an id in the block, so one value in the last cell of a sheet
@@ -67,7 +68,7 @@ fn import_config() -> misty_sheets_sdk::SessionConfig {
     c.limits.spreadsheet.max_shared_strings = MAX_IMPORT_CELLS + 1;
     c
 }
-/// The grid a new sheet starts with (as `web/packages/sheet/src/model.ts`).
+/// The grid a new sheet starts with (as misty-ui's `canvas/sheet/model.ts`).
 pub const NEW_ROWS: usize = 100;
 pub const NEW_COLS: usize = 26;
 
@@ -278,8 +279,9 @@ fn style_json(st: &Style) -> Option<String> {
     (!m.is_empty()).then(|| Value::Object(m).to_string())
 }
 
-/// A cell style's key in the block's `styles` (as `styleKey` in `web/packages/sheet/src/model.ts`:
-/// FNV-1a over the JSON's UTF-16 code units, base 36), so equal styles share one entry.
+/// A cell style's key in the block's `styles` (as `styleKey` in misty-ui's
+/// `canvas/sheet/model.ts`: FNV-1a over the JSON's UTF-16 code units, base 36), so equal styles
+/// share one entry.
 pub fn style_key(json: &str) -> String {
     let mut h: u32 = 0x811c_9dc5;
     for u in json.encode_utf16() {

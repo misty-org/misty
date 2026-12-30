@@ -81,6 +81,6 @@ it("sends a file ahead of its message, unless it is empty or too large", async (
     "a.png is empty.",
   );
   const large = { ...picture, bytes: new Uint8Array(largestAttachment + 1) };
-  await expect(uploadAttachment(request, large)).rejects.toThrow("a.png is larger than 10 MB.");
+  await expect(uploadAttachment(request, large)).rejects.toThrow("a.png is larger than 64 MiB.");
   expect(request).toHaveBeenCalledTimes(1);
 });

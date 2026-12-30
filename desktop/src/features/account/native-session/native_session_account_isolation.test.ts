@@ -26,7 +26,7 @@ describe("native session account isolation", () => {
     mocks.transitioning = false;
     mocks.invoke.mockReset();
     mocks.accountFetchMe.mockReset();
-    useNativeSessionStore.setState({ status: null, systemError: "" });
+    useNativeSessionStore.setState({ status: null });
   });
 
   it("discards a session snapshot that resolves after an account change", async () => {

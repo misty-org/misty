@@ -28,7 +28,9 @@ fn is_a_chats_own(folder: &Path) -> bool {
     let Some(misty) = misty_core::files::paths::misty_home_dir() else {
         return false;
     };
-    let real = |path: &Path| misty_core::files::resolve_real_path(path).unwrap_or_else(|_| path.to_path_buf());
+    let real = |path: &Path| {
+        misty_core::files::resolve_real_path(path).unwrap_or_else(|_| path.to_path_buf())
+    };
     let folder = real(folder);
     ["chats", "runs", "threads"]
         .iter()
@@ -39,7 +41,12 @@ fn is_a_chats_own(folder: &Path) -> bool {
 /// project has none.
 pub fn kept_by_misty(engine: &str, folder: &Path) -> Option<PathBuf> {
     let kind = crate::engine::EngineKind::from_id(engine)
-        .filter(|kind| !matches!(*kind, crate::engine::EngineKind::Claude | crate::engine::EngineKind::ACP))
+        .filter(|kind| {
+            !matches!(
+                *kind,
+                crate::engine::EngineKind::Claude | crate::engine::EngineKind::ACP
+            )
+        })
         .filter(|_| !is_a_chats_own(folder))?;
     Some(
         crate::engine::memory_folder::root()

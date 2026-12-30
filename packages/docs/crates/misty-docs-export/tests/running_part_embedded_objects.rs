@@ -23,7 +23,7 @@
 //!
 //! Round trips, not a one-way import: `import → write → import`, and the object
 //! must be on the same surface, referencing the same part, at the end. The
-//! surfaces are enumerated rather than sampled (`SKILL` §9.3), so a surface that
+//! surfaces are enumerated rather than sampled, so a surface that
 //! stops working names itself.
 
 use std::collections::BTreeMap;
@@ -273,7 +273,7 @@ fn assert_every_surface_holds_its_chart(document: &Document, stage: &str) {
             objects,
             vec![(EmbeddedKind::Chart, chart.to_owned())],
             "{stage}: the {surface}'s chart must reach the model referencing {chart} \
-             (HF-266: the {surface} parser was handed an empty embedded index)"
+             (the {surface} parser was handed an empty embedded index)"
         );
     }
 }
@@ -295,7 +295,7 @@ fn written_parts(bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
     parts
 }
 
-/// The data-loss half of HF-266: the object reaches the model on every running
+/// The data-loss half: the object reaches the model on every running
 /// surface, survives the semantic save, and is on the same surface after reopen.
 #[test]
 fn an_embedded_object_on_every_running_surface_survives_a_save() {
@@ -406,7 +406,7 @@ fn a_theme_coloured_shape_in_a_header_keeps_its_colour_through_a_save() {
         (fill.0, fill.1, fill.2),
         accent1,
         "the header shape's schemeClr accent1 must resolve against the theme \
-         (got {fill:?}; an all-zero palette is the HF-266 sibling defect)"
+         (got {fill:?}; an all-zero palette is the sibling defect)"
     );
     let written = export_document_with_retained_parts(
         &imported.document,

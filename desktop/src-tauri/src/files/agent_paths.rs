@@ -33,6 +33,7 @@ pub(super) fn checked(path: &Path, access: Access) -> Result<PathBuf, String> {
             "Misty's old agent trash is the person's to look over. Nothing was done.".into(),
         );
     }
-    misty_core::files::disk::check_agent(path, access).map_err(|error| super::failed(path, error))?;
+    misty_core::files::disk::check_agent(path, access)
+        .map_err(|error| super::failed(path, error))?;
     Ok(path.to_path_buf())
 }

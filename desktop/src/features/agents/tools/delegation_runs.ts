@@ -1,16 +1,11 @@
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { readRunFollow } from "@/features/agents/runs/invocations/invocation_subscription";
 import { publishLocalRunEvent } from "@/features/agents/runs/local-run/local_run_events";
-import type {
-  AgentSubagent,
-  AiInvocationDeviceContext,
-  AiInvocationEvent,
-} from "@misty/work/runs/invocation_types";
+import type { AgentSubagent, AiInvocationEvent } from "@misty/work/runs/invocation_types";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
 import { invoke } from "@/native/invoke";
-import { buildDeviceJob, deviceJobMs, settleDeviceJob } from "./device_job";
 import { LocalToolRejected, type LocalToolRequest } from "./host";
-import { loadRunEntry, openedTabs, recordedRuns, type RunEntry } from "./run_contexts";
+import { loadRunEntry, recordedRuns, type RunEntry } from "./run_contexts";
 import { workerRoot } from "./nested_worker_depth";
 import {
   selectedWorkerRef,
@@ -31,47 +26,13 @@ import {
   parseTasks,
   saveChildren,
   summaryLength,
-  viewLabel,
 } from "./delegation_tools";
-
-async function spawnTabs(
-  request: LocalToolRequest,
-  entry: RunEntry,
-  labels: string[],
-): Promise<AiInvocationDeviceContext[]> {
-  const scope = entry.contexts.find(
-    (item) => item.kind === "browser_tab" && item.capabilities.includes("browser.spawn_tabs"),
-  );
-  if (!scope) return [];
-  const taskId = typeof scope.metadata.task_id === "string" ? scope.metadata.task_id : entry.taskId;
-  const job = buildDeviceJob({
-    entry,
-    context: scope,
-    callId: request.callId,
-    node: "delegate_tabs",
-    operation: "browser.spawn_tabs",
-    input: {
-      scopeId: scope.opaqueRef,
-      count: labels.length,
-      labels,
-      conversationId: entry.conversationId,
-    },
-    config: { agentId: entry.agentId || "misty-unified", taskId },
-    waitMs: deviceJobMs,
-  });
-  const outcome = await settleDeviceJob(job, request.signal);
-  const tabs = outcome.ok ? openedTabs(outcome.output.tabs, scope.deviceId, labels.length) : null;
-  if (!tabs)
-    throw invalid("Misty could not open browser tabs for the sub-agents. Start them without one.");
-  return tabs;
-}
 
 async function startChild(
   entry: RunEntry,
   callId: string,
   index: number,
   task: Task,
-  tab: AiInvocationDeviceContext | undefined,
   delegationTarget: AiInvocationRequest["delegationTarget"],
   coordinated: boolean,
 ): Promise<string> {
@@ -80,7 +41,6 @@ async function startChild(
     surfaceId: "global",
     trigger: "delegated",
     prompt: delegatedPrompt(task, coordinated),
-    context: [],
     agentId: entry.agentId,
     spaceId: entry.spaceId,
     delegationTarget,
@@ -97,7 +57,6 @@ async function startChild(
       conversationId: entry.conversationId,
       notebookKey: entry.notebookKey,
     }),
-    deviceContexts: tab ? [tab] : [],
   });
   return created.invocationId;
 }
@@ -215,19 +174,7 @@ async function startBatch(
   );
   for (const child of existing) {
     const task = tasks[child.taskIndex];
-    // Older ledgers predate per-child saves and only contained complete calls.
-    if (
-      !task ||
-      !!child.coordinated !== coordinated ||
-      (child.batchHash
-        ? child.batchHash !== batchHash
-        : existing.length !== tasks.length ||
-          child.goal !== task.goal ||
-          task.engine ||
-          task.model ||
-          task.effort ||
-          task.worktree)
-    )
+    if (!task || !!child.coordinated !== coordinated || child.batchHash !== batchHash)
       throw invalid("The delegate call changed. Start a new call for different tasks.");
   }
   const missing = Array.from(tasks.entries()).filter(
@@ -237,14 +184,7 @@ async function startBatch(
   request.signal.throwIfAborted();
   const targets = await targetsFor(entry, tasks);
   request.signal.throwIfAborted();
-  const tabs = browser
-    ? await spawnTabs(
-        request,
-        entry,
-        missing.map(([, task]) => viewLabel(task.goal)),
-      )
-    : [];
-  for (const [offset, [index, task]] of missing.entries()) {
+  for (const [index, task] of missing) {
     request.signal.throwIfAborted();
     const target = targets[index];
     // Resolving the CLI and its models can outlive an assignment.
@@ -253,7 +193,7 @@ async function startBatch(
       request.signal.throwIfAborted();
     }
     target?.verify();
-    const runId = await startChild(entry, callId, index, task, tabs[offset], target, coordinated);
+    const runId = await startChild(entry, callId, index, task, target, coordinated);
     const child: Child = {
       callId,
       taskIndex: index,

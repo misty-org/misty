@@ -9,6 +9,8 @@ const SIGN_IN_CLOSED_EVENT = "engine-cli://sign-in-closed";
 export interface SignInRequest {
   engine: string;
   provider?: string;
+  profileId?: string;
+  profileName?: string;
   signOut?: boolean;
 }
 
@@ -24,6 +26,7 @@ export const signInAPI = {
     invoke<SignInStarted>("engine_cli_sign_in", {
       engine: request.engine,
       provider: request.provider ?? null,
+      profileId: request.profileId ?? null,
       signOut: request.signOut ?? false,
       id,
       cols,

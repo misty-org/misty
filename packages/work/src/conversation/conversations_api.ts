@@ -10,6 +10,12 @@ export type ServerRequest = <T>(
   },
 ) => Promise<T>;
 
+export interface ConversationStartedBy {
+  bot_id?: string;
+  conversation_id: string;
+  run_id: string;
+}
+
 export interface ServerConversation {
   id: string;
   workspace_id: string;
@@ -19,8 +25,8 @@ export interface ServerConversation {
   title: string;
   status: string;
   active_run_id?: string;
-  /** The Bot that started this chat's agent, when one did. */
-  started_by?: { bot_id: string; conversation_id: string; run_id: string };
+  /** The conversation or Bot that started this chat's agent, when one did. */
+  started_by?: ConversationStartedBy;
   revision: number;
   archived_at?: string;
   created_at: string;
@@ -30,9 +36,129 @@ export interface ServerConversation {
 export type ConversationChange = Partial<
   Pick<
     ServerConversation,
-    "workspace_id" | "thread_id" | "device_id" | "engine_id" | "title" | "status"
+    "workspace_id" | "thread_id" | "device_id" | "engine_id" | "title" | "status" | "started_by"
   >
 > & { active_run_id?: string | null; archived?: boolean };
+
+export interface ConversationTreeNode<T> {
+  item: T;
+  id: string;
+  parentId?: string;
+  depth: number;
+  children: ConversationTreeNode<T>[];
+}
+
+/** Returns the parent conversation ID that started this conversation, if any. */
+export function parentConversationIdOf(
+  conversation: Pick<ServerConversation, "started_by"> | null | undefined,
+): string | undefined {
+  const id = conversation?.started_by?.conversation_id?.trim();
+  return id || undefined;
+}
+
+/**
+ * Organizes conversations or threads into a cycle-safe tree by who started whom.
+ * When `resolveMissingParent` is supplied, items whose immediate parent is hidden or archived
+ * attach to their nearest visible ancestor rather than disappearing.
+ */
+export function buildConversationTree<T>(
+  items: readonly T[],
+  getId: (item: T) => string,
+  getParentId: (item: T) => string | undefined,
+  resolveMissingParent?: (missingParentId: string) => string | undefined,
+): ConversationTreeNode<T>[] {
+  const orderedIds: string[] = [];
+  const byId = new Map<string, T>();
+  const rawParentById = new Map<string, string | undefined>();
+
+  for (const item of items) {
+    const id = getId(item)?.trim();
+    if (!id || byId.has(id)) continue;
+    byId.set(id, item);
+    orderedIds.push(id);
+    const parent = getParentId(item)?.trim();
+    rawParentById.set(id, parent && parent !== id ? parent : undefined);
+  }
+
+  const effectiveParent = new Map<string, string | undefined>();
+  const resolveVisibleParent = (id: string): string | undefined => {
+    const seen = new Set<string>([id]);
+    let cursor = rawParentById.get(id);
+    while (cursor) {
+      if (seen.has(cursor)) return undefined;
+      seen.add(cursor);
+      if (byId.has(cursor)) return cursor;
+      cursor = resolveMissingParent?.(cursor)?.trim() || undefined;
+    }
+    return undefined;
+  };
+
+  for (const id of orderedIds) {
+    effectiveParent.set(id, resolveVisibleParent(id));
+  }
+
+  // Break any remaining cycles among visible items deterministically.
+  for (const id of orderedIds) {
+    const seen = new Set<string>([id]);
+    let cursor = effectiveParent.get(id);
+    while (cursor) {
+      if (seen.has(cursor)) {
+        effectiveParent.set(id, undefined);
+        break;
+      }
+      seen.add(cursor);
+      cursor = effectiveParent.get(cursor);
+    }
+  }
+
+  const childrenByParent = new Map<string, string[]>();
+  const rootIds: string[] = [];
+  for (const id of orderedIds) {
+    const parent = effectiveParent.get(id);
+    if (parent) {
+      const list = childrenByParent.get(parent) ?? [];
+      list.push(id);
+      childrenByParent.set(parent, list);
+    } else {
+      rootIds.push(id);
+    }
+  }
+
+  const built = new Set<string>();
+  const buildNode = (id: string, depth: number): ConversationTreeNode<T> | null => {
+    if (built.has(id)) return null;
+    const item = byId.get(id);
+    if (!item) return null;
+    built.add(id);
+    const childIds = childrenByParent.get(id) ?? [];
+    const children: ConversationTreeNode<T>[] = [];
+    for (const childId of childIds) {
+      const child = buildNode(childId, depth + 1);
+      if (child) children.push(child);
+    }
+    return {
+      item,
+      id,
+      parentId: effectiveParent.get(id),
+      depth,
+      children,
+    };
+  };
+
+  const roots: ConversationTreeNode<T>[] = [];
+  for (const id of rootIds) {
+    const node = buildNode(id, 0);
+    if (node) roots.push(node);
+  }
+  // Safety net: any unbuilt node (should not occur after cycle breaking) becomes a root.
+  for (const id of orderedIds) {
+    if (!built.has(id)) {
+      const node = buildNode(id, 0);
+      if (node) roots.push(node);
+    }
+  }
+  return roots;
+}
 
 export interface ServerTurn {
   id: string;
@@ -75,6 +201,7 @@ const changeOf = (row: ServerConversation): ConversationChange => ({
   title: row.title,
   status: row.status,
   active_run_id: row.active_run_id,
+  ...(row.started_by ? { started_by: row.started_by } : {}),
 });
 
 /** Changes a conversation the server knows, and only the fields given. Answers null when it isn't there. */

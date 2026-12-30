@@ -1,6 +1,6 @@
 import { Blocks } from "lucide-react";
 import { cn, LogoTile } from "@misty/ui";
-import type { ServiceInfo } from "@misty/workflows";
+import { coreBlock, type ServiceInfo } from "@misty/workflows";
 import { coreLook } from "./block_look";
 import { useList } from "./workflow_lists";
 
@@ -65,13 +65,15 @@ export function ServiceIcon({ service, large }: { service: ServiceInfo; large?: 
 
 /** What kind of block it is. */
 export function BlockIcon({ type }: { type: string }) {
-  const service = useList("services").items?.find((each) => each.type === type);
+  // A block that waits for a service has that service's mark.
+  const from = coreBlock(type)?.fields.find((field) => field.type === "account")?.service ?? type;
+  const service = useList("services").items?.find((each) => each.type === from);
   const look = coreLook(type);
   if (!look && service) return <ServiceIcon service={service} />;
   const Icon = look?.icon ?? Blocks;
   return (
     <LogoTile size="sm">
-      <Icon className={cn("size-4", look && toneText[look.tone])} />
+      <Icon className={look && toneText[look.tone]} />
     </LogoTile>
   );
 }

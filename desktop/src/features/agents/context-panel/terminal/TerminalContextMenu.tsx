@@ -10,8 +10,10 @@ import {
   Rows2,
   Copy,
   Eraser,
+  ExternalLink,
   FileText,
   FolderOpen,
+  Globe,
   Search,
   TextSelect,
   X,
@@ -25,8 +27,15 @@ import {
   MenuItem,
   notify,
 } from "@misty/ui";
+import { browserAvailable } from "@/shared/platform/os";
 import { isMacPlatform, isPathUnder, probePath } from "./links";
-import { openTerminalPath, resolveTerminalPath } from "./open_target";
+import {
+  openTerminalPath,
+  openTerminalUrl,
+  openTerminalUrlInBrowser,
+  resolveTerminalPath,
+  resolveTerminalUrl,
+} from "./open_target";
 import type { Direction } from "./tile_layout";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import { TerminalDraftAccess } from "./terminal_selection";
@@ -74,6 +83,7 @@ export function TerminalContextMenu({
     undefined,
   );
   const resolved = selection && cwd ? resolveTerminalPath(selection, cwd) : null;
+  const selectedUrl = selection ? resolveTerminalUrl(selection) : null;
   const inside = resolved !== null && isPathUnder(resolved, cwd);
 
   useEffect(() => {
@@ -218,6 +228,23 @@ export function TerminalContextMenu({
                 onSelect={choose(paneActions.clearTitle)}
               />
             ) : null}
+          </>
+        ) : null}
+        {selectedUrl ? (
+          <>
+            <ContextMenuSeparator />
+            {browserAvailable() ? (
+              <MenuItem
+                icon={Globe}
+                label="Open in Browser"
+                onSelect={() => openTerminalUrlInBrowser(selectedUrl)}
+              />
+            ) : null}
+            <MenuItem
+              icon={ExternalLink}
+              label="Open in default browser"
+              onSelect={() => openTerminalUrl(selectedUrl, { external: true })}
+            />
           </>
         ) : null}
         {resolved && inside ? (

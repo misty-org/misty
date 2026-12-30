@@ -61,15 +61,6 @@ export interface ProjectGitRemoteInfo {
   pushUrl: string;
 }
 
-export interface ProjectGitBlameLine {
-  line: number;
-  sha: string;
-  shortSha: string;
-  author: string;
-  authorTime: number;
-  summary: string;
-}
-
 export interface ProjectGitWorktreeItem {
   path: string;
   head: string;

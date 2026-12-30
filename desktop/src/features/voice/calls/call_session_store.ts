@@ -12,7 +12,6 @@ export interface CallWhere {
   live: boolean;
   canShow: boolean;
   voiceSpaceId?: string;
-  voiceChannelId?: string;
   open(): void;
   isHome(at: { pathname: string; search: string }): boolean;
 }

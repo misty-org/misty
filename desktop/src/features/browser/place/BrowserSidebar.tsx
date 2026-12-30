@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   BrowserSidebarAddress,
   BrowserSidebarFavorites,
@@ -24,7 +25,15 @@ export function BrowserSidebar() {
   const tabs = useBrowserTabs((state) => state.tabs);
   const groups = useBrowserTabs((state) => state.groups);
   const active = useBrowserTabs((state) => state.active);
-  const pages = useLivePages();
+  const loadingById = useLivePages(
+    useShallow((state) => {
+      const next: Record<string, boolean> = {};
+      for (const item of tabs) {
+        if (state[item.id]?.loading) next[item.id] = true;
+      }
+      return next;
+    }),
+  );
   const tab = tabs.find((item) => item.id === active);
   const [dialog, setDialog] = useState<BrowserDialog | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -48,7 +57,7 @@ export function BrowserSidebar() {
           label: tabName(item),
           icon: <TabIcon tab={item} />,
           group: item.group,
-          loading: pages[item.id]?.loading,
+          loading: Boolean(loadingById[item.id]),
           menu: <TabMenu tab={item} onRename={setRenaming} onEditGroup={setEditing} />,
         }))}
         groups={groups.map((group) => ({

@@ -1,6 +1,6 @@
 //! Changing a file's type: one `Override` (`INV-CT-08`, `INV-CT-10`), and dropping a VBA
-//! project on the owner's confirmation (`INV-CT-06`). The whole grid of format pairs is
-//! `T1N-06`; this is what the content type rules of `T1N-02` stand on.
+//! project on the owner's confirmation (`INV-CT-06`). This is what the content type
+//! rules stand on.
 
 use super::draft::{CONTENT_TYPES_PART, Draft, rel_kind, set_attr};
 use super::error::WriterError;

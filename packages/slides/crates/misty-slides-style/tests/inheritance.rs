@@ -1,4 +1,4 @@
-//! BEH-01, BEH-02 and BEH-20 as tables: placeholder matching, inheritance order per
+//! Inheritance, as tables: placeholder matching, inheritance order per
 //! property family, and master-shape and background visibility.
 
 use misty_slides_model::shape::{NodeKind, ObjectId, Placeholder, PlaceholderType as T, ShapeNode};

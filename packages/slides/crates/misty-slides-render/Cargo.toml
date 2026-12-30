@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 misty-slides-geometry = { path = "../misty-slides-geometry" }
 # Reading a deck (`deck.rs`), and compiling a custom geometry the way import does
-# (`custom_to_raw`). An interim edge until `-layout` exists: docs/19.
+# (`custom_to_raw`). An interim edge until `-layout` exists.
 misty-slides-import = { path = "../misty-slides-import" }
 misty-slides-model = { path = "../misty-slides-model" }
 misty-slides-ooxml = { path = "../misty-slides-ooxml" }

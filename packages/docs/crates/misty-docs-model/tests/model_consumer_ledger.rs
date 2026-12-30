@@ -1,14 +1,14 @@
-//! The model consumer ledger (backlog row FID-P-04).
+//! The model consumer ledger.
 //!
-//! `docs/105` calls **"modeled is not shipped, and built is not reachable"** the
+//! The design calls **"modeled is not shipped, and built is not reachable"** the
 //! most expensive recurring pattern in this repository. A construct gets typed in
 //! `misty-docs-model`, wired through `misty-docs-import` and `misty-docs-export`,
 //! round-trips cleanly, and is marked done — while nothing in layout, rendering,
 //! the wasm facade or the webapp ever reads it, so no user can tell it exists. A
 //! DOCX round-trip proves the bytes survive. It proves nothing about reachability.
 //!
-//! So every row of the model inventory in `docs/136-MODEL-COMPLETENESS-LAYER1-TRACKER.md`
-//! must declare, in a **Consumer** column, one of three things:
+//! So every row of the model inventory in the design must declare, in a **Consumer**
+//! column, one of three things:
 //!
 //! | form | meaning |
 //! |---|---|
@@ -43,7 +43,7 @@
 //! The consumer check is textual: the file exists, contains the symbol, and
 //! contains the field name. That catches a consumer deleted or renamed, and a
 //! claim that was never true. It does **not** catch a consumer that reads a field
-//! and then throws the value away — the percentage table-width row in `docs/136`
+//! and then throws the value away — the percentage table-width row in the design
 //! is exactly that shape, and is recorded as `unconsumed` with the reason spelled
 //! out rather than cited as a consumer. Judging that case needs a human reading
 //! the code; this guard's job is to make sure someone did, and to keep the answer

@@ -1,7 +1,9 @@
-use std::collections::BTreeSet;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{Emitter, Manager};
+
+use crate::agents::run_control::tool_gate::agent_settings;
+use crate::app::runtime::MistyRuntime;
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,11 +23,11 @@ pub struct AwakeStatus {
     until: Option<i64>,
 }
 
-// Each window owns only its agent request. An explicit user hold lasts across
-// window changes and expires in the native process even if the webview sleeps.
+// An explicit user hold is kept apart from the agents' own, and expires in the
+// native process even if the webview sleeps.
 #[derive(Clone, Default)]
 struct Requests {
-    agents: BTreeSet<String>,
+    agents: bool,
     manual: bool,
     until: Option<i64>,
 }
@@ -33,22 +35,14 @@ struct Requests {
 impl Requests {
     fn status(&self) -> AwakeStatus {
         AwakeStatus {
-            active: self.manual || !self.agents.is_empty(),
+            active: self.manual || self.agents,
             manual: self.manual,
             until: self.until,
         }
     }
 
-    fn update(&mut self, label: &str, hold: Option<bool>, manual: Option<Manual>) {
-        match hold {
-            Some(true) => {
-                self.agents.insert(label.to_owned());
-            }
-            Some(false) => {
-                self.agents.remove(label);
-            }
-            None => {}
-        }
+    fn update(&mut self, agents: bool, manual: Option<Manual>) {
+        self.agents = agents;
         if let Some(request) = manual {
             self.manual = !matches!(request, Manual::Stop);
             let minutes = match request {
@@ -70,7 +64,7 @@ impl Requests {
 }
 
 static REQUESTS: Mutex<Requests> = Mutex::new(Requests {
-    agents: BTreeSet::new(),
+    agents: false,
     manual: false,
     until: None,
 });
@@ -94,18 +88,30 @@ fn change(
     Ok(status)
 }
 
+/// Whether an agent is working here and the person lets that keep the computer awake.
+fn wanted_by_agents(app: &tauri::AppHandle) -> bool {
+    crate::engines::runs::any_working()
+        && agent_settings(&app.state::<MistyRuntime>().environment.store()).keep_awake
+            != Some(false)
+}
+
+/// Looks again at the runs, after one started, paused or ended.
+pub(crate) fn runs_changed(app: &tauri::AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = change(&app, |requests| requests.agents = wanted_by_agents(&app));
+    });
+}
+
 #[tauri::command]
-pub fn power_keep_awake(
-    window: tauri::Window,
-    hold: Option<bool>,
+pub async fn power_keep_awake(
+    app: tauri::AppHandle,
     manual: Option<Manual>,
 ) -> Result<AwakeStatus, String> {
-    let app = window.app_handle();
-    let status = change(app, |requests| {
-        requests.update(window.label(), hold, manual)
+    let status = change(&app, |requests| {
+        requests.update(wanted_by_agents(&app), manual)
     })?;
     if let (Some(_), Some(until)) = (manual, status.until) {
-        let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let left = (until - chrono::Utc::now().timestamp_millis()).max(0);
             tokio::time::sleep(Duration::from_millis(left as u64)).await;
@@ -115,37 +121,31 @@ pub fn power_keep_awake(
     Ok(status)
 }
 
-pub fn window_closed(app: &tauri::AppHandle, label: &str) {
-    let _ = change(app, |requests| requests.update(label, Some(false), None));
-}
-
 #[cfg(test)]
 mod request_tests {
     use super::{Manual, Requests};
 
     #[test]
-    fn closing_one_window_or_expiring_a_timer_does_not_release_another_agent() {
+    fn an_expired_timer_does_not_release_a_working_agent() {
         let mut requests = Requests::default();
-        requests.update("one", Some(true), Some(Manual::Hour));
+        requests.update(true, Some(Manual::Hour));
         let until = requests.until.unwrap();
-        requests.update("two", Some(true), None);
-        requests.update("one", Some(false), None);
         requests.expire(until);
         assert!(requests.status().active);
         assert!(!requests.status().manual);
-        requests.update("two", Some(false), None);
+        requests.update(false, None);
         assert!(!requests.status().active);
     }
 
     #[test]
     fn expired_timer_cannot_cancel_a_later_user_hold() {
         let mut requests = Requests::default();
-        requests.update("one", None, Some(Manual::Minutes15));
+        requests.update(false, Some(Manual::Minutes15));
         let old = requests.until.unwrap();
-        requests.update("one", None, Some(Manual::UntilQuit));
+        requests.update(false, Some(Manual::UntilQuit));
         requests.expire(old);
         assert!(requests.status().manual);
-        requests.update("two", None, Some(Manual::Stop));
+        requests.update(false, Some(Manual::Stop));
         assert!(!requests.status().active);
     }
 }

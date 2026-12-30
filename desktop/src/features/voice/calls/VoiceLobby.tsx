@@ -10,7 +10,6 @@ import {
   CallTile,
   LobbyFaces,
   notify,
-  useTouch,
 } from "@misty/ui";
 import { useMemberPicture, useSpacesStore, useVoicePresence } from "@/features/spaces";
 import { useSignedInUserId } from "@/shared/lib/signed_in_account";
@@ -108,7 +107,6 @@ export function VoiceLobby({
   joining?: boolean;
   onJoin: (start: { video: boolean; muted: boolean }) => void;
 }) {
-  const touch = useTouch();
   const userId = useSignedInUserId();
   const ownName = useOwnCallName();
   const members = useSpacesStore((state) => state.membersBySpace[spaceId]);
@@ -161,7 +159,7 @@ export function VoiceLobby({
               ),
             }))}
           />
-        ) : !touch && !cameraOn && userId ? (
+        ) : !cameraOn && userId ? (
           <OwnCallFace id={userId} />
         ) : undefined
       }

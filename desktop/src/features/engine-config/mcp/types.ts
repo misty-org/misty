@@ -13,6 +13,10 @@ export type McpConfigSource =
 
 export type McpEngineSupport = "native" | "plugin" | "none";
 
+export type McpTransportKind = "http" | "sse" | "stdio";
+
+export type McpAuthMode = "none" | "bearer" | "headers" | "oauth";
+
 export interface McpSourceInfo {
   source: McpConfigSource;
   path: string;
@@ -118,4 +122,106 @@ export interface McpProbeResult {
   serverName: string | null;
   protocolVersion: string | null;
   elapsedMs: number;
+}
+
+export interface McpManagedServer {
+  id: string;
+  entryId: string;
+  name: string;
+  transport: McpTransportKind;
+  url: string | null;
+  command: string | null;
+  args: string[];
+  envKeys: string[];
+  headerKeys: string[];
+  hasBearer: boolean;
+  authMode: McpAuthMode;
+  engines: string[];
+  enabled: boolean;
+  updatedAt: number;
+  disabledTools: string[];
+}
+
+export interface McpManagedListResponse {
+  servers: McpManagedServer[];
+  disabledToolsByServer: Record<string, string[]>;
+}
+
+export interface McpInspectResult {
+  entryId: string;
+  origin: "managed" | "cli";
+  name: string;
+  transport: McpTransportKind;
+  url: string | null;
+  command: string | null;
+  args: string[];
+  envKeys: string[];
+  headerKeys: string[];
+  hasBearer: boolean;
+  authMode: McpAuthMode;
+  engines: string[];
+  enabled: boolean;
+  writable: boolean;
+  readonlyReason: string | null;
+}
+
+export interface McpKeyValueInput {
+  key: string;
+  /** `null` preserves an existing saved/sealed value when editing. */
+  value: string | null;
+}
+
+export interface McpSaveRequest {
+  entryId?: string | null;
+  name: string;
+  transport: McpTransportKind;
+  url?: string | null;
+  command?: string | null;
+  args: string[];
+  env: McpKeyValueInput[];
+  headers: McpKeyValueInput[];
+  authMode?: McpAuthMode;
+  bearerToken?: string | null;
+  keepExistingBearer?: boolean;
+  engines: string[];
+  enabled?: boolean;
+}
+
+export interface McpDeleteRequest {
+  entryId: string;
+  engine?: string;
+  name?: string;
+}
+
+/** A server someone asked to remove, with the name the confirmation shows. */
+export type McpDeleteTarget = McpDeleteRequest & { name: string };
+
+export interface McpDiscoveredTool {
+  name: string;
+  title: string | null;
+  description: string | null;
+  readOnly: boolean;
+  destructive: boolean;
+  hasUi: boolean;
+  enabled: boolean;
+}
+
+export interface McpToolsListResult {
+  status: McpProbeStatus;
+  message: string | null;
+  serverName: string | null;
+  protocolVersion: string | null;
+  instructions: string | null;
+  tools: McpDiscoveredTool[];
+  toolCount: number;
+  elapsedMs: number;
+  supportsOauth: boolean;
+}
+
+export interface McpSetToolEnabledRequest {
+  serverKey: string;
+  serverName: string;
+  engine?: string;
+  toolNames: string[];
+  enabled: boolean;
 }

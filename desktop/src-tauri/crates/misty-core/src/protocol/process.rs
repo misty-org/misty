@@ -10,7 +10,9 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::{mpsc, watch};
 
 use crate::protocol::hub::Hub;
-use crate::protocol::messages::{ClientMessage, CommandSpec, HostError, ProcessExit, StdinMode, Stream};
+use crate::protocol::messages::{
+    ClientMessage, CommandSpec, HostError, ProcessExit, StdinMode, Stream,
+};
 
 const MOST_PER_WRITE: usize = 1024 * 1024;
 const STDIN_TRIES: usize = 3;

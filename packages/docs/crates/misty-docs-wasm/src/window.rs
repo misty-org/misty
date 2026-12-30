@@ -1,6 +1,6 @@
 //! What the viewer holds instead of a whole `PaginatedLayout`.
 //!
-//! `docs/113` §8 item 1. The engine can lay out a 1,303,306-paragraph document
+//! The engine can lay out a 1,303,306-paragraph document
 //! in 1.23 GiB instead of 4.14 GiB, but only if the host stops
 //! asking for every page at once. This module is the host side of that: one type
 //! that is *either* the whole document's pages or one window of them, and that
@@ -11,13 +11,13 @@
 //! A page outside the resident window is **not** an empty page. Every accessor
 //! here either hands back the page it was asked for or says it has not got it —
 //! never a silently blank `Page`, which `AGENTS.md`'s "no silent data loss"
-//! forbids outright and which is the specific failure `docs/113` §8 warns about.
+//! forbids outright and which is the specific failure the design warns about.
 //! `page_at` is therefore `Option`, and the callers that must not fail move the
 //! window first with `ensure_resident`.
 //!
 //! ## Every consumer that wants more than one page, and what it does now
 //!
-//! `docs/113` §8: "each such consumer must either re-materialise what it needs
+//! "each such consumer must either re-materialise what it needs
 //! or refuse loudly — never quietly return nothing. Enumerate them; do not
 //! discover them by accident." This is the enumeration. It is exhaustive by
 //! construction: `WasmDocument::painted_layout`, `WasmDocument::body_page_at`
@@ -88,8 +88,8 @@ pub(crate) enum BodyLayout {
 impl BodyLayout {
     /// The document's **real** page count, windowed or not.
     ///
-    /// For a windowed body this is the measure tier's count, which `docs/113`
-    /// §6.4 measured as identical to `paginate_document`'s at 29,621 pages —
+    /// For a windowed body this is the measure tier's count, which the design
+    /// measured as identical to `paginate_document`'s at 29,621 pages —
     /// *not* the number of pages currently resident, which would make a
     /// 29,621-page document report 5.
     pub(crate) fn page_count(&self) -> usize {
@@ -245,7 +245,7 @@ impl BodyLayout {
 
 /// How many top-level blocks are measured before the first frame.
 ///
-/// `docs/116` §3 measured the measure pass at ~6 µs/block natively and ~13 µs
+/// The design measured the measure pass at ~6 µs/block natively and ~13 µs
 /// in the browser, so this is the open path's time budget written as the only
 /// unit the engine can enforce it in: ~260 ms of main thread in a browser,
 /// whatever the document's length. The rest is measured by

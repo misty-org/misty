@@ -6,25 +6,25 @@
 //!
 //! # Why this file exists
 //!
-//! `docs/161` §4 is the implementation record; the measurement it rests on is
-//! `160` §3.2 (a sibling branch, not yet merged), which ranked both as real
+//! The design is the implementation record; the measurement it rests on is the
+//! design (a sibling branch, not yet merged), which ranked both as real
 //! losses on the **attribute** axis — the
 //! axis `misty-docs-export/tests/source_element_coverage.rs` says in its own
 //! module doc it does not gate, because it asks whether an element NAME vanished
 //! without a finding. An attribute can therefore disappear with a compatibility
 //! report of zero entries, which is what both of these did.
 //!
-//! The two take different fixes, and `docs/161` §4 records why rather than
+//! The two take different fixes, and the design records why rather than
 //! leaving it to look like a preference:
 //!
 //! * **`@w:customStyle` is modelled.** Measured at 274 `w:style` elements across
 //!   twelve of the owner's nineteen documents. Reporting 274 occurrences of a
-//!   construct this common is the report-noise class HF-174 is about, and the
-//!   flag is not cosmetic: Word uses it to decide which styles a template
-//!   re-attach may replace.
-//! * **`@w:history` was reported, and is modelled since `109` FID-AT-17.**
+//!   construct this common is the report-noise class an earlier change is about,
+//!   and the flag is not cosmetic: Word uses it to decide which styles a
+//!   template re-attach may replace.
+//! * **`@w:history` was reported, and is modelled.**
 //!   Adding a field to `v1::Hyperlink` breaks every struct literal of it — Rust
-//!   has no source-compatible way to add one (`SKILL` §5a) — so the silence was
+//!   has no source-compatible way to add one — so the silence was
 //!   closed first and the model half waited for a branch that could touch every
 //!   crate holding a literal. `Hyperlink::history` is that half.
 //!
@@ -49,8 +49,8 @@
 //! does; a link made here is written without it, as before). Nor does it claim
 //! the editor marks a style it mints as custom —
 //! `misty-docs-wasm`'s create-style-from-selection path still writes
-//! `custom_style: false`, which is wrong and is recorded as the open remainder of
-//! `109` FID-R-11 rather than fixed from outside that lane.
+//! `custom_style: false`, which is wrong and is recorded as the open remainder
+//! rather than fixed from outside that lane.
 //!
 //! # Complexity
 //!

@@ -1,17 +1,16 @@
 //! The damage corpus. Real decks from `fixtures/real`, each
-//! damaged deterministically in every way docs/29 names, at test time, so the repository
-//! stays small. Every damaged deck must:
+//! damaged deterministically in every way the design names, at test time, so the
+//! repository stays small. Every damaged deck must:
 //!
-//! - open, or be refused only by docs/29's rules;
+//! - open, or be refused only by the rules;
 //! - never panic, and never hang;
 //! - give the input back byte for byte from an unedited save;
 //! - read through import, with slides that could not be read marked and in their places;
-//! - after an edit, write a file the writer's preflight passes, that opens under `strict`,
-//!   and that `tools/f4/validate.py` passes.
+//! - after an edit, write a file the writer's preflight passes and that opens under `strict`.
 //!
-//! `DAMAGE_FULL=1` runs every deck at every offset, and is what the numbers in docs/29 come
-//! from; the default samples the smaller ones, so `cargo test` stays usable. Counts are
-//! printed: run with `--nocapture` to read them. A deck is seeded by name, so a failure
+//! `DAMAGE_FULL=1` runs every deck at every offset, and is what the numbers in the design
+//! come from; the default samples the smaller ones, so `cargo test` stays usable. Counts
+//! are printed: run with `--nocapture` to read them. A deck is seeded by name, so a failure
 //! found in a run is found again.
 
 use std::collections::{BTreeMap, BTreeSet};

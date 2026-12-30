@@ -49,7 +49,7 @@ const worker = {
     .refine(workerRepo)
     .optional()
     .describe(
-      "Exact lowercase github.com/owner/name or gitlab.com/group/name of a local clone. Private non-channel runs only. Requires new-top-level, baseBranch and no browser. Never include a URL, path or .git suffix.",
+      "Exact lowercase github.com/owner/name or gitlab.com/group/name of a local clone. Private non-channel runs only. Requires new-top-level and baseBranch. Never include a URL, path or .git suffix.",
     ),
   baseBranch: z
     .string()
@@ -58,9 +58,8 @@ const worker = {
     .refine(workerBaseBranch)
     .optional()
     .describe(
-      "Exact short name of an existing local branch. Requires an explicit worktree and no browser. Omit to use the current repository’s original base commit.",
+      "Exact short name of an existing local branch. Requires an explicit worktree. Omit to use the current repository’s original base commit.",
     ),
-  browser: z.boolean().optional(),
   keepOpen: z.boolean().optional(),
 };
 const message = { to: id.describe("Dispatch ID or coordinator"), body: text };

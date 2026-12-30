@@ -1,4 +1,4 @@
-//! A slide's transition as plain typed values (`docs/spec/TRANS.md`, Tier 1I): the 21
+//! A slide's transition as plain typed values (Tier 1I): the 21
 //! base effects, the 19 from the 2010 namespace, `p15:prstTrans` and Morph.
 //!
 //! The newer ones live in `mc:AlternateContent`, with an older effect as the fallback.

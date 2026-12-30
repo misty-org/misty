@@ -1,0 +1,14 @@
+import { invoke } from "@/native/invoke";
+
+export interface BuddyHotkeyConfig {
+  buddyShortcut: string;
+  dictationShortcut: string;
+  showAppShortcut?: string;
+  enabled: boolean;
+}
+
+export const buddyHotkeysAPI = {
+  hotkeysGet: () => invoke<BuddyHotkeyConfig>("buddy_hotkeys_get"),
+  hotkeysSet: (config: BuddyHotkeyConfig) =>
+    invoke<BuddyHotkeyConfig>("buddy_hotkeys_set", { config }),
+};

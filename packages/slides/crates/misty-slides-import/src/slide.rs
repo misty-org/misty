@@ -292,14 +292,7 @@ pub fn import_slide_part_mapped(
 }
 
 #[allow(clippy::too_many_arguments)]
-// spec-audit: owner=sld,sldLayout,sldMaster,notes,notesMaster,handoutMaster
 // `kind.root()` names these: p:<sld> p:<sldLayout> p:<sldMaster> p:<notes> p:<notesMaster> p:<handoutMaster>
-// spec-audit: p:<sld>
-// spec-audit: p:<sldLayout>
-// spec-audit: p:<sldMaster>
-// spec-audit: p:<notes>
-// spec-audit: p:<notesMaster>
-// spec-audit: p:<handoutMaster>
 fn read_part(
     tree: &XmlTree,
     part: &str,
@@ -431,7 +424,6 @@ fn read_part(
     Ok(p)
 }
 
-// spec-audit: owner=cSld
 fn read_common(
     shapes: &mut ShapeReader<'_, '_, '_>,
     el: &Elem,
@@ -488,7 +480,6 @@ const FILLS: &[&str] = &[
     "grpFill",
 ];
 
-// spec-audit: owner=bg
 fn read_background(
     r: &mut Reader<'_>,
     rels: &[Relationship],
@@ -549,7 +540,6 @@ fn read_background(
 }
 
 /// `p:hf`.
-// spec-audit: owner=hf
 pub fn read_header_footer(r: &mut Reader<'_>, el: &Elem) -> Result<HeaderFooter, SlideError> {
     let mut el = el.clone();
     let hf = HeaderFooter {
@@ -563,7 +553,6 @@ pub fn read_header_footer(r: &mut Reader<'_>, el: &Elem) -> Result<HeaderFooter,
     Ok(hf)
 }
 
-// spec-audit: owner=sldLayoutIdLst
 fn read_layout_ids(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -625,7 +614,6 @@ fn read_layout_ids(
     Ok(out)
 }
 
-// spec-audit: owner=txStyles
 fn read_text_styles(
     r: &mut Reader<'_>,
     el: &Elem,

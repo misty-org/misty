@@ -17,6 +17,7 @@
 //! blindly resent (no engine has an idempotent approval key).
 
 use crate::engines::support::db::Db;
+pub use misty_core::clock::now_ms;
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -187,13 +188,6 @@ pub struct PlanReview {
     pub created_at: i64,
     pub updated_at: i64,
     pub superseded_by: Option<i64>,
-}
-
-pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 pub fn content_hash(content: &str) -> String {

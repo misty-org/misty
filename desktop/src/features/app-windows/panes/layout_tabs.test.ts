@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDockLeaf, dockLeaves, dockTreeViews, insertDockSplit } from "./dock_tree";
+import { dockLeaves, dockTreeViews } from "./dock_tree";
 import { activeLayoutView, allLayoutViews, layoutTabs } from "./layout_tabs";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 import {
@@ -7,8 +7,6 @@ import {
   partialWorkspaceStore,
 } from "@/features/app-windows/tabs/workspace_store_persistence";
 import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
-import { normalizeWorkspaceLayout } from "@/features/app-windows/profiles/windows";
-import type { WorkspaceView } from "@/features/app-windows/tabs/workspace_views";
 import { openPage } from "@/tests/workspace_page";
 
 const state = () => useWorkspaceStore.getState();
@@ -17,6 +15,14 @@ const owner = (viewId: string) =>
   layoutTabs(state().layout).find((tab) =>
     dockTreeViews(tab.root).some((view) => view.id === viewId),
   )!;
+
+const named = (id: string, title: string) =>
+  useWorkspaceStore.setState(({ layout }) => ({
+    layout: {
+      ...layout,
+      tabs: layoutTabs(layout).map((tab) => (tab.id === id ? { ...tab, title } : tab)),
+    },
+  }));
 
 beforeEach(() => {
   state().reset();
@@ -54,29 +60,12 @@ describe("window → tabs → panes", () => {
     expect(allLayoutViews(state().layout).some((view) => view.id === second.id)).toBe(true);
   });
 
-  it("cycles window tabs instead of panes, and honors reordered positions", () => {
-    const first = browser("https://one.example"),
-      second = browser("https://two.example");
-    const firstTab = owner(first.id).id,
-      secondTab = owner(second.id).id;
-    state().splitPane(state().layout.focusedPaneId, "down");
-    const ids = layoutTabs(state().layout).map((tab) => tab.id);
-    state().reorderTabs([
-      secondTab,
-      firstTab,
-      ...ids.filter((id) => id !== firstTab && id !== secondTab),
-    ]);
-    expect(state().selectView(0)?.id).toBe(activeLayoutView(owner(second.id))?.id);
-    expect(state().cycleView(1)?.id).toBe(first.id);
-    expect(state().layout.activeTabId).toBe(firstTab);
-  });
-
   it("closes and reopens a complete tab with all panes and its custom name", () => {
     const first = browser("https://one.example"),
       id = owner(first.id).id;
     const pane = state().splitPane(state().layout.focusedPaneId, "down")!;
     const second = openPage(state(), { url: "https://two.example", paneId: pane });
-    state().renameTab(id, "Research");
+    named(id, "Research");
     const saved = owner(first.id);
     expect(state().closeTab(id)).toBe(true);
     expect(
@@ -114,10 +103,16 @@ describe("window → tabs → panes", () => {
     expect(layoutTabs(state().layout).some((tab) => tab.id === sourceId)).toBe(false);
   });
 
-  it("exchanges views on a center drop rather than creating nested tabs", () => {
+  it("exchanges two different pages on a center drop rather than mixing their tabs", () => {
     const first = browser("https://one.example");
     const pane = state().splitPane(state().layout.focusedPaneId, "right")!;
-    const second = openPage(state(), { url: "https://two.example", paneId: pane });
+    const second = state().addSurface({
+      surfaceId: "chats",
+      groupKey: "tool:chats",
+      title: "Chats",
+      route: "/chats",
+      paneId: pane,
+    });
     expect(state().dockView(first.id, pane, "center")).toBe(true);
     expect(dockTreeViews(state().layout.root).map((view) => view.id)).toEqual([
       second.id,
@@ -130,7 +125,7 @@ describe("window → tabs → panes", () => {
     const first = browser("https://one.example"),
       id = owner(first.id).id;
     state().splitPane(state().layout.focusedPaneId, "right");
-    state().renameTab(id, "Research");
+    named(id, "Research");
     browser("https://two.example");
     const persisted = JSON.parse(JSON.stringify(partialWorkspaceStore(state())));
     const expectedIds = allLayoutViews(state().layout).map((view) => view.id);
@@ -141,50 +136,19 @@ describe("window → tabs → panes", () => {
     expect(dockLeaves(state().layout.root)).toHaveLength(2);
     expect(owner(first.id).title).toBe("Research");
   });
-
-  it("migrates old splits without losing hidden tabs, view identities, state, or proportions", () => {
-    const view = (id: string): WorkspaceView => ({
-      id,
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      instanceKey: id,
-      title: id,
-      route: "/agents",
-      state: { text: id },
-      sidebarVisible: true,
-      createdAt: 1,
-      lastFocusedAt: 1,
-    });
-    const left = createDockLeaf([view("a"), view("b")]);
-    const right = createDockLeaf([view("c"), view("d")]);
-    left.activeViewId = "b";
-    right.activeViewId = "c";
-    const root = insertDockSplit(left, left.id, right, "right");
-    if (root.type === "split") root.ratio = 0.7;
-    const migrated = normalizeWorkspaceLayout({ root, focusedPaneId: right.id });
-    expect(dockTreeViews(migrated.root).map((view) => view.id)).toEqual(["b", "c"]);
-    expect(migrated.root).toMatchObject({ ratio: 0.7 });
-    expect(
-      allLayoutViews(migrated)
-        .map((view) => view.id)
-        .sort(),
-    ).toEqual(["a", "b", "c", "d"]);
-    expect(layoutTabs(migrated)).toHaveLength(3);
-    expect(normalizeWorkspaceLayout(migrated)).toEqual(migrated);
-  });
 });
 
 it("opens replaceable Agents in new tabs and splits and navigates inside the selected split", () => {
   expect(state().newTab()).toMatchObject({
-    route: "/agents",
-    surfaceId: "agents",
+    route: "/build",
+    surfaceId: "work",
     placeholder: true,
   });
   const tabId = state().layout.activeTabId;
   const paneId = state().splitPane(state().layout.focusedPaneId, "right")!;
   expect(activeLayoutView(state().layout)).toMatchObject({
-    route: "/agents",
-    surfaceId: "agents",
+    route: "/build",
+    surfaceId: "work",
     placeholder: true,
   });
   const view = openPage(state(), { url: "https://example.com", paneId });
@@ -197,10 +161,10 @@ it("restores a closed pane's own history and split proportions", () => {
   state().newTab();
   const paneId = state().splitPane(state().layout.focusedPaneId, "right")!;
   const one = state().openSurface({
-    surfaceId: "agents",
-    groupKey: "tool:agents",
+    surfaceId: "work",
+    groupKey: "app:workbench",
     title: "Files",
-    route: "/agents",
+    route: "/build",
     paneId,
   });
   state().updateViewRoute(one.id, "/files?path=Downloads");
@@ -208,5 +172,5 @@ it("restores a closed pane's own history and split proportions", () => {
   state().reopenClosedView();
   expect(state().layout.focusedPaneId).toBe(paneId);
   expect(activeLayoutView(state().layout)?.route).toBe("/files?path=Downloads");
-  expect(state().navigatePane(-1)).toMatchObject({ id: one.id, route: "/agents" });
+  expect(state().navigatePane(-1)).toMatchObject({ id: one.id, route: "/build" });
 });

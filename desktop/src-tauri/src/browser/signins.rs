@@ -1,15 +1,14 @@
 //! Which sites the person is signed in to, and the ones they let agents use.
 //!
-//! Agents browse in a profile of their own. They may always know the names of the sites, never a
-//! cookie. For a site the person allowed, its sign-in is carried over just before an agent's page
-//! goes there, so it is as fresh as the person's own.
+//! Agents browse in a profile of their own. For a site the person allowed, its sign-in is carried
+//! over just before an agent's page goes there, so it is as fresh as the person's own.
 
-use crate::browser::{AgentPage, BrowserAgentExecuteRequest, BrowserSessionState};
+use crate::browser::BrowserSessionState;
 use misty_cef::cookies::{self, SiteCookie};
 use misty_cef::CefBrowserManager;
 use rusqlite::{params, Connection};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, Webview};
@@ -193,11 +192,6 @@ pub(crate) async fn prepare(app: &AppHandle, store: Option<&str>, url: &Url) {
     }
 }
 
-pub(crate) async fn prepare_page(app: &AppHandle, id: &str, url: &Url) {
-    let store = store_of_page(app, id);
-    prepare(app, store.as_deref(), url).await;
-}
-
 /// Says which cookies in an agent's page belong to the person.
 pub(crate) fn lent_to(app: &AppHandle, id: &str) -> impl Fn(&str) -> bool {
     let sites = store_of_page(app, id)
@@ -207,84 +201,6 @@ pub(crate) fn lent_to(app: &AppHandle, id: &str) -> impl Fn(&str) -> bool {
         })
         .unwrap_or_default();
     move |domain| site_of(domain).is_some_and(|site| sites.contains(&site))
-}
-
-fn refused(code: &str, message: String) -> Value {
-    json!({"status": "failure", "attempted": false, "tool_error": {"code": code, "message": message}})
-}
-
-/// The agents' tool: the names of the sites, and asking to use one.
-pub(crate) async fn tool(
-    app: &AppHandle,
-    page: &AgentPage,
-    request: &BrowserAgentExecuteRequest,
-) -> Result<Value, String> {
-    let Some(store) = store_of_page(app, page.id()) else {
-        return Ok(json!({"sites": []}));
-    };
-    let sites = list(app, &store).await?;
-    if request.input["action"] != "use" {
-        return Ok(json!({ "sites": sites }));
-    }
-    let asked = request.input["site"].as_str().unwrap_or("").trim();
-    let Some(site) = site_of(asked) else {
-        return Ok(refused(
-            "browser_signin_invalid",
-            "Give the site's name, such as github.com.".to_owned(),
-        ));
-    };
-    let Some(found) = sites.iter().find(|known| known.site == site) else {
-        return Ok(refused(
-            "browser_signin_missing",
-            format!("The person doesn't look signed in to {site} in Misty's Browser."),
-        ));
-    };
-    if !found.allowed {
-        use crate::browser::agent_pages::action_confirm as confirm;
-        let question = confirm::ToolAsk {
-            account: request
-                .policy
-                .call
-                .as_ref()
-                .map_or("", |call| call.facts.account.as_str()),
-            kind: "account",
-            control: "",
-            reason: "Your agents can then use this sign-in until you turn it off.",
-            site: &site,
-            agent_id: &request.agent_id,
-            task_id: request.input["__mistyTaskId"].as_str().unwrap_or(""),
-            conversation_id: request
-                .policy
-                .call
-                .as_ref()
-                .map_or("", |call| call.facts.conversation_id.as_str()),
-        };
-        match confirm::ask_tool(app, question).await {
-            confirm::Answer::Allowed => {
-                allow(
-                    &*crate::browser::web_history::history()?,
-                    &store,
-                    &site,
-                    true,
-                )?;
-                tell(app, &store);
-            }
-            confirm::Answer::Refused => {
-                return Ok(refused(
-                    "browser_signin_declined",
-                    format!("The person said no to using their {site} sign-in. Don't ask again."),
-                ))
-            }
-            confirm::Answer::Unanswered => {
-                return Ok(refused(
-                    "browser_signin_unanswered",
-                    format!("The person hasn't answered about their {site} sign-in yet."),
-                ))
-            }
-        }
-    }
-    carry(app, &store, site.clone()).await?;
-    Ok(json!({"ok": true, "site": site, "next": "Open or reload the page to be signed in."}))
 }
 
 fn tell(app: &AppHandle, store: &str) {

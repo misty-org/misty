@@ -198,8 +198,6 @@ pub(crate) async fn space_server(multipart: Option<u64>) -> (Fake, Arc<Mutex<Sto
 
 fn tags(path: &str) -> Tags<'_> {
     Tags {
-        agent_id: "scout",
-        thread_id: "th_1",
         path,
         place: Default::default(),
     }

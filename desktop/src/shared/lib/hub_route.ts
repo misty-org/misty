@@ -1,8 +1,8 @@
 import { requestOpenRoute } from "./open_route";
 
-export type HubPart = "extensions" | "agents" | "devices" | "server";
+export type HubPart = "extensions" | "agents" | "devices" | "storage" | "git" | "server" | "health";
 
-/** What used to be in Settings, by the name links knew it by there, and the Hub part that has it now. */
+/** Each section of the Hub, by the name links know it by, and the part that holds it. */
 export const hubSections = {
   "mcp-servers": "extensions",
   "connected-apps": "extensions",
@@ -13,7 +13,30 @@ export const hubSections = {
   access: "devices",
   "device-hub": "devices",
   "mobile-pairing": "devices",
+  "agents-buddy": "agents",
+  "voice-transcription": "agents",
+  "agents-behavior": "agents",
+  "agents-permissions": "agents",
+  "agents-approvals": "agents",
+  "agents-folders": "agents",
+  "agents-lending": "agents",
+  "agents-sandbox": "agents",
+  "bot-controls": "agents",
+  "files-access": "storage",
+  "files-google-drive": "storage",
+  "files-onedrive": "storage",
+  "files-dropbox": "storage",
+  "files-s3": "storage",
+  "files-webdav": "storage",
+  "files-sftp": "storage",
+  "files-versions": "storage",
+  "files-backups": "storage",
+  "source-control": "git",
+  diffs: "git",
+  worktrees: "git",
   server: "server",
+  maintenance: "health",
+  diagnostics: "health",
 } as const satisfies Record<string, HubPart>;
 
 export type HubSection = keyof typeof hubSections;
@@ -21,15 +44,20 @@ export type HubSection = keyof typeof hubSections;
 export const isHubSection = (value: string): value is HubSection =>
   Object.hasOwn(hubSections, value);
 
-export function hubRoute(part: HubPart, options: { at?: HubSection; tab?: string } = {}): string {
+export function hubRoute(
+  part: HubPart,
+  options: { at?: HubSection; row?: string; tab?: string } = {},
+): string {
   const query = new URLSearchParams({ part });
   if (options.tab) query.set("tab", options.tab);
   if (options.at) query.set("at", options.at);
+  if (options.row) query.set("row", options.row);
   return `/hub?${query}`;
 }
 
-export const hubSectionRoute = (section: HubSection) =>
-  hubRoute(hubSections[section], { at: section });
+/** Where a section is. `row` is the label of the one setting to land on. */
+export const hubSectionRoute = (section: HubSection, row?: string) =>
+  hubRoute(hubSections[section], { at: section, row });
 
 /** Where a page of Settings is now, when it moved to the Hub, such as `/settings/engines-clis`. */
 export function movedSettingsRoute(route: string): string | undefined {
@@ -40,4 +68,5 @@ export function movedSettingsRoute(route: string): string | undefined {
 }
 
 /** Opens the Hub at one of its sections. */
-export const openHubSection = (section: HubSection) => requestOpenRoute(hubSectionRoute(section));
+export const openHubSection = (section: HubSection, row?: string) =>
+  requestOpenRoute(hubSectionRoute(section, row));

@@ -1,6 +1,6 @@
 //! Recalculation: the time budget, the calculation mode and the clock.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -124,10 +124,10 @@ pub fn session_recalculate() -> String {
 /// It used to be, and it also carried `cats` and `series` with **every point
 /// resolved**: `Sheet1!$B$2:$B$4` came back as numbers so the canvas would
 /// never parse a formula. That was the right shape while the canvas drew its
-/// own charts. It stopped being right at `RND-10`, which moved the picture into
-/// [`session_chart_items`](crate::session_chart_items) — the canvas has drawn
-/// from the engine's display list since, and the resolved values here have been
-/// parsed and dropped on the floor by every frame.
+/// own charts. It stopped being right with the change that moved the picture
+/// into [`session_chart_items`](crate::session_chart_items) — the canvas has
+/// drawn from the engine's display list since, and the resolved values here
+/// have been parsed and dropped on the floor by every frame.
 ///
 /// The cost was not small and it was not bounded by the data on the sheet.
 /// Measured native, release:
@@ -140,8 +140,8 @@ pub fn session_recalculate() -> String {
 /// The second row is the one that matters: a series reference is a string out
 /// of an untrusted `.xlsx`, so `$A$1:$A$1048576` costs
 /// [`MAX_SERIES_POINTS`](misty_sheets_layout::chart_data::MAX_SERIES_POINTS)
-/// nulls per series per frame **on a sheet with nothing in it**.
-/// [`SEC-024`'s bound](misty_sheets_layout::chart_data::MAX_SERIES_POINTS)
+/// nulls per series per frame **on a sheet with nothing in it**. [the
+/// bound](misty_sheets_layout::chart_data::MAX_SERIES_POINTS)
 /// stopped that being an out-of-memory kill; it did not stop it being two
 /// megabytes a frame against a 16.7 ms budget.
 #[wasm_bindgen]
@@ -224,7 +224,7 @@ mod chart_frame_payload {
     }
 
     /// An **empty** sheet whose chart names whole columns — what a `.xlsx` can
-    /// say, and what `SEC-024`'s bound leaves after capping.
+    /// say, and what the bound leaves after capping.
     fn empty_book_naming_whole_columns(series: u32) -> Workbook {
         let mut workbook = Workbook::new(Id::from_parts(0x5742, 1));
         let mut sheet = Sheet::new(SheetId(Id::from_parts(0x5348, 1)), "Sheet1");
@@ -256,7 +256,7 @@ mod chart_frame_payload {
 
     /// **A chart's per-frame payload does not depend on what its series name.**
     ///
-    /// This is the `CHT-13` invariant, and it is asserted as an equality
+    /// This is the invariant, and it is asserted as an equality
     /// between two payloads rather than as a size or a duration: a byte count
     /// would have to be re-tuned whenever a field is added, and a wall-clock
     /// assertion on a shared machine is a flaky test that gets deleted.
@@ -265,7 +265,7 @@ mod chart_frame_payload {
     /// differ — the anchors, the offsets and the chart count are identical. The
     /// first names ten thousand rows of real data; the second is an **empty**
     /// sheet whose series each name a whole column, which is what a `.xlsx` is
-    /// free to say and what `SEC-024`'s bound leaves after capping. Under the
+    /// free to say and what the bound leaves after capping. Under the
     /// payload this replaced they came to 592,530 and 2,162,988 bytes.
     #[test]
     fn a_frame_pays_for_the_anchor_not_for_the_data() {
@@ -307,8 +307,7 @@ mod chart_frame_payload {
     }
 }
 
-/// Supply the clock and the random seed the volatile functions read
-/// (`CALC-VOL-01`).
+/// Supply the clock and the random seed the volatile functions read.
 ///
 /// `TODAY`, `NOW`, `RAND` and `RANDBETWEEN` read `Workbook::volatile_now` and
 /// `volatile_seed`, which the engine never sets: a calc engine that reaches for
@@ -354,7 +353,7 @@ pub fn session_set_volatile(now: f64, seed: f64) {
     });
 }
 
-/// Excel's Goal Seek (XL-FEAT-032): the number for the cell at
+/// Excel's Goal Seek: the number for the cell at
 /// `(change_row, change_col)` that makes the formula at `(set_row, set_col)`
 /// evaluate to `target`, both on `sheet`.
 ///
@@ -434,7 +433,7 @@ mod read_only_is_the_hosts {
     /// Read-only is the **host's** setting, not one session's: opening a file
     /// or starting a new workbook installs a new session, and that used to
     /// come up editable. A viewer that loaded a document with `openBytes`
-    /// therefore accepted edits (found with MACRO-02). Every session the host
+    /// therefore accepted edits. Every session the host
     /// installs inherits it, as the clock already does.
     #[test]
     fn a_new_session_keeps_the_hosts_read_only() {

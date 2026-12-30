@@ -1,9 +1,10 @@
 //! Footnote and endnote options end to end through the real driver: `w:numFmt`,
 //! `w:numStart`, `w:numRestart` and `w:pos`.
 //!
-//! FID-L-05 was a "modeled but never consumed" row: `NoteProperties` carried all
-//! four fields and `crates/misty-docs-layout/src/notes.rs` read none of them, so
-//! every note was decimal, continuous, and page-bottom whatever the document said.
+//! Note options were a "modeled but never consumed" row: `NoteProperties` carried
+//! all four fields and `crates/misty-docs-layout/src/notes.rs` read none of them,
+//! so every note was decimal, continuous, and page-bottom whatever the document
+//! said.
 //!
 //! The assertions are therefore made on what a reader of the page sees — the
 //! *string* printed at the reference and at the head of the note body, where the

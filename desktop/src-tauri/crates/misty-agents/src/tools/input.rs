@@ -3,7 +3,9 @@
 
 use serde_json::{json, Map, Value};
 
-use crate::tools::catalog::{valid_desktop_pages, writable_setting_allowlist, ActionSpec, SETTING_VALUES};
+use crate::tools::catalog::{
+    valid_desktop_pages, writable_setting_allowlist, ActionSpec, SETTING_VALUES,
+};
 use crate::tools::ActionId;
 
 const TASK_STATUS: [&str; 7] = [
@@ -39,13 +41,14 @@ pub fn field_json_schema(field: &str) -> Value {
             "description": "The actions the script uses, such as teams.task_list. The owner approves it with these",
         }),
         "argv" | "notChecked" | "networkHosts" | "spaceIds" | "teamIds" | "kinds" | "subjects"
-        | "paths" | "tags" | "deps" | "options" | "types" | "attachmentIds" | "labelIds" => {
+        | "paths" | "tags" | "deps" | "options" | "types" | "attachmentIds" | "labelIds"
+        | "mentions" | "allowedDomains" => {
             json!({ "type": "array", "items": { "type": "string" } })
         }
         "tasks" => json!({
             "type": "array",
             "minItems": 1,
-            "maxItems": 3,
+            "maxItems": 6,
             "items": {
                 "type": "object",
                 "properties": {
@@ -53,6 +56,10 @@ pub fn field_json_schema(field: &str) -> Value {
                     "title": { "type": "string", "description": "A few words the owner sees while it works" },
                     "task": { "type": "string", "description": "Complete instructions" },
                     "projectId": { "type": "string", "description": "The project it works in, from projects.list. Left out, it is the project of this job" },
+                    "targetFolder": { "type": "string", "description": "Optional absolute folder path for the child agent (asks owner confirmation if outside the current folder)" },
+                    "targetHostId": { "type": "string", "description": "Optional confirmed online computer ID from computers.list to run the child agent on" },
+                    "folder": { "type": "string", "description": "Alias for targetFolder" },
+                    "hostId": { "type": "string", "description": "Alias for targetHostId" },
                 },
                 "required": ["agent", "title", "task"],
                 "additionalProperties": false,
@@ -64,16 +71,20 @@ pub fn field_json_schema(field: &str) -> Value {
         "expectedVersion" | "version" | "revision" | "limit" | "minMinutes" | "timeoutSecs"
         | "timeoutSeconds" | "timeoutMs" | "deltaY" | "page" | "slide" | "slideIndex"
         | "number" | "line" | "seq" | "timeLimitSeconds" | "tone" | "baseVersion" | "estimate"
-        | "offset" | "length" | "startLine" | "lineCount" | "maxBytes" => {
+        | "offset" | "length" | "startLine" | "lineCount" | "maxBytes" | "port" | "inMinutes"
+        | "x" | "y" | "x1" | "y1" | "x2" | "y2" | "durationMs" | "remotePort" | "localPort" => {
             json!({ "type": "integer" })
         }
         "includeTeammates" | "includeTrash" | "includeSuggestions" | "includeArchived"
         | "archived" | "pinned" | "force" | "matchCase" | "newTab" | "enabled" | "replaceAll"
         | "all" | "hidden" | "gitignore" | "literal" | "caseInsensitive" | "ready" | "brief"
-        | "browser" | "keepOpen" | "followUp" | "unread" | "peek" | "wait" | "draft" | "open" => {
+        | "keepOpen" | "followUp" | "unread" | "peek" | "wait" | "draft" | "open"
+        | "mirrorToWorkspace" | "resolved" | "waitForReply" | "background" | "again"
+        | "askOwner" => {
             json!({ "type": "boolean" })
         }
-        "value" => json!({ "type": "object" }),
+        "value" | "payload" => json!({ "type": "object" }),
+        "headers" => json!({ "type": "object", "additionalProperties": { "type": "string" } }),
         _ => json!({ "type": "string" }),
     }
 }
@@ -82,6 +93,12 @@ pub fn field_json_schema(field: &str) -> Value {
 fn about(domain: &str, field: &str) -> Option<&'static str> {
     Some(match (domain, field) {
         ("agents", "taskId") => "From agents_start",
+        ("wake", "wakeId") => "From wake_list, or the answer that set it",
+        ("wake", "sessionId") => "From chats_list or build_list_threads",
+        ("swarm", "partId") => "The id of a part, from swarm_read. \"coordinator\" is the coordinator",
+        ("swarm", "questionId") => "From swarm_read",
+        ("swarm", "work") => "New instructions for the part, together with again",
+        ("machine", "processId") => "From machine_run or machine_processes",
         ("agents", "to") => "A taskId from agents_start",
         ("calendar", "from" | "to") => "A time such as 2026-03-09T00:00:00Z",
         ("teams", "projectId") => "From teams_project_list",
@@ -122,9 +139,6 @@ fn about(domain: &str, field: &str) -> Option<&'static str> {
         (_, "cursor") => "`next` or `next_cursor` of the answer before, for what comes after it",
         (_, "contentBase64") => "For a file that isn't text",
         (_, "cronExpr") => "Minute, hour, day, month and weekday, such as 0 9 * * 1-5",
-        (_, "scriptText") => {
-            "Bash, run instead of a prompt. `misty teams.task_list '{\"spaceId\":\"…\"}'` calls an action, after `misty permissions.read` for its page. It can read, and change only what is the owner's own. What it prints wakes the Bot when it is new"
-        }
         (_, "timezone") => "Such as Europe/Paris. Left out, it is the owner's",
         (_, "requestId") => "Any ID you make up. A repeat with the same one isn't done twice",
         (_, "sources") => "What it is based on",
@@ -222,6 +236,54 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
             text("Replace this passage of the Markdown you read. Left out, `mode` says what to do")
         }
         ("notebook", "move", "notebookId") => text("The artifactId of a notebook. Left out, it leaves its notebook"),
+        ("canvas", "draw", "elements") => json!({
+            "type": "array",
+            "description": "Canvas elements to add or update (rectangle, ellipse, diamond, text, arrow, line, frame)",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "type": { "type": "string", "enum": ["rectangle", "ellipse", "diamond", "text", "arrow", "line", "frame"] },
+                    "x": { "type": "number" },
+                    "y": { "type": "number" },
+                    "width": { "type": "number" },
+                    "height": { "type": "number" },
+                    "text": { "type": "string" },
+                    "name": { "type": "string" },
+                    "strokeColor": { "type": "string" },
+                    "backgroundColor": { "type": "string" }
+                },
+                "required": ["type"]
+            }
+        }),
+        ("canvas", "draw", "flows") => json!({
+            "type": "array",
+            "description": "Optional play-through flows referencing element IDs",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "elementId": { "type": "string" },
+                                "label": { "type": "string" },
+                                "note": { "type": "string" }
+                            },
+                            "required": ["elementId", "label"]
+                        }
+                    }
+                },
+                "required": ["name", "steps"]
+            }
+        }),
+        ("canvas", "draw", "replace") => json!({
+            "type": "boolean",
+            "description": "When true, replaces existing canvas elements instead of appending",
+        }),
         ("spaces", "channel_create", "kind") => one_of(&["text", "voice"]),
         ("spaces", "messages_read" | "thread_read", "before") => {
             number("The seq of the oldest message you have, for older ones")
@@ -308,6 +370,65 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
             },
         }),
         ("calendar", "change", "items") => calendar_items(),
+        ("proof", "run", "checkKind") => one_of(&["test", "typecheck", "lint", "build", "other"]),
+        ("proof" | "wake" | "machine", _, "argv") => json!({
+            "type": "array", "minItems": 1, "items": { "type": "string" },
+            "description": "The program and its arguments, one by one. For a pipe, use [\"sh\", \"-c\", \"…\"]",
+        }),
+        ("proof" | "wake" | "machine", _, "cwd") => text("A folder inside this chat's folder. Left out, the folder itself"),
+        ("proof", "add", "path") => text("A picture or a video inside this chat's folder"),
+        ("proof", "checklist", "items") => json!({
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": text("Of an item that is there. Left out, it is a new one"),
+                    "label": text("What has to be true when the work is done. A new item needs it"),
+                    "done": { "type": "boolean" },
+                    "proofIds": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "The proofs that show it, from proof_run and proof_add. Done needs one that passed",
+                    },
+                    "skip": text("Why you can't do it"),
+                },
+                "additionalProperties": false,
+            },
+        }),
+        ("wake", "at", "at") => text("A time such as 2026-03-09T14:00:00Z"),
+        ("wake", "at", "inMinutes") => json!({ "type": "integer", "minimum": 1, "maximum": 43_200 }),
+        ("wake", _, "note") => text("What to do in that turn, written for yourself"),
+        ("swarm", "plan", "parts") => json!({
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 24,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": text("A short name such as api or phone-ui. One that is there is changed"),
+                    "title": text("A few words the owner sees"),
+                    "work": text("Complete instructions for its chat"),
+                    "dependsOn": { "type": "array", "items": { "type": "string" }, "description": "The ids of parts that have to be done first" },
+                    "files": { "type": "array", "items": { "type": "string" }, "description": "The files and folders only this part changes, such as src/api/" },
+                    "agent": text("An agent's ID from agents_list. Left out, the one the owner chose"),
+                    "model": { "type": "string" },
+                    "drop": { "type": "boolean", "description": "Take a part that hasn't started out of the plan" },
+                },
+                "required": ["id"],
+                "additionalProperties": false,
+            },
+        }),
+        ("swarm", "note", "noteKind") => one_of(&["note", "rule"]),
+        ("swarm", "report", "outcome") => one_of(&["done", "blocked"]),
+        ("swarm", "integrate", "checks") => json!({
+            "type": "array",
+            "maxItems": 8,
+            "description": "Commands to run on the joined branch, each as a program and its arguments",
+            "items": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        }),
+        ("machine", "output", "offset") => number("Where to go on, from `next` of the answer before"),
         ("bots", "checklist", "items") => json!({
             "type": "array",
             "minItems": 1,
@@ -385,6 +506,13 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
             "type": "boolean",
             "description": "Open the new thread tab in Build immediately (defaults to true)",
         }),
+        ("proposals", "create", "kind") => {
+            one_of(&["trigger", "connector", "sandbox_setup", "skill_change", "dashboard_metric"])
+        }
+        ("proposals", "create", "payload") => json!({
+            "type": "object",
+            "description": "Structured proposal fields for the chosen kind",
+        }),
         ("memory", "remember", "replacesId") => text("The fact this takes the place of, from memory_recall"),
         ("memory", "remember", "title") => text("Keeps it as a How-to under this name, instead of as a fact"),
         ("memory", "open" | "forget", "id") => text("From memory_recall"),
@@ -442,7 +570,10 @@ fn compact_schema(schema: &Value, optional: bool) -> Value {
                         let compacted_props: Map<String, Value> = props
                             .iter()
                             .map(|(name, prop)| {
-                                (name.clone(), compact_schema(prop, !required.contains(name.as_str())))
+                                (
+                                    name.clone(),
+                                    compact_schema(prop, !required.contains(name.as_str())),
+                                )
                             })
                             .collect();
                         out.insert(key.clone(), Value::Object(compacted_props));
@@ -454,9 +585,9 @@ fn compact_schema(schema: &Value, optional: bool) -> Value {
             if let Some(Value::Array(branches)) = out.remove("anyOf") {
                 let mut flat: Vec<Value> = Vec::new();
                 for branch in branches {
-                    let is_null = branch
-                        .as_object()
-                        .is_some_and(|obj| obj.len() == 1 && obj.get("type") == Some(&json!("null")));
+                    let is_null = branch.as_object().is_some_and(|obj| {
+                        obj.len() == 1 && obj.get("type") == Some(&json!("null"))
+                    });
                     if optional && is_null {
                         continue;
                     }
@@ -513,6 +644,7 @@ pub fn input_schema(spec: &ActionSpec) -> Value {
 fn may_be_empty(spec: &ActionSpec, field: &str) -> bool {
     matches!(field, "content" | "newText" | "markdown")
         || (spec.domain == "pages" && field == "body")
+        || (spec.domain == "swarm" && field == "text")
         || spec.domain == "computer"
 }
 

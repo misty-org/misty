@@ -12,7 +12,7 @@ import {
   Surface,
   Text,
 } from "@misty/ui";
-import type { EngineId } from "./engines";
+import type { ConfigurableEngineId } from "./engines";
 import {
   CLAUDE_MODEL_SLOTS,
   isOfficialAnthropicEndpoint,
@@ -63,7 +63,7 @@ function OfficialPresetSection({
   official,
   onSelect,
 }: {
-  engine: EngineId;
+  engine: ConfigurableEngineId;
   official: boolean;
   onSelect: () => void;
 }) {
@@ -174,7 +174,13 @@ function FetchedModels({ models }: { models: string[] }) {
   );
 }
 
-export function ProviderPresetSections({ engine, form }: { engine: EngineId; form: ProviderForm }) {
+export function ProviderPresetSections({
+  engine,
+  form,
+}: {
+  engine: ConfigurableEngineId;
+  form: ProviderForm;
+}) {
   const isClaude = engine === "claude";
   const isCodex = engine === "codex";
   return (
@@ -204,7 +210,7 @@ export function ProviderBasicFields({
   form,
   hasKey,
 }: {
-  engine: EngineId;
+  engine: ConfigurableEngineId;
   form: ProviderForm;
   hasKey: boolean;
 }) {
@@ -266,7 +272,13 @@ export function ProviderBasicFields({
   );
 }
 
-export function ClaudeFormSections({ engine, form }: { engine: EngineId; form: ProviderForm }) {
+export function ClaudeFormSections({
+  engine,
+  form,
+}: {
+  engine: ConfigurableEngineId;
+  form: ProviderForm;
+}) {
   const [jsonOpen, setJsonOpen] = useState(true);
   if (engine !== "claude") return null;
   const { value, slots, setSlots } = form;
@@ -350,7 +362,13 @@ export function ClaudeFormSections({ engine, form }: { engine: EngineId; form: P
   );
 }
 
-export function FlatModelSection({ engine, form }: { engine: EngineId; form: ProviderForm }) {
+export function FlatModelSection({
+  engine,
+  form,
+}: {
+  engine: ConfigurableEngineId;
+  form: ProviderForm;
+}) {
   if (engine === "claude" || engine === "codex") return null;
   return (
     <div className="grid gap-2">
@@ -378,7 +396,7 @@ export function CodexFormSections({
   form,
   hasKey,
 }: {
-  engine: EngineId;
+  engine: ConfigurableEngineId;
   form: ProviderForm;
   hasKey: boolean;
 }) {

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Settings2 } from "lucide-react";
+import { Hammer, Settings2 } from "lucide-react";
 import { ChoiceGroup, MenuItem, SidewaysScroll } from "@misty/ui";
-import { ProjectRepositorySurface } from "@/features/spaces/tasks/ProjectRepositorySurface";
-import type { StartRepositoryWorkspace } from "@/features/spaces/tasks/ProjectRepositoryViews";
+import { useProjectCheckout } from "@/features/spaces/code-review/project_repository_store";
+import { ProjectRepositorySurface } from "@/features/spaces/code-review/ProjectRepositorySurface";
+import type { StartRepositoryWorkspace } from "@/features/spaces/code-review/ProjectRepositoryViews";
 import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
 import { TeamsInbox } from "@/features/spaces/tasks/TeamsInbox";
 import type { TasksPageState, TasksSurface } from "@/features/spaces/tasks/use_tasks_page_state";
@@ -11,29 +12,29 @@ import { PlaceBar, PlaceFrame } from "./PlaceFrame";
 const surfaces: readonly { value: TasksSurface; label: string }[] = [
   { value: "prs", label: "Pull requests" },
   { value: "issues", label: "Issues" },
-  { value: "diffs", label: "Changes" },
-  { value: "commits", label: "Commits" },
 ];
 
-/** A team's repository, or what every team's repository has open for review. */
+/**
+ * What a team's repository has open for review, or every team's. Its files, changes and commits are
+ * in Build.
+ */
 export function RepositoryPage({
   s,
   lead,
-  onExternalIssues,
+  onOpenInBuild,
   startRepositoryWorkspace,
   onTaskCreated,
 }: {
   s: TasksPageState;
   lead?: ReactNode;
-  onExternalIssues?(): void;
+  /** Opens a checkout's changes and commits. */
+  onOpenInBuild?(checkout: string): void;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
   onTaskCreated(taskId: string, spaceId?: string): void;
 }) {
   const { team, teams, wanted, setWanted, go } = s;
   const settingsFor = (id: string) => go({ kind: "settings", id });
-  // Every team at once has what waits on people, not files.
-  const offered = team ? surfaces : surfaces.slice(0, 2);
-  const surface = offered.some(({ value }) => value === wanted) ? wanted : "prs";
+  const checkout = useProjectCheckout(team?.id);
   return (
     <PlaceFrame
       label={team ? "Repository" : "Reviews"}
@@ -45,13 +46,20 @@ export function RepositoryPage({
           lead={lead}
           menu={
             team ? (
-              <MenuItem
-                icon={Settings2}
-                label="Team settings"
-                onSelect={() => settingsFor(team.id)}
-              />
-            ) : onExternalIssues ? (
-              <MenuItem label="Linear and Jira issues" onSelect={onExternalIssues} />
+              <>
+                {checkout && onOpenInBuild ? (
+                  <MenuItem
+                    icon={Hammer}
+                    label="Changes and commits in Build"
+                    onSelect={() => onOpenInBuild(checkout)}
+                  />
+                ) : null}
+                <MenuItem
+                  icon={Settings2}
+                  label="Team settings"
+                  onSelect={() => settingsFor(team.id)}
+                />
+              </>
             ) : undefined
           }
         />,
@@ -59,12 +67,7 @@ export function RepositoryPage({
           key="tools"
           start={
             <SidewaysScroll fade>
-              <ChoiceGroup
-                label="Shows"
-                value={surface}
-                onChange={setWanted}
-                options={[...offered]}
-              />
+              <ChoiceGroup label="Shows" value={wanted} onChange={setWanted} options={surfaces} />
             </SidewaysScroll>
           }
         />,
@@ -74,7 +77,7 @@ export function RepositoryPage({
         <ProjectRepositorySurface
           spaceId={team.space_id}
           team={team}
-          surface={surface}
+          surface={wanted}
           startRepositoryWorkspace={startRepositoryWorkspace}
           onOpenSettings={() => settingsFor(team.id)}
           onTaskCreated={(taskId) => onTaskCreated(taskId, team.space_id)}
@@ -83,7 +86,7 @@ export function RepositoryPage({
         <TeamsInbox
           spaces={s.spaces}
           teams={teams}
-          source={surface === "issues" ? "issues" : "prs"}
+          source={wanted}
           startRepositoryWorkspace={startRepositoryWorkspace}
           onTeam={(id) => go({ kind: "team", id })}
           onOpenSettings={settingsFor}

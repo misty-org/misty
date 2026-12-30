@@ -118,10 +118,8 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
 
   const complete = () => {
     if (!ready.length || !current()) return;
-    const setup = useSetupStore.getState();
-    if (!setup.welcomed) setup.askTabSide();
-    setup.finishWelcome();
-    navigate(from ?? routes.agents, { replace: true });
+    useSetupStore.getState().finishWelcome();
+    navigate(from ?? routes.build, { replace: true });
   };
 
   const page = { label: "Setup steps", steps: steps.length, current: steps.indexOf(step) };
@@ -145,7 +143,7 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
         page={page}
         current={current}
         onDone={() =>
-          spaceOnly ? navigate(from ?? routes.agents, { replace: true }) : setStep("agents")
+          spaceOnly ? navigate(from ?? routes.build, { replace: true }) : setStep("agents")
         }
       />
     );

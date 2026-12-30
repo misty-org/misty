@@ -8,7 +8,7 @@
 //! glyph, its running header and footer, its resolved `PAGE`/`NUMPAGES` fields,
 //! its page borders. Not "the same boundaries" — a window that paginated
 //! identically but resolved `NUMPAGES` from its own length would still show the
-//! user a wrong number, which is the specific trap `docs/113` §7's fourth
+//! user a wrong number, which is the specific trap the fourth
 //! unknown names.
 //!
 //! The corpus is deliberately built so that the assertions can fail:
@@ -860,7 +860,7 @@ fn numbered(count: u64) -> Document {
 /// **The property the prefix measure rests on:** a document measured in chunks
 /// is the same document as one measured whole.
 ///
-/// `docs/116` §7 trades an exact page count at open for a first frame that
+/// The design trades an exact page count at open for a first frame that
 /// arrives in bounded time. That trade is only sound if the pages the prefix
 /// reports are the real ones — not approximations refined later — because they
 /// are what the reader scrolls, clicks and prints against from the first frame.

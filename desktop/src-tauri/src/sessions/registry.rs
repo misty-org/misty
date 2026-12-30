@@ -1,8 +1,9 @@
 //! Agent sessions and the runtimes they are bound to, saved in `misty.db`.
 
+use misty_core::clock::now_ms;
+use misty_core::storage::store::Store;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use misty_core::storage::store::Store;
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;
@@ -27,8 +28,6 @@ pub struct AgentSessionRecord {
     #[serde(default)]
     pub status_detail: String,
     #[serde(default)]
-    pub linked_task_id: Option<String>,
-    #[serde(default)]
     pub linked_space_id: Option<String>,
     #[serde(default)]
     pub archived: bool,
@@ -46,13 +45,6 @@ fn default_idle() -> String {
     "idle".into()
 }
 
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
-}
-
 fn normalize_status(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
         "needs_you" | "needs-you" | "needs_input" | "blocked" | "approval" | "error" => "needs_you",
@@ -67,7 +59,7 @@ pub fn list_sessions(store: &Store, account: &str) -> Result<Vec<AgentSessionRec
         .prepare(
             "SELECT session_id, account, workspace_id, checkout_id, active_device_id,
                     owner_lease_epoch, agent_name, provider, model, status, status_detail,
-                    linked_task_id, linked_space_id, archived, created_at, last_activity_at
+                    linked_space_id, archived, created_at, last_activity_at
              FROM agent_sessions
              WHERE account = ?1 AND archived = 0
              ORDER BY last_activity_at DESC",
@@ -87,11 +79,10 @@ pub fn list_sessions(store: &Store, account: &str) -> Result<Vec<AgentSessionRec
                 model: row.get(8)?,
                 status: row.get(9)?,
                 status_detail: row.get(10)?,
-                linked_task_id: row.get(11)?,
-                linked_space_id: row.get(12)?,
-                archived: row.get::<_, i64>(13)? != 0,
-                created_at: row.get(14)?,
-                last_activity_at: row.get(15)?,
+                linked_space_id: row.get(11)?,
+                archived: row.get::<_, i64>(12)? != 0,
+                created_at: row.get(13)?,
+                last_activity_at: row.get(14)?,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -111,8 +102,8 @@ pub fn upsert_session(
         "INSERT INTO agent_sessions (
             session_id, account, workspace_id, checkout_id, active_device_id,
             owner_lease_epoch, agent_name, provider, model, status, status_detail,
-            linked_task_id, linked_space_id, archived, created_at, last_activity_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+            linked_space_id, archived, created_at, last_activity_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
          ON CONFLICT(session_id) DO UPDATE SET
             workspace_id = excluded.workspace_id,
             checkout_id = excluded.checkout_id,
@@ -123,7 +114,6 @@ pub fn upsert_session(
             model = excluded.model,
             status = excluded.status,
             status_detail = excluded.status_detail,
-            linked_task_id = excluded.linked_task_id,
             linked_space_id = excluded.linked_space_id,
             archived = excluded.archived,
             last_activity_at = excluded.last_activity_at",
@@ -139,7 +129,6 @@ pub fn upsert_session(
             session.model,
             status,
             session.status_detail,
-            session.linked_task_id,
             session.linked_space_id,
             if session.archived { 1 } else { 0 },
             if session.created_at > 0 {
@@ -273,7 +262,6 @@ mod tests {
             model: "claude-opus-4-6".into(),
             status: "working".into(),
             status_detail: "Editing".into(),
-            linked_task_id: None,
             linked_space_id: None,
             archived: false,
             created_at: 100,

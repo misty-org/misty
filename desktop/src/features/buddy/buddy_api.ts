@@ -1,12 +1,7 @@
 import type { BuddyCaptionState, BuddyProactiveCardItem, UserStroke } from "@misty/ui";
+import { buddyHotkeysAPI } from "@/native/buddy_hotkeys";
 import { invoke } from "@/native/invoke";
 import type { BuddySnapshot } from "./buddy_controls";
-
-export interface BuddyHotkeyConfig {
-  buddyShortcut: string;
-  dictationShortcut: string;
-  enabled: boolean;
-}
 
 export type BuddyTtsProvider = "local" | "openai" | "eleven_labs" | "gemini";
 
@@ -114,15 +109,6 @@ export interface BuddyProactiveSnapshot {
   routines: BuddyRoutine[];
 }
 
-export interface BuddyBrowserBridgeStatus {
-  running: boolean;
-  port: number;
-  endpoint: string;
-  tokenPreview: string;
-  connectedTabUrl: string | null;
-  connectedTabTitle: string | null;
-}
-
 export interface BuddyDictationEvent {
   active: boolean;
   transcribing: boolean;
@@ -133,9 +119,7 @@ export interface BuddyDictationEvent {
 export type { BuddyCaptionState };
 
 export const buddyAPI = {
-  hotkeysGet: () => invoke<BuddyHotkeyConfig>("buddy_hotkeys_get"),
-  hotkeysSet: (config: BuddyHotkeyConfig) =>
-    invoke<BuddyHotkeyConfig>("buddy_hotkeys_set", { config }),
+  ...buddyHotkeysAPI,
 
   ttsGet: () => invoke<BuddyTtsState>("buddy_tts_get"),
   ttsSet: (config: BuddyTtsConfig) => invoke<BuddyTtsConfig>("buddy_tts_set", { config }),
@@ -148,9 +132,6 @@ export const buddyAPI = {
   cardDismiss: () => invoke<void>("buddy_card_dismiss"),
   cardAskPart: (partLabel: string, description?: string) =>
     invoke<BuddySnapshot>("buddy_card_ask_part", { partLabel, description }),
-  cardShowDemo: (kind: "diagram" | "image" | "scene3d") =>
-    invoke<string>("buddy_card_show_demo", { kind }),
-  testMath: () => invoke<string>("buddy_test_math"),
 
   proactiveSnapshot: () => invoke<BuddyProactiveSnapshot>("buddy_proactive_snapshot"),
   proactiveUpdate: (patch: {
@@ -170,11 +151,6 @@ export const buddyAPI = {
   routineUpsert: (routine: BuddyRoutine) =>
     invoke<BuddyProactiveSnapshot>("buddy_routine_upsert", { routine }),
   routineRemove: (id: string) => invoke<BuddyProactiveSnapshot>("buddy_routine_remove", { id }),
-
-  bridgeStatus: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_status"),
-  bridgeStart: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_start"),
-  bridgeToken: () => invoke<string>("buddy_bridge_token"),
-  bridgeRotate: () => invoke<BuddyBrowserBridgeStatus>("buddy_bridge_rotate"),
 
   setDrawMode: (active: boolean) => invoke<boolean>("buddy_draw_mode", { active }),
   submitDrawing: (strokes: UserStroke[], prompt?: string) =>

@@ -64,7 +64,7 @@ test(
       assert.throws(() => checkWorkerSources(root), /Missing Tauri externalBin misty-agents/);
       writeFileSync(config, saved);
     }
-    remove("desktop/src-tauri/crates/misty-agents/src/host/paired_stream.rs", /requires .*paired_stream.rs/);
+    remove("desktop/src-tauri/crates/misty-agents/src/host/remote/paired_stream.rs", /requires .*paired_stream.rs/);
     remove("desktop/src-tauri/crates/misty-agents/src/host/sounds/warm_keys_falling.mp3", /requires .*warm_keys_falling/);
   },
 );

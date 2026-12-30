@@ -37,7 +37,7 @@ impl Bridge {
         command
             .args([
                 "--exact",
-                "terminal::platform::remote_bridge_tests::bridge_child",
+                "host::terminal::platform::remote_bridge_tests::bridge_child",
                 "--nocapture",
             ])
             .env("MISTY_HOST_BRIDGE_TEST_SOCKET", &path)

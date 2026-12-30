@@ -5,14 +5,14 @@
 //!
 //! # Why a package, and why here
 //!
-//! The crate's own `tests.rs` already holds the body of HF-174's work:
+//! The crate's own `tests.rs` already holds the body of the work:
 //! `a_document_that_loses_nothing_reports_nothing` pins an empty report for a
 //! document built of no-op markup, `the_corpus_reports_exactly_these_findings`
 //! pins an exact count per committed fixture, and each conditional arm of the
 //! no-op class has a both-halves unit test. Two things that file cannot reach are
 //! here instead.
 //!
-//! **The misattribution.** HF-174's last named item is not a no-op arm at all:
+//! **The misattribution.** The last named item is not a no-op arm at all:
 //! *"`a:moveTo` inside `a:custGeom` is reported through the tracked-revision arm,
 //! so a document with zero tracked changes reports five dropped moves."* The
 //! WordprocessingML tracked move `w:moveTo` and the DrawingML path command
@@ -23,16 +23,16 @@
 //! arm is written *first*, ahead of the revision arms — and **nothing enforces an
 //! ordering except a test that notices when it changes.** This file is that test.
 //!
-//! **The lone-picture transform.** HF-243's attribute gate found
+//! **The lone-picture transform.** The attribute gate found
 //! `is_drawing_scaffolding` silencing `a:off`, `a:ext` and `a:prstGeom`
-//! unconditionally, which is the defect FID-P-03 had already found three times in
-//! that same list (`wp:effectExtent`, `a:graphicFrameLocks`, `a:picLocks`). Those
-//! three now have conditional arms, and a conditional arm needs **both** halves
-//! guarded or it is half a rule: silencing the populated form hides a real loss,
-//! and reporting the empty form is the false-finding defect HF-174 is about. The
-//! gate itself proves the loud half (that is how it declares the attribute read);
-//! only a test can prove the quiet half, because "reports nothing" is invisible to
-//! a gate looking for unreported losses.
+//! unconditionally, which is the defect an earlier change had already found three
+//! times in that same list (`wp:effectExtent`, `a:graphicFrameLocks`,
+//! `a:picLocks`). Those three now have conditional arms, and a conditional arm
+//! needs **both** halves guarded or it is half a rule: silencing the populated
+//! form hides a real loss, and reporting the empty form is the false-finding
+//! defect an earlier change is about. The gate itself proves the loud half (that
+//! is how it declares the attribute read); only a test can prove the quiet half,
+//! because "reports nothing" is invisible to a gate looking for unreported losses.
 //!
 //! Both need a drawing inside a real package rather than a bare document part: the
 //! picture arms consult `wp:extent` and a resolved `a:blip@r:embed`, so the media
@@ -240,7 +240,7 @@ fn a_custom_geometry_path_command_is_not_a_tracked_move() {
         revision_kinds(&imported.document),
     );
 
-    // And in the report, where HF-174 counted it: five findings named `moveTo`.
+    // And in the report, where it was counted: five findings named `moveTo`.
     for misattributed in ["moveTo", "moveFrom", "ins", "del"] {
         assert!(
             !imported.features.contains(misattributed),
@@ -379,7 +379,7 @@ fn first_text_box(document: &Document) -> Option<&misty_docs_model::v1::TextBox>
     }
 }
 
-/// `docs/181` §12, lane families-b: a DrawingML text box is modelled (its
+/// Lane families-b: a DrawingML text box is modelled (its
 /// paragraphs are a surface), so its drawing lost nothing, and the import must
 /// not say it did. It used to report the `w:drawing` as omitted, because the
 /// drawing held no picture once the text box had been taken out of it, and the

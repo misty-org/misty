@@ -1,6 +1,15 @@
 import { peopleWithRole } from "@misty/work/spaces/space_rights";
-import { ArrowDown, ArrowUp, Link2, Lock, Plus, SlidersHorizontal, Users, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import {
+  GripVertical,
+  Link2,
+  Lock,
+  Plus,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
+  X,
+} from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import {
   FramedBar,
   FramedPage,
@@ -12,11 +21,12 @@ import {
   Portal,
   RoleDot,
   RowGroupStack,
-  RowTools,
   SectionHeading,
   Text,
   WorkspaceOverlay,
+  reorderIds,
   spaceIcons,
+  usePointerReorder,
 } from "@misty/ui";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type {
@@ -36,6 +46,7 @@ import { SpaceSecuritySection } from "./SpaceSecuritySection";
 import { SpaceInvitationsPage, SpacePeoplePage } from "./PeoplePage";
 import { SpaceRolePage, useSpaceRolesState } from "./RolesPage";
 import { SpaceChannelPage } from "./SpaceChannelPage";
+import { TeamEnvironmentSection } from "./team-env/TeamEnvironmentSection";
 import { useRolesView } from "./roles_view_store";
 import { useSpaceInvitations } from "./space_people";
 import {
@@ -50,6 +61,7 @@ type Route =
   | { kind: "general" }
   | { kind: "people" }
   | { kind: "invitations" }
+  | { kind: "team-env" }
   | { kind: "role"; id: string; initialTab?: "permissions" | "members" | "customize" }
   | { kind: "channel"; id: string };
 
@@ -152,6 +164,27 @@ export function SpaceSettings(props: {
     ...layout.categories.flatMap((group) => group.channels),
   ];
 
+  const roleReorderScope = useId();
+  const customRoleIds = rolesState.custom.map((item) => item.id);
+  const reorderCustomRoles = (id: string, target: string, after: boolean) => {
+    const dragged = rolesState.custom.find((item) => item.id === id);
+    if (!dragged || !rolesState.editable(dragged)) return;
+    rolesState.reorder(reorderIds(customRoleIds, [id], target, after));
+  };
+  const roleReorder = usePointerReorder<HTMLDivElement>({
+    scope: roleReorderScope,
+    axis: "y",
+    getDrag: (id) => {
+      const item = rolesState.custom.find((entry) => entry.id === id);
+      return item && rolesState.editable(item) ? { id, label: item.name } : null;
+    },
+    onDrop: (drag, target, after) => reorderCustomRoles(drag.id, target, after),
+    onKeyboardMove: (id, direction) => {
+      const target = customRoleIds[customRoleIds.indexOf(id) + direction];
+      if (target) reorderCustomRoles(id, target, direction === 1);
+    },
+  });
+
   const sidebar = (
     <nav
       aria-label="Preferences sections"
@@ -199,6 +232,15 @@ export function SpaceSettings(props: {
             ) : null}
           </NavRow>
         ) : null}
+        <NavRow
+          compact
+          tone="page"
+          current={resolvedRoute.kind === "team-env"}
+          onClick={() => select({ kind: "team-env" })}
+        >
+          <ShieldCheck aria-hidden="true" />
+          <NavRowLabel className="flex-1">Team agents</NavRowLabel>
+        </NavRow>
       </NavList>
 
       {rolesState.canRoles ? (
@@ -220,52 +262,38 @@ export function SpaceSettings(props: {
             <PaneLoading label="Loading roles" inline />
           ) : (
             <NavList>
-              {rolesState.custom.map((item, index) => {
-                const canEdit = rolesState.editable(item);
-                const canUp = canEdit && index > 0;
-                const canDown = canEdit && index < rolesState.custom.length - 1;
-                return (
-                  <NavRow
-                    key={item.id}
-                    compact
-                    tone="page"
-                    current={resolvedRoute.kind === "role" && resolvedRoute.id === item.id}
-                    onClick={() => select({ kind: "role", id: item.id })}
-                  >
-                    <RoleDot color={item.color} />
-                    <NavRowLabel className="flex-1">{item.name}</NavRowLabel>
-                    {canUp || canDown ? (
-                      <RowTools reveal="hover">
-                        {canUp ? (
-                          <IconButton
-                            label={`Move ${item.name} up`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              rolesState.move(item, -1);
-                            }}
+              <div {...roleReorder} className="flex flex-col gap-0.5">
+                {rolesState.custom.map((item) => {
+                  const canEdit = rolesState.editable(item);
+                  return (
+                    <div key={item.id} data-reorder-item={canEdit ? item.id : undefined}>
+                      <NavRow
+                        compact
+                        tone="page"
+                        current={resolvedRoute.kind === "role" && resolvedRoute.id === item.id}
+                        data-reorder-handle={canEdit ? "" : undefined}
+                        data-reorder-preview={canEdit ? "" : undefined}
+                        onClick={() => select({ kind: "role", id: item.id })}
+                      >
+                        {canEdit ? (
+                          <Text
+                            bare
+                            tone="muted"
+                            className="flex shrink-0 cursor-grab opacity-60 active:cursor-grabbing"
                           >
-                            <ArrowUp />
-                          </IconButton>
+                            <GripVertical aria-hidden className="size-(--ui-icon-detail)" />
+                          </Text>
                         ) : null}
-                        {canDown ? (
-                          <IconButton
-                            label={`Move ${item.name} down`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              rolesState.move(item, 1);
-                            }}
-                          >
-                            <ArrowDown />
-                          </IconButton>
-                        ) : null}
-                      </RowTools>
-                    ) : null}
-                    <Text bare size="meta" tone="muted">
-                      {peopleWithRole(rolesState.members, item.id).length}
-                    </Text>
-                  </NavRow>
-                );
-              })}
+                        <RoleDot color={item.color} />
+                        <NavRowLabel className="flex-1">{item.name}</NavRowLabel>
+                        <Text bare size="meta" tone="muted">
+                          {peopleWithRole(rolesState.members, item.id).length}
+                        </Text>
+                      </NavRow>
+                    </div>
+                  );
+                })}
+              </div>
               {rolesState.everyone ? (
                 <NavRow
                   compact
@@ -359,6 +387,8 @@ export function SpaceSettings(props: {
                   <SpacePeoplePage space={space} bar={renderBar} />
                 ) : resolvedRoute.kind === "invitations" ? (
                   <SpaceInvitationsPage space={space} bar={renderBar} />
+                ) : resolvedRoute.kind === "team-env" ? (
+                  <TeamEnvironmentSection space={space} />
                 ) : resolvedRoute.kind === "role" ? (
                   activeRole ? (
                     <SpaceRolePage

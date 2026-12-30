@@ -1,4 +1,4 @@
-//! Non-printing characters — Word's ¶ button, ONLYOFFICE's `mniHiddenChars`.
+//! Non-printing characters — Word's ¶ button.
 //!
 //! The pilcrow at a paragraph mark, the arrow inside a tab's advance, the dot at
 //! a space's centre, the return arrow at a line break, and the rule at a page or
@@ -50,10 +50,9 @@
 //!
 //! # Drawn as geometry, not as glyphs
 //!
-//! Word and ONLYOFFICE both draw these as characters: ONLYOFFICE emits U+00B6 /
-//! U+00B7 from the run's own font and has to **bundle a private symbol font**
-//! (`ASCW3`, ten glyphs, embedded as base64) for the tab and line-break arrows,
-//! because ordinary text faces do not carry U+2192 or U+21B5.
+//! Word draws these as characters. Doing that needs a face that carries them,
+//! and ordinary text faces do not carry U+2192 or U+21B5 for the tab and
+//! line-break arrows, so a private symbol font would have to be **bundled**.
 //!
 //! This module draws every mark from the display list's existing geometry
 //! primitives instead. Three reasons, in order:
@@ -64,30 +63,28 @@
 //!    stack so it could shape five symbols would be a layering regression at the
 //!    one place the engine keeps clean.
 //! 2. **Determinism.** A glyph mark looks different per resolved face and turns
-//!    into tofu on a face that lacks the codepoint — which is exactly why
-//!    ONLYOFFICE had to bundle a font. Geometry is identical on every build,
-//!    every platform and every document font.
+//!    into tofu on a face that lacks the codepoint. Geometry is identical on
+//!    every build, every platform and every document font.
 //! 3. **Precedent.** [`crate::compose`]'s emphasis marks (`w:em`) already made
 //!    this call for this reason.
 //!
 //! The cost, stated plainly: these are *approximations* of the glyph forms, not
 //! the glyphs. The pilcrow is a filled lobe with two stems rather than a typeset
 //! ¶, and the page-break rule carries no `Page Break` label because a label is
-//! text. Both are recorded in `docs/153` rather than left ambiguous.
+//! text.
 //!
-//! # Deliberate differences from Word / ONLYOFFICE
+//! # Deliberate differences from Word
 //!
 //! - **Every whitespace gets the same dot.** Word shows a raised circle for a
-//!   non-breaking space and a different mark for the fixed-width spaces;
-//!   ONLYOFFICE maps U+00A0/U+2002/U+2003 to `°` and U+2005 to `|`. Telling them
-//!   apart needs the source character at paint time, and a
+//!   non-breaking space and a different mark for the fixed-width spaces. Telling
+//!   them apart needs the source character at paint time, and a
 //!   [`GlyphRun`](crate::text::GlyphRun) deliberately carries a node anchor
 //!   rather than its text (a copy per run would be paid by every document). The
 //!   shaper's [`Glyph::is_whitespace`](crate::text::Glyph::is_whitespace) is what
 //!   is available, so one dot is what is drawn. Adding a whitespace *kind* to the
 //!   glyph is the follow-up; it costs no memory (the field packs into existing
 //!   padding) and is not guessed at here.
-//! - **No end-of-cell mark.** Word and ONLYOFFICE draw ¤ instead of ¶ on the last
+//! - **No end-of-cell mark.** Word draws ¤ instead of ¶ on the last
 //!   paragraph of a table cell. We draw ¶ there.
 //! - **No section-break rule.** A section end is not visible from one page:
 //!   composition is handed a single [`Page`](crate::page::Page), and a continuous
@@ -95,9 +92,8 @@
 //!   It needs a section-end flag on the fragment, which is a layout change, not a
 //!   paint one. Page and column break rules, which a line *does* carry, are
 //!   drawn.
-//! - **Marks follow the text colour.** ONLYOFFICE hard-codes black for the tab
-//!   and break marks while the pilcrow and space dot follow the run colour — so
-//!   their tab arrows vanish on a dark page. One rule here: every mark takes the
+//! - **Marks follow the text colour.** Black tab and break marks would vanish on
+//!   a dark page. One rule here: every mark takes the
 //!   line's own ink unless the host overrides it.
 //! - **An empty centred paragraph's pilcrow sits at the centre**, where Word
 //!   puts it: the flow leaves a zero-glyph anchor run at an aligned empty
@@ -298,9 +294,7 @@ impl MarkLayer {
     /// there is room for the whole arrow and otherwise shortened from the tail so
     /// the **head** stays visible.
     ///
-    /// That is ONLYOFFICE's rule (they centre the glyph and crop its tail when
-    /// the tab is narrower than the arrow), and it is the right one: the head is
-    /// what identifies the mark and says which way the tab ran.
+    /// The head is what identifies the mark and says which way the tab ran.
     fn tab(&mut self, extent: TabExtent, origin_x: Twip, baseline: Twip, style: LineInk) {
         let width = extent.width();
         let thickness = style.em_frac(1, 18).max(MIN_INK);

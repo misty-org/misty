@@ -187,15 +187,56 @@ function replaceIn(profile: string, now: number, remove: (path: string) => void)
     remove(join(profile, ".fingerprint", unit.dir));
     remove(join(profile, "build", unit.dir));
   }
+  const liveHashes = new Set(
+    listOf(join(profile, ".fingerprint"))
+      .map((dir) => {
+        const split = dir.lastIndexOf("-");
+        return split > 0 ? dir.slice(split + 1) : "";
+      })
+      .filter((hash) => /^[0-9a-f]{16}$/.test(hash) && !oldHashes.has(hash)),
+  );
   const deps = join(profile, "deps");
   for (const file of listOf(deps)) {
+    if (file === "libmisty_lib.a") {
+      remove(join(deps, file));
+      continue;
+    }
     const match = /-([0-9a-f]{16})(?:\.|$)/.exec(file);
-    if (match && oldHashes.has(match[1])) remove(join(deps, file));
+    if (!match) continue;
+    const hash = match[1];
+    if (oldHashes.has(hash)) {
+      remove(join(deps, file));
+    } else if (
+      liveHashes.size > 0 &&
+      !liveHashes.has(hash) &&
+      now - mtimeOf(join(deps, file)) > RECENT_MS
+    ) {
+      remove(join(deps, file));
+    }
+  }
+  const staleStaticLib = join(profile, "libmisty_lib.a");
+  if (existsSync(staleStaticLib)) remove(staleStaticLib);
+  const buildDir = join(profile, "build");
+  if (liveHashes.size > 0) {
+    for (const dir of listOf(buildDir)) {
+      const split = dir.lastIndexOf("-");
+      const hash = split > 0 ? dir.slice(split + 1) : "";
+      if (
+        /^[0-9a-f]{16}$/.test(hash) &&
+        !liveHashes.has(hash) &&
+        now - mtimeOf(join(buildDir, dir)) > RECENT_MS
+      ) {
+        remove(join(buildDir, dir));
+      }
+    }
   }
   const incremental = join(profile, "incremental");
   for (const dir of listOf(incremental)) {
     const path = join(incremental, dir);
     const when = mtimeOf(path);
+    if (lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) {
+      pruneIncrementalSessions(path, remove);
+    }
     if (now - when <= RECENT_MS) continue;
     const crate = dir.slice(0, dir.lastIndexOf("-"));
     let closest: { unit: Unit; live: boolean } | null = null;
@@ -218,6 +259,30 @@ function replaceIn(profile: string, now: number, remove: (path: string) => void)
 }
 
 const erase = (path: string) => rmSync(path, { recursive: true, force: true });
+
+function pruneIncrementalSessions(
+  crateDir: string,
+  remove: (path: string) => void,
+) {
+  const entries = listOf(crateDir);
+  const completed: { name: string; mtime: number }[] = [];
+  for (const name of entries) {
+    if (!name.startsWith("s-") || name.endsWith(".lock") || name.endsWith("-working")) continue;
+    const full = join(crateDir, name);
+    if (!lstatSync(full, { throwIfNoEntry: false })?.isDirectory()) continue;
+    completed.push({ name, mtime: mtimeOf(full) });
+  }
+  if (completed.length <= 1) return;
+  completed.sort((a, b) => b.mtime - a.mtime);
+  for (const stale of completed.slice(1)) {
+    remove(join(crateDir, stale.name));
+    const lockBase = stale.name.slice(0, stale.name.lastIndexOf("-"));
+    if (lockBase.startsWith("s-")) {
+      const lock = join(crateDir, `${lockBase}.lock`);
+      if (existsSync(lock)) remove(lock);
+    }
+  }
+}
 
 export function replaceOldBuilds(
   target: string,
@@ -242,6 +307,9 @@ export function replaceOldBuilds(
 
 if (import.meta.main) {
   const target = fileURLToPath(new URL("../desktop/src-tauri/target", import.meta.url));
-  if (process.argv.includes("--desktop-cache")) maintainDesktopCache(target);
-  else replaceOldBuilds(target);
+  if (process.argv.includes("--desktop-cache")) {
+    maintainDesktopCache(target, () => replaceIn(join(target, "debug"), Date.now(), erase));
+  } else {
+    replaceOldBuilds(target);
+  }
 }

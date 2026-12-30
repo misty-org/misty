@@ -103,6 +103,10 @@ export function useSpaceRolesState(space: Space) {
     void run(() => spacesAPI.reorderRoles(space.id, order), "The roles weren't reordered.");
   };
 
+  const reorder = (order: string[]) => {
+    void run(() => spacesAPI.reorderRoles(space.id, order), "The roles weren't reordered.");
+  };
+
   const remove = (role: SpaceRoleDef, onGone: () => void) =>
     void confirm({
       title: `Delete ${role.name}?`,
@@ -134,6 +138,7 @@ export function useSpaceRolesState(space: Space) {
     saveRole,
     create,
     move,
+    reorder,
     remove,
     setMember,
     confirmDialog,

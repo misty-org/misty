@@ -289,8 +289,8 @@ pub enum ShapeGeometry {
     ///
     /// One primitive for every non-rectangular outline: a preset resolved from the
     /// standard's table and an authored `a:custGeom` are the same thing here,
-    /// which is what `119` §6 means by "a path is the primitive and a preset is a
-    /// recipe". A geometry of several paths paints one item per path.
+    /// which is what the design means by "a path is the primitive and a preset is
+    /// a recipe". A geometry of several paths paints one item per path.
     /// It replaced a point-list-only `Polygon` variant; the display list has no
     /// persisted form, so nothing had to be migrated.
     Path {
@@ -298,7 +298,7 @@ pub enum ShapeGeometry {
         /// [`PathCommand::MoveTo`].
         commands: Vec<PathCommand>,
         /// Whether the figure joins back to its LAST subpath's start at the end.
-        /// `false` strokes an open path — an unclosed `a:custGeom` (`119`). A
+        /// `false` strokes an open path — an unclosed `a:custGeom`. A
         /// DrawingML geometry closes each subpath with an explicit
         /// [`PathCommand::Close`] instead and leaves this `false`, because one
         /// path may close a subpath and go on to draw another.
@@ -487,11 +487,10 @@ pub enum PaintItem {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         transform: Option<ShapeTransform>,
     },
-    /// A drop shadow (`a:effectLst/a:outerShdw`, `docs/153` `object.shape-shadow`):
-    /// the silhouette of a shape's `geometry`, painted in `color`, moved by
-    /// `offset` and blurred by `blur`. Layout emits one immediately BEFORE each
-    /// [`PaintItem::Shape`] it shadows, so painter's order puts the shadow
-    /// behind its shape.
+    /// A drop shadow (`a:effectLst/a:outerShdw`): the silhouette of a shape's
+    /// `geometry`, painted in `color`, moved by `offset` and blurred by `blur`.
+    /// Layout emits one immediately BEFORE each [`PaintItem::Shape`] it shadows, so
+    /// painter's order puts the shadow behind its shape.
     ///
     /// A separate item rather than a field on `Shape` because a shadow is not
     /// part of how a shape paints: a backend that cannot blur (the PDF writer)

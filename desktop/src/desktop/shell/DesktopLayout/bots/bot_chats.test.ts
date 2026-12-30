@@ -20,7 +20,7 @@ vi.mock("@misty/work/bots/bots_api", async (original) => ({
   listServerBots: mocks.list,
 }));
 
-const { botsPath, botsPlace, oldBotRoute } = await import("./bot_chats");
+const { botsPath, botsPlace } = await import("./bot_chats");
 const { changeBot, ensureLeadBot } = await import("./bot_cards");
 const { shownPrompt } = await import("./bot_thread_transcript");
 
@@ -38,19 +38,13 @@ beforeEach(() => {
 describe("addresses of the Bots page", () => {
   it("reads back what it wrote", () => {
     for (const open of [{ bot: "b1", chat: "c1" }, { making: true }, { waiting: "w1" }])
-      expect(botsPlace(botsPath(open))).toEqual({
+      expect(botsPlace(botsPath(open))).toMatchObject({
         bot: "",
         chat: "",
         making: false,
         waiting: "",
         ...open,
       });
-  });
-
-  it("sends an old link to a Bot in Work to its page", () => {
-    expect(oldBotRoute("/work?bot=b1")).toBe(botsPath({ bot: "b1" }));
-    expect(oldBotRoute("/work?workspace=bot%3Ab1")).toBe(botsPath({ bot: "b1" }));
-    expect(oldBotRoute("/work?workspace=local-1")).toBeUndefined();
   });
 });
 

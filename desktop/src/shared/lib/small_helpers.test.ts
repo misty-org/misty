@@ -5,7 +5,6 @@ import { confirmAction, useConfirmRequest } from "./confirm_action";
 import { createDeviceSettingMap } from "./device_setting_map";
 import { openRouteEvent, requestOpenRoute } from "./open_route";
 import { personInitials } from "./person_initials";
-import { runtimeProperty } from "./runtime_property";
 import { useScopedSearch } from "./scoped_search";
 
 afterEach(cleanup);
@@ -61,18 +60,6 @@ describe("asking the window to open a place", () => {
     const scope = { label: "Files", placeholder: "Search files", search: () => [] };
     useScopedSearch.getState().open(scope);
     expect(useScopedSearch.getState()).toMatchObject({ request: scope, nonce: before + 1 });
-  });
-});
-
-describe("a property read only when it is asked for", () => {
-  it("leaves the target's own and React's well-known keys alone", () => {
-    const read = vi.fn(() => "late");
-    const target = { here: 1 };
-    expect(runtimeProperty(target, "here", read)).toBe(1);
-    expect(runtimeProperty(target, "then", read)).toBeUndefined();
-    expect(runtimeProperty(target, Symbol.iterator, read)).toBeUndefined();
-    expect(read).not.toHaveBeenCalled();
-    expect(runtimeProperty(target, "other", read)).toBe("late");
   });
 });
 

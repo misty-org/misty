@@ -1,6 +1,6 @@
 //! Embedding the faces the layout pass actually used.
 //!
-//! The parity rule from `docs/98` is that the PDF must carry *the same face,
+//! The parity rule from the design is that the PDF must carry *the same face,
 //! the same glyph ids and the same advances* the shaper resolved. So this
 //! module never re-resolves a font: it takes the `FontId` a [`GlyphRun`] was
 //! shaped with, asks the caller's font source for those exact bytes, keeps the
@@ -589,8 +589,8 @@ fn to_unicode_cmap(
         // `.notdef` is what every character the face lacks is drawn with, so
         // no one reading of it is the text: naming it after one of them made
         // every Indic, CJK and Arabic character the bundled faces cannot draw
-        // copy as the same Arabic letter (found by the reflow ground truth,
-        // `tools/misty-docs-reflow-score`). Left unnamed, it is reported.
+        // copy as the same Arabic letter (found by
+        // comparing reflowed text with the source). Left unnamed, it is reported.
         if *glyph == 0 || !kept.contains(glyph) || text.is_empty() {
             continue;
         }

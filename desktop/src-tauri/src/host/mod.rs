@@ -3,6 +3,7 @@
 pub(crate) mod adopt;
 mod app_calls;
 pub(crate) mod bot_computer;
+pub(crate) mod build;
 pub(crate) mod chat_turns;
 pub(crate) mod commands;
 pub(crate) mod git_commands;
@@ -498,6 +499,9 @@ fn notice(notice: Notice<'_>) {
         Notice::Event(HostEvent::Workflows { event }) => {
             emit("misty://workflows", serde_json::json!(event));
         }
+        Notice::Event(HostEvent::Build { event }) => {
+            emit("misty://build", serde_json::json!(event));
+        }
         _ => {}
     }
 }
@@ -547,12 +551,6 @@ async fn hand_off_later() {
         handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
         return;
     }
-    let Ok(Reply::Info(info)) = client.request(ClientMessage::Info).await else {
-        return;
-    };
-    if info.shell_jobs > 0 {
-        return;
-    }
     let Ok(program) = crate::app::workers::program() else {
         return;
     };
@@ -584,7 +582,7 @@ async fn hand_off_later() {
     let Ok(Reply::Info(info)) = client.request(ClientMessage::Info).await else {
         return;
     };
-    if info.terminals + info.running + info.waiting + info.shell_jobs > 0 {
+    if info.terminals + info.running + info.waiting > 0 {
         return;
     }
     let stop = ClientMessage::Stop {
@@ -695,8 +693,12 @@ async fn provide_session(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> 
 
 pub(crate) fn channel() -> String {
     match misty_core::files::paths::profile() {
-        misty_core::files::paths::Profile::Release { .. } => misty_core::protocol::paths::channel(true, ""),
-        misty_core::files::paths::Profile::Dev(kind) => misty_core::protocol::paths::channel(false, kind),
+        misty_core::files::paths::Profile::Release { .. } => {
+            misty_core::protocol::paths::channel(true, "")
+        }
+        misty_core::files::paths::Profile::Dev(kind) => {
+            misty_core::protocol::paths::channel(false, kind)
+        }
     }
 }
 
@@ -845,12 +847,6 @@ fn first_handoff_to(pid: u32) -> bool {
 #[cfg(unix)]
 async fn hand_off(paths: &SessionPaths, client: HostClient) -> Option<HostClient> {
     let old = client.welcome().pid;
-    if let Ok(Reply::Info(info)) = client.request(ClientMessage::Info).await {
-        if info.shell_jobs > 0 {
-            handoff_wanted().store(true, std::sync::atomic::Ordering::SeqCst);
-            return Some(client);
-        }
-    }
     let program = crate::app::workers::program().ok()?;
     let ready = socket_appears(&paths.client_socket);
     if let Err(error) = client

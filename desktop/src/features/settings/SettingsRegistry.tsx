@@ -2,11 +2,8 @@ import { browserAvailable } from "@/shared/platform/os";
 import {
   Activity,
   Bell,
-  FileDiff,
-  Folder,
-  FolderGit2,
   GitBranch,
-  GitFork,
+  HardDrive,
   Keyboard,
   MessagesSquare,
   Mic,
@@ -15,7 +12,6 @@ import {
   Shield,
   SlidersHorizontal,
   UserCircle,
-  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { lazy, type ComponentType } from "react";
@@ -23,24 +19,20 @@ import { spaceIcons } from "@misty/ui";
 import type { SettingOwnership } from "./device-preferences/registry";
 import type { SettingsContentProps, SettingsSection } from "./settings_types";
 
-type SettingsArea =
+/** The parts of the Hub that are made of settings blocks. */
+export type HubSettingsArea = "agents" | "storage" | "git" | "health";
+
+export type SettingsArea =
   | "profile"
   | "security"
   | "general"
   | "notifications"
   | "appearance"
-  | "git"
-  | "projects"
-  | "diffs"
-  | "worktrees"
-  | "files"
   | "chat"
   | "snap-shot"
   | "voice"
   | "shortcuts"
-  | "maintenance"
-  | "diagnostics"
-  | "agents";
+  | HubSettingsArea;
 
 interface SettingsAreaInfo {
   label: string;
@@ -55,19 +47,16 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   voice: { label: "Voice", icon: Mic, group: "App" },
   shortcuts: { label: "Shortcuts", icon: Keyboard, group: "App" },
   "snap-shot": { label: "SnapShots", icon: Scan, group: "App" },
-  projects: { label: "Projects", icon: FolderGit2, group: "Workspace" },
-  git: { label: "Git", icon: GitBranch, group: "Workspace" },
-  diffs: { label: "Diffs", icon: FileDiff, group: "Workspace" },
-  worktrees: { label: "Worktrees", icon: GitFork, group: "Workspace" },
-  files: { label: "Files", icon: Folder, group: "Workspace" },
-  chat: { label: "Chat", icon: MessagesSquare, group: "Workspace" },
-  agents: { label: "Agents", icon: spaceIcons.agents, group: "Tools" },
+  chat: { label: "Chat", icon: MessagesSquare, group: "App" },
   profile: { label: "Profile", icon: UserCircle, group: "Account" },
   security: { label: "Security", icon: Shield, group: "Account" },
-  maintenance: { label: "Maintenance", icon: Wrench, group: "System" },
-  diagnostics: { label: "Diagnostics", icon: Activity, group: "System" },
+  agents: { label: "Agents", icon: spaceIcons.agents, group: "Hub" },
+  storage: { label: "Storage", icon: HardDrive, group: "Hub" },
+  git: { label: "Git", icon: GitBranch, group: "Hub" },
+  health: { label: "Health", icon: Activity, group: "Hub" },
 };
 
+/** The pages of Settings. What each computer can do and is set up with is in the Hub. */
 export const settingsAreaOrder: readonly SettingsArea[] = [
   "general",
   "appearance",
@@ -75,17 +64,9 @@ export const settingsAreaOrder: readonly SettingsArea[] = [
   "voice",
   "shortcuts",
   "snap-shot",
-  "projects",
-  "git",
-  "diffs",
-  "worktrees",
-  "files",
   "chat",
-  "agents",
   "profile",
   "security",
-  "maintenance",
-  "diagnostics",
 ];
 
 interface SettingsBlock {
@@ -140,33 +121,32 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("appearance", "appearance", "Theme"),
   section("appearance", "display", "Display", { also: ["accessibility"] }),
   section("git", "source-control", "Source control"),
-  section("projects", "projects", undefined, resource),
-  section("diffs", "diffs", undefined),
-  section("worktrees", "worktrees", undefined),
-  section("files", "files-access", "This computer", resource),
-  section("files", "files-google-drive", "Google Drive", resource),
-  section("files", "files-onedrive", "OneDrive", resource),
-  section("files", "files-dropbox", "Dropbox", resource),
-  section("files", "files-s3", "S3", resource),
-  section("files", "files-webdav", "WebDAV", resource),
-  section("files", "files-sftp", "SFTP", resource),
-  section("files", "files-versions", "Earlier versions"),
-  section("files", "files-backups", "Backups", resource),
+  section("git", "diffs", "Diffs"),
+  section("git", "worktrees", undefined),
+  section("storage", "files-access", "This computer", resource),
+  section("storage", "files-google-drive", "Google Drive", resource),
+  section("storage", "files-onedrive", "OneDrive", resource),
+  section("storage", "files-dropbox", "Dropbox", resource),
+  section("storage", "files-s3", "S3", resource),
+  section("storage", "files-webdav", "WebDAV", resource),
+  section("storage", "files-sftp", "SFTP", resource),
+  section("storage", "files-versions", "Earlier versions"),
+  section("storage", "files-backups", "Backups", resource),
   section("chat", "chat", undefined),
   section("snap-shot", "snap-shot", undefined),
   section("voice", "voice-audio", "Audio"),
-  section("voice", "voice-transcription", "Transcription"),
   section("voice", "voice-video", "Video"),
   section("shortcuts", "shortcuts", undefined),
-  section("maintenance", "maintenance", undefined),
-  section("diagnostics", "diagnostics", undefined, resource),
+  section("health", "maintenance", undefined),
+  section("health", "diagnostics", undefined, resource),
   section("agents", "agents-buddy", "Buddy"),
-  section("agents", "agents-behavior", "Behavior"),
+  section("agents", "voice-transcription", "Speech"),
+  section("agents", "agents-behavior", undefined),
   section("agents", "agents-permissions", "Limits", resource),
   section("agents", "agents-approvals", "Approvals", resource),
   section("agents", "agents-folders", "Shared folders", resource),
   section("agents", "agents-lending", "Folder grants", resource),
-  section("agents", "agents-sandbox", "Permissions"),
+  section("agents", "agents-sandbox", undefined),
   section("agents", "bot-controls", "Bot controls", {
     owner: "resource",
     builtIn: () => import("./sections/BotControlsSection"),

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { spaceNoticeChoices } from "@misty/work/spaces/message_notices";
 import {
   DesktopSettingsRow as Row,
@@ -11,7 +12,7 @@ import { useTaskNotices, type DueReminder } from "@/shared/lib/task_notices";
 import { PreferenceRow } from "./PreferenceRow";
 import { SoundPreviews } from "./SoundPreviews";
 
-export function NotificationsSection() {
+export function NotificationsSection({ alertKinds }: { alertKinds?: ReactNode }) {
   const tasks = useTaskNotices((state) => state.value);
   const changeTasks = (next: Partial<typeof tasks>) =>
     useTaskNotices.getState().set((current) => ({ ...current, ...next }));
@@ -72,6 +73,7 @@ export function NotificationsSection() {
         <PreferenceRow id="agents.run_notifications" />
         <PreferenceRow id="agents.run_sounds" />
       </DesktopSettingsSection>
+      {alertKinds}
       <SoundPreviews />
     </>
   );

@@ -129,7 +129,7 @@ describe("AppFrameLayout", () => {
     expect(container.querySelector('[data-testid="desktop-layout"]')).toBeNull();
   });
 
-  it.each(["/agents", "/new", "/spaces/one/files", "/spaces/one/home"])(
+  it.each(["/build", "/new", "/spaces/one/files", "/spaces/one/home"])(
     "sends signed-out people from %s to sign in, to come back after",
     async (path) => {
       mocks.user = null;
@@ -299,7 +299,7 @@ describe("AppFrameLayout", () => {
   it("resets the workspace only when the account changes", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const view = () => (
-      <MemoryRouter initialEntries={["/work"]}>
+      <MemoryRouter initialEntries={["/build"]}>
         <AppFrameLayout />
       </MemoryRouter>
     );
@@ -331,7 +331,7 @@ describe("AppFrameLayout", () => {
     });
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/work"]}>
+        <MemoryRouter initialEntries={["/build"]}>
           <AppFrameLayout />
         </MemoryRouter>,
       );

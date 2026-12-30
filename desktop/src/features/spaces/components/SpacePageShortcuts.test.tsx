@@ -116,7 +116,7 @@ it("keeps the current page on load failure and ignores loads after the pane rout
       }),
   );
   await press("space.section_1");
-  act(() => open("/agents"));
+  act(() => open("/build"));
   await act(async () => finish());
-  expect(route()).toBe("/agents");
+  expect(route()).toBe("/build");
 });

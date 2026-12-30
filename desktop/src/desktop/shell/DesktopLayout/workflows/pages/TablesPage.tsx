@@ -9,12 +9,18 @@ import {
   RenameItemDialog,
   useConfirmDelete,
 } from "@misty/ui";
-import { atText } from "../run_words";
-import { askHost, attempt, type TableColumn, type TableInfo } from "../workflow_host";
-import { useList } from "../workflow_lists";
-import { openPlace } from "../workflow_paths";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
+import {
+  askHost,
+  attempt,
+  type TableColumn,
+  type TableInfo,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
 import { readCsv } from "./csv";
 import { Listing, matching, Name, Quiet } from "./Listing";
+import { DataTabs } from "./PlaceTabs";
 
 const saveTable = (table: { id?: string; name: string; columns: TableColumn[] }) =>
   askHost<{ id: string }>("table.save", table);
@@ -61,6 +67,7 @@ export function TablesPage() {
     <>
       <Listing
         title="Tables"
+        tabs={<DataTabs at="tables" />}
         items={matching(items, search)}
         problem={problem}
         reload={reload}

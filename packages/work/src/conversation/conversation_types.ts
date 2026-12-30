@@ -1,11 +1,4 @@
-import type { AppRequest } from "./app_request";
-import type {
-  AgentNotebook,
-  AgentSubagent,
-  AiArtifact,
-  AiProgressItem,
-  ScreenRequest,
-} from "../runs/invocation_types";
+import type { AgentSubagent, AiProgressItem } from "../runs/invocation_types";
 type GlobalAiCitationKind =
   | "space"
   | "note"
@@ -17,22 +10,6 @@ type GlobalAiCitationKind =
   | "agent"
   | "action";
 
-export interface GlobalAiContextRef {
-  id: string;
-  kind: string;
-  title: string;
-  href?: string;
-  source: "current" | "local" | "server" | "device";
-  spaceId?: string;
-  spaceName?: string;
-  localPath?: string;
-  attached?: boolean;
-  privacy?: "shared" | "private" | "device" | "provider";
-  revision?: string | number;
-  opaqueScopeId?: string;
-  metadata?: Record<string, string | number | boolean>;
-}
-
 export interface GlobalAiCitation {
   id: string;
   title: string;
@@ -41,7 +18,6 @@ export interface GlobalAiCitation {
 }
 
 export interface GlobalAiMessage {
-  artifact?: AiArtifact;
   invocationId?: string;
   id: string;
   role: "user" | "assistant";
@@ -54,9 +30,6 @@ export interface GlobalAiMessage {
   progress?: AiProgressItem[];
   attachments?: MistyImageAttachment[];
   citations?: GlobalAiCitation[];
-  appRequest?: AppRequest;
-  screenRequest?: ScreenRequest;
-  notebook?: AgentNotebook;
   subagents?: AgentSubagent[];
   source?: "goal_continuation" | "continuation" | "by_itself";
   compactedAfter?: boolean;
@@ -66,8 +39,6 @@ export interface GlobalAiMessage {
   folderGrants?: FolderGrant[];
   rating?: "good" | "bad";
   reactions?: string[];
-  pinnedAt?: string;
-  importedFrom?: string;
   reasoning?: string;
   author?: MessageAuthor;
   runBy?: string;
@@ -125,19 +96,11 @@ export interface GlobalAiConversation {
   spaceId?: string;
   createdAt: string;
   updatedAt: string;
-  lastReadAt?: string;
-  markedUnread?: boolean;
-  pinnedAt?: string;
   archivedAt?: string;
-  place?: "tutor";
   dm?: boolean;
   threadOf?: string;
   side?: boolean;
-  sideFrom?: string;
-  keptOnDeviceId?: string;
-  historyNotes?: unknown;
   modelId?: string;
-  modelOverride?: string;
   reasoningEffort?: "" | "low" | "medium" | "high" | "xhigh";
   messages: GlobalAiMessage[];
   messageBeforeSeq?: number;

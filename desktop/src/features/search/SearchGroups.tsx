@@ -5,7 +5,6 @@ import { markParts, type Part } from "@misty/work/search/search_rank";
 import type { SearchHit } from "./search_types";
 import {
   useNow,
-  useTouch,
   CommandPaletteDestinations,
   CommandPaletteGroup,
   CommandPaletteItem,
@@ -54,7 +53,6 @@ export function SearchGroups({
   shortcut?(id: string): ReactNode;
 }) {
   const now = useNow();
-  const touch = useTouch();
   return (
     <>
       {empty ? (
@@ -99,14 +97,8 @@ export function SearchGroups({
             <CommandPaletteItem
               key={hit.id}
               value={hit.id}
-              aria-label={touch ? hit.title : undefined}
-              className={cn(
-                "misty-search-item",
-                touch &&
-                  "min-h-(--touch-row) gap-3 px-2 text-control active:bg-control-hover data-[selected=true]:bg-transparent",
-                running === hit.id && "opacity-60",
-              )}
-              twoLines={Boolean(hit.excerpt?.length || (touch && hit.detail))}
+              className={cn("misty-search-item", running === hit.id && "opacity-60")}
+              twoLines={Boolean(hit.excerpt?.length)}
               data-running={running === hit.id ? "true" : undefined}
               onSelect={() => void run(hit)}
             >
@@ -121,11 +113,6 @@ export function SearchGroups({
                 <OverflowFadeText className="misty-search-title">
                   {typed ? <Marked parts={markParts(hit.title, text)} /> : hit.title}
                 </OverflowFadeText>
-                {touch && hit.detail && !hit.excerpt?.length ? (
-                  <Text size="caption" tone="muted" className="min-w-0">
-                    {hit.detail}
-                  </Text>
-                ) : null}
                 {hit.excerpt?.length ? (
                   <Text
                     size="caption"
@@ -140,9 +127,9 @@ export function SearchGroups({
                 <Text bare tone="muted" className="contents">
                   {shortcut?.(hit.shortcutId)}
                 </Text>
-              ) : (hit.detail && (!touch || hit.excerpt?.length)) || hit.updatedAt ? (
+              ) : hit.detail || hit.updatedAt ? (
                 <span className="flex max-w-2/5 min-w-0 items-center gap-2">
-                  {hit.detail && (!touch || hit.excerpt?.length) ? (
+                  {hit.detail ? (
                     <Text size="caption" tone="muted" className="min-w-0">
                       {hit.detail}
                     </Text>

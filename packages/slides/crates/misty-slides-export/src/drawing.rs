@@ -9,8 +9,8 @@
 //!
 //! Range is the reader's: `patch_slide_part` reads every patched part back and refuses
 //! the save if it does not read as asked, so a value the reader would not believe is
-//! refused by the reader's own rule, as `SLIDES-EXP-0007`. One check is the writer's own
-//! (`DRAW-01`): a file may hold more than PowerPoint accepts, and keeps it, but a new
+//! refused by the reader's own rule, as `SLIDES-EXP-0007`. One check is the writer's
+//! own: a file may hold more than PowerPoint accepts, and keeps it, but a new
 //! `ST_PositiveCoordinate` past 2147483647 (`MS-OI29500` 2.1.1330) or a new dash stop of
 //! zero or less (2.1.1292) is refused as `SLIDES-EXP-0002`, with nothing saved.
 
@@ -383,7 +383,7 @@ fn rank(parent: &str, local: &str) -> Option<usize> {
             "extLst",
         ],
         "pic" => &["nvPicPr", "blipFill", "spPr", "style", "extLst"],
-        // `VS-12`: a background's choice, its fill and effects, and where it sits in `cSld`.
+        // A background's choice, its fill and effects, and where it sits in `cSld`.
         "bg" => &["bgPr", "bgRef"],
         "bgPr" => &[
             "noFill",
@@ -883,12 +883,6 @@ fn patch_exts(
     Ok(())
 }
 
-// spec-audit: x:drawing/2010/main:<hiddenFill>
-// spec-audit: x:drawing/2010/main:<hiddenLine>
-// spec-audit: x:drawing/2010/main:<hiddenEffects>
-// spec-audit: x:drawing/2010/main:<hiddenScene3d>
-// spec-audit: x:drawing/2010/main:<hiddenSp3d>
-// spec-audit: x:drawing/2010/main:<shadowObscured>
 fn hidden_nodes(h: &HiddenProperties) -> Vec<Node> {
     let mut out = Vec::new();
     if let Some(fill) = &h.fill {
@@ -961,7 +955,6 @@ pub(crate) fn check_svg_fallback(
 /// `p:CT_Background`, `cSld/bg`. `bgPr` carries its fill and, where the part
 /// had effects, an `effectLst` that stands for them: patched against the same, they are
 /// left as read. A new background gets an empty one, which the schema requires.
-// spec-audit: owner=bg,bgPr,bgRef
 pub(crate) fn background_node(b: &misty_slides_model::slide::Background) -> Node {
     use misty_slides_model::slide::BackgroundFill;
     let choice = b.fill.as_ref().map(|f| match f {

@@ -9,3 +9,7 @@ version = '0.1.0'
 android {
   namespace 'com.mistysys.notices'
 }
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+}

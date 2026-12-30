@@ -26,16 +26,16 @@ import {
   TableRow,
   Text,
 } from "@misty/ui";
-import { download, fileNameOf } from "../workflow_files";
+import { download, fileNameOf } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
 import {
   askHost,
   attempt,
   onWorkflowEvent,
   type TableColumn,
   type TableInfo,
-} from "../workflow_host";
-import { useList } from "../workflow_lists";
-import { openPlace } from "../workflow_paths";
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
 import { writeCsv } from "./csv";
 
 type Row = { id: string } & Record<string, unknown>;

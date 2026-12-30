@@ -24,7 +24,7 @@
 //! A marker is not in the model: it is produced by the layout engine from the
 //! resolved level. A guard that stops at "the `NumberingRef` is `Some`" cannot
 //! distinguish a fixed import from one that resolves to the wrong level, and it
-//! is exactly the kind of assertion that let this defect live — `SKILL.md` §4:
+//! is exactly the kind of assertion that let this defect live — the house rule:
 //! assert the guarantee, not the mechanism. So this test lays the imported
 //! document out through the real paginator and reads the page.
 
@@ -201,9 +201,10 @@ fn a_word_list_style_list_arrives_with_its_markers() {
     let import = import(&list_style_package());
     let document = &import.document;
 
-    // The model must ACCEPT the document. This is LST-34: a fix that taught the
-    // importer to follow the link without moving the model's validator would
-    // trade a silently unmarked list for a refused document, which is worse.
+    // The model must ACCEPT the document. This guards against a fix that taught
+    // the importer to follow the link without moving the model's validator
+    // would trade a silently unmarked list for a refused document, which is
+    // worse.
     document
         .validate()
         .expect("a List-Style list must validate, not be rejected");

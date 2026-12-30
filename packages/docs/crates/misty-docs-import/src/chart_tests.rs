@@ -1,6 +1,5 @@
-//! The chart reader's projection, carry and decline guards (`docs/155`
-//! §§5-8, §17). A child of `chart`, in its own file so `chart.rs` stays
-//! near the `SKILL` §10 size line.
+//! The chart reader's projection, carry and decline guards. A child of `chart`,
+//! in its own file so `chart.rs` stays near the size line.
 
 use super::*;
 
@@ -28,7 +27,7 @@ pub(crate) const WORD_DEFAULT_CHART: &str = r#"<?xml version="1.0" encoding="UTF
 
 /// **A default Word chart is fully understood, and keeps its formatting.**
 ///
-/// Before `docs/155` §17 this chart projected `Partial` on eleven constructs
+/// Earlier this chart projected `Partial` on eleven constructs
 /// none of which its data depends on — axis and legend `c:spPr`/`c:txPr`,
 /// `c:lang`, the style's `mc:AlternateContent`, `c:crosses`, `c:lblAlgn` —
 /// and `Partial` forbids regeneration, so every chart Word wrote opened
@@ -346,7 +345,7 @@ fn out_of_scope_chart_yields_no_projection_and_reports_it() {
     }
 }
 
-/// Every construct `docs/155` §4.3 puts out of scope produces a finding.
+/// Every construct the design puts out of scope produces a finding.
 ///
 /// This asserts the **guarantee** — any construct the projection does not
 /// represent is named — and not the circumstance that some fixture happened to
@@ -359,7 +358,7 @@ fn out_of_scope_chart_yields_no_projection_and_reports_it() {
 /// the out-of-scope list, so it changes when the list does.
 #[test]
 fn every_out_of_scope_construct_is_enumerated() {
-    // `c:trendline` and `c:errBars` graduated in `docs/155` §19 and left
+    // `c:trendline` and `c:errBars` graduated in the design and left
     // this table in the same change, as the header above requires; their
     // guards are `trendlines_and_error_bars_are_modelled_and_cost_nothing`
     // and `a_malformed_trendline_or_font_is_carried_never_thrown`.
@@ -496,10 +495,9 @@ fn a_series_name_spelled_as_a_literal_c_v_is_read_and_does_not_cost_coverage() {
 }
 
 /// A malformed, truncated or non-chart part declines rather than failing.
-/// `docs/155` §6.1 consequence 3: a projection failure is never a document
-/// failure. `read_chart_part` returns no `Result`, so this is a property of the
-/// signature as much as of the body — and the assertion is that each of these
-/// inputs still produces an answer.
+/// A projection failure is never a document failure. `read_chart_part` returns
+/// no `Result`, so this is a property of the signature as much as of the body —
+/// and the assertion is that each of these inputs still produces an answer.
 #[test]
 fn a_malformed_chart_part_does_not_fail_the_import() {
     // Each case names the decline it expects, and the expectations are
@@ -604,8 +602,9 @@ fn a_chart_no_op_is_silent_and_its_populated_form_is_not() {
 /// `c:extLst` is the only chart no-op that can have children, and the first
 /// version of this reader answered a no-op with "descend" — so `c:ext` and
 /// whatever a producer put inside it were each reported as unconsumed. That is
-/// HF-174 (findings describing losses that did not happen) reappearing inside
-/// the code written to avoid it, which is why this has a guard of its own.
+/// the false-finding defect (findings describing losses that did not happen)
+/// reappearing inside the code written to avoid it, which is why this has a
+/// guard of its own.
 #[test]
 fn a_chart_no_op_takes_its_subtree_with_it() {
     let inner = format!(
@@ -624,7 +623,7 @@ fn a_chart_no_op_takes_its_subtree_with_it() {
     );
 }
 
-/// A list beyond its `docs/155` §8.4 bound declines instead of building an
+/// A list beyond its the design bound declines instead of building an
 /// unbounded projection — and still does not fail the import.
 #[test]
 fn an_over_bound_chart_declines_rather_than_growing() {

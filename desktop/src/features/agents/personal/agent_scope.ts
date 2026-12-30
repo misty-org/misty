@@ -21,18 +21,3 @@ export interface AgentDeviceSnapshot {
   scopes: AgentScope[];
   loadedAt: string;
 }
-
-interface PreparedDocumentSection {
-  kind: "page" | "slide" | "sheet" | "section" | "lines";
-  locator: string;
-  text: string;
-}
-
-export interface PreparedAgentDocument {
-  documentId: string;
-  displayName: string;
-  mimeType: string;
-  sizeBytes: number;
-  sections: PreparedDocumentSection[];
-  truncated: boolean;
-}

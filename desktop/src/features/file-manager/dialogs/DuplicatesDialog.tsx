@@ -14,7 +14,7 @@ import {
   PaneLoading,
   SectionHeading,
 } from "@misty/ui";
-import { disk, type DuplicateGroup } from "@/features/files";
+import { disk, type DuplicateGroup } from "@/features/file-access";
 import { countText, formatBytes, messageOf } from "@/features/file-manager/format";
 import { nameOf, parentOf } from "@/features/file-manager/model";
 import { newOpId } from "@/features/file-manager/use_operations";

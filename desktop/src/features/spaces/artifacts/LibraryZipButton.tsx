@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { FileArchive } from "lucide-react";
-import { ArtifactSelectionDialog, IconButton, useTouch } from "@misty/ui";
+import { ArtifactSelectionDialog, IconButton } from "@misty/ui";
 import { formatBytes } from "@/shared/lib/format";
 import type { Artifact } from "./artifact_types";
 import { artifactTypeLabel } from "./artifact_kinds";
@@ -10,7 +10,6 @@ export function LibraryZipButton({ space, files }: { space: string; files: Artif
   const [owner, open] = useState<string>();
   const origin = useRef<HTMLButtonElement>(null);
   const loaded = useRef<Map<string, Artifact> | undefined>(undefined);
-  const touch = useTouch();
   const ready = files.filter((file) => !file.id.startsWith("pending_") && file.space_id === space);
   useLayoutEffect(() => {
     loaded.current = new Map(ready.map((f) => [f.id, f]));
@@ -18,7 +17,7 @@ export function LibraryZipButton({ space, files }: { space: string; files: Artif
       loaded.current = undefined;
     };
   });
-  if (touch || !ready.length) return null;
+  if (!ready.length) return null;
   return (
     <>
       <IconButton ref={origin} label="Download files as ZIP" onClick={() => open(exportScope())}>

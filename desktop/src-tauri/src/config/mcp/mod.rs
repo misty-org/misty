@@ -23,6 +23,7 @@ pub mod runtime;
 mod sources;
 
 use config::*;
+pub use misty_core::clock::now_ms;
 use sources::engine_of_source;
 
 pub const MISTY_SERVER_NAME: &str = "misty";
@@ -342,7 +343,10 @@ pub async fn engine_mcp_reveal(
         if misty_core::files::fs::is_file(&path) {
             return Ok((path, true));
         }
-        match path.parent().filter(|parent| misty_core::files::fs::is_dir(parent)) {
+        match path
+            .parent()
+            .filter(|parent| misty_core::files::fs::is_dir(parent))
+        {
             Some(parent) => Ok((parent.to_path_buf(), false)),
             None => Err(McpError::not_found(
                 "Neither the file nor its folder exists yet.",
@@ -358,10 +362,6 @@ pub async fn engine_mcp_reveal(
             .open_path(folder.to_string_lossy(), None::<&str>),
     };
     opened.map_err(|_| McpError::internal("The file manager couldn't be opened."))
-}
-
-pub fn now_ms() -> i64 {
-    crate::config::support::now_ms()
 }
 
 fn validate_workspace(workspace: Option<&str>) -> Result<Option<String>, McpError> {

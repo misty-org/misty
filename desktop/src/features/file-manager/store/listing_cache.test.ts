@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileEntry } from "@/features/files";
+import type { FileEntry } from "@/features/file-access";
 import {
   answer,
   emit,

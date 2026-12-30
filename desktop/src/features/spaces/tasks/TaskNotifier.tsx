@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect } from "react";
 import { notify, taskStatusName } from "@misty/ui";
+import { recordNotification } from "@/features/notifications";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { dueReminderDays, useTaskNotices } from "@/shared/lib/task_notices";
@@ -67,7 +68,23 @@ function myName(spaceId: string, accountId: string) {
     .membersBySpace[spaceId]?.find((member) => member.user_id === accountId)?.name;
 }
 
-function tell(spaceId: string, id: string, title: string, body: string) {
+function tell(
+  spaceId: string,
+  id: string,
+  title: string,
+  body: string,
+  severity: "needs_action" | "info" = "info",
+) {
+  const route = spaceTasksPath(spaceId);
+  recordNotification({
+    dedupeKey: `task:${id}`,
+    severity,
+    source: severity === "needs_action" ? "mention" : "task",
+    title,
+    body,
+    route,
+    playSound: severity === "needs_action",
+  });
   const prefs = useMessageNotices.getState().value;
   if (prefs.spaces === "off" || noticesMuted(prefs, spaceId)) return;
   if (document.hasFocus() || !hasTauriInternals()) {
@@ -78,7 +95,7 @@ function tell(spaceId: string, id: string, title: string, body: string) {
     messageId: `task:${id}`,
     title,
     body,
-    route: spaceTasksPath(spaceId),
+    route,
   }).catch(() => undefined);
 }
 
@@ -126,7 +143,13 @@ function onComment(event: SpaceEvent, accountId: string) {
   );
   const body = comment.body.replace(/\s+/g, " ").slice(0, 160);
   if (mentioned)
-    tell(event.space_id, `comment:${comment.id}`, `${who} mentioned you on a task`, body);
+    tell(
+      event.space_id,
+      `comment:${comment.id}`,
+      `${who} mentioned you on a task`,
+      body,
+      "needs_action",
+    );
   else if (known.get(taskId)?.assignee === accountId)
     tell(event.space_id, `comment:${comment.id}`, `${who} commented on your task`, body);
 }

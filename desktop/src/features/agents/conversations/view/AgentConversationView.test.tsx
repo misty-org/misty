@@ -67,7 +67,7 @@ it("shows no divider before anything was summarized", () => {
   expect(screen.queryByRole("separator", { name: "Earlier messages summarized" })).toBeNull();
 });
 
-it("keeps the whole agent row hidden until the first visible stream item", async () => {
+it("shows one agent row from the start and fills it as the stream comes in", async () => {
   const run = "live-reply";
   const base = { threadId: "thread", turnId: run, status: "completed" } as const;
   const update = (text: string) =>
@@ -95,7 +95,7 @@ it("keeps the whole agent row hidden until the first visible stream item", async
         ])}
       />,
     );
-    expect(container.querySelector('[data-message-id="agent"]')).toBeNull();
+    expect(container.querySelectorAll('[data-message-id="agent"]')).toHaveLength(1);
     act(() => update("Hello"));
     expect(await screen.findByText("Hello")).toBeTruthy();
     expect(container.querySelectorAll('[data-message-id="agent"]')).toHaveLength(1);
@@ -105,7 +105,7 @@ it("keeps the whole agent row hidden until the first visible stream item", async
   }
 });
 
-it("opens a plain streaming reply on its first nonblank delta", async () => {
+it("fills a plain streaming reply on its first nonblank delta", async () => {
   const transcript = (content: string) => (
     <AgentConversationView
       working
@@ -117,7 +117,7 @@ it("opens a plain streaming reply on its first nonblank delta", async () => {
     />
   );
   const { container, rerender } = render(transcript("  "));
-  expect(container.querySelector('[data-message-id="agent"]')).toBeNull();
+  expect(container.querySelectorAll('[data-message-id="agent"]')).toHaveLength(1);
   rerender(transcript("First words"));
   expect(await screen.findByText("First words")).toBeTruthy();
 });

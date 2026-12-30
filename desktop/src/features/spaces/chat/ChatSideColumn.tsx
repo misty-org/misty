@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { FramedPageColumn } from "@misty/ui";
-import type { Space, SpaceMember } from "@/features/spaces/api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 import type { SpaceConversation } from "@misty/work/spaces/conversation_types";
 import { ChatMemberList } from "./components/ChatMemberList";
 import { ChatPinnedHeader, ChatPinnedList } from "./components/ChatPinnedList";
@@ -40,12 +40,7 @@ export function chatSideColumn(props: {
       space={props.space}
       spaceId={props.spaceId}
       currentUserId={props.currentUserId}
-      visibleTo={
-        conversation && props.restricted
-          ? (member: SpaceMember) =>
-              conversation.participants.some((person) => person.user_id === member.user_id)
-          : undefined
-      }
+      participants={conversation && props.restricted ? conversation.participants : undefined}
     />
   ) : null;
   if (!members) return null;

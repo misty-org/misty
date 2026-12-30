@@ -25,7 +25,7 @@ import { dayName } from "@misty/work/time/days";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Hash, Library, MessagesSquare, Pencil, Pin, PinOff, Plus, Reply, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { AppState, FlatList, View, type FlatListInstance, type TextInputInstance } from "react-native";
 import { chatName, conversationOf, isDirect, me, messageLine, othersIn, useChats, useMessages } from "@/model/chat_store";
 import type { Chat, Message, MessageFile } from "@/model/chat_types";
@@ -82,13 +82,179 @@ function entriesOf(messages: readonly Message[], newFrom: string | undefined, ro
 
 const noNames: string[] = [];
 
+function ChatComposerFoot({
+  chat,
+  root,
+  draftKey,
+  name,
+  people,
+  inside,
+  mine,
+  roles,
+  inputRef,
+  canWrite,
+  canUpload,
+  editing,
+  setEditing,
+  answering,
+  setAnswering,
+  saving,
+  files,
+  library,
+  libraryIds,
+  setLibraryIds,
+  problem,
+  opened,
+  picksProblem,
+  onDismissProblem,
+  onOpenAdd,
+  onTellTyping,
+  onSubmit,
+}: {
+  chat: Chat;
+  root?: Message;
+  draftKey: string;
+  name: string;
+  people: ReturnType<typeof useChats.getState>["people"];
+  inside: ReturnType<typeof useChats.getState>["people"];
+  mine: ReturnType<typeof useChats.getState>["people"];
+  roles: ReadonlyArray<{ id: string; name: string; color?: string | null }>;
+  inputRef: RefObject<TextInputInstance | null>;
+  canWrite: boolean;
+  canUpload: boolean;
+  editing: { message: Message; text: string } | undefined;
+  setEditing: Dispatch<SetStateAction<{ message: Message; text: string } | undefined>>;
+  answering: Message | undefined;
+  setAnswering: Dispatch<SetStateAction<Message | undefined>>;
+  saving: boolean;
+  files: ReturnType<typeof useFilesOf>;
+  library: ReturnType<typeof useLibrary.getState>["files"];
+  libraryIds: string[];
+  setLibraryIds: Dispatch<SetStateAction<string[]>>;
+  problem: string | undefined;
+  opened: boolean;
+  picksProblem: string | undefined;
+  onDismissProblem: () => void;
+  onOpenAdd: () => void;
+  onTellTyping: (value: string) => void;
+  onSubmit: (written: string) => void;
+}) {
+  const text = useChats((state) => state.drafts[draftKey] ?? "");
+  const typing = useChats((state) => state.typing[chat.id]) ?? noNames;
+  const { setDraft } = useChats.getState();
+
+  const written = editing?.text ?? text;
+  const write = (value: string) => {
+    if (editing) return setEditing({ ...editing, text: value });
+    setDraft(draftKey, value);
+    onTellTyping(value);
+  };
+  const asked = askedFor(written);
+  // People can mention each other, but only their own Bots.
+  const suggested =
+    asked === undefined
+      ? []
+      : [...inside, ...mine]
+          .filter((person) => person.id !== me && person.name.toLowerCase().startsWith(asked))
+          .slice(0, 4);
+  const suggestedRoles =
+    asked === undefined
+      ? []
+      : roles.filter((role) => role.name.toLowerCase().startsWith(asked)).slice(0, 2);
+  const writers = (root ? noNames : typing)
+    .map((id) => people.find((person) => person.id === id)?.name)
+    .filter(Boolean);
+  const context = editing?.message ?? answering;
+
+  return (
+    <>
+      <TypingLine
+        label={
+          writers.length
+            ? `${writers.join(" and ")} ${writers.length > 1 ? "are" : "is"} writing`
+            : undefined
+        }
+      />
+      {problem && opened ? (
+        <Notice
+          tone="error"
+          message={problem}
+          action={{ label: "OK", onPress: onDismissProblem }}
+          className="mx-3 mb-2"
+        />
+      ) : null}
+      {picksProblem ? <Notice tone="error" message={picksProblem} className="mx-3 mb-2" /> : null}
+      <SuggestionRows
+        items={[
+          ...suggested.map((person) => ({
+            id: person.id,
+            mark: <Face person={person} size="sm" presence />,
+            label: person.name,
+            line: aboutPerson(person, people),
+          })),
+          ...suggestedRoles.map((role) => ({
+            id: role.id,
+            mark: <RoleDot color={role.color ?? undefined} />,
+            label: role.name,
+            line: "Everyone with this role",
+          })),
+        ]}
+        onPick={(id) => {
+          const picked = [...people, ...roles].find((item) => item.id === id);
+          if (picked) write(withMention(written, picked.name));
+        }}
+      />
+      {canWrite ? (
+        <MessageBox
+          inputRef={inputRef}
+          value={written}
+          onChangeText={write}
+          prompt={root ? "Reply in thread" : `Message ${isDirect(chat) ? name : `#${name}`}`}
+          onSend={() => onSubmit(written)}
+          sendLabel={editing ? "Save" : "Send"}
+          ready={!editing && files.length + libraryIds.length > 0}
+          held={saving || (!editing && files.some((file) => file.state !== "ready"))}
+          leading={
+            editing || !canUpload ? undefined : <IconButton label="Add" icon={Plus} onPress={onOpenAdd} />
+          }
+          context={
+            <>
+              {context ? (
+                <ComposerContext
+                  label={editing ? "Editing" : `Replying to ${authorOf(context, people).name}`}
+                  text={messageLine(context)}
+                  onCancel={() => {
+                    setAnswering(undefined);
+                    setEditing(undefined);
+                  }}
+                />
+              ) : null}
+              {editing ? null : <DraftFiles draft={draftKey} />}
+              {editing
+                ? null
+                : libraryIds.map((id) => (
+                    <ComposerContext
+                      key={id}
+                      label="From the library"
+                      text={titleOf(library.find((file) => file.id === id)?.name ?? "")}
+                      onCancel={() => setLibraryIds((now) => now.filter((each) => each !== id))}
+                    />
+                  ))}
+            </>
+          }
+        />
+      ) : (
+        <Notice message="You can’t send messages in this channel." className="mx-3" />
+      )}
+    </>
+  );
+}
+
 /** A chat's history and its message box. With `root` it is that message's thread. */
 export function ChatView({ chat, root, messageId, finding = false, onFound }: { chat: Chat; root?: Message; messageId?: string; finding?: boolean; onFound?: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const people = useChats((state) => state.people);
   const key = root?.id ?? chat.id;
-  const text = useChats((state) => state.drafts[key] ?? "");
-  const typing = useChats((state) => state.typing[chat.id]) ?? noNames;
   const history = useChats((state) => state.history[key]);
   const problem = useChats((state) => state.problems[key]);
   const pins = useChats((state) => state.pins[chat.id]);
@@ -117,7 +283,11 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
   // Where the unread messages began when the chat opened. Reading them must not move the line.
   const [unreadThen] = useState(root ? 0 : chat.unread);
   const [newFrom, setNewFrom] = useState<string | null>();
-  if (newFrom === undefined && history) setNewFrom((unreadThen && messages.filter((item) => item.authorId !== me).at(-unreadThen)?.id) || null);
+  useEffect(() => {
+    if (newFrom === undefined && history) {
+      setNewFrom((unreadThen && messages.filter((item) => item.authorId !== me).at(-unreadThen)?.id) || null);
+    }
+  }, [history, messages, newFrom, unreadThen]);
 
   const load = useCallback(() => {
     const { loadMessages, loadReplies } = useChats.getState();
@@ -187,13 +357,7 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
   const hold = useCallback((message: Message) => setHeld({ message, open: true }), []);
   const openThread = useCallback((id: string) => navigation.navigate("Thread", { id, spaceId: chat.spaceId }), [chat.spaceId, navigation]);
 
-  const written = editing?.text ?? text;
-  const write = (value: string) => {
-    if (editing) return setEditing({ ...editing, text: value });
-    setDraft(key, value);
-    tellTyping(value);
-  };
-  const submit = () => {
+  const submit = (written: string) => {
     const said = written.trim();
     if (editing) {
       if (!said || saving) return;
@@ -226,17 +390,6 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
       .catch(() => undefined)
       .finally(() => setSaving(false));
   };
-
-  const asked = askedFor(written);
-  // People can mention each other, but only their own Bots.
-  const suggested =
-    asked === undefined
-      ? []
-      : [...inside, ...mine]
-          .filter((person) => person.id !== me && person.name.toLowerCase().startsWith(asked))
-          .slice(0, 4);
-
-  const suggestedRoles = asked === undefined ? [] : roles.filter((role) => role.name.toLowerCase().startsWith(asked)).slice(0, 2);
 
   const openFile = useCallback(({ spaceId }: Message, { id, name: called, size }: MessageFile) => navigation.navigate("Attachment", { id, spaceId, name: called, size }), [navigation]);
   const openLibrary = useCallback((id: string) => navigation.navigate("File", { id }), [navigation]);
@@ -284,66 +437,40 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
   const name = chatName(chat, people);
   const others = othersIn(chat, people);
   const activeId = editing?.message.id ?? answering?.id ?? found;
-  const writers = (root ? noNames : typing).map((id) => people.find((person) => person.id === id)?.name).filter(Boolean);
-  const context = editing?.message ?? answering;
 
   return (
     <>
       <KeyboardPage
         foot={
-          <>
-            <TypingLine label={writers.length ? `${writers.join(" and ")} ${writers.length > 1 ? "are" : "is"} writing` : undefined} />
-            {problem && opened ? <Notice tone="error" message={problem} action={{ label: "OK", onPress: () => dismiss(key) }} className="mx-3 mb-2" /> : null}
-            {picks.problem ? <Notice tone="error" message={picks.problem} className="mx-3 mb-2" /> : null}
-            <SuggestionRows
-              items={[
-                ...suggested.map((person) => ({
-                  id: person.id,
-                  mark: <Face person={person} size="sm" presence />,
-                  label: person.name,
-                  line: aboutPerson(person, people),
-                })),
-                ...suggestedRoles.map((role) => ({ id: role.id, mark: <RoleDot color={role.color} />, label: role.name, line: "Everyone with this role" })),
-              ]}
-              onPick={(id) => {
-                const picked = [...people, ...roles].find((item) => item.id === id);
-                if (picked) write(withMention(written, picked.name));
-              }}
-            />
-            {may("messages.write") ? (
-              <MessageBox
-                inputRef={input}
-                value={written}
-                onChangeText={write}
-                prompt={root ? "Reply in thread" : `Message ${isDirect(chat) ? name : `#${name}`}`}
-                onSend={submit}
-                sendLabel={editing ? "Save" : "Send"}
-                ready={!editing && files.length + libraryIds.length > 0}
-                held={saving || (!editing && files.some((file) => file.state !== "ready"))}
-                leading={editing || !may("attachments.upload") ? undefined : <IconButton label="Add" icon={Plus} onPress={() => setAdding("menu")} />}
-                context={
-                  <>
-                    {context ? (
-                      <ComposerContext
-                        label={editing ? "Editing" : `Replying to ${authorOf(context, people).name}`}
-                        text={messageLine(context)}
-                        onCancel={() => {
-                          setAnswering(undefined);
-                          setEditing(undefined);
-                        }}
-                      />
-                    ) : null}
-                    {editing ? null : <DraftFiles draft={key} />}
-                    {editing ? null : libraryIds.map((id) => (
-                      <ComposerContext key={id} label="From the library" text={titleOf(library.find((file) => file.id === id)?.name ?? "")} onCancel={() => setLibraryIds((now) => now.filter((each) => each !== id))} />
-                    ))}
-                  </>
-                }
-              />
-            ) : (
-              <Notice message="You can’t send messages in this channel." className="mx-3" />
-            )}
-          </>
+          <ChatComposerFoot
+            chat={chat}
+            root={root}
+            draftKey={key}
+            name={name}
+            people={people}
+            inside={inside}
+            mine={mine}
+            roles={roles}
+            inputRef={input}
+            canWrite={may("messages.write")}
+            canUpload={may("attachments.upload")}
+            editing={editing}
+            setEditing={setEditing}
+            answering={answering}
+            setAnswering={setAnswering}
+            saving={saving}
+            files={files}
+            library={library}
+            libraryIds={libraryIds}
+            setLibraryIds={setLibraryIds}
+            problem={problem}
+            opened={opened}
+            picksProblem={picks.problem}
+            onDismissProblem={() => dismiss(key)}
+            onOpenAdd={() => setAdding("menu")}
+            onTellTyping={tellTyping}
+            onSubmit={submit}
+          />
         }
       >
         <View className="flex-1">
@@ -354,6 +481,8 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
             data={entries}
             keyExtractor={(entry) => entry.id}
             initialNumToRender={24}
+            maxToRenderPerBatch={12}
+            windowSize={11}
             keyboardDismissMode={keyboardDismissMode}
             keyboardShouldPersistTaps="handled"
             contentContainerClassName="pt-2"

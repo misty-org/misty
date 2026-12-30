@@ -47,7 +47,7 @@ pub enum TxnError {
         /// What was refused.
         reason: String,
     },
-    /// An insert would push content off the end of the grid (`XL-FEAT-126`).
+    /// An insert would push content off the end of the grid.
     ///
     /// Excel refuses the same insert ("Microsoft Excel can't insert new cells
     /// because it would push non-empty cells off the end of the worksheet").
@@ -62,7 +62,7 @@ pub enum TxnError {
         occupied: CellRef,
     },
     /// A block shift would move part of a merged cell, a table or a pivot and
-    /// leave the rest (`XL-UX-173`). Excel refuses it too.
+    /// leave the rest. Excel refuses it too.
     WouldSplit {
         /// The sheet index.
         sheet: usize,
@@ -156,12 +156,11 @@ pub struct SheetMetadata {
     /// A **sort is a row permutation that does not go through those operations**
     /// — it is composed elsewhere as a batch of [`Operation::SetCell`] plus one
     /// [`Operation::SetSheetMetadata`] — and it does not currently give that
-    /// answer. `DATA-SORT-01` in `docs/14-EXECUTION-TRACKER.md` is **open**:
-    /// sorting a filtered range moves the data and leaves this set naming the
-    /// rows it named before, so the filter goes on hiding a row that now holds
-    /// different values. This paragraph records where the invariant lives and
-    /// that it is currently broken on that one path; it does not claim the
-    /// engine keeps it.
+    /// answer. That is still **open**: sorting a filtered range moves the data
+    /// and leaves this set naming the rows it named before, so the filter goes
+    /// on hiding a row that now holds different values. This paragraph records
+    /// where the invariant lives and that it is currently broken on that one
+    /// path; it does not claim the engine keeps it.
     pub filter_hidden: BTreeSet<u32>,
     /// Outline nesting level per row.
     #[serde(deserialize_with = "misty_sheets_model::int_keys::deserialize")]
@@ -233,12 +232,11 @@ pub struct SheetMetadata {
 /// it to.
 ///
 /// **Concurrent edits stop destroying each other.** Under the operational
-/// transform in [ADR-011](../../../docs/56-COLLABORATION-CONCURRENCY-DESIGN.md),
-/// two ops that touch disjoint fields must merge rather than one overwriting
-/// the other. Without a mask there is no way to tell disjoint from
-/// conflicting: one person resizing a column and another adding a comment
-/// produce two indistinguishable whole-sheet bundles, and the later one wins
-/// entirely. That is silent data loss, which this project does not do.
+/// transform in the design, two ops that touch disjoint fields must merge rather
+/// than one overwriting the other. Without a mask there is no way to tell
+/// disjoint from conflicting: one person resizing a column and another adding a
+/// comment produce two indistinguishable whole-sheet bundles, and the later one
+/// wins entirely. That is silent data loss, which this project does not do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
 pub struct SheetFields(u32);
@@ -606,11 +604,11 @@ pub enum SplitKind {
 /// The atomic edit operations, **closed at a given `PROTOCOL_VERSION`** rather
 /// than closed for all time.
 ///
-/// This said "a closed set" until `DOC-039` went looking, and the history says
-/// otherwise: `MoveColumns`, `MoveRows` and `MoveRange` joined on 2026-08-29,
-/// three weeks after the rest and long after Phase 5 shipped on top of it. The
-/// weaker claim is the true one and is also the one operational transform needs
-/// — totality *per version*, never immutability across time.
+/// This said "a closed set" until an earlier change went looking, and the
+/// history says otherwise: `MoveColumns`, `MoveRows` and `MoveRange` joined on
+/// 2026-08-29, three weeks after the rest and long after Phase 5 shipped on top
+/// of it. The weaker claim is the true one and is also the one operational
+/// transform needs — totality *per version*, never immutability across time.
 ///
 /// Adding a variant is therefore a **hard** wire break: an old client cannot
 /// read the tag, so it is refused rather than misled. That is the opposite of an
@@ -818,7 +816,7 @@ pub enum Operation {
     },
     /// Insert or delete a block of cells, shifting the cells after it in its
     /// columns (rows) — Excel's Insert ▸ Shift cells down / right and Delete ▸
-    /// Shift cells up / left (`XL-UX-173`, `PROTOCOL_VERSION` 13).
+    /// Shift cells up / left (`PROTOCOL_VERSION` 13).
     ///
     /// A whole-line insert or delete confined to the block's band of the other
     /// axis, and rewritten exactly like one: references to the moved cells
@@ -1209,7 +1207,7 @@ pub fn apply(workbook: &mut Workbook, op: Operation) -> Result<Operation, TxnErr
                 .collect();
             // Then every formula that names it: a 3-D reference
             // ending on this sheet moves its end one sheet inward, as Excel
-            // does (`XL-FEAT-017`), and every other reference to it becomes
+            // does, and every other reference to it becomes
             // `#REF!`. Rewritten before the removal, at pre-removal indices,
             // for the same reason the chart snapshots are: that is where the
             // inverse puts them back.
@@ -1334,7 +1332,7 @@ fn set_axis_override(axis: &mut AxisSizing, index: u32, size: Option<i64>) -> Op
 ///
 /// Two rewrites, in this order, on each cell formula and defined name:
 /// a 3-D reference that *ends* on the sheet moves that end one sheet inward
-/// (`shrink_3d_span`, `XL-FEAT-017`), and whatever still names the sheet
+/// (`shrink_3d_span`), and whatever still names the sheet
 /// becomes `#REF!` (`break_sheet_references`). Both on one copy and
 /// restored by one operation per cell: two restores for one cell would put
 /// back the intermediate state if applied in the wrong order. A defined name
@@ -1402,13 +1400,13 @@ fn unlink_sheet_from_formulas(workbook: &mut Workbook, index: usize) -> Vec<Oper
 ///
 /// **Defined names are formulas too**, and this pass used to walk only the
 /// cells — so renaming a sheet left every name that referred to it pointing at
-/// a sheet no longer in the workbook, with nothing said. The same shape as
-/// `FID-24`, which fixed the row/column rewrite for defined names and did not
-/// reach the rename. Found by the TP1 property the first time its seed carried
-/// a defined name: an `InsertRows` and a `RenameSheet` on the same sheet
-/// settled the name at `$C$4` in one order and `$C$3` in the other, because in
-/// the second order the insert no longer recognised the sheet the stale
-/// qualifier still named.
+/// a sheet no longer in the workbook, with nothing said. The same shape as the
+/// earlier change that fixed the row/column rewrite for defined names and did
+/// not reach the rename. Found by the TP1 property the first time its seed
+/// carried a defined name: an `InsertRows` and a `RenameSheet` on the same
+/// sheet settled the name at `$C$4` in one order and `$C$3` in the other,
+/// because in the second order the insert no longer recognised the sheet the
+/// stale qualifier still named.
 fn rename_sheet_in_formulas(workbook: &mut Workbook, old: &str, new: &str) {
     let mut jobs: Vec<(usize, CellRef, Expr)> = Vec::new();
     for (idx, sheet) in workbook.sheets.iter().enumerate() {
@@ -1508,7 +1506,7 @@ pub struct History {
     /// The value of `pushes` after the last undo, redo or clear.
     sealed: u64,
     /// The most recent [`Self::undo_mark`], whose entries the bound does not
-    /// trim until [`Self::group_since`] folds them (`CI-039`). A gesture longer
+    /// trim until [`Self::group_since`] folds them. A gesture longer
     /// than the bound — a macro writing 101 cells against a depth of 100 — had
     /// its oldest entries dropped before it could be grouped, and then could
     /// not be undone as one step. A `Cell` because taking a mark is a read.
@@ -1619,7 +1617,7 @@ impl History {
     }
 
     /// Fold every undo entry pushed since `mark` into one, so a single undo
-    /// takes back the whole gesture (`XL-UX-036`: a value and the column
+    /// takes back the whole gesture (a value and the column
     /// widening it caused).
     ///
     /// Only the *history* is regrouped: each edit was already applied, and

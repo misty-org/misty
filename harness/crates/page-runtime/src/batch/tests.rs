@@ -47,7 +47,6 @@ impl PageHost for FakePage {
         _frame: Option<u64>,
         operation: &str,
         args: Value,
-        _semantic: bool,
     ) -> Result<Value, String> {
         self.calls
             .lock()

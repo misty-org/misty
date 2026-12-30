@@ -9,11 +9,13 @@ import {
   RowActions,
   RowTools,
   useConfirmDelete,
+  usePointerDrag,
   usePointerDropTarget,
   usePointerReorder,
 } from "@misty/ui";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { conversationPath } from "@/features/spaces/chat/chat_route";
 import {
   canDragChannel,
   canDropChannel,
@@ -151,7 +153,13 @@ export function ChannelList(props: {
     axis: "y",
     getDrag: (id) => {
       const channel = props.channels.find((item) => item.id === id);
-      return channel && canDragChannel(channel, manage) ? { id, label: channel.title } : null;
+      return channel && canDragChannel(channel, manage)
+        ? {
+            id,
+            label: channel.title,
+            carries: { "workspace-place": conversationPath(props.spaceId, channel) },
+          }
+        : null;
     },
     onDrop: (drag, target, after) => drop(drag.id, target, after),
     onKeyboardMove: (id, direction) => {
@@ -167,9 +175,30 @@ export function ChannelList(props: {
             {props.row(channel)}
           </div>
         ) : (
-          props.row(channel)
+          <PlacedChannel
+            key={channel.id}
+            path={conversationPath(props.spaceId, channel)}
+            channel={channel}
+          >
+            {props.row(channel)}
+          </PlacedChannel>
         ),
       )}
+    </div>
+  );
+}
+
+/** A channel that keeps its place in the list, but can be dropped beside another one. */
+function PlacedChannel(props: { channel: SpaceConversation; path: string; children: ReactNode }) {
+  const drag = usePointerDrag({
+    id: props.channel.id,
+    label: props.channel.title,
+    scope: "sidebar-chat",
+    carries: { "workspace-place": props.path },
+  });
+  return (
+    <div data-reorder-handle="" onPointerDown={drag}>
+      {props.children}
     </div>
   );
 }

@@ -26,38 +26,6 @@ pub async fn agent_chats_get<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-pub async fn agent_chats_messages_page<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    state: State<'_, MistyRuntime>,
-    account: String,
-    conversation: String,
-    before_seq: Option<i64>,
-    limit: usize,
-) -> Result<super::AgentChatMessagePage, String> {
-    require_person_window(&webview)?;
-    state
-        .agent_chats
-        .messages_page(account, conversation, before_seq, limit)
-        .await
-}
-
-#[tauri::command]
-pub async fn agent_chats_messages_upsert<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    state: State<'_, MistyRuntime>,
-    account: String,
-    conversation: String,
-    messages: Vec<String>,
-    deleted: Vec<String>,
-) -> Result<(), String> {
-    require_person_window(&webview)?;
-    state
-        .agent_chats
-        .upsert_messages(account, conversation, messages, deleted)
-        .await
-}
-
-#[tauri::command]
 pub async fn agent_chats_swap<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,

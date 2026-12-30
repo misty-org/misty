@@ -2,7 +2,7 @@
 //!
 //! **Inferred.** Drawn from each preset's name and its share of foreground
 //! (`pctN` sets close to N% of the cells), not measured against PowerPoint: a
-//! PowerPoint reference render, `DEC-17`, confirms or corrects each. LibreOffice
+//! PowerPoint reference render confirms or corrects each. LibreOffice
 //! draws these as vector hatches, so its render is no reference for the cells.
 //! Rows are top first; the high bit is the leftmost cell.
 

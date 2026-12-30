@@ -25,7 +25,7 @@ misty-sheets-io = { path = "../misty-sheets-io" }
 misty-sheets-layout = { path = "../misty-sheets-layout" }
 misty-sheets-model = { path = "../misty-sheets-model" }
 # The OpenDocument reader and writer, so a `.ods` a host holds can be opened
-# and saved back as one (`WOPI-07`). A peer of the OOXML path rather than a
+# and saved back as one. A peer of the OOXML path rather than a
 # layer under it: the two formats share the model and nothing else.
 # For `input_edit`: deciding whether typed text is a formula means parsing it
 # (`TAURI-002`). Already in the graph beneath `-transaction`, so this adds

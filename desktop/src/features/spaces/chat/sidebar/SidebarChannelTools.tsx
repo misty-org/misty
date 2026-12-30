@@ -11,9 +11,7 @@ import {
   RenameItemDialog,
   RowActions,
   RowTools,
-  Surface,
   notify,
-  useTouch,
 } from "@misty/ui";
 import { useAuth } from "@/features/account";
 import { chatMuteId, useMuted } from "@/shared/lib/message_notices";
@@ -55,7 +53,6 @@ export function ChannelRowMenu(props: {
   const { user } = useAuth();
   const rights = useChannelRights(props.spaceId);
   const { hovered, events } = useChannelHover();
-  const touch = useTouch();
   const { upsert, remove } = useSpaceConversations(props.spaceId);
   const [dialog, setDialog] = useState<SpaceDialog>(null);
   const [editing, setEditing] = useState(false);
@@ -144,7 +141,7 @@ export function ChannelRowMenu(props: {
   );
   const showTools = hovered || menuOpen;
   const tools = (
-    <RowTools reveal={touch ? (showTools ? "always" : "hover") : "cover"} ground="chrome">
+    <RowTools reveal="cover" ground="chrome">
       {props.threadAction}
       <RowActions
         label="Channel actions"
@@ -162,17 +159,7 @@ export function ChannelRowMenu(props: {
           <ContextMenuTrigger asChild>{props.children}</ContextMenuTrigger>
           <ContextMenuContent>{actions()}</ContextMenuContent>
         </ContextMenu>
-        {touch ? (
-          <Surface
-            tone="sidebar"
-            className="absolute inset-y-0 right-0 flex items-center"
-            data-reorder-ignore=""
-          >
-            {tools}
-          </Surface>
-        ) : (
-          tools
-        )}
+        {tools}
       </div>
       {rights.space ? (
         <SpaceDialogs space={rights.space} open={dialog} onClose={() => setDialog(null)} />

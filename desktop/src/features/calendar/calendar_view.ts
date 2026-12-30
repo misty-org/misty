@@ -1,6 +1,8 @@
+import { useEffect, useMemo } from "react";
 import { createUiMemory, dayDate, dayString, type DayString } from "@misty/ui";
 import { calendarKindIds, type CalendarKindId } from "./calendar_kinds";
 import { shiftDayString, startOfWeekDayString } from "./calendar_grid_adapter";
+import { useCalendarStore } from "./calendar_store";
 
 export type CalendarView = "day" | "week" | "month" | "days";
 
@@ -48,10 +50,21 @@ const looks = createUiMemory<CalendarLook>({
   },
 });
 
+/** The look, with the days each tab draws its own. A new tab starts with the last ones chosen. */
 export function useCalendarLook() {
-  const look = looks.useEntry("look") ?? defaults;
-  const change = (patch: Partial<CalendarLook>) =>
+  const saved = looks.useEntry("look") ?? defaults;
+  const shape = useCalendarStore((state) => state.shape);
+  const setShape = useCalendarStore((state) => state.setShape);
+  const look: CalendarLook = useMemo(() => ({ ...saved, ...shape }), [saved, shape]);
+  const { view, count } = look;
+  useEffect(() => {
+    if (!shape) setShape({ view, count });
+  }, [shape, setShape, view, count]);
+  const change = (patch: Partial<CalendarLook>) => {
+    if (patch.view || patch.count)
+      setShape({ view: patch.view ?? view, count: patch.count ?? count });
     looks.set("look", (current) => ({ ...(current ?? defaults), ...patch }));
+  };
   return [look, change] as const;
 }
 
@@ -63,6 +76,24 @@ export function rangeOf(look: Pick<CalendarLook, "view" | "count">, day: DayStri
   if (look.view === "week") return { from: startOfWeekDayString(date), days: 7 };
   const first = new Date(date.getFullYear(), date.getMonth(), 1);
   return { from: startOfWeekDayString(first), days: 42 };
+}
+
+const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+
+/** The month over the calendar, and what its tab says: the day itself while one day is shown. */
+export function calendarTitles(
+  look: Pick<CalendarLook, "view">,
+  day: DayString,
+  range: { from: DayString; days: number },
+) {
+  const lastDay = shiftDayString(range.from, range.days - 1);
+  const titleDay =
+    look.view === "week" && !(day >= range.from && day <= lastDay)
+      ? shiftDayString(range.from, 3)
+      : day;
+  const title = monthFormat.format(dayDate(titleDay));
+  return { title, tabTitle: look.view === "day" ? dayFormat.format(dayDate(day)) : title };
 }
 
 /** The day a step back or on lands on. */

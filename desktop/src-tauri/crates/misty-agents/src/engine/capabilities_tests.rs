@@ -21,7 +21,8 @@ fn the_matrix_follows_the_brief() {
     assert!(codex.caps.counts_during_turn);
 
     let acp = Capabilities::for_engine(EngineKind::ACP);
-    assert!(!acp.turns.supports_active_steering);
+    assert!(acp.turns.supports_active_steering);
+    assert!(acp.turns.active_steering_interrupts_tools);
     assert!(!acp.threads.can_rollback_thread);
     assert!(!acp.checkpointing.provider_can_rollback_conversation);
     assert!(!acp.planning.emits_proposed_plan);
@@ -31,12 +32,20 @@ fn the_matrix_follows_the_brief() {
 
     let grok = Capabilities::for_engine(EngineKind::GROK);
     assert!(grok.planning.emits_proposed_plan);
-    assert!(!grok.turns.supports_active_steering);
+    assert!(grok.turns.supports_active_steering);
 
     let agy = Capabilities::for_engine(EngineKind::AGY);
     assert!(agy.sessions.supports_runtime_mode_switch_in_session);
+    assert!(agy.turns.supports_active_steering);
+    assert!(!agy.turns.active_steering_interrupts_tools);
+    assert!(agy.turns.active_steering_accepts_attachments);
     assert!(agy.subagents.supports_subagents);
     assert!(!agy.planning.emits_proposed_plan);
+
+    let devin = Capabilities::for_engine(EngineKind::DEVIN);
+    assert!(devin.turns.supports_active_steering);
+    assert!(!devin.turns.active_steering_interrupts_tools);
+    assert!(!devin.turns.active_steering_accepts_attachments);
 }
 
 #[test]
@@ -66,8 +75,17 @@ fn the_acp_handshake_narrows_and_widens_only_its_own_fields() {
     assert!(caps.threads.can_fork_thread);
     assert!(!caps.threads.can_fork_from_turn);
     assert!(caps.tools.accepts_images);
-    assert!(!caps.turns.supports_active_steering);
+    assert!(caps.turns.supports_active_steering);
+    assert!(caps.turns.active_steering_accepts_attachments);
     assert!(!caps.threads.can_rollback_thread);
+
+    caps.apply_acp_initialize(&json!({
+        "agentCapabilities": {
+            "sessionCapabilities": { "steer": {} }
+        }
+    }));
+    assert!(caps.turns.supports_active_steering);
+    assert!(!caps.turns.active_steering_interrupts_tools);
 
     let mut agy = Capabilities::for_engine(EngineKind::AGY);
     agy.apply_acp_initialize(&json!({ "agentCapabilities": {} }));

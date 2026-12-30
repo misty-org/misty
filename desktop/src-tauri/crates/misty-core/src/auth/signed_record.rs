@@ -14,7 +14,6 @@ pub const SIGNED_RECORD_MAX_BYTES: usize = 8192;
 pub const DOMAIN_DEVICE_CONFIRM: &str = "misty.device.confirm.v1";
 pub const DOMAIN_DEVICE_REVOKE: &str = "misty.device.revoke.v1";
 pub const DOMAIN_BOT_CARD: &str = "misty.bot.card.v1";
-pub const DOMAIN_AUTOMATION_SCRIPT: &str = "misty.bot.automation.script.v1";
 pub const DOMAIN_TURN_TAINT: &str = "misty.bot.taint.v1";
 pub const DOMAIN_APPROVAL_ANSWER: &str = "misty.bot.approval.v1";
 pub const DOMAIN_PERMISSIONS: &str = "misty.permissions.v1";

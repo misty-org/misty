@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Source } from "@/features/files";
-import type { AddedStorage } from "@/features/file-manager/storage_services";
+import type { Source } from "@/features/file-access";
+import type { AddedStorage } from "@/features/file-manager/settings/storage_services";
 import { answer, refuse, resetNative, sent } from "@/features/file-manager/tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({
@@ -16,7 +16,6 @@ import { AddLocationDialog } from "./AddLocationDialog";
 import { CopiesDialog } from "./CopiesDialog";
 import { EverywhereDuplicatesDialog } from "./EverywhereDuplicatesDialog";
 import { KeepCopyDialog } from "./KeepCopyDialog";
-import { SpeedDialog } from "./SpeedDialog";
 
 const source = (id: string, name: string, origin: Source["origin"]): Source => ({
   id,
@@ -54,10 +53,6 @@ const show = (node: ReactNode) =>
     </TooltipProvider>,
   );
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
-const lastButton = (name: string) => {
-  const all = screen.getAllByRole("button", { name });
-  return all[all.length - 1];
-};
 
 async function choose(field: string, option: string) {
   const trigger = screen.getByRole("combobox", { name: field });
@@ -435,23 +430,5 @@ describe("EverywhereDuplicatesDialog", () => {
     answer("sources_duplicates", []);
     fireEvent.click(button("Try again"));
     expect(await screen.findByText("No duplicates")).toBeTruthy();
-  });
-});
-
-describe("SpeedDialog", () => {
-  it("measures a drive's speed", async () => {
-    answer("op:files.speed_test", { writeMbps: 412.4, readMbps: 980.6 });
-    const onClose = vi.fn();
-    show(<SpeedDialog path="/Volumes/USB" name="USB" onClose={onClose} />);
-    expect(await screen.findByText("412 MB/s")).toBeTruthy();
-    expect(screen.getByText("981 MB/s")).toBeTruthy();
-    fireEvent.click(lastButton("Close"));
-    expect(onClose).toHaveBeenCalled();
-  });
-
-  it("says when the speed can't be measured", async () => {
-    refuse("op:files.speed_test", "");
-    show(<SpeedDialog path="/Volumes/USB" name="USB" onClose={vi.fn()} />);
-    expect(await screen.findByText("The speed couldn't be measured.")).toBeTruthy();
   });
 });

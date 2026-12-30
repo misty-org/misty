@@ -50,7 +50,8 @@ fn failed(error: impl std::fmt::Display) -> JobError {
 /// Whether Misty may look at a folder now without macOS asking the person: work that starts by
 /// itself waits until they have allowed Files, and opened a folder macOS protects.
 pub(crate) fn may_look(root: &std::path::Path) -> bool {
-    crate::files::disk::check_files(root, Access::Read).is_ok() && crate::files::protected::may_read_unasked(root)
+    crate::files::disk::check_files(root, Access::Read).is_ok()
+        && crate::files::protected::may_read_unasked(root)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -244,7 +245,8 @@ async fn read_one(
         None
     };
     let media = crate::sources::media::kind_of(&record.name).and_then(|_| {
-        let mut ranged = crate::sources::media::Ranged::new(provider.clone(), &record.path, record.size);
+        let mut ranged =
+            crate::sources::media::Ranged::new(provider.clone(), &record.path, record.size);
         tokio::task::block_in_place(|| crate::sources::media::read(&record.name, &mut ranged))
     });
     Ok(Read {

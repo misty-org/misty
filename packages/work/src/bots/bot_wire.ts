@@ -1,5 +1,4 @@
 import { wireList, wireMaybe, wireNumber, wireOf, wireText, type Wire } from "../wire_fields";
-import type { BotAutomationRecord, BotAutomationRunRecord } from "./bot_automation_types";
 import type { BotCardSpec, BotCardVersionRecord, SignedBotRecord } from "./bot_card_types";
 import type {
   BotExchangeRecord,
@@ -23,9 +22,11 @@ const numbers = (raw: Wire, ...names: string[]) =>
 /** A Bot's card with every field. What the card itself leaves out comes from the Bot. */
 export function botCardOf(value: unknown, bot: Wire = {}): BotCardSpec {
   const card = wireOf(value);
+  const { allowed_mcp_servers: rawAllowedMcp, ...restCard } = card as Partial<BotCardSpec>;
+  const allowedMcp = Array.isArray(rawAllowedMcp) ? wireList<string>(rawAllowedMcp) : [];
   const from = (name: string) => card[name] ?? bot[name];
   return {
-    ...(card as Partial<BotCardSpec>),
+    ...restCard,
     job: wireText(card.job) || wireText(bot.instructions),
     provider: wireText(from("provider")),
     model: wireText(from("model")),
@@ -42,6 +43,7 @@ export function botCardOf(value: unknown, bot: Wire = {}): BotCardSpec {
     daily_usd_limit_cents: wireNumber(from("daily_usd_limit_cents")),
     default_device_id: wireMaybe(from("default_device_id")),
     automations_summary: wireList(card.automations_summary),
+    ...(allowedMcp.length > 0 ? { allowed_mcp_servers: allowedMcp } : {}),
   };
 }
 
@@ -121,30 +123,6 @@ export const botUsageOf = (value: unknown): BotDailyUsage => {
   const raw = wireOf(value);
   return { ...raw, ...numbers(raw, "working_seconds", "cost_cents") } as BotDailyUsage;
 };
-
-export function botAutomationOf(value: unknown): BotAutomationRecord {
-  const raw = wireOf(value);
-  return {
-    ...raw,
-    ...texts(raw, "script_text", "script_sha256", "script_approved_sha256", "last_result"),
-    ...texts(raw, "script_approved_by_device_id", "pending_script_text", "pending_script_sha256"),
-    ...maybes(raw, "last_claimed_time", "next_run_at", "late_after", "last_run_at", "deleted_at"),
-    ...numbers(raw, "time_limit_seconds", "card_version", "consecutive_failures"),
-    ...numbers(raw, "quiet_streak", "revision"),
-    prompt: wireText(raw.prompt) || wireText(raw.instructions),
-    script_tools: wireList(raw.script_tools_json, raw.script_tools),
-  } as BotAutomationRecord;
-}
-
-export function botAutomationRunOf(value: unknown): BotAutomationRunRecord {
-  const raw = wireOf(value);
-  return {
-    ...raw,
-    ...texts(raw, "job_id", "stdout_excerpt", "error_text"),
-    ...maybes(raw, "finished_at"),
-    ...numbers(raw, "missed_count"),
-  } as BotAutomationRunRecord;
-}
 
 export function botExchangeOf(value: unknown): BotExchangeRecord {
   const raw = wireOf(value);

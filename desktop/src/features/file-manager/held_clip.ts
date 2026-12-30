@@ -1,5 +1,5 @@
-import { disk } from "@/features/files";
-import type { Load } from "./cloud_moves";
+import { disk } from "@/features/file-access";
+import type { Load } from "./transfers/cloud_moves";
 
 /**
  * What was copied in cloud storage. The system's clipboard only holds

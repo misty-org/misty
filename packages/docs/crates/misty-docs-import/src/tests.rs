@@ -488,7 +488,7 @@ fn font_table_descriptors_are_parsed() {
     assert!(fonts[1].alt_name.is_none() && !fonts[1].not_true_type);
 }
 
-/// FID-R-04: `word/fontTable.xml` is regenerated on every semantic save, so a
+/// `word/fontTable.xml` is regenerated on every semantic save, so a
 /// construct this parser skips is gone for good. It used to skip them in silence —
 /// the file had zero report sites and was not even handed a reporter — which made
 /// the one part every document carries the quietest place in the importer.
@@ -2086,7 +2086,7 @@ fn import_with_styles_and_numbering(document: &[u8], styles: &[u8], numbering: &
 
 #[test]
 fn a_num_style_link_abstract_resolves_through_to_the_defining_levels() {
-    // `docs/142` LST-10. The instance the body uses names an abstract with NO
+    // The instance the body uses names an abstract with NO
     // `w:lvl` at all; its levels are two hops away, through the List Style. The
     // importer used to require the level to be a child of the named abstract, so
     // the reference was dropped and the list lost every marker, silently.
@@ -2194,11 +2194,11 @@ fn a_level_supplied_only_by_an_instance_override_resolves() {
 
 #[test]
 fn level_attributes_the_model_cannot_carry_are_reported_not_dropped() {
-    // `docs/142` LST-31. `numbering.rs` never called `report_attribute`, so the
+    // `numbering.rs` never called `report_attribute`, so the
     // element-only catch-all could not see an attribute on an element the parser
     // handles: `w:tplc`, `w:tentative` and the custom `w:numFmt@w:format` picture
-    // went out with no finding at all, against the no-silent-loss rule. Since
-    // `109` FID-AT-16 the first two are MODELED (the export half is
+    // went out with no finding at all, against the no-silent-loss rule. The first
+    // two are MODELED (the export half is
     // `a_level_keeps_its_template_code_and_tentative_flag_through_a_save`), so
     // only the picture — and a template code that is not hex — is a loss.
     //
@@ -2411,7 +2411,7 @@ fn modeled_settings_are_captured_and_unmodeled_settings_are_reported() {
     // track changes, document protection, proof state, zoom, a compatSetting) with
     // an unmodeled one (`w:hideSpellingErrors`) plus a `w:compat` child no schema
     // names (`w:notACompatSwitch`). The modeled ones land in the model — a legacy
-    // switch such as `w:doNotExpandShiftReturn` among them since `109` FID-AT-15 —
+    // switch such as `w:doNotExpandShiftReturn` among them —
     // and the two unmodeled ones are reported (no silent loss).
     let settings = br#"<w:settings xmlns:w="urn:w">
         <w:writeProtection w:recommended="1"/>
@@ -4016,7 +4016,7 @@ fn a_graphic_data_payload_of_another_vocabulary_is_not_routed_as_a_chart() {
         features(&import)
     );
     // The part's bytes still survive — refusing to *identify* a payload must not
-    // cost retention (`docs/155` §6.1 consequence 3).
+    // cost retention.
     assert!(
         import
             .retained_parts
@@ -4370,7 +4370,7 @@ fn complex_field_without_separate_has_empty_result() {
 fn complex_field_missing_end_is_promoted_and_repaired_without_loss() {
     // A begin/separate with no end (malformed). This test used to assert the field
     // was FLUSHED as an inline field at paragraph close, which is the truncation
-    // `docs/128` replaces: at `</w:p>` the parser cannot know whether an `end` is
+    // the design replaces: at `</w:p>` the parser cannot know whether an `end` is
     // still coming, so treating the field as paragraph-bound is what dropped the
     // later `end` on the floor for every real table of contents.
     //
@@ -4609,7 +4609,7 @@ fn a_hyperlink_with_a_dangling_field_inside_does_not_panic_or_desync() {
     // `</w:hyperlink>` fires. Committing the hyperlink would then pop the wrong
     // wrapper — a panic in debug, a silent desync and content loss in release —
     // which is why the close drains the dangling inner wrapper first, exactly as
-    // `</w:sdt>` does. A field inside a hyperlink was unreachable before OO-001,
+    // `</w:sdt>` does. A field inside a hyperlink was unreachable earlier
     // so this hazard arrives with it.
     let xml = br#"<w:document xmlns:w="urn:w"><w:body><w:p>
         <w:hyperlink w:anchor="_Toc100">
@@ -7576,7 +7576,7 @@ fn sdt_property_long_tail_is_reported_and_rpr_does_not_leak() {
     assert!(sdt.properties.data_binding.is_none());
     let reported = features(&import);
     assert!(reported.contains(&"dataBinding"));
-    // The control's own `w:rPr` is modeled since `109` FID-AT-19 — on the
+    // The control's own `w:rPr` is modeled — on the
     // CONTROL, which is the point of not leaking it onto the run above.
     assert_eq!(
         sdt.properties
@@ -7729,7 +7729,7 @@ fn content_control_inside_a_text_box_round_trips() {
     assert_eq!(tb_block_text(&sdt.blocks), "Boxed");
 }
 
-// --- Package-manifest disposition pass (P1F-1 / coverage-gap finding F2) ------
+// --- Package-manifest disposition pass ------
 
 /// Builds an in-memory OPC package (a `.docx` zip) from raw part bytes, so a
 /// package-level import can be exercised without a fixture on disk.
@@ -8155,7 +8155,7 @@ fn hyphen_glyphs_and_positional_tab_are_mapped_not_reported() {
 }
 
 // ---------------------------------------------------------------------------
-// FID-R-04: the silently-skipping parsers now report.
+// The silently-skipping parsers now report.
 //
 // The theme, comment-companion, style and numbering parts are all *regenerated*
 // by the semantic writer, never retained, so a construct a parser skips without
@@ -8547,7 +8547,7 @@ fn a_picture_bullet_is_reported_rather_than_silently_dropped() {
 }
 
 // ---------------------------------------------------------------------------
-// FID-R-02 / FID-R-03 — the disposition axes as per-construct facts, the
+// The disposition axes as per-construct facts, the
 // preservation ledger, and the attribute vocabulary.
 // ---------------------------------------------------------------------------
 
@@ -8631,7 +8631,7 @@ fn markup_compatibility_ignorable_is_not_dispositioned() {
 /// A body paragraph's durable identity (`w14:paraId`/`w14:textId`) is lost on a
 /// semantic save, and that loss is now expressible: it is an attribute finding on
 /// a paragraph that IS modeled, so the paragraph is `degraded` and the location
-/// names which part of its meaning went missing. Before FID-R-03 the report had no
+/// names which part of its meaning went missing. Earlier the report had no
 /// way to say this at all.
 #[test]
 fn a_body_paragraph_durable_identity_is_reported_as_a_located_attribute_loss() {
@@ -8866,10 +8866,10 @@ fn an_unusable_comment_companion_entry_is_rejected_not_merely_dropped() {
 }
 
 /// In Retention mode every `preserved` finding cites the source-snapshot record,
-/// and that record really accounts for retained bytes. Doc 35 permits `preserved`
-/// only against "a validated preservation-ledger or source-snapshot record", and
-/// before this there was no ledger at all — so every `preserved` the importer had
-/// ever emitted was unlicensed.
+/// and that record really accounts for retained bytes. The design permits
+/// `preserved` only against "a validated preservation-ledger or source-snapshot
+/// record", and before this there was no ledger at all — so every `preserved` the
+/// importer had ever emitted was unlicensed.
 #[test]
 fn retention_mode_preserved_findings_cite_the_source_snapshot_record() {
     let xml = br#"<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>
@@ -9155,7 +9155,7 @@ fn an_undrawable_geometry_is_refused_and_reported() {
 }
 
 // ---------------------------------------------------------------------------
-// `docs/109` HF-267 — a drawing object's NAME and TITLE are modelled.
+// A drawing object's NAME and TITLE are modelled.
 // ---------------------------------------------------------------------------
 
 /// The name lands on the node the element describes: the `wp:docPr` on the
@@ -9262,10 +9262,10 @@ fn a_second_name_that_disagrees_on_the_same_node_is_kept_as_the_inner_name() {
 }
 
 // ---------------------------------------------------------------------------
-// HF-174 — markup that carries no meaning must not be reported as a loss.
+// Markup that carries no meaning must not be reported as a loss.
 //
-// The class, its reasoning and its boundary live in `crate::noop` and in
-// `docs/35-DISPOSITION-TAXONOMY.md`. These are the end-to-end guards: they run
+// The class, its reasoning and its boundary live in `crate::noop` and in the
+// design. These are the end-to-end guards: they run
 // through the real importer, and every conditional member is asserted in BOTH
 // directions, because the failure mode of this change is the inverse of the
 // defect it fixes — silencing a loss that really happened.
@@ -9701,7 +9701,7 @@ fn the_same_markup_carrying_something_is_still_reported() {
     for (from, to, feature) in [
         // A populated effect list holding an effect this model does not carry
         // reports that effect by name. (An outer shadow alone used to be this
-        // row; since `docs/153` object.shape-shadow it is modelled and written
+        // row; object.shape-shadow it is modelled and written
         // back, and `shape_shadow_and_overlap_round_trip` in
         // `misty-docs-export` holds that instead.)
         (
@@ -9709,9 +9709,9 @@ fn the_same_markup_carrying_something_is_still_reported() {
             r#"<a:effectLst><a:glow rad="63500"><a:srgbClr val="FF0000"/></a:glow></a:effectLst>"#,
             "glow",
         ),
-        // (A lock that locks something used to be a row here. Since `109`
-        // FID-AT-09 it is modelled and written back, so it is carried rather
-        // than reported, and `a_drawing_objects_locks_survive_a_save_on_every_kind`
+        // (A lock that locks something used to be a row here. It is modelled and
+        // written back, so it is carried rather than reported, and
+        // `a_drawing_objects_locks_survive_a_save_on_every_kind`
         // in `misty-docs-export` holds that instead.)
         //
         // `val="1"` asks for the picture to be rescaled to the authoring DPI.
@@ -9872,7 +9872,7 @@ fn every_st_tabjc_value_maps_including_the_numbering_tab() {
             (600, TabAlignment::Decimal),
             (700, TabAlignment::Bar),
             (800, TabAlignment::Clear),
-            // The numbering tab: left-aligned, as ONLYOFFICE also resolves it.
+            // The numbering tab: left-aligned.
             (900, TabAlignment::Start),
         ],
         "all nine ST_TabJc tokens map; `num` is the one that used to be dropped"
@@ -10502,7 +10502,7 @@ fn a_paragraph_spanning_field_nested_in_another_is_reported_and_not_nested() {
 /// same normalization a lone text-free shape gets, so it draws as itself.
 /// An INLINE one has no group to become (a group needs an
 /// anchor), so its preset is still dropped — and still REPORTED rather than lost
-/// in silence (SKILL §1).
+/// in silence.
 #[test]
 fn a_lone_text_bearing_preset_keeps_its_geometry_when_it_floats_and_is_reported_inline() {
     use misty_docs_model::v1::{GroupChild, ShapeGeometry};
@@ -10653,7 +10653,7 @@ fn collect_anchors(inlines: &[InlineNode], out: &mut Vec<String>) {
     }
 }
 
-// --- the typed chart projection, end to end through a package (`docs/155` §9
+// --- the typed chart projection, end to end through a package (the design
 // increments 2 and 3) -------------------------------------------------------
 
 /// The main-document relationship every chart test below resolves through.
@@ -10681,7 +10681,7 @@ fn import_with_chart(chart: &[u8]) -> Import {
 /// The projection anchors to the `EmbeddedObject` node it describes, and the
 /// chart part's bytes are still in the side-table.
 ///
-/// `docs/45` invariant I3: the anchor is a `NodeId`. A projection whose anchor did
+/// Invariant I3: the anchor is a `NodeId`. A projection whose anchor did
 /// not resolve would be a `ModelError`, so the import below also proves validation
 /// accepted it — `Document::new` validates.
 #[test]
@@ -10730,9 +10730,9 @@ fn a_chart_projection_anchors_to_its_embedded_object_node() {
 
 /// A chart the projection understood completely raises NOTHING.
 ///
-/// `35`: `mapped` is unreachable in a report by construction, so the whole-part
+/// `mapped` is unreachable in a report by construction, so the whole-part
 /// `omitted` row the chart used to produce is gone rather than restated. Twenty
-/// rows describing no loss is the HF-174 defect; one row claiming a loss that did
+/// rows describing no loss is the defect; one row claiming a loss that did
 /// not happen is the same defect with a smaller number.
 #[test]
 fn a_fully_projected_chart_part_raises_no_finding() {
@@ -10772,7 +10772,7 @@ fn a_fully_projected_chart_part_raises_no_finding() {
 /// reader types — and what it declines to type — passes `Document::validate`.
 #[test]
 fn a_formatted_chart_snapshot_is_a_valid_document() {
-    // Every `docs/155` §19 construct at once — fonts on the chart space,
+    // Every the design construct at once — fonts on the chart space,
     // legend, axis and title, an axis title, a dashed series line, three
     // trendlines and error bars with custom lengths — plus a malformed font
     // size and a malformed polynomial order, which must be left out of the
@@ -10825,7 +10825,7 @@ fn a_partly_projected_chart_is_enumerated_by_construct() {
     let import = import_with_chart(MIXED_CHART);
     let charts = &import.document.definitions().charts;
     let (_, chart) = charts.iter().next().expect("a projection");
-    // `docs/155` §17: an unmodelled construct the schema can place is CARRIED
+    // An unmodelled construct the schema can place is CARRIED
     // verbatim, so it survives a regenerated save and no longer forbids one.
     // It is still named below — it is not drawn — which is the half of the old
     // rule that was about telling the reader, and that half stands.
@@ -10879,7 +10879,7 @@ fn an_out_of_scope_chart_family_is_named_beside_its_part_row() {
     let import = import_with_chart(chart);
     assert!(
         import.document.definitions().charts.is_empty(),
-        "a 3-D chart declines projection whole (docs/155 §4.3)"
+        "a 3-D chart declines projection whole"
     );
     let family = import
         .report
@@ -10971,7 +10971,7 @@ fn a_chart_part_with_no_preservation_record_does_not_fail_the_import() {
 }
 
 /// A malformed chart part does not fail the import, and does not cost the chart
-/// its reference or its bytes (`docs/155` §6.1 consequence 3).
+/// its reference or its bytes.
 #[test]
 fn a_malformed_chart_part_does_not_fail_the_package_import() {
     // Genuinely malformed, which is narrower than it looks: `quick-xml` reaches
@@ -11003,14 +11003,14 @@ fn a_malformed_chart_part_does_not_fail_the_package_import() {
 
 /// A drawing whose alt text lives ONLY on `pic:cNvPr@descr` keeps it.
 ///
-/// `160` §3.2 ranked `pic:cNvPr@descr` as a real accessibility loss in two
-/// of nineteen documents, and the measurement behind this test says that
-/// verdict does not hold: of the owner's 64 drawings, five carry a non-empty
+/// The design ranked `pic:cNvPr@descr` as a real accessibility loss in two of
+/// nineteen documents, and the measurement behind this test says that verdict
+/// does not hold: of the owner's 64 drawings, five carry a non-empty
 /// `pic:cNvPr@descr` and **all five carry an identical `wp:docPr@descr`**, which
 /// the importer was already reading. No drawing in that corpus carries the
 /// picture-level one alone, and none has the two disagreeing. So nothing was
-/// being lost there; the alt text arrived through the other element. `docs/161`
-/// §3 carries the correction.
+/// being lost there; the alt text arrived through the other element. The design
+/// carries the correction.
 ///
 /// The fallback exists anyway, and this is the shape no corpus document has: a
 /// `wp:docPr` with no `@descr` at all and the alt text on the picture. That is
@@ -11087,7 +11087,7 @@ fn an_empty_picture_level_alt_text_reports_nothing() {
     );
 }
 
-// --- HF-047's engine half: a finding names the PART it came from ---
+// --- the engine half: a finding names the PART it came from ---
 
 /// One unresolvable picture in a header and two in the body, plus revision-save
 /// ids in both. Every relationship is declared so the parts resolve by name.
@@ -11109,9 +11109,9 @@ fn package_with_losses_in_two_parts() -> Vec<u8> {
 }
 
 /// The compatibility report used to say "`drawing` ×3" and stop: the chip and
-/// the findings dialog (`webapp/src/compat_findings.mjs`) could list the
-/// entries, but an entry could not say WHERE, so a reader could not tell a lost
-/// header logo from a lost body chart (the engine half). Element
+/// the findings dialog (misty-ui's `docs/src/compat_findings.ts`) could list
+/// the entries, but an entry could not say WHERE, so a reader could not tell a
+/// lost header logo from a lost body chart (the engine half). Element
 /// and attribute findings carried `part_name: None` because the parsers are
 /// handed bytes; the driver now tells the reporter which resolved part those
 /// bytes are, and a count is split by part so the location is true of it.
@@ -11134,7 +11134,7 @@ fn a_finding_names_the_part_it_came_from_and_its_count_is_true_of_that_part() {
         ],
         "each part's losses are counted against that part, by its resolved name"
     );
-    // The revision-save-id class is one entry per DOCUMENT by design (`35`), so
+    // The revision-save-id class is one entry per DOCUMENT by design, so
     // it stays unlocated even though its members span both parts.
     let rsid: Vec<_> = import
         .report

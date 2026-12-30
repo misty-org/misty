@@ -1,8 +1,8 @@
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { openSignInSheet, openSignOutSheet } from "@/features/account";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { requestRendererReload } from "./renderer_reload";
-import { useWorkspaceFocusShortcuts } from "./use_workspace_focus_shortcuts";
+import { requestRendererReload } from "./startup/renderer_reload";
+import { useWorkspaceFocusShortcuts } from "./panes/use_workspace_focus_shortcuts";
 import { useCallback } from "react";
 
 export function useDesktopShortcuts(options: {

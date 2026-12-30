@@ -6,10 +6,10 @@
 //! entirely in twips: run sizes are fed to `parley` in twips (with `scale = 1`),
 //! so every advance, metric, and offset it returns is already in twips.
 //!
-//! Fonts: to stay deterministic and WASM-safe (`43-…` §1 decision 5), the shaper
+//! Fonts: to stay deterministic and WASM-safe, the shaper
 //! registers a single bundled Apache-2.0 font into an *empty* font collection
 //! (no system-font discovery). Fuller font resolution — multiple faces, DOCX
-//! font-name matching, fallback — is `P1C-002` (`40-FONT-MANAGEMENT-DESIGN.md`).
+//! font-name matching, fallback — is separate work.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -472,7 +472,7 @@ impl Default for ParleyShaper {
 /// Deliberately not handled here: a face WITH a weight or italic axis reports a
 /// variation setting instead, and the paint backends draw the default instance,
 /// because the PDF backend embeds glyph outlines without instancing (recorded on
-/// the `docs/109` row).
+/// the row).
 fn synthesized_effects(
     mut effects: crate::text::GlyphEffects,
     synthesis: &fontique::Synthesis,
@@ -819,7 +819,7 @@ pub(crate) fn apply_line_rule(
 ///
 /// This governs the paragraph's base direction and alignment edge only; per-run
 /// Unicode-bidi *reordering* within a line still relies on parley's own
-/// analysis (see `docs/55` §7 — full visual reordering remains open).
+/// analysis (full visual reordering remains open).
 fn alignment(alignment: TextAlignment, rtl: bool) -> Alignment {
     match (alignment, rtl) {
         (TextAlignment::Start, false) => Alignment::Start,
@@ -1184,7 +1184,7 @@ impl ParleyShaper {
                 // `w:kern` at any cascade layer the run is set unkerned, so the
                 // shaper's on-by-default `kern` feature is switched off
                 // explicitly; leaving it on narrowed every line of unkerned
-                // documents (FID-L-27(b)).
+                // documents.
                 //
                 // `w:kern w:val="0"` is kerning OFF, not "kern from 0pt": it is
                 // how a style or run switches off kerning inherited from
@@ -1970,7 +1970,7 @@ mod tests {
 
     #[test]
     fn a_run_without_w_kern_is_set_unkerned() {
-        // FID-L-15: Word kerns only runs that carry `w:kern`. A run with no
+        // Word kerns only runs that carry `w:kern`. A run with no
         // threshold at any cascade layer must shape exactly as one whose
         // threshold is out of reach, and wider than a kerned run.
         let shaper = ParleyShaper::new();

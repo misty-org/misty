@@ -1,13 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { FileNameIcon } from "@/features/files";
-import { workspacePath } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
-import { useFileTarget } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_file_target";
+import { FileNameIcon } from "@/features/file-access";
+import {
+  buildThreadPath,
+  buildThreadRouteId,
+} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import { sharedRouteOf } from "@/desktop/shell/DesktopLayout/build-page/shared/shared_route";
+import { useFileTarget } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_file_target";
 import {
   indexWorkspaceFiles,
   workspaceMatches,
-} from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_files";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_files";
 import { scoped, type QuickOpenSource } from "./quick_open";
 import type { SearchHit } from "./search_types";
+
+function matchesRegisteredRoute(route: string, targetId: string): boolean {
+  const baseRoute = route.split("#", 1)[0] ?? route;
+  if (baseRoute === buildThreadPath(targetId) || buildThreadRouteId(baseRoute) === targetId)
+    return true;
+  const shared = sharedRouteOf(baseRoute);
+  return Boolean(shared && `shared-${shared.workspaceId}` === targetId);
+}
 
 export function useWorkspaceFiles(input: QuickOpenSource | undefined, text: string) {
   const jump = scoped(input);
@@ -15,9 +27,10 @@ export function useWorkspaceFiles(input: QuickOpenSource | undefined, text: stri
   const current = jump?.tabs.find((tab) => tab.id === jump.current && !tab.placeholder);
   const source =
     registered &&
+    current &&
     registered.scope === jump?.scope &&
-    registered.viewId === current?.id &&
-    current.route === workspacePath(jump.spaceId, registered.id) &&
+    registered.viewId === current.id &&
+    matchesRegisteredRoute(current.route, registered.id) &&
     JSON.parse(jump.scope)[0] === registered.account
       ? registered
       : undefined;

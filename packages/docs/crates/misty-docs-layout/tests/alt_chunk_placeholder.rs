@@ -115,7 +115,7 @@ fn alt_chunk_reserves_real_height_in_body_flow() {
     };
     assert!(
         !lines.lines.is_empty() && lines.height().raw() > 0,
-        "the altChunk placeholder must reserve positive height, not vanish (P1F-28)"
+        "the altChunk placeholder must reserve positive height, not vanish"
     );
     assert!(
         decor.borders.top.is_some()

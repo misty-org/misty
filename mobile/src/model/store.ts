@@ -1,5 +1,6 @@
 import { parseBotWorkspaceId } from "@misty/work/bots/bot_identity";
-import { changeConversation, deleteConversation, listConversations, listTurns, saveConversation } from "@misty/work/conversation/conversations_api";
+import { expandWorkflowSkillPrompt } from "@misty/work/composer/workflow_skills";
+import { changeConversation, deleteConversation, listConversations, listTurns } from "@misty/work/conversation/conversations_api";
 import type { EngineId } from "@misty/work/engines/engine_names";
 import {
   hostRemoteTurnAnswer,
@@ -19,10 +20,10 @@ import { persist } from "zustand/middleware";
 import { reasonOf } from "./reason";
 import { useDeviceTrust } from "./device_trust_store";
 import { keptOnPhone } from "./kept";
-import { sendMessage } from "./send_message";
 import { server, ServerError } from "./server";
 import { liveTurn, newId, newTurn } from "./turn_events";
 import type { Computer, Conversation, Workspace } from "./types";
+import { dropUnsent, flushUnsent, keepUnsent, useUnsent, type ChatNow, type Unsent } from "./unsent_store";
 
 /** What the person sends. Settings that are left out stay as they are in the conversation. */
 export type Message = Omit<MessageRequest, "session"> & {
@@ -76,8 +77,13 @@ type Store = {
   answer: (id: string, runId: string, requestId: string, answer: RequestAnswer) => Promise<void>;
   /** Tells a running agent something more. */
   steer: (id: string, text: string) => Promise<void>;
-  /** Starts the next turn or queues it for the explicitly chosen computer. */
+  /**
+   * Starts the next turn or queues it for the explicitly chosen computer. Without a connection the message is kept and
+   * goes out by itself later. Throws when it was refused.
+   */
   send: (id: string, message: Message) => Promise<void>;
+  /** Sends what was kept, in one conversation or in all of them. */
+  sendKept: (id?: string) => Promise<void>;
   /** Takes back a message that still waits. */
   unsend: (id: string, messageId: string) => Promise<void>;
   /** Moves a waiting message to another explicitly chosen reachable computer (withdraw & re-sign). */
@@ -90,8 +96,8 @@ type Store = {
   stop: (id: string, force?: boolean) => Promise<void>;
   /** Records a locally initiated scheduled/automation prompt until server turns sync. */
   ran: (id: string, prompt: string) => void;
-  /** `threadId` is the thread of the workspace it belongs to. */
-  start: (input: { message: Message; workspaceId: string; engine: EngineId; threadId?: string }) => string;
+  /** `threadId` is the thread of the workspace it belongs to. `id` is one the computer was already told about. */
+  start: (input: { message: Message; workspaceId: string; engine: EngineId; threadId?: string; id?: string; title?: string }) => string;
   rename: (id: string, title: string) => Promise<void>;
   /** Takes a conversation off the list, on every device. */
   archive: (id: string) => Promise<void>;
@@ -100,6 +106,12 @@ type Store = {
   /** Drops a computer that was revoked, with what only it could show. */
   removeComputer: (computerId: string) => void;
 };
+
+/** How long to wait before what was kept is tried again while the app stays open. */
+const firstWait = 5_000;
+const longestWait = 60_000;
+let wait = firstWait;
+let trying: ReturnType<typeof setTimeout> | undefined;
 
 const COMPUTER_PLATFORMS = new Set(["macos", "windows", "linux"]);
 
@@ -132,6 +144,42 @@ export const useStore = create<Store>()(
       const refreshQueued = async (sessionId: string) => {
         const queued = await listQueuedMessages(server, { session: sessionId });
         change(sessionId, () => ({ queued }));
+      };
+
+      /** Whether a message that was kept can still go where it was written for. */
+      const chatNow = ({ conversationId, message, from }: Unsent): ChatNow => {
+        const chat = find(conversationId);
+        if (!chat) return get().archived.some((item) => item.id === conversationId) ? "archived" : get().loaded ? "gone" : "here";
+        const now = chat.device_id;
+        if (!now || now === message.computerId || now === from) return "here";
+        return { movedTo: get().computers.find((item) => item.id === now)?.name ?? "another computer" };
+      };
+
+      const tryLater = () => {
+        if (trying) return;
+        trying = setTimeout(() => {
+          trying = undefined;
+          void get().sendKept();
+        }, wait);
+        wait = Math.min(wait * 2, longestWait);
+      };
+
+      const flush = async (id: string) => {
+        const answered = await flushUnsent(id, chatNow);
+        if (!answered) return tryLater();
+        wait = firstWait;
+        await refreshQueued(id).catch(() => undefined);
+        void get().load(id);
+      };
+
+      /** Keeps a message, tries it at once, and throws it back when it was refused. */
+      const deliver = async (id: string, message: Unsent["message"], from: string) => {
+        const kept = keepUnsent({ conversationId: id, message, from });
+        await flush(id);
+        const refused = useUnsent.getState().items.find((item) => item.id === kept)?.problem;
+        if (!refused) return;
+        dropUnsent(kept);
+        throw new Error(refused);
       };
 
       return {
@@ -269,11 +317,15 @@ export const useStore = create<Store>()(
           const files = attachments?.length ? { attachments } : {};
           if (botId) {
             if (!conversation.device_id) throw new Error("This Bot has no computer. Choose one in its settings.");
-            await sendMessage({
-              computerId: conversation.device_id,
-              op: "bot.message",
-              args: { session: id, bot_id: botId, text, ...files, ...(interrupt ? { interrupt_now: true } : {}) },
-            });
+            await deliver(
+              id,
+              {
+                computerId: conversation.device_id,
+                op: "bot.message",
+                args: { session: id, bot_id: botId, text, ...files, ...(interrupt ? { interrupt_now: true } : {}) },
+              },
+              conversation.device_id,
+            );
           } else {
             const targetDeviceId = (deviceId ?? conversation.device_id ?? "").trim();
             if (!targetDeviceId) {
@@ -282,21 +334,37 @@ export const useStore = create<Store>()(
             if (targetDeviceId !== conversation.device_id) {
               change(id, () => ({ device_id: targetDeviceId }));
             }
-            await sendMessage({
-              computerId: targetDeviceId,
-              op: "conversation.message",
-              args: {
-                session: id,
-                text,
-                ...(model ? { model } : {}),
-                ...(effort ? { effort } : {}),
-                ...(approval_policy ? { approval_policy } : {}),
-                ...files,
-              },
+            const workspace = get().workspaces.find((item) => item.id === conversation.workspace_id);
+            const expandedText = expandWorkflowSkillPrompt(text, {
+              spaceId: workspace?.spaceId,
+              branch: conversation.branch,
             });
+            await deliver(
+              id,
+              {
+                computerId: targetDeviceId,
+                op: "conversation.message",
+                args: {
+                  session: id,
+                  text: expandedText,
+                  ...(model ? { model } : {}),
+                  ...(effort ? { effort } : {}),
+                  ...(approval_policy ? { approval_policy } : {}),
+                  ...files,
+                },
+              },
+              conversation.device_id,
+            );
           }
-          await refreshQueued(id).catch(() => undefined);
-          void get().load(id);
+        },
+
+        sendKept: async (id) => {
+          const waiting = () => useUnsent.getState().items.filter((item) => (!item.problem || item.removed) && (!id || item.conversationId === id));
+          if (!waiting().length) return;
+          // What the server says about these chats now decides whether they still go there.
+          await get().loadList();
+          if (get().problem) return tryLater();
+          await Promise.all([...new Set(waiting().map((item) => item.conversationId))].map(flush));
         },
 
         unsend: async (id, messageId) => {
@@ -317,7 +385,7 @@ export const useStore = create<Store>()(
             body: JSON.stringify({}),
           });
           const args = { session: id, text: message.text, attachments: message.attachments };
-          const sendTo = (computerId: string) => sendMessage({ computerId, op: "conversation.message", args });
+          const sendTo = (computerId: string) => deliver(id, { computerId, op: "conversation.message", args }, conversation.device_id);
           try {
             await sendTo(trimmedTarget);
           } catch (reason) {
@@ -368,17 +436,19 @@ export const useStore = create<Store>()(
           }));
         },
 
-        start: ({ message, workspaceId, engine, threadId }) => {
+        start: ({ message, workspaceId, engine, threadId, id = newId(), title: givenTitle }) => {
           const workspace = get().workspaces.find((item) => item.id === workspaceId);
           const deviceId = message.deviceId || workspace?.computerId || "";
-          const id = newId();
-          const title = message.text.split("\n", 1)[0] ?? message.text;
+          const title = givenTitle ?? message.text.split("\n", 1)[0] ?? message.text;
           const conversation = { ...blankConversation(id, workspaceId, deviceId, engine, title), ...(threadId ? { thread_id: threadId } : {}) };
           set((state) => ({ conversations: [conversation, ...state.conversations] }));
-          void saveConversation(
-            server,
-            id,
-            {
+          const { text, attachments, model, effort, approval_policy } = message;
+          const expandedText = expandWorkflowSkillPrompt(text, { spaceId: workspace?.spaceId });
+          // Both the conversation and its first message are kept here until the server has them.
+          keepUnsent({
+            conversationId: id,
+            from: deviceId,
+            begin: {
               workspace_id: workspaceId,
               ...(threadId ? { thread_id: threadId } : {}),
               device_id: deviceId,
@@ -386,10 +456,20 @@ export const useStore = create<Store>()(
               title,
               status: "idle",
             },
-            0,
-          )
-            .then(() => get().send(id, message))
-            .catch((reason) => change(id, () => ({ problem: reasonOf(reason) })));
+            message: {
+              computerId: deviceId,
+              op: "conversation.message",
+              args: {
+                session: id,
+                text: expandedText,
+                ...(model ? { model } : {}),
+                ...(effort ? { effort } : {}),
+                ...(approval_policy ? { approval_policy } : {}),
+                ...(attachments?.length ? { attachments } : {}),
+              },
+            },
+          });
+          void flush(id);
           return id;
         },
 

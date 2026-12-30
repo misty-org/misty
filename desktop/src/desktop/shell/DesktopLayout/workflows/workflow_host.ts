@@ -1,13 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { notify } from "@misty/ui";
-import type {
-  BlockForm,
-  BlockLog,
-  InputField,
-  RunStatus,
-  RunTrigger,
-  Workflow,
-} from "@misty/workflows";
+import type { BlockForm, BlockLog, RunStatus, RunTrigger, Workflow } from "@misty/workflows";
+import type { RunQuestion } from "@misty/work/build/triggers";
 import { invoke } from "@/native/invoke";
 import { errorText } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -57,6 +51,12 @@ export interface WorkflowRow {
   newest: number | null;
   updatedAt: number;
   nextRunAt: number | null;
+  /** It is live but starts nothing by itself until the person goes on with it. */
+  paused: boolean;
+  /** The types of its blocks that wait for something to happen. */
+  listens: string[];
+  /** Why one of them can't listen right now. */
+  trouble: string | null;
 }
 
 export interface Folder {
@@ -75,13 +75,15 @@ export interface Run {
   startedAt: number;
   endedAt: number | null;
   conversation: string | null;
+  /** The Build chats it started. */
+  chats: string[];
+  /** How many answers it waits for from the person. */
+  asks: number;
+  /** What happened that started it. */
+  event: string | null;
 }
 
-export interface Question {
-  key: string;
-  message?: string;
-  fields?: InputField[];
-}
+export type Question = RunQuestion;
 
 export interface RunDetails extends Run {
   input?: Record<string, unknown>;

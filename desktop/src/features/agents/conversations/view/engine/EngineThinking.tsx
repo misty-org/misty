@@ -1,8 +1,9 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Text, ToolBody, ToolList, ToolRow } from "@misty/ui";
 import { plainLine } from "@misty/work/progress/step_view";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { Fold } from "@/features/agents/progress/WorkGroup";
+import { useStepFold } from "@/features/agents/conversations/view/all_steps";
 
 /** What an agent thought, on its own while its turn has no steps. */
 export function EngineThinking(props: { text: string; answering: boolean }) {
@@ -16,7 +17,7 @@ export function EngineThinking(props: { text: string; answering: boolean }) {
 
 /** What an agent thought, as one quiet line that opens to all of it. */
 export function ThinkingStep({ text, answering }: { text: string; answering: boolean }) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen } = useStepFold(false);
   const bodyId = useId();
   const trimmed = text.trim();
   if (!trimmed) return null;
@@ -33,11 +34,15 @@ export function ThinkingStep({ text, answering }: { text: string; answering: boo
         controls={bodyId}
       />
       <Fold id={bodyId} open={open} onReveal={() => setOpen(true)}>
-        <ToolBody>
-          <Text bare as="div" tone="muted" className="max-h-80 overflow-y-auto">
-            <MistyMarkdown size="meta">{trimmed}</MistyMarkdown>
-          </Text>
-        </ToolBody>
+        {open ? (
+          <ToolBody>
+            <Text bare as="div" tone="muted" className="max-h-80 overflow-y-auto">
+              <MistyMarkdown size="meta" streaming={!answering}>
+                {trimmed}
+              </MistyMarkdown>
+            </Text>
+          </ToolBody>
+        ) : null}
       </Fold>
     </li>
   );

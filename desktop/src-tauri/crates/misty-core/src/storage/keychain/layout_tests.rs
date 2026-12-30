@@ -1,35 +1,6 @@
 use super::*;
 
 #[test]
-fn data_kept_under_dot_local_moves_up_beside_it() {
-    let home = tempfile::tempdir().unwrap();
-    let home = home.path();
-    fs::create_dir_all(home.join(".local/data")).unwrap();
-    fs::write(home.join(".local/data/misty.db"), b"db").unwrap();
-    fs::create_dir_all(home.join(".local/sync")).unwrap();
-    fs::write(home.join(".local/sync/state"), b"s").unwrap();
-    fs::create_dir_all(home.join("data")).unwrap();
-    move_out_of_dot_local(home).unwrap();
-    assert_eq!(fs::read(home.join("data/misty.db")).unwrap(), b"db");
-    assert_eq!(fs::read(home.join("sync/state")).unwrap(), b"s");
-    assert!(!home.join(".local").exists());
-    move_out_of_dot_local(home).unwrap();
-}
-
-#[test]
-fn a_new_folder_that_already_holds_something_is_never_replaced() {
-    let home = tempfile::tempdir().unwrap();
-    let home = home.path();
-    fs::create_dir_all(home.join(".local/data")).unwrap();
-    fs::write(home.join(".local/data/misty.db"), b"old").unwrap();
-    fs::create_dir_all(home.join("data")).unwrap();
-    fs::write(home.join("data/misty.db"), b"new").unwrap();
-    move_out_of_dot_local(home).unwrap();
-    assert_eq!(fs::read(home.join("data/misty.db")).unwrap(), b"new");
-    assert_eq!(fs::read(home.join(".local/data/misty.db")).unwrap(), b"old");
-}
-
-#[test]
 fn a_homes_layout_version_is_none_until_set_then_the_last_set() {
     let home = tempfile::tempdir().unwrap();
     let home = home.path();

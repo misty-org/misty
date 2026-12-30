@@ -4,6 +4,7 @@ import type { RoomCodec } from "@/features/spaces/rooms/use_json_room";
 
 export const ELEMENTS_MAP = "elements";
 export const FILES_MAP = "files";
+export const FLOWS_MAP = "flows";
 const EXCALIDRAW_MIME = "application/vnd.excalidraw+json";
 
 export interface StoredElement {
@@ -18,18 +19,33 @@ export interface StoredFile {
   [key: string]: unknown;
 }
 
+export interface CanvasFlowStep {
+  id: string;
+  elementId: string;
+  label: string;
+  note?: string;
+}
+
+export interface CanvasFlow {
+  id: string;
+  name: string;
+  steps: CanvasFlowStep[];
+}
+
 export function loadWhiteboard(doc: Y.Doc, text: string): void {
-  let parsed: { elements?: unknown; files?: unknown } | null = null;
+  let parsed: { elements?: unknown; files?: unknown; flows?: unknown } | null = null;
   try {
-    parsed = JSON.parse(text) as { elements?: unknown; files?: unknown };
+    parsed = JSON.parse(text) as { elements?: unknown; files?: unknown; flows?: unknown };
   } catch {
     parsed = null;
   }
   const elements = doc.getMap<StoredElement>(ELEMENTS_MAP);
   const files = doc.getMap<StoredFile>(FILES_MAP);
+  const flows = doc.getMap<CanvasFlow>(FLOWS_MAP);
   doc.transact(() => {
     elements.clear();
     files.clear();
+    flows.clear();
     if (Array.isArray(parsed?.elements)) {
       for (const raw of parsed.elements) {
         if (raw && typeof raw === "object" && typeof (raw as { id?: unknown }).id === "string") {
@@ -43,6 +59,20 @@ export function loadWhiteboard(doc: Y.Doc, text: string): void {
         if (file && typeof file.id === "string") files.set(file.id, file);
       }
     }
+    if (Array.isArray(parsed?.flows)) {
+      for (const raw of parsed.flows) {
+        if (
+          raw &&
+          typeof raw === "object" &&
+          typeof (raw as { id?: unknown }).id === "string" &&
+          typeof (raw as { name?: unknown }).name === "string" &&
+          Array.isArray((raw as { steps?: unknown }).steps)
+        ) {
+          const flow = raw as CanvasFlow;
+          flows.set(flow.id, flow);
+        }
+      }
+    }
   }, "load");
 }
 
@@ -54,7 +84,8 @@ export function saveWhiteboard(doc: Y.Doc): string {
   for (const [id, file] of doc.getMap<StoredFile>(FILES_MAP)) {
     files[id] = file;
   }
-  return whiteboardText(elements, files);
+  const flows = [...doc.getMap<CanvasFlow>(FLOWS_MAP).values()];
+  return whiteboardText(elements, files, flows);
 }
 
 export const whiteboardCodec: RoomCodec = {

@@ -585,11 +585,11 @@ fn a_picture_can_be_dropped_into_a_text_boxs_text() {
 /// The object-box correlation walked the page's top-level paragraph fragments
 /// only, so a picture in a cell painted and had no object box: a click on it
 /// selected nothing, and no command that starts from a selection — resize,
-/// crop, alt text, wrap, the drag — could reach it. UX-OB-02 made that easy to
-/// meet, because a drag could now put a picture into a cell it could not then
-/// be picked up from. This asserts the click lands where the picture was
-/// PAINTED — the box agrees with the caret geometry the hit test produces — and
-/// then that every edit a selection offers applies.
+/// crop, alt text, wrap, the drag — could reach it. Moving a picture in the
+/// text made that easy to meet, because a drag could now put a picture into a
+/// cell it could not then be picked up from. This asserts the click lands where
+/// the picture was PAINTED — the box agrees with the caret geometry the hit
+/// test produces — and then that every edit a selection offers applies.
 #[test]
 fn a_picture_in_a_table_cell_is_picked_up_and_edited_like_one_in_the_body() {
     let (mut d, ids) = fixture();
@@ -603,7 +603,7 @@ fn a_picture_in_a_table_cell_is_picked_up_and_edited_like_one_in_the_body() {
         .object_boxes()
         .into_iter()
         .find(|object| object.subject == p)
-        .expect("the picture in the cell has an object box (UX-OB-03)");
+        .expect("the picture in the cell has an object box");
     assert!(!placed.anchored);
     let caps = placed.capabilities;
     assert!(

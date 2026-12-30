@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { nativeWorkspaceRecoveryEnabled } from "@/features/app-windows";
 import { useWorkspaceRecoveryState } from "@/features/app-windows";
 import { useWorkspaceRecoveryRetry } from "@/features/app-windows";
@@ -10,7 +11,7 @@ import { useAuth } from "@/features/account";
 import { isAuthPath, isSignedOutPath, routes } from "@/shell";
 import { useSetupStore } from "@/features/account";
 import { desktopRouteIdFromPath } from "@/routing/navigation";
-import { NewSpaceRequests, SpaceWindowBridge, useSpacesStore } from "@/features/spaces";
+import { SpaceWindowBridge, useSpacesStore } from "@/features/spaces";
 import { accountScopeFor } from "@/features/app-windows";
 
 const desktopLayoutPromise = import("@/desktop/shell/DesktopLayout").then((layout) => ({
@@ -34,7 +35,13 @@ export function AppFrameLayout() {
       active = false;
     };
   }, []);
-  const recovery = useWorkspaceRecoveryState();
+  const recovery = useWorkspaceRecoveryState(
+    useShallow((state) => ({
+      accountId: state.accountId,
+      ready: state.ready,
+      usable: state.usable,
+    })),
+  );
   const location = useLocation();
   const isAuthRoute = isAuthPath(location.pathname);
   const welcomed = useSetupStore((state) => state.welcomed);
@@ -110,7 +117,6 @@ export function AppFrameLayout() {
       </Suspense>
       <SpacesRealtimeBridge />
       <SpaceWindowBridge />
-      <NewSpaceRequests />
       <AgentControlQuestions
         ofBot={(question) => (
           <Suspense fallback={null}>

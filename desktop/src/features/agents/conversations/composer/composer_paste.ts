@@ -1,6 +1,7 @@
 import { maxMistyTextBytes } from "./misty_image_values";
 
-export const PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES = 32 * 1024;
+/** About a hundred lines: more than that pushes everything else out of the message box. */
+export const PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES = 6 * 1024;
 
 const textEncoder = new TextEncoder();
 
@@ -33,9 +34,8 @@ export function isPasteAsTextShortcut(
 function pastedTextDisposition(input: {
   readonly text: string;
   readonly canAttach: boolean;
-  readonly bypassAutoAttachment?: boolean;
 }): PastedTextDisposition {
-  if (input.bypassAutoAttachment || !input.canAttach || input.text.length === 0) {
+  if (!input.canAttach || input.text.length === 0) {
     return "inline";
   }
   return input.text.length >= PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES ||

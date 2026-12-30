@@ -44,7 +44,6 @@ fn judge_team_tool(
         card,
         target_bot_card: None,
         involved_teams: involved,
-        automation_has_script: false,
         script_is_approved: false,
         document: Some(&document),
         tab_url: None,

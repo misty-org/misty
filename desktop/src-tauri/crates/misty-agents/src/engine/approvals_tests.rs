@@ -56,8 +56,6 @@ fn a_thread_grant_answers_the_same_rule_in_the_same_thread_only() {
     let mut other_engine = first.clone();
     other_engine.engine = EngineKind::Codex;
     assert_eq!(policy.disposition(&other_engine), Disposition::Ask);
-    policy.grants.drop_thread(&ThreadId::from("th1"));
-    assert_eq!(policy.disposition(&first), Disposition::Ask);
 }
 
 #[test]
@@ -163,14 +161,10 @@ fn decline_messages_carry_the_note() {
 }
 
 #[test]
-fn only_the_sender_steers_or_stops_and_approvers_may_answer() {
+fn only_the_sender_steers_or_stops() {
     assert!(may_steer_or_stop("ana", "ana"));
     assert!(!may_steer_or_stop("ana", "ben"));
     assert!(!may_steer_or_stop("", ""));
-    assert!(may_answer("ana", "ana", false));
-    assert!(!may_answer("ana", "ben", false));
-    assert!(may_answer("ana", "ben", true));
-    assert!(!may_answer("ana", "", true));
 }
 
 #[test]

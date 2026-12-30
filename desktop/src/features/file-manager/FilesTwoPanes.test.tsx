@@ -158,7 +158,7 @@ describe("two panes in Files", () => {
     await openTwo();
     shortcut("t", "KeyT");
     expect(within(side("Right")).getAllByRole("tab")).toHaveLength(2);
-    expect(within(side("Left")).queryByRole("tab")).toBeNull();
+    expect(within(side("Left")).getAllByRole("tab")).toHaveLength(1);
     act(() => list("Left").focus());
     shortcut("t", "KeyT");
     fireEvent.click(screen.getByRole("button", { name: "Recent" }));

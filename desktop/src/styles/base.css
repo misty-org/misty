@@ -128,4 +128,21 @@
     display: none !important;
     -webkit-appearance: none;
   }
+
+  :root[data-reduce-motion-override="true"] *,
+  :root[data-reduce-motion-override="true"] *::before,
+  :root[data-reduce-motion-override="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Kept outside @layer base so animation scaling is not overridden by Tailwind utility duration classes. */
+:root[data-anim-scale-active="true"] *,
+:root[data-anim-scale-active="true"] *::before,
+:root[data-anim-scale-active="true"] *::after {
+  transition-duration: calc(150ms * var(--misty-anim-scale, 1));
+  animation-duration: calc(200ms * var(--misty-anim-scale, 1));
 }

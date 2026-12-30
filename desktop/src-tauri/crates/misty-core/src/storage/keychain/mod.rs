@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use secrets::{delete, delete_service, load, store};
+pub use secrets::{delete, load, store};
 
 static OVERRIDE_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
@@ -34,51 +34,9 @@ pub fn restrict_private_directory(path: &Path) -> io::Result<()> {
     windows::restrict_directory(path)
 }
 
-/// Windows: whether a folder already admits only its owner and SYSTEM.
-#[cfg(windows)]
-pub fn is_private_directory(path: &Path) -> bool {
-    windows::is_restricted(path)
-}
-
-/// Windows: gives a private file the same owner-and-SYSTEM DACL (the
-/// counterpart of mode 0600).
-#[cfg(windows)]
-pub fn restrict_private_file(path: &Path) -> io::Result<()> {
-    windows::restrict_directory(path)
-}
-
-/// Windows: whether a file admits only its owner and SYSTEM.
-#[cfg(windows)]
-pub fn is_private_file(path: &Path) -> bool {
-    windows::is_restricted(path)
-}
-
 /// The folder that holds `misty.db` in the Misty home at `home`.
 pub fn home_data_dir(home: &Path) -> PathBuf {
     home.join("data")
-}
-
-/// Moves `.local/data` and `.local/sync`, where earlier layouts kept them, up to `data` and
-/// `sync`. Run it before anything opens the database: a store opened first would make a new, empty
-/// `data` beside the real one. A new folder that already holds something is never replaced; the
-/// old one then stays where it is. Doing nothing is the common case and costs two lookups.
-pub fn move_out_of_dot_local(home: &Path) -> io::Result<()> {
-    let old = home.join(".local");
-    for name in ["data", "sync"] {
-        let from = old.join(name);
-        if !from.is_dir() {
-            continue;
-        }
-        let to = home.join(name);
-        // Only succeeds on an empty folder, which holds nothing to keep.
-        let _ = fs::remove_dir(&to);
-        if !to.exists() {
-            fs::rename(&from, &to)?;
-        }
-    }
-    // Only succeeds once nothing is left in it.
-    let _ = fs::remove_dir(&old);
-    Ok(())
 }
 
 /// `~/.misty/data`, or the configured root.
@@ -90,7 +48,6 @@ pub fn data_dir() -> io::Result<PathBuf> {
     let home = dirs::home_dir().ok_or_else(|| io::Error::other("Home directory unavailable"))?;
     let directory = home.join(".misty");
     private_directory(&directory)?;
-    move_out_of_dot_local(&directory)?;
     let directory = home_data_dir(&directory);
     data_directory(&directory)?;
     Ok(directory)

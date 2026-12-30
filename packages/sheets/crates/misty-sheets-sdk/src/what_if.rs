@@ -1,4 +1,4 @@
-//! What-If Analysis — Goal Seek (XL-FEAT-032).
+//! What-If Analysis — Goal Seek.
 //!
 //! The search runs on a **scratch copy** of the workbook: each trial input is
 //! written there and only the cells it reaches are recalculated. The session's

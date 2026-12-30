@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import {
   CountMark,
+  FoldChevron,
   MenuIconSlot,
   NavGroupHeading,
   NavRow,
+  NavRowEnd,
   NavRowLabel,
   RowActions,
   RowTools,
@@ -24,7 +26,7 @@ export function PlaceRow({
   inset,
   shortcut,
   menu,
-  trailing,
+  fold,
   onClick,
   ...reorder
 }: {
@@ -41,7 +43,8 @@ export function PlaceRow({
   /** The keys that go there, for its tooltip. */
   shortcut?: string;
   menu?(): ReactNode;
-  trailing?: ReactNode;
+  /** Pressing it folds away what is under it (`aria-expanded`): an arrow right after its name. */
+  fold?: boolean;
   onClick(): void;
   "data-reorder-item"?: string;
   "data-reorder-handle"?: string;
@@ -49,7 +52,7 @@ export function PlaceRow({
 }) {
   const { "aria-expanded": expanded, ...item } = reorder;
   return (
-    <div {...item} className={inset ? "group/row pl-4" : "group/row"}>
+    <div {...item} className={inset ? "group/row ms-6.5" : "group/row"}>
       <Tooltip content={shortcut ? `Go to ${label}` : ""} shortcut={shortcut} side="right">
         <NavRow
           current={current}
@@ -60,11 +63,13 @@ export function PlaceRow({
           <span className={sidebarMarkSlotClass}>
             <MenuIconSlot icon={icon} />
           </span>
-          <NavRowLabel bright={current || bright} className="min-w-0 flex-1">
+          <NavRowLabel bright={current || bright} className="min-w-0">
             {label}
           </NavRowLabel>
-          {trailing}
-          <CountMark count={count} label={`${count} ${countLabel}`} />
+          {fold ? <FoldChevron open={expanded} /> : null}
+          <NavRowEnd>
+            <CountMark count={count} label={`${count} ${countLabel}`} />
+          </NavRowEnd>
         </NavRow>
       </Tooltip>
       {menu ? (

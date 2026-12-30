@@ -7,6 +7,8 @@ use serde_json::Value;
 use tauri::AppHandle;
 
 use super::{
+    auto_judge::{self, AutoJudgeRequest, JudgeDecision},
+    decision_log::{self, DecisionSource, LoggedDecision, NewDecision},
     local_tools::{LocalToolCall, LocalToolOutcome},
     page_check::{self, Checked},
     run_taint,
@@ -188,6 +190,36 @@ async fn ask(
     )
     .await;
     let title = super::tool_question::tool_title(&call.name);
+    let summary = decision_log::summarize_tool_call(&call.name, &call.input);
+    let folder = crate::engines::runs::folder_of(&call.run_id)
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let engine_id = crate::engines::runs::request_of(&call.run_id)
+        .and_then(|body| body["engine"]["id"].as_str().map(str::to_owned))
+        .unwrap_or_default();
+    let (logged_decision, logged_reason) = match answer {
+        confirm::Answer::Allowed => (LoggedDecision::Allow, "Approved by you."),
+        confirm::Answer::Refused => (LoggedDecision::Deny, "Declined by you."),
+        confirm::Answer::Unanswered => (LoggedDecision::Deny, "Approval request expired."),
+    };
+    let _ = decision_log::record(
+        store,
+        NewDecision {
+            account: &facts.account,
+            conversation_id: &facts.conversation_id,
+            run_id: &facts.run_id,
+            folder: &folder,
+            engine: &engine_id,
+            tool: &call.name,
+            summary: &summary,
+            decision: logged_decision,
+            source: DecisionSource::User,
+            reason: logged_reason,
+            rule_matched: None,
+            auto_approved: false,
+            hardcoded_guardrail: false,
+        },
+    );
     if let Some(refused) = refusal_of(answer, &title) {
         return Some(refused);
     }
@@ -258,17 +290,49 @@ async fn admit_with_host_check(
     }
     let runs = family(app, facts).await;
     let input = prepared_input(&call.name, &call.input);
+    let folder = crate::engines::runs::folder_of(&call.run_id).unwrap_or_default();
+    let folder_str = folder.to_string_lossy().into_owned();
+    let engine_id = crate::engines::runs::request_of(&call.run_id)
+        .and_then(|body| body["engine"]["id"].as_str().map(str::to_owned))
+        .unwrap_or_default();
     let judged = match judge(store, facts, &runs, &call.name, input.clone()) {
-        Judged::Refused(outcome) => return Admission::Done(outcome),
+        Judged::Refused(outcome) => {
+            if facts.auto_judge {
+                let reason = match &outcome {
+                    LocalToolOutcome::Rejected { message, .. } => message.as_str(),
+                    _ => "Refused by policy.",
+                };
+                let summary = decision_log::summarize_tool_call(&call.name, &input);
+                let _ = decision_log::record(
+                    store,
+                    NewDecision {
+                        account: &facts.account,
+                        conversation_id: &facts.conversation_id,
+                        run_id: &facts.run_id,
+                        folder: &folder_str,
+                        engine: &engine_id,
+                        tool: &call.name,
+                        summary: &summary,
+                        decision: LoggedDecision::Deny,
+                        source: DecisionSource::Guardrail,
+                        reason,
+                        rule_matched: None,
+                        auto_approved: false,
+                        hardcoded_guardrail: true,
+                    },
+                );
+            }
+            return Admission::Done(outcome);
+        }
         judged => judged,
     };
     let why = match &judged {
         Judged::Ask(_, why, _) => why.as_str(),
         _ => "",
     };
-    let folder = crate::engines::runs::folder_of(&call.run_id).unwrap_or_default();
-    let step = page_check::step_of(&call.name, &input, &folder.to_string_lossy(), why);
-    let read_outside = run_taint::load(store, &runs).read_outside();
+    let step = page_check::step_of(&call.name, &input, &folder_str, why);
+    let taint = run_taint::load(store, &runs);
+    let read_outside = taint.read_outside();
     let checked = if owner_agreed || host_checked {
         Checked::Allowed {
             approved: owner_agreed,
@@ -300,9 +364,41 @@ async fn admit_with_host_check(
             if !still_asks(allowed, approved, own_work, unsaved) {
                 return Admission::Run(input);
             }
-            let why = removal
+            let mut why = removal
                 .as_ref()
                 .map_or(why, |removal| removal.question.clone());
+            if facts.auto_judge && !facts.is_bot && !unsaved {
+                let judge_req = AutoJudgeRequest {
+                    account: facts.account.clone(),
+                    run_id: facts.run_id.clone(),
+                    conversation_id: facts.conversation_id.clone(),
+                    folder: folder_str.clone(),
+                    engine_id: engine_id.clone(),
+                    tool: call.name.clone(),
+                    input: input.clone(),
+                    touches_paths: Vec::new(),
+                    person_prompt: facts.person_prompt.clone(),
+                    taint_private_read: taint.private_read,
+                    taint_outside_read: taint.page_read,
+                    is_bot: facts.is_bot,
+                };
+                let outcome = auto_judge::evaluate(store, &judge_req).await;
+                match outcome.decision {
+                    JudgeDecision::Allow => return Admission::Run(input),
+                    JudgeDecision::Deny => {
+                        return Admission::Done(rejected("auto_policy_denied", outcome.reason));
+                    }
+                    JudgeDecision::Ask => {
+                        if !outcome.reason.is_empty() && !why.contains(&outcome.reason) {
+                            if why.is_empty() {
+                                why = outcome.reason;
+                            } else {
+                                why = format!("{why}\n{}", outcome.reason);
+                            }
+                        }
+                    }
+                }
+            }
             if let Some(refused) = ask(app, store, facts, &runs, call, kind, &why).await {
                 return Admission::Done(refused);
             }
@@ -342,58 +438,10 @@ pub(crate) async fn note_on_page(app: &AppHandle, facts: &RunFacts, site: &str) 
     run_taint::note_on_page(&store(app), &family(app, facts).await, site);
 }
 
-pub(crate) async fn program_opens(
-    app: &AppHandle,
-    store: &Store,
-    active: &ActiveCall,
-    url: &str,
-) -> Result<(), String> {
-    let call = LocalToolCall {
-        run_id: active.facts.run_id.clone(),
-        call_id: String::new(),
-        turn: 0,
-        name: "browser.navigate".to_owned(),
-        input: serde_json::json!({ "url": url }),
-    };
-    let runs = family(app, &active.facts).await;
-    let auto = RunFacts {
-        accepts_edits: true,
-        ..active.facts.clone()
-    };
-    let outcome = match judge(store, &auto, &runs, &call.name, call.input.clone()) {
-        Judged::Run(_) => None,
-        Judged::Refused(outcome) => Some(outcome),
-        Judged::Ask(kind, why, _) => ask(app, store, &active.facts, &runs, &call, kind, &why).await,
-    };
-    match outcome {
-        None => Ok(()),
-        Some(LocalToolOutcome::Rejected { message, .. }) => Err(message),
-        Some(_) => Err("That address was not opened.".to_owned()),
-    }
-}
-
-#[tauri::command]
-pub async fn agent_program_opens(
-    app: AppHandle,
-    webview: tauri::Webview,
-    policy_call: String,
-    url: String,
-) -> Result<(), String> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Only a profile's window can run agents.".into());
-    }
-    let active = active_call(&policy_call)
-        .filter(|call| call.tool == "browser.run")
-        .ok_or("That program has stopped.")?;
-    let store = tauri::Manager::state::<crate::app::runtime::MistyRuntime>(&app)
-        .environment
-        .store();
-    program_opens(&app, &store, &active, &url).await
-}
-
 #[derive(Clone, Debug, Default)]
 pub(crate) struct AgentSettings {
     pub(crate) confirm_kinds: Option<Vec<String>>,
+    pub(crate) keep_awake: Option<bool>,
 }
 
 pub(crate) fn agent_settings(store: &Store) -> AgentSettings {
@@ -419,6 +467,7 @@ pub(crate) fn agent_settings(store: &Store) -> AgentSettings {
                 .filter_map(|kind| kind.as_str().map(str::to_owned))
                 .collect()
         }),
+        keep_awake: settings["keep_awake_for_agents"].as_bool(),
     }
 }
 

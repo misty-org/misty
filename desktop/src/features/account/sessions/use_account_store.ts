@@ -47,6 +47,13 @@ export async function accountSignIn(email: string, password: string): Promise<Ac
   return persistLogin(await accountAPI.signIn(email, password), "Sign-in");
 }
 
+export async function accountEmailCodeSignIn(
+  email: string,
+  code: string,
+): Promise<AccountAuthUser> {
+  return persistLogin(await accountAPI.verifyEmailCode(email, code.trim()), "Email code sign-in");
+}
+
 /** Makes the account that owns a new server and signs it in, with the one-time owner code. */
 export async function accountClaimWithOwnerCode(
   account: OwnerCodeAccount,
@@ -54,19 +61,6 @@ export async function accountClaimWithOwnerCode(
   const problem = passwordProblem(account.password);
   if (problem) throw new Error(problem);
   return persistLogin(await accountAPI.claimWithOwnerCode(account), "Owner code");
-}
-
-export async function accountCompleteDeviceSignIn(): Promise<AccountAuthUser> {
-  const me = await accountAPI.me();
-  return persistLogin(
-    {
-      user_id: me.id,
-      username: me.username,
-      email: me.email,
-      provider: me.provider,
-    },
-    "Device pairing",
-  );
 }
 
 export async function accountAnswerSecondFactor(
@@ -97,6 +91,43 @@ export async function accountGoogleSignIn(
   const result = await googleFlow(launch, signal, false, onAwaitingCode);
   if ("reauthentication_token" in result) throw new Error("Unexpected Google sign-in response.");
   return persistLogin(result, "Google sign-in");
+}
+
+export async function accountOAuthSignIn(
+  provider: "github" | "apple",
+  launch: (url: string) => Promise<void>,
+  signal: AbortSignal,
+  onAwaitingCode?: () => void,
+): Promise<AccountAuthUser> {
+  const label = provider === "github" ? "GitHub" : "Apple";
+  const flow = await accountAPI.beginOAuthProvider(provider, signal);
+  signal.throwIfAborted();
+  beginGoogleSignInCodeWait();
+  try {
+    await launch(flow.url);
+    const deadline = Date.now() + Math.min(flow.expires_in, 600) * 1000;
+    let announced = false;
+    while (Date.now() < deadline) {
+      signal.throwIfAborted();
+      const code = deliveredGoogleSignInCode();
+      const result = await accountAPI.completeOAuthProvider(
+        provider,
+        flow.flow_token,
+        signal,
+        code || undefined,
+      );
+      signal.throwIfAborted();
+      if (!("status" in result)) return persistLogin(result, `${label} sign-in`);
+      if (result.status === "confirm" && !announced) {
+        announced = true;
+        onAwaitingCode?.();
+      }
+      await waitForGoogleSignInCode(2500, signal);
+    }
+    throw new Error(`${label} sign-in expired. Please try again.`);
+  } finally {
+    endGoogleSignInCodeWait();
+  }
 }
 
 export async function accountGoogleReauthenticate(

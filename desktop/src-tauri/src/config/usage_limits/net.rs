@@ -129,6 +129,10 @@ pub(super) fn sanitize_error(raw: &str) -> String {
             || trimmed.starts_with("xai-")
             || trimmed.starts_with("ghp_")
             || trimmed.starts_with("eyJ")
+            || trimmed.starts_with("hf_")
+            || trimmed.starts_with("crsr_")
+            || trimmed.starts_with("kilo_")
+            || trimmed.starts_with("key_")
             || trimmed.starts_with("/Users/")
             || trimmed.starts_with("/home/")
             || trimmed.starts_with("/var/")
@@ -170,6 +174,9 @@ pub(super) async fn get_with_proxy_policy(
     headers: HeaderMap,
     timeout_secs: u64,
 ) -> Result<reqwest::Response, HttpFailure> {
+    if !url.starts_with("https://") {
+        return Err(HttpFailure::Error("Usage endpoints must use HTTPS.".into()));
+    }
     let explicit = active_explicit_proxy();
     let client = build_client(false, timeout_secs).map_err(HttpFailure::Error)?;
     match client.get(url).headers(headers.clone()).send().await {
@@ -190,6 +197,59 @@ pub(super) async fn get_with_proxy_policy(
                 if has_inherited_proxy() {
                     let direct = build_client(true, timeout_secs).map_err(HttpFailure::Error)?;
                     return match direct.get(url).headers(headers).send().await {
+                        Ok(response) => Ok(response),
+                        Err(retry_err) => {
+                            let retry_chain = error_chain(&retry_err);
+                            if retry_err.is_connect() || retry_err.is_timeout() {
+                                Err(HttpFailure::Offline(None))
+                            } else {
+                                Err(HttpFailure::Error(sanitize_error(&retry_chain)))
+                            }
+                        }
+                    };
+                }
+                return Err(HttpFailure::Offline(None));
+            }
+            Err(HttpFailure::Error(sanitize_error(&chain)))
+        }
+    }
+}
+
+pub(super) async fn post_json_with_proxy_policy(
+    url: &str,
+    headers: HeaderMap,
+    body: &serde_json::Value,
+    timeout_secs: u64,
+) -> Result<reqwest::Response, HttpFailure> {
+    if !url.starts_with("https://") {
+        return Err(HttpFailure::Error("Usage endpoints must use HTTPS.".into()));
+    }
+    let explicit = active_explicit_proxy();
+    let client = build_client(false, timeout_secs).map_err(HttpFailure::Error)?;
+    match client
+        .post(url)
+        .headers(headers.clone())
+        .json(body)
+        .send()
+        .await
+    {
+        Ok(response) => Ok(response),
+        Err(err) => {
+            let chain = error_chain(&err);
+            if is_proxy_auth_error(&chain) {
+                return Err(HttpFailure::Error(PROXY_AUTH_MESSAGE.into()));
+            }
+            let connect_like =
+                err.is_connect() || err.is_timeout() || is_proxy_connect_error(&chain);
+            if connect_like {
+                if let Some(host) = explicit {
+                    return Err(HttpFailure::Offline(Some(explicit_proxy_offline_message(
+                        &host,
+                    ))));
+                }
+                if has_inherited_proxy() {
+                    let direct = build_client(true, timeout_secs).map_err(HttpFailure::Error)?;
+                    return match direct.post(url).headers(headers).json(body).send().await {
                         Ok(response) => Ok(response),
                         Err(retry_err) => {
                             let retry_chain = error_chain(&retry_err);

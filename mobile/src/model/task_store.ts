@@ -4,17 +4,13 @@ import {
   defaultViews,
   displayReset,
   duplicateView,
-  readTeamViews,
   removeView,
   selectView,
   viewHolds,
   type TeamViews,
   type TaskDisplay,
-  type TaskGrouping,
-  type TaskShown,
 } from "@misty/work/tasks/task_display";
-import { gettingStartedCards } from "@misty/work/tasks/getting_started";
-import { filterCount, filterTasks, noFilter, sortTasks, type FilterSubject, type TaskFilter } from "@misty/work/tasks/task_view";
+import { filterCount, filterTasks, noFilter, sortTasks, type TaskFilter } from "@misty/work/tasks/task_view";
 import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
 import { shownChange } from "@misty/work/tasks/task_lists";
 import { createTasksAPI, type TasksAPI } from "@misty/work/tasks/tasks_api";
@@ -70,10 +66,6 @@ type Store = {
   /** The open list in its order, for going from one task to the next. */
   order: string[];
   setOrder: (ids: string[]) => void;
-  /** The first steps in a team made on this phone, by team. */
-  started: Record<string, { tasks: string[]; hidden?: boolean }>;
-  setStarted: (teamId: string, tasks: readonly SpaceTask[]) => void;
-  hideStarted: (teamId: string) => void;
   /** Comments that were typed and not posted, by their task. */
   drafts: Record<string, string>;
   setDraft: (taskId: string, text: string) => void;
@@ -111,49 +103,6 @@ const firstViews = selectView(defaultViews, "mine");
 const viewsOf = ({ scope, views }: Pick<Store, "scope" | "views">) => views[scope] ?? (isWholeSpace(scope) ? firstViews : defaultViews);
 const placeOf = (state: Pick<Store, "scope" | "views">) => `${state.scope}:${activeView(viewsOf(state)).id}`;
 const without = <Value>(all: Record<string, Value>, key: string) => Object.fromEntries(Object.entries(all).filter(([name]) => name !== key));
-
-/** What was kept before every list had the same views. "My tasks" was a list of its own, and is now a view. */
-function keptViews(state: Store): Store {
-  const views = Object.fromEntries(Object.entries(state.views ?? {}).flatMap(([scope, stored]) => (scope === "mine" ? [] : [[scope, readTeamViews(stored) ?? defaultViews]])));
-  if (state.scope === "all" && !views.all) views.all = selectView(defaultViews, "all");
-  return { ...state, views, scope: state.scope === "mine" ? "all" : (state.scope ?? "all") };
-}
-
-const asTeam = (name: string) => (name === "project" ? "team" : name.replace(/^project:/, "team:"));
-const each = <Value,>(all: Record<string, Value> | undefined, change: (value: Value) => Value) => Object.fromEntries(Object.entries(all ?? {}).map(([key, value]) => [key, change(value)]));
-
-/** What was kept while teams were called projects. Views, looks and filters stay. The rest is a copy of what the server has, and is read again. */
-function keptAsTeams(state: Store): Store {
-  return {
-    ...state,
-    teams: [],
-    setups: [],
-    projects: [],
-    cycles: [],
-    tasks: [],
-    displays: each(state.displays, (display) => ({
-      ...display,
-      ...(display.groupBy ? { groupBy: asTeam(display.groupBy) as TaskGrouping } : {}),
-      ...(display.hidden ? { hidden: display.hidden.map(asTeam) as TaskShown[] } : {}),
-      ...(display.folded ? { folded: display.folded.map(asTeam) } : {}),
-    })),
-    filters: each(state.filters, (filter) => ({ ...filter, subjects: filter.subjects.map((item) => ({ ...item, subject: asTeam(item.subject) as FilterSubject })) })),
-  };
-}
-
-/** What was kept while one list held every Space's tasks. Each Space starts with how that list looked, and the calendar isn't a view anymore. */
-function keptPerSpace(state: Store): Store {
-  const spaces = useChats.getState().spaces.map((space) => space.id);
-  const spread = <Value,>(all: Record<string, Value> | undefined): Record<string, Value> =>
-    Object.fromEntries(Object.entries(all ?? {}).flatMap(([key, value]) => (/^all(:|$)/.test(key) ? spaces.map((id) => [id + key.slice(3), value]) : [[key, value]])));
-  return { ...state, views: spread(each(state.views, (stored) => readTeamViews(stored) ?? defaultViews)), displays: spread(state.displays), filters: spread(state.filters) };
-}
-
-/** Before version 2 teams were kept as projects, and before 3 one list was open for all Spaces. */
-function keptBefore(kept: Store, version: number): Store {
-  const open = [...(kept.teams ?? []), ...(kept.projects ?? [])].find((item) => item.id === kept.scope);
-  return { ...keptPerSpace(version < 2 ? keptAsTeams(keptViews(kept)) : kept), openTeams: open ? { [open.space_id]: open.id } : {} };
-}
 
 let latest = 0;
 const isKept = (task: SpaceTask) => taskIsOpen(task) && !task.archived_at;
@@ -236,9 +185,6 @@ export const useTasks = create<Store>()(
       }),
     order: [],
     setOrder: (order) => set({ order }),
-    started: {},
-    setStarted: (teamId, tasks) => set((state) => ({ started: { ...state.started, [teamId]: { tasks: gettingStartedCards.flatMap((card) => tasks[card.step]?.id ?? []) } } })),
-    hideStarted: (teamId) => set(({ started }) => (started[teamId] ? { started: { ...started, [teamId]: { ...started[teamId], hidden: true } } } : {})),
     drafts: {},
     setDraft: (taskId, text) => set((state) => ({ drafts: { ...state.drafts, [taskId]: text } })),
     dismiss: () => set({ problem: undefined }),
@@ -359,8 +305,7 @@ export const useTasks = create<Store>()(
       name: "tasks",
       storage: keptOnPhone(),
       version: 3,
-      migrate: (kept, version) => keptBefore(kept as Store, version),
-      partialize: ({ teams, setups, projects, cycles, labels, tasks, openTeams, views, displays, filters, started }) => ({ teams, setups, projects, cycles, labels, tasks, openTeams, views, displays, filters, started }) as Store,
+      partialize: ({ teams, setups, projects, cycles, labels, tasks, openTeams, views, displays, filters }) => ({ teams, setups, projects, cycles, labels, tasks, openTeams, views, displays, filters }) as Store,
       merge: (kept, now) => {
         const next = { ...now, ...(kept as Partial<Store>) };
         return { ...next, scope: listOf(useChats.getState().spaceId, next.openTeams) };

@@ -1,5 +1,5 @@
 //! Slides, layouts, masters, notes slides, the notes master and the handout
-//! master as plain typed values (`docs/spec/SLIDE.md`), and the deck's structure:
+//! master as plain typed values, and the deck's structure:
 //! which part is which, and how they chain.
 //!
 //! The six part kinds share most of their shape, so one [`SlidePart`] holds them,
@@ -242,7 +242,6 @@ pub struct SlidePart {
     /// `hf`: layouts and every master.
     pub header_footer: Option<HeaderFooter>,
     /// `sldLayoutIdLst`: masters.
-    // spec-audit: p:CT_SlideLayoutIdList/sldLayoutId
     pub layout_ids: Option<Vec<SlideLayoutId>>,
     /// `txStyles`: masters.
     pub text_styles: Option<MasterTextStyles>,

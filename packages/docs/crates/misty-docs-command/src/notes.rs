@@ -106,8 +106,8 @@ pub fn set_note_properties(
     }
 }
 
-/// Which notes a conversion turns into the other kind — Word's and ONLYOFFICE's
-/// three Convert Notes choices (`DE.Views.Links.mniConvertNote`).
+/// Which notes a conversion turns into the other kind — the three choices of
+/// Word's Convert Notes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NoteConversion {
     /// Every footnote becomes an endnote.

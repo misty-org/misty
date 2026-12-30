@@ -38,8 +38,6 @@ const codeStylesheets = [
 
 const contentStylesheets = [...codeStylesheets] as const;
 
-const searchSiteRecognizers = [/^src\/features\/agents\/programs\/search_redirect\.ts$/] as const;
-
 const themeData = [/^src\/features\/settings\/preferences\/app_theme\.ts$/] as const;
 
 export const uiRules = {
@@ -270,7 +268,6 @@ export const uiRules = {
   },
   duckduckgo: {
     pattern: /duckduckgo/gi,
-    allow: searchSiteRecognizers,
     guidance: "the browser opens on Google and searches with Google, never DuckDuckGo",
   },
   "half-pixel-edge": {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! **Tight and through wrap follow the authored contour** (`wp:wrapPolygon`)
-//! instead of the object's bounding box (`docs/119`
-//! "Tight and through wrap follow the contour").
+//! instead of the object's bounding box ("Tight and through wrap follow the
+//! contour").
 //!
 //! ## Named prior art
 //!

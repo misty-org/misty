@@ -49,7 +49,6 @@ describe("MistyComposer", () => {
 
   it("navigates prepared images only and keeps gallery keys out of the message", async () => {
     const onSubmit = vi.fn();
-    const onEditAttachment = vi.fn();
     const next = { ...attachment, id: "next", name: "next.png", previewUrl: "blob:next" };
     const files: MistyImageAttachment[] = [
       attachment,
@@ -57,7 +56,7 @@ describe("MistyComposer", () => {
       { ...attachment, id: "notes", mimeType: "text/plain" },
       next,
     ];
-    const props = { value: "A draft", onSubmit, onEditAttachment, onChange: vi.fn() };
+    const props = { value: "A draft", onSubmit, onChange: vi.fn() };
     const view = render(<MistyComposer {...props} attachments={files} />);
     fireEvent.click(screen.getByRole("button", { name: "Preview reference.png" }));
     const dialog = await screen.findByRole("dialog");
@@ -67,12 +66,9 @@ describe("MistyComposer", () => {
     const viewer = screen.getByRole("region", { name: "next.png, zoomable image" });
     fireEvent.keyDown(viewer, { key: "Enter" });
     expect(dialog.textContent).toContain("200% zoom");
-    fireEvent.load(viewer.querySelector("img")!);
-    expect(screen.getByRole("button", { name: "Annotate image" })).toBeTruthy();
     view.rerender(<MistyComposer {...props} attachments={[attachment]} />);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(onEditAttachment).not.toHaveBeenCalled();
   });
   it("keeps invalid prompts editable while blocking both submit paths", () => {
     const submit = vi.fn();
@@ -138,28 +134,6 @@ describe("MistyComposer", () => {
     );
     expect(screen.getByRole("toolbar", { name: "Message options" })).toBeDefined();
     expect(screen.queryByRole("group", { name: "Where this chat works" })).toBeNull();
-  });
-  it("opens screen capture from the attachment menu", async () => {
-    const capture = vi.fn();
-    render(
-      <MistyComposer
-        value=""
-        onChange={vi.fn()}
-        attachments={[]}
-        maxAttachments={10}
-        onAddFiles={vi.fn()}
-        onRemoveAttachment={vi.fn()}
-        onSubmit={vi.fn()}
-        onCapture={capture}
-      />,
-    );
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Add" }), {
-      button: 0,
-      pointerType: "mouse",
-    });
-    expect(await screen.findByRole("menuitem", { name: "Attach files" })).toBeDefined();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Capture part of the screen" }));
-    expect(capture).toHaveBeenCalledOnce();
   });
 });
 

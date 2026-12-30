@@ -17,38 +17,29 @@
 //! and because the conversion has to be **exact integer arithmetic** rather than
 //! `f64` scaling — see below.
 //!
-//! The alternative that was rejected is the one ONLYOFFICE uses, read from
-//! their tree rather than guessed at: no quantity type at all, a global mutable
-//! current-unit int, and a `fnRecalcToMM`/`fnRecalcFromMM` pair of bare
-//! number-to-number helpers that pivot through **millimetres as an `f64`** and
-//! read that global instead of taking the unit as an argument. Measured in
-//! their `web-apps` checkout: 536 `fnRecalcFromMM` call sites, 329
-//! `fnRecalcToMM`, 188 `getCurrentMetricName`, and 62 separate hand-written
-//! `updateMetricUnit()` methods each iterating a hand-maintained spinner array.
+//! The alternative that was rejected is no quantity type at all: a global
+//! mutable current unit, and a pair of bare number-to-number helpers that pivot
+//! through **millimetres as an `f64`** and read that global instead of taking
+//! the unit as an argument.
 //!
-//! That shape is not a style difference, it is where their defects are, and
+//! That shape is not a style difference, it is where defects come from, and
 //! each one is a reason a rule for the whole product lives in one place:
 //!
-//! - **One rounding rule per call site drifts.** Their display rounding is a
-//!   hard-coded `toFixed(2)` repeated at ~170 sites, so centimetres, points and
-//!   inches are all shown to two places whether or not the grid supports it,
-//!   and their two copies of the same conversion disagree (`toFixed(4)` in the
-//!   shared helper, `toFixed(6)` in the spinner's own `_recalcUnits`).
+//! - **One rounding rule per call site drifts.** A hard-coded `toFixed(2)`
+//!   shows centimetres, points and inches all to two places whether or not the
+//!   grid supports it, and two copies of one conversion soon disagree.
 //! - **A global current-unit means a widget can convert with the wrong
-//!   factor.** `fnRecalcToMM` reads the app-wide setting rather than the
-//!   field's, and their own `RightMenu.updateMetricUnit` has two panels
-//!   commented out, so those panels keep a stale unit. Here the unit is an
-//!   argument, always: there is no ambient state to get out of sync with.
-//! - **A value that cannot be represented is silently rewritten.** Theirs
-//!   truncates to two places, re-rounds through mm, then clamps to the
-//!   spinner's range and merely fires an `inputerror` most dialogs do not
-//!   listen to. Here every refusal is a typed [`QuantityError`] the chrome can
-//!   show, and nothing is silently mutated.
+//!   factor.** A helper that reads the app-wide setting rather than the field's
+//!   leaves a panel nobody told about a change with a stale unit. Here the unit
+//!   is an argument, always: there is no ambient state to get out of sync with.
+//! - **A value that cannot be represented is silently rewritten.** Truncating
+//!   to two places, re-rounding through millimetres and clamping to a spinner's
+//!   range changes what was typed without saying so. Here every refusal is a
+//!   typed [`QuantityError`] the chrome can show, and nothing is silently
+//!   mutated.
 //!
-//! Their unit *set* is also smaller than Word's: `cmbUnit` offers three
-//! (`cm`, `pt`, `inch`) and millimetres and picas exist only as suffixes their
-//! spinner will accept while typing. All five are first class here, because
-//! Word offers five and a document authored in millimetres is common.
+//! All five units are first class here, because Word offers five and a document
+//! authored in millimetres is common.
 //!
 //! # Exact integer conversion, and why
 //!
@@ -100,14 +91,14 @@
 //! Formatting cannot be guessed that way, because the output is read, not
 //! parsed, so it takes an explicit [`DecimalSeparator`]. The engine has no
 //! locale of its own and must not infer one from the host process; the chrome
-//! already resolves a locale for `docs/124` and passes the separator it implies.
+//! already resolves a locale for the design and passes the separator it implies.
 //! Unit *names* are likewise not localised here — the abbreviations returned by
 //! [`MeasurementUnit::suffix`] are the parse vocabulary, not display text; a
 //! localised `cm` belongs in the chrome's own string catalogue.
 
 use crate::units::Twip;
 
-/// A unit a person can choose to work in (ONLYOFFICE's `cmbUnit`, Word's
+/// A unit a person can choose to work in (Word's
 /// *Measurement units*).
 ///
 /// The twip is not a member: it is the engine's unit, never a user's.
@@ -131,13 +122,9 @@ impl MeasurementUnit {
     /// Every unit, in the order a chooser should offer them: metric coarse to
     /// fine, then imperial, then typographic.
     ///
-    /// This is not ONLYOFFICE's order (their `cmbUnit` is `cm`, `pt`, `inch` and
-    /// has no millimetre or pica entry at all) and it is not Word's either
-    /// (Word leads with inches). It is ours, and the reason to state it here is
-    /// that a chooser built from an *ordinal* would break the day the list
-    /// changes — which is exactly what ONLYOFFICE's two disagreeing unit enums
-    /// cost them, a remap ternary copy-pasted into five files. Persist
-    /// [`MeasurementUnit::id`], never an index.
+    /// This is not Word's order (Word leads with inches), and the reason to
+    /// state it here is that a chooser built from an *ordinal* would break the
+    /// day the list changes. Persist [`MeasurementUnit::id`], never an index.
     ///
     /// O(1).
     pub const ALL: [Self; 5] = [
@@ -151,9 +138,7 @@ impl MeasurementUnit {
     /// The unit to default to for a host whose only signal is a region — the
     /// first-run default before a person has chosen.
     ///
-    /// Inches for the United States and Canada, centimetres everywhere else,
-    /// which is the rule ONLYOFFICE applies (their `Main.js` tests the region
-    /// against `/^(ca|us)$/i` before falling back to centimetres) and matches
+    /// Inches for the United States and Canada, centimetres everywhere else:
     /// the two countries whose paper sizes are imperial. Accepts a bare region
     /// code or a full BCP-47 tag, so `"us"`, `"en-US"` and `"en_us"` all give
     /// inches.
@@ -839,7 +824,7 @@ mod tests {
 
     #[test]
     fn bad_input_is_an_error_not_a_zero() {
-        // A dialog must be able to SAY something (SKILL §10); every one of these
+        // A dialog must be able to SAY something; every one of these
         // used to be the silent 0 a bare `parseFloat` returns.
         for bad in ["", "   ", "-", "+", "abc", "1e3", "١٢", "1..2", "--1"] {
             assert!(

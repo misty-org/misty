@@ -1,4 +1,4 @@
-//! **An edited save does not carry a stale digital signature** (`XL-FEAT-010`).
+//! **An edited save does not carry a stale digital signature**.
 //!
 //! An OOXML package signature lives in `_xmlsignatures/`, reached from the
 //! package root by a `digital-signature/origin` relationship. Nothing here

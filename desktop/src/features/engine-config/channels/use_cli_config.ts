@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { channelsAPI, type EngineChannels, type OfficialConfigDraft } from "./api";
-import type { EngineId } from "./engines";
+import type { ConfigurableEngineId } from "./engines";
 import {
   PSEUDO_DISABLED,
   PSEUDO_LOCAL,
@@ -18,7 +18,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export interface CliConfigState {
   sections: EngineChannels[] | null;
-  engine: EngineId;
+  engine: ConfigurableEngineId;
   error: string | null;
   busy: boolean;
   dialog: DialogState;
@@ -40,7 +40,7 @@ export interface CliConfigState {
 
 const CHANNELS_KEY = "engine-config/channels";
 
-export function useCliConfig(engine: EngineId): CliConfigState {
+export function useCliConfig(engine: ConfigurableEngineId): CliConfigState {
   const channels = useCachedResource<EngineChannels[]>(CHANNELS_KEY, channelsAPI.list);
   const sections = channels.data ?? null;
   const setSections = channels.set;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { shouldSuppressWindowDrag } from "@/desktop/shell/DesktopLayout/use_desktop_window_chrome";
+import { shouldSuppressWindowDrag } from "./DesktopLayout/window/use_desktop_window_chrome";
 import {
   desktopTitlebarNavigationGeometry,
   desktopTitlebarNavigationInset,

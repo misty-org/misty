@@ -1,0 +1,7 @@
+#!/bin/sh
+# Records the screen as a video that a browser plays, until a `q` comes in:  record NAME
+folder=/var/lib/misty/recordings
+install -d -o bot -g bot -m 755 "$folder" || exit 126
+exec setpriv --reuid=bot --regid=bot --init-groups --no-new-privs env HOME=/home/bot DISPLAY=:1 \
+  ffmpeg -hide_banner -loglevel error -f x11grab -framerate 10 -i :1 -t 3600 \
+  -c:v libvpx -b:v 1200k -deadline realtime -cpu-used 8 -pix_fmt yuv420p -g 20 -y "$folder/$1.webm"

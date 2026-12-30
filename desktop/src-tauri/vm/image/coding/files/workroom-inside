@@ -1,0 +1,32 @@
+#!/bin/sh
+# The first process of the room. It has a network, a home and a /tmp of its own, like the room of a Bot's command.
+own=/var/lib/misty/commands
+mount --bind /home/bot/work "$own/home/work" \
+  && mount --rbind "$own/home" /home/bot \
+  && mount --bind "$own/tmp" /tmp \
+  && mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm \
+  && mount -t tmpfs -o mode=700,uid=1000,gid=1000,nosuid,nodev tmpfs /run/bot \
+  && ip link set lo up || exit 126
+
+# This network leads nowhere, except through Misty's door on the owner's computer.
+while :; do
+  setpriv --reuid=nobody --regid=nogroup --clear-groups --no-new-privs \
+    socat TCP-LISTEN:3128,bind=127.0.0.1,fork,reuseaddr VSOCK-CONNECT:2:3128 </dev/null >/dev/null 2>&1
+  sleep 1
+done &
+tries=0
+# 0C38 is 3128.
+until grep -q ':0C38 ' /proc/net/tcp; do
+  tries=$((tries + 1))
+  [ "$tries" -gt 200 ] && exit 126
+  sleep 0.01
+done
+
+# Docker needs these two. It runs as the ordinary user, so a container is never root of this machine.
+[ -e /dev/net/tun ] || { mkdir -p /dev/net && mknod /dev/net/tun c 10 200; }
+[ -e /dev/fuse ] || mknod /dev/fuse c 10 229
+chmod 666 /dev/net/tun /dev/fuse
+setpriv --reuid=bot --regid=bot --init-groups /usr/local/lib/misty/start-docker </dev/null >/tmp/docker.log 2>&1 &
+
+touch /run/misty/up
+wait

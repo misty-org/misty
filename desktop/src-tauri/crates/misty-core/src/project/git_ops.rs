@@ -364,6 +364,86 @@ pub enum CommitSelection {
     All,
 }
 
+/// Who Misty's commits are by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommitAuthor {
+    pub name: String,
+    pub email: String,
+}
+
+// Kept in the repository's own settings, so every worktree of it and every part of Misty reads the
+// same choice, and Git in Terminal goes on with the person's usual name.
+const AUTHOR_NAME: &str = "misty.authorName";
+const AUTHOR_EMAIL: &str = "misty.authorEmail";
+
+impl CommitAuthor {
+    fn checked(&self) -> Result<Self, String> {
+        let fine = |text: &str| {
+            !text.is_empty()
+                && text.chars().count() <= 120
+                && !text.contains(['<', '>'])
+                && !text.chars().any(char::is_control)
+        };
+        let (name, email) = (self.name.trim(), self.email.trim());
+        if !fine(name) {
+            return Err("Enter a name for the commits, without < or >.".into());
+        }
+        if !fine(email) || !email.contains('@') || email.contains(char::is_whitespace) {
+            return Err("Enter an email address for the commits.".into());
+        }
+        Ok(Self {
+            name: name.into(),
+            email: email.into(),
+        })
+    }
+}
+
+fn author_in(repo: &Repo) -> Option<CommitAuthor> {
+    let setting = |name: &str| repo.ask(["config", "--local", "--get", name]);
+    CommitAuthor {
+        name: setting(AUTHOR_NAME)?,
+        email: setting(AUTHOR_EMAIL)?,
+    }
+    .checked()
+    .ok()
+}
+
+/// The author the person chose for Misty's commits in this repository, and the one Git has.
+pub fn git_commit_author(
+    root: &Path,
+) -> Result<(Option<CommitAuthor>, Option<CommitAuthor>), String> {
+    let repo = Repo::read(root)?;
+    let own = repo
+        .ask(["config", "--get", "user.name"])
+        .zip(repo.ask(["config", "--get", "user.email"]))
+        .map(|(name, email)| CommitAuthor { name, email });
+    Ok((author_in(&repo), own))
+}
+
+/// Chooses who Misty's commits are by. `None` goes back to the name Git has.
+pub fn git_set_commit_author(root: &Path, author: Option<&CommitAuthor>) -> Result<(), String> {
+    let author = author.map(CommitAuthor::checked).transpose()?;
+    let repo = Repo::write(root)?;
+    let values = [
+        (AUTHOR_NAME, author.as_ref().map(|author| &author.name)),
+        (AUTHOR_EMAIL, author.as_ref().map(|author| &author.email)),
+    ];
+    for (setting, value) in values {
+        let run = repo.run().args(["config", "--local"]);
+        let done = match value {
+            Some(value) => run.args(["--replace-all", setting, value]).run(),
+            None => run.args(["--unset-all", setting]).run(),
+        };
+        if let Err(error) = done {
+            // Taking away a setting that isn't there is what was wanted.
+            if value.is_some() || !error.exited_with(5) {
+                return Err(error.plain(None));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Commits, with the person's own hooks and signing.
 pub fn git_commit(
     root: &Path,
@@ -388,7 +468,7 @@ pub fn git_commit_and_push(
     Ok((said, pushed))
 }
 
-fn commit_in(
+pub(crate) fn commit_in(
     repo: &Repo,
     message: &str,
     selection: Option<CommitSelection>,
@@ -421,6 +501,9 @@ fn commit_in(
     let mut run = repo.run().with_hooks().arg("commit");
     if signed {
         run = run.arg("-S");
+    }
+    if let Some(CommitAuthor { name, email }) = author_in(repo) {
+        run = run.arg(format!("--author={name} <{email}>"));
     }
     // A failing hook says why in its own words, so pass them on.
     run.args(["-m", message])
@@ -528,20 +611,6 @@ pub(crate) fn base_tree(repo: &Repo) -> Result<String, String> {
         .input(Vec::new())
         .run()
         .map(|out| out.text())
-        .map_err(|e| e.plain(None))
-}
-
-pub fn git_working_diff(root: &Path, scope: &str) -> Result<String, String> {
-    let repo = Repo::read(root)?;
-    let mut run = repo.run().arg("diff").args(DIFF_FLAGS);
-    match scope {
-        "staged" => run = run.arg("--cached"),
-        "unstaged" => {}
-        _ => run = run.arg(base_tree(&repo)?),
-    }
-    run.arg("--")
-        .run()
-        .map(|out| out.raw())
         .map_err(|e| e.plain(None))
 }
 

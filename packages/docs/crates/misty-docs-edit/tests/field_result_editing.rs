@@ -22,7 +22,7 @@
 //! character somewhere the reader did not ask for.
 //!
 //! The fixture is loaded from the committed copy at the repository root, never
-//! `webapp/sample.docx` — that one is staged by `webapp/build.sh` and is not in
+//! the web app's `sample.docx` — that one is staged by its build and is not in
 //! the repository, so a test reading it passes only on a machine that has built
 //! the webapp.
 

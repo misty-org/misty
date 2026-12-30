@@ -2,7 +2,7 @@
 
 //! The editor's table tools: style options, converting between text and tables,
 //! splitting a table, inserting and deleting cells with a shift, nesting a table
-//! in a cell, and cell text direction (`docs/153` table rows).
+//! in a cell, and cell text direction.
 //!
 //! The lowerings are `misty_docs_command::table_tools`, shared with agents;
 //! this module resolves what the editor names — the
@@ -488,10 +488,10 @@ impl WasmDocument {
     }
 
     /// Where Insert ▸ Table puts a new table for the caret's paragraph `node`:
-    /// inside the caret's table cell, after the paragraph (`docs/153`
-    /// `table.nested`), when the paragraph sits directly in a cell; otherwise
-    /// after the caret's top-level body block, as it always has. Returns the
-    /// container, the index and the width to span. O(document).
+    /// inside the caret's table cell, after the paragraph, when the paragraph
+    /// sits directly in a cell; otherwise after the caret's top-level body
+    /// block, as it always has. Returns the container, the index and the width
+    /// to span. O(document).
     pub(crate) fn table_insertion_point(&self, node: NodeId) -> (Option<NodeId>, usize, i32) {
         if let Some((_, cell)) = locate_cell(&self.document, node)
             && let Some((Some(container), index)) =

@@ -85,7 +85,7 @@ it("saves Git toolbar choices across reload, reads them in a turn and scopes the
   const git = render(<GitReview />);
   fireEvent.click(screen.getByRole("button", { name: "Split diff" }));
   fireEvent.click(screen.getByRole("button", { name: "Wrap lines" }));
-  fireEvent.click(screen.getByRole("button", { name: "Hide whitespace changes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hide whitespace" }));
   expect(screen.getByText("Only indentation or trailing whitespace changed")).toBeTruthy();
   await waitFor(() =>
     expect(disk.get(scope)?.values).toMatchObject({
@@ -99,7 +99,7 @@ it("saves Git toolbar choices across reload, reads them in a turn and scopes the
   await configure(scope);
   const turn = render(<TurnReview />);
   expect(screen.getByText("No changes after ignoring whitespace")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Hide whitespace changes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hide whitespace" }));
   expect(screen.getByRole("radio", { name: "Split" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("button", { name: "Wrap lines" }).getAttribute("aria-pressed")).toBe(
     "true",

@@ -2,9 +2,11 @@
 import { useState, type ReactNode } from "react";
 import { FramedPage } from "@misty/ui";
 import type { PaneSlots } from "./FilesPane";
-import { useFilesChoices } from "./files_choices";
+import { useFilesChoices } from "./settings/files_choices";
 
 export interface FrameSlots extends PaneSlots {
+  /** Over the whole page, for the tabs of its only pane. Two panes each hold their own. */
+  tabs: HTMLElement | null;
   sidebar: HTMLElement | null;
 }
 
@@ -19,12 +21,14 @@ export function FilesFrame({
   children: (slots: FrameSlots) => ReactNode;
 }) {
   const choices = useFilesChoices();
+  const [tabs, setTabs] = useState<HTMLElement | null>(null);
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
   const [inspector, setInspector] = useState<HTMLElement | null>(null);
   const showPreview = choices.info;
   const slots: FrameSlots = {
+    tabs,
     toolbar,
     tools,
     sidebar: side,
@@ -33,7 +37,11 @@ export function FilesFrame({
 
   return (
     <FramedPage
-      toolbar={[<div key="nav" ref={setToolbar} />, <div key="tools" ref={setTools} />]}
+      toolbar={[
+        panes > 1 ? null : <div key="tabs" ref={setTabs} />,
+        <div key="nav" ref={setToolbar} />,
+        <div key="tools" ref={setTools} />,
+      ]}
       autoSaveId="files-browser"
       workMinWidth={panes > 1 ? WORK_MIN * 1.5 : WORK_MIN}
       start={{

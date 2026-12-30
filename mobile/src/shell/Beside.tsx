@@ -51,7 +51,7 @@ export function PagesBeside({ state, navigation, children }: { state: State; nav
   // A board and a timeline of tasks need more than a column, so they have the window until a task is opened.
   const layout = useTaskView().display.layout;
   const fills = useHomeTab(({ tab }) => tab === "tasks") && layout !== "list";
-  const column = width >= 1100 ? 360 : 320;
+  const column = width >= 1100 ? 360 : width >= 840 ? 320 : 280;
   const alone = fills && state.routes.length === 1;
   const opened = useMemo(() => ({ first, fills }), [fills, first]);
   return (

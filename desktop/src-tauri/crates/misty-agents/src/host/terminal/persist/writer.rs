@@ -171,7 +171,9 @@ fn run_worker(inner: Arc<(Mutex<State>, Condvar)>, debounce: Duration, max_wait:
         };
 
         for (path, payload) in due {
-            if let Err(error) = crate::host::terminal::persist::io::save_json_to_path(&path, &payload) {
+            if let Err(error) =
+                crate::host::terminal::persist::io::save_json_to_path(&path, &payload)
+            {
                 warn!(path = %path.display(), %error, "couldn't persist snapshot");
             }
         }

@@ -2,12 +2,6 @@ import { Platform } from "react-native";
 import { androidNotices } from "../notices";
 import { nativeModule } from "../native";
 
-export const DOMAIN_DEVICE_CONFIRM = "misty.device.confirm.v1";
-export const DOMAIN_DEVICE_REVOKE = "misty.device.revoke.v1";
-export const DOMAIN_BOT_CARD = "misty.bot.card.v1";
-export const DOMAIN_AUTOMATION_SCRIPT = "misty.bot.automation.script.v1";
-export const DOMAIN_APPROVAL_ANSWER = "misty.bot.approval.v1";
-
 export type SignedRecordResult = {
   signature: string;
   signerDeviceId: string;
@@ -143,9 +137,6 @@ export const request = async (base: string, path: string, { method = "GET", sign
 /** Waits up to `seconds` for a computer to let this phone in. */
 export const approval = async (base: string, device: string, seconds: number, signal: AbortSignal) =>
   letIn(await start<{ result: "approved" | "refused" | "expired"; account: string | null }>({ do: "approval", base, device, seconds }, signal)).result;
-
-/** Whether this phone holds a session of the open account with a server. It doesn't ask the server. */
-export const isSignedIn = async (base: string) => (await start<{ result: boolean }>({ do: "signedIn", base })).result;
 
 /** Ends an account's session, the open one's unless it says otherwise, and forgets it here even if the server can't be told. */
 export const signOut = (base: string, account = acting) => start<unknown>({ do: "signOut", base, account });

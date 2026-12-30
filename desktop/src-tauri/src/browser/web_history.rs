@@ -1,20 +1,13 @@
+use misty_core::clock::now_ms;
+use misty_core::storage::store::Store;
 use rusqlite::{params, Connection, ToSql};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
-use misty_core::storage::store::Store;
 
 static HISTORY: OnceLock<Mutex<Connection>> = OnceLock::new();
 const KEPT_PAGES: i64 = 20_000;
 const MAX_ADDRESS: usize = 2_000;
 const UNAVAILABLE: &str = "Browsing history is unavailable.";
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_millis() as i64)
-        .unwrap_or_default()
-}
 
 pub(crate) fn history() -> Result<MutexGuard<'static, Connection>, String> {
     if HISTORY.get().is_none() {

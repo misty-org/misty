@@ -2,9 +2,9 @@
 //! restore is.
 //!
 //! The property the collaborative test at the bottom exists for is the one that
-//! distinguishes this design from the one ADR-011 forbids: **revision numbers
-//! only ever increase**. A rewind would move them, and everything defined
-//! against that numbering — every resume key, every client's base, and
+//! distinguishes this design from the one the design forbids: **revision
+//! numbers only ever increase**. A rewind would move them, and everything
+//! defined against that numbering — every resume key, every client's base, and
 //! `oldest_rebasable` — would be wrong on every other participant at once, and
 //! silently.
 
@@ -664,7 +664,7 @@ fn every_sheet_field_is_carried_by_an_operation_or_counted_as_unexpressed() {
         // cell operations and attribution lives on the sheet, so nothing
         // re-stamps it — which is the half that matters. Carrying the
         // snapshot's authorship across would need a new `Operation` variant and
-        // therefore a protocol bump; `HIST-04` holds that.
+        // therefore a protocol bump, so it is left out.
         attribution: _,
         // Carried by `SetTabColor`.
         tab_color: _,
@@ -706,7 +706,7 @@ fn every_sheet_field_is_carried_by_an_operation_or_counted_as_unexpressed() {
 }
 
 // ---------------------------------------------------------------------------
-// docs/83 §8: the collaborative acceptance test
+// The collaborative acceptance test
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------

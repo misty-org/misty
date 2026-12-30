@@ -2,7 +2,7 @@ import { afterSheet, ActionSheet, ConfirmSheet, Field, FileKindMark, Icon } from
 import { useNavigation } from "@react-navigation/native";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
-import { Clock, Info, Library, Lock, PencilLine, Plus, Share, ShieldCheck, Trash2, Upload, UsersRound } from "lucide-react-native";
+import { Clock, Info, Library, Lock, MessageSquare, PencilLine, Plus, Share, ShieldCheck, Trash2, Upload, UsersRound } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { reasonOf } from "@/model/reason";
 import { latest, useLibrary, versionCount } from "@/model/library_store";
@@ -13,6 +13,7 @@ import { PlaceRuleSheet } from "@/permissions/RuleRows";
 import type { PagesNavigation } from "@/shell/pages";
 import { useAccount } from "@/model/account_store";
 import { useSpaces } from "@/model/space_store";
+import { ArtifactCommentsSheet } from "./ArtifactCommentsSheet";
 import { changeOf } from "./access";
 import { contentsOf } from "./contents";
 import { kindOf, renamed, shownWith, titleOf } from "./kinds";
@@ -21,7 +22,7 @@ import { useLibraryRights } from "./rights";
 import { shelfOf } from "./shelf";
 import { uploadVersion } from "./upload";
 
-export type FileStep = "menu" | "new" | "access" | "move" | "ask" | "rename" | "trash" | "rules";
+export type FileStep = "menu" | "comments" | "new" | "access" | "move" | "ask" | "rename" | "trash" | "rules";
 
 /** Hands a copy to another app, under the name it has in the Library. */
 export async function shareFile(file: LibraryFile, version = latest(file)) {
@@ -86,6 +87,7 @@ export function FileSheets({
         label={titleOf(file.name)}
         rows={[
           ...(file.notebook && canWrite ? [{ label: "New page in it", icon: Plus, onPress: () => next("new") }] : []),
+          { label: "Comments", icon: MessageSquare, onPress: () => next("comments") },
           { label: "Details", icon: Info, onPress: () => navigation.navigate("FileDetails", { id: file.id }) },
           { label: "Activity", icon: Clock, detail: String(versionCount(file)), onPress: () => navigation.navigate("FileDetails", { id: file.id, tab: "activity" }) },
           ...(file.createdBy === mine
@@ -107,6 +109,7 @@ export function FileSheets({
           ...(canWrite && canDelete(file) ? [{ label: "Move to Trash", icon: Trash2, danger: true, onPress: () => next("trash") }] : []),
         ]}
       />
+      <ArtifactCommentsSheet file={file} open={step === "comments"} onClose={close} />
       {file.notebook ? (
         <NewFileSheet open={step === "new"} notebook={file} onClose={close} onAdded={(id) => navigation.push("File", { id })} />
       ) : null}

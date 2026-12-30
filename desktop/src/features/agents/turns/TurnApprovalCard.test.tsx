@@ -32,8 +32,8 @@ describe("an approval card in the turn", () => {
       .getAllByRole("button")
       .map((button) => button.textContent)
       .filter(Boolean);
-    expect(names).toEqual(["Deny", "Allow for this thread", "Always", "Allow once"]);
-    fireEvent.click(screen.getByRole("button", { name: "Allow for this thread" }));
+    expect(names).toEqual(["Deny", "Allow in thread", "Always", "Allow once"]);
+    fireEvent.click(screen.getByRole("button", { name: "Allow in thread" }));
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith("engine_answer_approval", {
         runId: "run1",
@@ -111,7 +111,7 @@ it("shows the provider warning before a remembered choice and answers with Misty
   fireEvent.keyDown(screen.getByRole("button", { name: "More approval options" }), {
     key: "Enter",
   });
-  const choice = await screen.findByRole("menuitem", { name: "Allow for this thread" });
+  const choice = await screen.findByRole("menuitem", { name: "Allow in thread" });
   expect(choice.getAttribute("aria-description")).toContain("Untrusted files");
   fireEvent.click(choice);
   await waitFor(() =>

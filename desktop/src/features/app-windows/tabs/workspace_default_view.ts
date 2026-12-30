@@ -5,11 +5,11 @@ function createTab(placeholder: boolean): WorkspaceView {
   const id = `tab:${crypto.randomUUID()}`;
   return {
     id,
-    surfaceId: "agents",
-    groupKey: "tool:agents",
+    surfaceId: "work",
+    groupKey: "app:workbench",
     instanceKey: id,
-    title: "Agents",
-    route: "/agents",
+    title: "Build",
+    route: "/build",
     sidebarVisible: true,
     state: {},
     createdAt: now,

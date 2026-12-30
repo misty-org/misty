@@ -10,14 +10,23 @@ import {
   Text,
 } from "@misty/ui";
 import { isTrigger, type Block } from "@misty/workflows";
-import { BlockIcon } from "../BlockIcon";
-import { FormFields } from "../fields/FormFields";
-import { outputsOf, ReferencesContext, referencesFor } from "../fields/references";
-import { StepDetails } from "../RunSteps";
-import { useStep } from "../WorkflowBlockCard";
-import { formOf, useEditor, useEditorState, useWorkflow } from "../workflow_editor";
-import { changeBlock, renameBlock } from "../workflow_graph";
-import { useList } from "../workflow_lists";
+import { BlockIcon } from "@/desktop/shell/DesktopLayout/workflows/BlockIcon";
+import { FormFields } from "@/desktop/shell/DesktopLayout/workflows/fields/FormFields";
+import {
+  outputsOf,
+  ReferencesContext,
+  referencesFor,
+} from "@/desktop/shell/DesktopLayout/workflows/fields/references";
+import { StepDetails } from "@/desktop/shell/DesktopLayout/workflows/RunSteps";
+import { useStep } from "@/desktop/shell/DesktopLayout/workflows/WorkflowBlockCard";
+import {
+  formOf,
+  useEditor,
+  useEditorState,
+  useWorkflow,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
+import { changeBlock, renameBlock } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 
 /** The settings of the block that is selected. */
 export function BlockTab() {

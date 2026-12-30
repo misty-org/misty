@@ -10,7 +10,7 @@
 //! arrows and connectors whose geometry IS the path. The path is translated
 //! into the same `CustomGeometry` an authored DrawingML `a:custGeom` produces,
 //! so it is drawn by the one geometry pipeline the renderer already has — the
-//! normalising translation `docs/08` ADR-072 records, not a second renderer.
+//! normalising translation the design records, not a second renderer.
 //!
 //! # What is evaluated
 //!

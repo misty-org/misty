@@ -143,7 +143,7 @@ pub fn empty_cells(count: usize, ids: MintId<'_>) -> Result<Vec<TableCell>, Stri
 /// Inserts an empty column at grid boundary `boundary` (0 = before the first
 /// column), as wide as grid column `beside`. A regular table gets the
 /// fine-grained `InsertColumn` a concurrent edit transforms against, with fresh
-/// default cells; a table with merges gets the `docs/171` rule
+/// default cells; a table with merges follows the rule
 /// (`table_structure::insert_column`: a straddling merge grows) as a
 /// `ReplaceTable`. The caret goes to the new cell in grid row `row`.
 /// O(cells of the table).
@@ -216,7 +216,7 @@ pub fn insert_column_beside(
 
 /// Deletes grid columns `first..=last`, refusing the table's last column. A
 /// regular table losing one column gets the fine-grained `DeleteColumn`; any
-/// other case the `docs/171` rule's `ReplaceTable`. The caret goes to the cell
+/// other case the rule's `ReplaceTable`. The caret goes to the cell
 /// now at `first` in row `row` (else the one before it).
 /// O(cells of the table).
 ///
@@ -360,8 +360,8 @@ pub const MAX_NEW_TABLE: (u32, u32) = (50, 20);
 
 /// [`insert_table`] into `container` (`None` = the body, else the table cell
 /// or content control whose blocks receive it): how a table is nested inside a
-/// cell (`docs/153` `table.nested`). `content_width` is then the cell's own
-/// content width (`table_tools::cell_content_width`). O(rows x columns).
+/// cell. `content_width` is then the cell's own content width
+/// (`table_tools::cell_content_width`). O(rows x columns).
 ///
 /// # Errors
 /// When ids run out or the index overflows.

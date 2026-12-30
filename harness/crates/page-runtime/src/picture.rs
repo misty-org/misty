@@ -12,7 +12,7 @@ pub async fn picture<H: PageHost>(host: &H, input: &Value) -> Result<Value, Stri
         args["ref"] = json!(reference);
         args["documentId"] = input["documentId"].clone();
     }
-    let region = host.call(None, "region", args, false).await?;
+    let region = host.call(None, "region", args).await?;
     if region["ok"] != true {
         return Ok(region);
     }
@@ -71,7 +71,7 @@ async fn full_page<H: PageHost>(
     let mut top = 0.0;
     loop {
         let at = host
-            .call(None, "scrollToY", json!({"x": 0, "y": top}), false)
+            .call(None, "scrollToY", json!({"x": 0, "y": top}))
             .await?;
         let landed = at["y"].as_f64().unwrap_or(top);
         host.sleep(120).await;
@@ -89,7 +89,7 @@ async fn full_page<H: PageHost>(
         top = landed + view_height;
     }
     let _ = host
-        .call(None, "scrollToY", json!({"x": back_x, "y": back_y}), false)
+        .call(None, "scrollToY", json!({"x": back_x, "y": back_y}))
         .await;
     let composed = host
         .call(
@@ -97,7 +97,6 @@ async fn full_page<H: PageHost>(
             "compose",
             json!({"tiles": tiles, "width": view_width * scale, "height": page_height * scale,
                 "type": if lossless { "png" } else { "jpeg" }}),
-            false,
         )
         .await?;
     Ok(

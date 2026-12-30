@@ -1,9 +1,3 @@
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
-
-use base64::Engine;
-use serde::Serialize;
 use serde_json::Value;
 
 use super::super::policy::{self, Kind};
@@ -13,76 +7,12 @@ use super::store::Connection;
 use super::tools::{self, DirectTool};
 
 pub const MIME_TYPE: &str = "text/html;profile=mcp-app";
-const VIEWS_KEPT: Duration = Duration::from_secs(10 * 60);
-const HTML_LIMIT: usize = 2 << 20;
-
-pub fn resource_of(tool: &Value) -> Option<String> {
-    let meta = &tool["_meta"];
-    meta["ui"]["resourceUri"]
-        .as_str()
-        .or_else(|| meta["ui/resourceUri"].as_str())
-        .filter(|uri| uri.starts_with("ui://"))
-        .map(str::to_owned)
-}
 
 pub fn visible_to(tool: &Value, who: &str) -> bool {
     match tool["_meta"]["ui"]["visibility"].as_array() {
         Some(list) => list.iter().any(|item| item.as_str() == Some(who)),
         None => true,
     }
-}
-
-#[derive(Clone)]
-struct Resource {
-    html: String,
-    meta: Value,
-}
-
-type Resources = Mutex<HashMap<String, (Resource, Instant)>>;
-
-fn resources() -> &'static Resources {
-    static RESOURCES: OnceLock<Resources> = OnceLock::new();
-    RESOURCES.get_or_init(Default::default)
-}
-
-fn same_mime(value: &str) -> bool {
-    value
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect::<String>()
-        .eq_ignore_ascii_case(MIME_TYPE)
-}
-
-fn unreadable(message: &str) -> Failure {
-    rejected("apps_view_unreadable", message)
-}
-
-fn resource_in(uri: &str, read: &Value) -> Result<Resource, Failure> {
-    let contents = read["contents"].as_array().cloned().unwrap_or_default();
-    let content = contents
-        .iter()
-        .find(|item| item["uri"].as_str() == Some(uri))
-        .or_else(|| contents.first())
-        .ok_or_else(|| unreadable("The app sent no view."))?;
-    if !same_mime(content["mimeType"].as_str().unwrap_or_default()) {
-        return Err(unreadable("The app's view isn't one Misty can show."));
-    }
-    let html = match (content["text"].as_str(), content["blob"].as_str()) {
-        (Some(text), _) => text.to_owned(),
-        (None, Some(blob)) => base64::engine::general_purpose::STANDARD
-            .decode(blob)
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .ok_or_else(|| unreadable("The app's view couldn't be read."))?,
-        (None, None) => return Err(unreadable("The app's view is empty.")),
-    };
-    if html.len() > HTML_LIMIT {
-        return Err(unreadable("The app's view is too large to show."));
-    }
-    Ok(Resource {
-        html,
-        meta: content["_meta"]["ui"].clone(),
-    })
 }
 
 async fn read_raw(account: &str, connection: &Connection, uri: &str) -> Result<Value, Failure> {
@@ -92,59 +22,6 @@ async fn read_raw(account: &str, connection: &Connection, uri: &str) -> Result<V
         async move { client::read_resource(&http, &url, &token, &uri).await }
     })
     .await
-}
-
-async fn resource(account: &str, connection: &Connection, uri: &str) -> Result<Resource, Failure> {
-    let key = format!("{}\n{uri}", connection.id);
-    if let Some((kept, at)) = resources()
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&key)
-        .cloned()
-    {
-        if at.elapsed() < VIEWS_KEPT {
-            return Ok(kept);
-        }
-    }
-    let read = resource_in(uri, &read_raw(account, connection, uri).await?)?;
-    resources()
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(key, (read.clone(), Instant::now()));
-    Ok(read)
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ViewOpened {
-    pub connection: String,
-    pub uri: String,
-    pub html: String,
-    pub meta: Value,
-    pub sandbox: String,
-    pub tool: Value,
-}
-
-pub async fn open(
-    account: &str,
-    slug: &str,
-    requested: &str,
-) -> Result<Option<ViewOpened>, Failure> {
-    let Ok((connection, tool)) = tools::resolve(account, slug, requested).await else {
-        return Ok(None);
-    };
-    let Some(uri) = tool.ui.clone() else {
-        return Ok(None);
-    };
-    let found = resource(account, &connection, &uri).await?;
-    Ok(Some(ViewOpened {
-        sandbox: super::sandbox::address(&found.meta["csp"]),
-        connection: connection.id,
-        tool: tool.definition,
-        uri,
-        html: found.html,
-        meta: found.meta,
-    }))
 }
 
 async fn connection_of(account: &str, id: &str) -> Result<Connection, Failure> {
@@ -215,51 +92,6 @@ pub async fn call(
 pub async fn read(account: &str, connection_id: &str, uri: &str) -> Result<Value, Failure> {
     let connection = connection_of(account, connection_id).await?;
     read_raw(account, &connection, uri).await
-}
-
-fn person(webview: &tauri::Webview) -> Result<String, Failure> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
-        Ok(super::super::window_account(webview.label()))
-    } else {
-        Err(rejected(
-            "not_allowed",
-            "Only a profile's window can show an app's view.",
-        ))
-    }
-}
-
-#[tauri::command]
-pub async fn apps_view_open(
-    webview: tauri::Webview,
-    tool_slug: String,
-    account: String,
-) -> Result<Option<ViewOpened>, Failure> {
-    let owner = person(&webview)?;
-    if !tools::is_direct(&tool_slug) {
-        return Ok(None);
-    }
-    open(&owner, &tool_slug, &account).await
-}
-
-#[tauri::command]
-pub async fn apps_view_call(
-    webview: tauri::Webview,
-    connection: String,
-    name: String,
-    arguments: Value,
-) -> Result<Value, Failure> {
-    let owner = person(&webview)?;
-    call(&owner, &connection, &name, &arguments).await
-}
-
-#[tauri::command]
-pub async fn apps_view_read(
-    webview: tauri::Webview,
-    connection: String,
-    uri: String,
-) -> Result<Value, Failure> {
-    let owner = person(&webview)?;
-    read(&owner, &connection, &uri).await
 }
 
 #[cfg(test)]

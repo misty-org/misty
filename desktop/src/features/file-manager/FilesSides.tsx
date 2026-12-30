@@ -5,18 +5,19 @@ import {
   IconButton,
   MenuItem,
   MenuSeparator,
+  Portal,
   SplitHandle,
   SplitPane,
   SplitPanes,
   Surface,
   TabStrip,
-  Text,
   type SplitPanesHandle,
 } from "@misty/ui";
 import { ShortcutText, useShortcutLabel } from "@/features/shortcuts";
+import type { FrameSlots } from "./FilesFrame";
 import { FilesPane, NO_SLOTS, type PaneSlots } from "./FilesPane";
-import { typedPath } from "./browser_parts";
-import { PlaceIcon, placeName } from "./PlaceIcon";
+import { typedPath } from "./views/browser_parts";
+import { PlaceIcon, placeName } from "./sidebar/PlaceIcon";
 import {
   EVEN_SPLIT,
   openTabOf,
@@ -25,12 +26,12 @@ import {
   type FilesSide,
   type FilesTab,
 } from "./store/tabs_store";
-import { useAlbums } from "./use_albums";
-import { usePlacesStore } from "./use_files_places";
+import { useAlbums } from "./views/use_albums";
+import { usePlacesStore } from "./sidebar/use_files_places";
 
 const LEAST_SHARE = 25;
 
-function TabRows({ tab, alone }: { tab: FilesTab; alone: boolean }) {
+function TabRows({ tab, alone, stays }: { tab: FilesTab; alone: boolean; stays: boolean }) {
   const tabs = useTabsStore();
   const canReopen = useTabs((state) => state.closed.length > 0);
   const { openTab, closeTab, closeOthers, reopenTab } = tabs.getState();
@@ -54,6 +55,7 @@ function TabRows({ tab, alone }: { tab: FilesTab; alone: boolean }) {
         icon={X}
         label="Close tab"
         shortcut={<ShortcutText commandId="workspace.close_tab" />}
+        disabled={stays}
         onSelect={() => void closeTab(tab.id)}
       />
       <MenuItem
@@ -66,8 +68,18 @@ function TabRows({ tab, alone }: { tab: FilesTab; alone: boolean }) {
   );
 }
 
-/** The pane's tabs. With one tab it is only the folder's name, and only while two panes are open. */
-function SideHeader({ side, two, active }: { side: FilesSide; two: boolean; active: boolean }) {
+/** The pane's tabs: over the whole page in `slot`, or over the pane itself while two are open. */
+function SideHeader({
+  side,
+  two,
+  active,
+  slot,
+}: {
+  side: FilesSide;
+  two: boolean;
+  active: boolean;
+  slot: HTMLElement | null;
+}) {
   const tabs = useTabsStore();
   const places = usePlacesStore((state) => state.places);
   const sources = usePlacesStore((state) => state.sourcePlaces);
@@ -84,23 +96,12 @@ function SideHeader({ side, two, active }: { side: FilesSide; two: boolean; acti
     </IconButton>
   ) : undefined;
 
-  if (side.tabs.length === 1) {
-    if (!two) return null;
-    return (
-      <FramedBar
-        size="tools"
-        start={
-          <Text size="control" weight="semibold" tone={active ? "bright" : "muted"}>
-            {placeName(side.tabs[0].place, places, albums)}
-          </Text>
-        }
-      >
-        {close}
-      </FramedBar>
-    );
-  }
-  return (
+  const alone = side.tabs.length === 1;
+  // The last tab of the only pane stays: there is nothing behind it to show.
+  const stays = alone && !two;
+  const strip = (
     <TabStrip
+      inline={!two}
       label="Open folders"
       tabs={side.tabs.map((tab) => {
         const name = placeName(tab.place, places, albums);
@@ -109,8 +110,8 @@ function SideHeader({ side, two, active }: { side: FilesSide; two: boolean; acti
           label: name,
           full: typedPath(tab.place) || name,
           icon: <PlaceIcon place={tab.place} places={places} sources={sources} />,
-          closeLabel: `Close ${name}`,
-          menu: <TabRows tab={tab} alone={side.tabs.length === 1} />,
+          closeLabel: stays ? undefined : `Close ${name}`,
+          menu: <TabRows tab={tab} alone={alone} stays={stays} />,
         };
       })}
       active={side.open}
@@ -129,6 +130,12 @@ function SideHeader({ side, two, active }: { side: FilesSide; two: boolean; acti
       end={close}
     />
   );
+  if (two) return strip;
+  return slot ? (
+    <Portal container={slot}>
+      <FramedBar className="pl-(--ui-bar-inset)" start={strip} />
+    </Portal>
+  ) : null;
 }
 
 const SideView = memo(function SideView({
@@ -136,6 +143,7 @@ const SideView = memo(function SideView({
   label,
   active,
   slots,
+  tabSlot,
   onTransfers,
 }: {
   side: FilesSide;
@@ -143,6 +151,7 @@ const SideView = memo(function SideView({
   label?: string;
   active: boolean;
   slots: PaneSlots;
+  tabSlot: HTMLElement | null;
   onTransfers: () => void;
 }) {
   const tabs = useTabsStore();
@@ -151,10 +160,13 @@ const SideView = memo(function SideView({
   /** A press that leaves the keyboard outside the pane's items, as on a tab, moves it there. */
   const settle = ({ button, ctrlKey, target, currentTarget }: PointerEvent<HTMLElement>) => {
     const pressed = target as Element;
-    if (button > 1 || ctrlKey || !currentTarget.contains(pressed)) return;
+    if (button > 1 || ctrlKey) return;
+    // The tabs may stand over the page, outside the pane.
+    if (pressed.closest("[role='tab']")) return tabs.getState().focusItems();
+    if (!currentTarget.contains(pressed)) return;
     const bare = button === 1 || !pressed.closest("button, a, input");
     const away = !currentTarget.contains(document.activeElement);
-    if (pressed.closest("[role='tab']") || (bare && away)) tabs.getState().focusItems();
+    if (bare && away) tabs.getState().focusItems();
   };
   return (
     <Surface
@@ -168,7 +180,7 @@ const SideView = memo(function SideView({
       onPointerDownCapture={use}
       onPointerUp={settle}
     >
-      <SideHeader side={side} two={label !== undefined} active={active} />
+      <SideHeader side={side} two={label !== undefined} active={active} slot={tabSlot} />
       <div className="min-h-0 flex-1">
         <FilesPane
           key={tab.id}
@@ -183,7 +195,7 @@ const SideView = memo(function SideView({
 });
 
 /** One pane of files, or two side by side that the person resizes. */
-export function FilesSides({ slots, onTransfers }: { slots: PaneSlots; onTransfers: () => void }) {
+export function FilesSides({ slots, onTransfers }: { slots: FrameSlots; onTransfers: () => void }) {
   const tabs = useTabsStore();
   const sides = useTabs((state) => state.sides);
   const active = useTabs((state) => state.active);
@@ -228,6 +240,7 @@ export function FilesSides({ slots, onTransfers }: { slots: PaneSlots; onTransfe
               label={two ? (index ? "Right pane" : "Left pane") : undefined}
               active={side.id === active}
               slots={side.id === active ? slots : NO_SLOTS}
+              tabSlot={slots.tabs}
               onTransfers={onTransfers}
             />
           </SplitPane>

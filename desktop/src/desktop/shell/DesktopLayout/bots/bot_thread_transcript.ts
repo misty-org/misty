@@ -53,6 +53,11 @@ export function savedTurnRuns(bot: BotRecord, saved: readonly SavedTurn[]): BotT
 /** What the owner sees of what was sent: for a mention, the message itself without the notes around it. */
 export const shownPrompt = (prompt: string) => mentionOf(prompt)?.text ?? prompt;
 
+const botTurnCache = new WeakMap<
+  BotThreadRun,
+  { key: string; result: ReturnType<typeof buildStructuredTranscript> }
+>();
+
 /** Every turn of one of the Bot's conversations. */
 export function buildBotThread(
   bot: BotRecord,
@@ -60,9 +65,14 @@ export function buildBotThread(
   runs: readonly BotThreadRun[],
   viewerUserId: string,
 ) {
-  const perRun = runs.map((entry) => ({
-    entry,
-    result: buildStructuredTranscript({
+  const baseKey = `${chatId}\0${bot.botId}\0${bot.name}\0${bot.provider}\0${viewerUserId}`;
+  const perRun = runs.map((entry) => {
+    const key = `${baseKey}\0${entry.run.id}\0${entry.status}\0${entry.events.length}`;
+    const cached = botTurnCache.get(entry);
+    if (cached && cached.key === key) {
+      return { entry, result: cached.result };
+    }
+    const result = buildStructuredTranscript({
       sessionId: chatId,
       title: bot.name,
       viewerUserId,
@@ -84,8 +94,10 @@ export function buildBotThread(
         role: "bot",
         engine: bot.provider,
       },
-    }),
-  }));
+    });
+    botTurnCache.set(entry, { key, result });
+    return { entry, result };
+  });
 
   const messages: GlobalAiMessage[] = [];
   for (const item of perRun) {

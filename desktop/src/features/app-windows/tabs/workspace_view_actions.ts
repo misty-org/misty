@@ -7,7 +7,7 @@ import type { WorkspaceStore } from "./use_workspace_store";
 export function workspaceViewActions(
   set: StoreApi<WorkspaceStore>["setState"],
   get: () => WorkspaceStore,
-): Pick<WorkspaceStore, "renameView" | "updateViewRoute" | "updateViewState" | "toggleSidebar"> {
+): Pick<WorkspaceStore, "renameView" | "updateViewRoute"> {
   return {
     renameView: (tabId, title) => {
       const trimmed = title.trim();
@@ -23,27 +23,13 @@ export function workspaceViewActions(
       const tabs = layoutTabs(layout).map((tab) => ({
         ...tab,
         root: mapDockLeafForView(tab.root, tabId, (pane) => {
-          const view = pane.views[0];
-          return view.route === route
+          const view = pane.views.find((item) => item.id === tabId);
+          return !view || view.route === route
             ? pane
             : pushPaneView(pane, { ...view, route, placeholder: false, fresh: false }, replace);
         }),
       }));
       set({ layout: activateTab({ ...layout, tabs }, layout.activeTabId ?? tabs[0].id) });
-    },
-    updateViewState: (tabId, state, title) => {
-      set((current) => ({
-        layout: mapLayoutViews(current.layout, (tab) =>
-          tab.id === tabId ? { ...tab, state, title: title?.trim() || tab.title } : tab,
-        ),
-      }));
-    },
-    toggleSidebar: (tabId) => {
-      set((current) => ({
-        layout: mapLayoutViews(current.layout, (tab) =>
-          tab.id === tabId ? { ...tab, sidebarVisible: !tab.sidebarVisible } : tab,
-        ),
-      }));
     },
   };
 }

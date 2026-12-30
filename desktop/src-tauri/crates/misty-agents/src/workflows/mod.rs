@@ -27,10 +27,12 @@ mod runner;
 mod store;
 #[cfg(test)]
 mod tests;
-mod web;
+mod triggers;
+pub(crate) mod web;
 
 use runner::{Active, Start};
 use store::{new_id, now, parsed, text, Done, Store};
+pub use triggers::{ChatEnded, ChatMade, ChatStart, NoStart, Starting, TurnState};
 
 /// How many questions to agents go on at once.
 const ASKING: usize = 4;
@@ -40,6 +42,27 @@ pub(crate) const MOST_STEP: usize = 200_000;
 const TICK: Duration = Duration::from_secs(10);
 
 pub type Asked<'a> = Pin<Box<dyn Future<Output = Result<(String, String), String>> + Send + 'a>>;
+pub type BotsFuture<'a> = Pin<Box<dyn Future<Output = Value> + Send + 'a>>;
+
+/// What a `bot` workflow block asks a Bot on this computer to do.
+#[derive(Debug, Clone)]
+pub struct BotStart {
+    pub run_id: String,
+    pub key: String,
+    pub bot_id: String,
+    pub prompt: String,
+    pub outside: bool,
+}
+
+/// What a `bot` workflow block returns once the Bot finishes its turn.
+#[derive(Debug, Clone)]
+pub struct BotReply {
+    pub answer: String,
+    pub bot_id: String,
+    pub chat_id: String,
+}
+
+pub type BotRunning<'a> = Pin<Box<dyn Future<Output = Result<BotReply, String>> + Send + 'a>>;
 
 /// What workflows need from the program they live in.
 pub trait Outside: Send + Sync + 'static {
@@ -48,11 +71,46 @@ pub trait Outside: Send + Sync + 'static {
         -> Asked<'a>;
     /// The agents that can be asked, as `{id, name}`.
     fn agents(&self) -> Value;
+    /// The Bots hosted on this computer, as `{id, name}`.
+    fn bots(&self) -> BotsFuture<'_> {
+        Box::pin(async { json!([]) })
+    }
+    /// Runs one prompt on a Bot hosted on this computer, in its chat.
+    fn run_bot(&self, _bot: BotStart) -> BotRunning<'_> {
+        Box::pin(async { Err("Bots can't be run here.".into()) })
+    }
     fn next_time(&self, cron: &str, timezone: &str, after: i64) -> Result<Option<i64>, String>;
     fn secret(&self, name: &str) -> Option<String>;
     fn set_secret(&self, name: &str, value: Option<&str>) -> Result<(), String>;
     /// Tells the open windows what happened.
     fn tell(&self, event: Value);
+    /// The folders that are open in Misty here, as `{path, name}`.
+    fn folders(&self) -> Value {
+        json!([])
+    }
+    /// Starts a Build chat in a worktree of its own. The same chat is never started twice.
+    fn start_chat(&self, _chat: ChatStart) -> Starting<'_> {
+        Box::pin(async { Err(NoStart::Never("Chats can't be started here.".into())) })
+    }
+    /// The name of the turn a chat takes for a key, which its end is told with.
+    fn turn_family(&self, chat: &str, key: &str) -> String {
+        format!("{chat}:{key}")
+    }
+    /// Gives a chat a message from outside. The same key gives it once.
+    fn steer_chat(
+        &self,
+        _chat: &str,
+        _key: &str,
+        _message: &str,
+        _outside: &[String],
+    ) -> Result<(), String> {
+        Err("Chats can't be reached here.".into())
+    }
+    fn turn_state(&self, _chat: &str, _family: &str) -> TurnState {
+        TurnState::Working
+    }
+    /// Tells the person that something waits for them when no window is open.
+    fn notify(&self, _title: &str, _text: &str) {}
 }
 
 type Waiting = HashMap<(String, String), oneshot::Sender<Value>>;
@@ -63,6 +121,7 @@ pub(crate) struct Inner {
     pub(crate) runtime: tokio::runtime::Handle,
     pub(crate) asking: Semaphore,
     pub(crate) answers: Mutex<Waiting>,
+    pub(crate) triggers: triggers::Triggers,
     active: Mutex<HashMap<String, Active>>,
 }
 
@@ -92,13 +151,19 @@ impl Workflows {
             runtime: tokio::runtime::Handle::current(),
             asking: Semaphore::new(ASKING),
             answers: Mutex::default(),
+            triggers: triggers::Triggers::default(),
             active: Mutex::default(),
         });
         inner.take_up()?;
+        inner.take_up_events()?;
         let kept = Arc::downgrade(&inner);
         tokio::spawn(async move {
             while let Some(inner) = kept.upgrade() {
-                let _ = inner.run_due();
+                for done in [inner.notice_away(), inner.run_due(), inner.listen()] {
+                    if let Err(why) = done {
+                        tracing::warn!(%why, "a round of the workflows went wrong");
+                    }
+                }
                 drop(inner);
                 tokio::time::sleep(TICK).await;
             }
@@ -107,8 +172,19 @@ impl Workflows {
     }
 
     /// Answers one question of a window. `do` says which.
-    pub async fn handle(&self, asked: Value) -> Result<Value, String> {
+    pub async fn handle(&self, mut asked: Value) -> Result<Value, String> {
         let inner = self.0.clone();
+        if asked["do"] == "run" {
+            // Only this may say what an event was.
+            asked["event"] = Value::Null;
+            inner.fill_run(&mut asked).await?;
+        }
+        if asked["do"] == "draft.send" {
+            return inner.send_draft(&asked).await.map(|()| Value::Null);
+        }
+        if asked["do"] == "bots" {
+            return Ok(inner.outside.bots().await);
+        }
         if asked["do"] == "ask" {
             let said = |key: &str| asked[key].as_str().unwrap_or_default();
             let _turn = inner.asking.acquire().await.map_err(text)?;
@@ -127,12 +203,26 @@ impl Workflows {
             .await
             .map_err(text)?
     }
+
+    pub(crate) fn secret_allowed_domains(&self, name: &str) -> Vec<String> {
+        self.0
+            .store
+            .rows(
+                "SELECT allowed_domains FROM secrets WHERE name = ?1",
+                [name],
+                |row| row.get::<_, String>(0),
+            )
+            .ok()
+            .and_then(|rows| rows.into_iter().next())
+            .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
+            .unwrap_or_default()
+    }
 }
 
 impl Inner {
     fn run_due(self: &Arc<Self>) -> Done<()> {
         let due = self.store.rows(
-            "SELECT workflow_id, block_id, cron, timezone FROM due WHERE next_at <= ?1",
+            "SELECT workflow_id, block_id, cron, timezone, next_at FROM due WHERE next_at <= ?1",
             [now()],
             |row| {
                 Ok((
@@ -140,12 +230,17 @@ impl Inner {
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
                     row.get::<_, String>(3)?,
+                    row.get::<_, i64>(4)?,
                 ))
             },
         )?;
-        for (id, block, cron, timezone) in due {
-            // The next time is set first, so a run that can't start isn't tried again and again. Times that passed
-            // while the computer was off are made up for once.
+        for (id, block, cron, timezone, at) in due {
+            // Times that passed while the computer was off are kept for the person. Nothing makes up for them by itself.
+            let late = now() - at > triggers::AWAY;
+            if late {
+                self.miss_schedule(&id, &block, at, &cron, &timezone)?;
+            }
+            // The next time is set first, so a run that can't start isn't tried again and again.
             match self.outside.next_time(&cron, &timezone, now()) {
                 Ok(Some(next)) => self.store.run(
                     "UPDATE due SET next_at = ?3 WHERE workflow_id = ?1 AND block_id = ?2",
@@ -156,7 +251,8 @@ impl Inner {
                     params![id, block],
                 )?,
             };
-            let Some(version) = self.store.live(&id)? else {
+            let Some(version) = self.store.live(&id)?.filter(|_| !late) else {
+                self.tell_changed("workflows");
                 continue;
             };
             let _ = self.start(Start {
@@ -165,9 +261,7 @@ impl Inner {
                 trigger: "schedule",
                 input: json!({}),
                 from: Some(block),
-                until: None,
-                conversation: None,
-                journal: Value::Null,
+                ..Start::default()
             });
             self.tell_changed("workflows");
         }
@@ -184,7 +278,11 @@ impl Inner {
     fn keep_times(&self, id: &str) -> Done<()> {
         self.store
             .run("DELETE FROM due WHERE workflow_id = ?1", [id])?;
-        let Some(version) = self.store.live(id)? else {
+        let Some(version) = self
+            .store
+            .live(id)?
+            .filter(|_| !self.store.paused(id).unwrap_or(false))
+        else {
             return Ok(());
         };
         let body = self.store.version(id, version)?;
@@ -220,6 +318,9 @@ impl Inner {
             self.tell_changed(what);
             Ok(Value::Null)
         };
+        if let Some(answer) = self.answer_triggers(asked) {
+            return answer;
+        }
         match said("do")? {
             "overview" => store.overview(),
             "get" => store.workflow(said("id")?),
@@ -281,30 +382,37 @@ impl Inner {
             }
             "deploy" => {
                 let id = said("id")?;
+                let body = match asked["number"].as_i64() {
+                    Some(number) => store.version(id, number)?,
+                    None => store.workflow(id)?,
+                };
+                // What it still needs is said before anything changes, so the version that is live goes on.
+                self.check_triggers(&body)?;
                 let number = match asked["number"].as_i64() {
-                    Some(number) => {
-                        store.version(id, number)?;
-                        number
-                    }
-                    None => store.add_version(id, &store.workflow(id)?)?,
+                    Some(number) => number,
+                    None => store.add_version(id, &body)?,
                 };
                 store.run(
-                    "UPDATE workflows SET live = ?2 WHERE id = ?1",
+                    "UPDATE workflows SET live = ?2, paused = 0, schedule_failures = 0 WHERE id = ?1",
                     params![id, number],
                 )?;
-                if let Err(why) = self.keep_times(id) {
+                if let Err(why) = self.keep_times(id).and_then(|()| self.keep_triggers(id)) {
                     store.run("UPDATE workflows SET live = NULL WHERE id = ?1", [id])?;
                     store.run("DELETE FROM due WHERE workflow_id = ?1", [id])?;
+                    store.run("DELETE FROM triggers WHERE workflow_id = ?1", [id])?;
                     self.tell_changed("workflows");
                     return Err(why);
                 }
                 self.tell_changed("workflows");
+                self.tell_changed("triggers");
                 Ok(json!({ "number": number }))
             }
             "undeploy" => {
                 let id = said("id")?;
                 store.run("UPDATE workflows SET live = NULL WHERE id = ?1", [id])?;
                 self.keep_times(id)?;
+                self.keep_triggers(id)?;
+                self.tell_changed("triggers");
                 changed("workflows")
             }
             "next" => {
@@ -336,6 +444,20 @@ impl Inner {
                 })?;
                 Ok(json!(names))
             }
+            "secrets.meta" => {
+                let rows = store.rows(
+                    "SELECT name, allowed_domains FROM secrets ORDER BY name",
+                    [],
+                    |row| {
+                        let name: String = row.get(0)?;
+                        let raw_domains: String = row.get(1).unwrap_or_else(|_| "[]".into());
+                        let domains: Vec<String> =
+                            serde_json::from_str(&raw_domains).unwrap_or_default();
+                        Ok(json!({ "name": name, "allowedDomains": domains }))
+                    },
+                )?;
+                Ok(json!(rows))
+            }
             "secret.set" => {
                 let name = said("name")?.trim();
                 let fits = |char: char| char.is_ascii_alphanumeric() || char == '_';
@@ -345,11 +467,56 @@ impl Inner {
                 {
                     return Err("A name has only letters, numbers and _.".into());
                 }
+                let parsed_domains = asked
+                    .get("allowedDomains")
+                    .or_else(|| asked.get("allowed_domains"))
+                    .and_then(Value::as_array)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(Value::as_str)
+                            .map(|d| d.trim().to_ascii_lowercase())
+                            .filter(|d| !d.is_empty())
+                            .collect::<Vec<_>>()
+                    });
                 self.outside
                     .set_secret(&format!("secret:{name}"), Some(said("value")?))?;
+                if let Some(domains) = parsed_domains {
+                    let domains_json =
+                        serde_json::to_string(&domains).unwrap_or_else(|_| "[]".into());
+                    store.run(
+                        "INSERT INTO secrets (name, created_at, allowed_domains) VALUES (?1, ?2, ?3)
+                         ON CONFLICT(name) DO UPDATE SET allowed_domains = excluded.allowed_domains",
+                        params![name, now(), domains_json],
+                    )?;
+                } else {
+                    store.run(
+                        "INSERT OR IGNORE INTO secrets (name, created_at, allowed_domains) VALUES (?1, ?2, '[]')",
+                        params![name, now()],
+                    )?;
+                }
+                changed("secrets")
+            }
+            "secret.domains.set" => {
+                let name = said("name")?.trim();
+                if name.is_empty() {
+                    return Err("Missing secret name.".into());
+                }
+                let domains: Vec<String> = asked
+                    .get("allowedDomains")
+                    .or_else(|| asked.get("allowed_domains"))
+                    .and_then(Value::as_array)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(Value::as_str)
+                            .map(|d| d.trim().to_ascii_lowercase())
+                            .filter(|d| !d.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let domains_json = serde_json::to_string(&domains).unwrap_or_else(|_| "[]".into());
                 store.run(
-                    "INSERT OR IGNORE INTO secrets (name, created_at) VALUES (?1, ?2)",
-                    params![name, now()],
+                    "UPDATE secrets SET allowed_domains = ?2 WHERE name = ?1",
+                    params![name, domains_json],
                 )?;
                 changed("secrets")
             }
@@ -378,6 +545,7 @@ impl Inner {
                 let id = said("id")?;
                 self.outside.set_secret(&format!("account:{id}"), None)?;
                 store.run("DELETE FROM accounts WHERE id = ?1", [id])?;
+                self.account_changed(id);
                 changed("accounts")
             }
 
@@ -489,6 +657,30 @@ impl Inner {
             }
         }
         let owned = |key: &str| asked[key].as_str().map(str::to_owned);
+        let mut trigger = runner::trigger_name(asked["trigger"].as_str().unwrap_or("manual"));
+        let mut outside = false;
+        // Going on from an earlier run keeps where its words came from.
+        if let Some(run) = asked["run"].as_str() {
+            outside = self
+                .store
+                .rows("SELECT outside FROM runs WHERE id = ?1", [run], |row| {
+                    row.get::<_, bool>(0)
+                })?
+                .contains(&true);
+        }
+        let (mut first, mut from) = (None, owned("from"));
+        if let Some(block) = asked["event"]["block"].as_str() {
+            let output = &asked["event"]["output"];
+            first = Some(triggers::first_step(
+                block,
+                &workflow["blocks"][block],
+                output,
+            ));
+            journal = json!({ block: output });
+            from = Some(block.to_owned());
+            trigger = "manual";
+            outside = true;
+        }
         let input = match &asked["input"] {
             Value::Object(_) => asked["input"].clone(),
             _ => json!({}),
@@ -496,12 +688,15 @@ impl Inner {
         self.start(Start {
             workflow,
             version,
-            trigger: runner::trigger_name(asked["trigger"].as_str().unwrap_or("manual")),
+            trigger,
             input,
-            from: owned("from"),
+            from,
+            first,
+            outside,
             until: owned("until"),
             conversation: owned("conversation"),
             journal,
+            ..Start::default()
         })
     }
 
@@ -529,6 +724,7 @@ impl Inner {
              ON CONFLICT (id) DO UPDATE SET name = ?3",
             params![id, service, name, now()],
         )?;
+        self.account_changed(&id);
         self.tell_changed("accounts");
         Ok(json!({ "id": id }))
     }

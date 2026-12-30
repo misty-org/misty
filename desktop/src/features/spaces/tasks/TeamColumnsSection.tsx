@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
 import {
   IconButton,
   Input,
@@ -11,7 +11,10 @@ import {
   SettingsRow,
   SettingsSection,
   TaskStatusMark,
+  Text,
+  reorderIds,
   taskStatusName,
+  usePointerReorder,
 } from "@misty/ui";
 import {
   addedColumn,
@@ -19,7 +22,6 @@ import {
   columnKinds,
   columnNameLimit,
   fewestColumns,
-  movedColumn,
   type ColumnDraft,
 } from "@misty/work/tasks/team_columns";
 import { type ColumnKind } from "@misty/work/tasks/task_types";
@@ -68,6 +70,30 @@ export function TeamColumnsSection({
   manage: boolean;
   onSave(next: ColumnDraft[]): void;
 }) {
+  const scope = useId();
+  const keys = columns.map((column, index) => column.id || `new:${index}`);
+  const move = (id: string, target: string, after: boolean) => {
+    const nextKeys = reorderIds(keys, [id], target, after);
+    const byKey = new Map(columns.map((column, index) => [keys[index]!, column]));
+    onSave(nextKeys.map((key) => byKey.get(key)!).filter(Boolean));
+  };
+  const reorder = usePointerReorder<HTMLDivElement>({
+    scope,
+    axis: "y",
+    getDrag: (id) => {
+      const index = keys.indexOf(id);
+      const column = columns[index];
+      return column ? { id, label: column.name } : null;
+    },
+    onDrop: (drag, target, after) => {
+      if (manage) move(drag.id, target, after);
+    },
+    onKeyboardMove: (id, direction) => {
+      if (!manage) return;
+      const target = keys[keys.indexOf(id) + direction];
+      if (target) move(id, target, direction === 1);
+    },
+  });
   return (
     <SettingsSection
       title="Columns"
@@ -81,58 +107,63 @@ export function TeamColumnsSection({
           : undefined
       }
     >
-      {columns.map((column, index) => (
-        <SettingsRow
-          key={column.id || `new:${index}`}
-          label={column.name}
-          description={taskStatusName(column.kind)}
-        >
-          <div className="flex items-center gap-2">
-            <TaskStatusMark status={column.kind} />
-            {manage ? (
-              <>
-                <OptionSelect
-                  value={column.kind}
-                  onValueChange={(kind) =>
-                    onSave(changedColumn(columns, index, { kind: kind as ColumnKind }))
-                  }
-                  options={columnKinds.map((kind) => ({
-                    value: kind,
-                    label: `Counts as ${taskStatusName(kind).toLowerCase()}`,
-                  }))}
-                />
-                <RowTools>
-                  <RenameColumn
-                    name={column.name}
-                    onRename={(name) => onSave(changedColumn(columns, index, { name }))}
-                  />
-                  <IconButton
-                    label="Move up"
-                    disabled={index === 0}
-                    onClick={() => onSave(movedColumn(columns, index, -1))}
-                  >
-                    <ArrowUp />
-                  </IconButton>
-                  <IconButton
-                    label="Move down"
-                    disabled={index === columns.length - 1}
-                    onClick={() => onSave(movedColumn(columns, index, 1))}
-                  >
-                    <ArrowDown />
-                  </IconButton>
-                  <IconButton
-                    label="Remove column"
-                    disabled={columns.length <= fewestColumns}
-                    onClick={() => onSave(columns.filter((_, at) => at !== index))}
-                  >
-                    <Trash2 />
-                  </IconButton>
-                </RowTools>
-              </>
-            ) : null}
-          </div>
-        </SettingsRow>
-      ))}
+      <div {...(manage ? reorder : {})} className="flex flex-col">
+        {columns.map((column, index) => {
+          const key = keys[index]!;
+          return (
+            <div key={key} data-reorder-item={manage ? key : undefined}>
+              <SettingsRow
+                label={column.name}
+                description={taskStatusName(column.kind)}
+                leading={
+                  manage ? (
+                    <Text
+                      bare
+                      tone="muted"
+                      data-reorder-handle=""
+                      data-reorder-preview=""
+                      className="flex shrink-0 cursor-grab opacity-60 active:cursor-grabbing"
+                    >
+                      <GripVertical aria-hidden className="size-(--ui-icon-detail)" />
+                    </Text>
+                  ) : undefined
+                }
+              >
+                <div className="flex items-center gap-2" data-reorder-ignore="">
+                  <TaskStatusMark status={column.kind} />
+                  {manage ? (
+                    <>
+                      <OptionSelect
+                        value={column.kind}
+                        onValueChange={(kind) =>
+                          onSave(changedColumn(columns, index, { kind: kind as ColumnKind }))
+                        }
+                        options={columnKinds.map((kind) => ({
+                          value: kind,
+                          label: `Counts as ${taskStatusName(kind).toLowerCase()}`,
+                        }))}
+                      />
+                      <RowTools>
+                        <RenameColumn
+                          name={column.name}
+                          onRename={(name) => onSave(changedColumn(columns, index, { name }))}
+                        />
+                        <IconButton
+                          label="Remove column"
+                          disabled={columns.length <= fewestColumns}
+                          onClick={() => onSave(columns.filter((_, at) => at !== index))}
+                        >
+                          <Trash2 />
+                        </IconButton>
+                      </RowTools>
+                    </>
+                  ) : null}
+                </div>
+              </SettingsRow>
+            </div>
+          );
+        })}
+      </div>
     </SettingsSection>
   );
 }

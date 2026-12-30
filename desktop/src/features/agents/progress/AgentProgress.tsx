@@ -20,6 +20,7 @@ import {
 } from "@/features/agents/conversations/view/engine/EngineThinking";
 import {
   runSummary,
+  settleProgress,
   toolLabel,
   type ProgressStep,
   type ProgressTool,
@@ -31,18 +32,50 @@ import {
   runningStep,
   stepNotFinished,
   stepView,
+  type NoteEntry,
   type StepEntry,
 } from "@misty/work/progress/step_view";
 import { usageLimitNotice, usageLimitNotices } from "@misty/work/progress/usage_limits";
 import { ProjectFolder } from "./project_folder";
 import { hasToolPayload, ToolPayloadViewer } from "./payload/ToolPayloadViewer";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
-import {
-  ConnectedAppView,
-  hasConnectedAppView,
-} from "@/features/agents/connected-apps/ConnectedAppView";
+import { useStepFold } from "@/features/agents/conversations/view/all_steps";
+import { ImageGenerationCard } from "./ImageGenerationCard";
+import { isImageGenerationTool } from "./image_generation";
 
 type Thinking = { text: string; answering: boolean };
+
+type ImageEntry = { type: "image"; key: string; step: ProgressTool };
+type TimelinePart = NoteEntry | [StepEntry, ...StepEntry[]] | ImageEntry;
+
+function timelineParts(items: AiProgressItem[], live: boolean): TimelinePart[] {
+  const settled = live ? items : (settleProgress(items) ?? items);
+  const hasImage = settled.some((item) => item.type === "tool" && isImageGenerationTool(item.name));
+  if (!hasImage) return progressParts(items, live);
+
+  const parts: TimelinePart[] = [];
+  let chunk: AiProgressItem[] = [];
+  const flushChunk = () => {
+    if (!chunk.length) return;
+    parts.push(...progressParts(chunk, live));
+    chunk = [];
+  };
+
+  settled.forEach((item, index) => {
+    if (item.type === "tool" && isImageGenerationTool(item.name)) {
+      flushChunk();
+      parts.push({
+        type: "image",
+        key: item.id ? `image:${item.id}` : `image:${index}`,
+        step: item,
+      });
+    } else {
+      chunk.push(item);
+    }
+  });
+  flushChunk();
+  return parts;
+}
 
 export function AgentProgress({
   items,
@@ -55,7 +88,8 @@ export function AgentProgress({
 }) {
   if (!items.length)
     return thinking ? <EngineThinking text={thinking.text} answering={thinking.answering} /> : null;
-  const parts = progressParts(items, live);
+
+  const parts = timelineParts(items, live);
   const limits = usageLimitNotices(items).map((text) => (
     <Text key={text} as="p" bare size="control" tone="default" className="w-full leading-[1.6]">
       {text}
@@ -66,25 +100,32 @@ export function AgentProgress({
   const thought = thinking?.text.trim() ? (
     <ThinkingStep text={thinking.text} answering={thinking.answering} />
   ) : null;
+
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       {firstRun < 0 && thinking ? (
         <EngineThinking text={thinking.text} answering={thinking.answering} />
       ) : null}
-      {parts.map((part, index) =>
-        Array.isArray(part) ? (
-          <Run
-            key={part[0].key}
-            steps={part}
-            working={live && index === lastPart}
-            lead={index === firstRun ? thought : null}
-          />
-        ) : (
+      {parts.map((part, index) => {
+        if (Array.isArray(part)) {
+          return (
+            <Run
+              key={part[0].key}
+              steps={part}
+              working={live && index === lastPart}
+              lead={index === firstRun ? thought : null}
+            />
+          );
+        }
+        if (part.type === "image") {
+          return <ImageGenerationCard key={part.key} step={part.step} live={live} />;
+        }
+        return (
           <Text key={part.key} as="div" bare tone="default" className="w-full">
             <MistyMarkdown size="body">{part.text}</MistyMarkdown>
           </Text>
-        ),
-      )}
+        );
+      })}
       {limits}
     </div>
   );
@@ -105,13 +146,16 @@ function picturesOf(steps: ProgressTool[]): TurnPicture[] {
 
 export function runningOutput(items: AiProgressItem[] | undefined): ReactNode {
   const running = runningStep(items);
-  return running ? stepOutput(running) : null;
+  if (!running || isImageGenerationTool(running.name)) return null;
+  return stepOutput(running);
 }
 
 function Run({ steps, working, lead }: { steps: StepEntry[]; working: boolean; lead?: ReactNode }) {
-  const [chosen, setChosen] = useState<boolean>();
   const stepsId = useId();
   const pictures = picturesOf(steps.map((entry) => entry.step));
+  const crowded = working && steps.length > LATEST_STEPS;
+  const { all, chosen, open, setOpen } = useStepFold(working && !crowded);
+  const earlier = crowded && !all && chosen === undefined ? steps.length - LATEST_STEPS : 0;
   // One step says all its fold would say.
   const alone = steps.length === 1 && !lead;
   const rows = (shown: StepEntry[]) => (
@@ -129,19 +173,17 @@ function Run({ steps, working, lead }: { steps: StepEntry[]; working: boolean; l
         {pictures.length ? <TurnPictures pictures={pictures} /> : null}
       </div>
     );
-  const earlier = working && chosen === undefined ? Math.max(0, steps.length - LATEST_STEPS) : 0;
-  const open = chosen ?? (working && !earlier);
   return (
     <div className="grid grid-cols-1">
       <TurnFold
         summary={runSummary(steps.map((entry) => entry.step))}
         open={open}
         more={earlier}
-        onToggle={() => setChosen(!open)}
+        onToggle={() => setOpen(!open)}
         controls={stepsId}
         pictures={pictures.length ? pictures : undefined}
       />
-      <Fold id={stepsId} open={open || earlier > 0} onReveal={() => setChosen(true)}>
+      <Fold id={stepsId} open={open || earlier > 0} onReveal={() => setOpen(true)}>
         {rows(steps.slice(earlier))}
       </Fold>
     </div>
@@ -149,14 +191,14 @@ function Run({ steps, working, lead }: { steps: StepEntry[]; working: boolean; l
 }
 
 function Step({ step }: { step: ProgressStep }) {
-  const [open, setOpen] = useState(false);
-  // What a step printed can be long, so it is drawn once someone asks for it.
+  // What a step printed can be long, so it is drawn once it is first opened.
   const [asked, setAsked] = useState(false);
   const outputId = useId();
   const view = stepView(step, useContext(ProjectFolder));
   const { kind, verb, said, target, path, lines, end, running, failed } = view;
-  const appView = hasConnectedAppView(step);
-  const opens = hasStepOutput(step) || appView;
+  const opens = hasStepOutput(step);
+  const { open, setOpen } = useStepFold(false);
+  const showBody = asked || open;
   const show = (next: boolean) => {
     if (next) setAsked(true);
     setOpen(next);
@@ -184,12 +226,7 @@ function Step({ step }: { step: ProgressStep }) {
       />
       {opens ? (
         <Fold id={outputId} open={open} onReveal={() => show(true)}>
-          {asked ? (
-            <ToolBody>
-              {appView ? <ConnectedAppView args={step.args} result={step.result} /> : null}
-              {stepOutput(step)}
-            </ToolBody>
-          ) : null}
+          {showBody ? <ToolBody>{stepOutput(step)}</ToolBody> : null}
         </Fold>
       ) : null}
     </li>

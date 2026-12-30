@@ -6,8 +6,7 @@
 //!
 //! `mc:AlternateContent` keeps its branches: an edit to one branch touches that branch
 //! alone. The model holds both as values, so a caller sees the other, and this writer
-//! does not guess at keeping them alike (`BEH-25` is about what cannot be seen).
-//! What the writer refuses, with nothing saved:
+//! does not guess at keeping them alike. What the writer refuses, with nothing saved:
 //!
 //! - `SLIDES-EXP-0009`: asking for what was left unread, a new extension effect outside a
 //!   branch requiring its namespace, or a branch list changing inside an
@@ -83,7 +82,6 @@ fn holder(local: &'static str, kid: Option<Node>) -> Node {
 }
 
 /// `mc:AlternateContent`, with `xmlns` for what `Requires` names and this writer knows.
-// spec-audit: mc:Choice/@Requires
 fn alternate_node<T>(alternates: &Alternates<T>, kids: impl Fn(&T) -> Vec<Node>) -> Node {
     Node::new(Space::Mc, "AlternateContent").list(alternates.branches.iter().map(|branch| {
         let local = if branch.is_choice {
@@ -114,7 +112,6 @@ fn alternate_node<T>(alternates: &Alternates<T>, kids: impl Fn(&T) -> Vec<Node>)
     }))
 }
 
-// spec-audit: owner=sndTgt,snd,tgtEl,stSnd
 pub(crate) fn sound_node(local: &'static str, s: &EmbeddedSound) -> Node {
     p_node(local)
         .rel("embed", s.rel_id.as_ref())
@@ -122,21 +119,18 @@ pub(crate) fn sound_node(local: &'static str, s: &EmbeddedSound) -> Node {
         .lex("builtIn", s.built_in.as_ref())
 }
 
-// spec-audit: owner=charRg,pRg,txEl
 fn range_node(local: &'static str, r: &IndexRange) -> Node {
     p_node(local)
         .lex("st", r.start.as_ref())
         .lex("end", r.end.as_ref())
 }
 
-// spec-audit: owner=dgm,graphicEl
 fn dgm_element_node(d: &AnimationDiagramElement) -> Node {
     Node::a("dgm")
         .lex("id", d.id.as_ref())
         .lex("bldStep", d.build_step.as_ref())
 }
 
-// spec-audit: owner=chart,graphicEl
 fn chart_element_node(c: &AnimationChartElement) -> Node {
     Node::a("chart")
         .lex("seriesIdx", c.series_idx.as_ref())
@@ -144,7 +138,6 @@ fn chart_element_node(c: &AnimationChartElement) -> Node {
         .lex("bldStep", c.build_step.as_ref())
 }
 
-// spec-audit: owner=spTgt,tgtEl
 fn shape_target_node(t: &ShapeTarget) -> Node {
     let sub = t.sub.as_ref().map(|sub| match sub {
         ShapeSubTarget::Background => p_node("bg"),
@@ -164,19 +157,16 @@ fn shape_target_node(t: &ShapeTarget) -> Node {
     p_node("spTgt").lex("spid", t.spid.as_ref()).opt(sub)
 }
 
-// spec-audit: owner=subSp,inkTgt,spTgt,tgtEl
 fn sub_spid_node(local: &'static str, spid: Option<&String>) -> Node {
     p_node(local).lex("spid", spid)
 }
 
-// spec-audit: owner=oleChartEl,spTgt
 fn ole_chart_node(c: &OleChartTarget) -> Node {
     p_node("oleChartEl")
         .lex("type", c.element_type.as_ref())
         .lex("lvl", c.lvl.as_ref())
 }
 
-// spec-audit: owner=tgtEl,cond,endSync,cBhvr,cMediaNode
 fn target_node(t: &TimeTarget) -> Node {
     p_node("tgtEl").opt(match t {
         TimeTarget::Empty => None,
@@ -187,7 +177,6 @@ fn target_node(t: &TimeTarget) -> Node {
     })
 }
 
-// spec-audit: owner=cond,endSync,cTn,stCondLst,endCondLst,prevCondLst,nextCondLst,tn,rtn
 fn condition_node(local: &'static str, c: &TimeCondition) -> Node {
     p_node(local)
         .lex("evt", c.evt.as_ref())
@@ -199,12 +188,10 @@ fn condition_node(local: &'static str, c: &TimeCondition) -> Node {
         }))
 }
 
-// spec-audit: owner=stCondLst,endCondLst,prevCondLst,nextCondLst,cTn,seq
 fn conditions_node(local: &'static str, list: &[TimeCondition]) -> Node {
     p_node(local).list(list.iter().map(|c| condition_node("cond", c)))
 }
 
-// spec-audit: owner=iterate,cTn,tmAbs,tmPct
 fn iterate_node(i: &IterateData) -> Node {
     p_node("iterate")
         .lex("type", i.iterate_type.as_ref())
@@ -215,12 +202,10 @@ fn iterate_node(i: &IterateData) -> Node {
         }))
 }
 
-// spec-audit: owner=tnLst,childTnLst,subTnLst,cTn,tmpl,timing
 fn list_node(local: &'static str, nodes: &[TimeNode]) -> Node {
     p_node(local).list(nodes.iter().map(time_node))
 }
 
-// spec-audit: owner=cTn,par,excl,seq,cBhvr,cMediaNode
 fn common_node(c: &CommonTimeNode) -> Node {
     p_node("cTn")
         .lex("id", c.node_id.as_ref())
@@ -266,7 +251,6 @@ fn common_node(c: &CommonTimeNode) -> Node {
         .opt(c.sub_tn_lst.as_deref().map(|l| list_node("subTnLst", l)))
 }
 
-// spec-audit: owner=cBhvr,anim,animClr,animEffect,animMotion,animRot,animScale,cmd,set,attrNameLst
 fn behavior_node(b: &CommonBehavior) -> Node {
     p_node("cBhvr")
         .lex("additive", b.additive.as_ref())
@@ -288,7 +272,6 @@ fn behavior_node(b: &CommonBehavior) -> Node {
         }))
 }
 
-// spec-audit: owner=to,val,progress,set,tav,animEffect,boolVal,intVal,fltVal,strVal,clrVal
 fn variant_node(local: &'static str, v: &AnimVariant) -> Node {
     p_node(local).opt(match v {
         AnimVariant::Empty => None,
@@ -300,7 +283,6 @@ fn variant_node(local: &'static str, v: &AnimVariant) -> Node {
     })
 }
 
-// spec-audit: owner=tav,tavLst
 fn tav_node(t: &TimeAnimateValue) -> Node {
     let node = match t.tm {
         // A percentage, so spelled as Strict requires.
@@ -311,12 +293,10 @@ fn tav_node(t: &TimeAnimateValue) -> Node {
         .opt(t.val.as_ref().map(|v| variant_node("val", v)))
 }
 
-// spec-audit: owner=by,from,to,rCtr,animMotion,animScale
 fn point_node(local: &'static str, p: &TimePoint) -> Node {
     p_node(local).pct("x", pct(p.x)).pct("y", pct(p.y))
 }
 
-// spec-audit: owner=rgb,by
 fn by_rgb_node(by: &ByRgb) -> Node {
     p_node("rgb")
         .pct("r", pct(by.red))
@@ -324,7 +304,6 @@ fn by_rgb_node(by: &ByRgb) -> Node {
         .pct("b", pct(by.blue))
 }
 
-// spec-audit: owner=hsl,by
 fn by_hsl_node(by: &ByHsl) -> Node {
     p_node("hsl")
         .ang("h", by.hue)
@@ -332,7 +311,6 @@ fn by_hsl_node(by: &ByHsl) -> Node {
         .pct("l", pct(by.lightness))
 }
 
-// spec-audit: owner=cMediaNode,audio,video
 fn media_node(m: &CommonMediaNode) -> Node {
     p_node("cMediaNode")
         .pct("vol", pct(m.vol))
@@ -347,12 +325,10 @@ fn bhvr(b: &Option<CommonBehavior>) -> Option<Node> {
     b.as_ref().map(behavior_node)
 }
 
-// spec-audit: owner=by,from,to
 fn angle_attrs(node: Node, by: Option<Angle>, from: Option<Angle>, to: Option<Angle>) -> Node {
     node.ang("by", by).ang("from", from).ang("to", to)
 }
 
-// spec-audit: owner=par,excl,seq,anim,animClr,animEffect,animMotion,animRot,animScale,cmd,set,audio,video,tnLst,childTnLst,subTnLst
 fn time_node(node: &TimeNode) -> Node {
     match node {
         TimeNode::Par(n) => holder("par", n.common.as_ref().map(common_node)),
@@ -447,28 +423,24 @@ fn time_node(node: &TimeNode) -> Node {
     }
 }
 
-// spec-audit: owner=bldP,bldDgm,bldOleChart,bldGraphic
 fn with_build_target(node: Node, t: &BuildTarget) -> Node {
     node.lex("spid", t.spid.as_ref())
         .lex("grpId", t.grp_id.as_ref())
         .lex("uiExpand", t.ui_expand.as_ref())
 }
 
-// spec-audit: owner=bldDgm,bldSub
 fn dgm_build_node(d: &DiagramBuildProperties) -> Node {
     Node::a("bldDgm")
         .lex("bld", d.bld.as_ref())
         .lex("rev", d.rev.as_ref())
 }
 
-// spec-audit: owner=bldChart,bldSub
 fn chart_build_node(c: &ChartBuildProperties) -> Node {
     Node::a("bldChart")
         .lex("bld", c.bld.as_ref())
         .lex("animBg", c.anim_bg.as_ref())
 }
 
-// spec-audit: owner=bldLst,bldP,bldDgm,bldOleChart,bldGraphic,bldSub,tmplLst
 fn build_node(entry: &BuildEntry) -> Node {
     match entry {
         BuildEntry::Paragraph(b) => with_build_target(p_node("bldP"), &b.target)
@@ -502,7 +474,6 @@ fn build_node(entry: &BuildEntry) -> Node {
     }
 }
 
-// spec-audit: owner=tmpl,tmplLst
 fn template_node(t: &BuildTemplate) -> Node {
     p_node("tmpl")
         .lex("lvl", t.lvl.as_ref())
@@ -510,7 +481,6 @@ fn template_node(t: &BuildTemplate) -> Node {
 }
 
 /// `p:CT_SlideTiming`.
-// spec-audit: owner=timing
 pub(crate) fn timing_node(t: &SlideTiming) -> Node {
     p_node("timing")
         .opt(t.tn_lst.as_deref().map(|l| list_node("tnLst", l)))

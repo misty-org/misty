@@ -1,7 +1,5 @@
 use serde_json::{json, Map, Value};
 
-use super::migration::{prune_retired_settings, SETTINGS_SCHEMA_VERSION};
-
 pub(super) fn normalize_settings_document(document: &mut Value) -> bool {
     let mut changed = false;
     if !document.is_object() {
@@ -10,16 +8,6 @@ pub(super) fn normalize_settings_document(document: &mut Value) -> bool {
     }
 
     let root = document.as_object_mut().expect("settings document object");
-    let stored_version = root
-        .get("schema_version")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    if stored_version < SETTINGS_SCHEMA_VERSION {
-        prune_retired_settings(root);
-        root.insert("schema_version".to_owned(), json!(SETTINGS_SCHEMA_VERSION));
-        changed = true;
-    }
-
     changed |= ensure_section_defaults(
         root,
         "general",
@@ -40,9 +28,6 @@ pub(super) fn normalize_settings_document(document: &mut Value) -> bool {
         "shortcuts",
         &[("shortcut_hints_enabled", json!(true))],
     );
-    if let Some(shortcuts) = root.get_mut("shortcuts").and_then(Value::as_object_mut) {
-        changed |= shortcuts.remove("custom_shortcuts_enabled").is_some();
-    }
     changed
 }
 

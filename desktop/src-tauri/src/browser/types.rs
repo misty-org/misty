@@ -87,13 +87,6 @@ pub struct BrowserAgentGrantRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct BrowserAgentGrantRevokeRequest {
-    pub id: String,
-    pub grant_id: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct BrowserAgentExecuteRequest {
     pub scope_id: String,
     pub grant_id: String,
@@ -125,38 +118,6 @@ pub struct BrowserDownload {
     pub(super) path: String,
     pub(super) state: String,
     pub(super) success: bool,
-    pub(super) initiator: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) agent_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) grant_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) task_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) file: Option<crate::browser::agent_pages::task_files::DownloadFile>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) error: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct RawSnapshot {
-    #[serde(default)]
-    pub(super) semantic: Value,
-    pub(super) title: String,
-    pub(super) text: String,
-    pub(super) truncated: bool,
-    #[serde(default)]
-    pub(super) interactive: Vec<RawInteractiveElement>,
-    #[serde(default)]
-    pub(super) error: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct RawInteractiveElement {
-    pub(super) target: String,
-    pub(super) tag: String,
-    pub(super) role: String,
-    pub(super) name: String,
 }

@@ -6,11 +6,12 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::Serialize;
 
+use crate::clock::now_ms;
 use crate::files::disk::{checked::Gate, gated, CheckedDir, WalkFor};
 use crate::files::staged::Staged;
 use crate::files::{real_path, Access};
@@ -33,13 +34,6 @@ pub struct Version {
     pub size: u64,
     pub at_ms: i64,
     pub who: String,
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 fn dir() -> Option<PathBuf> {

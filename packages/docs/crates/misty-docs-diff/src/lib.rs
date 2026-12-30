@@ -5,7 +5,7 @@
 //! # What this is for
 //!
 //! Version history stores **fidelity-complete source-format checkpoints** — real
-//! DOCX/ODT/RTF/TXT bytes, not normalized JSON, because `docs/112` measured that
+//! DOCX/ODT/RTF/TXT bytes, not normalized JSON, because the design measured that
 //! JSON omits binary resources and the retained source envelope. So comparing two
 //! versions means comparing two *parsed documents*, and the cost of a diff is the
 //! cost of opening two documents plus the cost of this crate. This crate is the
@@ -31,7 +31,7 @@
 //!
 //! # How far stable `NodeId`s get you: not as far as it looks
 //!
-//! `NodeId` is stable and anchored (doc 45 I3), and `docs/140` §11.2 step 2 says
+//! `NodeId` is stable and anchored, and the design says
 //! to "match stable `NodeId` identities when the states share the same retained
 //! lineage". **A pair of checkpoints does not share one.** Ids are minted by
 //! `IdGenerator::new(config.id_namespace)`, a counter that starts at one for every
@@ -64,7 +64,7 @@
 //! part's package path, and a header's semantic position (section ordinal plus
 //! page type). A body paragraph's `w14:paraId` is **not** among them — this engine
 //! reports that attribute as a located loss on save, so it is not
-//! available to match on, and that is recorded in `docs/140` rather than assumed
+//! available to match on, and that is recorded in the design rather than assumed
 //! away.
 //!
 //! # Diff families
@@ -103,7 +103,7 @@
 //! that holds no borrow of either document: `step(sides, budget)` does a bounded
 //! amount of work and returns, `cancel()` stops it, and progress is real. A host
 //! on a UI thread drives it from idle time; a host with a Worker moves the whole
-//! job there without changing a line of this crate. See `docs/140` §11 for why
+//! job there without changing a line of this crate. See the design for why
 //! the browser lane cannot put it in a Worker yet.
 //!
 //! # No new engine operation

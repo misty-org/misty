@@ -72,7 +72,7 @@ export async function recoverChild(
     !["queued", "running", "waiting", "completed", "failed", "canceled"].includes(follow.state)
   )
     return;
-  const batchHash = await delegationHash(parent.spaceId, row.browser, [task]);
+  const batchHash = await delegationHash(parent.spaceId, false, [task]);
   verify();
   const roster = await saveChildren(parent.account, parent.runId, [
     {

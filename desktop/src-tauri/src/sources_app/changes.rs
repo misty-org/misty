@@ -11,8 +11,8 @@ use std::{
     time::Duration,
 };
 
-use serde_json::{json, Value};
 use misty_core::sources::{Origin, SourceId, Sources};
+use serde_json::{json, Value};
 
 const ASK_EVERY: Duration = Duration::from_secs(60);
 const AFTER_FAILURE: Duration = Duration::from_secs(300);

@@ -283,8 +283,9 @@ pub enum Op {
 pub enum NewShape {
     /// `p:sp`: a text box or a preset shape.
     Shape,
-    /// `p:sp` that is a placeholder: `p:ph` with this `@type` and `@idx` (Header & Footer's date, footer and slide number; `PAR-07`, a layout's text and
-    /// content placeholders, empty `@type` for `obj`). Its text is the patch's.
+    /// `p:sp` that is a placeholder: `p:ph` with this `@type` and `@idx` (Header & Footer's date,
+    /// footer and slide number; a layout's text and content placeholders, empty `@type` for `obj`).
+    /// Its text is the patch's.
     Placeholder {
         /// `@type`, as the schema spells it (`dt`, `ftr`, `sldNum`).
         kind: String,
@@ -626,7 +627,7 @@ impl Draft<'_> {
                     && tree.plain_attribute(el, "sldId").as_deref() == Some(id)
             });
             if hit {
-                // `docs/36` has the deleted target's zoom replaced by its fallback. That
+                // The design has the deleted target's zoom replaced by its fallback. That
                 // belongs with the other fallbacks; until then, block rather than dangle.
                 return Err(WriterError::Blocked {
                     construct: "a slide zoom naming the slide",

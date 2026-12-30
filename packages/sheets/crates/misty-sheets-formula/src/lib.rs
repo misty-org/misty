@@ -15,7 +15,6 @@
 //! references, defined names, function calls and `LAMBDA` invocation, unary
 //! `+`/`-`/`%`, and the binary arithmetic/comparison/concat operators with
 //! correct precedence. Deferred: R1C1 and the union/intersection operators.
-//! The grammar extensions are designed in `docs/102-FORMULA-GRAMMAR-EXTENSIONS.md`.
 
 mod ast;
 mod error;

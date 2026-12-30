@@ -71,22 +71,81 @@ function paint(matches: FindMatch[], current: number) {
   }
 }
 
+const HIDDEN_ANCESTOR = '[hidden],[inert],[aria-hidden="true"],[data-tab-kept]';
+const NESTED_EDITORS =
+  '.cm-editor,.xterm,[data-private-editor],[data-misty-editor],[data-terminal-find],[role="dialog"],[role="alertdialog"],[role="menu"]';
+const OTHER_SURFACES =
+  '.cm-editor,.xterm,[data-private-editor],[data-misty-editor],[data-terminal-find],.n-root,[data-artifact-find],[data-browser-shortcuts],[data-workspace-side-panel],[role="dialog"],[role="alertdialog"],[role="menu"]';
+const EDITABLE_OR_POPUP =
+  'input,textarea,select,[contenteditable="true"],[contenteditable=""],[role="textbox"],[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]';
+
+function visibleRoot(root: HTMLElement | null): root is HTMLElement {
+  return Boolean(
+    root && root.isConnected && root.getClientRects().length > 0 && !root.closest(HIDDEN_ANCESTOR),
+  );
+}
+
+function canHandleChatSearch(
+  root: HTMLElement | null,
+  target: EventTarget | null,
+  active: boolean,
+): boolean {
+  if (!visibleRoot(root)) return false;
+  const el =
+    target instanceof Element
+      ? target
+      : document.activeElement instanceof Element
+        ? document.activeElement
+        : null;
+  if (el && root.contains(el)) {
+    if (el.closest('[role="search"]')) return true;
+    return !el.closest(NESTED_EDITORS);
+  }
+  if (!active) return false;
+  if (el?.closest("[data-chat-find-root]")) return false;
+  if (el?.closest(OTHER_SURFACES)) return false;
+  const myPane = root.closest("[data-workspace-pane]");
+  if (myPane) {
+    const targetPane = el?.closest("[data-workspace-pane]");
+    if (targetPane && targetPane !== myPane) return false;
+    if (!targetPane) {
+      const focusedPane = document.querySelector('[data-workspace-pane][data-pane-focused="true"]');
+      if (focusedPane && focusedPane !== myPane) return false;
+    }
+  }
+  return true;
+}
+
 interface ChatFindProps {
   findKey: string;
   rootRef: RefObject<HTMLElement | null>;
+  /** Whether this chat owns unfocused Cmd/Ctrl+F in its pane (defaults to true). */
+  active?: boolean;
   hasOlder?: boolean;
   loadOlder?(): Promise<unknown>;
 }
 
 export function ChatFind(props: ChatFindProps) {
   const open = useChatFindStore((state) => state.key === props.findKey);
+  const active = props.active ?? true;
+  useEffect(() => {
+    const root = props.rootRef.current;
+    if (!root) return;
+    root.setAttribute("data-chat-find-root", "");
+    return () => {
+      root.removeAttribute("data-chat-find-root");
+    };
+  }, [props.rootRef]);
   useShortcutHandler(
     "chat.search",
-    () => {
+    (invocation) => {
+      if (!canHandleChatSearch(props.rootRef.current, invocation.event.target, active)) {
+        return false;
+      }
       const selected = selectionIn(props.rootRef.current)?.toString().trim() ?? "";
       useChatFindStore.getState().open(props.findKey, selected.includes("\n") ? "" : selected);
     },
-    () => Boolean(props.rootRef.current?.getClientRects().length),
+    () => visibleRoot(props.rootRef.current),
   );
   return open ? <ChatFindBar {...props} /> : null;
 }
@@ -195,6 +254,10 @@ function ChatFindBar({ rootRef, hasOlder, loadOlder }: ChatFindProps) {
   useEffect(() => clearHighlights, []);
 
   useEffect(() => {
+    exhausted.current = false;
+  }, [hasOlder, loadOlder]);
+
+  useEffect(() => {
     if (!query.trim() || !hasOlder || !loadOlder || loading.current || exhausted.current) return;
     loading.current = true;
     const count = () => rootRef.current?.querySelectorAll("[data-message-id]").length ?? 0;
@@ -253,15 +316,35 @@ function ChatFindBar({ rootRef, hasOlder, loadOlder }: ChatFindProps) {
     return true;
   };
 
+  const closeRef = useRef(close);
+  closeRef.current = close;
   const shortcutRef = useRef(shortcut);
   shortcutRef.current = shortcut;
   useEffect(() => {
     const pressed = (event: globalThis.KeyboardEvent) => {
-      if (!event.defaultPrevented) shortcutRef.current(event);
+      if (event.defaultPrevented) return;
+      const root = rootRef.current;
+      const el = event.target instanceof Element ? event.target : null;
+      if (el?.closest(OTHER_SURFACES) && !(root?.contains(el) && el.closest('[role="search"]')))
+        return;
+      if (el && root && !root.contains(el) && el.closest("[data-chat-find-root]")) return;
+      if (
+        event.key === "Escape" &&
+        root &&
+        el &&
+        root.contains(el) &&
+        !el.closest(EDITABLE_OR_POPUP)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeRef.current();
+        return;
+      }
+      shortcutRef.current(event);
     };
     window.addEventListener("keydown", pressed);
     return () => window.removeEventListener("keydown", pressed);
-  }, []);
+  }, [rootRef]);
 
   const recall = (by: number) => {
     const at = (recalled.current ?? history.length) + by;

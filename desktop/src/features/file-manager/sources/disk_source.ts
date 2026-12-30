@@ -1,4 +1,4 @@
-import { disk, fileUrl } from "@/features/files";
+import { disk, fileUrl } from "@/features/file-access";
 import { checkName, diskItem, type FileItem } from "@/features/file-manager/model";
 import type { FileSourceAdapter } from "./source_types";
 

@@ -21,18 +21,18 @@ import {
   saveWorkspaceFile,
   searchWorkspaceFiles,
   watchWorkspaceFile,
-} from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_files";
-import { readWorkspaceFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_folder";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_files";
+import { readWorkspaceFolder } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder";
 import {
   isScriptConfigTrusted,
   trustScriptConfig,
-} from "@/desktop/shell/DesktopLayout/workbench/script_trust";
+} from "@/desktop/shell/DesktopLayout/build-page/script_trust";
 import {
   readWorktreeSetup,
   runWorktreeSetup,
-} from "@/desktop/shell/DesktopLayout/workbench/worktree_setup";
+} from "@/desktop/shell/DesktopLayout/build-page/worktree_setup";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
-import { addWorktree, listWorktrees } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
+import { addWorktree, listWorktrees } from "@/desktop/shell/DesktopLayout/build-page/worktrees";
 import type { ProjectRequest } from "./project_access";
 import { FORGE_COMMANDS } from "@misty/work/project/remote_forge_commands";
 import { runElsewhere } from "./remote_project_commands";
@@ -153,7 +153,6 @@ it("does everything of a project on a server there, and nothing here", async () 
     { path: "café.ts", previousPath: null, added: 0, removed: 0 },
   ]);
   expect(files.map((item) => item.patch).join("")).toBe(patch);
-  await api.diffBase(ROOT);
   await api.commitDiff(ROOT, "abc1234");
   await api.commits(ROOT);
   await api.stage(ROOT, ["a.ts"]);
@@ -218,7 +217,10 @@ it("resolves conflicts, continues and undoes there with the same answers as here
 });
 
 it("does pull requests and issues there, with that computer's sign-in", async () => {
-  const list = readFileSync("desktop/src-tauri/crates/misty-core/src/project/forge/commands.rs", "utf8");
+  const list = readFileSync(
+    "desktop/src-tauri/crates/misty-core/src/project/forge/commands.rs",
+    "utf8",
+  );
   const boards = /^repo_github_(discover|project|change)/;
   const there = [...list.matchAll(/^ {12}(repo_\w+) \[/gm)].map(([, name]) => name);
   expect([...FORGE_COMMANDS]).toEqual(there.filter((name) => !boards.test(name)));

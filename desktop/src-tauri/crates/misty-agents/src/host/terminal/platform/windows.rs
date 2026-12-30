@@ -44,7 +44,9 @@ impl PrivateLocalListener {
     pub(crate) fn accept(&self) -> std::io::Result<crate::host::terminal::ipc::LocalStream> {
         let stream = self.listener.accept()?;
         stream.set_nonblocking(self.stream_nonblocking.load(AtomicOrdering::Acquire))?;
-        Ok(crate::host::terminal::ipc::LocalStream::NamedPipe(stream.into()))
+        Ok(crate::host::terminal::ipc::LocalStream::NamedPipe(
+            stream.into(),
+        ))
     }
 }
 

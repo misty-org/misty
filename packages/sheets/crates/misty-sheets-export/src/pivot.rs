@@ -24,15 +24,15 @@
 //! Show Values As, date grouping and calculated fields (§9 row
 //! **B**). Excel rebuilds the whole report from the definition on open, so a
 //! feature the definition does not state is a feature the reopened file does not
-//! have — and it comes back as raw sums under our caption, which is `PIV-05`'s
+//! have — and it comes back as raw sums under our caption, which is the
 //! P0 written from the writing end.
 //!
 //! So this module writes all three: `@showDataAs`/`@baseField`/`@baseItem` on
 //! `<dataField>`, `<fieldGroup><rangePr>` on a grouped `<cacheField>`, and
 //! `@formula databaseField="0"` on a calculated one. It takes them as a
 //! [`PivotDerived`] rather than reading them off [`PivotTable`], because
-//! [`PivotTable`] has nowhere to put them yet: the model fields arrive with
-//! `docs/85` §9 slices C, D and E, each of which pays a protocol bump this slice
+//! [`PivotTable`] has nowhere to put them yet: the model fields arrive in later
+//! slices, each of which pays a protocol bump this slice
 //! does not. [`PivotDerived::of`] is the seam — three field reads, named in its
 //! documentation — and until those fields exist it answers "nothing derived",
 //! so no `@showDataAs`, no `<fieldGroup>` and no `@formula` reaches a file
@@ -40,17 +40,17 @@
 //!
 //! The one attribute that *did* change for every pivot is `@dataCaption`, which
 //! the schema makes required and which was missing — see `table_xml`. That is a
-//! `PIV-02` defect fixed in passing, not part of the derived half.
+//! defect fixed in passing, not part of the derived half.
 //!
 //! # The two index spaces
 //!
 //! The model addresses a field by `source_column`, "a zero-based offset into
-//! `PivotTable::source`", and `PIV-05` was a P0 about keeping that space clean.
-//! OOXML has **one** space — the cache field index — and a calculated or group
-//! field lives in it *past* the source columns. Translating between the two is
-//! this module's job and nowhere else's, which is the point of the refusal in
-//! `docs/85` §5.3: the ambiguity exists in the file, so it must not also exist
-//! in the model.
+//! `PivotTable::source`", and an earlier change was a P0 about keeping that
+//! space clean. OOXML has **one** space — the cache field index — and a
+//! calculated or group field lives in it *past* the source columns. Translating
+//! between the two is this module's job and nowhere else's, which is the point
+//! of the refusal in the design: the ambiguity exists in the file, so it
+//! must not also exist in the model.
 //!
 //! The cache field list this module writes is, in order:
 //!
@@ -107,7 +107,7 @@ impl PivotAxisKind {
 
 /// What one measure reports, beyond its aggregate.
 ///
-/// The `docs/85` §5.1 and §5.3 additions to `PivotValueField`, held here until
+/// The design additions to `PivotValueField`, held here until
 /// slices C and E put them on the model.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PivotValueDerived {
@@ -128,7 +128,7 @@ pub struct PivotValueDerived {
 
 /// The half of a pivot's definition the model does not carry yet.
 ///
-/// Every field here is one `docs/85` §5 adds to the model in slice C, D or E.
+/// Every field here is one the design adds to the model in slice C, D or E.
 /// This module is slice **B**: it writes them, so that when the model gains
 /// them the file states them too rather than letting Excel's `refreshOnLoad`
 /// rebuild a report that has none of them.
@@ -149,8 +149,8 @@ impl PivotDerived {
     /// What `pivot` says it derives.
     ///
     /// **Empty, and deliberately so.** [`PivotTable`] has no `show_as`, no
-    /// `group` and no `calculated`; those three fields arrive with `docs/85`
-    /// §9 slices C, D and E, each paying its own `PROTOCOL_VERSION` bump. When
+    /// `group` and no `calculated`; those three fields arrive in later slices,
+    /// each paying its own `PROTOCOL_VERSION` bump. When
     /// they do, this function is the only thing that changes here — the three
     /// reads are:
     ///
@@ -611,7 +611,7 @@ fn field_group_xml(base: u32, group: &PivotGroup) -> String {
 /// every pivot this module has written. It is the caption of the measures
 /// pseudo-field in the field list, and `Values` is what Excel writes when the
 /// user has not renamed it. Found by validating a written part against the
-/// vendored schema; it is a defect of `PIV-02`'s writer rather than of this
+/// vendored schema; it is a defect of the writer rather than of this
 /// slice, and it is fixed here because a document that fails to validate is a
 /// worse place to put new attributes than one that validates.
 fn table_xml(
@@ -754,7 +754,7 @@ fn show_data_as_attrs(derived: Option<&PivotValueDerived>, width: usize) -> Stri
     let show_as = derived.show_as.filter(|m| *m != PivotShowAs::Normal);
     let base_field = derived
         .base_field
-        // `@baseField` is a cache field index and `docs/85` §8 makes it a
+        // `@baseField` is a cache field index and the design makes it a
         // *source* column, which `structural.rs` renumbers with the sheet. One
         // past the source columns would name a calculated or group field, which
         // is not a thing to be relative to.

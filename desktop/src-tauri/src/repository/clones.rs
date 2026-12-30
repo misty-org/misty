@@ -1,8 +1,8 @@
 use std::path::{Component, Path, PathBuf};
 
+use misty_core::storage::store::Store;
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
-use misty_core::storage::store::Store;
 
 use super::git::{Git, CLONE, NO_GIT};
 use super::remote;

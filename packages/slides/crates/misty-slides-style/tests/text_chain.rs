@@ -1,4 +1,4 @@
-//! BEH-02 for text, as tables: every property family, at every level of the chain, by
+//! For text, as tables: every property family, at every level of the chain, by
 //! building the chain from model values, so each level can say or not say each thing.
 //! Then the same chain through import, from `fixtures/generated/text-inheritance.pptx`.
 
@@ -607,7 +607,7 @@ fn a_group_fill_on_a_run_is_no_fill() {
     );
 }
 
-/// BEH-02, `p:style/fontRef` (`MS-OI29500` 20.1.2.2.37): who answers a run's colour and
+/// `p:style/fontRef` (`MS-OI29500` 20.1.2.2.37): who answers a run's colour and
 /// font, with each level saying or not.
 #[test]
 fn a_shapes_font_reference_sits_under_its_own_text_body_and_over_the_rest() {

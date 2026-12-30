@@ -1,15 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
-import { useSavedInputDevice } from "@/features/voice/input_device";
+import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audio_devices";
 import type { CallAudio, CallDeviceKind } from "@misty/work/calls/call_home";
 
 const normalize = (stored: unknown) => (typeof stored === "string" ? stored.trim() : "");
-
-export const useSavedSpeaker = createDeviceSetting<string>({
-  scope: "call-audio-output-device",
-  defaults: "",
-  normalize,
-});
 
 export const useSavedCallAudio = createDeviceSetting<CallAudio>({
   scope: "call-audio-state",

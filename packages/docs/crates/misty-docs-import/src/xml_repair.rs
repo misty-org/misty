@@ -24,8 +24,8 @@
 //! and the shape is taken from the HTML parsing specification rather than
 //! invented: a damaged document has a *defined* recovery, every recovery is
 //! recorded, and no input is rejected. The one rule that keeps it honest is that
-//! a repair is never silent — every branch below pushes a [`Repair`], and
-//! `docs/35`'s prohibited-silent-loss rule is why.
+//! a repair is never silent — every branch below pushes a [`Repair`], and the
+//! prohibited-silent-loss rule is why.
 //!
 //! # What it deliberately does not do
 //!

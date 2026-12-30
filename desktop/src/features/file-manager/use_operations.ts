@@ -1,10 +1,16 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { notify } from "@misty/ui";
-import { disk, type Failure, type TransferResult, type UndoState } from "@/features/files";
+import { disk, type Failure, type TransferResult, type UndoState } from "@/features/file-access";
 import { messageOf } from "./format";
-import { cancelTransfer, endTurn, useTransfers, waitTurn, type TransferWhere } from "./transfers";
-import { useDiskAccess, useGrantStore } from "./use_disk_grant";
+import {
+  cancelTransfer,
+  endTurn,
+  useTransfers,
+  waitTurn,
+  type TransferWhere,
+} from "./transfers/transfers";
+import { useDiskAccess, useGrantStore } from "./settings/use_disk_grant";
 
 export type Run = <T>(
   label: string,

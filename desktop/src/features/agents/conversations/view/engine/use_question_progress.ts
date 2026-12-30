@@ -6,10 +6,10 @@ export function useQuestionProgress(
   questions: readonly Question[],
   isAnswered: (question: Question) => boolean,
   disabled: boolean,
+  /** Where the person is, kept outside the card. Page null is the full form, and the final review before Answer. */
+  { page, hidden: collapsed }: { page: number | null; hidden: boolean },
+  place: (next: { page?: number | null; hidden?: boolean }) => void,
 ) {
-  // null is the full form. It also serves as the final review before Answer.
-  const [page, setPage] = useState<number | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
   const [editing, setEditing] = useState(false);
   const optionsRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
@@ -30,7 +30,7 @@ export function useQuestionProgress(
     const hadFocus = owner && optionsRef.current?.contains(owner.activeElement);
     flushSync(() => {
       setEditing(false);
-      setPage(to);
+      place({ page: to });
     });
     // A keyed question change removes the focused control. Never move focus
     // from a different card, another window, or a dialog that has just opened.
@@ -57,7 +57,7 @@ export function useQuestionProgress(
     toggleCollapse() {
       cancel();
       setEditing(false);
-      setCollapsed(!collapsed);
+      place({ hidden: !collapsed });
     },
     toggleGuide: () => move(guided ? null : 0),
     back: () => move(index - 1),

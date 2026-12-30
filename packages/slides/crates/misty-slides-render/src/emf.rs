@@ -1,12 +1,12 @@
 //! The one EMF this backend draws: a single bitmap wrapped in a metafile (`T2E-03`'s
-//! first slice, `FH-05`).
+//! first slice).
 //!
 //! Office and many converters save a pasted raster logo as an EMF holding a header,
 //! one `EMR_STRETCHDIBITS` and an end record. Such a picture is that bitmap, so it is
 //! decoded here into a pixmap and drawn as any other picture. Every other metafile,
 //! including one whose bitmap does not cover its bounds or whose records could move,
 //! clip or blend it, gives `None` and stays reported as an EMF this backend does not
-//! decode. Our own reader (`DEC-18`): no code from another EMF implementation.
+//! decode. Our own reader: no code from another EMF implementation.
 //!
 //! Every read is checked: the bytes are a deck's. The bitmap's pixel count is bounded
 //! by [`MAX_IMAGE_PIXELS`](crate::images::MAX_IMAGE_PIXELS) before any allocation.

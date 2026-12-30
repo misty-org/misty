@@ -1,4 +1,4 @@
-//! Text bodies as plain typed values (`docs/spec/TEXT.md`, Tier 1F): `bodyPr`,
+//! Text bodies as plain typed values (Tier 1F): `bodyPr`,
 //! `lstStyle`, paragraphs, runs, breaks and fields, and every run and paragraph
 //! property.
 //!

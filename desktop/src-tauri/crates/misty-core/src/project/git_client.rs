@@ -15,6 +15,86 @@ pub struct GitRemoteInfo {
     pub push_url: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitSubmoduleInfo {
+    pub path: String,
+    pub abs_path: String,
+    pub commit: String,
+    pub describe: Option<String>,
+    pub status: String,
+}
+
+/// Lists Git submodules recursively inside `root`.
+pub fn git_submodules_list(root: &Path) -> Result<Vec<GitSubmoduleInfo>, String> {
+    let repo = Repo::read(root)?;
+    let out = match repo
+        .run()
+        .args(["submodule", "status", "--recursive"])
+        .run()
+    {
+        Ok(out) => out,
+        Err(_) => return Ok(Vec::new()),
+    };
+    let mut list = Vec::new();
+    for raw in out.lines() {
+        let raw = raw.trim_end_matches('\r');
+        if raw.len() < 42 {
+            continue;
+        }
+        let prefix = raw.as_bytes()[0];
+        let status = match prefix {
+            b'-' => "uninitialized",
+            b'+' => "modified",
+            b'U' => "conflict",
+            _ => "clean",
+        }
+        .to_owned();
+        let rest = &raw[1..];
+        let Some((commit, after_commit)) = rest.split_once(' ') else {
+            continue;
+        };
+        if commit.len() < 40 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+            continue;
+        }
+        let (rel_path, describe) = if prefix != b'-' && after_commit.ends_with(')') {
+            if let Some(open_idx) = after_commit.rfind(" (") {
+                let path_part = &after_commit[..open_idx];
+                let desc_part = &after_commit[open_idx + 2..after_commit.len() - 1];
+                if !path_part.is_empty() {
+                    (
+                        path_part,
+                        (!desc_part.is_empty()).then(|| desc_part.to_owned()),
+                    )
+                } else {
+                    (after_commit, None)
+                }
+            } else {
+                (after_commit, None)
+            }
+        } else {
+            (after_commit, None)
+        };
+        if rel_path.is_empty()
+            || Path::new(rel_path).is_absolute()
+            || Path::new(rel_path)
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            continue;
+        }
+        let abs = root.join(rel_path);
+        list.push(GitSubmoduleInfo {
+            path: rel_path.to_owned(),
+            abs_path: abs.to_string_lossy().into_owned(),
+            commit: commit.to_owned(),
+            describe,
+            status,
+        });
+    }
+    Ok(list)
+}
+
 pub fn git_branch_create(
     root: &Path,
     name: &str,
@@ -104,6 +184,19 @@ pub fn git_remotes_list(root: &Path) -> Result<Vec<GitRemoteInfo>, String> {
             push_url,
         })
         .collect())
+}
+
+/// Brings one branch of `origin` up to date here. No file and no branch of the person's own changes.
+pub fn git_fetch_branch(root: &Path, branch: &str) -> Result<(), String> {
+    let branch = check_git_ref_arg(branch, "Branch")?;
+    Repo::write(root)?
+        .run()
+        .person_remote()
+        .args(["fetch", "--no-tags", "--no-recurse-submodules", "origin"])
+        .arg(format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"))
+        .run()
+        .map(drop)
+        .map_err(|error| error.plain(Some("origin")))
 }
 
 /// Pushes the open branch, with the person's own hooks.

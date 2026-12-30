@@ -23,14 +23,6 @@ const toneGradient = (spaceId: string) => {
   return `linear-gradient(140deg, color-mix(in srgb, ${tone} 88%, white), color-mix(in srgb, ${tone} 62%, black))`;
 };
 
-/** What a Space's avatar shows, its picture or its gradient, as a CSS `background-image`. */
-export function useSpaceTint(
-  space: Pick<Space, "id"> & Partial<Pick<Space, "avatar_version">>,
-): string {
-  const picture = useSpacePicture(space.id, space.avatar_version ?? 0);
-  return picture ? `url(${JSON.stringify(picture)})` : toneGradient(space.id);
-}
-
 export function SpaceAvatar({
   space,
   className,

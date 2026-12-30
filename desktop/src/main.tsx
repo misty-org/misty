@@ -4,6 +4,12 @@ import { showStartupFailure } from "@/setup/startup_failure";
 
 const view: unknown = Reflect.get(window, "__MISTY_VIEW__");
 
+if (import.meta.env.DEV) {
+  // React's development build times every render, and the browser would keep each one for good: over
+  // 100,000 in two minutes. A recording in the developer tools has them either way.
+  new PerformanceObserver(() => performance.clearMeasures()).observe({ type: "measure" });
+}
+
 function startDesktop() {
   const marks = document.documentElement.dataset;
   marks.mistyStarting = "";

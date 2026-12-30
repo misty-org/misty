@@ -1,4 +1,16 @@
-import { Button, FaceEdit, Input, SettingsRow, SettingsSection } from "@misty/ui";
+import { useState } from "react";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  FaceEdit,
+  Input,
+  MenuCheckItem,
+  MenuTrigger,
+  SettingsRow,
+  SettingsSection,
+  notify,
+} from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { useSettingsDraft } from "@/features/spaces/components/SettingsDrafts";
 import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
@@ -14,6 +26,7 @@ export function SpaceGeneralSection({ space }: { space: Space }) {
     <SettingsSection data-space-settings="overview">
       <NameRow space={space} />
       <PictureRow space={space} />
+      <TrashRetentionRow space={space} />
     </SettingsSection>
   );
 }
@@ -49,6 +62,51 @@ function PictureRow({ space }: { space: Space }) {
         <FaceEdit onEdit={editor.open} label="Edit Space picture" shape="tile" />
       </span>
       {editor.dialog}
+    </SettingsRow>
+  );
+}
+
+function TrashRetentionRow({ space }: { space: Space }) {
+  const setTrashRetention = useSpacesStore((state) => state.setTrashRetention);
+  const [busy, setBusy] = useState(false);
+  const days = space.trash_retention_days ?? 30;
+  const pick = async (next: number) => {
+    if (next === days) return;
+    setBusy(true);
+    try {
+      await setTrashRetention(space.id, next);
+      notify({ message: `Trash retention updated to ${next} days.` });
+    } catch (cause) {
+      notify({
+        message:
+          cause instanceof Error && cause.message
+            ? cause.message
+            : "Could not update Trash retention.",
+        tone: "error",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SettingsRow
+      label="Library Trash retention"
+      description="How long deleted Library documents stay recoverable in Trash"
+    >
+      <DropdownMenu>
+        <MenuTrigger label="Trash retention" value={`${days} days`} disabled={busy} />
+        <DropdownMenuContent align="end">
+          {([7, 14, 30, 60, 90] as const).map((option) => (
+            <MenuCheckItem
+              key={option}
+              label={`${option} days`}
+              checked={option === days}
+              closeOnSelect
+              onCheckedChange={() => void pick(option)}
+            />
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </SettingsRow>
   );
 }

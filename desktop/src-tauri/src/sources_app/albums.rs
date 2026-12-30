@@ -58,7 +58,8 @@ fn content_id_of(item: &ItemRef) -> Option<String> {
         ItemRef::Place { source, path } => (SourceId(source.clone()), path.clone()),
         ItemRef::Disk { path } => {
             let source = sources.holding(Path::new(path)).ok()??;
-            let relative = misty_core::sources::store::relative(source.local_root()?, Path::new(path))?;
+            let relative =
+                misty_core::sources::store::relative(source.local_root()?, Path::new(path))?;
             (source.id, relative)
         }
     };

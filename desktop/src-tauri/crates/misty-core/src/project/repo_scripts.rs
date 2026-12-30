@@ -2,13 +2,26 @@
 //! script runs only on a computer where the person allowed that version of the file.
 
 use std::collections::{BTreeMap, HashSet};
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
-use std::sync::{LazyLock, Mutex};
-use std::time::Duration;
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+#[path = "repo_scripts_ops.rs"]
+mod ops;
+pub use ops::{
+    read_agent_worktree_policy, run_worktree_setup_streaming, write_agent_worktree_policy,
+    write_scripts_config, AgentWorktreePolicy, MistyJsonScriptsByOs, OsScriptOverride,
+    SetupStreamOutcome,
+};
+
+/// Maximum time a repository settle/cleanup script may run before removal.
+pub const SETTLE_SCRIPT_TIMEOUT: Duration = Duration::from_secs(60);
+const MAX_SCRIPT_OUTPUT_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,6 +62,8 @@ pub struct MistyJsonConfig {
     #[serde(default)]
     pub scripts: MistyJsonScripts,
     #[serde(default)]
+    pub scripts_by_os: MistyJsonScriptsByOs,
+    #[serde(default)]
     pub custom_scripts: BTreeMap<String, String>,
     #[serde(default)]
     pub worktree: MistyJsonWorktree,
@@ -71,6 +86,47 @@ pub struct MistyJsonHookReport {
     pub settle_output: Option<String>,
     pub removed_worktree: bool,
     pub pruned: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SettleScriptOutcome {
+    pub ran: bool,
+    pub trusted: bool,
+    pub needs_trust: bool,
+    pub timed_out: bool,
+    pub exit_code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+    pub error: Option<String>,
+    pub source_file: Option<String>,
+    pub sha256: Option<String>,
+    pub command: Option<String>,
+    pub config_root: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SettleScriptInfo {
+    pub has_settle: bool,
+    pub trusted: bool,
+    pub source_file: Option<String>,
+    pub sha256: Option<String>,
+    pub command: Option<String>,
+    pub config_root: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoCleanupPolicy {
+    pub enabled: bool,
+    pub max_worktree_age_days: Option<u32>,
+    pub auto_prune_merged: bool,
+    pub cleanup_rules: Vec<String>,
+    pub branch_prefix: Option<String>,
+    pub source_file: Option<String>,
+    pub sha256: Option<String>,
+    pub trusted: bool,
 }
 
 static SYNC_WATCHERS: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
@@ -201,6 +257,35 @@ fn sha256_hex(raw: &[u8]) -> String {
     format!("{:x}", hasher.finalize())
 }
 
+fn valid_branch_prefix_segment(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment.len() <= 100
+        && !segment.starts_with('-')
+        && !segment.starts_with('.')
+        && !segment.ends_with('.')
+        && !segment.ends_with(".lock")
+        && !segment.contains("..")
+        && segment
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+}
+
+pub fn sanitize_branch_prefix(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Some(String::new());
+    }
+    let normalized = trimmed.trim_end_matches('/');
+    if normalized.is_empty() || normalized.len() > 99 || normalized.starts_with('/') {
+        return None;
+    }
+    if normalized.split('/').all(valid_branch_prefix_segment) {
+        Some(normalized.to_owned())
+    } else {
+        None
+    }
+}
+
 pub fn read_config(folder: &str) -> Result<Option<MistyJsonConfig>, String> {
     let filename = "misty.json";
     let file = Path::new(folder).join(filename);
@@ -210,8 +295,12 @@ pub fn read_config(folder: &str) -> Result<Option<MistyJsonConfig>, String> {
     let raw =
         std::fs::read_to_string(&file).map_err(|err| format!("Couldn't read {filename}: {err}"))?;
     let digest = sha256_hex(raw.as_bytes());
-    let mut cfg: MistyJsonConfig =
+    let mut raw_val: serde_json::Value =
         serde_json::from_str(&raw).map_err(|err| format!("Invalid misty.json: {err}"))?;
+    let scripts_by_os = ops::extract_and_resolve_scripts(&mut raw_val);
+    let mut cfg: MistyJsonConfig =
+        serde_json::from_value(raw_val).map_err(|err| format!("Invalid misty.json: {err}"))?;
+    cfg.scripts_by_os = scripts_by_os;
     if let Some(ref dir) = cfg.worktree.directory {
         if dir.contains("..") {
             return Err(format!(
@@ -219,9 +308,61 @@ pub fn read_config(folder: &str) -> Result<Option<MistyJsonConfig>, String> {
             ));
         }
     }
+    if let Some(ref raw_prefix) = cfg.worktree.branch_prefix {
+        cfg.worktree.branch_prefix = sanitize_branch_prefix(raw_prefix);
+    }
     cfg.source_file = Some(filename.to_owned());
     cfg.sha256 = Some(digest);
     Ok(Some(cfg))
+}
+
+/// Evaluates a repository's `misty.json` cleanup settings together with the user's preferences.
+pub fn effective_cleanup_policy(
+    repo_root: &Path,
+    user_enabled: bool,
+    user_max_age_days: u32,
+) -> RepoCleanupPolicy {
+    let cfg = match read_config(&repo_root.to_string_lossy()) {
+        Ok(Some(cfg)) => cfg,
+        _ => {
+            return RepoCleanupPolicy {
+                enabled: user_enabled,
+                max_worktree_age_days: if user_enabled {
+                    Some(user_max_age_days.clamp(1, 365))
+                } else {
+                    None
+                },
+                ..RepoCleanupPolicy::default()
+            };
+        }
+    };
+    let trusted = verify_script_trust(repo_root, &cfg).is_ok();
+    let repo_age = if trusted {
+        cfg.cleanup.max_worktree_age_days.map(|d| d.clamp(1, 365))
+    } else {
+        None
+    };
+    let repo_requests_cleanup = trusted && cfg.cleanup.auto_prune_merged && repo_age.is_some();
+    let enabled = user_enabled || repo_requests_cleanup;
+    let effective_days = if enabled {
+        repo_age.or(Some(user_max_age_days.clamp(1, 365)))
+    } else {
+        repo_age
+    };
+    RepoCleanupPolicy {
+        enabled,
+        max_worktree_age_days: effective_days,
+        auto_prune_merged: trusted && cfg.cleanup.auto_prune_merged,
+        cleanup_rules: if trusted {
+            cfg.cleanup_rules
+        } else {
+            Vec::new()
+        },
+        branch_prefix: cfg.worktree.branch_prefix,
+        source_file: cfg.source_file,
+        sha256: cfg.sha256,
+        trusted,
+    }
 }
 
 fn safe_relative_path(raw: &str) -> Result<PathBuf, String> {
@@ -366,20 +507,122 @@ pub fn has_unsaved_work(worktree: &Path) -> Result<bool, String> {
     Ok(!output.stdout.is_empty())
 }
 
-fn run_shell_script(folder: &Path, script_name: &str, command: &str) -> Result<String, String> {
-    #[cfg(windows)]
-    let output = Command::new("cmd")
-        .args(["/C", command])
-        .current_dir(folder)
-        .output();
-    #[cfg(not(windows))]
-    let output = Command::new("sh")
-        .args(["-c", command])
-        .current_dir(folder)
-        .env("PATH", crate::project::search_path::search_path())
-        .output();
+struct BoundedDrain {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    reader: std::thread::JoinHandle<()>,
+}
 
-    let output = output.map_err(|err| format!("Couldn't run `{script_name}`: {err}"))?;
+impl BoundedDrain {
+    fn start(source: Option<impl Read + Send + 'static>) -> Self {
+        let bytes: Arc<Mutex<Vec<u8>>> = Arc::default();
+        let sink = bytes.clone();
+        let reader = std::thread::spawn(move || {
+            let Some(mut source) = source else { return };
+            let mut chunk = [0u8; 8 * 1024];
+            while let Ok(count) = source.read(&mut chunk) {
+                if count == 0 {
+                    break;
+                }
+                let mut buf = sink.lock().unwrap_or_else(|e| e.into_inner());
+                if buf.len() < MAX_SCRIPT_OUTPUT_BYTES {
+                    let room = MAX_SCRIPT_OUTPUT_BYTES - buf.len();
+                    buf.extend_from_slice(&chunk[..count.min(room)]);
+                }
+            }
+        });
+        Self { bytes, reader }
+    }
+
+    fn finish(self) -> String {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !self.reader.is_finished() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let raw = std::mem::take(&mut *self.bytes.lock().unwrap_or_else(|e| e.into_inner()));
+        String::from_utf8_lossy(&raw).into_owned()
+    }
+}
+
+struct ScriptExecution {
+    exit_code: Option<i32>,
+    timed_out: bool,
+    stdout: String,
+    stderr: String,
+}
+
+fn spawn_shell_script(folder: &Path, command: &str) -> Result<Child, std::io::Error> {
+    #[cfg(windows)]
+    let mut cmd = {
+        let mut c = Command::new("cmd");
+        c.args(["/C", command]);
+        c
+    };
+    #[cfg(not(windows))]
+    let mut cmd = {
+        let mut c = Command::new("sh");
+        c.args(["-c", command]);
+        c.env("PATH", crate::project::search_path::search_path());
+        c
+    };
+    cmd.current_dir(folder)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+}
+
+fn run_shell_script_with_timeout(
+    folder: &Path,
+    script_name: &str,
+    command: &str,
+    timeout: Duration,
+) -> Result<ScriptExecution, String> {
+    let mut child = spawn_shell_script(folder, command)
+        .map_err(|err| format!("Couldn't run `{script_name}`: {err}"))?;
+    let stdout = BoundedDrain::start(child.stdout.take());
+    let stderr = BoundedDrain::start(child.stderr.take());
+    let deadline = Instant::now() + timeout;
+    let mut pause = Duration::from_millis(2);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                return Ok(ScriptExecution {
+                    exit_code: status.code(),
+                    timed_out: false,
+                    stdout: stdout.finish(),
+                    stderr: stderr.finish(),
+                });
+            }
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Ok(ScriptExecution {
+                        exit_code: None,
+                        timed_out: true,
+                        stdout: stdout.finish(),
+                        stderr: stderr.finish(),
+                    });
+                }
+                std::thread::sleep(pause);
+                pause = (pause * 2).min(Duration::from_millis(25));
+            }
+            Err(err) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("Couldn't wait for `{script_name}`: {err}"));
+            }
+        }
+    }
+}
+
+fn run_shell_script(folder: &Path, script_name: &str, command: &str) -> Result<String, String> {
+    let child = spawn_shell_script(folder, command)
+        .map_err(|err| format!("Couldn't run `{script_name}`: {err}"))?;
+    let output = child
+        .wait_with_output()
+        .map_err(|err| format!("Couldn't run `{script_name}`: {err}"))?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         return Err(if stderr.is_empty() {
@@ -389,6 +632,139 @@ fn run_shell_script(folder: &Path, script_name: &str, command: &str) -> Result<S
         });
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn resolve_settle_config(
+    repo_root: &Path,
+    worktree_path: &Path,
+) -> Result<Option<(PathBuf, MistyJsonConfig, String)>, String> {
+    let candidate = if worktree_path.is_dir() {
+        if let Some(cfg) = read_config(&worktree_path.to_string_lossy())? {
+            Some((worktree_path.to_path_buf(), cfg))
+        } else {
+            read_config(&repo_root.to_string_lossy())?.map(|cfg| (repo_root.to_path_buf(), cfg))
+        }
+    } else {
+        read_config(&repo_root.to_string_lossy())?.map(|cfg| (repo_root.to_path_buf(), cfg))
+    };
+    let Some((cfg_root, cfg)) = candidate else {
+        return Ok(None);
+    };
+    let Some(cmd) = cfg
+        .scripts
+        .settle
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+    else {
+        return Ok(None);
+    };
+    Ok(Some((cfg_root, cfg, cmd)))
+}
+
+fn is_settle_trusted(repo_root: &Path, cfg_root: &Path, cfg: &MistyJsonConfig) -> bool {
+    let Some(file) = cfg.source_file.as_deref().filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    let Some(sha) = cfg.sha256.as_deref().filter(|s| valid_sha256_hex(s)) else {
+        return false;
+    };
+    is_repo_script_trusted(cfg_root, file, sha) || is_repo_script_trusted(repo_root, file, sha)
+}
+
+/// Inspects whether a worktree/repository defines a `settle` script and whether its SHA-256 is trusted.
+pub fn inspect_settle_script(repo_root: &Path, worktree_path: &Path) -> SettleScriptInfo {
+    let Ok(Some((cfg_root, cfg, command))) = resolve_settle_config(repo_root, worktree_path) else {
+        return SettleScriptInfo::default();
+    };
+    let trusted = is_settle_trusted(repo_root, &cfg_root, &cfg);
+    SettleScriptInfo {
+        has_settle: true,
+        trusted,
+        source_file: cfg.source_file,
+        sha256: cfg.sha256,
+        command: Some(command),
+        config_root: Some(cfg_root.to_string_lossy().into_owned()),
+    }
+}
+
+/// Runs a repository/worktree `scripts.settle` cleanup hook with a strict timeout, enforcing SHA-256 trust.
+pub fn run_worktree_settle_script(
+    repo_root: &Path,
+    worktree_path: &Path,
+    timeout: Duration,
+) -> Result<SettleScriptOutcome, String> {
+    // The script itself is approved, but what it starts in this folder could have been changed by the chat's computer.
+    if super::git::is_from_own_computer(worktree_path) {
+        return Ok(SettleScriptOutcome {
+            ran: false,
+            trusted: true,
+            ..SettleScriptOutcome::default()
+        });
+    }
+    let Some((cfg_root, cfg, command)) = resolve_settle_config(repo_root, worktree_path)? else {
+        return Ok(SettleScriptOutcome {
+            ran: false,
+            trusted: true,
+            ..SettleScriptOutcome::default()
+        });
+    };
+    let config_root = Some(cfg_root.to_string_lossy().into_owned());
+    let trusted = is_settle_trusted(repo_root, &cfg_root, &cfg);
+    if !trusted {
+        let file = cfg.source_file.as_deref().unwrap_or("misty.json");
+        return Ok(SettleScriptOutcome {
+            ran: false,
+            trusted: false,
+            needs_trust: true,
+            error: Some(format!(
+                "Repository cleanup script in `{file}` is not trusted for this SHA-256 digest. Review and trust it before running."
+            )),
+            source_file: cfg.source_file,
+            sha256: cfg.sha256,
+            command: Some(command),
+            config_root,
+            ..SettleScriptOutcome::default()
+        });
+    }
+    let run_dir = if worktree_path.is_dir() {
+        worktree_path
+    } else {
+        repo_root
+    };
+    let exec = run_shell_script_with_timeout(run_dir, "settle", &command, timeout)?;
+    let error = if exec.timed_out {
+        Some(format!(
+            "Cleanup script timed out after {} seconds.",
+            timeout.as_secs()
+        ))
+    } else if exec.exit_code != Some(0) {
+        let trimmed = exec.stderr.trim();
+        Some(if !trimmed.is_empty() {
+            trimmed.to_owned()
+        } else if let Some(code) = exec.exit_code {
+            format!("Cleanup script exited with status {code}.")
+        } else {
+            "Cleanup script stopped unexpectedly.".to_owned()
+        })
+    } else {
+        None
+    };
+    Ok(SettleScriptOutcome {
+        ran: true,
+        trusted: true,
+        needs_trust: false,
+        timed_out: exec.timed_out,
+        exit_code: exec.exit_code,
+        stdout: exec.stdout,
+        stderr: exec.stderr,
+        error,
+        source_file: cfg.source_file,
+        sha256: cfg.sha256,
+        command: Some(command),
+        config_root,
+    })
 }
 
 /// Automatically applies `misty.json` worktree creation hooks:
@@ -449,28 +825,25 @@ pub fn apply_worktree_settle_hooks(
     worktree_path: &Path,
 ) -> Result<MistyJsonHookReport, String> {
     let mut report = MistyJsonHookReport::default();
-    let (cfg_root, cfg) = if let Some(c) = read_config(&repo_root.to_string_lossy())? {
-        (repo_root, c)
+    let cfg = if let Some(c) = read_config(&repo_root.to_string_lossy())? {
+        c
     } else if let Some(c) = read_config(&worktree_path.to_string_lossy())? {
-        (worktree_path, c)
+        c
     } else {
         return Ok(report);
     };
 
-    if let Some(settle_cmd) = cfg
-        .scripts
-        .settle
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        verify_script_trust(cfg_root, &cfg)?;
-        let run_dir = if worktree_path.is_dir() {
-            worktree_path
-        } else {
-            repo_root
-        };
-        report.settle_output = Some(run_shell_script(run_dir, "settle", settle_cmd)?);
+    let settle = run_worktree_settle_script(repo_root, worktree_path, SETTLE_SCRIPT_TIMEOUT)?;
+    if settle.needs_trust {
+        return Err(settle.error.unwrap_or_else(|| {
+            "Repository script config is not trusted for this SHA-256 digest.".into()
+        }));
+    }
+    if settle.ran {
+        if let Some(err) = settle.error {
+            return Err(err);
+        }
+        report.settle_output = Some(settle.stdout);
     }
 
     if cfg.cleanup.remove_on_settle && worktree_path != repo_root && worktree_path.exists() {
@@ -481,7 +854,9 @@ pub fn apply_worktree_settle_hooks(
             ));
         }
         let output = Command::new("git")
-            .args(["worktree", "remove", &worktree_path.to_string_lossy()])
+            .args(["worktree", "remove", "--"])
+            .arg(worktree_path)
+            .env("GIT_TERMINAL_PROMPT", "0")
             .current_dir(repo_root)
             .output()
             .map_err(|err| format!("Couldn't remove worktree: {err}"))?;
@@ -500,6 +875,7 @@ pub fn apply_worktree_settle_hooks(
     if cfg.cleanup.auto_prune_merged {
         let output = Command::new("git")
             .args(["worktree", "prune"])
+            .env("GIT_TERMINAL_PROMPT", "0")
             .current_dir(repo_root)
             .output()
             .map_err(|err| format!("Couldn't run git worktree prune: {err}"))?;
@@ -627,6 +1003,26 @@ pub fn run(folder: &Path, script: &str) -> Result<String, String> {
     }
     .ok_or_else(|| format!("Config has no `{script}` script."))?;
     verify_script_trust(folder, &cfg)?;
+    if script == "settle" {
+        let exec = run_shell_script_with_timeout(folder, script, &command, SETTLE_SCRIPT_TIMEOUT)?;
+        if exec.timed_out {
+            return Err(format!(
+                "Cleanup script timed out after {} seconds.",
+                SETTLE_SCRIPT_TIMEOUT.as_secs()
+            ));
+        }
+        if exec.exit_code != Some(0) {
+            let trimmed = exec.stderr.trim();
+            return Err(if !trimmed.is_empty() {
+                trimmed.to_owned()
+            } else if let Some(code) = exec.exit_code {
+                format!("`{script}` exited with status {code}")
+            } else {
+                format!("`{script}` stopped unexpectedly")
+            });
+        }
+        return Ok(exec.stdout);
+    }
     run_shell_script(folder, script, &command)
 }
 

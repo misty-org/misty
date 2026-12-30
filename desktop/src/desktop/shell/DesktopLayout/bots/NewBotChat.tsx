@@ -25,11 +25,12 @@ import {
 } from "@misty/work/bots/bot_setup";
 import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
 import { AgentConversationTranscript } from "@/features/agents/transcript";
+import { changeChatRole } from "@/features/agents/role-change";
 import { useBotsStore } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { errorText } from "@/shared/lib/format";
-import { globalPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
-import { ThreadComposer } from "@/desktop/shell/DesktopLayout/workbench/workspaces/ThreadComposer";
+import { globalPagePath } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+import { ThreadComposer } from "@/desktop/shell/DesktopLayout/build-page/workspaces/ThreadComposer";
 import { createBot } from "./bot_cards";
 import { botsPath } from "./bot_chats";
 import { computerOf, type Computers } from "./use_computers";
@@ -44,7 +45,19 @@ const placeholders: Record<BotSetupStep, string> = {
 const noWork = () => undefined;
 
 /** Making a Bot is a short chat. It asks for a folder, a website or a team later, the first time it needs one. */
-export function NewBotChat({ account, computers }: { account: string; computers: Computers }) {
+export function NewBotChat({
+  account,
+  computers,
+  seedTitle,
+  fromThread,
+  seedJob,
+}: {
+  account: string;
+  computers: Computers;
+  seedTitle?: string;
+  fromThread?: string;
+  seedJob?: string;
+}) {
   const navigate = useNavigate();
   const bots = useBotsStore((state) => state.botsById);
   const eligible = useMemo(
@@ -52,8 +65,12 @@ export function NewBotChat({ account, computers }: { account: string; computers:
     [computers.computers, computers.currentId],
   );
   const steps = setupSteps(eligible.length);
-  const [answers, setAnswers] = useState<Partial<BotSetupAnswers>>({});
-  const [draft, setDraft] = useState("");
+  const trimmedSeedTitle = seedTitle?.trim() || "";
+  const trimmedSeedJob = seedJob?.trim() || "";
+  const [answers, setAnswers] = useState<Partial<BotSetupAnswers>>(() => ({
+    ...(trimmedSeedTitle ? { name: trimmedSeedTitle } : {}),
+  }));
+  const [draft, setDraft] = useState(() => trimmedSeedJob);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -86,6 +103,15 @@ export function NewBotChat({ account, computers }: { account: string; computers:
           engine,
         ),
       });
+      if (fromThread) {
+        await changeChatRole({
+          account,
+          conversationId: fromThread,
+          targetRole: "bot",
+          botId: bot.botId,
+          label: bot.name,
+        }).catch(() => undefined);
+      }
       void navigate(botsPath({ bot: bot.botId }), { replace: true });
     } catch (reason) {
       setError(errorText(reason));
@@ -162,8 +188,6 @@ export function NewBotChat({ account, computers }: { account: string; computers:
         <AgentConversationTranscript
           showCreate={false}
           onCreate={noWork}
-          onRunPlan={noWork}
-          onKeepPlanning={noWork}
           view={{
             personal: true,
             conversation: {

@@ -22,7 +22,7 @@ const WORKTREE: &str = "app.misty.worktree";
 /// The domain of a tool that is served here.
 pub(crate) fn served(tool: &str) -> Option<&str> {
     tool.strip_prefix("app.misty.")
-        .filter(|domain| matches!(*domain, "worktree" | "device" | "forge"))
+        .filter(|domain| matches!(*domain, "worktree" | "device" | "forge" | "ports"))
 }
 
 fn run_cli_in(folder: &Path, program: &str, args: &[String]) -> Result<String, String> {
@@ -208,9 +208,41 @@ pub(crate) async fn call(
         }
     };
     let is_bot = facts.is_bot;
-    tokio::task::spawn_blocking(move || run(&folder, target, &domain, &action, &args, is_bot))
-        .await
-        .unwrap_or_else(|err| Err(err.to_string()))
+    let app_handle = app.clone();
+    let agent_label = super::runs::request_of(&facts.run_id)
+        .and_then(|body| {
+            body["agent_name"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .or_else(|| {
+                    body["engine"]["id"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(|id| super::engine_name(id).to_owned())
+                })
+        })
+        .or_else(|| {
+            let id = facts.agent_id.trim();
+            (!id.is_empty()).then(|| id.to_owned())
+        })
+        .unwrap_or_else(|| "Agent".to_owned());
+    tokio::task::spawn_blocking(move || {
+        run_with_app(
+            Some(&app_handle),
+            &agent_label,
+            &folder,
+            target,
+            &domain,
+            &action,
+            &args,
+            is_bot,
+        )
+    })
+    .await
+    .unwrap_or_else(|err| Err(err.to_string()))
 }
 
 fn is_protected_branch(folder: &Path, branch: &str) -> bool {
@@ -239,7 +271,8 @@ fn remove(folder: &Path, target: &Path, args: &Value, is_bot: bool) -> Result<Va
     {
         return Err("Bots cannot force-remove git worktrees.".into());
     }
-    if !is_bot && args[UNSAVED_IN].as_str() == Some(path.as_str()) {
+    let force_confirmed = !is_bot && args[UNSAVED_IN].as_str() == Some(path.as_str());
+    if force_confirmed {
         words.push("--force");
     } else if misty_json::has_unsaved_work(target).unwrap_or(true) {
         return Err(format!(
@@ -247,12 +280,47 @@ fn remove(folder: &Path, target: &Path, args: &Value, is_bot: bool) -> Result<Va
             shown(target)
         ));
     }
+    let settle = if args["skipSettle"].as_bool() == Some(true) {
+        None
+    } else {
+        let outcome = misty_json::run_worktree_settle_script(
+            folder,
+            target,
+            misty_json::SETTLE_SCRIPT_TIMEOUT,
+        )?;
+        if outcome.needs_trust {
+            return Err(outcome.error.unwrap_or_else(|| {
+                "Repository cleanup script in misty.json is not trusted yet. Review and trust it before removing the worktree.".into()
+            }));
+        }
+        if let Some(ref err) = outcome.error {
+            if !force_confirmed {
+                return Err(format!("Cleanup script failed before removal: {err}"));
+            }
+        }
+        Some(outcome)
+    };
     words.extend(["--", path.as_str()]);
     let out = git(folder, &words)?;
-    Ok(json!({ "ok": true, "path": path, "output": out }))
+    Ok(json!({ "ok": true, "path": path, "output": out, "settle": settle }))
 }
 
+#[cfg(test)]
 fn run(
+    folder: &Path,
+    target: Option<PathBuf>,
+    domain: &str,
+    action: &str,
+    args: &Value,
+    is_bot: bool,
+) -> Result<Value, String> {
+    run_with_app(None, "Agent", folder, target, domain, action, args, is_bot)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_with_app(
+    app: Option<&tauri::AppHandle>,
+    agent_label: &str,
     folder: &Path,
     target: Option<PathBuf>,
     domain: &str,
@@ -305,29 +373,40 @@ fn run(
             Ok(json!({ "ok": true, "ios": ios, "android": android }))
         }
         ("device", "boot") => {
-            let udid = args["udid"]
+            let raw_udid = args["udid"]
                 .as_str()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .ok_or("device.boot requires `udid`.")?;
+            let udid = crate::devices::simulators_extra::valid_id(raw_udid)?;
             let out = run_cli_in(
                 &folder,
                 "xcrun",
                 &["simctl".into(), "boot".into(), udid.to_owned()],
             )?;
+            crate::devices::simulators_extra::note_agent_simulator_action(
+                app,
+                udid,
+                agent_label,
+                "boot",
+            );
             Ok(json!({ "ok": true, "udid": udid, "output": out }))
         }
         ("device", "open_url") => {
-            let udid = args["udid"]
+            let raw_udid = args["udid"]
                 .as_str()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .unwrap_or("booted");
+            let udid = crate::devices::simulators_extra::valid_id(raw_udid)?;
             let url = args["url"]
                 .as_str()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .ok_or("device.open_url requires `url`.")?;
+            if url.starts_with('-') || url.len() > 4096 || url.chars().any(char::is_control) {
+                return Err("Invalid URL for device.open_url.".into());
+            }
             let out = run_cli_in(
                 &folder,
                 "xcrun",
@@ -338,14 +417,21 @@ fn run(
                     url.to_owned(),
                 ],
             )?;
+            crate::devices::simulators_extra::note_agent_simulator_action(
+                app,
+                udid,
+                agent_label,
+                "open_url",
+            );
             Ok(json!({ "ok": true, "udid": udid, "url": url, "output": out }))
         }
         ("device", "screenshot") => {
-            let udid = args["udid"]
+            let raw_udid = args["udid"]
                 .as_str()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .unwrap_or("booted");
+            let udid = crate::devices::simulators_extra::valid_id(raw_udid)?;
             let target = target.ok_or("Say where to save the picture.")?;
             if let Some(parent) = target.parent() {
                 let _ = misty_core::files::fs::create_dir_all(parent);
@@ -361,7 +447,248 @@ fn run(
                     target.to_string_lossy().into_owned(),
                 ],
             )?;
+            crate::devices::simulators_extra::note_agent_simulator_action(
+                app,
+                udid,
+                agent_label,
+                "screenshot",
+            );
             Ok(json!({ "ok": true, "savedTo": target.display().to_string(), "output": out }))
+        }
+        ("device", "tap") => {
+            let raw_udid = args["udid"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("booted");
+            let udid = crate::devices::simulators_extra::valid_id(raw_udid)?;
+            let x = args["x"].as_i64().ok_or("device.tap requires `x`.")?;
+            let y = args["y"].as_i64().ok_or("device.tap requires `y`.")?;
+            let platform = args["platform"].as_str().unwrap_or("");
+            let out = if platform.starts_with("android") || udid.starts_with("emulator-") {
+                run_cli_in(
+                    &folder,
+                    "adb",
+                    &[
+                        "-s".into(),
+                        udid.into(),
+                        "shell".into(),
+                        "input".into(),
+                        "tap".into(),
+                        x.to_string(),
+                        y.to_string(),
+                    ],
+                )?
+            } else {
+                run_cli_in(
+                    &folder,
+                    "idb",
+                    &[
+                        "ui".into(),
+                        "tap".into(),
+                        "--udid".into(),
+                        udid.into(),
+                        x.to_string(),
+                        y.to_string(),
+                    ],
+                )?
+            };
+            crate::devices::simulators_extra::note_agent_simulator_action(
+                app,
+                udid,
+                agent_label,
+                "tap",
+            );
+            Ok(json!({ "ok": true, "udid": udid, "x": x, "y": y, "output": out }))
+        }
+        ("device", "swipe") => {
+            let raw_udid = args["udid"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("booted");
+            let udid = crate::devices::simulators_extra::valid_id(raw_udid)?;
+            let x1 = args["x1"].as_i64().ok_or("device.swipe requires `x1`.")?;
+            let y1 = args["y1"].as_i64().ok_or("device.swipe requires `y1`.")?;
+            let x2 = args["x2"].as_i64().ok_or("device.swipe requires `x2`.")?;
+            let y2 = args["y2"].as_i64().ok_or("device.swipe requires `y2`.")?;
+            let dur = args["durationMs"].as_i64().unwrap_or(250).clamp(50, 5000);
+            let platform = args["platform"].as_str().unwrap_or("");
+            let out = if platform.starts_with("android") || udid.starts_with("emulator-") {
+                run_cli_in(
+                    &folder,
+                    "adb",
+                    &[
+                        "-s".into(),
+                        udid.into(),
+                        "shell".into(),
+                        "input".into(),
+                        "swipe".into(),
+                        x1.to_string(),
+                        y1.to_string(),
+                        x2.to_string(),
+                        y2.to_string(),
+                        dur.to_string(),
+                    ],
+                )?
+            } else {
+                run_cli_in(
+                    &folder,
+                    "idb",
+                    &[
+                        "ui".into(),
+                        "swipe".into(),
+                        "--udid".into(),
+                        udid.into(),
+                        x1.to_string(),
+                        y1.to_string(),
+                        x2.to_string(),
+                        y2.to_string(),
+                    ],
+                )?
+            };
+            crate::devices::simulators_extra::note_agent_simulator_action(
+                app,
+                udid,
+                agent_label,
+                "swipe",
+            );
+            Ok(json!({ "ok": true, "udid": udid, "output": out }))
+        }
+        ("device", "type_text") => {
+            let raw_udid = args["udid"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("booted");
+            let udid = crate::devices::simulators_extra::valid_id(raw_udid)?;
+            let text = args["text"].as_str().unwrap_or("");
+            if text.is_empty() || text.len() > 2048 || text.contains(['\0', '\r', '\n']) {
+                return Err(
+                    "device.type_text requires single-line `text` (up to 2048 chars).".into(),
+                );
+            }
+            let platform = args["platform"].as_str().unwrap_or("");
+            let out = if platform.starts_with("android") || udid.starts_with("emulator-") {
+                let quoted =
+                    crate::devices::simulators_extra::posix_single_quote(&text.replace(' ', "%s"));
+                run_cli_in(
+                    &folder,
+                    "adb",
+                    &[
+                        "-s".into(),
+                        udid.into(),
+                        "shell".into(),
+                        "input".into(),
+                        "text".into(),
+                        quoted,
+                    ],
+                )?
+            } else {
+                run_cli_in(
+                    &folder,
+                    "idb",
+                    &[
+                        "ui".into(),
+                        "text".into(),
+                        "--udid".into(),
+                        udid.into(),
+                        text.into(),
+                    ],
+                )?
+            };
+            crate::devices::simulators_extra::note_agent_simulator_action(
+                app,
+                udid,
+                agent_label,
+                "type_text",
+            );
+            Ok(json!({ "ok": true, "udid": udid, "output": out }))
+        }
+        ("device", "rotate") => {
+            let raw_udid = args["udid"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("booted");
+            let udid = crate::devices::simulators_extra::valid_id(raw_udid)?;
+            let orientation = args["orientation"]
+                .as_str()
+                .unwrap_or("portrait")
+                .to_ascii_lowercase();
+            if !matches!(orientation.as_str(), "portrait" | "landscape") {
+                return Err(
+                    "device.rotate `orientation` must be `portrait` or `landscape`.".into(),
+                );
+            }
+            let platform = args["platform"].as_str().unwrap_or("");
+            if platform.starts_with("android") || udid.starts_with("emulator-") {
+                let rot = if orientation == "landscape" { "1" } else { "0" };
+                run_cli_in(
+                    &folder,
+                    "adb",
+                    &[
+                        "-s".into(),
+                        udid.into(),
+                        "shell".into(),
+                        "settings".into(),
+                        "put".into(),
+                        "system".into(),
+                        "accelerometer_rotation".into(),
+                        "0".into(),
+                    ],
+                )?;
+                run_cli_in(
+                    &folder,
+                    "adb",
+                    &[
+                        "-s".into(),
+                        udid.into(),
+                        "shell".into(),
+                        "settings".into(),
+                        "put".into(),
+                        "system".into(),
+                        "user_rotation".into(),
+                        rot.into(),
+                    ],
+                )?;
+                crate::devices::simulators_extra::note_agent_simulator_action(
+                    app,
+                    udid,
+                    agent_label,
+                    "rotate",
+                );
+                Ok(json!({ "ok": true, "udid": udid, "orientation": orientation }))
+            } else {
+                Err("Rotating an iOS Simulator is not supported via the agent device.rotate tool yet; use the Simulator toolbar (serve-sim) instead.".into())
+            }
+        }
+        ("ports", "forward") => {
+            let host = args["host"].as_str().unwrap_or("");
+            let remote_port = args["remotePort"]
+                .as_u64()
+                .and_then(|p| u16::try_from(p).ok())
+                .ok_or("ports.forward requires `remotePort`.")?;
+            let local_port = args["localPort"]
+                .as_u64()
+                .and_then(|p| u16::try_from(p).ok());
+            let label = args["label"].as_str();
+            let entry = crate::project::port_forward::start_port_forward(
+                host,
+                remote_port,
+                local_port,
+                label,
+            )?;
+            serde_json::to_value(entry).map_err(|e| e.to_string())
+        }
+        ("ports", "list") => {
+            let list = crate::project::port_forward::list_port_forwards();
+            serde_json::to_value(json!({ "ok": true, "forwards": list })).map_err(|e| e.to_string())
+        }
+        ("ports", "close") => {
+            let id = args["id"].as_str().unwrap_or("");
+            crate::project::port_forward::stop_port_forward(id)?;
+            Ok(json!({ "ok": true, "closed": id }))
         }
         ("forge", "issue_list") => {
             let state = args["state"].as_str().unwrap_or("open");

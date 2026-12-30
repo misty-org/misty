@@ -1,4 +1,4 @@
-//! The save-as matrix of `docs/36` (`WR-05`): what each pair of formats does.
+//! The save-as matrix of the design: what each pair of formats does.
 //! A retype is one `Override`, plus the VBA project's drop where that was confirmed.
 //! What needs a tier not built yet says which, under `SLIDES-SAV-0013`.
 
@@ -59,7 +59,7 @@ impl FileFormat {
     }
 }
 
-/// A cell of the grid, in the codes of `docs/36`.
+/// A cell of the grid, in the codes of the design.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveAsCell {
     /// `=`: same format.
@@ -83,7 +83,7 @@ pub enum SaveAsCell {
 }
 
 impl SaveAsCell {
-    /// The code `docs/36` writes for this cell.
+    /// The code the design writes for this cell.
     pub fn code(self) -> &'static str {
         match self {
             Self::Same => "=",

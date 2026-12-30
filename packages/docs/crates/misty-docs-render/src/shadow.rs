@@ -1,7 +1,6 @@
 //! The CPU raster of a [`PaintItem::Shadow`](misty_docs_layout::display::PaintItem::Shadow):
 //! a shape's silhouette painted into an off-screen pixmap, blurred, and
-//! composited back moved by the shadow's offset (`docs/153`
-//! `object.shape-shadow`).
+//! composited back moved by the shadow's offset.
 //!
 //! The browser canvas path is this same renderer (the wasm build rasterizes
 //! pages through `misty_docs_render::render`), so this one implementation is

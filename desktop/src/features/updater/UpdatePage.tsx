@@ -52,7 +52,7 @@ export function UpdatePage() {
     if (update.phase === "ready") install();
   }, [update.phase]);
 
-  const leave = () => navigate(from ?? (user ? routes.agents : routes.signIn), { replace: true });
+  const leave = () => navigate(from ?? (user ? routes.build : routes.signIn), { replace: true });
   const retry = () => {
     setError("");
     if (update.phase === "ready") {

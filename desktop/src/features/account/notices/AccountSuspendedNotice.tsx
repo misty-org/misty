@@ -32,41 +32,17 @@ function rememberDismissed(accountId: string, dismissed: boolean) {
   });
 }
 
-const legacyKey = (accountId: string) => `misty.account-not-set-up.dismissed.${accountId}`;
-
-function legacyDismissed(accountId: string) {
-  try {
-    return localStorage.getItem(legacyKey(accountId)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function forgetLegacy(accountId: string) {
-  try {
-    localStorage.removeItem(legacyKey(accountId));
-  } catch {}
-}
-
 export function AccountSuspendedNotice() {
   const suspended = useAccountSuspension((state) => state.suspended);
   const notSetUp = useAccountNotSetUp((state) => state.notSetUp);
   const { user } = useAuth();
   const accountId = user?.id;
   const loaded = useDismissedNotices((state) => state.loaded);
-  const dismissed = useDismissedNotices((state) =>
-    accountId ? accountId in state.value || legacyDismissed(accountId) : false,
-  );
-  useEffect(() => {
-    if (!accountId || !loaded || !legacyDismissed(accountId)) return;
-    rememberDismissed(accountId, true);
-    forgetLegacy(accountId);
-  }, [accountId, loaded]);
+  const dismissed = useDismissedNotices((state) => (accountId ? accountId in state.value : false));
   const hasDevices = useAccountNotSetUp((state) => state.hasDevices);
   useEffect(() => {
     if (!accountId || !hasDevices || !dismissed) return;
     rememberDismissed(accountId, false);
-    forgetLegacy(accountId);
   }, [accountId, hasDevices, dismissed]);
   const dismiss = () => {
     if (accountId) rememberDismissed(accountId, true);

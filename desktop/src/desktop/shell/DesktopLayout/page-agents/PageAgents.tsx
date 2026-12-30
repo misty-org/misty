@@ -13,7 +13,7 @@ import {
 } from "@misty/ui";
 import { useAgentAccountId } from "@/features/agents";
 import { useSessionRegistry, type AgentSession } from "@/features/sessions";
-import { WorkspaceSessionView } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceSessionView";
+import { WorkspaceSessionView } from "@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspaceSessionView";
 import { NewPageChat } from "./NewPageChat";
 import { PageNote } from "./PageNote";
 import { usePageAgents } from "./page_agents_store";

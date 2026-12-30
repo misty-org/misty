@@ -75,6 +75,10 @@ pub const BUILTIN_DISALLOWED_TOOLS: &[&str] = &[
 #[serde(rename_all = "camelCase")]
 pub struct BotLockdownConfig {
     pub enabled: bool,
+    /// For a Build chat with a computer of its own instead of a Bot: the CLI keeps the owner's own config folder and
+    /// sign-in, and `own_computer` closes everything else.
+    #[serde(default)]
+    pub chat: bool,
     /// Bot permission mode: `"ask"`, `"approved_ahead"`, or `"bypass"`.
     pub permission_mode: String,
     /// Per-Bot isolated config directory (`CLAUDE_CONFIG_DIR` / `CODEX_HOME`).
@@ -82,12 +86,32 @@ pub struct BotLockdownConfig {
     /// MCP server name Misty registers (default `"misty"`).
     #[serde(default = "default_mcp_server")]
     pub allowed_mcp_server: String,
+    /// Additional MCP server names explicitly authorized for this Bot on both its signed card
+    /// and the Hub's enabled-for-bot state.
+    #[serde(default)]
+    pub extra_mcp_servers: Vec<String>,
+    /// Whether skills explicitly assigned to this Bot are enabled. When false, the `Skill`
+    /// built-in tool remains strictly disallowed.
+    #[serde(default)]
+    pub skills_enabled: bool,
     /// Optional explicit allowlist of tool names in addition to `mcp__<server>__*`.
     #[serde(default)]
     pub allowed_tools: Vec<String>,
     /// Built-in tools to pass to `--disallowedTools`.
     #[serde(default = "default_disallowed_tools")]
     pub disallowed_tools: Vec<String>,
+}
+
+/// Validates an MCP server key used in CLI `--allowedTools` / `mcp__<server>__*` patterns.
+/// Rejects empty strings, overly long names, special characters, and Misty's reserved name.
+pub fn is_valid_extra_mcp_server(name: &str, reserved_primary: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name != reserved_primary
+        && !name.starts_with('-')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 fn default_mcp_server() -> String {
@@ -110,12 +134,41 @@ impl BotLockdownConfig {
     pub fn for_bot(permission_mode: impl Into<String>, isolated_config_dir: PathBuf) -> Self {
         Self {
             enabled: true,
+            chat: false,
             permission_mode: permission_mode.into(),
             isolated_config_dir,
             allowed_mcp_server: default_mcp_server(),
+            extra_mcp_servers: Vec::new(),
+            skills_enabled: false,
             allowed_tools: Vec::new(),
             disallowed_tools: default_disallowed_tools(),
         }
+    }
+
+    /// Authorizes specific validated extra MCP server names in addition to Misty's own server.
+    /// Invalid names or duplicates are ignored so lockdown always fails closed.
+    pub fn with_extra_mcp_servers(mut self, servers: Vec<String>) -> Self {
+        self.extra_mcp_servers.clear();
+        for server in servers {
+            if is_valid_extra_mcp_server(&server, &self.allowed_mcp_server)
+                && !self.extra_mcp_servers.iter().any(|seen| seen == &server)
+            {
+                self.extra_mcp_servers.push(server);
+            }
+        }
+        self
+    }
+
+    /// Enables or disables the CLI `Skill` tool strictly for skills assigned to this Bot.
+    /// All other built-in tools (`Bash`, `Read`, `Write`, `WebFetch`, etc.) remain disallowed.
+    pub fn with_skills_enabled(mut self, enabled: bool) -> Self {
+        self.skills_enabled = enabled;
+        if enabled {
+            self.disallowed_tools.retain(|tool| tool != "Skill");
+        } else if !self.disallowed_tools.iter().any(|tool| tool == "Skill") {
+            self.disallowed_tools.push("Skill".to_owned());
+        }
+        self
     }
 
     pub fn is_ask_mode(&self) -> bool {
@@ -219,15 +272,35 @@ pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig)
     if !has_strict_mcp {
         spec.arg("--strict-mcp-config");
     }
-    if !has_disallowed && !config.disallowed_tools.is_empty() {
-        spec.arg("--disallowedTools")
-            .arg(config.disallowed_tools.join(","));
+    let disallowed: Vec<&str> = config
+        .disallowed_tools
+        .iter()
+        .map(String::as_str)
+        .filter(|tool| !(config.skills_enabled && *tool == "Skill"))
+        .collect();
+    if !has_disallowed && !disallowed.is_empty() {
+        spec.arg("--disallowedTools").arg(disallowed.join(","));
     }
     // Misty's own tool server checks every call and asks the owner for a signed answer when one is needed, so Claude
-    // Code doesn't ask a second, unsigned time. No other server can be loaded in a Bot run.
+    // Code doesn't ask a second, unsigned time. Extra MCP servers appear here ONLY when authorized on the Bot's
+    // signed card and enabled for this Bot in the Hub.
     if !spec.args.iter().any(|arg| arg == "--allowedTools") {
-        spec.arg("--allowedTools")
-            .arg(format!("mcp__{}", config.allowed_mcp_server));
+        let mut allowed = vec![format!("mcp__{}", config.allowed_mcp_server)];
+        // A chat's other servers go on asking, as they do in every chat.
+        let without_asking = if config.chat {
+            &[]
+        } else {
+            config.extra_mcp_servers.as_slice()
+        };
+        for server in without_asking {
+            if is_valid_extra_mcp_server(server, &config.allowed_mcp_server) {
+                allowed.push(format!("mcp__{server}"));
+            }
+        }
+        if config.skills_enabled {
+            allowed.push("Skill".to_owned());
+        }
+        spec.arg("--allowedTools").arg(allowed.join(","));
     }
     if !has_setting_sources {
         // Ignore user, project, and local `.claude/settings.json` hooks & personal MCP servers.
@@ -236,6 +309,9 @@ pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig)
     let settings = claude_settings_for_mode(&config.permission_mode, &[], true);
     if !has_settings {
         spec.arg("--settings").arg(settings.to_string());
+    }
+    if config.chat {
+        return;
     }
     set_env(
         &mut spec.env,
@@ -262,6 +338,11 @@ pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig)
 /// Applies Codex CLI lockdown flags and isolated `CODEX_HOME` directory.
 pub fn apply_codex_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig) {
     if !config.enabled {
+        return;
+    }
+    if config.chat {
+        // The chat's own list of what is off is among the arguments already. Nothing may be written here in any mode.
+        spec.arg("-c").arg("sandbox_mode=\"read-only\"");
         return;
     }
     set_env(
@@ -298,7 +379,9 @@ pub fn apply_codex_thread_config(
     config_map.insert("features.shell_tool".to_owned(), json!(false));
     config_map.insert("features.web_search_request".to_owned(), json!(false));
     config_map.insert("features.apply_patch_freeform".to_owned(), json!(false));
-    config_map.insert("project_doc_max_bytes".to_owned(), json!(0));
+    if !lockdown.chat {
+        config_map.insert("project_doc_max_bytes".to_owned(), json!(0));
+    }
     if lockdown.is_ask_mode() {
         config_map.insert("autoAllowBashIfSandboxed".to_owned(), json!(false));
     }
@@ -313,12 +396,20 @@ pub fn verify_reported_tools(
     if !config.enabled {
         return Ok(());
     }
-    let prefix = format!("mcp__{}__", config.allowed_mcp_server);
+    let primary_prefix = format!("mcp__{}__", config.allowed_mcp_server);
+    let extra_prefixes: Vec<String> = config
+        .extra_mcp_servers
+        .iter()
+        .filter(|srv| is_valid_extra_mcp_server(srv, &config.allowed_mcp_server))
+        .map(|srv| format!("mcp__{srv}__"))
+        .collect();
     let unexpected: Vec<&str> = reported_tools
         .iter()
         .map(String::as_str)
         .filter(|tool| {
-            !tool.starts_with(&prefix)
+            !tool.starts_with(&primary_prefix)
+                && !extra_prefixes.iter().any(|prefix| tool.starts_with(prefix))
+                && !(config.skills_enabled && *tool == "Skill")
                 && !config.allowed_tools.iter().any(|allowed| allowed == tool)
         })
         .collect();
@@ -326,7 +417,12 @@ pub fn verify_reported_tools(
         Ok(())
     } else {
         Err(format!(
-            "Refused Bot run: CLI exposed unexpected tool(s) outside Misty's MCP server: {}",
+            "{}: {}",
+            if config.chat {
+                "This chat has its own computer, and the agent still had tools that work on yours, so it was stopped"
+            } else {
+                "Refused Bot run: CLI exposed unexpected tool(s) outside authorized MCP servers"
+            },
             unexpected.join(", ")
         ))
     }
@@ -470,5 +566,58 @@ mod tests {
         assert!(err.contains("Bash") && err.contains("WebFetch"), "{err}");
         let foreign = verify_reported_tools(&["mcp__personal__ssh".into()], &cfg).unwrap_err();
         assert!(foreign.contains("mcp__personal__ssh"), "{foreign}");
+        let unallowed_skill = verify_reported_tools(&["Skill".into()], &cfg).unwrap_err();
+        assert!(unallowed_skill.contains("Skill"), "{unallowed_skill}");
+    }
+
+    #[test]
+    fn extra_authorized_mcp_servers_and_skills_are_scoped_strictly() {
+        let cfg = test_config("ask")
+            .with_extra_mcp_servers(vec![
+                "linear".into(),
+                "misty".into(),
+                "../evil".into(),
+                "linear".into(),
+            ])
+            .with_skills_enabled(true);
+        assert_eq!(cfg.extra_mcp_servers, vec!["linear".to_owned()]);
+        assert!(cfg.skills_enabled);
+        assert!(!cfg.disallowed_tools.iter().any(|t| t == "Skill"));
+        assert!(cfg.disallowed_tools.iter().any(|t| t == "Bash"));
+
+        let mut spec = CommandSpec {
+            program: PathBuf::from("claude"),
+            args: Vec::new(),
+            env: Vec::new(),
+            cwd: PathBuf::from("/tmp/job"),
+        };
+        apply_claude_lockdown(&mut spec, &cfg);
+        let args: Vec<String> = spec
+            .args
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(args
+            .windows(2)
+            .any(|w| w[0] == "--allowedTools" && w[1] == "mcp__misty,mcp__linear,Skill"));
+        let disallowed = args
+            .windows(2)
+            .find(|w| w[0] == "--disallowedTools")
+            .unwrap()[1]
+            .as_str();
+        assert!(!disallowed.split(',').any(|t| t == "Skill"));
+        assert!(disallowed.split(',').any(|t| t == "Bash"));
+
+        assert!(verify_reported_tools(
+            &[
+                "mcp__misty__memory_recall".into(),
+                "mcp__linear__list_issues".into(),
+                "Skill".into(),
+            ],
+            &cfg
+        )
+        .is_ok());
+        assert!(verify_reported_tools(&["mcp__notion__search".into()], &cfg).is_err());
+        assert!(verify_reported_tools(&["Bash".into()], &cfg).is_err());
     }
 }

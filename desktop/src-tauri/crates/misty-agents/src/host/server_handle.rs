@@ -1,15 +1,15 @@
 //! Host client message dispatch extracted from `server.rs`.
 
 use std::sync::atomic::Ordering;
-use std::time::Duration;
 
 use misty_core::protocol::wire::{check_client_version, VersionCheck};
-use misty_core::protocol::{ClientKind, ClientMessage, HostError, Reply, Welcome, PROTOCOL_VERSION};
+use misty_core::protocol::{
+    ClientKind, ClientMessage, HostError, Reply, Welcome, PROTOCOL_VERSION,
+};
 
-use crate::host::engines;
-use crate::host::peer::{Peer, PeerClass};
-use crate::host::processes;
-use crate::host::shells;
+use crate::host::remote::peer::{Peer, PeerClass};
+use crate::host::runs::engines;
+use crate::host::runs::processes;
 use crate::host::terminals;
 
 use super::{admits, json_reply, refused, terminal_may, Handled, Host, VERSION};
@@ -84,8 +84,12 @@ impl Host {
                 | ClientMessage::ChatTurns { .. }
                 | ClientMessage::Workflows { .. }
                 | ClientMessage::BotComputer { .. }
+                | ClientMessage::Build { .. }
                 | ClientMessage::StopAllBots
         ) && (peer.class != PeerClass::App || *hello != Some(ClientKind::App))
+            // The owner's own `misty` command, and only its one area.
+            && !(peer.class == PeerClass::Terminal
+                && matches!(&body, ClientMessage::Build { area, .. } if area == "command"))
         {
             return Handled::Now(
                 Err(HostError::Denied(
@@ -201,10 +205,13 @@ impl Host {
                 rows,
                 pixel_width,
                 pixel_height,
-            } => now(done(
-                self.terminals
-                    .resize(&id, cols, rows, pixel_width, pixel_height),
-            )),
+            } => now(done(self.terminals.resize(
+                &id,
+                cols,
+                rows,
+                pixel_width,
+                pixel_height,
+            ))),
             ClientMessage::TerminalClose { id } => {
                 self.terminals.close(&id);
                 now(Ok(Reply::Done))
@@ -221,46 +228,6 @@ impl Host {
                 .terminals
                 .read_text(&id, lines)
                 .map(|text| Reply::TerminalText { id, text })),
-            ClientMessage::ShellRun {
-                job,
-                workspace,
-                command,
-                timeout_ms,
-                folder,
-            } => {
-                let shells = self.shells.clone();
-                let clients = self.clients.clone();
-                let request = shells::ShellRequest {
-                    command,
-                    timeout: Some(Duration::from_millis(timeout_ms)),
-                    folder: folder.map(|(root, writable)| shells::SharedFolder { root, writable }),
-                };
-                self.runtime().spawn(async move {
-                    let result = shells
-                        .run(job, workspace, request)
-                        .await
-                        .map(|outcome| {
-                            Reply::Shell(misty_core::protocol::ShellResult {
-                                exit_code: outcome.exit_code,
-                                stdout: outcome.stdout,
-                                stderr: outcome.stderr,
-                                timed_out: outcome.timed_out,
-                                truncated: outcome.truncated,
-                                shared_folder: outcome.shared_folder.map(str::to_owned),
-                            })
-                        })
-                        .map_err(HostError::Failed);
-                    clients.reply(client, req, result);
-                });
-                Handled::Later
-            }
-            ClientMessage::ShellCancel { job } => {
-                self.shells.cancel(&job);
-                now(Ok(Reply::Done))
-            }
-            ClientMessage::ShellForget { workspace } => now(done(
-                self.shells.forget(&workspace).map_err(HostError::Failed),
-            )),
             ClientMessage::ProcessSpawn {
                 process,
                 run_id,
@@ -361,7 +328,7 @@ impl Host {
                 Handled::Later
             }
             ClientMessage::GitInfo { path } => {
-                self.later(client, req, move || crate::host::git::info(&path));
+                self.later(client, req, move || crate::host::projects::git::info(&path));
                 Handled::Later
             }
             ClientMessage::EngineOpen {
@@ -388,12 +355,26 @@ impl Host {
                 input,
                 client_message_id,
                 skills,
-            } => self.engine_later(
-                client,
-                req,
-                self.engines
-                    .send(&session, run_id, &input, client_message_id, skills),
-            ),
+            } => {
+                // Words added to an answer under way still go through.
+                let conversation = crate::host::runs::journal::conversation_of(&session).to_owned();
+                if !self.remote.turn_is_open(&conversation) {
+                    if let Err(why) =
+                        crate::host::build::chats::may_take_turn(&self.remote, &conversation)
+                            .and_then(|()| {
+                                self.remote.build.swarms.may_take_turn(&conversation, false)
+                            })
+                    {
+                        return Handled::Now(Err(HostError::Failed(why)), false);
+                    }
+                }
+                self.engine_later(
+                    client,
+                    req,
+                    self.engines
+                        .send(&session, run_id, &input, client_message_id, skills),
+                )
+            }
             ClientMessage::EngineStop { session, by, force } => {
                 self.engine_later(client, req, self.engines.stop(&session, by, force))
             }
@@ -544,6 +525,20 @@ impl Host {
             ClientMessage::BotComputer { ask } => {
                 let remote = self.remote.clone();
                 let fut = Box::pin(async move { remote.handle_bot_computer(&ask).await });
+                self.engine_later(client, req, Ok(fut))
+            }
+            ClientMessage::Build { area, ask } => {
+                let remote = self.remote.clone();
+                let fut = Box::pin(async move {
+                    let asked = serde_json::from_str(&ask).map_err(|error| {
+                        HostError::Failed(format!("That can't be read: {error}"))
+                    })?;
+                    let answer = remote
+                        .handle_build(&area, asked, crate::host::build::Caller::App)
+                        .await
+                        .map_err(HostError::Failed)?;
+                    Ok(Reply::Json(answer.to_string()))
+                });
                 self.engine_later(client, req, Ok(fut))
             }
             ClientMessage::StopAllBots => {

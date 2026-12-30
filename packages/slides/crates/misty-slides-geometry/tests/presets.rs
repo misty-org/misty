@@ -1,5 +1,5 @@
-//! The generated table: completeness against the schema, GEO-01 and GEO-02a to GEO-02e, sanity of
-//! all 187 + 41, hand-computed goldens, reproducibility.
+//! The generated table: completeness against the schema, the generated geometry's rules, sanity
+//! of all 187 + 41, hand-computed goldens, reproducibility.
 
 use std::path::Path;
 
@@ -158,7 +158,7 @@ fn every_definition_draws_at_a_normal_size() {
     }
 }
 
-/// GEO-02d is the rule this enforces for every shape: the text rectangle is never
+/// This is the rule this enforces for every shape: the text rectangle is never
 /// inside out, here at the default adjusts.
 #[test]
 fn text_rectangles_are_not_inverted() {
@@ -246,7 +246,8 @@ fn every_position_scales_with_the_shape() {
     }
 }
 
-// ---------------------------------------------------------------- GEO-01 and GEO-02a to GEO-02e
+// ---------------------------------------------------------------- The
+// generated geometry's rules
 
 /// Reflection in the horizontal midline.
 fn mirrored(p: Point, h: f64) -> Point {
@@ -263,7 +264,7 @@ fn signed_area(points: &[Point]) -> f64 {
     sum
 }
 
-/// GEO-01. Pins the override: upArrow is downArrow reflected top to bottom at every
+/// Pins the override: upArrow is downArrow reflected top to bottom at every
 /// adjust and size, as a set of vertices, with the winding of its siblings kept.
 #[test]
 fn up_arrow_is_the_mirror_of_down_arrow() {
@@ -379,7 +380,7 @@ fn up_arrow_golden() {
     );
 }
 
-/// GEO-01's other half: the duplicate must remain a single, correct upDownArrow.
+/// The other half: the duplicate must remain a single, correct upDownArrow.
 #[test]
 fn up_down_arrow_is_present_once_and_is_not_an_up_arrow() {
     let count = preset_shapes()
@@ -406,7 +407,7 @@ fn text_no_shape_exists_and_draws_nothing() {
     assert_rect(&g, 0.0, 0.0, 1000.0, 500.0);
 }
 
-/// GEO-02b: `cd3` in the source is corrected to `cd2`.
+/// `cd3` in the source is corrected to `cd2`.
 #[test]
 fn curved_left_arrow_site_faces_left() {
     let g = preset_shape("curvedLeftArrow")

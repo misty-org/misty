@@ -17,12 +17,6 @@ export const useServerConversations = create<{
   byId: Record<string, ServerConversation>;
 }>(() => ({ account: "", byId: {} }));
 
-/** Takes a deleted conversation off the list before the server's next one arrives. */
-export const dropServerConversation = (id: string) =>
-  useServerConversations.setState((state) => ({
-    byId: Object.fromEntries(Object.entries(state.byId).filter(([key]) => key !== id)),
-  }));
-
 const time = (iso?: string) => Date.parse(iso ?? "") || Date.now();
 
 /** A conversation from the server, as the lists on this device show it. */
@@ -32,7 +26,6 @@ export const serverSession = (account: string, row: ServerConversation): AgentSe
   workspaceId: row.workspace_id,
   workspaceName: row.title || row.workspace_id,
   checkoutId: "default",
-  checkoutLabel: "default",
   activeDeviceId: row.device_id,
   activeDeviceName: row.device_id,
   ownerLeaseEpoch: row.revision,
@@ -41,7 +34,6 @@ export const serverSession = (account: string, row: ServerConversation): AgentSe
   model: "",
   status: classifySessionStatus(row.status),
   statusDetail: "",
-  linkedTaskId: null,
   linkedSpaceId: null,
   linkedTaskKey: null,
   archived: Boolean(row.archived_at),

@@ -11,8 +11,10 @@ import {
 import { listWaiting, seenWaiting, waitingTopic, type WaitingItem } from "@misty/work/bots/waiting";
 import { subscribeAccountEvents } from "@/api/account_events";
 import { apiRequest } from "@/api/client/request";
-import { parseBotWorkspaceId, useBotsStore } from "@/features/sessions";
+import { useBotsStore } from "@/features/sessions";
 import { invoke } from "@/native/invoke";
+import { recordNotification } from "@/features/notifications";
+import { severityEnabledForHost } from "@/shared/lib/notification_preferences";
 import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
 import { errorText } from "@/shared/lib/format";
 import { requestOpenRoute } from "@/shared/lib/open_route";
@@ -42,32 +44,45 @@ export const isBotsRoute = (route: string | undefined) => route?.split(/[?#]/)[0
 
 /** Where a Bot, what it does for a group, making one, or what an agent asked opens. */
 export function botsPath(
-  open: { bot?: string; chat?: string; making?: boolean; waiting?: string } = {},
+  open: {
+    bot?: string;
+    chat?: string;
+    making?: boolean;
+    waiting?: string;
+    seedTitle?: string;
+    fromThread?: string;
+    seedJob?: string;
+  } = {},
 ): string {
   const query = new URLSearchParams();
   if (open.bot) query.set("bot", open.bot);
   if (open.chat) query.set("chat", open.chat);
   if (open.making) query.set("new", "1");
   if (open.waiting) query.set("waiting", open.waiting);
+  if (open.seedTitle) query.set("seed_title", open.seedTitle);
+  if (open.fromThread) query.set("from_thread", open.fromThread);
+  if (open.seedJob) query.set("seed_job", open.seedJob);
   return `${botsRoute}${query.size ? `?${query.toString()}` : ""}`;
 }
 
 /** What a Bot's address points at. */
 export function botsPlace(route: string) {
   const query = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "");
+  const seedTitle = query.get("seed_title") ?? "";
+  const fromThread = query.get("from_thread") ?? "";
+  const seedJob = query.get("seed_job") ?? query.get("bot_idea") ?? "";
   return {
     bot: query.get("bot") ?? "",
     chat: query.get("chat") ?? "",
-    making: query.get("new") === "1",
+    making:
+      query.get("new") === "1" ||
+      query.get("making") === "1" ||
+      Boolean(seedTitle || fromThread || seedJob),
     waiting: query.get("waiting") ?? "",
+    seedTitle,
+    fromThread,
+    seedJob,
   };
-}
-
-/** The address of a Bot that a saved tab or link still has as a workspace. */
-export function oldBotRoute(route: string): string | undefined {
-  const query = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "");
-  const bot = query.get("bot") || parseBotWorkspaceId(query.get("workspace"));
-  return bot ? botsPath({ bot }) : undefined;
 }
 
 const put = (chat: BotConversation) =>
@@ -114,11 +129,25 @@ const noticeWords: Record<WaitingItem["kind"], string> = {
 /** Says that a Bot finished, got stuck or needs its owner. */
 function tell(item: WaitingItem): void {
   const bot = useBotsStore.getState().botsById[item.bot_id];
-  if (!bot || useDoNotDisturb.getState().value) return;
+  if (!bot) return;
   const focused = document.hasFocus();
   if (focused && getState().openChat === item.conversation_id) return;
   const title = `${bot.name} ${noticeWords[item.kind]}`;
   const route = botsPath({ bot: item.bot_id, chat: item.conversation_id });
+  const severity =
+    item.kind === "failed" ? "failure" : item.kind === "finished" ? "done" : "needs_action";
+  recordNotification({
+    dedupeKey: `bot:${item.id}:${item.kind}`,
+    severity,
+    source: "bot",
+    title,
+    body: item.title,
+    route,
+    botId: item.bot_id,
+    hostName: bot.deviceName || undefined,
+    playSound: true,
+  });
+  if (useDoNotDisturb.getState().value || !severityEnabledForHost(severity)) return;
   if (focused || !hasTauriInternals()) {
     notify({
       id: `bot-${item.id}`,

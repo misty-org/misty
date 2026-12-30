@@ -3,16 +3,20 @@ use tauri::Manager;
 use tauri::{AppHandle, Runtime, Webview};
 
 #[cfg(target_os = "macos")]
+use objc2::rc::Retained;
+#[cfg(target_os = "macos")]
 use objc2::runtime::{AnyObject, Bool};
 #[cfg(target_os = "macos")]
 use objc2::{class, msg_send};
 #[cfg(target_os = "macos")]
 use objc2_app_kit::{NSWindow, NSWindowStyleMask};
 #[cfg(target_os = "macos")]
-use objc2_foundation::{NSRect, NSString};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSRect, NSString};
 
 #[cfg(target_os = "macos")]
 use std::ffi::c_void;
+#[cfg(target_os = "macos")]
+use std::ptr::NonNull;
 
 #[cfg(target_os = "macos")]
 type ObjCId = *mut AnyObject;
@@ -81,7 +85,7 @@ pub fn set_traffic_lights_visible<R: Runtime>(
                     "easeInEaseOut"
                 };
                 let mut moves: Vec<(ObjCId, f64, f64)> = Vec::with_capacity(3);
-                for kind in 0..3_i64 {
+                for kind in 0..3_usize {
                     let button: ObjCId = msg_send![ns_window, standardWindowButton: kind];
                     if button.is_null() {
                         continue;
@@ -94,14 +98,12 @@ pub fn set_traffic_lights_visible<R: Runtime>(
                     }
                     let _: () = msg_send![button, setWantsLayer: Bool::YES];
                     let (shown_x, shown_y) = in_flight(button);
-                    let leading: ObjCId =
-                        msg_send![constraints, objectAtIndex: (kind as usize) * 4];
+                    let leading: ObjCId = msg_send![constraints, objectAtIndex: kind * 4];
                     let rest = rest_x + TRAFFIC_LIGHT_SPACING * kind as f64;
                     let target_x = if visible { rest } else { rest - distance };
                     let from_x: f64 = msg_send![leading, constant];
                     let _: () = msg_send![leading, setConstant: target_x];
-                    let top: ObjCId =
-                        msg_send![constraints, objectAtIndex: (kind as usize) * 4 + 1];
+                    let top: ObjCId = msg_send![constraints, objectAtIndex: kind * 4 + 1];
                     let frame: NSRect = msg_send![button, frame];
                     let rest = rest_y - frame.size.height / 2.0;
                     let target_y = if visible { rest } else { rest - rise };
@@ -244,7 +246,7 @@ unsafe fn remember_placement(ns_window: ObjCId, offset_x: f64, offset_y: f64) {
 
 #[cfg(target_os = "macos")]
 unsafe fn hide_buttons(ns_window: ObjCId) {
-    for kind in 0..3_i64 {
+    for kind in 0..3_usize {
         let button: ObjCId = msg_send![ns_window, standardWindowButton: kind];
         if !button.is_null() {
             let _: () = msg_send![button, setHidden: Bool::YES];
@@ -254,7 +256,7 @@ unsafe fn hide_buttons(ns_window: ObjCId) {
 
 #[cfg(target_os = "macos")]
 unsafe fn show_buttons(ns_window: ObjCId) {
-    for kind in 0..3_i64 {
+    for kind in 0..3_usize {
         let button: ObjCId = msg_send![ns_window, standardWindowButton: kind];
         if !button.is_null() {
             let _: () = msg_send![button, setHidden: Bool::NO];
@@ -300,26 +302,30 @@ pub fn release_traffic_lights_later<R: Runtime>(webview: Webview<R>) {
 
 #[cfg(target_os = "macos")]
 pub fn install() {
-    unsafe fn observe(name: &str, block: *const c_void) {
-        let center: ObjCId = msg_send![class!(NSNotificationCenter), defaultCenter];
+    unsafe fn observe(
+        center: &NSNotificationCenter,
+        name: &str,
+        block: &block2::RcBlock<dyn Fn(NonNull<NSNotification>)>,
+    ) {
         let name = NSString::from_str(name);
-        let nil: ObjCId = std::ptr::null_mut();
-        let _: ObjCId = msg_send![
-            center,
-            addObserverForName: &*name,
-            object: nil,
-            queue: nil,
-            usingBlock: block
-        ];
+        let token =
+            center.addObserverForName_object_queue_usingBlock(Some(&name), None, None, block);
+        std::mem::forget(token);
     }
-    let leaving = block2::RcBlock::new(|notification: *mut c_void| unsafe {
-        let window: ObjCId = msg_send![notification as ObjCId, object];
+    let leaving = block2::RcBlock::new(|notification: NonNull<NSNotification>| unsafe {
+        let Some(window) = notification.as_ref().object() else {
+            return;
+        };
+        let window = Retained::as_ptr(&window) as ObjCId;
         if !window.is_null() && placement(window).is_some() {
             hide_buttons(window);
         }
     });
-    let left = block2::RcBlock::new(|notification: *mut c_void| unsafe {
-        let window: ObjCId = msg_send![notification as ObjCId, object];
+    let left = block2::RcBlock::new(|notification: NonNull<NSNotification>| unsafe {
+        let Some(window) = notification.as_ref().object() else {
+            return;
+        };
+        let window = Retained::as_ptr(&window) as ObjCId;
         if window.is_null() {
             return;
         }
@@ -327,24 +333,23 @@ pub fn install() {
             position_traffic_lights(window, offset_x, offset_y);
         }
     });
-    let stayed = block2::RcBlock::new(|notification: *mut c_void| unsafe {
-        let window: ObjCId = msg_send![notification as ObjCId, object];
+    let stayed = block2::RcBlock::new(|notification: NonNull<NSNotification>| unsafe {
+        let Some(window) = notification.as_ref().object() else {
+            return;
+        };
+        let window = Retained::as_ptr(&window) as ObjCId;
         if !window.is_null() && placement(window).is_some() {
             show_buttons(window);
         }
     });
     unsafe {
+        let center = NSNotificationCenter::defaultCenter();
+        observe(&center, "NSWindowWillExitFullScreenNotification", &leaving);
+        observe(&center, "NSWindowDidExitFullScreenNotification", &left);
         observe(
-            "NSWindowWillExitFullScreenNotification",
-            &*leaving as *const _ as *const c_void,
-        );
-        observe(
-            "NSWindowDidExitFullScreenNotification",
-            &*left as *const _ as *const c_void,
-        );
-        observe(
+            &center,
             "NSWindowDidFailToExitFullScreenNotification",
-            &*stayed as *const _ as *const c_void,
+            &stayed,
         );
     }
     std::mem::forget((leaving, left, stayed));
@@ -361,9 +366,9 @@ pub unsafe fn position_traffic_lights(ns_window: ObjCId, offset_x: f64, offset_y
         return;
     }
 
-    let close_button: ObjCId = msg_send![ns_window, standardWindowButton: 0_i64];
-    let miniaturize_button: ObjCId = msg_send![ns_window, standardWindowButton: 1_i64];
-    let zoom_button: ObjCId = msg_send![ns_window, standardWindowButton: 2_i64];
+    let close_button: ObjCId = msg_send![ns_window, standardWindowButton: 0_usize];
+    let miniaturize_button: ObjCId = msg_send![ns_window, standardWindowButton: 1_usize];
+    let zoom_button: ObjCId = msg_send![ns_window, standardWindowButton: 2_usize];
 
     if close_button.is_null() {
         return;

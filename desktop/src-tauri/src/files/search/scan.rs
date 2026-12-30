@@ -3,21 +3,24 @@
 //! just the paths that changed. The walk is the disk gate's own (`walk`), over checked folder
 //! handles that never follow a link and skip closed places. Walked entries are compared with the
 //! manifest read-only, and the index's one writer is touched only once a change appears, so an
-//! unchanged tree costs reads alone. The whole walk goes one top folder of home at a time, saving
-//! after each, so a walk cut short (Misty quit, the person turned indexing off) picks up after the
-//! last folder it finished, with the disk's events since it began replayed over the rest.
+//! unchanged tree costs reads alone. The whole walk goes one part at a time: the folders of home, in
+//! order, and theirs, a few levels down. It saves its place after each folder of home and every few
+//! seconds in between, so a walk cut short (Misty quit, the person turned indexing off) picks up
+//! after the last part it finished, with the disk's events since it began replayed over the rest.
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
     ffi::OsString,
     hash::{BuildHasher, BuildHasherDefault, DefaultHasher},
     io,
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 use misty_core::files::{
     disk::{
+        placeholder_flags,
         walk::{walk as walk_checked, WalkFlow, WalkFor},
-        CheckedDir, ItemKind,
+        CheckedDir, ItemKind, WalkStep,
     },
     Access,
 };
@@ -26,6 +29,9 @@ use super::catalog::{self, Catalog, Signature};
 use super::filter::{Pacer, ScanFilter, MAX_DEPTH};
 
 const COMMIT_EVERY: u64 = 25_000;
+/// How far below home a folder is still a part of its own, walked and saved by itself.
+const PART_DEPTH: usize = 4;
+const SAVE_EVERY: Duration = Duration::from_secs(10);
 const STOPPED: &str = "Indexing was stopped.";
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -123,16 +129,14 @@ impl<'a> Sink<'a> {
         self.seen.insert(key_hash(path));
     }
 
-    pub(super) fn remove_missing(&mut self, root: &str) -> Result<(), String> {
-        let seen = self.changes.unchanged + self.changes.updated + self.changes.added;
-        if catalog::count_below(&self.catalog.manifest, root)? == seen {
-            return Ok(());
+    /// Drops what the list has directly inside `root`, with all below it, if the walk didn't meet it.
+    fn remove_missing(&mut self, root: &str) -> Result<(), String> {
+        for child in catalog::children_below(&self.catalog.manifest, root)? {
+            if !self.seen.contains(&key_hash(&child)) {
+                self.remove_unseen(&child)?;
+            }
         }
-        let missing = catalog::paths_below(&self.catalog.manifest, root)?
-            .into_iter()
-            .filter(|path| !self.seen.contains(&key_hash(path)))
-            .collect();
-        self.remove(missing)
+        Ok(())
     }
 
     pub(super) fn remove_unseen(&mut self, path: &str) -> Result<(), String> {
@@ -202,8 +206,21 @@ fn walk(
     pacer: &mut Pacer,
     keep_going: &dyn Fn() -> bool,
 ) -> Result<(), String> {
+    walk_into(start, depth, filter, sink, pacer, keep_going)?
+        .map_err(|error| super::super::failed(start, error))
+}
+
+/// Walks all below `start`. The inner error is `start` itself not opening.
+fn walk_into(
+    start: &Path,
+    depth: usize,
+    filter: &ScanFilter,
+    sink: &mut Sink<'_>,
+    pacer: &mut Pacer,
+    keep_going: &dyn Fn() -> bool,
+) -> Result<io::Result<()>, String> {
     let mut failure: Option<String> = None;
-    let mut visit = |step: misty_core::files::disk::WalkStep<'_>| -> io::Result<WalkFlow> {
+    let mut visit = |step: WalkStep<'_>| -> io::Result<WalkFlow> {
         if !keep_going() {
             failure = Some(STOPPED.to_owned());
             return Ok(WalkFlow::Stop);
@@ -222,7 +239,7 @@ fn walk(
             failure = Some(error);
             return Ok(WalkFlow::Stop);
         }
-        if folder && misty_core::files::disk::placeholder_flags(step.item.flags) {
+        if folder && placeholder_flags(step.item.flags) {
             return Ok(WalkFlow::SkipDir);
         }
         Ok(WalkFlow::Continue)
@@ -231,53 +248,124 @@ fn walk(
     if let Some(failure) = failure {
         return Err(failure);
     }
-    walked.map_err(|error| super::super::failed(start, error))
+    Ok(walked)
 }
 
-fn top_folders(
-    home: &Path,
-    filter: &ScanFilter,
-    sink: &mut Sink<'_>,
-    keep_going: &dyn Fn() -> bool,
-) -> Result<Vec<String>, String> {
-    let mut folders = Vec::new();
-    let mut failure: Option<String> = None;
-    let mut visit = |step: misty_core::files::disk::WalkStep<'_>| -> io::Result<WalkFlow> {
-        if !keep_going() {
-            failure = Some(STOPPED.to_owned());
-            return Ok(WalkFlow::Stop);
-        }
-        let path = step.dir.path().join(&step.item.name);
-        let folder = step.item.kind == ItemKind::Dir;
-        if folder && filter.excludes(&path) {
-            return Ok(WalkFlow::SkipDir);
-        }
-        if let Some(doc) = kind_doc(&path, step.item.kind, step.item.len, step.item.modified) {
-            if let Err(error) = sink.accept(doc) {
-                failure = Some(error);
+/// One walk of the home folder.
+struct Scan<'a> {
+    home: &'a Path,
+    filter: ScanFilter,
+    sink: Sink<'a>,
+    pacer: Pacer,
+    keep_going: &'a dyn Fn() -> bool,
+    /// The last part an earlier try of this walk finished.
+    after: Option<PathBuf>,
+    part_done: &'a mut dyn FnMut(&Catalog, &str) -> Result<(), String>,
+    save_every: Duration,
+    saved: Instant,
+}
+
+impl Scan<'_> {
+    /// Takes in what is directly inside `folder` and answers with the folders to go into, in the
+    /// order a later try can pick up from.
+    fn list(&mut self, folder: &Path, depth: usize) -> Result<io::Result<Vec<OsString>>, String> {
+        let Self {
+            filter,
+            sink,
+            pacer,
+            keep_going,
+            ..
+        } = self;
+        let mut folders = Vec::new();
+        let mut failure: Option<String> = None;
+        let mut visit = |step: WalkStep<'_>| -> io::Result<WalkFlow> {
+            if !keep_going() {
+                failure = Some(STOPPED.to_owned());
                 return Ok(WalkFlow::Stop);
             }
+            pacer.pace();
+            let path = step.dir.path().join(&step.item.name);
+            let is_dir = step.item.kind == ItemKind::Dir;
+            if is_dir && (depth + 1 >= MAX_DEPTH || filter.excludes(&path)) {
+                return Ok(WalkFlow::SkipDir);
+            }
+            if let Some(doc) = kind_doc(&path, step.item.kind, step.item.len, step.item.modified) {
+                if let Err(error) = sink.accept(doc) {
+                    failure = Some(error);
+                    return Ok(WalkFlow::Stop);
+                }
+            }
+            if is_dir && !placeholder_flags(step.item.flags) {
+                folders.push(step.item.name.clone());
+            }
+            Ok(WalkFlow::SkipDir)
+        };
+        let walked = walk_checked(folder, Access::Read, WalkFor::Files, &mut visit);
+        if let Some(failure) = failure {
+            return Err(failure);
         }
-        if folder {
-            folders.push(step.item.name.to_string_lossy().into_owned());
-            return Ok(WalkFlow::SkipDir);
-        }
-        Ok(WalkFlow::Continue)
-    };
-    let walked = walk_checked(home, Access::Read, WalkFor::Files, &mut visit);
-    if let Some(failure) = failure {
-        return Err(failure);
+        folders.sort();
+        Ok(walked.map(|()| folders))
     }
-    walked.map_err(|error| super::super::failed(home, error))?;
-    folders.sort();
-    Ok(folders)
-}
 
-fn top_part<'p>(home: &Path, path: &'p str) -> Option<&'p str> {
-    let home = home.to_string_lossy();
-    let rest = path.strip_prefix(home.as_ref())?;
-    let rest = rest.trim_start_matches(['/', '\\']);
-    Some(rest.split(['/', '\\']).next().unwrap_or(rest))
+    fn finished_before(&self, part: &Path) -> bool {
+        self.after
+            .as_deref()
+            .is_some_and(|after| part == after || (part < after && !after.starts_with(part)))
+    }
+
+    /// Goes through the folder at `relative` below home, part by part.
+    fn folder(&mut self, relative: &Path, depth: usize) -> Result<(), String> {
+        let path = if depth == 0 {
+            self.home.to_path_buf()
+        } else {
+            self.home.join(relative)
+        };
+        let folders = match self.list(&path, depth)? {
+            Ok(folders) => folders,
+            Err(error) if depth == 0 => return Err(super::super::failed(&path, error)),
+            // It went, or can't be read, since its own folder was listed.
+            Err(_) => Vec::new(),
+        };
+        self.sink.remove_missing(&path.to_string_lossy())?;
+        for name in folders {
+            let part = relative.join(name);
+            if self.finished_before(&part) {
+                continue;
+            }
+            if depth + 1 < PART_DEPTH {
+                self.folder(&part, depth + 1)?;
+            } else {
+                self.whole(&part, depth + 1)?;
+            }
+            if depth == 0 || self.saved.elapsed() >= self.save_every {
+                self.save(&part)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Walks all below the folder at `relative` in one go.
+    fn whole(&mut self, relative: &Path, depth: usize) -> Result<(), String> {
+        let path = self.home.join(relative);
+        // As in `folder`, one that no longer opens only loses what the list had inside it.
+        let _ = walk_into(
+            &path,
+            depth,
+            &self.filter,
+            &mut self.sink,
+            &mut self.pacer,
+            self.keep_going,
+        )?;
+        self.sink.remove_unseen(&path.to_string_lossy())
+    }
+
+    fn save(&mut self, part: &Path) -> Result<(), String> {
+        self.sink.commit()?;
+        (self.part_done)(&*self.sink.catalog, &part.to_string_lossy())?;
+        self.saved = Instant::now();
+        Ok(())
+    }
 }
 
 pub(super) fn scan(
@@ -288,31 +376,50 @@ pub(super) fn scan(
     publish: &dyn Fn(),
     part_done: &mut dyn FnMut(&Catalog, &str) -> Result<(), String>,
 ) -> Result<Changes, String> {
-    let filter = ScanFilter::new(home);
+    scan_saving(
+        catalog,
+        home,
+        resume_after,
+        keep_going,
+        publish,
+        part_done,
+        SAVE_EVERY,
+    )
+}
+
+fn scan_saving(
+    catalog: &mut Catalog,
+    home: &Path,
+    resume_after: Option<&str>,
+    keep_going: &dyn Fn() -> bool,
+    publish: &dyn Fn(),
+    part_done: &mut dyn FnMut(&Catalog, &str) -> Result<(), String>,
+    save_every: Duration,
+) -> Result<Changes, String> {
+    let mut scan = Scan {
+        home,
+        filter: ScanFilter::new(home),
+        sink: Sink::new(catalog, publish),
+        pacer: Pacer::default(),
+        keep_going,
+        after: resume_after.map(PathBuf::from),
+        part_done,
+        save_every,
+        saved: Instant::now(),
+    };
+    scan.folder(Path::new(""), 0)?;
+    scan.sink.finish()
+}
+
+/// Drops what an earlier Misty indexed in places this one never reads.
+pub(super) fn forget_generated(
+    catalog: &mut Catalog,
+    home: &Path,
+    publish: &dyn Fn(),
+) -> Result<Changes, String> {
     let mut sink = Sink::new(catalog, publish);
-    let mut pacer = Pacer::default();
-    let folders = top_folders(home, &filter, &mut sink, keep_going)?;
-    let mut skipped: HashSet<String> = HashSet::new();
-    for name in &folders {
-        if resume_after.is_some_and(|done| name.as_str() <= done) {
-            skipped.insert(name.clone());
-            continue;
-        }
-        let path = home.join(name);
-        walk(&path, 1, &filter, &mut sink, &mut pacer, keep_going)?;
-        sink.remove_unseen(&path.to_string_lossy())?;
-        sink.commit()?;
-        part_done(&*sink.catalog, name)?;
-    }
-    if skipped.is_empty() {
-        sink.remove_missing(&home.to_string_lossy())?;
-    } else {
-        let missing = catalog::paths_below(&sink.catalog.manifest, &home.to_string_lossy())?
-            .into_iter()
-            .filter(|path| !sink.seen.contains(&key_hash(path)))
-            .filter(|path| top_part(home, path).is_none_or(|part| !skipped.contains(part)))
-            .collect();
-        sink.remove(missing)?;
+    for area in ScanFilter::new(home).generated_areas() {
+        sink.remove_unseen(&area.to_string_lossy())?;
     }
     sink.finish()
 }

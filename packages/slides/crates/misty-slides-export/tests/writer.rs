@@ -3,7 +3,7 @@
 
 use misty_slides_ooxml::{OoxmlLimits, XmlTree};
 
-/// `WR-11`: something new in a Strict deck takes the Strict spelling of an ECMA namespace,
+/// Something new in a Strict deck takes the Strict spelling of an ECMA namespace,
 /// and the released namespace of a Microsoft one. `a14:` lists the pre-release Office 2010
 /// namespace second, for reading only; Strict took the second entry of every list, so a new
 /// `a14` element was declared in the namespace no released PowerPoint reads.

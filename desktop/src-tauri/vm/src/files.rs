@@ -115,6 +115,15 @@ fn seen(dir: &Dir, path: &str) -> io::Result<Option<Seen>> {
     }))
 }
 
+/// Whether this is another branch's working folder. It lies in the project, but belongs to a chat of its own.
+fn is_worktree(path: &Path) -> bool {
+    let git = path.join(".git");
+    std::fs::symlink_metadata(&git).is_ok_and(|about| about.is_file() && about.len() < 8192)
+        && std::fs::read_to_string(&git).is_ok_and(|words| {
+            words.starts_with("gitdir:") && words.replace('\\', "/").contains("/worktrees/")
+        })
+}
+
 /// What the folder holds here: what the project doesn't ignore, and `more`, which belongs to it anyway.
 fn look_here<'a>(
     root: &Path,
@@ -130,7 +139,10 @@ fn look_here<'a>(
         .git_exclude(false)
         .require_git(false)
         .follow_links(false)
-        .filter_entry(|entry| !entry.file_name().to_str().is_some_and(is_git))
+        .filter_entry(|entry| {
+            !entry.file_name().to_str().is_some_and(is_git)
+                && !(entry.depth() > 0 && is_worktree(entry.path()))
+        })
         .build();
     for entry in walk.flatten() {
         if entry.file_type().is_none_or(|kind| kind.is_dir()) {

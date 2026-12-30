@@ -1,8 +1,8 @@
-import type { Source } from "@/features/files";
+import type { Source } from "@/features/file-access";
 import { countText } from "./format";
 import type { FileItem, FilesPlace } from "./model";
-import { serviceNamed, type StorageService } from "./storage_services";
-import { usePlacesStore } from "./use_files_places";
+import { serviceNamed, type StorageService } from "./settings/storage_services";
+import { usePlacesStore } from "./sidebar/use_files_places";
 
 /** What removing some items does, in words that hold for where each of them is. */
 export interface TrashWords {

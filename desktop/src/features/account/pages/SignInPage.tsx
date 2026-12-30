@@ -36,7 +36,7 @@ export default function SignIn() {
   const from =
     rawFrom && !rawFrom.startsWith("/signin") && !rawFrom.startsWith("/register")
       ? rawFrom
-      : routes.agents;
+      : routes.build;
   const addingAccount = Boolean(routeState?.addingAccount);
   const finishSignIn = useFinishSignIn(from, !user);
   const reauthenticateEmail = routeState?.reauthenticateEmail ?? "";

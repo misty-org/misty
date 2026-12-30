@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { pageLabel } from "@/features/browser/webviews/page_label";
 import { browserStore, useBrowserLibrary, useBrowserTabs } from "./browser_tabs";
+import { useLocalServers } from "./local_servers";
 import { looksLikeAddress, shownAddress } from "./web_address";
 import { searchEngine } from "./browser_actions";
 
@@ -14,7 +15,7 @@ export interface Visit {
 
 export type Suggestion = {
   id: string;
-  kind: "go" | "search" | "tab" | "bookmark" | "history";
+  kind: "go" | "search" | "tab" | "local" | "bookmark" | "history";
   label: string;
   detail: string;
   url: string;
@@ -51,6 +52,7 @@ const host = (url: string) => shownAddress(url).split("/")[0]!.toLowerCase();
 export function useSuggestions(typed: string, engine: string): Suggestion[] {
   const tabs = useBrowserTabs((state) => state.tabs);
   const active = useBrowserTabs((state) => state.active);
+  const localByTerminal = useLocalServers((state) => state.byTerminal);
   const { favorites, bookmarks } = useBrowserLibrary();
   const [found, setFound] = useState<{ typed: string; visits: Visit[] }>({ typed: "", visits: [] });
   const [ideas, setIdeas] = useState<{ typed: string; words: string[] }>({ typed: "", words: [] });
@@ -100,7 +102,23 @@ export function useSuggestions(typed: string, engine: string): Suggestion[] {
       removable: kind === "history",
     });
     const visits = found.typed === typed ? found.visits : [];
+    const localServers: Suggestion[] = Object.values(localByTerminal)
+      .flat()
+      .filter((server) =>
+        matches(server.origin, `${server.host}:${server.port} ${server.label ?? ""}`),
+      )
+      .slice(0, 4)
+      .map((server) => ({
+        id: `local:${server.origin}`,
+        kind: "local",
+        label: server.label
+          ? `${server.host}:${server.port} (${server.label})`
+          : `${server.host}:${server.port} (Local server)`,
+        detail: server.label ? `Local server, ${server.label}` : "Local server",
+        url: server.origin,
+      }));
     const pages: Suggestion[] = [
+      ...localServers,
       ...tabs
         .filter(
           (tab) => tab.id !== active && !tab.private && tab.url && matches(tab.url, tab.title),
@@ -141,5 +159,5 @@ export function useSuggestions(typed: string, engine: string): Suggestion[] {
       0,
       8,
     );
-  }, [typed, engine, tabs, active, favorites, bookmarks, found, ideas]);
+  }, [typed, engine, tabs, active, localByTerminal, favorites, bookmarks, found, ideas]);
 }

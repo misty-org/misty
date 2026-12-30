@@ -17,7 +17,7 @@
 //! [`CustomCallKey`] — the function, the version of the source that defined
 //! it, the calling cell, and the argument values and addresses — and either
 //! finds an answer or records the call as wanted and evaluates to `#BUSY!`,
-//! which is Excel's and ONLYOFFICE's value for a function still computing. The
+//! which is Excel's value for a function still computing. The
 //! host takes the wanted calls ([`CustomFunctionRuntime::take_pending`]),
 //! runs them, hands the answers back ([`CustomFunctionRuntime::resolve`]),
 //! and the cells that asked are recalculated, their dependents with them.
@@ -29,7 +29,7 @@
 //! # Volatility
 //!
 //! A function is volatile only when its JSDoc says so — Excel's `@volatile`,
-//! or ONLYOFFICE's `@calculateCell`. A volatile call's key carries the
+//! or `@calculateCell`. A volatile call's key carries the
 //! workbook's [`volatile_seed`](crate::Workbook::volatile_seed), the number the
 //! host moves on every edit-driven recalculation to reroll `RAND()`. So a
 //! volatile function is asked again exactly when `RAND()` rerolls, and *not*

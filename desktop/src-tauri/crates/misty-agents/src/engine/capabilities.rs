@@ -347,8 +347,8 @@ const ACP_GENERIC: Capabilities = Capabilities {
         emits_turn_completed: true,
         supports_interrupt: true,
         supports_native_resume: false,
-        supports_active_steering: false,
-        active_steering_interrupts_tools: false,
+        supports_active_steering: true,
+        active_steering_interrupts_tools: true,
         active_steering_accepts_attachments: false,
         active_steering_during_compaction: false,
         supports_queued_messages: true,
@@ -427,9 +427,20 @@ fn agy() -> Capabilities {
     caps.sessions.supports_model_switch_in_session = true;
     caps.sessions.supports_runtime_mode_switch_in_session = true;
     caps.turns.supports_native_resume = true;
+    caps.turns.supports_active_steering = true;
+    caps.turns.active_steering_interrupts_tools = false;
+    caps.turns.active_steering_accepts_attachments = true;
     caps.subagents.supports_subagents = true;
     caps.subagents.emits_subagent_lifecycle = true;
     caps.runtime_policy.enforcement = Enforcement::Native;
+    caps
+}
+
+fn devin() -> Capabilities {
+    let mut caps = named_acp(false, false);
+    caps.turns.supports_active_steering = true;
+    caps.turns.active_steering_interrupts_tools = false;
+    caps.turns.active_steering_accepts_attachments = false;
     caps
 }
 
@@ -468,6 +479,7 @@ impl Capabilities {
             EngineKind::Acp(AcpFlavor::Pi) => pi(),
             EngineKind::Acp(AcpFlavor::Muse) => named_acp(false, false),
             EngineKind::Acp(AcpFlavor::Fx) => named_acp(false, false),
+            EngineKind::Acp(AcpFlavor::Devin) => devin(),
             EngineKind::Acp(AcpFlavor::Ante) => {
                 let mut caps = named_acp(false, false);
                 caps.tools.supports_mcp_tools = false;
@@ -487,9 +499,15 @@ impl Capabilities {
         let fork = advertised(&session["fork"]);
         self.threads.can_fork_thread = fork;
         self.threads.can_fork_from_turn = false;
-        self.tools.accepts_images = agent["promptCapabilities"]["image"]
+        let accepts_images = agent["promptCapabilities"]["image"]
             .as_bool()
             .unwrap_or(false);
+        self.tools.accepts_images = accepts_images;
+        self.turns.active_steering_accepts_attachments = accepts_images;
+        if advertised(&session["steer"]) || advertised(&agent["promptCapabilities"]["steer"]) {
+            self.turns.supports_active_steering = true;
+            self.turns.active_steering_interrupts_tools = false;
+        }
     }
 
     pub fn apply_acp_session(&mut self, result: &Value) {

@@ -404,7 +404,7 @@ fn mark_run_bold(e: &BytesStart<'_>, runs: &mut [(bool, String)]) -> Result<(), 
     Ok(())
 }
 
-/// A note's text without the author line Excel writes at its top (XL-UX-039).
+/// A note's text without the author line Excel writes at its top.
 ///
 /// Excel stores a note's heading *in its text*: a bold run `"Name:"`, then a
 /// run that starts on a new line with the body. The name is also the note's
@@ -1092,8 +1092,8 @@ pub fn parse_worksheet(xml: &[u8], theme: &ThemePalette) -> Result<Worksheet, Im
                     root_namespaces = namespace_declarations(&e)?;
                 }
                 match e.local_name().as_ref() {
-                    // The worksheet's own extension list, carried verbatim
-                    // (`XL-FEAT-007`). Only the direct child of `<worksheet>`:
+                    // The worksheet's own extension list, carried verbatim.
+                    // Only the direct child of `<worksheet>`:
                     // a `<cfRule>` or `<dataValidation>` has its own, which
                     // belongs to that element.
                     b"extLst" if bounds.depth == 2 => ext_lst_from = Some(event_at),
@@ -1732,7 +1732,7 @@ pub type RawDefinedName = (
     misty_sheets_model::NameAttributes,
 );
 
-/// `<definedName>`'s attributes beyond name, scope and comment (`XL-FEAT-124`).
+/// `<definedName>`'s attributes beyond name, scope and comment.
 /// Reading only the three the editor shows made `hidden="1"` names come back
 /// visible, and macro names stop being macros, on the first save.
 fn read_name_attributes(

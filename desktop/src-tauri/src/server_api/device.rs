@@ -50,7 +50,9 @@ pub(crate) fn device_id(store: &misty_core::storage::store::Store) -> Result<Str
     rotate_device_id(store)
 }
 
-pub(crate) fn rotate_device_id(store: &misty_core::storage::store::Store) -> Result<String, String> {
+pub(crate) fn rotate_device_id(
+    store: &misty_core::storage::store::Store,
+) -> Result<String, String> {
     let id = format!("dev_{}", uuid::Uuid::new_v4().hyphenated());
     write(store, DEVICE_SCOPE, &serde_json::Value::String(id.clone()))?;
     Ok(id)
@@ -87,15 +89,41 @@ fn system_name() -> Option<String> {
 }
 
 #[cfg(target_os = "linux")]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads Linux /proc/version to detect WSLg environment for device naming"
+)]
+fn wsl_distro_name() -> Option<String> {
+    if let Ok(distro) = std::env::var("WSL_DISTRO_NAME") {
+        let trimmed = distro.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_owned());
+        }
+    }
+    let version = std::fs::read_to_string("/proc/version").ok()?;
+    let lower = version.to_ascii_lowercase();
+    if lower.contains("microsoft") || lower.contains("wsl") {
+        Some("WSL".to_owned())
+    } else {
+        None
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn system_name() -> Option<String> {
-    std::process::Command::new("hostnamectl")
+    let base = std::process::Command::new("hostnamectl")
         .args(["--pretty"])
         .output()
         .ok()
         .filter(|output| output.status.success())
         .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
         .filter(|name| !name.is_empty())
-        .or_else(host_name)
+        .or_else(host_name)?;
+    if let Some(distro) = wsl_distro_name() {
+        Some(format!("{base} (WSL: {distro})"))
+    } else {
+        Some(base)
+    }
 }
 
 #[cfg(windows)]

@@ -34,31 +34,68 @@ export function queueInOrder(queue: readonly SharedTurn[], order: readonly strin
   return [...queue].sort((a, b) => place(a) - place(b));
 }
 
-const built = new WeakMap<SharedTurn, { name: string; turn: ConversationTurn }>();
+const built = new WeakMap<SharedTurn, { key: string; turn: ConversationTurn }>();
 
 /** The turn as any other conversation has one, ended the way the server says it ended. `name` is who sent it. */
 export function turnOfShared(shared: SharedTurn, name: string): ConversationTurn {
+  const key = JSON.stringify([
+    name,
+    shared.question_answers?.map(
+      (qa) => `${qa.request_id}:${qa.answered_by_user_id}:${qa.delivered_at ?? ""}`,
+    ) ?? [],
+  ]);
   const known = built.get(shared);
-  if (known?.name === name) return known.turn;
+  if (known?.key === key) return known.turn;
   const turn = read(shared, name);
-  built.set(shared, { name, turn });
+  built.set(shared, { key, turn });
   return turn;
 }
 
 function read(shared: SharedTurn, name: string): ConversationTurn {
   const { turn: saved, state } = shared;
   const at = shared.started_at || shared.finished_at || shared.created_at;
+  const files = shared.attachments?.length
+    ? shared.attachments.map(({ name: fileName, mime, size }) => ({ name: fileName, mime, size }))
+    : saved?.run.files;
   const run = {
     ...saved?.run,
     id: saved?.run.id ?? shared.id,
     owner_user_id: shared.user_id,
     session_id: shared.chat_id,
     prompt: shared.text || saved?.run.prompt || "",
+    ...(files?.length ? { files } : {}),
     created_at: at,
     // Only a person starts a turn here, whatever its upload says.
     by_itself: undefined,
   };
-  const events = saved?.events ?? [];
+  const rawEvents = saved?.events ?? [];
+  const answersByReq = shared.question_answers?.length
+    ? new Map(shared.question_answers.map((qa) => [qa.request_id, qa]))
+    : undefined;
+  const events = answersByReq
+    ? rawEvents.map((event) => {
+        if (event.kind !== "item") return event;
+        const item = event.payload.item as Record<string, unknown> | undefined;
+        if (!item || item.type !== "input_request" || typeof item.requestId !== "string") return event;
+        const recorded = answersByReq.get(item.requestId);
+        if (!recorded) return event;
+        // Do not overwrite an already-answered host snapshot with a server-recorded teammate
+        // answer unless that teammate answer was actually delivered to the host.
+        if (item.answers != null && !recorded.delivered_at) return event;
+        return {
+          ...event,
+          payload: {
+            ...event.payload,
+            item: {
+              ...item,
+              ...(item.answers == null ? { answers: recorded.answer, status: "completed" } : {}),
+              answeredByUserId: item.answeredByUserId || recorded.answered_by_user_id || null,
+              answeredByName: item.answeredByName || recorded.answered_by_name || null,
+            },
+          },
+        };
+      })
+    : rawEvents;
   const status = saved?.status ?? "running";
   const seq = Math.max(saved?.nextSeq ?? 1, ...events.map((event) => event.seq + 1));
   const as = (next: TurnStatus, kind?: string, payload: StructuredRunEvent["payload"] = {}): ConversationTurn => ({

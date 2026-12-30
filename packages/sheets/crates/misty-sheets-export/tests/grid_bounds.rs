@@ -5,8 +5,8 @@
 //! both crates. `misty-sheets-export` already dev-depends on
 //! `misty-sheets-import`; adding the opposite edge to run it from the other side
 //! would have made the two mutually dev-dependent, and the crate DAG is fixed
-//! by ADR-003 rather than by whichever direction a test happened to be written
-//! in first.
+//! by the design rather than by whichever direction a test happened to be
+//! written in first.
 //!
 //! The importer's own half of this — that the reference is dropped and reported
 //! — is asserted in `misty-sheets-import`'s unit tests, which need no writer.
@@ -32,7 +32,7 @@ const ROOT_RELS: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats
 const WORKBOOK_RELS: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#;
 
 /// The last addressable row and column, **one-based**, as a file spells them.
-/// `docs/21-PARSER-LIMITS.md`: 2^20 rows x 2^14 cols.
+/// 2^20 rows x 2^14 cols.
 const LAST_ROW_1: u64 = 1_048_576;
 const LAST_COL_1: u64 = 16_384;
 
@@ -192,7 +192,7 @@ fn beyond_the_grid_package() -> Vec<u8> {
     ])
 }
 
-/// FID-18. A row or column past the SpreadsheetML maximum used to be imported
+/// A row or column past the SpreadsheetML maximum used to be imported
 /// unbounded and written straight back: `row=4294967294 col=475253` landed in
 /// the cell store, a 475,254-column merge landed in `sheet.merges` for layout to
 /// walk, and the compatibility report was **empty**. The saved package was
@@ -249,7 +249,7 @@ fn references_past_the_grid_are_dropped_reported_and_never_written_back() {
     }
 
     // 3. The report says so. `Omitted` + `NotRetained` is the one way data
-    //    leaves the system, and docs/34 requires it to be counted and named.
+    //    leaves the system, and the design requires it to be counted and named.
     let features: Vec<(String, ModelOutcome, crate::RetentionOutcome)> = import
         .report
         .entries()

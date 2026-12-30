@@ -427,7 +427,10 @@ fn title_of(body: &Value) -> String {
         .or_else(|| named("prompt"))
         .and_then(|text| text.lines().find(|line| !line.trim().is_empty()))
         .unwrap_or("");
-    misty_agents::engine::redact::clip(&misty_agents::engine::redact::redact_secrets(first.trim()), MOST_TITLE)
+    misty_agents::engine::redact::clip(
+        &misty_agents::engine::redact::redact_secrets(first.trim()),
+        MOST_TITLE,
+    )
 }
 
 /// Where the memory a chat starts with came from, kept with its request.
@@ -652,6 +655,9 @@ pub(crate) fn noticed(notice: &str) {
         | AgentNotice::ChatAgents { .. }
         | AgentNotice::ChatTurn { .. }
         | AgentNotice::WakeEnded { .. }) => crate::host::chat_turns::tell(&app, &goes_on),
+        AgentNotice::CommEvent { account, event } => {
+            crate::agents::comm_events::record_from_host(&app, &account, event);
+        }
     }
 }
 

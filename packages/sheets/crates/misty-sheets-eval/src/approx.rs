@@ -1,4 +1,4 @@
-//! Number equality the way a spreadsheet means it (`XL-FEAT-011`).
+//! Number equality the way a spreadsheet means it.
 //!
 //! `0.1 + 0.2` is `0.30000000000000004` in binary floating point, one unit in
 //! the last place from the double nearest `0.3`. Excel answers `=0.1+0.2=0.3`

@@ -11,7 +11,6 @@ import type {
   TeamMember,
   TeamRole,
   TeamSetup,
-  TaskFeedItem,
   TaskLabel,
   TaskRelationKind,
   TaskTemplate,
@@ -200,11 +199,6 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
       `${space(spaceId)}/teams/${encodeURIComponent(teamId)}/setup`,
       json("PATCH", input),
     ),
-  feed: (spaceId: string, mine: boolean, mention?: string) => {
-    const query = new URLSearchParams(mine ? { scope: "mine" } : {});
-    if (mention) query.set("mention", mention);
-    return spaceRequest<{ items: TaskFeedItem[] }>(`${space(spaceId)}/task-feed?${query}`);
-  },
   labels: (spaceId: string) =>
     spaceRequest<{ labels: TaskLabel[] }>(`${space(spaceId)}/task-labels`),
   createLabel: (spaceId: string, name: string, tone: number) =>

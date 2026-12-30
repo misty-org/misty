@@ -455,7 +455,7 @@ mod untouched_saves {
 
 /// **The invalidation discipline that makes a kept precedent graph safe.**
 ///
-/// Step three of `docs/66` keeps the graph across edits, which is only correct
+/// Step three of the design keeps the graph across edits, which is only correct
 /// because the reference-shifting operations drop it. Nothing in the eval crate
 /// can test that: the obligation lives here, in the session that decides which
 /// edits are structural, so this is where a future change that forgets it has to
@@ -946,7 +946,7 @@ mod collaborative_undo {
     }
 }
 
-// --- The session's invariants (SDK-008) --------------------------------------
+// --- The session's invariants --------------------------------------
 
 mod escapes {
     use super::*;
@@ -1052,8 +1052,7 @@ mod escapes {
     }
 }
 
-/// A session opened from delimited text saves back as delimited text
-/// (`WOPI-05`).
+/// A session opened from delimited text saves back as delimited text.
 ///
 /// The defect these hold shut: the session built the workbook and then forgot
 /// where it came from, so `save` reached for the only writer it knew and
@@ -1128,7 +1127,7 @@ mod delimited_sessions {
     /// The tab and pipe separators are remembered too, and each writes its own.
     ///
     /// The edited row holds one cell and is written as one field: a trailing
-    /// separator would be padding out to the widest row, which is `IO-02` and
+    /// separator would be padding out to the widest row, which is noise and
     /// which `read_delimited` discards on the way back in anyway.
     #[test]
     fn a_tsv_session_saves_tabs_and_a_psv_pipes() {
@@ -1284,7 +1283,7 @@ mod delimited_sessions {
     }
 
     /// Which sheet is active is not a loss, and other view settings are not
-    /// "frozen panes" (`CI-040`). Since the open sheet is saved as the active
+    /// "frozen panes". Since the open sheet is saved as the active
     /// tab, `tab_selected` sits in the sheet's view — and the check
     /// compared the whole view, so every CSV the editor had open warned that
     /// it could not carry "frozen panes", and Ctrl+S stopped on that question.
@@ -1437,7 +1436,7 @@ mod delimited_sessions {
 use std::collections::BTreeSet;
 
 // ---------------------------------------------------------------------------
-// COL-32 — personal views.
+// Personal views.
 //
 // The whole feature is a set of things that must *not* happen, so these are
 // mostly assertions of absence. That makes them easy to write and easy to write
@@ -1608,7 +1607,7 @@ fn a_personal_view_does_not_reach_the_saved_file() {
 /// import puts it in `hidden_rows`. The open recalculated straight away, before
 /// anything moved those rows to `filter_hidden`, so `SUBTOTAL(9,…)` counted
 /// what the filter hides and overwrote Excel's correct cached total — and a
-/// save wrote the wrong one back (`XL-FEAT-136`).
+/// save wrote the wrong one back.
 #[test]
 fn a_subtotal_over_an_autofiltered_list_is_right_straight_after_open() {
     use misty_sheets_model::{AutoFilter, Cell, CellRange, FilterRule};
@@ -1838,13 +1837,13 @@ fn a_view_follows_its_sheet_through_apply_raw() {
     );
 }
 
-/// A session opened from a `.ods` saves back as a `.ods` (`WOPI-07`).
+/// A session opened from a `.ods` saves back as a `.ods`.
 ///
 /// The same rule the delimited sessions above hold, for the format a
 /// LibreOffice-first shop actually has. The engine could read one and write one
 /// before this; what it could not do was *remember* which, so a `.ods` handed to
 /// the SDK came back as an OOXML package under its original name — the failure
-/// `WOPI-05` was opened for, one format later.
+/// an earlier change was opened for, one format later.
 mod ods_sessions {
     use misty_sheets_model::{CellRange, CellRef, CellValue, Id, Sheet, SheetId};
 
@@ -1994,7 +1993,7 @@ mod ods_sessions {
     }
 }
 
-/// **`.xlsm` — the macro half of `IO-04`.**
+/// **`.xlsm` — the macro half.**
 ///
 /// Two things were wrong and only one of them looked like a bug. `.xlsm` was
 /// *refused*, by a name check and nothing else: the package is the same OOXML
@@ -2098,8 +2097,8 @@ mod macro_enabled_sessions {
     /// it stays refused. What is worth pinning is that the refusal is
     /// *consistent*: `for_extension` says no by name, and `for_bytes` says no
     /// by content, so a `.xls` renamed `.csv` and dropped on the engine is not
-    /// read as a sheet of mojibake. The two halves of `IO-04` share a row and
-    /// not a fate, and this is the line between them.
+    /// read as a sheet of mojibake. The two halves do not share a fate, and
+    /// this is the line between them.
     #[test]
     fn xls_is_refused_by_name_and_by_content_alike() {
         assert_eq!(SessionFormat::for_extension("xls"), None);
@@ -2501,8 +2500,7 @@ fn bytes_that_are_not_a_spreadsheet_are_refused() {
 /// programmatically, and wrong for every interactive host: a window whose
 /// workbook has no sheets has nothing to draw, no tab strip and no cell to put
 /// a caret in. Both hosts had worked that out separately and pushed a `Sheet1`
-/// of their own, which is a rule written down nowhere kept in two places
-/// (`SDK-011`).
+/// of their own, which is a rule written down nowhere kept in two places.
 ///
 /// The two are asserted together on purpose. `with_sheet` is only worth having
 /// if `blank` still does the other thing, and a test that checked one of them
@@ -2845,7 +2843,7 @@ mod pdf_export {
         );
     }
 
-    /// **`IO-10`'s first gap, end to end: the printout is numbered.**
+    /// **the first gap, end to end: the printout is numbered.**
     ///
     /// Three things have to be true at once and only this test sees all three:
     /// the paginator resolved `&P` against the page it is printed on, the
@@ -3309,7 +3307,7 @@ mod attribution {
     }
 }
 
-/// Typed entry is read the way Excel (en-US) reads it (`XL-FEAT-001`).
+/// Typed entry is read the way Excel (en-US) reads it.
 ///
 /// Before this, only plain numbers and ISO dates were recognised, so `50%`,
 /// `$5.00`, `1,234.5`, `TRUE`, `(5)` and `12/31/2026` all landed as **text** —
@@ -3549,7 +3547,7 @@ mod typed_entry {
         // it is a fraction.
         //
         // Excel applies `# ?/?` for a one-digit denominator and `# ??/??` for
-        // two (`XL-FEAT-110`) — the renderer now draws both (`XL-FEAT-021`).
+        // two — the renderer now draws both.
         number("0 1/2", 0.5, Some("# ?/?"));
         number("1 3/4", 1.75, Some("# ?/?"));
         number("-1 1/2", -1.5, Some("# ?/?"));
@@ -3704,7 +3702,7 @@ mod typed_entry {
 }
 
 // ---------------------------------------------------------------------------
-// `evaluate` and `cell_display` (`AGENT-01`): what an agent asks of a workbook
+// `evaluate` and `cell_display`: what an agent asks of a workbook
 // without writing to it.
 // ---------------------------------------------------------------------------
 
@@ -3783,7 +3781,7 @@ fn dates_and_quoted_text_are_edited_as_they_are_typed() {
     assert_eq!(put(6, "1234.5", None), "1234.5");
 }
 
-/// **Typed text keeps its spaces** (XL-FEAT-128).
+/// **Typed text keeps its spaces**.
 ///
 /// Excel stores `"  abc "` exactly as typed; spaces only stop mattering while
 /// the entry is being read as a number or a date (`" 42 "` is the number 42).

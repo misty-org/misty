@@ -55,6 +55,13 @@ emulator reaches this computer after `adb reverse tcp:8081 tcp:8081`.
 - `src/repository`: diffs, pull requests, issues and reviews
 - `src/workspaces`: a computer's workspaces, scripts and worktrees, and a workspace's files: their list, a small
   editor and what to do when a file changed on the computer. `projects.ts` asks a computer about a project
+- `src/spaces`, `src/teams`: a Space's people, roles, channels and invitations, and its teams with their labels and fields
+- `src/shared`: shared workspaces, and Build chats someone shared to read
+- `src/swarms`: several chats that work on one thing together, and what each reported
+- `src/automations`: what starts a workflow, its runs, and the questions it waits on
+- `src/permissions`: what agents may do on each page
+- `src/usage`: what is left of each agent's plan
+- `src/search`: finds anything in Misty
 - `src/bots`, `src/calendar`, `src/hub`: the pages of the same names on the desktop. `src/extensions` is part of the Hub
 - `src/notices`: notifications, and the notices inside the app
 - `src/model`: the stores. `live.ts` keeps them up to date and catches up after the phone sleeps

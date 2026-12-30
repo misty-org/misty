@@ -20,7 +20,9 @@ use crate::engine::output::{
     DeltaField, Disposition, EngineOutput, Failure, FailureClass, Retry, SessionRecord,
     StartupPhase, SteerStatus, TerminalOutcome, TurnRecord, TurnStatus, TurnTerminal,
 };
-use crate::engine::usage::{LimitWindow, TokenUsage, KIND_MONTHLY, KIND_OTHER, KIND_SESSION, KIND_WEEKLY};
+use crate::engine::usage::{
+    LimitWindow, TokenUsage, KIND_MONTHLY, KIND_OTHER, KIND_SESSION, KIND_WEEKLY,
+};
 
 use super::protocol as wire;
 
@@ -118,7 +120,9 @@ pub struct State {
     asking: HashMap<String, Asking>,
     grants: Grants,
     children: HashMap<String, ItemId>,
+    child_threads: HashMap<String, String>,
     child_said: HashMap<String, String>,
+    goal: Option<wire::ThreadGoal>,
     plan_mode: bool,
     plan_approved: bool,
     plan_turns: HashMap<RequestId, ItemStore>,
@@ -252,15 +256,6 @@ fn looked_at(actions: &[wire::CommandAction]) -> Option<String> {
         (false, 0) => Some(words.join(", ")),
         (false, more) => Some(format!("{} and {more} more", words.join(", "))),
     }
-}
-
-pub fn changes_of(item: &Value) -> Vec<Value> {
-    item["changes"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|change| json!({ "path": change["path"], "kind": change["kind"]["type"] }))
-        .collect()
 }
 
 fn collab_name(tool: wire::CollabAgentTool) -> &'static str {
@@ -512,6 +507,31 @@ fn replace_body(item: &mut crate::engine::items::Item, body: ItemBody) {
     }
 }
 
+pub(crate) fn parse_goal_value(value: &Value, now_ms: i64) -> Option<wire::ThreadGoal> {
+    let raw = match value.get("goal") {
+        Some(Value::Null) => return None,
+        Some(obj) if obj.is_object() => obj,
+        _ if value.is_object()
+            && (value.get("objective").is_some()
+                || value.get("status").is_some()
+                || value.get("goal").is_some_and(Value::is_string)) =>
+        {
+            value
+        }
+        _ => return None,
+    };
+    let mut goal: wire::ThreadGoal = serde_json::from_value(raw.clone()).ok()?;
+    if goal.objective.trim().is_empty() && goal.status == wire::CodexGoalStatus::Unknown {
+        return None;
+    }
+    if goal.updated_at <= 0 {
+        goal.updated_at = now_ms / 1000;
+    } else if goal.updated_at > 10_000_000_000 {
+        goal.updated_at /= 1000;
+    }
+    Some(goal)
+}
+
 impl State {
     pub fn new(thread: ThreadId, native_thread: Option<String>, plan_mode: bool) -> Self {
         Self {
@@ -527,13 +547,31 @@ impl State {
             asking: HashMap::new(),
             grants: Grants::default(),
             children: HashMap::new(),
+            child_threads: HashMap::new(),
             child_said: HashMap::new(),
+            goal: None,
             plan_mode,
             plan_approved: false,
             plan_turns: HashMap::new(),
             limits: None,
             request_ordinal: 0,
         }
+    }
+
+    pub fn goal(&self) -> Option<wire::ThreadGoal> {
+        self.goal.clone()
+    }
+
+    pub fn set_goal(&mut self, goal: Option<wire::ThreadGoal>) {
+        self.goal = goal;
+    }
+
+    pub fn child_thread_for(&self, subagent_id: &str) -> Option<&str> {
+        self.child_threads.get(subagent_id).map(String::as_str)
+    }
+
+    pub fn child_threads(&self) -> HashMap<String, String> {
+        self.child_threads.clone()
     }
 
     pub fn native_thread(&self) -> Option<&str> {
@@ -888,6 +926,18 @@ impl State {
                 self.delta(params, "commandExecution", DeltaField::Output, now)
             }
             n::TURN_PLAN_UPDATED => self.on_plan_update(params, now),
+            n::THREAD_GOAL_UPDATED => {
+                if let Some(goal) = parse_goal_value(params, now) {
+                    self.goal = Some(goal);
+                } else if params.get("goal").is_some_and(Value::is_null) {
+                    self.goal = None;
+                }
+                Vec::new()
+            }
+            n::THREAD_GOAL_CLEARED => {
+                self.goal = None;
+                Vec::new()
+            }
             n::THREAD_TOKEN_USAGE_UPDATED => {
                 let Some(update) = parse::<wire::ThreadTokenUsageUpdatedNotification>(params)
                 else {
@@ -896,6 +946,14 @@ impl State {
                 let usage = usage_of(&update.token_usage);
                 if let Some(turn) = self.turn.as_mut() {
                     turn.usage = Some(usage);
+                }
+                if let Some(goal) = self.goal.as_mut() {
+                    if goal.status == wire::CodexGoalStatus::Active {
+                        if let Some(total) = usage.thread_total {
+                            goal.tokens_used = goal.tokens_used.max(total);
+                            goal.updated_at = (now / 1000).max(goal.updated_at);
+                        }
+                    }
                 }
                 vec![EngineOutput::UsageUpdated(usage)]
             }
@@ -1369,14 +1427,28 @@ impl State {
                 revised_prompt,
                 saved_path,
                 status,
+                result,
+                failure,
+                transparent_background,
                 ..
-            }) => ItemBody::Tool {
-                name: "image_generation".into(),
-                server: None,
-                input: json!({ "revisedPrompt": revised_prompt }),
-                output: Some(json!({ "status": status, "savedPath": saved_path })),
-                pictures: saved_path.into_iter().collect(),
-            },
+            }) => {
+                if failure.is_some() || status.eq_ignore_ascii_case("failed") {
+                    finish = ItemStatus::Failed;
+                }
+                ItemBody::Tool {
+                    name: "image_generation".into(),
+                    server: None,
+                    input: json!({ "revisedPrompt": revised_prompt }),
+                    output: Some(json!({
+                        "status": status,
+                        "savedPath": saved_path,
+                        "result": result,
+                        "failure": failure,
+                        "transparentBackground": transparent_background,
+                    })),
+                    pictures: saved_path.into_iter().collect(),
+                }
+            }
             Some(wire::ThreadItem::ContextCompaction { .. }) => ItemBody::Compaction {
                 before_tokens: None,
                 after_tokens: None,
@@ -1420,6 +1492,10 @@ impl State {
             now,
         );
         let mut out: Vec<EngineOutput> = upsert.into_iter().collect();
+        if let Some(first_child) = spawned.first().filter(|child| !child.is_empty()) {
+            self.child_threads
+                .insert(native.clone(), first_child.clone());
+        }
         for child in spawned {
             self.children.insert(child, id.clone());
         }
@@ -1649,8 +1725,10 @@ impl State {
             ),
             _ => {
                 let mode = params["mode"].as_str();
-                let consent =
-                    crate::engine::claude::translate::consent_only(params.get("requestedSchema"), mode);
+                let consent = crate::engine::claude::translate::consent_only(
+                    params.get("requestedSchema"),
+                    mode,
+                );
                 let server = params["serverName"]
                     .as_str()
                     .unwrap_or("MCP server")

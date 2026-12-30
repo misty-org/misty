@@ -78,5 +78,3 @@ export function createPermissionsApi(request: ServerRequest) {
       request<void>(spaceDocuments(spaceId), send("PUT", { kind, place_id: placeId, remember })),
   };
 }
-
-export type PermissionsApi = ReturnType<typeof createPermissionsApi>;

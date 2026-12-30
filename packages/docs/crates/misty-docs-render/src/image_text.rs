@@ -1313,7 +1313,7 @@ mod tests {
         );
     }
 
-    /// Complexity guard (SKILL §8): the work is linear in box area. Doubling
+    /// Complexity guard: the work is linear in box area. Doubling
     /// the box doubles the ink found and the pixels made, nothing more.
     #[test]
     fn the_work_scales_with_the_box_area() {

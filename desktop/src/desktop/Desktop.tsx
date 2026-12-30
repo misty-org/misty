@@ -19,19 +19,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_MISTY_DEBUG === "1") {
 }
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 export const startup = bootstrap();
-function removeRetiredStorage() {
-  try {
-    for (const key of [
-      "misty-credential-accounts",
-      "misty-password-pending",
-      "misty.conversationProjects.v1",
-      "misty.conversationCodingTools.v1",
-    ])
-      localStorage.removeItem(key);
-  } catch {}
-}
 async function bootstrap() {
-  removeRetiredStorage();
   const appModules = Promise.all([
     import("@/desktop/shell/DesktopApp"),
     import("@/styles/styles.css"),

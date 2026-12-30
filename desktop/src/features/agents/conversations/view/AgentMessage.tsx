@@ -1,13 +1,11 @@
-import { memo, useContext, useMemo } from "react";
+import { memo, useContext, useEffect, useMemo, useState } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { MistyMessageAttachments } from "@/features/agents/conversations/composer/MistyMessageAttachments";
 import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
-import { LinkPreviews } from "@/features/files";
+import { LinkPreviews } from "@/features/file-access";
 import { AgentTurn, Text, isOutgoingConversationMessage } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { messageStamp, PersonFace, useYou } from "./AgentChatFaces";
-import { AgentAnsweredQuestions } from "@/features/agents/plans/AgentAnsweredQuestions";
-import { AgentMessageChecklist } from "@/features/agents/plans/AgentChecklist";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
 import { continuationEvent } from "@misty/work/conversation/continuation_event";
 import { splitUnfinished } from "@misty/work/progress/unfinished";
@@ -15,7 +13,12 @@ import { ProjectFolder } from "@/features/agents/progress/project_folder";
 import { useMessageProgress } from "@/features/agents/progress/use_message_progress";
 import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import { replyDetails } from "@misty/work/conversation/reply_details";
-import { AgentMessageFrame } from "./AgentMessageActions";
+import {
+  AgentMessageFrame,
+  useMessageTurnActions,
+  type TurnTruncatePreview,
+} from "./AgentMessageActions";
+import { InlineMessageEditor } from "./InlineMessageEditor";
 import { AgentRunOutcome } from "./AgentRunOutcome";
 import { EngineThinking } from "./engine/EngineThinking";
 import { EngineAsks } from "./engine/EngineTurnParts";
@@ -26,7 +29,7 @@ import { LiveStatus } from "./status/LiveStatus";
 import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
 import { visibleConversationContent } from "@misty/work/conversation/conversation_turns";
 import { currentFailureWords, splitFailure } from "@misty/work/conversation/failure_summary";
-import { splitReplyQuote } from "@misty/work/conversation/reply_quote";
+import { splitReplyQuote, withReplyQuote } from "@misty/work/conversation/reply_quote";
 import { WentOnMessage } from "./WentOnMessage";
 import { TurnItemsBody, useTurnItemsView } from "@/features/agents/turns/TurnItemsBody";
 import { useTurnView } from "@/features/agents/turns/turn_items_store";
@@ -46,6 +49,7 @@ type AgentMessageProps = {
   onEdit?: (text: string) => void;
   onReply?: (quote: string, mine: boolean) => void;
   onNewThread?: (quote: string) => void;
+  onFork?: (message: GlobalAiMessage) => void;
 };
 
 export const AgentMessage = memo(AgentMessageView, (previous, next) => {
@@ -152,13 +156,6 @@ function AgentMessageView(props: AgentMessageProps) {
     return <YouMessage {...props} content={content} reply={reply} />;
   }
   const stamp = messageStamp(message.createdAt, undefined, true);
-  const checklist = (
-    <AgentMessageChecklist
-      conversationId={props.conversationId}
-      invocationId={message.invocationId}
-      running={live}
-    />
-  );
   return (
     <AgentMessageFrame
       conversationId={props.conversationId}
@@ -169,6 +166,7 @@ function AgentMessageView(props: AgentMessageProps) {
       onRetry={props.onRetry}
       onReply={props.onReply}
       onNewThread={props.onNewThread}
+      onFork={props.onFork}
       retryPrompt={props.retryPrompt}
       live={live}
       render={(bar, active) => (
@@ -195,6 +193,7 @@ function AgentMessageView(props: AgentMessageProps) {
                   runId={message.invocationId}
                   view={body}
                   live={live}
+                  working={props.working}
                   startedAt={startedAt}
                   engine={view}
                   tokens={message.usage?.output}
@@ -209,7 +208,6 @@ function AgentMessageView(props: AgentMessageProps) {
                       />
                     ) : null
                   }
-                  extras={checklist}
                 />
               ) : (
                 <>
@@ -244,7 +242,6 @@ function AgentMessageView(props: AgentMessageProps) {
                 </Text>
               ) : null}
               {itemAnswer && !ended ? <LinkPreviews text={itemAnswer} /> : null}
-              {itemized ? null : checklist}
               {live && !itemized && !status.talking ? (
                 <LiveStatus
                   phrase={status.phrase}
@@ -272,12 +269,6 @@ function AgentMessageView(props: AgentMessageProps) {
                   onRetry={props.onRetry}
                 />
               ) : null}
-              {props.conversationId ? (
-                <AgentAnsweredQuestions
-                  conversationId={props.conversationId}
-                  invocationId={message.invocationId}
-                />
-              ) : null}
             </div>
           </ProjectFolder>
         </AgentTurn>
@@ -291,6 +282,7 @@ function YouMessage(
 ) {
   const { message, reply } = props;
   const you = useYou();
+  const turnActions = useMessageTurnActions();
   const someoneElse = message.author && !message.author.mine ? message.author : undefined;
   const viewerUserId = you.id || (message.author?.mine ? message.author.id : "__viewer__");
   const authorUserId = message.author ? message.author.id : viewerUserId;
@@ -299,6 +291,27 @@ function YouMessage(
     viewerUserId,
   );
   const stamp = messageStamp(message.createdAt, undefined, true);
+  const canInlineEdit = !someoneElse && Boolean(turnActions?.onEditTurn);
+
+  const [editing, setEditing] = useState(false);
+  const [impact, setImpact] = useState<TurnTruncatePreview | null>(null);
+
+  useEffect(() => {
+    if (editing && props.working) setEditing(false);
+  }, [editing, props.working]);
+
+  const startInlineEdit = () => {
+    if (!canInlineEdit || props.working) return;
+    setImpact(null);
+    setEditing(true);
+    if (turnActions?.inspectTurnImpact) {
+      void turnActions
+        .inspectTurnImpact(message)
+        .then((next) => setImpact(next))
+        .catch(() => undefined);
+    }
+  };
+
   return (
     <AgentMessageFrame
       conversationId={props.conversationId}
@@ -306,11 +319,14 @@ function YouMessage(
       message={message}
       text={props.content}
       working={props.working}
+      someoneElse={Boolean(someoneElse)}
+      editing={editing}
       resendable={
         !someoneElse && props.content === message.content.trim() && !message.attachments?.length
       }
       onRetry={props.onRetry}
       onEdit={someoneElse ? undefined : props.onEdit}
+      onStartInlineEdit={canInlineEdit ? startInlineEdit : undefined}
       onReply={props.onReply}
       onNewThread={props.onNewThread}
       render={(bar, active) => (
@@ -342,7 +358,22 @@ function YouMessage(
                 </Text>
               </blockquote>
             ) : null}
-            <CollapsibleText text={reply.body} />
+            {editing && turnActions?.onEditTurn ? (
+              <InlineMessageEditor
+                initialText={reply.body}
+                impact={impact}
+                onCancel={() => setEditing(false)}
+                onSubmit={async (nextText, options) => {
+                  const finalPrompt = reply.quote
+                    ? withReplyQuote(reply.quote, nextText)
+                    : nextText;
+                  await turnActions.onEditTurn?.(message, finalPrompt, options);
+                  setEditing(false);
+                }}
+              />
+            ) : (
+              <CollapsibleText text={reply.body} />
+            )}
           </Text>
         </AgentTurn>
       )}

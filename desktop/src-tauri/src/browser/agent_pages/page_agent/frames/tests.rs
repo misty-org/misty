@@ -57,9 +57,6 @@ fn frames_add_a_bounded_amount() {
         "{}",
         spliced.len()
     );
-    assert!(
-        append_markdown("# Page", &frames[..1]).contains("Embedded frame from https://a.example")
-    );
     assert_eq!(
         shown_url("https://sandbox.example/pad/inner.html?ver=2#%7B%22cfg%22"),
         "https://sandbox.example/pad/inner.html?ver=2"

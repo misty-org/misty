@@ -122,12 +122,12 @@ const MAX_REPEAT: u32 = 4096;
 /// 2.0 GB of resident memory from a 574-byte file. Ten such rows fit in 2 KB.
 ///
 /// The ODF reader is reachable from a WOPI host's upload, so that is a denial
-/// of service behind a friendly file extension. Found by the fuzz target added
-/// with `ODS-02`, which is the first thing that ever fed this reader an input
+/// of service behind a friendly file extension. Found by the fuzz target, which
+/// is the first thing that ever fed this reader an input
 /// nobody wrote by hand.
 ///
 /// The value is **not invented here**: it is the `max_populated_cells` the
-/// OOXML reader has enforced since `SEC-011`. Two readers admitting different
+/// OOXML reader has enforced. Two readers admitting different
 /// amounts of the same workbook is its own defect, so this is deliberately the
 /// same number rather than a fresh judgement.
 pub const MAX_POPULATED_CELLS: usize = 8_000_000;
@@ -859,7 +859,7 @@ fn translate_formula(raw: &str) -> Option<misty_sheets_formula::Expr> {
 /// The shapes: `.A1`, `.$A$1`, `.A1:.B2`, `$Sheet2.A1`, `$'My Sheet'.A1`, and a
 /// qualified range `$Sheet2.A1:.B2` whose far end takes the near end's sheet,
 /// and a range whose ends name two different sheets — `$Jan.B5:$Mar.B9`, a
-/// 3-D reference (`XL-FEAT-017`).
+/// 3-D reference.
 ///
 /// Refused rather than approximated: a reference to a deleted sheet (`#REF!`)
 /// and a named expression (`$$name`).
@@ -871,7 +871,7 @@ fn a1_from_odf(inner: &str) -> Option<String> {
     let (sheet, address) = odf_parts(first)?;
     if let Some(second) = second {
         let (far_sheet, far_address) = odf_parts(second)?;
-        // Two ends on two different sheets: a 3-D reference (XL-FEAT-017),
+        // Two ends on two different sheets: a 3-D reference,
         // `[$Jan.B5:$Dec.B9]` → `'Jan:Dec'!B5:B9`. Written as one quoted pair,
         // which the parser takes whether or not either name needs quoting.
         if let (Some(near), Some(far)) = (&sheet, &far_sheet)
@@ -1372,7 +1372,7 @@ fn writable_in_odf(expr: &misty_sheets_formula::Expr) -> bool {
             !a.col_implicit && !a.row_implicit && !b.col_implicit && !b.row_implicit
         }
         // `[$Sheet1.A1:$Sheet3.B2]` — a range whose two ends name different
-        // sheets is how OpenFormula writes a 3-D reference (XL-FEAT-017).
+        // sheets is how OpenFormula writes a 3-D reference.
         Expr::Reference3d(r) => {
             let open =
                 |s: &misty_sheets_formula::stored::StoredRef| s.col_implicit || s.row_implicit;
@@ -1381,7 +1381,7 @@ fn writable_in_odf(expr: &misty_sheets_formula::Expr) -> bool {
         Expr::Name(_) | Expr::Raw(_) | Expr::StructuredRef { .. } | Expr::Call { .. } => false,
         Expr::Unary { operand, .. } => writable_in_odf(operand),
         Expr::Binary { left, right, .. } => writable_in_odf(left) && writable_in_odf(right),
-        // `A1#` and `@x` (XL-FEAT-015) have no OpenFormula spelling: ODF 1.2 has
+        // `A1#` and `@x` have no OpenFormula spelling: ODF 1.2 has
         // neither operator, and LibreOffice 26.2 reads neither (`SUM([.A1]#)`
         // is Err:508, `@[.A1:.A3]` Err:509 — measured by writing them through
         // its own CSV import). Refused, and so counted in the report.
@@ -1440,9 +1440,9 @@ pub fn export_loss(workbook: &Workbook) -> CompatibilityReport {
     };
 
     gone("defined names", workbook.defined_names.len());
-    // `MACRO-02`: this writer has no place for the workbook's macros. (ONLYOFFICE
-    // itself puts a `jsaProject.bin` at the root of an ODF package; carrying it
-    // is a separate row, and until it lands the loss is named here.)
+    // This writer has no place for the workbook's macros. (A `jsaProject.bin` can
+    // sit at the root of an ODF package; until it is carried, the loss is named
+    // here.)
     gone(
         "macros",
         workbook.macros.macros.len() + workbook.macros.custom_functions.len(),
@@ -1464,7 +1464,7 @@ pub fn export_loss(workbook: &Workbook) -> CompatibilityReport {
         // A freeze by name, and the rest of the view by its own name: which sheet
         // is active (`tab_selected`) is not a loss, and comparing the whole view
         // made every open sheet "lose frozen panes" once the active tab was
-        // saved (`CI-040`).
+        // saved.
         gone(
             "frozen panes",
             usize::from(sheet.view.frozen_rows > 0 || sheet.view.frozen_cols > 0),
@@ -1563,7 +1563,7 @@ mod tests {
     /// The fixture is **written by LibreOffice**, not by the writer below, and
     /// that is the whole point: nothing this repository writes emits
     /// `<text:s>`, so a round trip through our own writer could never have
-    /// exercised this. It is the same circularity that hid `ODS-06`.
+    /// exercised this. It is the same circularity that hid an earlier defect.
     #[test]
     fn a_libreoffice_documents_padding_is_not_silently_trimmed() {
         let bytes = include_bytes!("../tests/fixtures/libreoffice-spaces.ods");
@@ -2068,13 +2068,13 @@ mod tests {
         // A reference to a deleted sheet.
         assert!(translate_formula("of:=[#REF!.A1]").is_none());
         // Two different sheets in one range was refused here as a 3-D
-        // reference this engine did not model; since XL-FEAT-017 it is one —
+        // reference this engine did not model; it is one —
         // see `three_d_references_map_to_and_from_openformula`.
         // A named expression is still refused.
         assert!(translate_formula("of:=[$$Rate]").is_none());
     }
 
-    /// Inline arrays (`XL-FEAT-014`): OpenFormula separates columns with `;`
+    /// Inline arrays: OpenFormula separates columns with `;`
     /// and rows with `|` (ODF 1.2 part 2, §5.13), where Excel uses `,` and `;`.
     /// A separator inside a string is data and is not rewritten either way.
     #[test]
@@ -2092,7 +2092,7 @@ mod tests {
         assert_eq!(translate_formula(&written), Some(column));
     }
 
-    /// 3-D references (`XL-FEAT-017`): OpenFormula spells one as a range whose
+    /// 3-D references: OpenFormula spells one as a range whose
     /// two ends name different sheets, `[$Jan.B5:$Mar.B9]`. Read and written.
     #[test]
     fn three_d_references_map_to_and_from_openformula() {
@@ -2183,15 +2183,15 @@ mod tests {
     /// there with `#NAME?` in every formula cell.
     /// **A formula is stored relative to its own cell, and written from it.**
     ///
-    /// Since `PERF-11` a stored tree's references are offsets from the cell
-    /// holding it, and the evaluator resolves them against that cell. This
-    /// reader stored the parsed tree as it came — the absolute form, offsets
-    /// from A1 — so `=[.B2]*[.C2]` in D2 was evaluated as E3*F3; and this
-    /// writer printed every tree from A1, so `=A1*2` typed into B5 was saved
-    /// as `of:=#REF!*2`. Both directions agreed with each other, which is why
-    /// the round-trip tests passed; neither agreed with the evaluator or with
-    /// an `.xlsx`. Found by XL-FEAT-017's oracle, the first to compute an ODS
-    /// document's formulas rather than read its cached answers.
+    /// A stored tree's references are offsets from the cell holding it, and the
+    /// evaluator resolves them against that cell. This reader stored the parsed
+    /// tree as it came — the absolute form, offsets from A1 — so `=[.B2]*[.C2]`
+    /// in D2 was evaluated as E3*F3; and this writer printed every tree from
+    /// A1, so `=A1*2` typed into B5 was saved as `of:=#REF!*2`. Both directions
+    /// agreed with each other, which is why the round-trip tests passed;
+    /// neither agreed with the evaluator or with an `.xlsx`. Found by the
+    /// oracle, the first to compute an ODS document's formulas rather than read
+    /// its cached answers.
     #[test]
     fn a_formula_is_stored_and_written_relative_to_its_cell() {
         let (wb, _) = import_ods(REAL).expect("opens");

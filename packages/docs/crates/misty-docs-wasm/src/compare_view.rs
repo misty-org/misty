@@ -12,12 +12,12 @@
 //!
 //! # Why it is a document and not an overlay
 //!
-//! ADR-061 rejected a second mechanism that paints the same marks the review
+//! The design rejected a second mechanism that paints the same marks the review
 //! layer already paints, and that rejection stands: everything here becomes an
 //! ordinary [`Revision`] in an ordinary document, so the author colour, the
 //! underline and strike, the change cards, next/previous and `listRevisions` are
 //! review's own, unchanged. What is new is the one thing review could not say
-//! and the reason ADR-064 retreated to a text diff in a side panel: **a whole
+//! and the reason the design retreated to a text diff in a side panel: **a whole
 //! paragraph that is gone, and where a moved paragraph came from.** Those are
 //! put back, struck through, at the position the older document had them
 //! (`DiffChange::place`), through `Operation::InsertBlocks` — the structured
@@ -30,7 +30,7 @@
 //! hold exactly the comparison's newer side — checked by content digest, not
 //! assumed — and the host opens that handle from the newer side's bytes for the
 //! purpose and frees it when the view closes. The live session is not read,
-//! exported or written, which is ADR-064's invariant kept.
+//! exported or written, which is the invariant kept.
 //!
 //! # What a restored paragraph keeps
 //!
@@ -103,7 +103,7 @@ struct Restore {
 #[wasm_bindgen]
 impl WasmDocument {
     /// Paints a FINISHED comparison into this document as a read-only redline
-    /// (**ADR-065**) and returns a JSON summary (see `ComparisonView`).
+    /// and returns a JSON summary (see `ComparisonView`).
     ///
     /// This handle must be a throwaway copy holding exactly `comparison`'s newer
     /// side — opened by the host from the same bytes for this purpose. Every

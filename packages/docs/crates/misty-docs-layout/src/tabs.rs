@@ -138,8 +138,7 @@ pub enum FlowItem<'a> {
     /// An inline chart (`a:graphicFrame` → `c:chart`): its authored `wp:extent`
     /// box and the paint primitives [`crate::chart`] composed from the typed
     /// projection. Laid out on its own line, like an [`FlowItem::TextBox`];
-    /// composition translates each primitive into page space (`docs/155` §9
-    /// increment 5).
+    /// composition translates each primitive into page space.
     Chart {
         /// The chart box's outer size in twips (from the drawing's EMU extent).
         size: Size,

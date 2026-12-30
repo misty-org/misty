@@ -1,4 +1,12 @@
-import { MessagesSquare, Galaxy, Settings, TerminalSquare, type LucideIcon } from "lucide-react";
+import {
+  MessageSquare,
+  MessagesSquare,
+  Galaxy,
+  Pin,
+  Settings,
+  TerminalSquare,
+  type LucideIcon,
+} from "lucide-react";
 import { useMemo } from "react";
 import { useAuth } from "@/features/account";
 import { useCommands } from "@/features/commands";
@@ -9,11 +17,19 @@ import {
   useSpaceGallery,
   useWindowSpace,
 } from "@/features/spaces";
-import { FileNameIcon } from "@/features/files";
+import { FileNameIcon } from "@/features/file-access";
 import { isHubSection } from "@/shared/lib/hub_route";
 import { itemToneClass } from "@misty/ui";
 import { excerpt, fieldScore, matchScore } from "@/features/search";
-import { useSearchUses } from "./search_store";
+import {
+  buildThreadPath,
+  useBuildThreads,
+} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import {
+  globalScopeKey,
+  useNavigationOwner,
+} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+import { usePinnedCommands, useSearchUses } from "./search_store";
 import { icon } from "./SearchIcons";
 import { rankHits } from "@misty/work/search/search_groups";
 import { useRemoteHits } from "./UseRemoteHits";
@@ -34,7 +50,6 @@ interface SearchContext {
   openRoute(route: string): void;
   openIn(route: string, place: OpenIn): void;
   places: SearchPlace[];
-  quickHits?: readonly SearchHit[];
   personalFiles?: readonly SearchHit[];
 }
 
@@ -53,7 +68,11 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const gallery = useSpaceGallery(spaceId, enabled ? (user?.id ?? "") : "");
   const commands = useCommands();
   const uses = useSearchUses((state) => state.uses);
+  const pinnedCommandIds = usePinnedCommands((state) => state.ids);
   const found = useSearchableArtifacts(spaceId);
+  const { account, profile, windowId } = useNavigationOwner();
+  const buildScope = globalScopeKey(account, profile, windowId);
+  const buildThreads = useBuildThreads(buildScope);
 
   const local = useMemo(() => {
     if (!enabled) return [];
@@ -96,21 +115,55 @@ export function useSearchHits(context: SearchContext): SearchResults {
     for (const command of commands) {
       if (command.available && !command.available()) continue;
       const title = command.title();
+      const commandHitId = `command:${command.id}`;
+      const isPinned =
+        pinnedCommandIds.includes(commandHitId) || pinnedCommandIds.includes(command.id);
       const match = typed
         ? fieldScore(words, title, ...(command.keywords?.() ?? []))
-        : kind === "commands"
-          ? 1
+        : kind === "commands" || isPinned
+          ? isPinned
+            ? 2000
+            : 1
           : 0;
       if (!match) continue;
       hits.push({
-        id: `command:${command.id}`,
+        id: commandHitId,
         kind: "commands",
-        group: "Commands",
+        group: isPinned ? "Pinned commands" : "Commands",
         title,
-        icon: icon(TerminalSquare),
-        match,
+        icon: icon(isPinned ? Pin : TerminalSquare),
+        match: isPinned ? match + 1000 : match,
         shortcutId: command.shortcutId,
         open: () => command.run(),
+      });
+    }
+
+    for (const thread of buildThreads) {
+      if (thread.archived) continue;
+      const folderLabel =
+        thread.folderName || thread.folderPath.split(/[\\/]/).filter(Boolean).pop() || "";
+      const labelWords = (thread.labels ?? []).map((l) => l.name);
+      const match = typed
+        ? fieldScore(words, thread.title, folderLabel, thread.worktreeBranch ?? "", ...labelWords)
+        : thread.pinned
+          ? 2
+          : kind === "workspaces"
+            ? 1
+            : 0;
+      if (!match) continue;
+      const route = buildThreadPath(thread.id);
+      hits.push({
+        id: `build-thread:${thread.id}`,
+        kind: "workspaces",
+        also: ["all" as SearchKind],
+        group: "Build threads",
+        title: thread.title,
+        detail: [folderLabel, thread.worktreeBranch].filter(Boolean).join(", "),
+        icon: icon(MessageSquare),
+        updatedAt: thread.updatedAt ? new Date(thread.updatedAt).toISOString() : undefined,
+        match: thread.pinned ? match + 100 : match,
+        open: () => openRoute(route),
+        openIn: (place) => openIn(route, place),
       });
     }
 
@@ -205,6 +258,8 @@ export function useSearchHits(context: SearchContext): SearchResults {
     places,
     openIn,
     commands,
+    pinnedCommandIds,
+    buildThreads,
     gallery.items,
     found.artifacts,
     openRoute,
@@ -214,33 +269,22 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const remote = useRemoteHits({
     spaceId,
     filesOnly: kind === "files",
-    words,
+    // Threads are only here, so looking for one sends nothing.
+    words: kind === "workspaces" ? "" : words,
     openRoute,
     openIn,
   });
 
   const hits = useMemo(() => {
     const now = Date.now();
-    const found = [
-      ...(context.quickHits ?? []),
-      ...(context.personalFiles ?? []),
-      ...local,
-      ...remote.hits,
-    ];
+    const found = [...(context.personalFiles ?? []), ...local, ...remote.hits];
     return rankHits(found, kind, words, uses, context.here, now).ranked;
-  }, [
-    local,
-    remote.hits,
-    kind,
-    uses,
-    words,
-    context.here,
-    context.quickHits,
-    context.personalFiles,
-  ]);
+  }, [local, remote.hits, kind, uses, words, context.here, context.personalFiles]);
 
   return {
     hits,
-    waiting: remote.waiting || gallery.loading || (words.length > 0 && found.loading),
+    waiting:
+      kind !== "workspaces" &&
+      (remote.waiting || gallery.loading || (words.length > 0 && found.loading)),
   };
 }

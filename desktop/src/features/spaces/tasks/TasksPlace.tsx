@@ -4,7 +4,7 @@ import type { SpaceTeam } from "@misty/work/tasks/task_types";
 import { TaskBreakdown } from "./TaskBreakdown";
 import { TaskListPage } from "./TaskListPage";
 import { TaskPage, TaskPanel } from "./TaskPanel";
-import type { StartRepositoryWorkspace } from "./ProjectRepositoryViews";
+import type { StartRepositoryWorkspace } from "@/features/spaces/code-review/ProjectRepositoryViews";
 import { TaskViewBar } from "./TaskViewBar";
 import type { taskViews } from "./TaskViewSetup";
 import { TasksHeader, trailOf } from "./TasksHeader";
@@ -18,7 +18,7 @@ import { ProjectsPage } from "./places/ProjectsPage";
 import { RepositoryPage } from "./places/RepositoryPage";
 import { TeamsPage } from "./places/TeamsPage";
 import { ViewsPage } from "./places/ViewsPage";
-import { useProjectCheckout } from "./project_repository_store";
+import { useProjectCheckout } from "@/features/spaces/code-review/project_repository_store";
 import type { TaskPageActions } from "./use_task_page_actions";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TasksPageState } from "./use_tasks_page_state";
@@ -30,8 +30,7 @@ export function TasksPlace({
   a,
   views,
   lead,
-  touch,
-  onExternalIssues,
+  onOpenInBuild,
   startRepositoryWorkspace,
   onLink,
 }: {
@@ -40,8 +39,8 @@ export function TasksPlace({
   a: TaskPageActions;
   views: ReturnType<typeof taskViews>;
   lead: ReactNode;
-  touch: boolean;
-  onExternalIssues?(): void;
+  /** Opens a checkout's changes and commits in Build. */
+  onOpenInBuild?(checkout: string): void;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
   /** Links a repository to a team that has none. */
   onLink(team: SpaceTeam): void;
@@ -104,7 +103,7 @@ export function TasksPlace({
       <TaskPage
         key={pageTask.id}
         {...viewProps(pageTask)}
-        lead={touch ? null : lead}
+        lead={lead}
         from={from}
         onClose={() => s.setPageId(null)}
         onBack={() => s.setPageId(null)}
@@ -123,7 +122,6 @@ export function TasksPlace({
         filtering={filtering}
         onSearch={search}
         end={side()}
-        touch={touch}
       />
     );
   const page = { s, a, lead };
@@ -180,7 +178,7 @@ export function TasksPlace({
         <RepositoryPage
           s={s}
           lead={lead}
-          onExternalIssues={onExternalIssues}
+          onOpenInBuild={onOpenInBuild}
           startRepositoryWorkspace={startRepositoryWorkspace}
           onTaskCreated={(taskId, spaceId) => a.openById(taskId, spaceId)}
         />

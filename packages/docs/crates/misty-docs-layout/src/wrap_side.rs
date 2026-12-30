@@ -8,7 +8,7 @@
 //! paragraph-local marker and the cross-paragraph carry in
 //! [`crate::flow`], and the page-level cross-paragraph pass in
 //! [`crate::document_layout`] — and they disagreed about the same float. That
-//! divergence is what this module exists to remove (`SKILL.md` §8, *prefer one
+//! divergence is what this module exists to remove (*prefer one
 //! mechanism over two*); every side-and-width decision in the engine now goes
 //! through [`band_exclusion`].
 //!
@@ -32,7 +32,7 @@
 //! inset ([`crate::text::InlineFloatSpec`], applied by
 //! `shape::break_lines_around_floats`), so a *hole* in the middle of a line is
 //! not representable. Rather than guess, `bothSides` keeps the **wider** gap —
-//! identical to `largest`. Recorded rather than hidden, per `SKILL.md` §8:
+//! identical to `largest`. Recorded rather than hidden:
 //! text in the narrower gap is lost, but the measure that survives is the
 //! larger one, so a mid-column float never eats the whole line.
 //!

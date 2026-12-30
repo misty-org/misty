@@ -1,0 +1,59 @@
+# Builds a fresh clone, so a file that only exists on someone's computer can't go unnoticed.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    name: Typecheck and build the pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - &misty
+        uses: actions/checkout@v4
+        with:
+          path: misty
+      # package.json links the UI library from the folder beside this one.
+      - &misty-ui
+        uses: actions/checkout@v4
+        with:
+          repository: misty-org/misty-ui
+          path: misty-ui
+      - &node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: misty/package-lock.json
+      - &install
+        run: npm ci
+        working-directory: misty
+      - run: npm run typecheck:runtime
+        working-directory: misty
+      # Typechecks the app before it builds it.
+      - run: npm run build
+        working-directory: misty
+
+  app:
+    name: Build the desktop app
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - *misty
+      - *misty-ui
+      - *node
+      - *install
+      # misty-agents builds its terminal engine with Zig.
+      - run: brew install zig@0.16 && echo "$(brew --prefix zig@0.16)/bin" >> "$GITHUB_PATH"
+      - run: npm run tauri -- build --debug --no-bundle
+        working-directory: misty

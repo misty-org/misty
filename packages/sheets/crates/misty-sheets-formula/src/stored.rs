@@ -1,15 +1,14 @@
 //! A reference as *stored* against a cell, and as *resolved* to an address.
 //!
-//! Stage one of [docs/75](../../../docs/75-RELATIVE-FORMULA-SHARING-DESIGN.md).
-//! Nothing uses these yet: this is the pure addition the design
-//! stages first, so the conversion can be argued about and tested before any
-//! storage changes shape.
+//! Stage one of the design. Nothing uses these yet: this is the pure addition
+//! the design stages first, so the conversion can be argued about and tested
+//! before any storage changes shape.
 //!
 //! # Why two types and not a convention
 //!
 //! Today every reference in a formula holds an absolute address, and every
 //! reader of `CellReference::row` gets one. If stored formulas become relative
-//! — which is the whole point of `PERF-11`, so a filled-down column can share
+//! — which is the whole point, so a filled-down column can share
 //! one AST — then a reader holding a *stored* formula gets a delta where it
 //! used to get an address.
 //!
@@ -39,7 +38,7 @@ use crate::reference::CellReference;
 /// A tree normalised at origin `(0, 0)` has `col`/`row` equal to the address,
 /// because storing against a zero origin subtracts nothing. So the *absolute*
 /// form and this type's serialisation are the same bytes, and a snapshot
-/// written after `PERF-11` is byte-identical to one written before it. That is
+/// written after that is byte-identical to one written before it. That is
 /// what lets the format stay frozen while the in-memory representation changes
 /// underneath: no migration, no `SCHEMA_VERSION` move, and a mixed-version
 /// cluster that keeps working.
@@ -109,7 +108,7 @@ pub struct ResolvedRef {
 ///
 /// Not stored per cell. The origin **is** the cell's own address, which the
 /// sheet already knows because the cell is kept at it — so sharing an AST costs
-/// nothing per cell, which is the part docs/40 got wrong by asking for a
+/// nothing per cell, which is the part the design got wrong by asking for a
 /// per-cell origin to be stored alongside.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Origin {
@@ -280,9 +279,9 @@ mod tests {
 
     /// **The same relative formula stores identically wherever it sits.**
     ///
-    /// This is the whole of `PERF-11` in one assertion: `A1` in `B1` and `A2`
-    /// in `B2` are one stored reference, so the trees holding them are equal
-    /// and `PERF-09`'s interning collapses a filled-down column to one AST.
+    /// This is the whole of relative storage in one assertion: `A1` in `B1` and
+    /// `A2` in `B2` are one stored reference, so the trees holding them are
+    /// equal and the interning collapses a filled-down column to one AST.
     #[test]
     fn a_filled_down_reference_stores_to_one_value() {
         let first = resolved(0, 0).store(Origin::at(0, 1)); // A1 held in B1
@@ -425,7 +424,7 @@ mod wire_identity {
     /// **A reference stored at origin `(0, 0)` is the absolute one, byte for
     /// byte.**
     ///
-    /// The invariant the whole of `PERF-11`'s compatibility story rests on. It
+    /// The invariant the whole of the compatibility story rests on. It
     /// is what lets the in-memory representation become relative while the
     /// snapshot format stays frozen: `to_snapshot` normalises to `(0, 0)`, and
     /// what comes out is what came out before.

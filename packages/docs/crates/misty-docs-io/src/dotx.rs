@@ -1,8 +1,8 @@
 //! Built-in export-only Word template (`.dotx`) adapter.
 //!
-//! `docs/153` `shell.export-dotx`. Their Download-as grid offers DOTX; ours had
-//! no way to save a document as a template at all, so a house style had to be
-//! kept as a `.docx` somebody remembered not to type into.
+//! Their Download-as grid offers DOTX; ours had no way to save a document as a
+//! template at all, so a house style had to be kept as a `.docx` somebody
+//! remembered not to type into.
 //!
 //! # Why this is eight lines of logic and not a writer
 //!
@@ -11,7 +11,7 @@
 //! a document's, and Word decides "open a copy of this" from that one string.
 //! So this adapter asks the DOCX writer for the same package with
 //! [`PackageKind::Template`] rather than serializing a second time. Two writers
-//! for one rule diverge (`SKILL` §8).
+//! for one rule diverge.
 //!
 //! # Export only
 //!

@@ -150,7 +150,7 @@ pub(crate) fn for_run(
 
 /// Fallback window routing for host-started runs (no explicit `toolsWindowLabel`) or signed-out
 /// local sessions when multiple Misty windows of the same owner are open. Prefers the focused
-/// window, then `"main"`, then the sole matching window.
+/// window, then the sole matching window.
 pub(crate) fn for_fallback_window(
     preferred: Option<&str>,
     active: impl Fn(&str) -> bool,
@@ -168,10 +168,6 @@ pub(crate) fn for_fallback_window(
             let (window, tools) = open.swap_remove(pos);
             return Some(RunTools { tools, window });
         }
-    }
-    if let Some(pos) = open.iter().position(|(window, _)| window == "main") {
-        let (window, tools) = open.swap_remove(pos);
-        return Some(RunTools { tools, window });
     }
     if open.len() == 1 {
         let (window, tools) = open.pop()?;

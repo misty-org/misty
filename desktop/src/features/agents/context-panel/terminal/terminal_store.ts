@@ -26,17 +26,13 @@ export function terminalPanes(tab: TerminalTab): TerminalPane[] {
 interface TerminalState {
   tabsByChat: Record<string, TerminalTab[]>;
   activeByChat: Record<string, string>;
-  launchTabs: Record<string, string>;
   newTab: (chat: string, folder: string, title?: string) => string;
   selectTab: (chat: string, id: string) => void;
   closeTab: (chat: string, id: string) => void;
   renameTab: (chat: string, id: string, title: string) => void;
   reopenTab: (chat: string, id: string, folder: string) => void;
-  ensureTab: (chat: string, folder: string, key: string, title: string) => string;
   splitTab: (chat: string, tabId: string, direction: "horizontal" | "vertical") => string | null;
   closePane: (chat: string, tabId: string, paneId: string) => void;
-  moveChat: (from: string, to: string) => void;
-  closeChat: (chat: string) => void;
 }
 
 export function terminalChatKey(conversationId: string, viewId: string | null): string {
@@ -63,8 +59,8 @@ export const modeTerminalFolder = (scope: string, id: string) =>
 const chatEntries = <T>(record: Record<string, T>) =>
   Object.fromEntries(Object.entries(record).filter(([key]) => !key.startsWith(MODE_PREFIX)));
 
-function readSaved(): Pick<TerminalState, "tabsByChat" | "activeByChat" | "launchTabs"> {
-  const empty = { tabsByChat: {}, activeByChat: {}, launchTabs: {} };
+function readSaved(): Pick<TerminalState, "tabsByChat" | "activeByChat"> {
+  const empty = { tabsByChat: {}, activeByChat: {} };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return empty;
@@ -72,15 +68,11 @@ function readSaved(): Pick<TerminalState, "tabsByChat" | "activeByChat" | "launc
     return {
       tabsByChat: chatEntries(saved.tabsByChat ?? {}),
       activeByChat: chatEntries(saved.activeByChat ?? {}),
-      launchTabs: saved.launchTabs ?? {},
     };
   } catch {
     return empty;
   }
 }
-
-const without = <T>(record: Record<string, T>, key: string) =>
-  Object.fromEntries(Object.entries(record).filter(([other]) => other !== key));
 
 export const useTerminalStore = create<TerminalState>((set, get) => ({
   ...readSaved(),
@@ -108,13 +100,9 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
         s.activeByChat[chat] === id
           ? (tabs[Math.min(closedIndex, tabs.length - 1)]?.id ?? "")
           : s.activeByChat[chat];
-      const launchTabs = Object.fromEntries(
-        Object.entries(s.launchTabs).filter(([, tab]) => tab !== id),
-      );
       return {
         tabsByChat: { ...s.tabsByChat, [chat]: tabs },
         activeByChat: { ...s.activeByChat, [chat]: nextActive },
-        launchTabs,
       };
     });
   },
@@ -136,19 +124,6 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
         ),
       },
     })),
-
-  ensureTab: (chat, folder, key, title) => {
-    const slot = `${chat}\n${folder}\n${key}`;
-    const saved = get().launchTabs[slot];
-    if (saved && (get().tabsByChat[chat] ?? []).some((tab) => tab.id === saved)) {
-      get().selectTab(chat, saved);
-      get().renameTab(chat, saved, title);
-      return saved;
-    }
-    const id = get().newTab(chat, folder, title);
-    set((s) => ({ launchTabs: { ...s.launchTabs, [slot]: id } }));
-    return id;
-  },
 
   splitTab: (chat, tabId, direction) => {
     const existing = (get().tabsByChat[chat] ?? []).find((tab) => tab.id === tabId);
@@ -209,52 +184,24 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
       },
     }));
   },
-
-  moveChat: (from, to) => {
-    if (from === to || !get().tabsByChat[from]?.length) return;
-    set((s) => ({
-      tabsByChat: {
-        ...without(s.tabsByChat, from),
-        [to]: [...(s.tabsByChat[to] ?? []), ...(s.tabsByChat[from] ?? [])],
-      },
-      activeByChat: {
-        ...without(s.activeByChat, from),
-        [to]: s.activeByChat[from] || s.activeByChat[to] || "",
-      },
-      launchTabs: Object.fromEntries(
-        Object.entries(s.launchTabs).map(([slot, id]) => [
-          slot.startsWith(`${from}\n`) ? `${to}${slot.slice(from.length)}` : slot,
-          id,
-        ]),
-      ),
-    }));
-  },
-
-  closeChat: (chat) => {
-    const tabs = get().tabsByChat[chat];
-    if (!tabs) return;
-    for (const pane of tabs.flatMap(terminalPanes)) destroySession(pane.id);
-    set((s) => ({
-      tabsByChat: without(s.tabsByChat, chat),
-      activeByChat: without(s.activeByChat, chat),
-      launchTabs: Object.fromEntries(
-        Object.entries(s.launchTabs).filter(([slot]) => !slot.startsWith(`${chat}\n`)),
-      ),
-    }));
-  },
 }));
 
+let lastPersistedTerminalJson = "";
+let terminalPersistTimer: ReturnType<typeof setTimeout> | undefined;
+
 useTerminalStore.subscribe((state) => {
-  try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        tabsByChat: chatEntries(state.tabsByChat),
-        activeByChat: chatEntries(state.activeByChat),
-        launchTabs: state.launchTabs,
-      }),
-    );
-  } catch {}
+  const nextJson = JSON.stringify({
+    tabsByChat: chatEntries(state.tabsByChat),
+    activeByChat: chatEntries(state.activeByChat),
+  });
+  if (nextJson === lastPersistedTerminalJson) return;
+  lastPersistedTerminalJson = nextJson;
+  clearTimeout(terminalPersistTimer);
+  terminalPersistTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, nextJson);
+    } catch {}
+  }, 250);
 });
 
 export function terminalTabTitle(

@@ -2,6 +2,7 @@ import { Directory, Paths } from "expo-file-system";
 import { Image } from "expo-image";
 import { dropPages } from "@/library/contents";
 import { privateFolder } from "@/model/private_folder";
+import { forgetProofFiles } from "@/work/chat_work/proof_files";
 import { useAccount } from "./account_store";
 import { forgetLinkPreviews } from "./link_previews";
 import { forgetPictures } from "./people_pictures";
@@ -9,7 +10,7 @@ import { forgetSpaceFiles } from "./space_files";
 
 /** Pictures of pages, and copies of the Library's files that can be had again. */
 const libraryFolders = () => ["library", "artifacts"].map((name) => new Directory(Paths.cache, name));
-const folders = () => [...libraryFolders(), ...["people", "attachments"].map((name) => new Directory(Paths.cache, name)), new Directory(privateFolder, "link-cards")];
+const folders = () => [...libraryFolders(), ...["people", "attachments", "proof"].map((name) => new Directory(Paths.cache, name)), new Directory(privateFolder, "link-cards")];
 
 /** How many bytes Misty keeps only to be quick. */
 export const cachedBytes = () => folders().reduce((total, folder) => total + (folder.exists ? (folder.size ?? 0) : 0), 0);
@@ -24,6 +25,7 @@ export async function dropPictures() {
 export async function clearCached() {
   const { account, others } = useAccount.getState();
   forgetSpaceFiles();
+  forgetProofFiles();
   forgetLinkPreviews();
   forgetPictures([account?.picture, account?.banner, ...others.flatMap((other) => [other.account.picture, other.account.banner])]);
   for (const folder of libraryFolders()) if (folder.exists) folder.delete();

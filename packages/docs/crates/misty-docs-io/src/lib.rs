@@ -2,13 +2,13 @@
 
 //! Format-neutral document import/export contracts and deterministic dispatch.
 //!
-//! This crate is the adapter boundary described by doc 94. It does not parse or
+//! This crate is the adapter boundary. It does not parse or
 //! write document formats itself: registered adapters map source bytes to the
 //! normalized v1 model and back. The built-in registry ([`builtin_registry`])
 //! covers DOCX, bounded ODT, normalized JSON and UTF-8 plain text both ways,
 //! RTF import, and export-only DOTX, CommonMark, single-file HTML and PDF
 //! ([`register_pdf_exporter`]), each with an explicit capability descriptor.
-//! The built-in registry never imports PDF.
+//! PDF is never imported.
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
@@ -25,10 +25,6 @@ mod markdown_import;
 mod normalized_json;
 mod odt;
 mod pdf;
-#[cfg(feature = "pdf-source")]
-mod pdf_preserve;
-#[cfg(feature = "pdf-source")]
-mod pdf_source;
 mod registry;
 mod report;
 mod rtf;
@@ -61,18 +57,6 @@ pub use report::{
     CompatibilityEntry, CompatibilityReport, FeatureLocation, ModelOutcome, RetentionOutcome,
 };
 // Own line, kept out of any sorted block (the repo's parallel-PR rule).
-#[cfg(feature = "pdf-source")]
-pub use misty_docs_pdf_wire as pdf_wire;
-#[cfg(feature = "pdf-source")]
-pub use pdf_source::import_pdf_reflow_package;
-#[cfg(feature = "pdf-source")]
-pub use pdf_source::pdf_ocr_record;
-#[cfg(feature = "pdf-source")]
-pub use pdf_source::{PdfLayout, pdf_layout};
-#[cfg(feature = "pdf-source")]
-pub use pdf_source::{
-    PdfSavePlanner, export_pdf_session, import_pdf_package, pdf_retained_original,
-};
 pub use report::{RecoveryReport, RepairSeverity, SourceRepair};
 pub use rtf::RtfAdapter;
 pub use text::{PlainTextAdapter, PlainTextLimits};

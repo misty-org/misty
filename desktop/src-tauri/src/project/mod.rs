@@ -7,6 +7,7 @@ pub mod maintenance;
 pub mod maintenance_cleanup;
 pub mod misty_json;
 pub mod open_app;
+pub mod port_forward;
 pub mod reveal;
 pub mod server_wizard;
 pub mod shared_workspace;
@@ -14,6 +15,7 @@ pub mod ssh_bridge;
 pub mod ssh_requests;
 pub mod ssh_setup;
 pub mod terminal;
+pub mod worktree_manager;
 
 use std::path::{Path, PathBuf};
 

@@ -7,7 +7,6 @@ export {
   useCallSpeaking,
 } from "@misty/work/calls/voice_channels";
 export { CallDock } from "./calls/CallDock";
-export { VoiceLobbySheet } from "./calls/VoiceLobbySheet";
 export { CallAudioControls } from "./calls/CallAudioControls";
 export { endCallsForAccountReset } from "./calls/call_reset";
 export { CallHost } from "./calls/CallHost";

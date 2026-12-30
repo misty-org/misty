@@ -222,7 +222,7 @@ pub struct ChartDrawing {
 }
 
 /// One chart label for an output that sets its own text: the words and the
-/// style the chart resolved for them (`docs/155` §19 — a title, an axis, the
+/// style the chart resolved for them (a title, an axis, the
 /// legend and the data labels each have their own font). The size and colour
 /// are also on the label's runs.
 #[derive(Clone, Debug)]

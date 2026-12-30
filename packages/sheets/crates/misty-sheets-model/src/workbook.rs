@@ -1,5 +1,4 @@
 //! The workbook envelope and deterministic snapshot I/O.
-//! md`, `docs/25`-style snapshot discipline.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -74,7 +73,7 @@ pub struct RetainedRel {
     /// package: `file:///other.xlsx` under `xl/workbook.xml` "resolves" to
     /// `xl/file:/other.xlsx`, a part no package has ever contained.
     ///
-    /// Additive by ADR-010: defaulted on the way in so a snapshot written
+    /// Additive by design: defaulted on the way in so a snapshot written
     /// before this field existed still reads, and skipped on the way out when
     /// false so a workbook with no external relationship serializes to the same
     /// bytes it always did. `SCHEMA_VERSION` therefore does not move.
@@ -370,7 +369,7 @@ pub struct Workbook {
     /// it went missing — a reader that walks the cells never meets it. See
     /// [`DocumentProperties`].
     ///
-    /// Additive by ADR-010: defaulted on the way in so an older snapshot still
+    /// Additive by design: defaulted on the way in so an older snapshot still
     /// reads, and skipped on the way out when empty so a workbook that carries
     /// no properties serializes to the bytes it always did. `SCHEMA_VERSION`
     /// therefore does not move.
@@ -416,10 +415,10 @@ pub struct Workbook {
     /// file permanently.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub date1904: bool,
-    /// The workbook's macros and custom-function sources, stored in the file the way ONLYOFFICE stores them — see
+    /// The workbook's macros and custom-function sources, stored in the file's macros part — see
     /// [`MacroLibrary`].
     ///
-    /// Additive by ADR-010: defaulted on the way in and skipped when empty, so
+    /// Additive by design: defaulted on the way in and skipped when empty, so
     /// a workbook without macros serializes to exactly the bytes it always did
     /// and `SCHEMA_VERSION` does not move.
     #[serde(default, skip_serializing_if = "MacroLibrary::is_empty")]
@@ -451,7 +450,7 @@ pub struct NamedCellStyle {
 
 /// What one snapshot may cost.
 ///
-/// The last row of docs/21's scale table. Every other admission path had a
+/// The last row of the scale table. Every other admission path had a
 /// ceiling; this one accepted whatever it was handed, and it is reached from a
 /// resumed collaborative session and from any host calling the model directly.
 /// Over the wire the collaboration server's message cap bounded it in practice,
@@ -678,7 +677,7 @@ impl Workbook {
 
     /// Whether this package carries an OOXML digital signature — the
     /// `_xmlsignatures/` family reached from the package root by a
-    /// `digital-signature/origin` relationship (`XL-FEAT-010`).
+    /// `digital-signature/origin` relationship.
     ///
     /// Like a macro project, the signature is a retained part nothing here
     /// parses or verifies. This exists for the two decisions that turn on its
@@ -773,7 +772,7 @@ impl Workbook {
         // appending, and only the first was written down:
         //
         // - N cells carrying the identical expression cost N ASTs, against the
-        //   arena docs/40 describes and the 1M-cell budget.
+        //   arena the design describes and the 1M-cell budget.
         // - Nothing reclaimed. Every edit that replaced a formula appended a
         //   new AST and orphaned the old one, so a person editing one cell back
         //   and forth grew the table once per edit for the life of the session.
@@ -924,7 +923,7 @@ impl Workbook {
 
     /// This workbook with every formula in the **absolute form**.
     ///
-    /// The snapshot format does not change (and `ADR-010` forbids
+    /// The snapshot format does not change (and the design forbids
     /// moving `SCHEMA_VERSION` anyway): relativity is an in-memory
     /// representation, and what goes on the wire is what always went on it.
     ///
@@ -957,8 +956,8 @@ impl Workbook {
                     ABSOLUTE,
                 );
                 // Interned as it goes, so identical *absolute* formulas still
-                // share — which is what `PERF-09` gave the snapshot and this
-                // must not take away.
+                // share — which is what an earlier change gave the snapshot and
+                // this must not take away.
                 let handle = intern_into(&mut out.formulas, &mut out.formula_index, absolute);
                 let mut cell = cell.clone();
                 cell.formula = Some(handle);
@@ -1008,7 +1007,7 @@ impl Workbook {
         let mut workbook: Workbook = serde_json::from_slice(bytes)?;
         // Derived state the snapshot does not carry. Without this the arena is
         // full and the index empty, so every later formula appends — the exact
-        // behaviour PERF-09 removed, restored by a round trip.
+        // behaviour an earlier change removed, restored by a round trip.
         workbook.reindex_formulas();
         // The snapshot's formulas are absolute; the model's are relative to the
         // cell holding them. Re-storing here is also where the

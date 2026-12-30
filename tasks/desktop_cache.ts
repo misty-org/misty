@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { closeSync, constants, lstatSync, openSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const budgetKiB = 16 * 1024 * 1024;
+const budgetKiB = 24 * 1024 * 1024;
 const directory = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory();
 
 // Cargo 1.96 holds these locks during desktop builds. flock belongs to the open

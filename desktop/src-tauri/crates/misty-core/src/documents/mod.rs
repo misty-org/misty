@@ -1,13 +1,10 @@
 //! Documents prepared for agents: Misty reads the file it was given, and the `misty-agents` worker
 //! parses it from the bytes, so no document is ever parsed in Misty itself.
 
-pub mod page;
 pub mod read;
 pub mod worker;
 
-
 use std::future::Future;
-use std::io::Read;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -61,23 +58,6 @@ fn named(path: &Path) -> Result<(String, String), String> {
     Ok((display_name, extension))
 }
 
-fn request(path: &Path) -> Result<Vec<u8>, String> {
-    let (display_name, extension) = named(path)?;
-    let file = crate::files::fs::File::open(path).map_err(|_| "Selected document is unavailable.")?;
-    let metadata = file.metadata().map_err(|_| "Document unavailable.")?;
-    if !metadata.is_file() {
-        return Err("Choose a regular file.".into());
-    }
-    if metadata.len() > MAX_AGENT_DOCUMENT_BYTES {
-        return Err("Input exceeds this operation's size limit.".into());
-    }
-    let mut bytes = Vec::with_capacity(metadata.len() as usize);
-    file.take(MAX_AGENT_DOCUMENT_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "Could not read selected document.")?;
-    framed(&display_name, &extension, &bytes)
-}
-
 fn framed(display_name: &str, extension: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
     if bytes.len() as u64 > MAX_AGENT_DOCUMENT_BYTES {
         return Err("Input exceeds this operation's size limit.".into());
@@ -93,20 +73,6 @@ fn framed(display_name: &str, extension: &str, bytes: &[u8]) -> Result<Vec<u8>, 
     input.extend_from_slice(&header);
     input.extend_from_slice(bytes);
     Ok(input)
-}
-
-pub async fn prepare_document<F, Fut>(
-    path: std::path::PathBuf,
-    exchange: F,
-) -> Result<PreparedAgentDocument, String>
-where
-    F: FnOnce(Vec<u8>) -> Fut,
-    Fut: Future<Output = Result<Vec<u8>, String>>,
-{
-    let input = tokio::task::spawn_blocking(move || request(&path))
-        .await
-        .map_err(|_| "Document preparation stopped.".to_owned())??;
-    answer(&exchange(input).await?)
 }
 
 /// What a document says, from bytes already read, for the search index.

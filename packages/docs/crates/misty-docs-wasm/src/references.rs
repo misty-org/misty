@@ -258,7 +258,7 @@ impl WasmDocument {
     /// ` REF … \p ` naming the same bookmark — which is exactly what Word writes
     /// for it. It is ignored for a reference that already IS the above/below word.
     /// Taking it as an argument rather than leaving the checkbox disabled is
-    /// deliberate: a control that cannot run is a dead control (`SKILL.md` §10),
+    /// deliberate: a control that cannot run is a dead control,
     /// and the alternative was shipping one.
     ///
     /// **O(document)** — one walk for the target's text and document order, plus,
@@ -356,7 +356,7 @@ impl WasmDocument {
     ///
     /// **O(lines in the document)** for the geometry query plus O(pages) for the
     /// labels, once per inserted page reference. It is deliberately not called per
-    /// caption: doing that inside a loop is the shape of the `docs/116` defect.
+    /// caption: doing that inside a loop is the shape of the defect.
     pub(crate) fn page_label_of(&self, node: misty_docs_model::NodeId) -> Option<String> {
         let snapshot = self.painted_snapshot();
         let page = snapshot
@@ -439,15 +439,15 @@ mod tests {
     /// rather than only a comparison: a renumbering pass bolted onto the keystroke
     /// path costs ONE extra whole-document scan, which is a real O(document)
     /// keystroke but is the same number at any document size and in a document with
-    /// or without captions. A comparison alone passes it; the budget does not.
-    /// `docs/107` §4 makes per-keystroke work an owner constraint, so this is a
+    /// or without captions. A comparison alone passes it; the budget does not. The
+    /// design makes per-keystroke work an owner constraint, so this is a
     /// budget, not a measurement — raising it needs the same justification any
     /// other budget change needs.
     #[test]
     fn a_keystroke_costs_a_bounded_number_of_document_scans() {
         /// ONE. The editing path resolves the caret's surface once, and that is
         /// the whole per-keystroke document cost. This is a budget, not a
-        /// measurement: `docs/107` §4 makes per-keystroke work O(1) in document
+        /// measurement: the design makes per-keystroke work O(1) in document
         /// size an owner constraint, so a second whole-document walk on the
         /// keystroke path is a defect to fix, not a number to raise. A renumbering
         /// pass bolted on here costs exactly one more, which is why the budget is
@@ -474,7 +474,7 @@ mod tests {
             captioned <= BUDGET,
             "a keystroke in a document with a caption scanned the whole document \
              {captioned} times, against a budget of {BUDGET}; per-keystroke work is \
-             O(1) in document size (`docs/107` §4)"
+             O(1) in document size"
         );
         assert_eq!(
             plain, captioned,
@@ -495,7 +495,7 @@ mod tests {
     /// same rule for every document-wide read, but its fixture is plain text and
     /// therefore holds **no captions** — so a scan added inside the per-caption loop
     /// would never execute there, and the guard would pass while the defect shipped.
-    /// That is the "green for the wrong reason" failure `SKILL.md` §4 warns about,
+    /// That is the "green for the wrong reason" failure the house rule warns about,
     /// found by mutating this exact code and watching the class guard stay green.
     /// This guard uses a caption-bearing document, and asserts both shapes: a budget
     /// (which catches per-caption cost) and a doubling (which catches per-paragraph
@@ -531,7 +531,7 @@ mod tests {
             one <= BUDGET,
             "reading {CAPTIONS} captions scanned the whole document {one} times, \
              against a budget of {BUDGET}; a document-wide read resolves ids once, \
-             not once per caption (`docs/116`)"
+             not once per caption"
         );
         assert_eq!(
             one, two,

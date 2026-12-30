@@ -10,7 +10,9 @@ import { useLibraryRights } from "./rights";
 
 /** What was moved to Trash in a Space. It is deleted for good after 30 days. */
 export function TrashSheet({ spaceId, open, onClose }: { spaceId: string; open: boolean; onClose: () => void }) {
-  const { loadTrash, putBack, remove } = useLibrary();
+  const loadTrash = useLibrary((state) => state.loadTrash);
+  const putBack = useLibrary((state) => state.putBack);
+  const remove = useLibrary((state) => state.remove);
   const { canDelete } = useLibraryRights(spaceId);
   const [files, setFiles] = useState<LibraryFile[]>();
   const [problem, setProblem] = useState<string>();

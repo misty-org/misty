@@ -1,11 +1,9 @@
 import type {
   CompanionMood,
   BuddyEngineChoice,
-  BuddyTurnTimings,
   BuddyConfirmationRequest,
   BuddyMode,
   ScreenAnnotationItem,
-  SixClocksMetrics,
 } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 
@@ -18,18 +16,24 @@ export {
   type ScreenRecordingCheck,
 } from "@/native/ipc/buddy";
 
-export interface SixClocksEntry {
-  timestampMs: number;
+/** The chat Buddy is in, on screen and in its panel. The next message starts one when it has no ID. */
+export interface BuddyChat {
+  account: string;
+  id: string;
+  engine: string;
+}
+
+/** Something asked on screen, until a window has put it into its chat. */
+export interface BuddyTurn {
+  runId: string;
   prompt: string;
-  mode: string;
-  route: string;
-  engineId: string | null;
-  outcome: string;
-  clocks: SixClocksMetrics;
+  startedAtMs: number;
+  chat: BuddyChat;
 }
 
 export interface BuddySnapshot {
   visible: boolean;
+  name?: string;
   busy: boolean;
   listening: boolean;
   status: string;
@@ -37,13 +41,10 @@ export interface BuddySnapshot {
   error: string;
   activeTool: string | null;
   companionMood: CompanionMood;
-  lastRoute: "local" | "engine" | null;
-  lastLatencyMs: number | null;
-  timings: BuddyTurnTimings | null;
-  lastClocks: SixClocksMetrics | null;
-  recentClocks: SixClocksEntry[];
   pendingConfirmation: BuddyConfirmationRequest | null;
   engineId: string;
+  chat: BuddyChat;
+  turns: BuddyTurn[];
   availableEngines: BuddyEngineChoice[];
   mode: BuddyMode;
   driveConsent: boolean;
@@ -54,7 +55,13 @@ export interface BuddySnapshot {
 }
 
 export interface BuddyConfigPatch {
+  name?: string;
   engineId?: string;
+  /** The person's default agent, which Buddy uses until they pick another one for it. */
+  usualEngineId?: string;
+  chat?: BuddyChat;
+  /** The turns this window has put into their chat. */
+  keptTurns?: string[];
   mode?: BuddyMode;
   driveConsent?: boolean;
   privateMode?: boolean;

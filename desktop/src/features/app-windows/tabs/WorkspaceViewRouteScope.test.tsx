@@ -191,7 +191,7 @@ describe("WorkspaceTabRouteScope", () => {
     });
     renders = 0;
     await act(async () => goOuter("/files"));
-    await act(async () => goOuter("/agents"));
+    await act(async () => goOuter("/build"));
     expect(renders).toBe(0);
   });
 });

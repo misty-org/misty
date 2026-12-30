@@ -41,27 +41,11 @@ pub fn run() {
                     source.display()
                 );
             }
-            if !report.reorganized.is_empty() {
-                eprintln!(
-                    "Misty {}: moved {}",
-                    profile.label(),
-                    report.reorganized.join(", ")
-                );
-            }
-            if !report.adopted.is_empty() {
-                eprintln!(
-                    "Misty {}: moved in {}",
-                    profile.label(),
-                    report.adopted.join(", ")
-                );
-            }
         }
         Err(error) => panic!("could not open Misty's {} folder: {error}", profile.label()),
     }
     if let Some(home) = misty_core::files::paths::misty_home_dir() {
         app::crash_log::install(&home);
-        misty_core::storage::keychain::move_out_of_dot_local(&home)
-            .expect("could not move Misty's data out of ~/.misty/.local");
         let data = misty_core::storage::keychain::home_data_dir(&home);
         let _ = fs::create_dir_all(&data);
         let _ = misty_core::storage::keychain::configure_root(data);
@@ -114,8 +98,7 @@ pub fn run() {
             if dedicated {
                 settings.keychain_service_name =
                     misty_cef::cef::CefString::from("Misty Browser Safe Storage");
-                settings.keychain_account_name =
-                    misty_cef::cef::CefString::from("Misty Browser");
+                settings.keychain_account_name = misty_cef::cef::CefString::from("Misty Browser");
             }
         }
     });

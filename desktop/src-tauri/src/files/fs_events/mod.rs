@@ -11,13 +11,15 @@
 //! lost, the places they covered are rescanned. When the set of followed places changes, the
 //! stream is made again from the last event it saw, so nothing in between is missed. While the
 //! index runs, the stream leaves out the busy areas the index never reads (Misty's own data, most
-//! of `~/Library`, the Trash), unless a window shows a folder there.
+//! of `~/Library`, the Trash), unless a window shows a folder there. Events anywhere else the index
+//! never reads, such as build output, are dropped on the way in (`Unread`): a build writes enough of
+//! them to overrun the queue, which would cost a walk of the whole home folder.
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        mpsc, LazyLock, Mutex, OnceLock,
+        mpsc, Arc, LazyLock, Mutex, OnceLock, RwLock,
     },
     time::Instant,
 };
@@ -102,10 +104,38 @@ pub(crate) struct Root {
 
 pub(crate) const RESUMES: bool = cfg!(target_os = "macos");
 
+/// Whether the index never reads a path.
+pub(crate) type NeverReads = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
+
+/// What nobody listens for.
+#[derive(Default)]
+struct Unread {
+    index: Option<NeverReads>,
+    shown: Vec<PathBuf>,
+}
+
+impl Unread {
+    fn covers(&self, path: &Path) -> bool {
+        let Some(never_reads) = &self.index else {
+            return false;
+        };
+        let shown = self
+            .shown
+            .iter()
+            .any(|folder| folder.starts_with(path) || path.parent() == Some(folder.as_path()));
+        !shown && never_reads(path)
+    }
+
+    fn drops(&self, raw: &Raw) -> bool {
+        self.covers(&raw.path) && raw.to.as_deref().is_none_or(|to| self.covers(to))
+    }
+}
+
 #[derive(Default)]
 struct Hub {
     folders: HashMap<PathBuf, usize>,
     index: Option<PathBuf>,
+    never_reads: Option<NeverReads>,
     resume: Option<u64>,
     watching: Vec<Root>,
     quieted: Vec<PathBuf>,
@@ -118,7 +148,9 @@ const MOST_HELD: usize = 50_000;
 
 fn quiet_areas(home: &Path) -> Vec<PathBuf> {
     let library = home.join("Library");
-    let mut areas: Vec<PathBuf> = misty_core::files::paths::misty_root_dir().into_iter().collect();
+    let mut areas: Vec<PathBuf> = misty_core::files::paths::misty_root_dir()
+        .into_iter()
+        .collect();
     areas.extend(
         [
             "Caches",
@@ -138,6 +170,8 @@ fn quiet_areas(home: &Path) -> Vec<PathBuf> {
 static HUB: LazyLock<Mutex<Hub>> = LazyLock::new(Mutex::default);
 static LAST: AtomicU64 = AtomicU64::new(0);
 static ROOTS: LazyLock<Mutex<Vec<Root>>> = LazyLock::new(Mutex::default);
+/// Read by the system's own callback, so it is never held while a stream is stopped.
+static UNREAD: LazyLock<RwLock<Unread>> = LazyLock::new(RwLock::default);
 static INPUT: OnceLock<mpsc::SyncSender<Vec<Raw>>> = OnceLock::new();
 static DROPPED: AtomicBool = AtomicBool::new(false);
 
@@ -211,6 +245,12 @@ impl Hub {
     }
 
     fn refresh(&mut self) -> Result<(), String> {
+        *UNREAD
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Unread {
+            index: self.never_reads.clone(),
+            shown: self.folders.keys().cloned().collect(),
+        };
         let wanted = self.wanted();
         let quiet = self.quiet();
         if wanted == self.watching
@@ -257,9 +297,14 @@ pub(crate) fn release_folder(real: &Path) {
     }
 }
 
-pub(crate) fn follow_index(root: Option<PathBuf>, resume: Option<u64>) -> Result<(), String> {
+pub(crate) fn follow_index(
+    root: Option<PathBuf>,
+    resume: Option<u64>,
+    never_reads: Option<NeverReads>,
+) -> Result<(), String> {
     let mut hub = hub();
     hub.index = root;
+    hub.never_reads = never_reads;
     hub.resume = if hub.index.is_some() { resume } else { None };
     hub.refresh()
 }
@@ -291,7 +336,13 @@ fn pumping() -> Result<(), String> {
         .map_err(|error| format!("Files couldn't follow changes on the disk: {error}"))
 }
 
-fn feed(raws: Vec<Raw>) {
+fn feed(mut raws: Vec<Raw>) {
+    {
+        let unread = UNREAD
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        raws.retain(|raw| !unread.drops(raw));
+    }
     if raws.is_empty() {
         return;
     }

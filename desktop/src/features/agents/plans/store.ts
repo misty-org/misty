@@ -1,30 +1,15 @@
 import { create } from "zustand";
 import { setRunStateAccount } from "@/features/agents/tools/run-state/documents";
 import { collaborationAPI } from "./api";
-import { upsertChecklist } from "@misty/work/plans/checklists";
-import { upsertQuestionSet, withVersion } from "@misty/work/plans/store_lists";
 import type {
-  AgentPlan,
-  AgentPlanPayload,
-  AgentQuestionAnswer,
-  AgentQuestionSet,
-  CollaborationEvent,
   ConversationCollaboration,
   ConversationMode,
   PermissionMode,
 } from "@misty/work/plans/plan_types";
-import { notify } from "@misty/ui";
-import { migrateSavedMode } from "@misty/work/engines/engine_modes";
 
 const empty = (): ConversationCollaboration => ({
   mode: "act",
   permissionMode: "",
-  agentPermissionMode: "ask",
-  checklists: [],
-  plan: null,
-  planHistory: [],
-  questionSets: [],
-  runningInvocationId: "",
 });
 
 interface CollaborationStore {
@@ -38,16 +23,9 @@ interface CollaborationStore {
   modeFor(conversationId?: string): ConversationMode;
   setMode(conversationId: string | undefined, mode: ConversationMode): Promise<void>;
   adoptDraftMode(conversationId: string): void;
-  applyEvent(conversationId: string, event: CollaborationEvent): void;
-  answer(set: AgentQuestionSet, answers: AgentQuestionAnswer[]): Promise<string | undefined>;
-  approvePlan(plan: AgentPlan): Promise<string>;
-  revisePlan(plan: AgentPlan, payload: AgentPlanPayload): Promise<void>;
-  rejectPlan(plan: AgentPlan): Promise<void>;
-  afterRunSettled(conversationId: string): void;
 }
 
 const loading = new Map<string, Promise<ConversationCollaboration | undefined>>();
-const polls = new Map<string, Array<ReturnType<typeof setTimeout>>>();
 
 export const useCollaborationStore = create<CollaborationStore>((set, get) => {
   const patch = (
@@ -74,8 +52,6 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
       if (accountId === get().accountId) return;
       setRunStateAccount(accountId);
       loading.clear();
-      for (const timers of polls.values()) timers.forEach((timer) => clearTimeout(timer));
-      polls.clear();
       set({
         accountId,
         byConversation: {},
@@ -93,15 +69,7 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
         .get(conversationId)
         .then((value) => {
           if (!sameAccount(accountId)) return undefined;
-          const normalized: ConversationCollaboration = {
-            ...empty(),
-            ...value,
-            permissionMode:
-              migrateSavedMode([], value.permissionMode) ?? value.permissionMode ?? "",
-            questionSets: value.questionSets ?? [],
-            checklists: value.checklists ?? [],
-            planHistory: value.planHistory ?? [],
-          };
+          const normalized: ConversationCollaboration = { ...empty(), ...value };
           set((state) => ({
             byConversation: { ...state.byConversation, [conversationId]: normalized },
           }));
@@ -137,67 +105,6 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
         permissionMode: get().draftPermissionMode,
       }));
       set({ draftMode: "act", draftPermissionMode: "" });
-    },
-    applyEvent(conversationId, event) {
-      if (!conversationId) return;
-      if (event.type === "question.requested" || event.type === "question.answered")
-        patch(conversationId, (current) => ({
-          questionSets: upsertQuestionSet(current.questionSets, event.questionSet),
-        }));
-      else if (event.type === "plan.proposed" || event.type === "plan.updated")
-        patch(conversationId, (current) =>
-          current.plan && current.plan.version > event.plan.version
-            ? {}
-            : { plan: event.plan, planHistory: withVersion(current.planHistory, event.plan) },
-        );
-      else if (event.type === "checklist.updated")
-        patch(conversationId, (current) => ({
-          checklists: upsertChecklist(current.checklists, event.checklist),
-        }));
-    },
-    async answer(questionSet, answers) {
-      const accountId = get().accountId;
-      const result = await collaborationAPI.answer(
-        questionSet.id,
-        answers,
-        questionSet.conversationId,
-      );
-      if (!sameAccount(accountId)) return undefined;
-      patch(questionSet.conversationId, (current) => ({
-        questionSets: upsertQuestionSet(current.questionSets, result.questionSet),
-      }));
-      return result.continuation?.prompt;
-    },
-    async approvePlan(plan) {
-      const result = await collaborationAPI.approvePlan(plan);
-      const leavesPlan =
-        result.mode !== "plan" &&
-        get().byConversation[plan.conversationId]?.permissionMode === "plan";
-      patch(plan.conversationId, () => ({
-        plan: result.plan,
-        mode: result.mode,
-        ...(leavesPlan ? { permissionMode: "" } : {}),
-      }));
-      if (leavesPlan)
-        await collaborationAPI
-          .setPermissionMode(plan.conversationId, "")
-          .catch(() => notify({ message: "Couldn't switch out of plan mode.", tone: "error" }));
-      return result.prompt;
-    },
-    async revisePlan(plan, payload) {
-      const result = await collaborationAPI.revisePlan(plan, payload);
-      patch(plan.conversationId, (current) => ({
-        plan: result.plan,
-        planHistory: withVersion(current.planHistory, result.plan),
-      }));
-    },
-    async rejectPlan(plan) {
-      const result = await collaborationAPI.rejectPlan(plan);
-      patch(plan.conversationId, () => ({ plan: result.plan }));
-    },
-    afterRunSettled(conversationId) {
-      if (!conversationId) return;
-      void get().load(conversationId);
     },
   };
 });

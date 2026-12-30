@@ -8,7 +8,7 @@
       "ios",
       "android"
     ],
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
@@ -82,7 +82,7 @@
         "expo-image-picker",
         {
           "photosPermission": false,
-          "cameraPermission": "Misty uses the camera when you turn it on in a call.",
+          "cameraPermission": "Misty uses the camera to scan sign-in QR codes and when you turn it on in a call.",
           "microphonePermission": "Misty uses the microphone so people in a call can hear you, and to write down what you dictate."
         }
       ],

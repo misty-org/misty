@@ -385,7 +385,7 @@ pub(crate) async fn transcribe_pcm_with_adapter(
     }
 
     Err(
-        "Voice requires your own running Whisper server (Settings → Agents → Buddy → Whisper server URL) or whisper-cli with a downloaded Whisper model."
+        "Voice requires your own running Whisper server (Hub → Agents → Buddy → Whisper server URL) or whisper-cli with a downloaded Whisper model."
             .into(),
     )
 }

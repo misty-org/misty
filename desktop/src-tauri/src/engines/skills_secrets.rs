@@ -22,7 +22,10 @@ pub struct SharedSkillEntry {
 }
 
 fn updated_at(path: &Path) -> Option<u64> {
-    let modified = misty_core::files::fs::metadata(path).ok()?.modified().ok()?;
+    let modified = misty_core::files::fs::metadata(path)
+        .ok()?
+        .modified()
+        .ok()?;
     Some(
         modified
             .duration_since(std::time::UNIX_EPOCH)
@@ -133,9 +136,11 @@ pub async fn skills_discover<R: tauri::Runtime>(
             {
                 return Err("Choose a folder already linked to this profile.".into());
             }
-            let real =
-                misty_core::files::fs::canonicalize(dir).map_err(|_| "Cannot open that linked folder.")?;
-            if !super::store::is_linked(&db, account, &real)? || !misty_core::files::fs::is_dir(&real) {
+            let real = misty_core::files::fs::canonicalize(dir)
+                .map_err(|_| "Cannot open that linked folder.")?;
+            if !super::store::is_linked(&db, account, &real)?
+                || !misty_core::files::fs::is_dir(&real)
+            {
                 return Err("Choose a folder already linked to this profile.".into());
             }
         }

@@ -11,14 +11,14 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
+use misty_core::auth::{
+    ProofKey, DOMAIN_APPROVAL_ANSWER, DOMAIN_BOT_CARD, DOMAIN_DEVICE_CONFIRM, DOMAIN_DEVICE_REVOKE,
+    DOMAIN_PERMISSIONS, DOMAIN_TURN_TAINT,
+};
+use misty_core::storage::store::Store;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use misty_core::auth::{
-    ProofKey, DOMAIN_APPROVAL_ANSWER, DOMAIN_AUTOMATION_SCRIPT, DOMAIN_BOT_CARD,
-    DOMAIN_DEVICE_CONFIRM, DOMAIN_DEVICE_REVOKE, DOMAIN_PERMISSIONS, DOMAIN_TURN_TAINT,
-};
-use misty_core::storage::store::Store;
 use tauri::{AppHandle, State, Webview};
 use zeroize::Zeroizing;
 
@@ -33,7 +33,6 @@ const ALLOWED_DOMAINS: &[&str] = &[
     DOMAIN_DEVICE_CONFIRM,
     DOMAIN_DEVICE_REVOKE,
     DOMAIN_BOT_CARD,
-    DOMAIN_AUTOMATION_SCRIPT,
     DOMAIN_TURN_TAINT,
     DOMAIN_APPROVAL_ANSWER,
     DOMAIN_PERMISSIONS,
@@ -188,7 +187,6 @@ fn key_kind_for_domain(domain: &str, require_biometric: bool) -> DeviceKeyKind {
     match domain {
         DOMAIN_DEVICE_CONFIRM
         | DOMAIN_DEVICE_REVOKE
-        | DOMAIN_AUTOMATION_SCRIPT
         | DOMAIN_APPROVAL_ANSWER
         | DOMAIN_PERMISSIONS => DeviceKeyKind::UserPresent,
         DOMAIN_BOT_CARD => {
@@ -351,8 +349,8 @@ pub(crate) fn record_revoked_device(
     Ok(())
 }
 
-#[allow(dead_code)]
-pub(crate) fn is_device_revoked_local(store: &Store, account_id: &str, device_id: &str) -> bool {
+#[cfg(test)]
+fn is_device_revoked_local(store: &Store, account_id: &str, device_id: &str) -> bool {
     let Ok(conn) = store.connect() else {
         return false;
     };
@@ -449,7 +447,9 @@ pub async fn agent_control_stop_all_bots(
     };
     let stop = hub.request(misty_core::protocol::ClientMessage::StopAllBots);
     match tokio::time::timeout(Duration::from_secs(20), stop).await {
-        Ok(Ok(misty_core::protocol::Reply::Count(stopped_runs))) => Ok(StopAllBotsResult { stopped_runs }),
+        Ok(Ok(misty_core::protocol::Reply::Count(stopped_runs))) => {
+            Ok(StopAllBotsResult { stopped_runs })
+        }
         Ok(Err(error)) => Err(format!(
             "The Bots on this computer couldn't be stopped. {error}"
         )),
@@ -609,7 +609,6 @@ mod tests {
         for domain in [
             DOMAIN_DEVICE_CONFIRM,
             DOMAIN_DEVICE_REVOKE,
-            DOMAIN_AUTOMATION_SCRIPT,
             DOMAIN_APPROVAL_ANSWER,
             DOMAIN_PERMISSIONS,
         ] {

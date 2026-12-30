@@ -10,7 +10,7 @@ interface Chat {
   conversation: string;
   said: Said[];
   /** The run whose answer it waits for. */
-  run: Pick<Run, "id" | "status"> | null;
+  run: Pick<Run, "id" | "status" | "asks"> | null;
   sending: boolean;
 }
 const fresh = (): Chat => ({ conversation: newId(), said: [], run: null, sending: false });
@@ -73,7 +73,8 @@ export async function sendToWorkflow(workflow: string, live: boolean, text: stri
     // A short one can be done before its ID gets here.
     const now = await askHost<RunDetails>("run.get", { run });
     if (now.endedAt) await finish(key, now);
-    else change(key, () => ({ run: { id: run, status: now.status }, sending: false }));
+    else
+      change(key, () => ({ run: { id: run, status: now.status, asks: now.asks }, sending: false }));
   } catch (error) {
     say(key, { from: "agent", failed: true, text: errorText(error) });
   }
@@ -90,7 +91,10 @@ export function useRunChatAnswers() {
           if (event.run.endedAt) {
             change(key, () => ({ run: null, sending: true }));
             void finish(key, event.run);
-          } else change(key, () => ({ run: { id: event.run.id, status: event.run.status } }));
+          } else {
+            const { id, status, asks } = event.run;
+            change(key, () => ({ run: { id, status, asks } }));
+          }
         }
       }),
     [],

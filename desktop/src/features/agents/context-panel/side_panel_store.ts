@@ -3,7 +3,18 @@ import { sideThreadOpenTarget } from "@/features/settings/chat_options";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
-export const chatPanes = ["changes", "browser", "files", "terminal", "simulator", "tasks"] as const;
+export const chatPanes = [
+  "changes",
+  "prs",
+  "browser",
+  "files",
+  "terminal",
+  "ports",
+  "machine",
+  "swarm",
+  "simulator",
+  "tasks",
+] as const;
 export type ChatPane = (typeof chatPanes)[number];
 /** Memory is a window of its own, opened from Overview, not a pane. */
 export type ChatTool = ChatPane | "activity" | "memory";
@@ -103,7 +114,6 @@ interface SidePanelState {
   showActivity(): void;
   toggleActivity(): void;
   closeActivity(): void;
-  park(): void;
   show(tool: ChatPane | "activity"): void;
 }
 
@@ -142,8 +152,8 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
       };
     }),
   spawn: (pane, alternate) => {
-    // The browser has tabs of its own, so a second one would show the same.
-    if (pane === "browser") {
+    // Browser and Ports are singletons beside a chat.
+    if (pane === "browser" || pane === "ports") {
       get().open(pane);
       return pane;
     }
@@ -272,12 +282,6 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
     })),
   toggleActivity: () => (get().activity ? get().closeActivity() : get().showActivity()),
   closeActivity: () => set({ activity: false }),
-  park: () =>
-    set((state) => ({
-      activity: false,
-      panelOpen: false,
-      parked: state.parked || state.panes.length > 0,
-    })),
   show: (tool) => (tool === "activity" ? get().showActivity() : get().open(tool)),
 }));
 
@@ -306,7 +310,7 @@ const saved = createDeviceSetting<SavedSidePanel>({
       for (const item of value.tabs) {
         if (!item || typeof item.id !== "string" || !isPane(item.pane) || seen.has(item.id))
           continue;
-        if (item.pane === "browser" && item.id !== "browser") continue;
+        if ((item.pane === "browser" || item.pane === "ports") && item.id !== item.pane) continue;
         seen.add(item.id);
         tabs.push({ id: item.id, pane: item.pane });
       }

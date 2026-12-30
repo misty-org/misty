@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { askApp } from "@misty/work/host/app_requests";
 import { parseHostId } from "@misty/work/project/remote_folder";
 import { usageLimits, windowLength, type LimitWindow } from "@/features/engine-config/usage";
@@ -25,6 +25,12 @@ export function useEngineLimits(engine: string, hostId = "") {
   const supported = reports(engine) && parseHostId(hostId)?.kind !== "ssh";
   const [polled, setPolled] = useState<LimitWindow[]>([]);
   const [busy, setBusy] = useState(false);
+  // What the last turn said when the person refreshed. Until a newer turn says more, it is the older of the two.
+  const [outdated, setOutdated] = useState<typeof live>();
+  const latestLive = useRef(live);
+  useLayoutEffect(() => {
+    latestLive.current = live;
+  });
   const read = useCallback(
     async (refresh: boolean, current: () => boolean) => {
       if (!supported || !reports(engine)) return;
@@ -34,24 +40,30 @@ export function useEngineLimits(engine: string, hostId = "") {
         refresh ? new Promise((done) => setTimeout(done, MIN_SPIN_MS)) : null,
       ]);
       if (!current()) return;
-      setPolled(windows);
       setBusy(false);
+      // A refresh that got no answer leaves what is known.
+      if (refresh && !windows.length) return;
+      setPolled(windows);
+      if (refresh) setOutdated(latestLive.current);
     },
     [engine, hostId, supported],
   );
   useEffect(() => {
     let current = true;
     setPolled([]);
+    setOutdated(undefined);
     setBusy(false);
     void read(false, () => current);
     return () => {
       current = false;
     };
   }, [read]);
-  const plans = mergeLimitWindows(polled, live).sort(
+  const newer =
+    live === outdated ? live.filter(({ id }) => !polled.some((window) => window.id === id)) : live;
+  const plans = mergeLimitWindows(polled, newer).sort(
     (a, b) => Number(b.kind === "session") - Number(a.kind === "session"),
   );
-  return { plans, busy, supported, refresh: () => void read(true, () => true) };
+  return { plans, busy, supported, refresh: () => read(true, () => true) };
 }
 
 export function limitName(window: LimitWindow): string {

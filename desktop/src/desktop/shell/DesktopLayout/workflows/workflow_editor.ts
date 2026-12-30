@@ -130,9 +130,9 @@ function makeEditor(id: string): Editor {
     return saving;
   };
 
-  const put = (workflow: Workflow) => {
+  const put = (workflow: Workflow, extra?: Partial<EditorState>) => {
     unsaved = true;
-    set({ workflow });
+    set(extra ? { ...extra, workflow } : { workflow });
     readForms(workflow);
     clearTimeout(timer);
     timer = setTimeout(() => void save(), 400);
@@ -143,12 +143,11 @@ function makeEditor(id: string): Editor {
     const next = state[from].at(-1);
     if (!next || !state.workflow) return;
     lastKey = "";
-    set({
+    put({ ...next, updatedAt: state.workflow.updatedAt }, {
       [from]: state[from].slice(0, -1),
       [to]: [...state[to], state.workflow],
       selected: state.selected.filter((each) => next.blocks[each]),
     } as Partial<EditorState>);
-    put({ ...next, updatedAt: state.workflow.updatedAt });
   };
 
   const take = (ids: readonly string[]) => {
@@ -172,8 +171,7 @@ function makeEditor(id: string): Editor {
       const together = key !== "" && key === lastKey && now - lastAt < 1500;
       lastKey = key;
       lastAt = now;
-      set({ past: together ? past : [...past.slice(1 - mostSteps), workflow], future: [] });
-      put(next);
+      put(next, { past: together ? past : [...past.slice(1 - mostSteps), workflow], future: [] });
     },
     undo: () => step("past", "future"),
     redo: () => step("future", "past"),

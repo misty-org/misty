@@ -8,12 +8,12 @@
 //! `misty-docs-layout/src/arc.rs` already proves the *geometry*: that the cubic
 //! approximation stays on the circle, that three equal sweeps meet without a gap,
 //! that a hole is left empty. Asserting the same thing again over a command list
-//! would be asserting the mechanism twice and the guarantee never (`SKILL` §10).
+//! would be asserting the mechanism twice and the guarantee never.
 //!
 //! What is NOT proven by any of that is the thing the lane keeps getting wrong:
 //! that the figure **arrives on the page**. A chart was typed, round-tripped, loss
 //! reported and retention-guarded while a user still saw the literal text
-//! `[chart]` (`SKILL` §9 rule 4). So each guard here rasterises a page and
+//! `[chart]`. So each guard here rasterises a page and
 //! measures painted area by colour:
 //!
 //! - three equal values must paint three sectors of **equal area** that **fill the
@@ -92,8 +92,8 @@ fn chart(kind: ChartGroupKind, values: &[&str]) -> Chart {
         },
         legend: None,
         // Every remaining field is named rather than defaulted: a field added to
-        // `Chart` must make this fixture state its intent, not inherit one
-        // (`SKILL` §5a - defaulting is how a new field becomes a silent drop).
+        // `Chart` must make this fixture state its intent, not inherit one (the
+        // house rule - defaulting is how a new field becomes a silent drop).
         plot_visible_only: true,
         display_blanks_as: DisplayBlanks::Gap,
         vary_colors: false,

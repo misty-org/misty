@@ -30,7 +30,7 @@
 //!    noChangeArrowheads="1"/>` — is *not*, however cosmetic it looks, and stays
 //!    reported.
 //!
-//! A third rule was added by FID-P-03's coverage guard, which compares the source
+//! A third rule was added by the coverage guard, which compares the source
 //! package's element names against the written package's and demands a finding for
 //! every name that vanished. **A member of this class must be a member of *this*
 //! module**, not of a parser's private "consumed silently" list, because the guard
@@ -137,8 +137,8 @@ pub(crate) fn carries_no_meaning_when(
         b"effectLst" => self_closing,
         // `<a:spLocks/>` with no attributes locks nothing. Each attribute is a
         // separate lock (`noChangeArrowheads`, `noResize`, `noEditPoints`, …). A
-        // populated one is a restriction the document asked for: since `109`
-        // FID-AT-09 it is modelled (`ObjectName::locks`) and written back by the
+        // populated one is a restriction the document asked for: it is modelled
+        // (`ObjectName::locks`) and written back by the
         // body parser before it reaches the reporter, so this arm decides only
         // what the coverage guard counts — the empty form, which the writer
         // rightly omits, is not a loss.
@@ -150,10 +150,8 @@ pub(crate) fn carries_no_meaning_when(
         b"useLocalDpi" => !is_true(attribute_value(element, b"val").as_deref()),
         // `<a:prstTxWarp prst="textNoShape"/>` — DrawingML's token for *no* warp,
         // which Word writes into every `wps:bodyPr` whether or not the text is
-        // warped. ONLYOFFICE special-cases the same token: its "is there a warp"
-        // predicate is `prstTxWarp && preset !== "textNoShape"`, and it normalises
-        // an absent element *to* `textNoShape`. All 22 in the corpus are this.
-        // A real preset (`textArchUp`, `textWave1`, …) is unmodeled and reports.
+        // warped. All 22 in the corpus are this. A real preset (`textArchUp`,
+        // `textWave1`, …) is unmodeled and reports.
         b"prstTxWarp" => attribute_value(element, b"prst").as_deref() == Some("textNoShape"),
         // `w:clrSchemeMapping` — which theme slot each of Word's twelve colour
         // slots resolves to. The identity mapping is what every consumer already
@@ -182,7 +180,7 @@ pub(crate) fn carries_no_meaning_when(
         // fixture corpus is all-zero. A NON-zero extent is a real difference —
         // the drawing occupies more room than its `wp:extent` claims, so text
         // wraps in the wrong place — and it reports. It was unconditionally
-        // silent in `body`'s drawing scaffolding list until FID-P-03's coverage
+        // silent in `body`'s drawing scaffolding list until the coverage
         // guard named it.
         b"effectExtent" => [b"l".as_slice(), b"t", b"r", b"b"]
             .iter()
@@ -192,8 +190,8 @@ pub(crate) fn carries_no_meaning_when(
         // the lock element. No attributes locks nothing; each attribute
         // (`noChangeAspect`, `noResize`, `noChangeArrowheads`, …) is one
         // restriction the document asked for. The first two were unconditionally
-        // silent until FID-P-03 measured them, then reported; since `109`
-        // FID-AT-09 a populated one is modelled and written back, and an empty
+        // silent until an earlier change measured them, then reported; a
+        // populated one is modelled and written back, and an empty
         // `a:grpSpLocks` — which used to raise a finding describing no loss — is
         // a no-op like its siblings.
         b"graphicFrameLocks" | b"picLocks" | b"grpSpLocks" => element.attributes().next().is_none(),

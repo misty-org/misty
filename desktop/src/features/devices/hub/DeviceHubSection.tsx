@@ -31,6 +31,7 @@ import {
   streamCapable,
 } from "@/features/devices/api/simulator_stream";
 import { checkedAction, deviceRow, localTargets } from "./device_controls";
+import { SimulatorExtraControlsBar } from "./SimulatorSettingsDrawer";
 
 interface HubState {
   devices?: Map<string, SimulatorDevice>;
@@ -94,10 +95,9 @@ function DeviceController({ simulator }: { simulator?: SimulatorContext }) {
     show((previous) => ({ ...previous, refreshing: false }));
   };
   const owner = useRef("");
-  const unavailable =
-    !hasTauriInternals()
-      ? "Open the Misty desktop app to discover simulators and connected devices."
-      : undefined;
+  const unavailable = !hasTauriInternals()
+    ? "Open the Misty desktop app to discover simulators and connected devices."
+    : undefined;
   useLayoutEffect(() => {
     const invalidate = () => {
       stream.current?.();
@@ -382,9 +382,21 @@ function DeviceController({ simulator }: { simulator?: SimulatorContext }) {
       });
     },
   };
-  return simulator ? (
-    <SimulatorPane key={scope()} simulator={simulator} {...props} />
-  ) : (
-    <DeviceHub key={scope()} {...props} />
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {simulator ? (
+          <SimulatorPane key={scope()} simulator={simulator} {...props} />
+        ) : (
+          <DeviceHub key={scope()} {...props} />
+        )}
+      </div>
+      <SimulatorExtraControlsBar
+        selected={selected}
+        onCloned={() =>
+          void run("Finding local devices", async () => ({ devices: await discover() }), true)
+        }
+      />
+    </div>
   );
 }

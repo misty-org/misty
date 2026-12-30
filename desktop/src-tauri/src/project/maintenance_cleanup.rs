@@ -184,6 +184,20 @@ pub(super) fn run_remove_worktree(
     } else {
         common.as_path()
     };
+    let settle = misty_core::project::repo_scripts::run_worktree_settle_script(
+        main_dir,
+        root,
+        misty_core::project::repo_scripts::SETTLE_SCRIPT_TIMEOUT,
+    )?;
+    if settle.needs_trust {
+        return kept("Repository cleanup script in misty.json is not trusted yet.");
+    }
+    if let Some(err) = settle.error {
+        return kept(&format!("Cleanup script did not finish cleanly: {err}"));
+    }
+    if cancelled.load(Ordering::SeqCst) {
+        return Ok(CleanupOutcome::Cancelled);
+    }
     let git = Git::find().ok_or("Git is unavailable.")?;
     if git
         .in_dir(main_dir)

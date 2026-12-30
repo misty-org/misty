@@ -2,10 +2,11 @@ import { forgetBotChanges } from "@/bots/bot_change_reads";
 import { forgetInbox } from "@/repository/inbox_store";
 import { forgetReviews } from "@/repository/review_store";
 import { useHomeTab } from "@/shell/home_tab";
+import { usePrepared } from "@/work/start_place";
+import { forgetProofFiles } from "@/work/chat_work/proof_files";
 import { forgetReads } from "@/workspaces/project_reads";
-import { useMoveWorkspacesPrompt } from "@/workspaces/move_workspaces";
 import { forgetFolders } from "@/workspaces/projects";
-import { accountFile, forgetAccountFolder, setKeeping } from "./account_folder";
+import { forgetAccountFolder, setKeeping } from "./account_folder";
 import { useAccount } from "./account_store";
 import { useAgents } from "./agent_store";
 import { useBots } from "./bot_store";
@@ -21,12 +22,15 @@ import { useNotices } from "./notice_store";
 import { usePermissions } from "./permission_store";
 import { dropPictures } from "./phone_storage";
 import { useSearchUses } from "./search_store";
+import { useSharedBuildChats } from "./shared_build_chats_store";
+import { useSharedBuildWork } from "./shared_build_work";
 import { useShared } from "./shared_store";
 import { forgetSpaceFiles } from "./space_files";
 import { useSpaces } from "./space_store";
 import { useStore } from "./store";
 import { useTasks } from "./task_store";
 import { useThreads } from "./thread_store";
+import { useUnsent } from "./unsent_store";
 import { useWorkspaceList } from "./workspace_store";
 
 /** Puts a store back as it was before anyone signed in, also what of it is kept on the phone. */
@@ -46,30 +50,27 @@ function forgetAccount() {
   clear(useNotices);
   clear(usePermissions);
   clear(useShared);
+  clear(useSharedBuildChats);
+  clear(useSharedBuildWork);
   clear(useSearchUses);
   clear(useEmojiUse);
   clear(useExtensionCache);
   clear(useWorkspaceList);
-  clear(useMoveWorkspacesPrompt);
   clear(useHomeTab);
   clear(useThreads);
   clear(useDraftFiles);
+  clear(useUnsent);
+  clear(usePrepared);
   forgetReads();
   forgetBotChanges();
   forgetFolders();
   forgetReviews();
   forgetInbox();
   forgetSpaceFiles();
+  forgetProofFiles();
   forgetLinkPreviews();
   void dropPictures();
 }
-
-/** What the Memory page kept here before it was removed. */
-function dropOldMemory() {
-  const file = accountFile("memory-files");
-  if (file.exists) file.delete();
-}
-if (useAccount.getState().account) dropOldMemory();
 
 useAccount.subscribe((state, before) => {
   if (state.account?.id === before.account?.id) return;
@@ -79,8 +80,5 @@ useAccount.subscribe((state, before) => {
     forgetAccount();
     forgetAccountFolder(before.account.id);
   }
-  if (state.account) {
-    setKeeping(true);
-    dropOldMemory();
-  }
+  if (state.account) setKeeping(true);
 });

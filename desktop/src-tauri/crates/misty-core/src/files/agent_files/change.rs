@@ -246,10 +246,11 @@ pub(super) fn zip(input: &Value, find: Find<'_>) -> Result<Value, String> {
         Some(_) => Naming::Exact(&name),
         None => Naming::KeepBoth(&name),
     };
-    let (archive, tally) = pack(&sources, &into, naming, WalkFor::Agent, Watch::default()).map_err(|error| match error.kind() {
-        io::ErrorKind::AlreadyExists => taken(&target),
-        _ => failed(&target, &error),
-    })?;
+    let (archive, tally) = pack(&sources, &into, naming, WalkFor::Agent, Watch::default())
+        .map_err(|error| match error.kind() {
+            io::ErrorKind::AlreadyExists => taken(&target),
+            _ => failed(&target, &error),
+        })?;
     Ok(json!({
         "archive": shown(&archive),
         "files": tally.files,

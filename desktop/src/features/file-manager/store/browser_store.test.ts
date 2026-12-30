@@ -2,7 +2,7 @@ import { render, renderHook, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { FilesPlace } from "@/features/file-manager/model";
-import { noFilters } from "@/features/file-manager/search_filters";
+import { noFilters } from "@/features/file-manager/search/search_filters";
 import {
   BrowserStoreContext,
   createBrowserStore,

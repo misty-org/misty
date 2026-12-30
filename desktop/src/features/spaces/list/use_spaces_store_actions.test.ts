@@ -282,6 +282,20 @@ describe("loading Spaces", () => {
     expect(useSpacesStore.getState().referenceOnly).toBe(false);
   });
 
+  it("keeps the saved Spaces on screen when the server can't answer", async () => {
+    api.snapshot.mockImplementationOnce((saved: (value: unknown) => void) => {
+      saved({ spaces: [space("saved")], invitations: [], limits: null });
+      return Promise.reject(new SpaceRequestError("Unavailable", 530));
+    });
+    await useSpacesStore.getState().load();
+    expect(useSpacesStore.getState().spaces.map((s) => s.id)).toEqual(["saved"]);
+    expect(useSpacesStore.getState().snapshotReady).toBe(true);
+    expect(useSpacesStore.getState().referenceOnly).toBe(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(useSpacesStore.getState().spaces.map((s) => s.id)).toEqual(["s1"]);
+    expect(useSpacesStore.getState().referenceOnly).toBe(false);
+  });
+
   it("runs one forced reload after a load already under way", async () => {
     let answer: (value: unknown) => void = () => {};
     api.snapshot.mockImplementationOnce(() => new Promise((done) => (answer = done)));

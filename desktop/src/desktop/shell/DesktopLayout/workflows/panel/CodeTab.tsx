@@ -1,16 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, Text, Textarea } from "@misty/ui";
 import { errorText } from "@/shared/lib/format";
-import { useEditor, useEditorState, useWorkflow } from "../workflow_editor";
-import { asWorkflow } from "../workflow_graph";
-import { withKept, workflowText } from "../workflow_files";
+import {
+  useEditor,
+  useEditorState,
+  useWorkflow,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
+import { asWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
+import { withKept, workflowText } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
 
 /** The workflow as text. What is changed here is changed on the canvas once it reads. */
 export function CodeTab() {
   const editor = useEditor();
   const workflow = useWorkflow();
   const forms = useEditorState((state) => state.forms);
-  const now = workflowText(workflow, forms);
+  const now = useMemo(() => workflowText(workflow, forms), [workflow, forms]);
   const [text, setText] = useState(now);
   const [problem, setProblem] = useState("");
   const [editing, setEditing] = useState(false);

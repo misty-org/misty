@@ -7,8 +7,15 @@ import { openDirect } from "@/model/space_store";
 import { Face } from "./Face";
 
 /** Picks who to write to in the open Space. More than one makes a group. */
-export function NewMessageSheet({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen: (chatId: string) => void }) {
-  const { people, spaces, spaceId } = useChats();
+export function NewMessageSheet(props: { open: boolean; onClose: () => void; onOpen: (chatId: string) => void }) {
+  if (!props.open) return null;
+  return <OpenNewMessageSheet {...props} />;
+}
+
+function OpenNewMessageSheet({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen: (chatId: string) => void }) {
+  const people = useChats((state) => state.people);
+  const spaces = useChats((state) => state.spaces);
+  const spaceId = useChats((state) => state.spaceId);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const { doing, problem, setProblem, run } = useDoing();

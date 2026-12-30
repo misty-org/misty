@@ -12,7 +12,7 @@ use misty_sheets_export::{ExportError, PackageKind, write_workbook_as};
 use misty_sheets_formula::parse;
 use misty_sheets_formula::stored::Origin;
 use misty_sheets_import::{ImportError, import_package_cancellable};
-// Typed entry's reader lives below the engine, which shares it (`XL-FEAT-019`).
+// Typed entry's reader lives below the engine, which shares it.
 use misty_sheets_io::entry;
 use misty_sheets_io::{IoError, read_delimited, write_delimited};
 use misty_sheets_layout::print::PrintContext;
@@ -60,8 +60,8 @@ pub use misty_sheets_transaction::version::{
 
 pub use misty_sheets_ooxml::OoxmlLimits;
 
-/// The save-loss feature naming a digital signature an edited save removed
-/// (`XL-FEAT-010`); [`SIGNATURE_REMOVED_MESSAGE`] is the sentence for it.
+/// The save-loss feature naming a digital signature an edited save removed;
+/// [`SIGNATURE_REMOVED_MESSAGE`] is the sentence for it.
 pub const SIGNATURE_REMOVED: &str = "signature/removed";
 
 /// What to tell the person when [`SIGNATURE_REMOVED`] is in a save-loss report.
@@ -83,7 +83,7 @@ const DELIMITED_SHEET: usize = 0;
 /// Remembered because a host that hands us a `.csv` and gets an OOXML package
 /// back has had its file replaced with a different one under the same name —
 /// silent data loss, and the reason the WOPI discovery document advertises one
-/// extension (`WOPI-05`).
+/// extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum SessionFormat {
@@ -149,8 +149,7 @@ impl SessionFormat {
     /// guessing is how a binary file becomes a sheet full of mojibake.
     ///
     /// Detection lives in `misty-sheets-io`, which needs no format crate to do
-    /// it; **dispatch stays here**, where the format crates are. See ADR-022 in
-    /// `docs/19`.
+    /// it; **dispatch stays here**, where the format crates are.
     #[must_use]
     pub fn for_bytes(bytes: &[u8]) -> Option<Self> {
         match misty_sheets_io::detect(bytes)? {
@@ -341,7 +340,7 @@ pub enum SdkError {
     /// The workbook is not in a state this engine will write out.
     ///
     /// Reached through [`workbook_mut`](WorkbookSession::workbook_mut), which
-    /// hands a host the right to change anything (`SDK-008`). Returned rather
+    /// hands a host the right to change anything. Returned rather
     /// than written, because a corrupt workbook in memory is a bug and one that
     /// became a file is data loss.
     Model(misty_sheets_model::ModelError),
@@ -444,8 +443,8 @@ impl From<VersionError> for SdkError {
 
 /// What a restore did.
 ///
-/// Returned by [`WorkbookSession::restore_version`]. `preserved` is what
-/// docs/83 §6.4 calls the version list gaining an entry: the state the document
+/// Returned by [`WorkbookSession::restore_version`]. `preserved` is what the
+/// design calls the version list gaining an entry: the state the document
 /// was in a moment before, kept so the restore is itself reachable in the
 /// history. Rendering that entry — "Restored to 14:32 today" — is the host's,
 /// because the words are UI and the engine does not write UI.
@@ -484,7 +483,7 @@ pub struct WorkbookSession {
     /// Whether an edit has changed a value since the last recalculation. Only
     /// meaningful in manual mode; automatic never leaves it set.
     stale: bool,
-    /// Recalculation, and from step three of docs/66 the precedent graph it
+    /// Recalculation, and from step three of the design the precedent graph it
     /// keeps between edits.
     recalc: Recalculator,
     /// The package this session was opened from, kept while nothing has been
@@ -512,14 +511,14 @@ pub struct WorkbookSession {
     /// bytes live is the host's (AGENTS.md), so a session starts with an empty
     /// store and a host that has a store puts it back with
     /// [`set_versions`](Self::set_versions). A host with nowhere to put it gets
-    /// a list that dies with the tab, which docs/83 §6.3 says must be labelled
+    /// a list that dies with the tab, which the design says must be labelled
     /// as such rather than called version history.
     versions: VersionStore,
 }
 
 /// Whether a number-format code renders everything as text — OOXML's `@`.
 ///
-/// Moved with [`WorkbookSession::input_edit`] (`TAURI-002`): it is part of what
+/// Moved with [`WorkbookSession::input_edit`]: it is part of what
 /// typed text *means*, not part of any one host.
 ///
 /// A format containing `;` has sections, and only one of them may be textual,
@@ -575,7 +574,7 @@ impl WorkbookSession {
     /// Both hosts had already worked that out separately and pushed a `Sheet1`
     /// of their own — the browser in `session_new`, the desktop shell in its
     /// own constructor. Two copies of a rule written down nowhere, and a third
-    /// host would have had to rediscover it or ship a blank window (`SDK-011`).
+    /// host would have had to rediscover it or ship a blank window.
     ///
     /// Beside `blank` rather than replacing it: thirty-six callers use `blank`
     /// and most add their own sheets, so changing what it returns would give
@@ -674,9 +673,9 @@ impl WorkbookSession {
 
     /// The same, with a way to stop it.
     ///
-    /// Opening is the longest thing a session does, and until `SEC-012` the
-    /// only way out of it was for it to finish — on a browser's single thread,
-    /// which docs/07 and docs/21 both said would not be the case. A cancelled
+    /// Opening is the longest thing a session does, and earlier the only way
+    /// out of it was for it to finish — on a browser's single thread, which the
+    /// design said would not be the case. A cancelled
     /// open returns [`SdkError::Import`] carrying `ImportError::Cancelled` and
     /// leaves no session behind.
     ///
@@ -699,7 +698,7 @@ impl WorkbookSession {
         // Before the recalculation, not after it: a filtered-out row arrives as
         // a hand-hidden one, and `SUBTOTAL(1-11, …)` counts a hand-hidden row.
         // Recalculating first replaced Excel's cached total with one that
-        // included what the filter hides (`XL-FEAT-136`).
+        // included what the filter hides.
         autofilter::reconcile_filters_after_load(&mut workbook);
         let calculation = config
             .calculation
@@ -1163,8 +1162,8 @@ impl WorkbookSession {
     /// rows or columns), which shift references workbook-wide, do a full recalc.
     /// What a cell would look like in the formula bar.
     ///
-    /// The inverse of [`Self::input_edit`], and moved here for the same reason
-    /// (`TAURI-002`): together they are the contract for what typed text means,
+    /// The inverse of [`Self::input_edit`], and moved here for the same reason:
+    /// together they are the contract for what typed text means,
     /// and a contract with one half in a host and the other in the engine is one
     /// a second host has to guess at. A formula reads back as `=…`; everything
     /// else reads back as it would be typed, which is what makes Find & Replace
@@ -1235,7 +1234,7 @@ impl WorkbookSession {
 
     /// The edit that typing `input` into a cell makes.
     ///
-    /// **Moved here from the WebAssembly bridge (`TAURI-002`).** It was
+    /// **Moved here from the WebAssembly bridge.** It was
     /// `pub(crate)` in `misty-sheets-wasm`, which meant the rule for what typed
     /// text *means* — when it is a formula, when it is a number, when a leading
     /// apostrophe forces text, which number format an entry implies — lived in
@@ -1380,9 +1379,9 @@ impl WorkbookSession {
     /// What typing `input` into a cell **means**, decided without changing
     /// anything — the half of [`Self::input_edit`] that reads, split out so
     /// [`Self::typed_number`] answers from the same decision rather than from a
-    /// second copy of it (`XL-FEAT-127`).
+    /// second copy of it.
     fn classify_typed<'i>(&self, sheet: usize, at: CellRef, input: &'i str) -> Typed<'i> {
-        // Spaces are part of typed **text** (XL-FEAT-128): Excel stores
+        // Spaces are part of typed **text**: Excel stores
         // `"  abc "` as typed, and only reads a number or date through its
         // spaces (`" 42 "` is 42). So `=` and `'` are recognised on the raw
         // entry — a leading space makes them text, as in Excel — numbers and
@@ -1417,8 +1416,7 @@ impl WorkbookSession {
         }
 
         // Everything else Excel (en-US) reads on entry: booleans, `1,234.5`,
-        // `50%`, `$5.00`, `(5)`, `1e3`, `0 1/2`, `12/31/2026`, `1:30 PM`
-        // (`XL-FEAT-001`).
+        // `50%`, `$5.00`, `(5)`, `1e3`, `0 1/2`, `12/31/2026`, `1:30 PM`.
         if let Some(entry) = entry::parse(trimmed, self.config.environment.now) {
             return Typed::Entry(entry);
         }
@@ -1430,8 +1428,8 @@ impl WorkbookSession {
         }
 
         match trimmed.parse::<f64>() {
-            // **`is_finite`, and the reason is a round trip rather than taste**
-            // (`WASM-02`). `f64::from_str` accepts `1e400` and answers `inf`, so
+            // **`is_finite`, and the reason is a round trip rather than taste**.
+            // `f64::from_str` accepts `1e400` and answers `inf`, so
             // typing it stored `Number(inf)`. There is no CSV spelling of infinity
             // that reads back as a number — `misty_sheets_io::type_field` requires
             // finite, correctly — so the value left the editor as a number, was
@@ -1452,7 +1450,7 @@ impl WorkbookSession {
     /// The number typing `input` into a cell stores, or `None` when it stores
     /// anything else — text, a boolean, a formula, nothing.
     ///
-    /// **This is what a data-validation rule judges** (`XL-FEAT-127`). Excel
+    /// **This is what a data-validation rule judges**. Excel
     /// validates the *value* an entry becomes, so `50%` is `0.5` to a decimal
     /// rule between 0 and 1, `$1,200` is `1200` to a whole-number rule, and
     /// `3/15/2026` is a date serial to a date rule. Judging the raw text
@@ -2061,16 +2059,16 @@ impl WorkbookSession {
         self.recalc.invalidate();
         // **The dirty counter is deliberately not moved here**.
         //
-        // `FID-39` did move it, on the reasoning that this cannot see whether a
-        // write happens so it should assume one — the same conservatism that
-        // drops `source` two lines above. That was wrong about *who calls this*.
-        // `workbook_mut` is not only a host's escape hatch: the wasm layer uses
-        // it as an ordinary accessor **inside** an edit, to intern a style or
-        // store a formula. So every such edit counted twice, and the editor's
-        // draft bar — which reads this number and states it to the user —
-        // reported an edit count that had roughly doubled. Three browser tests
-        // caught it on `main`; the workspace tests could not, because nothing
-        // in Rust reads the count the way that bar does.
+        // An earlier change did move it, on the reasoning that this cannot see
+        // whether a write happens so it should assume one — the same
+        // conservatism that drops `source` two lines above. That was wrong about
+        // *who calls this*. `workbook_mut` is not only a host's escape hatch:
+        // the wasm layer uses it as an ordinary accessor **inside** an edit, to
+        // intern a style or store a formula. So every such edit counted twice,
+        // and the editor's draft bar — which reads this number and states it to
+        // the user — reported an edit count that had roughly doubled. Three
+        // browser tests caught it on `main`; the workspace tests could not,
+        // because nothing in Rust reads the count the way that bar does.
         //
         // `source` can be conservative because a needless re-serialize costs
         // only time. A count is *shown to a person*, so an over-count is not
@@ -2165,7 +2163,7 @@ impl WorkbookSession {
     }
 
     /// The CJK font slices a PDF of `sheet_index` wants and does not have
-    /// loaded (`XL-FEAT-140`), as `(variant, characters)`.
+    /// loaded, as `(variant, characters)`.
     ///
     /// The fonts for Japanese, Chinese and Korean are not compiled in; a host
     /// fetches the slices a document needs and registers them with
@@ -2217,9 +2215,8 @@ impl WorkbookSession {
     /// and nothing else: every other sheet, every formula (written as its
     /// computed value), and all formatting, merges, comments, charts and images
     /// are gone from the file even though they are still in this session. The
-    /// engine will not refuse the save — the host asked for that format — but
-    /// [no loss is silent](../../../docs/34-SPREADSHEETML-FIDELITY-ARCHITECTURE.md),
-    /// so everything it costs is counted and named here.
+    /// engine will not refuse the save — the host asked for that format — but no
+    /// loss is silent, so everything it costs is counted and named here.
     ///
     /// Empty for [`SessionFormat::Xlsx`], which is the format the model is
     /// shaped for — except that a cell calling one of the workbook's custom
@@ -2251,13 +2248,13 @@ impl WorkbookSession {
             SessionFormat::Delimited(_) => delimited_loss(&self.workbook, DELIMITED_SHEET),
         };
         custom_function_loss(&self.workbook, &mut report);
-        // **What the file carried and import could not keep** (`XL-FEAT-006`).
+        // **What the file carried and import could not keep**.
         // The import report said so on open; this says it again where it
         // matters, before the save that makes it permanent. An unedited save
         // hands back the original bytes and loses none of it.
         if !self.writes_source_verbatim(format) {
             // A worksheet `<extLst>` is SpreadsheetML text, carried for the
-            // SpreadsheetML writer and for no other (`XL-FEAT-007`).
+            // SpreadsheetML writer and for no other.
             if !matches!(format, SessionFormat::Xlsx | SessionFormat::Xlsm) {
                 let sheets = self
                     .workbook
@@ -2280,7 +2277,7 @@ impl WorkbookSession {
                 }
             }
         }
-        // **The `.xlsm` half of `IO-04`.** Macros can only travel in a
+        // **The `.xlsm` half.** Macros can only travel in a
         // macro-enabled package, so writing this document as anything else
         // leaves them behind — and the whole point of the row is that this had
         // been happening with nothing said. Counted here rather than in each
@@ -2291,7 +2288,7 @@ impl WorkbookSession {
         // Not reported when the save hands back the opened file untouched:
         // those bytes still contain the project, so claiming a loss would be
         // as wrong in the other direction.
-        // **A digital signature** (`XL-FEAT-010`). It covers the bytes it was
+        // **A digital signature**. It covers the bytes it was
         // made over, which only an unedited save hands back; every writer
         // leaves it behind — the OOXML one deliberately, since a carried
         // signature would vouch for changed content. Named so the person knows
@@ -2392,7 +2389,7 @@ impl WorkbookSession {
             // back a file this engine merely does not fully model.
             return Ok(source.clone());
         }
-        // **The last place an invalid workbook can be stopped** (`SDK-008`).
+        // **The last place an invalid workbook can be stopped**.
         //
         // `workbook_mut` hands a host the right to change anything, including
         // into a state the model calls invalid: a duplicate sheet id, a cell
@@ -2448,7 +2445,7 @@ impl WorkbookSession {
         self.source.is_some()
     }
 
-    /// Whether the opened file carries a digital signature (`XL-FEAT-010`).
+    /// Whether the opened file carries a digital signature.
     ///
     /// Asked before the first edit, so the editor can warn that saving an
     /// edited copy removes it — an edited save does, and
@@ -2490,9 +2487,8 @@ pub fn render_sheet_png(
 ///
 /// The same render as [`render_sheet_png`], with the half of the answer that
 /// signature has nowhere to return. A picture the backend could not draw leaves
-/// a frame-shaped hole indistinguishable from a sheet that never had one, and
-/// [nothing here is lost without being named](../../../docs/34-SPREADSHEETML-FIDELITY-ARCHITECTURE.md)
-/// — so a caller producing a thumbnail somebody will trust should call this
+/// a frame-shaped hole indistinguishable from a sheet that never had one, and nothing here is lost
+/// without being named — so a caller producing a thumbnail somebody will trust should call this
 /// one and show what it returns.
 ///
 /// # Errors
@@ -2594,7 +2590,7 @@ pub fn sheet_pdf_with_context(
 }
 
 /// [`sheet_pdf_with_context`], and the writer's own account of the text: what
-/// it drew as nothing and which CJK slices it wanted (`XL-FEAT-140`).
+/// it drew as nothing and which CJK slices it wanted.
 fn sheet_pdf_with_glyphs(
     workbook: &Workbook,
     sheet_index: usize,
@@ -2802,8 +2798,8 @@ fn sheet_pdf_with_glyphs(
     // Devanagari and no face covering it is installed" is actionable and a list
     // of code points is not.
     //
-    // From the **writer's own account** of what it drew as nothing
-    // (`XL-FEAT-140`), not from the string table: whether a Han character is
+    // From the **writer's own account** of what it drew as nothing, not from
+    // the string table: whether a Han character is
     // drawable depends on the cell's font and the slices loaded for its
     // region, which only the writer knows. A few of the characters ride along
     // with the script, so a reader can see which text is affected; the count
@@ -2964,8 +2960,8 @@ fn recalc_plan(op: &Operation) -> RecalcPlan {
         // to the moved sheet stopped propagating — silently, permanently, and
         // into the saved file.
         Operation::MoveSheet { .. } => RecalcPlan::Full,
-        // A move of cells is the same class of hazard `CALC-01` found in
-        // `MoveSheet`, one level down: the kept precedent graph is keyed by
+        // A move of cells is the same class of hazard an earlier change found
+        // in `MoveSheet`, one level down: the kept precedent graph is keyed by
         // `(sheet, CellRef)`, and all three of these **renumber addresses**.
         // Classified anything but `Full`, the graph would go on describing a
         // document that no longer exists — every later edit to a moved cell
@@ -2976,7 +2972,7 @@ fn recalc_plan(op: &Operation) -> RecalcPlan {
         | Operation::MoveRows { .. }
         | Operation::MoveRange { .. }
         // Insert/Delete Cells renumbers the addresses in its block's band and
-        // rewrites references to them (`XL-UX-173`): the same hazard.
+        // rewrites references to them: the same hazard.
         | Operation::ShiftCells { .. }
         | Operation::InsertRows { .. }
         | Operation::DeleteRows { .. }
@@ -3021,7 +3017,7 @@ enum Typed<'i> {
     Quoted(&'i str),
     /// `=…` that parses.
     Formula(misty_sheets_formula::Expr),
-    /// A value the entry parser recognised (`XL-FEAT-001`).
+    /// A value the entry parser recognised.
     Entry(entry::Entry),
     /// An ISO date or date-time, with the format it implies.
     Iso(f64, &'static str),
@@ -3104,7 +3100,7 @@ fn delimited_loss(workbook: &Workbook, sheet_index: usize) -> CompatibilityRepor
     // A freeze by name, and the rest of the view by its own name: which sheet
     // is active (`tab_selected`) is not a loss, and comparing the whole view
     // made every open sheet "lose frozen panes" once the active tab was
-    // saved (`CI-040`).
+    // saved.
     gone(
         "frozen panes",
         usize::from(sheet.view.frozen_rows > 0 || sheet.view.frozen_cols > 0),
@@ -3176,8 +3172,8 @@ fn apply_environment(workbook: &mut Workbook, config: &SessionConfig) {
 /// Each custom function the workbook's formulas call, counted by
 /// the cells that call it — in every format, the native one included.
 ///
-/// The formula and its last answer are both written, so ONLYOFFICE (which
-/// runs the sources) recomputes it and any reader shows the saved value; but
+/// The formula and its last answer are both written, so a program that runs the
+/// sources recomputes it and any reader shows the saved value; but
 /// Excel has no way to run it, and on its next recalculation the cell becomes
 /// `#NAME?`. That is the reader's own behaviour and not a loss in the file,
 /// so it is named rather than prevented.
@@ -3240,7 +3236,7 @@ fn function_names(expr: &misty_sheets_formula::Expr, out: &mut Vec<String>) {
 }
 
 /// Name, in the import report, every formula whose value is the file's cached
-/// one because this engine cannot compute it (`XL-FEAT-005`/`006`).
+/// one because this engine cannot compute it.
 ///
 /// The value shown is right — it is what Excel showed — but it will not move
 /// when its inputs do, and the person opening the file has to be told that.

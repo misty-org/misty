@@ -17,6 +17,7 @@ import {
   MenuItem,
   PaneLoading,
   RenameItemDialog,
+  RowTools,
   Table,
   TableBody,
   TableCell,
@@ -74,8 +75,8 @@ export function DeployDialog({ onClose }: { onClose(): void }) {
         <DialogHeader>
           <DialogTitle>Deploy {workflow.name}</DialogTitle>
           <DialogDescription>
-            The live version keeps its schedules on this computer while Misty runs in the
-            background, and is the one its chat and other workflows use.
+            The live version starts by itself on this computer while Misty runs in the background,
+            at its set times or when something happens. Its chat and other workflows use it too.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -107,51 +108,53 @@ export function DeployDialog({ onClose }: { onClose(): void }) {
                     </TableCell>
                     <TableCell>{atText(version.createdAt)}</TableCell>
                     <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <IconButton size="sm" label="Version actions">
-                            <MoreHorizontal />
-                          </IconButton>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <MenuItem
-                            icon={Upload}
-                            label="Make live"
-                            disabled={version.live || busy}
-                            onSelect={() => void deploy(version.number)}
-                          />
-                          <MenuItem
-                            icon={RotateCcw}
-                            label="Open in the editor"
-                            disabled={workflow.locked}
-                            onSelect={() =>
-                              void act(async () => {
-                                const old = await askHost<Workflow>("version.get", {
-                                  id,
-                                  number: version.number,
-                                });
-                                editor.change((now) => ({
-                                  ...asWorkflow(old, now),
-                                  name: now.name,
-                                }));
-                                onClose();
-                              })
-                            }
-                          />
-                          <MenuItem
-                            icon={Pencil}
-                            label="Rename"
-                            onSelect={() => setRenaming(version)}
-                          />
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <RowTools>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <IconButton label="Version actions">
+                              <MoreHorizontal />
+                            </IconButton>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <MenuItem
+                              icon={Upload}
+                              label="Make live"
+                              disabled={version.live || busy}
+                              onSelect={() => void deploy(version.number)}
+                            />
+                            <MenuItem
+                              icon={RotateCcw}
+                              label="Open in the editor"
+                              disabled={workflow.locked}
+                              onSelect={() =>
+                                void act(async () => {
+                                  const old = await askHost<Workflow>("version.get", {
+                                    id,
+                                    number: version.number,
+                                  });
+                                  editor.change((now) => ({
+                                    ...asWorkflow(old, now),
+                                    name: now.name,
+                                  }));
+                                  onClose();
+                                })
+                              }
+                            />
+                            <MenuItem
+                              icon={Pencil}
+                              label="Rename"
+                              onSelect={() => setRenaming(version)}
+                            />
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </RowTools>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           ) : (
-            <Text size="control" tone="muted">
+            <Text size="control" tone="muted" wrap>
               Nothing is deployed yet.
             </Text>
           )}
@@ -164,7 +167,7 @@ export function DeployDialog({ onClose }: { onClose(): void }) {
               onClick={() =>
                 void confirm({
                   title: "Undeploy this workflow?",
-                  what: "Its schedules stop. Its versions stay.",
+                  what: "It doesn’t start by itself any more. Its versions stay.",
                   confirmLabel: "Undeploy",
                   onConfirm: () => act(() => askHost("undeploy", { id })),
                 })

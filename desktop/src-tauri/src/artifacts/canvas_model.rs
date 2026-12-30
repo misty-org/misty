@@ -1,14 +1,7 @@
 use std::collections::HashMap;
 
+use crate::browser::app_windows::person_window;
 use serde_json::Value;
-
-fn person_window(webview: &tauri::Webview) -> Result<(), String> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
-        Ok(())
-    } else {
-        Err("Only Misty's own windows can do that.".into())
-    }
-}
 
 #[tauri::command]
 pub(crate) fn canvas_export_docx(

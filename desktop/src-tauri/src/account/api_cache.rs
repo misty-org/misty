@@ -1,8 +1,8 @@
+use misty_core::clock::now_ms;
 use misty_core::files::fs;
 use std::{
     path::PathBuf,
     sync::{Mutex, OnceLock},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use rusqlite::{params, Connection};
@@ -26,13 +26,6 @@ static CACHE: OnceLock<Mutex<Option<Cache>>> = OnceLock::new();
 pub struct APICacheHit {
     pub body: String,
     pub fetched_at: i64,
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 fn open(dir: PathBuf) -> Result<Cache, String> {

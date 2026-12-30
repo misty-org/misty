@@ -23,7 +23,7 @@ vi.mock("@/features/agents/engines/engines_api", async (actual) => ({
 }));
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@misty/ui";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { EngineModel } from "@misty/work/engines/engine_models";
 import { engineModeItem, modelEffortItem, useEngineModels } from "./ComposerControls";
 
@@ -117,21 +117,6 @@ describe("modelEffortItem", () => {
     render(<Menu>{item.menu}</Menu>);
     expect(screen.getByText("Quick")).toBeTruthy();
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Small model" }));
-    expect(m.choose).toHaveBeenCalledWith("acct", "c1", { model: "small", effort: "" });
-  });
-
-  it("adds to the current model and restores a single choice on deselection", () => {
-    const onModelsChange = vi.fn();
-    const toggle = (selectedModels?: string[]) => {
-      const item = modelEffortItem({ ...base, models, selectedModels, onModelsChange })!;
-      const picker = item.render!("full") as ReactElement<{ onToggleModel(id: string): void }>;
-      return picker.props.onToggleModel;
-    };
-    toggle()("small");
-    expect(onModelsChange).toHaveBeenCalledWith(["big", "small"]);
-    expect(m.choose).not.toHaveBeenCalled();
-    toggle(["big", "small"])("big");
-    expect(onModelsChange).toHaveBeenLastCalledWith([]);
     expect(m.choose).toHaveBeenCalledWith("acct", "c1", { model: "small", effort: "" });
   });
 

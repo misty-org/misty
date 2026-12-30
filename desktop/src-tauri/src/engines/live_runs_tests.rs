@@ -51,6 +51,8 @@ fn launch_with(kind: EngineKind, mcp_servers: Option<Value>) -> Launch {
         folder: "/tmp".into(),
         notes: None,
         session: Some("native-1".into()),
+        resume_override: None,
+        rollback_before_turn: None,
         prompt: "And now?".into(),
         images: Vec::new(),
         model: None,

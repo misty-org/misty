@@ -10,19 +10,21 @@ public class NoticeSubscriber: ExpoAppDelegateSubscriber, UNUserNotificationCent
 
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     UNUserNotificationCenter.current().delegate = self
+    NoticeAnswers.register()
     return true
   }
 
   public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+    if NoticeAnswers.take(response, then: done) { return }
     if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let told = notice(in: response.notification.request.content.userInfo) {
       if let opened = NoticeSubscriber.opened { opened(told) } else { NoticeSubscriber.waiting = told }
     }
     done()
   }
 
-  /// The app shows news itself while it is open, so nothing covers it.
+  /// The app shows news itself while it is open, so nothing covers it. How an answer went is shown nowhere else.
   public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void) {
-    show([])
+    show(notification.request.content.userInfo["told"] as? Bool == true ? [.banner, .list] : [])
   }
 
   public func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any], fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {

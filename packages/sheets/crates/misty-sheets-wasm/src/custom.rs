@@ -219,7 +219,7 @@ fn answer_from(v: &Json) -> CustomValue {
     let Json::Array(rows) = v else {
         return scalar_from(v);
     };
-    // ONLYOFFICE takes a one-dimensional list as a single row.
+    // A one-dimensional list is a single row.
     let rows: Vec<&Json> = if rows.iter().all(|r| !r.is_array()) {
         vec![v]
     } else {
@@ -310,7 +310,7 @@ mod tests {
                     CustomValue::Number(3.0)
                 ]
             },
-            "a flat list is one row, as ONLYOFFICE reads it"
+            "a flat list is one row"
         );
     }
 }

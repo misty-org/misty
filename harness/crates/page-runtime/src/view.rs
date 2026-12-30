@@ -19,7 +19,7 @@ pub async fn emulate(host: &impl PageHost, input: &Value) -> Result<Value, Strin
         ));
     }
     if sized {
-        let seen = host.call(None, "viewInfo", json!({}), false).await?;
+        let seen = host.call(None, "viewInfo", json!({})).await?;
         let width = input["width"]
             .as_f64()
             .or(seen["width"].as_f64())
@@ -50,7 +50,7 @@ pub async fn emulate(host: &impl PageHost, input: &Value) -> Result<Value, Strin
     };
     host.sleep(100).await;
     let seen = host
-        .call(None, "viewInfo", json!({}), false)
+        .call(None, "viewInfo", json!({}))
         .await
         .unwrap_or(Value::Null);
     let mut answer = json!({"ok": true});

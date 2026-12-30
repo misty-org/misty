@@ -65,14 +65,6 @@ export function artifactTypeLabel(artifact: Pick<LibraryListed, "mime" | "name">
 export type ArtifactSortOrder = "updated" | "name" | "type" | "size";
 export type ArtifactSortDirection = "asc" | "desc";
 
-/** How a Library can be put in order, with what its two directions are called. */
-export const librarySorts = [
-  { value: "updated", label: "Last updated", directions: ["Newest first", "Oldest first"] },
-  { value: "name", label: "Name", directions: ["A to Z", "Z to A"] },
-  { value: "type", label: "Type", directions: ["A to Z", "Z to A"] },
-  { value: "size", label: "Size", directions: ["Largest first", "Smallest first"] },
-] as const;
-
 export function sortArtifacts<Item extends LibraryListed>(
   artifacts: readonly Item[],
   order: ArtifactSortOrder,
@@ -94,15 +86,6 @@ export function sortArtifacts<Item extends LibraryListed>(
   else list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   return direction === "desc" ? list.reverse() : list;
 }
-
-/** When a file can have been updated last to be shown. */
-export const libraryUpdatedFilters = [
-  { value: "all", label: "Any time" },
-  { value: "today", label: "Today" },
-  { value: "week", label: "Last 7 days" },
-  { value: "month", label: "Last 30 days" },
-] as const;
-export type LibraryUpdatedFilter = (typeof libraryUpdatedFilters)[number]["value"];
 
 const day = 86_400_000;
 export function updatedSince(filter: string, now: number): number | null {

@@ -201,7 +201,7 @@ pub fn pixels_to_emu(pixels: u32) -> i64 {
 ///
 /// It is [`visit_anchors_in_blocks`] stopped at the first floating match, so a
 /// one-walk index built from the visitor answers exactly what this does. Never
-/// call it once per object inside a loop over objects (`SKILL` §8): visit once.
+/// call it once per object inside a loop over objects: visit once.
 #[must_use]
 pub fn anchor_in_blocks(blocks: &[BlockNode], object: NodeId) -> Option<DrawingAnchor> {
     let mut found = None;
@@ -393,12 +393,11 @@ pub fn set_shape_fill(shape: NodeId, color: Option<Rgba>) -> Vec<Operation> {
     }]
 }
 
-/// Word's Shape Fill ▸ Gradient and ONLYOFFICE's gradient fill: a two-stop
-/// gradient from `from` (position 0) to `to` (100%), linear along
-/// `angle_degrees` clockwise from the positive x-axis (`a:lin@ang`), or radial
-/// from the centre when `angle_degrees` is `None` (`a:path`). It replaces the
-/// fill through the existing `SetShapeFill`, so undo restores the old fill
-/// exactly. O(1).
+/// Word's Shape Fill ▸ Gradient: a two-stop gradient from `from` (position 0)
+/// to `to` (100%), linear along `angle_degrees` clockwise from the positive
+/// x-axis (`a:lin@ang`), or radial from the centre when `angle_degrees` is
+/// `None` (`a:path`). It replaces the fill through the existing `SetShapeFill`,
+/// so undo restores the old fill exactly. O(1).
 #[must_use]
 pub fn set_shape_gradient(
     shape: NodeId,
@@ -485,13 +484,12 @@ pub fn set_shape_outline(
     vec![Operation::SetShapeStroke { shape, stroke }]
 }
 
-/// Word's Shape Outline ▸ Dashes and ▸ Arrows (ONLYOFFICE's shape settings
-/// line type and begin/end arrow styles): rewrites the dash pattern and/or the
-/// two line ends of a shape's outline (or a picture's border), INHERITING the
-/// colour and the weight. Each argument is `None` to keep what the outline has,
-/// or `Some(value)` to set it, where `Some(None)` clears it (a solid line, no
-/// arrowhead). An unoutlined shape is given Word's black 0.75 pt line first, so
-/// choosing a dash is never a no-op.
+/// Word's Shape Outline ▸ Dashes and ▸ Arrows: rewrites the dash pattern and/or
+/// the two line ends of a shape's outline (or a picture's border), INHERITING
+/// the colour and the weight. Each argument is `None` to keep what the outline
+/// has, or `Some(value)` to set it, where `Some(None)` clears it (a solid line,
+/// no arrowhead). An unoutlined shape is given Word's black 0.75 pt line first,
+/// so choosing a dash is never a no-op.
 ///
 /// O(document) to read the current outline.
 #[must_use]

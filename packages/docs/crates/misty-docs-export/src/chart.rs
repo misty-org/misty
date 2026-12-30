@@ -139,7 +139,7 @@ pub(crate) struct GeneratedChartPart {
 /// The projection table is inverted into an anchor -> projection map **once**
 /// (O(charts)) before the walk, so the per-object step is a map probe and not a
 /// scan of `Definitions::charts`. Walking the document and scanning the table per
-/// object would be O(objects x charts) — the shape `SKILL` §8 forbids.
+/// object would be O(objects x charts) — the shape the house rule forbids.
 pub(crate) fn generate_chart_parts(
     document: &Document,
     retained_parts: &RetainedParts,
@@ -606,7 +606,7 @@ pub(crate) fn write_chart_part(chart: &Chart) -> Result<(Vec<u8>, Drops), Export
 /// Today that is exactly one: the embedded workbook `c:externalData` names,
 /// which hangs off the CHART part's rels and not the document's. It is emitted **only when the package will actually contain that
 /// part** — a relationship to a workbook whose bytes nobody supplied is the same
-/// dangling reference HF-256 is about, one level down, so the `r:id` is dropped
+/// dangling reference an earlier change is about, one level down, so the `r:id` is dropped
 /// with it rather than written beside a part that is not there.
 ///
 /// `Ok(None)` means "this chart needs no rels part", which is the common case: a
@@ -793,7 +793,7 @@ fn write_title(
 
 /// A minimal `c:rich` body: the paragraph and run structure the projection
 /// flattened away is not reconstructed, because the model holds one string
-/// (`ChartText::text`, `docs/155` §4.2 admits cached rich text only). Writing one
+/// (`ChartText::text`, the design admits cached rich text only). Writing one
 /// run is therefore the whole of what is known, not a simplification of it.
 ///
 /// `font` is written twice, as Word does: as the paragraph default
@@ -837,7 +837,7 @@ fn write_rich_text(
 /// `dTable?`, `spPr?`.
 ///
 /// The groups come before the axes and both are lists, which is the central
-/// modeling decision of `docs/155` §4.2 surviving into the writer: a combo chart
+/// modeling decision of the design surviving into the writer: a combo chart
 /// is more than one group and a secondary axis is one more axis a group names, so
 /// neither needs a special case here.
 fn write_plot_area(

@@ -2,7 +2,9 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use misty_core::protocol::hub::Hub;
-use misty_core::protocol::{ClientMessage, EngineInfo, Reply, RunInfo, RunNote, RunState, TerminalInfo};
+use misty_core::protocol::{
+    ClientMessage, EngineInfo, Reply, RunInfo, RunNote, RunState, TerminalInfo,
+};
 use serde_json::Value;
 use tokio::sync::watch;
 

@@ -7,10 +7,10 @@ import { engineName } from "@misty/work/engines/engine_names";
 import {
   buildThreadRouteId,
   useBuildThreads,
-} from "@/desktop/shell/DesktopLayout/workbench/build_threads";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
-import type { RailSection } from "@/desktop/shell/DesktopLayout/use_shell_navigation";
-import { useGlobalPageAgent } from "./global_page_agent_store";
+} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+import type { RailSection } from "@/desktop/shell/DesktopLayout/navbar/use_shell_navigation";
+import { useBuddyPanel } from "./buddy_panel_store";
 
 const SECTION_LABELS: Record<string, string> = {
   work: "Build",
@@ -83,7 +83,7 @@ export function useAnyPageLabel({
     if (thread) {
       const folder = repos.find((repo) => repo.id === thread.folderId)?.name;
       const parts = [folder, thread.title].filter(Boolean);
-      return parts.length ? `Build — ${parts.join(" · ")}` : "Build";
+      return parts.length ? `Build — ${parts.join(", ")}` : "Build";
     }
     return "Build";
   }
@@ -98,7 +98,8 @@ export function useAnyPageLabel({
     const path = route.split(/[?#]/)[0] ?? "";
     const convId = queryParam(route, "conversation");
     const conv = conversations?.find((item) => item.id === convId);
-    const isDm = path === "/chats" || path.startsWith("/chats/") || (conv && isPrivateAudience(conv));
+    const isDm =
+      path === "/chats" || path.startsWith("/chats/") || (conv && isPrivateAudience(conv));
     if (isDm) return "Social — Private conversation (not shared)";
     if (conv?.title) return `Social — #${conv.title}`;
     return space?.name ? `Social — ${space.name}` : "Social";
@@ -111,9 +112,7 @@ export function useAnyPageLabel({
 
   const pageName = sectionDisplayName(section);
   const detail =
-    viewTitle && viewTitle.toLowerCase() !== pageName.toLowerCase()
-      ? viewTitle
-      : space?.name;
+    viewTitle && viewTitle.toLowerCase() !== pageName.toLowerCase() ? viewTitle : space?.name;
   return detail ? `${pageName} — ${detail}` : pageName;
 }
 
@@ -125,7 +124,7 @@ export async function readAnyPageContext({
   scope,
   space,
 }: PageContextInput): Promise<OpenPage | undefined> {
-  if (useGlobalPageAgent.getState().kept) return undefined;
+  if (useBuddyPanel.getState().kept) return undefined;
 
   if (section === "browser") return readOpenWebPage();
   if (section === "files") return readOpenFilesPlace();
@@ -137,7 +136,7 @@ export async function readAnyPageContext({
     const threadId = buildThreadRouteId(route);
     if (threadId) facts.push({ label: "Thread ID", value: threadId });
     if (viewTitle && viewTitle !== pageName) facts.push({ label: "Open thread", value: viewTitle });
-    facts.push({ label: "Route", value: route || "/work" });
+    facts.push({ label: "Route", value: route || "/build" });
     return { name: pageName, facts };
   }
 

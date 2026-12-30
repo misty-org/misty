@@ -95,7 +95,7 @@ use crate::text::{
 use crate::text::InlineTransform;
 // Own line (anti-conflict): the recorded advance of each resolved tab.
 use crate::text::TabExtent;
-// Own line (anti-conflict): the EMU boundary converter, per `156` §6 row 0.6.
+// Own line (anti-conflict): the EMU boundary converter.6.
 use crate::units::emu_to_twip_extent;
 // Own line (anti-conflict): the signed EMU boundary converter.
 use crate::units::emu_to_twip_offset;
@@ -150,7 +150,7 @@ const COMMENT_HIGHLIGHT: [u8; 4] = [255, 246, 176, 255];
 const REVIEW_AUTHOR_FALLBACK: [u8; 4] = [0x5f, 0x63, 0x68, 0xff];
 
 /// The ten author hues, byte-identical to the webapp overlay's
-/// `REVIEW_AUTHOR_PALETTE` (P1G-REVIEW-048), so an author reads the same color in
+/// `REVIEW_AUTHOR_PALETTE`, so an author reads the same color in
 /// the read-only markup render and the live-editor overlay. Presentation-only.
 const REVIEW_AUTHOR_HUES: [[u8; 4]; 10] = [
     [0x1a, 0x73, 0xe8, 0xff], // blue
@@ -207,14 +207,13 @@ fn apply_revision_markup(items: &mut [FlowItem<'_>], kind: RevisionKind, author:
 }
 
 /// Whether content that declares itself wider than the measure may be laid out
-/// outside it — the one question paper and a reflowed column answer differently,
-/// and the whole of `docs/166` R-1.
+/// outside it — the one question paper and a reflowed column answer differently.
 ///
 /// On paper the measure is the *text column* and there is paper beyond it: a
 /// table with an explicit `w:tblW` in `dxa`, or an inline image with a declared
 /// extent, that is wider than the column bleeds into the margin and is still
-/// rasterised, because the page raster is the whole sheet. Word and ONLYOFFICE
-/// both bleed, so [`Bleed`](Self::Bleed) is what fidelity requires there.
+/// rasterised, because the page raster is the whole sheet. Word bleeds, so
+/// [`Bleed`](Self::Bleed) is what fidelity requires there.
 ///
 /// In a reflowed column the measure is the *surface*: a tile's raster is exactly
 /// `content_width + 2 x gutter` (`document_layout`'s `reflow_page_config`), there
@@ -226,9 +225,9 @@ fn apply_revision_markup(items: &mut [FlowItem<'_>], kind: RevisionKind, author:
 ///
 /// This is `max-width: 100%` — the rule every browser already applies to tables
 /// and replaced elements — scoped to the surface that needs it, and it is the
-/// cheapest of the three answers the field offers (Google Docs give the table its
-/// own scroller; ONLYOFFICE scale the whole table down; Word refits with columns
-/// and larger type). It loses nothing and needs no new paint primitive.
+/// cheapest of the answers the field offers (Google Docs give the table its own
+/// scroller; scaling the whole table down shrinks its type; Word refits with
+/// columns and larger type). It loses nothing and needs no new paint primitive.
 ///
 /// **[`Scroll`](Self::Scroll) is Google's answer, and it is what the body of a
 /// reflowed column now gets**. Fitting a table narrows the
@@ -399,9 +398,9 @@ struct FlowCtx<'a> {
 /// `Definitions::charts` is keyed by `ChartId` and each [`Chart`] names the object
 /// it projects, so finding "the chart for THIS object" is a reverse lookup. Doing
 /// it by scanning the table per object would be a lookup-by-id inside a loop over
-/// ids — the shape `SKILL` §8 forbids, and the one that turned a document outline
-/// into an O(n²) — so the index is built **once per galley** and only when a chart
-/// is actually reached.
+/// ids — the shape the house rule forbids, and the one that turned a document
+/// outline into an O(n²) — so the index is built **once per galley** and only when
+/// a chart is actually reached.
 ///
 /// Complexity: O(charts) to build, O(log charts) per lookup, and `Unbuilt` for
 /// every document that has none.
@@ -761,14 +760,14 @@ pub(crate) fn flow_body_range(
 /// the resume state, and the counters are a `NumberingState`, not a summary of
 /// one.
 ///
-/// **Folding joins it rather than inventing a parallel mechanism** (ADR-049
-/// item 3, `SKILL` §8: one mechanism, not two). A window that starts
-/// mid-document cannot know whether its first block is inside a collapsed
-/// heading's range, and recomputing that from the document top would be the
-/// `O(document)` cost the whole design avoids — so the suppression integer
-/// crosses the seam here, beside the counters, and is snapshotted at the *same*
-/// point they are. Snapshotting one without the other would resume the next
-/// chunk with the wrong half of the state.
+/// **Folding joins it rather than inventing a parallel mechanism** (one
+/// mechanism, not two). A window that starts mid-document cannot know whether
+/// its first block is inside a collapsed heading's range, and recomputing that
+/// from the document top would be the `O(document)` cost the whole design
+/// avoids — so the suppression integer crosses the seam here, beside the
+/// counters, and is snapshotted at the *same* point they are. Snapshotting one
+/// without the other would resume the next chunk with the wrong half of the
+/// state.
 #[derive(Clone, Debug, Default)]
 pub struct MeasureResume {
     numbering: NumberingState,
@@ -821,7 +820,7 @@ pub(crate) fn build_measures_for_blocks_resumed(
 /// The shared body-flow constructor both tiers go through: one
 /// [`FlowCtx`], one [`flow_blocks_into`] call, differing only in the sink.
 ///
-/// Keeping this single is the same discipline `docs/113` §6.1 applied to the
+/// Keeping this single is the same discipline the design applied to the
 /// paginator. A second context builder is a second set of defaults, and a
 /// document would then measure under one and paint under another.
 #[allow(clippy::too_many_arguments)]
@@ -997,7 +996,7 @@ fn flow_running_blocks(
 
 /// Builds the galley like [`build_galley`], but reuses the shaped lines of
 /// unchanged paragraphs from `cache` instead of re-shaping them — the incremental
-/// path (`43-…` §7.4 step 2). Only paragraphs whose content changed (their hash
+/// path. Only paragraphs whose content changed (their hash
 /// differs) or whose node the transaction reported in `dirty` are handed to the
 /// `shaper`; everything else is cloned from the cache. Shaping is the dominant
 /// cost of building a galley, so this is what makes an edit `O(edit)` rather than
@@ -1039,7 +1038,7 @@ pub fn build_galley_cached(
 // Eight inputs because the incremental path must be handed every input the fresh
 // path resolves from — notes, review view and the fold set included — or it
 // serves a galley built under different rules than `build_galley_for_blocks`
-// would (`docs/105` FID-L-05 is exactly that bug, for note labels alone).
+// would (an earlier change is exactly that bug, for note labels alone).
 // Grouping them behind a struct would only move the eight names one level down
 // while adding a type nothing else wants, which is why the surrounding crate
 // already carries this allow on fourteen sibling pipeline functions.
@@ -1126,7 +1125,7 @@ pub(crate) fn build_galley_cached_labeled(
     // markers that are not in any paragraph's content hash.
     let labels_generation = notes.labels.map_or(0, NoteLabels::fingerprint);
     // The fold set is a generation input to the retained galley, exactly as the
-    // width and the note labels are (ADR-049 / `109` FOLD-001). This is the
+    // width and the note labels are. This is the
     // deliberate answer to a real cost: bypassing the cache while anything is
     // folded would make a KEYSTROKE re-shape the body — `O(document)` work on a
     // per-interaction budget that is `O(1)` in document size —
@@ -1803,7 +1802,7 @@ fn flow_blocks_into<S: GalleySink + ?Sized>(
                 });
             }
         }
-        // The fold filter (ADR-049 item 4): **before** measurement, before
+        // The fold filter: **before** measurement, before
         // shaping, before any fragment is produced — the same position as the
         // run-tier precedent in `push_styled_runs`. After `mark_block` above,
         // because the marks key `block_starts` by VISIT order: a hidden block
@@ -2006,8 +2005,7 @@ fn block_node_id(block: &BlockNode) -> NodeId {
     }
 }
 
-/// Applies the document-structure side effects of a block the fold filter hid
-/// (ADR-049 item 7).
+/// Applies the document-structure side effects of a block the fold filter hid.
 ///
 /// Folding filters **content**, not structure: a hidden paragraph still advances
 /// the list counters that the visible items after the fold read, or folding a
@@ -2494,8 +2492,7 @@ fn flow_table<S: GalleySink + ?Sized>(
             clamp_vertical_cell_spacing(&mut cell.cell_spacing, height);
         }
         // Word never breaks a turned cell across pages (its lines run along the
-        // row, so there is no line boundary to break at); ONLYOFFICE keeps it
-        // whole too (`TableRecalculate.js:3303`, "the cell must not break").
+        // row, so there is no line boundary to break at).
         let has_rotated = cells.iter().any(|cell| cell.rotation.is_some());
         rows.push(FlowedTableRow {
             id: row.id,
@@ -2552,19 +2549,15 @@ const ROTATED_CELL_LENGTH_SLACK: i32 = 20;
 /// width (the same intrinsic measure the column solver reads), bounded by
 /// [`ROTATED_CELL_MAX_LENGTH`].
 ///
-/// # The rule, and where it differs from ONLYOFFICE
+/// # The rule
 ///
 /// Word sizes an `auto` or `atLeast` row to its turned text: the text does not
 /// wrap against the column, the row grows until the longest line fits. That is
 /// what this answers, and the row's own rule then applies to it as to any
 /// other content (`atLeast` raises it to the floor, `exact` fixes it and
-/// clips). ONLYOFFICE instead lets a vertical cell contribute NOTHING to the
-/// row and wraps it against whatever height the other cells produced
-/// (`sdkjs/word/Editor/Table/TableRecalculate.js:2830-2834` sets the cell
-/// aside, `:3270-3320` flows it afterwards at `Y_content_end - Y_content_start`)
-/// — which is why their setter raises an `auto` row to an `atLeast` floor when
-/// text is turned (`word/Editor/Table/TableCell.js:1643-1665`). We follow
-/// Word.
+/// clips). The alternative — a vertical cell contributing NOTHING to the row and
+/// wrapping against whatever height the other cells produced — would need an
+/// `auto` row raised to an `atLeast` floor whenever text is turned.
 ///
 /// O(cell content): one intrinsic measure of the cell's blocks.
 fn rotated_natural_length(
@@ -3230,7 +3223,7 @@ const DEFAULT_CELL_MARGIN_LR: i32 = 108;
 /// Resolves a cell's effective content margins in twips: for each edge, the
 /// cell's own `w:tcMar` wins, else the table's `w:tblCellMar`, else Word's default
 /// (108 twips left/right, 0 top/bottom). This is the inset from each cell edge to
-/// its content box (`docs/38-…#tables`).
+/// its content box.
 pub(crate) fn resolve_cell_margins(
     cell: &misty_docs_model::v1::CellMargins,
     table: &misty_docs_model::v1::CellMargins,
@@ -3278,7 +3271,7 @@ fn cell_vertical_alignment(props: &misty_docs_model::v1::TableCellProperties) ->
 
 /// The resolved height of a table row and whether its content must be clipped,
 /// per the `w:trHeight` rule. `atLeast`/`auto` grow to the content when it is
-/// taller; `exact` pins the height and clips overflow (`docs/38-…#tables`).
+/// taller; `exact` pins the height and clips overflow.
 fn resolve_row_height(props: &TableRowProperties, content: Twip) -> (Twip, bool) {
     let val = props.height.value_twips.map_or(0, |v| v as i32);
     match props.height.rule {
@@ -3401,18 +3394,14 @@ use misty_docs_model::v1::TextDirection;
 /// just as its preference — a preference alone is surrendered the moment the
 /// table has to shrink, which is exactly when the cell must not wrap.
 ///
-/// Two cases are exempt, matching ONLYOFFICE's `CTableCell` min/max pass
-/// (`word/Editor/Table/TableCell.js`, the `isRotated && GetNoWrap()` branch —
-/// behaviour only, nothing copied):
+/// Two cases are exempt:
 ///
 /// - **Rotated text.** With a vertical `w:textDirection` the content wraps
 ///   against the row *height*, not the column width, so `noWrap` says nothing
-///   about the column. ONLYOFFICE skips the whole branch when the cell is
-///   rotated.
+///   about the column.
 /// - **An absolute `w:tcW`.** When the cell declares a `dxa` preferred width,
 ///   that width is already folded into the cell's preference and governs the
-///   column; ONLYOFFICE raises only its internal `ContentMin` in that case and
-///   leaves `Min`/`Max` alone. Letting `noWrap` also pin the minimum to the
+///   column. Letting `noWrap` also pin the minimum to the
 ///   unwrapped text would let a long word override the width the author wrote
 ///   down.
 fn cell_no_wrap_applies(properties: &misty_docs_model::v1::TableCellProperties) -> bool {
@@ -3574,7 +3563,7 @@ fn solve_column_widths(
             TableLayout::Autofit => pref_sum.clamp(min_sum, available.max(min_sum)),
         },
     };
-    // `docs/166` R-1. Two of the three arms above can land past `available`: a
+    // Two of the three arms above can land past `available`: a
     // `dxa` preferred width is the author's number and consults nothing, and a
     // fixed layout with a declared grid takes `grid_sum`. On paper that is
     // correct — the table bleeds into the margin and the page raster still holds
@@ -3583,7 +3572,7 @@ fn solve_column_widths(
     // when `sum > target`, so clamping the TARGET is the whole of the fix: the
     // deficit comes out of each column's slack above its content minimum first,
     // which is Word's AutoFit-to-window and keeps the type at full size (rather
-    // than ONLYOFFICE's `GetScaleBySection`, which shrinks the glyphs too).
+    // than scaling the whole table, which shrinks the glyphs too).
     // `Scroll` keeps the author's width here: the overflow is the host's
     // scroller's to reach (`MeasureFit::Scroll`).
     let target = match fit {
@@ -4247,7 +4236,7 @@ fn border_rank(edge: &BorderEdge, palette: Option<&ResolvedPalette>) -> (u32, u3
 // `node_plain_text`, `node_plain_text_with_projection` and
 // `append_node_plain_text` live in `misty_docs_model::v1::plain_text` (moved so
 // the capability registry, which has no layout dependency, reads the same text
-// the shaper indexes; `docs/181` §12, lane references). Re-exported here so every
+// the shaper indexes; the design, lane references). Re-exported here so every
 // existing `misty_docs_layout::flow::node_plain_text` path keeps working.
 pub use misty_docs_model::v1::{
     append_node_plain_text, node_plain_text, node_plain_text_with_projection,
@@ -4470,7 +4459,7 @@ fn collect_items_with_measure<'a>(
                 // checked/unchecked glyphs, but producers routinely leave the
                 // cached `sdtContent` run at the unchecked box even when
                 // `w14:checked=1`, so the state must drive the painted glyph
-                // (docs/60 §8 "Control appearance"). Otherwise the SDT is a
+                // ("Control appearance"). Otherwise the SDT is a
                 // transparent range wrapper and recurses.
                 if let Some(glyph) = sdt_checkbox_glyph_run(sdt, ctx) {
                     out.push(FlowItem::Run(glyph));
@@ -4525,7 +4514,7 @@ fn collect_items_with_measure<'a>(
 ///
 /// 1. a **typed chart projection** that has drawable content becomes a
 ///    [`FlowItem::Chart`] — the authored `wp:extent` box with the chart painted
-///    into it (`docs/155` §9 increment 5);
+///    into it;
 /// 2. a producer-supplied **preview** picture becomes an image blit (legacy OLE
 ///    only in practice — import never populates one for a DrawingML chart, which
 ///    is why the chart case above is not a nicety);
@@ -4605,7 +4594,7 @@ fn chart_item<'a>(
     // text uses the document's fonts rather than a hard-coded face. It is handed a
     // CLONE of the projection's text only; nothing in the closure touches the
     // chart. Each label arrives with its element's resolved style (size, weight,
-    // slant, typeface — `docs/155` §19).
+    // slant, typeface).
     // Copied out before the shaping closure borrows `ctx` mutably: a chart's
     // authored colour may name a THEME slot, and `run_color` is the document's one
     // resolution of that — the chart module deliberately holds no second copy.
@@ -4785,7 +4774,7 @@ fn chart_label(
 }
 
 /// The chart colour style for this document: the theme's six accents as the series
-/// colour cycle (`docs/155` §12 Q-D — resolve against the document theme, which
+/// colour cycle (resolve against the document theme, which
 /// already exists; `colors1.xml` stays out of scope and preserved).
 pub(crate) fn chart_style(palette: Option<&ResolvedPalette>) -> chart::ChartStyle {
     let mut style = chart::ChartStyle::default();
@@ -5059,7 +5048,7 @@ fn paragraph_wrap_carries(
             // The authored `wp:extent` is used as-is: flowing the box's content
             // here to discover a content-driven size would run a nested layout
             // for every paragraph of every document, which is the O(document²)
-            // shape `SKILL.md` §8 forbids. A box with no authored extent
+            // shape the house rule forbids. A box with no authored extent
             // therefore carries nothing, which is what it did before.
             InlineNode::TextBox(text_box) => match (&text_box.anchor, &text_box.extent) {
                 (Some(anchor), Some(extent)) => wrap_carries(anchor, *extent, content_width),
@@ -6133,7 +6122,7 @@ fn textbox_line(
 /// A line holding a single inline chart box at the paragraph's leading edge, its
 /// height equal to the authored `wp:extent` height so following content stacks
 /// below it. The box carries its already-composed, box-local primitives;
-/// composition translates each into page space (`docs/155` §9 increment 5).
+/// composition translates each into page space.
 ///
 /// This is where the chart's authored extent stops being ignored: the old
 /// `[chart]` run reserved one line of text, so the box a Word user sized is now
@@ -7978,7 +7967,7 @@ fn small_caps_spans(text: &str) -> Vec<(&str, bool)> {
 /// [`resolve_edge`] so a `nil`/`none` edge suppresses the box and the width,
 /// color, and pattern match paragraph, cell, and page borders.
 ///
-/// Still unconsumed from the same FID-L-14 group, deliberately: `w:outline`,
+/// Still unconsumed from the same group, deliberately: `w:outline`,
 /// `w:shadow`, `w:emboss`, and `w:imprint`. Those four are glyph-ink effects, not
 /// decoration geometry — they need outline stroking and offset/relief passes in
 /// the raster backend, not an arm here — so they are a separate piece of work
@@ -8253,7 +8242,7 @@ fn declared_kind(family: Option<&str>, ctx: &FlowCtx<'_>) -> Option<GenericFamil
 ///
 /// `w:jc="distribute"` cannot be distinguished here: the model has no
 /// `Distribute` variant, so import already collapsed it to `Justify` (and now
-/// reports the degradation — `docs/105` FID-L-18). Real inter-character
+/// reports the degradation). Real inter-character
 /// distribution therefore cannot be implemented in layout alone; it needs the
 /// model variant first, then a `TextAlignment::Distribute` the shaper honours by
 /// spreading the residual across every cluster boundary — including on the last
@@ -8650,7 +8639,7 @@ fn line_constraints(
         // unset (or explicit `w:val="0"`) `w:bidi` stays LTR, unchanged from
         // before. Note: this flags the paragraph's *base direction*; the shaper's
         // per-run Unicode-bidi reordering within the line is a separate concern
-        // (`docs/55` §7 — full visual reordering of mixed runs remains open).
+        // (full visual reordering of mixed runs remains open).
         rtl: properties.bidi.unwrap_or(false),
         alignment: alignment(properties),
         line_height_percent,
@@ -8757,7 +8746,7 @@ fn ensure_nonempty_paragraph(
     );
     let probe = shaper.shape_paragraph(&[styled], constraints, range);
     if let Some(mut line) = probe.lines.into_iter().next() {
-        // HF-121: an empty centred or right-aligned paragraph keeps ONE run, with
+        // An empty centred or right-aligned paragraph keeps ONE run, with
         // no glyphs, at the aligned origin, so the caret slot (`hittest`) and the
         // pilcrow (`formatting_marks::content_end`) sit where the first typed
         // character will, as in Word. It carries the mark's own font and size, so
@@ -9651,7 +9640,7 @@ mod tests {
 
     #[test]
     fn field_range_markers_are_inert_and_their_result_flows_as_paragraphs() {
-        // `docs/128` §6: nothing in layout learns what a table of contents is. The two
+        // Nothing in layout learns what a table of contents is. The two
         // markers are zero-width inert leaves — like the bookmark markers — and the
         // field's cached result is ordinary paragraphs flowing through the ordinary
         // pipeline.
@@ -9890,7 +9879,7 @@ mod tests {
         }
     }
 
-    /// `docs/105` FID-L-14: `w:em` and `w:bdr` must reach the run decoration.
+    /// `w:em` and `w:bdr` must reach the run decoration.
     ///
     /// Both were modeled, imported, and cascaded for a long time while nothing in
     /// layout read them, so a Japanese document's bōten and a form's boxed field
@@ -12323,7 +12312,7 @@ mod tests {
 
     #[test]
     fn a_chart_with_no_projection_still_paints_its_placeholder() {
-        // `docs/155` 6.2: a chart we did not project keeps the labelled placeholder
+        // The design: a chart we did not project keeps the labelled placeholder
         // and the preserved bytes. An empty frame would be less honest, and nothing
         // at all would make the chart invisible.
         let (definitions, inlines) = chart_document(None);
@@ -12343,7 +12332,7 @@ mod tests {
 
     #[test]
     fn a_pie_only_chart_paints_sectors_instead_of_the_placeholder() {
-        // Tier 1B (`docs/155` 7.3). This guard previously asserted the OPPOSITE -
+        // Tier 1B. This guard previously asserted the OPPOSITE -
         // that a pie keeps the `[chart]` placeholder "until the arc primitive
         // exists". The primitive exists: `ShapeGeometry::Path` carries
         // `PathCommand::CubicTo`, and `crate::arc::sector` builds a sector from
@@ -13742,7 +13731,7 @@ mod tests {
         let (narrow, _) = first_cell_width_and_lines(no_wrap_table(TableCellProperties::default()));
 
         // Rotated text wraps against the row height, not the column width, so
-        // `noWrap` says nothing about the column (ONLYOFFICE skips the branch).
+        // `noWrap` says nothing about the column.
         // The comparison is with the SAME turned cell without `noWrap`: a turned
         // cell's text length is not a column demand at all
         // (`rotated_natural_length`), so it is not the horizontal control's width.
@@ -15056,7 +15045,7 @@ mod tests {
     }
 
     /// A cell's horizontal borders occupy vertical space, and each collapsed edge
-    /// is paid for exactly once (backlog row FID-L-21).
+    /// is paid for exactly once.
     ///
     /// # The defect
     ///
@@ -15733,14 +15722,14 @@ mod tests {
 
     #[test]
     fn table_style_and_cnf_style_conditional_shading_differ_from_the_unstyled_default() {
-        // Regression (table-style cascade, docs/46 "Table style and conditional
-        // formatting"): a table referencing a `w:tblStyle` with a header-row
-        // `w:tblStylePr` and a plain base cell fill must resolve the header row
-        // to the region's fill and every other row to the style's base fill —
-        // neither of which a cell/table direct `w:shd` provides. An identical
-        // table with no `style_ref` (or with `tblLook` disabling the header
-        // option) must fall back to no fill at all, proving the cascade — not a
-        // hard-coded default — drives the difference.
+        // Regression (table-style cascade, the design "Table style and
+        // conditional formatting"): a table referencing a `w:tblStyle` with a
+        // header-row `w:tblStylePr` and a plain base cell fill must resolve the
+        // header row to the region's fill and every other row to the style's
+        // base fill — neither of which a cell/table direct `w:shd` provides. An
+        // identical table with no `style_ref` (or with `tblLook` disabling the
+        // header option) must fall back to no fill at all, proving the cascade
+        // — not a hard-coded default — drives the difference.
         use misty_docs_model::v1::{
             CnfStyle, Style, StyleKind, TableLook, TableStyleOverride, TableStyleRegion,
         };

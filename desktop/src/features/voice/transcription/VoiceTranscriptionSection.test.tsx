@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "@/setup/settings_sections";
 import { searchSettings } from "@/features/settings/components/SettingsSearchResults";
 import { VoiceTranscriptionSection } from "./VoiceTranscriptionSection";
-import { isLocalServer } from "./local_models";
+import { isLocalServer } from "@/native/speech_models";
 
 const host = vi.hoisted(() => ({
   status: vi.fn(),

@@ -27,7 +27,7 @@ import {
 } from "./responses";
 
 export { AccountAPIError, isAccountUnauthorizedError, SecondFactorRequired } from "./responses";
-type AccountMethod = "GET" | "POST" | "PUT" | "DELETE";
+type AccountMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export const accountAPI = {
   serverCapabilities,
   googleAvailable: async () => ({
@@ -56,6 +56,36 @@ export const accountAPI = {
       email,
       password,
     }),
+  authProviders: () =>
+    requestJson<{ email_code?: boolean; github?: boolean; apple?: boolean }>(
+      "GET",
+      "/auth/providers",
+    ),
+  beginOAuthProvider: (provider: "github" | "apple", signal?: AbortSignal) =>
+    requestJson<{ url: string; flow_token: string; expires_in: number }>(
+      "POST",
+      `/auth/${provider}`,
+      {},
+      signal,
+    ),
+  completeOAuthProvider: (
+    provider: "github" | "apple",
+    flowToken: string,
+    signal?: AbortSignal,
+    completionCode?: string,
+  ) =>
+    requestJson<LoginResponse | { status: "pending" | "confirm" }>(
+      "POST",
+      `/auth/${provider}/complete`,
+      completionCode
+        ? { flow_token: flowToken, completion_code: completionCode }
+        : { flow_token: flowToken },
+      signal,
+    ),
+  startEmailCode: (email: string) =>
+    requestJson<{ sent?: boolean }>("POST", "/auth/email-code/start", { email }),
+  verifyEmailCode: (email: string, code: string) =>
+    requestJson<LoginResponse>("POST", "/auth/email-code/verify", { email, code }),
   confirmationStatus: (email: string, password: string) =>
     requestJson<{ status: "confirm_email" | "confirmed" }>("POST", "/login", {
       email,
@@ -92,8 +122,29 @@ export const accountAPI = {
   devices: () => requestJson<{ devices: AccountDeviceRow[] }>("GET", "/me/devices"),
   makeMainDevice: (id: string) =>
     requestJson<AccountDeviceRow>("PUT", `/me/devices/${encodeURIComponent(id)}/main`),
-  removeDevice: (id: string) =>
-    requestJson<unknown>("DELETE", `/me/devices/${encodeURIComponent(id)}`),
+  renameDevice: (id: string, name: string) =>
+    requestJson<AccountDeviceRow>("PATCH", `/me/devices/${encodeURIComponent(id)}`, { name }),
+  notificationPreferences: () =>
+    requestJson<{
+      default?: Record<string, boolean>;
+      hosts?: Record<string, Record<string, boolean>>;
+      preferences?: {
+        host_device_id: string;
+        severities: Record<string, boolean>;
+        updated_at?: string;
+      }[];
+    }>("GET", "/me/notification-preferences"),
+  saveNotificationPreferences: (hostDeviceId: string, severities: Record<string, boolean>) =>
+    requestJson<{
+      host_device_id: string;
+      severities: Record<string, boolean>;
+      updated_at?: string;
+    }>("PUT", "/me/notification-preferences", { host_device_id: hostDeviceId, severities }),
+  deleteNotificationPreferences: (hostDeviceId: string) =>
+    requestJson<void>(
+      "DELETE",
+      `/me/notification-preferences?host_device_id=${encodeURIComponent(hostDeviceId)}`,
+    ),
   signOutSession: (id: string) =>
     requestJson<unknown>("DELETE", `/me/sessions/${encodeURIComponent(id)}`),
   signOutOtherSessions: () =>
@@ -119,6 +170,8 @@ export const accountAPI = {
     }),
   updateUsername: (username: string) =>
     requestJson<{ username: string }>("PUT", "/me/username", { username }),
+  updateBuddyName: (buddyName: string) =>
+    requestJson<{ buddy_name: string }>("PUT", "/me/buddy-name", { buddy_name: buddyName }),
   avatar: async (version?: number) => {
     const response = await accountAvatarRequest("GET", undefined, "/me/avatar", version);
     return response.blob();
@@ -265,6 +318,13 @@ function shouldAttachAuthToken(path: string): boolean {
     "/setup-keys/redeem",
     "/auth/google",
     "/auth/google/complete",
+    "/auth/github",
+    "/auth/github/complete",
+    "/auth/apple",
+    "/auth/apple/complete",
+    "/auth/providers",
+    "/auth/email-code/start",
+    "/auth/email-code/verify",
     "/auth/owner-code",
     "/auth/second-factor",
     "/server/capabilities",

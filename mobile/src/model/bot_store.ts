@@ -1,5 +1,3 @@
-import { createBotAutomationsApi, type SaveBotAutomationInput } from "@misty/work/bots/bot_automations_api";
-import type { BotAutomationRecord } from "@misty/work/bots/bot_automation_types";
 import { cardAfterAlways, type BotAnswer } from "@misty/work/bots/bot_answers";
 import type { BotCardSpec, BotCardVersionRecord, SignedBotRecord } from "@misty/work/bots/bot_card_types";
 import { isRaisingBotPowers } from "@misty/work/bots/bot_card_words";
@@ -27,13 +25,10 @@ import {
 } from "@misty/work/bots/bots_api";
 import { listWaiting, seenWaiting, type WaitingItem } from "@misty/work/bots/waiting";
 import {
-  DOMAIN_AUTOMATION_SCRIPT,
   DOMAIN_BOT_APPROVAL,
   DOMAIN_BOT_CARD,
-  automationScriptSignPayload,
   botApprovalSignPayload,
   botCardSignPayload,
-  computeAutomationScriptSha256,
 } from "@misty/work/devices/signed_records";
 import type { EngineId } from "@misty/work/engines/engine_names";
 import { hostProvidersProbe, hostTransport } from "@misty/work/host/host_requests";
@@ -53,7 +48,6 @@ import { blankConversation, isBotThread, useStore, type Message } from "./store"
 import { liveTurn } from "./turn_events";
 
 export const botJobsApi = createBotJobsApi(ownerServer);
-export const botAutomationsApi = createBotAutomationsApi(ownerServer);
 export const botExchangesApi = createBotExchangesApi(ownerServer);
 
 export type BotWatchFrame = {
@@ -108,7 +102,6 @@ type BotStore = {
   runs: OwnerRun[];
   jobsByBot: Record<string, BotJobRecord[]>;
   questions: BotApprovalQuestion[];
-  automations: BotAutomationRecord[];
   exchanges: BotExchangeRecord[];
   /** Suggested replies that were posted from this phone, by the message's own mark. */
   postedReplies: Record<string, true>;
@@ -149,15 +142,9 @@ type BotStore = {
   /** Captures a refreshing browser screenshot frame from a website Bot's computer. */
   refreshWatchFrame: (botId: string, deviceId: string) => Promise<BotWatchFrame | null>;
   probe: (computerId: string, refresh?: boolean) => Promise<void>;
-  saveAutomation: (input: SaveBotAutomationInput) => Promise<BotAutomationRecord>;
-  setAutomationEnabled: (automationId: string, enabled: boolean) => Promise<void>;
-  approveAutomationScript: (automation: BotAutomationRecord) => Promise<void>;
-  trashAutomation: (automationId: string) => Promise<void>;
-  runAutomationNow: (automation: BotAutomationRecord) => Promise<void>;
   cancelExchange: (exchangeId: string) => Promise<void>;
   /** Posts a reply a report suggested, as the owner, who read it and pressed Post. */
   postReply: (reply: SuggestedReply, text: string) => Promise<void>;
-  restoreAutomation: (automationId: string) => Promise<void>;
   /** One of my Bots asks another a question, or gives it a job. */
   startExchange: (input: { kind: BotExchangeKind; fromBotId: string; toBotId: string; text: string }) => Promise<void>;
   loadGroups: () => Promise<void>;
@@ -235,7 +222,6 @@ export const useBots = create<BotStore>()(
         runs: [],
         jobsByBot: {},
         questions: [],
-        automations: [],
         exchanges: [],
         groups: [],
         groupMessages: {},
@@ -250,13 +236,12 @@ export const useBots = create<BotStore>()(
           try {
             const failed: { reason?: unknown } = {};
             const before = get();
-            const [rows, conversations, waiting, runs, questions, automations, exchanges] = await Promise.all([
+            const [rows, conversations, waiting, runs, questions, exchanges] = await Promise.all([
               listServerBots(ownerServer),
               orKept(listBotConversations(ownerServer), before.conversations, failed),
               orKept(listWaiting(ownerServer), before.waiting, failed),
               orKept(listActiveRuns(ownerServer), before.runs, failed),
               orKept(botJobsApi.listQuestions({ state: "pending" }), before.questions, failed),
-              orKept(botAutomationsApi.list(), before.automations, failed),
               orKept(botExchangesApi.listExchanges({ limit: 30 }), before.exchanges, failed),
             ]);
             const activeBots = rows.filter((row) => !row.archived_at);
@@ -267,7 +252,6 @@ export const useBots = create<BotStore>()(
               waiting,
               runs,
               questions,
-              automations: automations.filter((item) => !item.deleted_at),
               exchanges,
               loaded: true,
               problem: failed.reason ? reasonOf(failed.reason) : undefined,
@@ -281,16 +265,14 @@ export const useBots = create<BotStore>()(
           const failed: { reason?: unknown } = {};
           const before = get();
           const ofBot = (item: BotExchangeRecord) => item.from_bot_id === botId || item.to_bot_id === botId;
-          const [jobs, questions, automations, exchanges] = await Promise.all([
+          const [jobs, questions, exchanges] = await Promise.all([
             orKept(botJobsApi.listJobs(botId, { limit: 50 }), before.jobsByBot[botId] ?? [], failed),
             orKept(botJobsApi.listQuestions({ state: "pending" }), before.questions, failed),
-            orKept(botAutomationsApi.list({ botId }), before.automations.filter((item) => item.bot_id === botId), failed),
             orKept(botExchangesApi.listExchanges({ botId, limit: 30 }), before.exchanges.filter(ofBot), failed),
           ]);
           set((state) => ({
             jobsByBot: { ...state.jobsByBot, [botId]: jobs },
             questions,
-            automations: [...state.automations.filter((item) => item.bot_id !== botId), ...automations.filter((item) => !item.deleted_at)],
             exchanges: [...state.exchanges.filter((item) => !ofBot(item)), ...exchanges],
             problem: failed.reason ? reasonOf(failed.reason) : undefined,
           }));
@@ -389,9 +371,6 @@ export const useBots = create<BotStore>()(
           }),
 
         archiveBot: async (bot) => {
-          // Nothing may keep running for a Bot that is gone, so its automations go first.
-          const schedules = (await botAutomationsApi.list({ botId: bot.id })).filter((item) => !item.deleted_at);
-          for (const item of schedules) await botAutomationsApi.trash(item.id);
           await deleteServerBot(ownerServer, {
             botId: bot.id,
             account: "me",
@@ -412,7 +391,6 @@ export const useBots = create<BotStore>()(
             bots: state.bots.filter((item) => item.id !== bot.id),
             conversations: state.conversations.filter((item) => item.bot_id !== bot.id),
             waiting: state.waiting.filter((item) => item.bot_id !== bot.id),
-            automations: state.automations.filter((item) => item.bot_id !== bot.id),
           }));
           useStore.setState((state) => ({
             conversations: state.conversations.filter((item) => item.workspace_id !== botWorkspaceId(bot.id)),
@@ -435,7 +413,6 @@ export const useBots = create<BotStore>()(
                 expected_revision: revision,
               });
               putBot(saved);
-              for (const item of schedules) await botAutomationsApi.restore(item.id);
               await get().load();
             });
         },
@@ -510,58 +487,6 @@ export const useBots = create<BotStore>()(
           set((state) => ({ providers: { ...state.providers, [computerId]: providers } }));
         },
 
-        saveAutomation: async (input) => {
-          const saved = await botAutomationsApi.save(input);
-          set((state) => ({
-            automations: [saved, ...state.automations.filter((item) => item.id !== saved.id)],
-          }));
-          return saved;
-        },
-
-        setAutomationEnabled: async (automationId, enabled) => {
-          const saved = await botAutomationsApi.setEnabled(automationId, enabled);
-          set((state) => ({
-            automations: state.automations.map((item) => (item.id === saved.id ? saved : item)),
-          }));
-        },
-
-        approveAutomationScript: async (automation) => {
-          const scriptSource = automation.pending_script_text || automation.script_text;
-          const sha =
-            automation.pending_script_sha256 ||
-            automation.script_sha256 ||
-            (scriptSource
-              ? await computeAutomationScriptSha256(scriptSource, automation.script_tools ?? [])
-              : "");
-          if (!sha) throw new Error("This automation has no script waiting for approval.");
-          const payload = automationScriptSignPayload(sha);
-          const signed = await signWithPresence(
-            DOMAIN_AUTOMATION_SCRIPT,
-            payload,
-            1,
-            `Approve automation script for ${automation.name}`,
-          );
-          const saved = await botAutomationsApi.approveScript(automation.id, {
-            device_id: signed.signerDeviceId,
-            script_approval_sig: signed.signature,
-          });
-          set((state) => ({
-            automations: state.automations.map((item) => (item.id === saved.id ? saved : item)),
-          }));
-        },
-
-        trashAutomation: async (automationId) => {
-          await botAutomationsApi.trash(automationId);
-          set((state) => ({
-            automations: state.automations.filter((item) => item.id !== automationId),
-          }));
-        },
-
-        runAutomationNow: async (automation) => {
-          await botAutomationsApi.runNow(automation.id);
-          await get().loadBotDetails(automation.bot_id);
-        },
-
         cancelExchange: async (exchangeId) => {
           const updated = await botExchangesApi.cancelExchange(exchangeId);
           set((state) => ({
@@ -582,11 +507,6 @@ export const useBots = create<BotStore>()(
             }),
           });
           set((state) => ({ postedReplies: { ...state.postedReplies, [reply.id]: true } }));
-        },
-
-        restoreAutomation: async (automationId) => {
-          const saved = await botAutomationsApi.restore(automationId);
-          set((state) => ({ automations: [saved, ...state.automations.filter((item) => item.id !== saved.id)] }));
         },
 
         startExchange: async ({ kind, fromBotId, toBotId, text }) => {
@@ -633,10 +553,8 @@ export const useBots = create<BotStore>()(
       name: "bots-v2",
       storage: keptOnPhone(),
       version: 2,
-      // Kept records from before miss the fields the server leaves out, so they are asked again.
-      migrate: () => ({}) as BotStore,
-      partialize: ({ bots, conversations, waiting, jobsByBot, questions, automations, exchanges, groups, postedReplies }) =>
-        ({ bots, conversations, waiting, jobsByBot, questions, automations, exchanges, groups, postedReplies }),
+      partialize: ({ bots, conversations, waiting, jobsByBot, questions, exchanges, groups, postedReplies }) =>
+        ({ bots, conversations, waiting, jobsByBot, questions, exchanges, groups, postedReplies }),
     },
   ),
 );

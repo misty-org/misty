@@ -101,8 +101,14 @@ pub(super) fn kept(path: &Path, input: &Value) -> Result<Kept, String> {
 
 /// Puts a version back, and keeps the file as it is now first.
 pub(super) fn bring_back(path: &Path, version: i64) -> Result<Value, String> {
-    misty_core::files::versions::restore_for(path, version, "agent", WalkFor::Agent, &gated::held_name())
-        .map_err(|error| io_text(&error))?;
+    misty_core::files::versions::restore_for(
+        path,
+        version,
+        "agent",
+        WalkFor::Agent,
+        &gated::held_name(),
+    )
+    .map_err(|error| io_text(&error))?;
     Ok(json!({ "restored": [path.display().to_string()], "keptAsVersion": true }))
 }
 

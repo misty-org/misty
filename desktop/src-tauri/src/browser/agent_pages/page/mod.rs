@@ -197,7 +197,6 @@ pub(crate) fn note_load(app: &AppHandle, id: &str, loading: bool) {
         session.loading = loading;
         if loading {
             session.snapshot_generation = session.snapshot_generation.wrapping_add(1);
-            session.element_targets.clear();
             return;
         }
         (

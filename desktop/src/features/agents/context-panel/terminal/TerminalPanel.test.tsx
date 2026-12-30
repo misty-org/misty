@@ -12,7 +12,7 @@ vi.mock("react-resizable-panels", async () => {
 });
 
 const close = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock("./terminal_api", () => ({ terminalAPI: { close } }));
+vi.mock("./terminal_api", () => ({ terminalAPI: { close, list: async () => [] } }));
 vi.mock("./TerminalView", () => ({
   TerminalView: (props: { id: string; cwd: string; focused?: boolean; onCloseTab(): void }) => (
     <div className="terminal-host" data-id={props.id} data-focused={props.focused}>
@@ -27,11 +27,15 @@ vi.mock("./TerminalView", () => ({
 import TerminalPanel from "./TerminalPanel";
 import { useTerminalStore } from "./terminal_store";
 
+/** Opens the panel once it knows which of the folder's shells still run. */
+const open = (folder: string) =>
+  act(async () => void render(<TerminalPanel chat="c1" folder={folder} />));
+
 const tabs = () => useTerminalStore.getState().tabsByChat.c1 ?? [];
 
 beforeEach(() => {
   close.mockClear();
-  useTerminalStore.setState({ tabsByChat: {}, activeByChat: {}, launchTabs: {} });
+  useTerminalStore.setState({ tabsByChat: {}, activeByChat: {} });
 });
 afterEach(() => {
   cleanup();
@@ -39,14 +43,14 @@ afterEach(() => {
 });
 
 describe("TerminalPanel", () => {
-  it("opens a first terminal in the folder", () => {
-    render(<TerminalPanel chat="c1" folder="/repo" />);
+  it("opens a first terminal in the folder", async () => {
+    await open("/repo");
     expect(tabs()).toHaveLength(1);
     expect(screen.getByText("Shell in /repo")).toBeTruthy();
   });
 
-  it("shows the terminal picked for the chat", () => {
-    render(<TerminalPanel chat="c1" folder="/repo" />);
+  it("shows the terminal picked for the chat", async () => {
+    await open("/repo");
     const first = tabs()[0]!.id;
     act(() => void useTerminalStore.getState().newTab("c1", "/other"));
     expect(screen.getByText("Shell in /other")).toBeTruthy();
@@ -54,8 +58,8 @@ describe("TerminalPanel", () => {
     expect(screen.getByText("Shell in /repo")).toBeTruthy();
   });
 
-  it("uses a labeled split handle and keeps the remaining shell on close", () => {
-    render(<TerminalPanel chat="c1" folder="/repo" />);
+  it("uses a labeled split handle and keeps the remaining shell on close", async () => {
+    await open("/repo");
     const original = tabs()[0]!.id;
     fireEvent.click(screen.getByRole("button", { name: "Split horizontally" }));
     const divider = screen.getByLabelText("Resize terminal panes");
@@ -70,8 +74,8 @@ describe("TerminalPanel", () => {
     expect(tabs()[0]!.panes?.[0]!.id).not.toBe(original);
   });
 
-  it("closes a terminal when its shell exits, and opens a fresh one", () => {
-    render(<TerminalPanel chat="c1" folder="/repo" />);
+  it("closes a terminal when its shell exits, and opens a fresh one", async () => {
+    await open("/repo");
     const first = tabs()[0]!.id;
     fireEvent.click(screen.getByRole("button", { name: "Exit shell" }));
     expect(close).toHaveBeenCalledTimes(1);
@@ -80,11 +84,11 @@ describe("TerminalPanel", () => {
   });
 });
 
-it("restores each tab's active split and sizes, and resets a divider on double click", () => {
+it("restores each tab's active split and sizes, and resets a divider on double click", async () => {
   const store = useTerminalStore.getState();
   const first = store.newTab("c1", "/one");
   store.splitTab("c1", first, "horizontal");
-  render(<TerminalPanel chat="c1" folder="/one" />);
+  await open("/one");
   const pane = (n: number) => screen.getByRole("button", { name: "Focus Pane " + n });
   expect(pane(2).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(pane(1));
@@ -107,7 +111,7 @@ it("restores each tab's active split and sizes, and resets a divider on double c
 
 it("cycles a thread's existing terminals from the keyboard and the menu", async () => {
   vi.stubGlobal("navigator", { ...navigator, platform: "MacIntel" });
-  render(<TerminalPanel chat="c1" folder="/one" />);
+  await open("/one");
   const host = () => document.querySelector<HTMLElement>('.terminal-host[data-focused="true"]')!;
   const first = host().dataset.id;
   const key = (key: string, shiftKey = false) =>
@@ -130,12 +134,12 @@ it("cycles a thread's existing terminals from the keyboard and the menu", async 
   expect(close).not.toHaveBeenCalled();
 });
 
-it("keeps Ctrl+D, Ctrl+N and composing keys in the shell and cycles via Ctrl+Alt+bracket off Mac", () => {
+it("keeps Ctrl+D, Ctrl+N and composing keys in the shell and cycles via Ctrl+Alt+bracket off Mac", async () => {
   vi.stubGlobal("navigator", { ...navigator, platform: "Linux" });
   const store = useTerminalStore.getState();
   const first = store.newTab("c1", "/one");
   const second = store.newTab("c1", "/two");
-  render(<TerminalPanel chat="c1" folder="/one" />);
+  await open("/one");
   const press = (key: string, altKey = false, isComposing = false) =>
     fireEvent.keyDown(document.querySelector(".terminal-host")!, {
       key,

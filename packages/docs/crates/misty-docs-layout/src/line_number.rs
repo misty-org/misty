@@ -1,4 +1,4 @@
-//! Margin line numbering (`w:lnNumType`) — the paint half of the P1F-36 model
+//! Margin line numbering (`w:lnNumType`) — the paint half of the model
 //! work.
 //!
 //! A section's line numbering is resolved to per-page margin stamps by a
@@ -13,7 +13,7 @@
 //! Why this matters: numbered lines are mandatory in court filings (many
 //! jurisdictions require 28 numbered lines per pleading page) and standard in
 //! contract redlines, where review comments cite "page 4, line 17". The model,
-//! import, and export have carried `w:lnNumType` since P1F-36 and nothing drew
+//! import, and export have carried `w:lnNumType` and nothing drew
 //! it, so those documents opened with the numbers silently gone.
 //!
 //! # Deliberate differences from Word

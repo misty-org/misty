@@ -5,7 +5,7 @@
 //! behind the [`LineShaper`] trait so the block/flow and pagination layers never
 //! depend on a concrete text stack; the default implementation (a `parley`-based
 //! shaper) lands in a following slice, and a `cosmic-text` implementation can be
-//! substituted without touching the paginator (`43-…` §5).
+//! substituted without touching the paginator.
 
 use std::borrow::Cow;
 
@@ -203,7 +203,7 @@ pub enum LineBreak {
 /// on its `PlacedAnchor`, resolved against the anchor rect. The inline case had
 /// no carrier at all — `compose_paragraph` emitted `transform: None` with the
 /// comment "inline images are not rotated (a:xfrm applies to floats)", which is
-/// not what OOXML says and not what Word or ONLYOFFICE do: `a:xfrm@rot` sits in
+/// not what OOXML says and not what Word does: `a:xfrm@rot` sits in
 /// `pic:spPr` and is authored on inline pictures just as often as on floating
 /// ones. So an imported rotated inline picture painted upright, and
 /// `setObjectRotation` on one wrote a model change nothing drew.
@@ -436,7 +436,7 @@ pub enum ChartPrimitive {
     /// A path in command order: a line series, a smoothed (sampled) series, an
     /// area series' closed outline, a pie slice, a doughnut ring.
     ///
-    /// **One path mechanism, not two** (`SKILL` §8). This was a point list until
+    /// **One path mechanism, not two**. This was a point list until
     /// pie and doughnut needed curves; a second curved variant beside it would
     /// have been the parallel path the display list's own `ShapeGeometry` already
     /// removed when it replaced `Polygon` with `Path`. A straight polyline is a
@@ -729,7 +729,7 @@ pub struct Line {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tab_extents: Vec<TabExtent>,
     /// Inline charts placed on this line (`a:graphicFrame` → `c:chart`), each a
-    /// box of already-composed paint primitives (`docs/155` §9 increment 5). Empty
+    /// box of already-composed paint primitives. Empty
     /// for every line in every document without a drawn chart; serialized only
     /// when non-empty, so no galley and no geometry golden moves for a document
     /// that has none.

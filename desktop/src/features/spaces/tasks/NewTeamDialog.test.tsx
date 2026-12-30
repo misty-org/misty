@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import { LinkRepositoryDialog, NewTeamDialog } from "./NewTeamDialog";
-import { useProjectRepositoryStore } from "./project_repository_store";
+import { useProjectRepositoryStore } from "@/features/spaces/code-review/project_repository_store";
 import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 const api = vi.hoisted(() => ({
@@ -14,7 +14,9 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./tasks_api", () => ({ tasksAPI: api }));
 vi.mock("@/shared/lib/file_pick", () => ({ pickPaths: api.pickPaths }));
-vi.mock("./project_ports", () => ({ projectRepositoryPort: { maybe: () => api, get: () => api } }));
+vi.mock("@/features/spaces/code-review/project_ports", () => ({
+  projectRepositoryPort: { maybe: () => api, get: () => api },
+}));
 vi.mock("@/features/spaces/list/apply_realtime_event", () => ({ spaceTaskEvent: "task" }));
 vi.mock("@/features/spaces/api/space_resource", () => ({
   peekSpaceResource: () => [team],

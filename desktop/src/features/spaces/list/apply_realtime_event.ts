@@ -16,7 +16,7 @@ import {
 import { coalescedReload } from "@misty/work/realtime/coalesced_reload";
 import { permissionsTopic } from "@misty/work/permissions/permissions_api";
 import { sharedWorkspaceTopic } from "@misty/work/spaces/shared_workspaces";
-import { spacePermissionsEvent } from "@/features/permissions";
+import { spacePermissionsEvent } from "@/shared/lib/space_permissions_event";
 import { dispatchArtifactEvent } from "@/features/spaces/artifacts/artifact_events";
 import {
   applySpaceChatReadMarker,
@@ -114,7 +114,7 @@ async function applyRealtimeEvent(
     window.dispatchEvent(new CustomEvent(spaceTaskEvent, { detail: event }));
     return;
   }
-  if (event.type === sharedWorkspaceTopic) {
+  if (event.type === sharedWorkspaceTopic || event.type.startsWith(`${sharedWorkspaceTopic}.`)) {
     window.dispatchEvent(new CustomEvent(spaceSharedWorkspaceEvent, { detail: event }));
     return;
   }

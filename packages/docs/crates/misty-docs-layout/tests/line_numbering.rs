@@ -1,7 +1,7 @@
 //! Margin line numbering (`w:lnNumType`) end to end through the real driver.
 //!
-//! FID-L-09 is a "modeled but never consumed" row: `LineNumbering` has
-//! been on `SectionBoundary` since P1F-36 and every layout reference to it was
+//! Line numbering was a "modeled but never consumed" row: `LineNumbering` has
+//! been on `SectionBoundary` and every layout reference to it was
 //! `Default::default()` in test scaffolding. So these assertions are made on what
 //! a reader of the page sees — which numbers appear, where they sit, and that
 //! they reach the paint list — not on the pass's internals.
@@ -400,7 +400,7 @@ fn a_suppressed_paragraph_is_neither_numbered_nor_counted() {
 #[test]
 fn suppress_line_numbers_is_honoured_when_it_comes_from_a_style() {
     // A pleading template puts the flag on its caption style, never on every
-    // caption paragraph. The cascade dropped the flag entirely before FID-L-09,
+    // caption paragraph. The cascade dropped the flag entirely earlier
     // so a style-suppressed paragraph was numbered like any other.
     let style_id = StyleId::new(node(50));
     let mut styles = misty_docs_model::v1::DefinitionMap::default();

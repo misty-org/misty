@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { useTerminalStore } from "./terminal_store";
 import {
   activePaneId,
@@ -11,7 +11,7 @@ import {
 const state = useTerminalStore.getState;
 
 beforeEach(() => {
-  useTerminalStore.setState({ tabsByChat: {}, activeByChat: {}, launchTabs: {} });
+  useTerminalStore.setState({ tabsByChat: {}, activeByChat: {} });
 });
 
 it("cycles through tabs and panes in order and preserves selection per group", () => {
@@ -41,7 +41,7 @@ it("cycles through tabs and panes in order and preserves selection per group", (
   expect(state().activeByChat.other).toBe(foreign);
 });
 
-it("persists only complete valid splits and real pane focus in the existing chat record", () => {
+it("persists only complete valid splits and real pane focus in the existing chat record", async () => {
   const a = state().newTab("chat", "/repo");
   const b = state().splitTab("chat", a, "horizontal")!;
   const tab = () => state().tabsByChat.chat![0]!;
@@ -52,8 +52,10 @@ it("persists only complete valid splits and real pane focus in the existing chat
   expect(before).toBe(state());
   rememberPaneSizes("chat", a, [65, 35]);
   expect(paneSizes(tab())).toEqual([65, 35]);
-  const saved = JSON.parse(localStorage.getItem("misty.chatTerminalTabs")!);
-  expect(saved.tabsByChat.chat[0]).toMatchObject({ activePaneId: b, paneSizes: [65, 35] });
+  await vi.waitFor(() => {
+    const saved = JSON.parse(localStorage.getItem("misty.chatTerminalTabs")!);
+    expect(saved.tabsByChat.chat[0]).toMatchObject({ activePaneId: b, paneSizes: [65, 35] });
+  });
   state().splitTab("chat", a, "horizontal");
   expect(paneSizes(tab())).toBeUndefined();
   activatePane("chat", a, b);

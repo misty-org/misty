@@ -1,12 +1,13 @@
 //! Plot construction: a chart becomes display-list geometry here.
 //!
 //! **This is a port, not a design.** The picture it builds is the one
-//! `webapp/editor.js` has been drawing since charts landed — `drawChartFrame`
-//! through `drawPie`, with the same padding, the same value extent, the same
-//! zero line, the same twelve-o'clock start and the same theme-accent series
-//! palette. It is here rather than there because a chart drawn only by the
-//! canvas is a chart the headless renderer cannot draw *or report*: thumbnails,
-//! previews and server-side export showed the cells and nothing over them.
+//! misty-ui's `sheets/src/editor.core.ts` has been drawing since charts landed
+//! — `drawChartFrame` through `drawPie`, with the same padding, the same value
+//! extent, the same zero line, the same twelve-o'clock start and the same
+//! theme-accent series palette. It is here rather than there because a chart
+//! drawn only by the canvas is a chart the headless renderer cannot draw *or
+//! report*: thumbnails, previews and server-side export showed the cells and
+//! nothing over them.
 //!
 //! Porting rather than acquiring a charting crate is the decision recorded in
 //! The reason is short: the row's
@@ -65,7 +66,8 @@ use crate::display::{Align, DisplayList, PaintItem, Point, Rect};
 /// Twips in one CSS pixel at 96 dpi: 1440 / 96.
 ///
 /// Every geometric constant below is the canvas's pixel number times this, so
-/// the port can be diffed against `webapp/editor.js` by eye.
+/// the port can be diffed against misty-ui's `sheets/src/editor.core.ts` by
+/// eye.
 pub const PX: f64 = 15.0;
 
 /// A CSS pixel font size in points, which is what [`PaintItem::Text`] carries.
@@ -452,8 +454,8 @@ const BROKEN_SUFFIX: &str = " (#REF!)";
 ///
 /// The picture's own report. Layout has no compatibility report to write into
 /// — that belongs to import — so the only place a reader can be told that this
-/// series is a prefix of itself is the legend, which is where `CHT-08` already
-/// puts `#REF!` for the same reason.
+/// series is a prefix of itself is the legend, which is where an earlier change
+/// already puts `#REF!` for the same reason.
 const TRUNCATED_SUFFIX: &str = " (truncated)";
 
 /// A series' displayed name, which is its position when it has none.
@@ -499,9 +501,10 @@ fn label_width(label: &str) -> f64 {
 
 /// Reserve the legend's side of the frame, shrinking `plot` to what is left.
 ///
-/// A line-for-line port of `legendBox` in `webapp/editor.js`, including the
-/// order it mutates `plot` in: the legend comes off the frame *before* the axis
-/// titles do, or the two disagree about what is left.
+/// A line-for-line port of `legendBox` in misty-ui's
+/// `sheets/src/editor.core.ts`, including the order it mutates `plot` in: the
+/// legend comes off the frame *before* the axis titles do, or the two disagree
+/// about what is left.
 ///
 /// `None` when the frame is too small to give it one — a legend that leaves no
 /// room for the plot has cost more than it explains.
@@ -788,10 +791,10 @@ impl Scaled<'_> {
 ///
 /// **Part of the feature, not a follow-up.** A data label is a
 /// [`PaintItem::Text`] per point, so labels roughly double a bar plot's item
-/// count and add text shaping to a path `CHT-06` had to cap in the first place.
-/// Two hundred labels do not fit across a 400 px plot in any case — they would
-/// be two pixels apart — so the cap costs nothing a reader could have used, and
-/// the chart says so rather than quietly drawing fewer.
+/// count and add text shaping to a path an earlier change had to cap in the
+/// first place. Two hundred labels do not fit across a 400 px plot in any case
+/// — they would be two pixels apart — so the cap costs nothing a reader could
+/// have used, and the chart says so rather than quietly drawing fewer.
 pub const MAX_LABEL_POINTS: usize = 200;
 
 /// Everything with a category axis and a value axis: bars, columns, lines,
@@ -1062,7 +1065,7 @@ fn push_bars(
         // axis: positive and negative stack away from zero in opposite
         // directions. `lo` and `hi` are the bucket's own extremes, kept apart
         // so a bucket holding several points still covers exactly the values
-        // its individual bars covered (`CHT-06`'s rule, carried into stacking).
+        // its individual bars covered (the rule, carried into stacking).
         let (mut up_lo, mut up_hi, mut down_lo, mut down_hi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
         // What the whole category adds up to, for the percent-stacked scale.
         let total: f64 = if percent {
@@ -1100,8 +1103,8 @@ fn push_bars(
             // `min == max`, and measuring the band between them would make
             // every stacked bar zero high. Where a bucket does hold several
             // points, the four candidate edges are taken together, so the ink
-            // still covers exactly what the individual bands covered
-            // (`CHT-06`'s rule).
+            // still covers exactly what the individual bands covered (the
+            // rule).
             let (from_v, to_v) = if stacked {
                 let edges = [base_lo, base_hi, base_lo + min, base_hi + max];
                 (
@@ -1189,12 +1192,12 @@ fn bucket_span(series: &ResolvedSeries, from: usize, to: usize) -> Option<(f64, 
 
 /// The most points one polyline will carry, whatever the series' length.
 ///
-/// A **byte** bound, which is the one `CHT-06` did not need. A line plot has
-/// always been bounded in *items* — one polyline per series — and that is what
-/// made its cost invisible: six series over 10,000 rows is 12 display-list
-/// items and **1,181,094 bytes of JSON across the wasm boundary, every frame**,
-/// which is larger than the 722 KB the uncapped bar plot was fixed for. An
-/// item count is not a size.
+/// A **byte** bound, which is the one an earlier change did not need. A line
+/// plot has always been bounded in *items* — one polyline per series — and that
+/// is what made its cost invisible: six series over 10,000 rows is 12
+/// display-list items and **1,181,094 bytes of JSON across the wasm boundary,
+/// every frame**, which is larger than the 722 KB the uncapped bar plot was
+/// fixed for. An item count is not a size.
 ///
 /// Two points per pixel column is the geometric bound (see
 /// `push_polyline`); this is the resource ceiling on top of it, for a chart
@@ -1208,7 +1211,7 @@ pub const MAX_LINE_POINTS: usize = 4096;
 
 /// The most markers one scatter plot will emit, across all of its series.
 ///
-/// A scatter plot's ink is a marker at a position, so `CHT-06`'s min-max
+/// A scatter plot's ink is a marker at a position, so the min-max
 /// bucket does not apply: a bar's rectangle runs from zero to its value and
 /// covers everything between, and a marker covers four pixels and nothing else.
 /// The bound is therefore on *positions* rather than on values — see
@@ -1315,7 +1318,7 @@ struct Column {
 /// the vertical span between its lowest and its highest point there; every
 /// point between them is drawn over. Emitting exactly those two, in the order
 /// they occur, paints the same column of pixels. So no spike is lost and no
-/// value is dropped — this is `CHT-06`'s min-max bucket again, and it is sound
+/// value is dropped — this is the min-max bucket again, and it is sound
 /// here for the same reason it was sound for bars and is *not* sound for a
 /// marker or a wedge.
 ///
@@ -1393,12 +1396,12 @@ fn flush_column(run: &mut Vec<Point>, column: Option<Column>, frame: Frame) {
 
 /// One scatter series as markers, one per distinguishable position.
 ///
-/// **Why not `CHT-06`'s bucket.** A bar's ink is a rectangle from zero to its
-/// value, so merging two bars into their min-max span covers exactly what the
-/// two covered. A marker's ink is four pixels around its own position and
-/// nothing in between, so a min-max span would be a rectangle the data never
-/// drew — and dropping every nth point would be the outlier-hiding lie
-/// `CHT-06` was careful to avoid. The bound has to be on *positions*.
+/// **Why not the bucket.** A bar's ink is a rectangle from zero to its value,
+/// so merging two bars into their min-max span covers exactly what the two
+/// covered. A marker's ink is four pixels around its own position and nothing
+/// in between, so a min-max span would be a rectangle the data never drew — and
+/// dropping every nth point would be the outlier-hiding lie an earlier change
+/// was careful to avoid. The bound has to be on *positions*.
 ///
 /// **What the bound preserves.** The plot is divided into cells one marker
 /// wide, and the first point to land in a cell draws the marker for it. Since a
@@ -1569,7 +1572,7 @@ fn push_pie(
 
 /// The narrowest wedge worth drawing, in degrees, for a pie of radius `r`.
 ///
-/// **Why not `CHT-06`'s bucket, and what this one is.** A wedge's ink is an
+/// **Why not the bucket, and what this one is.** A wedge's ink is an
 /// *angle*, so merging by min and max would be meaningless — but a wedge's
 /// angle is also **contiguous and ordered**, which a marker's position is not.
 /// So adjacent wedges can be merged, and that is what `push_pie` does: the

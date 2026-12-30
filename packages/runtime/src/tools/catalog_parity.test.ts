@@ -18,7 +18,7 @@ describe("actions_generated.json catalog parity", () => {
     expect(() => validateDomainsAgainstCatalog(domains)).not.toThrow();
 
     const hostedDomains = new Set(domains.map((d) => d.name));
-    expect([...hostedDomains]).toEqual(["app", "preview", "theme"]);
+    expect([...hostedDomains]).toEqual(["app", "build", "preview", "theme"]);
 
     // Every generated WindowAction has a typed handler and registered domain action.
     expect(Object.keys(WINDOW_ACTION_HANDLERS).sort()).toEqual([...WINDOW_ACTIONS].sort());

@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-pub const ENGINES: [&str; 34] = [
+pub const ENGINES: [&str; 38] = [
     "claude",
     "grok",
     "codex",
@@ -39,6 +39,10 @@ pub const ENGINES: [&str; 34] = [
     "command-code",
     "mistral-vibe",
     "qoder",
+    "amp",
+    "reasonix",
+    "openrouter",
+    "huggingface",
 ];
 
 pub fn ensure_engine_enabled(engine: &str) -> Result<(), String> {

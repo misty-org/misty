@@ -42,30 +42,17 @@ describe("RenderErrorBoundary", () => {
     );
     expect(screen.getByRole("heading", { name: "This tab could not be loaded" })).toBeTruthy();
     expect(sessionStorage.getItem("misty.renderRecovery.hookOrder.v1")).toBeNull();
-    localStorage.setItem("misty.providers.multipanel.v1", "{}");
     sessionStorage.setItem("misty.renderRecovery.hookOrder.v1", "1");
     fireEvent.click(screen.getByRole("button", { name: "Reload Misty" }));
-    expect(localStorage.getItem("misty.providers.multipanel.v1")).toBeNull();
-    expect(localStorage.getItem("misty.explorer.resetWorkspaceOnNextLoad.v1")).toBe("1");
     expect(sessionStorage.getItem("misty.renderRecovery.hookOrder.v1")).toBeNull();
   });
 
-  it("recovers once from a hook order mismatch by clearing saved layouts", () => {
-    localStorage.setItem("misty.explorer.fileTable.columnWidths", "[1,2]");
+  it("recovers from a hook order mismatch", () => {
     render(
       <RenderErrorBoundary>
         <Broken message="Rendered fewer hooks than expected." />
       </RenderErrorBoundary>,
     );
     expect(sessionStorage.getItem("misty.renderRecovery.hookOrder.v1")).toBe("1");
-    expect(localStorage.getItem("misty.explorer.fileTable.columnWidths")).toBeNull();
-    cleanup();
-    localStorage.setItem("misty.explorer.fileTable.columnWidths", "[3]");
-    render(
-      <RenderErrorBoundary>
-        <Broken message="Rendered fewer hooks than expected." />
-      </RenderErrorBoundary>,
-    );
-    expect(localStorage.getItem("misty.explorer.fileTable.columnWidths")).toBe("[3]");
   });
 });

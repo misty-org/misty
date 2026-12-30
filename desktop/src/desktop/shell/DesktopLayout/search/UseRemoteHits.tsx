@@ -1,7 +1,7 @@
 import { useSearchSources, type SearchSource } from "@misty/work/search/search_sources";
 import { useLayoutEffect, useRef } from "react";
 import { openFolderFile, searchFolderFiles } from "@/features/agents";
-import { FileNameIcon } from "@/features/files";
+import { FileNameIcon } from "@/features/file-access";
 import { searchSpaceText, useSpacesStore, type SpaceSearchHit } from "@/features/spaces";
 import { excerpt, fieldScore, markParts, type Part } from "@/features/search";
 import type { OpenIn, SearchHit } from "./search_types";

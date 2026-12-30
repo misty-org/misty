@@ -7,7 +7,7 @@ use interprocess::TryClone as _;
 use misty_core::protocol::{AgentState, HostError, Reply, WorktreeRequest};
 use serde_json::{json, Value};
 
-use crate::host::runs::{Runs, Scope};
+use crate::host::runs::run_table::{Runs, Scope};
 use crate::host::terminal::ipc::{self, LocalStream};
 
 const MOST_LINE: usize = 64 * 1024;
@@ -18,7 +18,7 @@ pub(crate) const TOKEN_ENV: &str = "MISTY_HOST_TOKEN";
 
 pub(crate) struct Api {
     runs: Arc<Runs>,
-    worktrees: Arc<crate::host::git::Worktrees>,
+    worktrees: Arc<crate::host::projects::git::Worktrees>,
     terminals: Arc<crate::host::terminals::Terminals>,
     runtime: tokio::runtime::Handle,
     noticed: Mutex<std::collections::HashMap<String, Instant>>,
@@ -66,11 +66,10 @@ fn host_failure(error: HostError) -> Failure {
 }
 
 fn granted(scope: &Scope, path: &Path, write: bool) -> bool {
-    let place = crate::host::git::place(path);
-    scope
-        .grants
-        .iter()
-        .any(|(root, writes)| (!write || *writes) && place.starts_with(crate::host::git::place(root)))
+    let place = crate::host::projects::git::place(path);
+    scope.grants.iter().any(|(root, writes)| {
+        (!write || *writes) && place.starts_with(crate::host::projects::git::place(root))
+    })
 }
 
 fn path_param(params: &Value, name: &str) -> Result<PathBuf, Failure> {
@@ -78,7 +77,7 @@ fn path_param(params: &Value, name: &str) -> Result<PathBuf, Failure> {
         .as_str()
         .filter(|raw| !raw.is_empty())
         .ok_or_else(|| failure("bad_request", format!("say which {name}")))?;
-    crate::host::git::checked_path(Path::new(raw), name).map_err(host_failure)
+    crate::host::projects::git::checked_path(Path::new(raw), name).map_err(host_failure)
 }
 
 fn within(scope: &Scope, paths: &[&Path], write: bool) -> Result<(), Failure> {
@@ -98,7 +97,7 @@ fn within(scope: &Scope, paths: &[&Path], write: bool) -> Result<(), Failure> {
 fn git_info(scope: &Scope, params: &Value) -> Result<Value, Failure> {
     let path = path_param(params, "path")?;
     within(scope, &[&path], false)?;
-    match crate::host::git::info(&path).map_err(host_failure)? {
+    match crate::host::projects::git::info(&path).map_err(host_failure)? {
         Reply::Git(info) => Ok(json!({ "git": info })),
         _ => Err(failure("failed", "Git didn't answer")),
     }
@@ -108,7 +107,7 @@ impl Api {
     #[cfg(test)]
     pub(crate) fn new(
         runs: Arc<Runs>,
-        worktrees: Arc<crate::host::git::Worktrees>,
+        worktrees: Arc<crate::host::projects::git::Worktrees>,
         runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
         Self::with_terminals(
@@ -121,7 +120,7 @@ impl Api {
 
     pub(crate) fn with_terminals(
         runs: Arc<Runs>,
-        worktrees: Arc<crate::host::git::Worktrees>,
+        worktrees: Arc<crate::host::projects::git::Worktrees>,
         terminals: Arc<crate::host::terminals::Terminals>,
         runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
@@ -153,7 +152,7 @@ impl Api {
     }
 
     fn serve(&self, stream: LocalStream) {
-        if let Err(reason) = crate::host::peer::same_user(&stream) {
+        if let Err(reason) = crate::host::remote::peer::same_user(&stream) {
             tracing::warn!(event = "host.api.refused", %reason, "refused an API connection");
             return;
         }
@@ -277,7 +276,8 @@ impl Api {
             "worktree.list" => {
                 let repo = path_param(params, "repo")?;
                 within(scope, &[&repo], false)?;
-                let (root, common) = crate::host::git::repository(&repo).map_err(host_failure)?;
+                let (root, common) =
+                    crate::host::projects::git::repository(&repo).map_err(host_failure)?;
                 within(scope, &[&root, &common], false)?;
                 WorktreeRequest::List { repo }
             }
@@ -285,7 +285,8 @@ impl Api {
                 let repo = path_param(params, "repo")?;
                 let path = path_param(params, "path")?;
                 within(scope, &[&repo, &path], true)?;
-                let (root, common) = crate::host::git::repository(&repo).map_err(host_failure)?;
+                let (root, common) =
+                    crate::host::projects::git::repository(&repo).map_err(host_failure)?;
                 within(scope, &[&root, &common], true)?;
                 let text = |name: &str| params[name].as_str().map(str::to_owned);
                 WorktreeRequest::Add {
@@ -306,7 +307,8 @@ impl Api {
                 }
                 let path = path_param(params, "path")?;
                 within(scope, &[&path], true)?;
-                let (root, common) = crate::host::git::repository(&path).map_err(host_failure)?;
+                let (root, common) =
+                    crate::host::projects::git::repository(&path).map_err(host_failure)?;
                 within(scope, &[&root, &common], true)?;
                 WorktreeRequest::Remove { path, force }
             }
@@ -800,6 +802,9 @@ pub fn cli(args: &[std::ffi::OsString]) -> i32 {
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
+    if let Some(code) = crate::host::cli_tools::try_user_cli(&args) {
+        return code;
+    }
     let Some(method) = args.first().filter(|method| !method.starts_with('-')) else {
         eprintln!("usage: {CLI_USAGE}");
         return 2;

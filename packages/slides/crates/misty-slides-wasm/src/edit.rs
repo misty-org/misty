@@ -3,7 +3,7 @@
 //! model through `misty-slides-transaction` so each can be undone.
 //!
 //! Positions cross the boundary as a shape (`part`, `node`) and a character offset in
-//! its body, as `docs/24` defines them. Geometry crosses in slide EMU. Nothing here
+//! its body, as the design defines them. Geometry crosses in slide EMU. Nothing here
 //! carries document text out, except to the host that asked for its own edit.
 
 use misty_slides_model::shape::ObjectId;

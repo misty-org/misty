@@ -625,8 +625,8 @@ fn apply_setting(
         b"evenAndOddHeaders" => settings.even_and_odd_headers = on_off(element),
         b"mirrorMargins" => settings.mirror_margins = on_off(element),
         // `w:trackRevisions` is the schema's element (ECMA-376 §17.15.1.89).
-        // Only `trackChanges` — which is in no schema — was read until `109`
-        // FID-AT-11, so a document Word saved with Track Changes on reported the
+        // Only `trackChanges` — which is in no schema — was read, so a document
+        // Word saved with Track Changes on reported the
         // element and opened with it off. `trackChanges` stays readable, because
         // the writer emitted it until the same change.
         b"trackRevisions" | b"trackChanges" => settings.track_changes = on_off(element),
@@ -695,7 +695,7 @@ fn apply_setting(
         // empty one states nothing (LibreOffice writes all three empty), and an
         // over-long one is reported by `report_unmodeled_attributes`.
         b"themeFontLang" => settings.theme_font_languages = theme_font_languages(element),
-        // `109` FID-AT-10: settings Word writes into every document it saves,
+        // Settings Word writes into every document it saves,
         // reported and dropped by every edited save until they were modelled.
         b"savePreviewPicture" => settings.save_preview_picture = on_off(element),
         b"doNotAutoCompressPictures" => settings.do_not_auto_compress_pictures = on_off(element),

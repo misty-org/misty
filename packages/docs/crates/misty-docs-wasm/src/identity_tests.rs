@@ -7,7 +7,7 @@
 //! are recorded in the commit message.
 
 //!
-//! The room half of `docs/175` (the relay's stamp, the roster's profiles) is guarded in
+//! The room half of the design (the relay's stamp, the roster's profiles) is guarded in
 //! `collab_tests.rs`, the one test file allowed to name the protocol
 //! (`the_live_editor_has_no_collaboration_dependency`).
 

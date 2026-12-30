@@ -7,9 +7,9 @@ use misty_core::protocol::agent_runs::{self, AppAsk};
 use misty_core::protocol::{wire, HostEvent, HostFrame};
 
 use crate::host::clients::Client;
-use crate::host::outbox::{Outbox, OUTBOX_LIMIT};
-use crate::host::peer::PeerClass;
-use crate::host::remote_control::RemoteControl;
+use crate::host::remote::peer::PeerClass;
+use crate::host::remote::remote_control::RemoteControl;
+use crate::host::runs::outbox::{Outbox, OUTBOX_LIMIT};
 
 type Answer = dyn Fn(&AppAsk) -> Result<String, String> + Send + Sync;
 

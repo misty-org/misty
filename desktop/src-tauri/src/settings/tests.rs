@@ -1,4 +1,3 @@
-use super::migration::SETTINGS_SCHEMA_VERSION;
 use super::*;
 use serde_json::json;
 
@@ -9,29 +8,18 @@ fn test_store() -> (tempfile::TempDir, Store) {
 }
 
 #[test]
-fn load_settings_normalizes_imgui_settings_schema_without_clobbering_existing_values() {
+fn load_settings_fills_in_defaults_and_keeps_everything_already_saved() {
     let (_directory, store) = test_store();
     save_settings_document(
         &store,
         &json!({
             "general": {
-                "preferred_terminal_app": "Ghostty",
                 "custom_general_value": "kept"
             },
             "appearance": {
-                "custom_theme": { "accent": "#80aaff" },
-                "ui_scale_index": 2,
-                "font_size_index": 2,
-                "reduced_motion_enabled": true,
-                "theme_index": 1
+                "custom_theme": { "accent": "#80aaff" }
             },
-            "shortcuts": { "keymap_index": 1 },
-            "advanced": { "server_address": "localhost:50051" },
-            "editor": { "tab_size": 4 },
-            "terminal": { "scrollback": 1000 },
-            "files": { "show_hidden_files": true },
             "search": { "automatic_file_discovery_enabled": false },
-            "transfer_profiles": { "default_profile_id": "balanced" },
             "plugin_namespace": {
                 "enabled": true
             }
@@ -41,10 +29,6 @@ fn load_settings_normalizes_imgui_settings_schema_without_clobbering_existing_va
 
     let snapshot = load_settings(&store).expect("load settings");
     let document = snapshot.document;
-    assert_eq!(
-        document.get("schema_version").and_then(Value::as_i64),
-        Some(SETTINGS_SCHEMA_VERSION)
-    );
     assert_eq!(
         document
             .get("general")
@@ -71,35 +55,7 @@ fn load_settings_normalizes_imgui_settings_schema_without_clobbering_existing_va
             .and_then(Value::as_bool),
         Some(true),
     );
-    for section in ["search", "editor", "terminal", "files", "transfer_profiles"] {
-        assert!(
-            !document
-                .as_object()
-                .is_some_and(|root| root.contains_key(section)),
-            "{section} should have been pruned",
-        );
-    }
-    assert!(!document
-        .get("general")
-        .and_then(Value::as_object)
-        .is_some_and(|general| general.contains_key("preferred_terminal_app")));
-
-    for (section, key) in [
-        ("appearance", "ui_scale_index"),
-        ("appearance", "font_size_index"),
-        ("appearance", "reduced_motion_enabled"),
-        ("appearance", "theme_index"),
-        ("shortcuts", "keymap_index"),
-        ("advanced", "server_address"),
-    ] {
-        assert!(
-            !document
-                .get(section)
-                .and_then(Value::as_object)
-                .is_some_and(|entries| entries.contains_key(key)),
-            "{section}.{key} should have been pruned",
-        );
-    }
+    assert!(document.get("search").is_some());
 
     for (section, key) in [
         ("general", "reopen_last_session"),

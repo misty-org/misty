@@ -17,8 +17,8 @@ use std::{
 };
 
 use misty_core::files::Access;
-use serde::{Deserialize, Serialize};
 use misty_core::storage::store::Store;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Runtime, Webview};
 use tokio::sync::{oneshot, watch};
 

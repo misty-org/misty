@@ -3,47 +3,115 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use misty_agents::engine::output::{Disposition, TerminalOutcome, TurnTerminal};
-use misty_agents::engine::turn_runner::{Caps, StopOutcome, Wake, Waker, RESUME_AFTER_LIMIT_PROMPT};
+use misty_agents::engine::turn_runner::{
+    Caps, StopOutcome, Wake, Waker, RESUME_AFTER_LIMIT_PROMPT,
+};
+use misty_core::clock::now_ms;
 use serde_json::Value;
 
-#[derive(Clone, Default)]
+/// Shortest allowed wait cap when waiting for a usage limit to reset (1 minute).
+pub(crate) const MIN_RESUME_WAIT_MS: u64 = 60 * 1000;
+/// Maximum supported wait for a usage limit to reset (7 days).
+pub(crate) const MAX_RESUME_WAIT_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+
+pub(crate) fn clamp_resume_wait_ms(raw: Option<u64>) -> u64 {
+    match raw {
+        Some(ms) if ms > 0 => ms.clamp(MIN_RESUME_WAIT_MS, MAX_RESUME_WAIT_MS),
+        _ => MAX_RESUME_WAIT_MS,
+    }
+}
+
+#[derive(Clone)]
 pub(crate) struct RunnerOptions {
     pub(crate) caps: Caps,
     pub(crate) waker: Option<Waker>,
+    pub(crate) max_resume_wait_ms: u64,
+}
+
+impl Default for RunnerOptions {
+    fn default() -> Self {
+        Self {
+            caps: Caps::default(),
+            waker: None,
+            max_resume_wait_ms: MAX_RESUME_WAIT_MS,
+        }
+    }
 }
 
 impl RunnerOptions {
     pub(crate) fn of(run_id: &str, body: &Value) -> Self {
         let caps =
             serde_json::from_value::<Caps>(body["engine"]["caps"].clone()).unwrap_or_default();
+        let max_resume_wait_ms =
+            clamp_resume_wait_ms(body["engine"]["max_resume_wait_ms"].as_u64());
         let wants = body["engine"]["resume_after_limit"].as_bool() == Some(true);
-        let waker = (wants && !body["resumed_from"].is_string())
-            .then(|| resume_waker(run_id.to_owned(), body.clone()));
-        Self { caps, waker }
+        let waker = (wants && !body["resumed_from"].is_string()).then(|| {
+            resume_waker(
+                run_id.to_owned(),
+                body.clone(),
+                now_ms(),
+                max_resume_wait_ms,
+            )
+        });
+        Self {
+            caps,
+            waker,
+            max_resume_wait_ms,
+        }
     }
 }
 
 pub(crate) fn resume_body(run_id: &str, mut body: Value) -> Value {
-    body["prompt"] = Value::String(RESUME_AFTER_LIMIT_PROMPT.into());
+    let custom_prompt = body["engine"]["resume_after_limit_prompt"]
+        .as_str()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned);
+    body["prompt"] =
+        Value::String(custom_prompt.unwrap_or_else(|| RESUME_AFTER_LIMIT_PROMPT.into()));
     body["attachments"] = Value::Array(Vec::new());
     if body["engine"].is_object() {
         body["engine"]["fresh"] = Value::Bool(false);
+    }
+    if body.get("fresh").is_some() {
+        body["fresh"] = Value::Bool(false);
     }
     body["resumed_from"] = Value::String(run_id.to_owned());
     body
 }
 
-fn resume_waker(run_id: String, body: Value) -> Waker {
+fn resume_waker(run_id: String, body: Value, armed_at_ms: i64, max_wait_ms: u64) -> Waker {
+    let bounded_max = max_wait_ms.min(MAX_RESUME_WAIT_MS);
     Arc::new(move |wake: Wake| {
+        let wait_span_ms = wake.at_ms.saturating_sub(armed_at_ms).max(0) as u64;
+        if wait_span_ms > bounded_max {
+            eprintln!(
+                "Skipping automatic limit resume for {run_id}: wait span ({wait_span_ms}ms) exceeds configured cap ({bounded_max}ms)."
+            );
+            return;
+        }
         let again = format!("{run_id}-resumed");
         let body = resume_body(&run_id, body.clone());
-        let _ = wake;
+        let reset_at_ms = wake.at_ms;
+        let source_run_id = run_id.clone();
         tauri::async_runtime::spawn(async move {
+            #[cfg(not(test))]
             if let Some(app) = super::runs::app() {
+                use tauri::Emitter;
+                let _ = app.emit(
+                    "engine-limit-resuming",
+                    serde_json::json!({
+                        "runId": source_run_id,
+                        "resumedRunId": again,
+                        "resetAtMs": reset_at_ms,
+                    }),
+                );
                 if let Err(error) = super::runs::start(&app, again, body).await {
                     eprintln!("A turn couldn't start again after the usage limit reset: {error}");
                 }
             }
+            #[cfg(test)]
+            let _ = (again, body, reset_at_ms, source_run_id);
         });
     })
 }

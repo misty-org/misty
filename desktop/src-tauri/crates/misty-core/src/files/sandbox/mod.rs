@@ -32,7 +32,7 @@ pub fn end_left_behind() {
 }
 
 #[cfg(unix)]
-pub use doorway::{never_for_bots, BotDoor};
+pub use doorway::{never_for_bots, BotDoor, RefusedRequest};
 
 pub use command_lock::{
     detect_cannot_run_here, detect_platform, detect_runtime_cannot_run_here, run_locked_command,

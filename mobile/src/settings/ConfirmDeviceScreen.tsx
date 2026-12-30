@@ -21,7 +21,8 @@ const nameOf = (request: DeviceConfirmationRequest) => request.target_name || "N
 
 /** Says that a device which signed in is the person's own. Until then it can read nothing and start nothing. */
 export function ConfirmDeviceScreen({ navigation, route }: NativeStackScreenProps<Pages, "ConfirmDevice">) {
-  const { approveConfirmation, refuseConfirmation } = useDeviceTrust();
+  const approveConfirmation = useDeviceTrust((state) => state.approveConfirmation);
+  const refuseConfirmation = useDeviceTrust((state) => state.refuseConfirmation);
   const [request] = useWatchedDevices();
   const [typed, setTyped] = useState("");
   const [answer, setAnswer] = useState<boolean>();

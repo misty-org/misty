@@ -86,7 +86,6 @@ fn merge(into: &mut RetainedObject, other: RetainedObject) {
 }
 
 /// `ST_PositiveCoordinate32`, which a value outside of is reported and left out.
-// spec-audit: owner=oleObj,control
 fn image_size(
     r: &mut Reader<'_>,
     attrs: &mut Elem,
@@ -102,7 +101,6 @@ fn image_size(
     }))
 }
 
-// spec-audit: owner=oleObj,control
 fn read_ole_attributes(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -145,8 +143,7 @@ fn read_object(
 }
 
 /// `am3d:model3d`: the model's relationship and the raster it was last drawn as. Its
-/// camera, lights and transform stay in the file until `D3-01`.
-// spec-audit: owner=model3d
+/// camera, lights and transform stay in the file.
 fn read_model(r: &mut Reader<'_>, el: &Elem) -> Result<RetainedObject, ImportError> {
     let mut attrs = el.clone();
     let mut o = RetainedObject::new(RetainedKind::Model3d);

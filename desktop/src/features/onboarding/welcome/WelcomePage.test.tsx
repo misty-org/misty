@@ -25,7 +25,7 @@ function renderAt(state?: object) {
 }
 
 beforeEach(() => {
-  useSetupStore.setState({ welcomed: false, tabSidePending: false });
+  useSetupStore.setState({ welcomed: false });
   useSignInSheetStore.getState().close();
   useServerChoice.setState({
     loaded: true,

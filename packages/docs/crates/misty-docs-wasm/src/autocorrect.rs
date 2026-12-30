@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The one engine question AutoCorrect asks that the editing API did not
-//! answer: is this text already inside a hyperlink (`docs/153`
-//! `text.autoformat-hyperlink`, `docs/168` batch 4).
+//! answer: is this text already inside a hyperlink.
 //!
 //! A typed URL becomes a link when the word ends — but not a URL typed inside
-//! a link that already exists, which would re-target it. ONLYOFFICE asks the
-//! same question first (`oRun.IsInHyperlink()`,
-//! `sdkjs/word/Editor/Paragraph/Run/RunAutoCorrect.js:704`). Everything else
+//! a link that already exists, which would re-target it. Everything else
 //! AutoCorrect does is plain text in, an existing edit out (`replaceSelection`,
 //! `setHyperlink`), so this is the whole of its engine surface.
 

@@ -3,13 +3,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-use super::{clamp_f64, Credits, LimitWindow, ProviderId};
+use super::{clamp_f64, Credits, LimitWindow, ProviderId, ResetCredit, ResetCredits};
 
 pub const CACHE_TTL_MS: i64 = 60_000;
 pub const REFRESH_MIN_INTERVAL_MS: i64 = 20_000;
 const SNAPSHOT_KEY: &str = "usage_limits.snapshot";
 const SNAPSHOT_VERSION: u32 = 1;
 const MAX_PERSISTED_WINDOWS: usize = 16;
+const MAX_PERSISTED_RESET_CREDITS: usize = 16;
 const MAX_PERSISTED_TEXT: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -21,6 +22,8 @@ pub struct GoodData {
     pub credits: Option<Credits>,
     #[serde(default)]
     pub using_overage: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reset_credits: Option<ResetCredits>,
     pub fetched_at: i64,
 }
 
@@ -52,16 +55,14 @@ impl Slot {
 }
 
 pub struct Store {
-    claude: Slot,
-    codex: Slot,
+    slots: [Slot; ProviderId::COUNT],
     snapshot: parking_lot::Mutex<Snapshot>,
 }
 
 impl Store {
     pub fn new(persist: bool) -> Self {
         Self {
-            claude: Slot::new(),
-            codex: Slot::new(),
+            slots: std::array::from_fn(|_| Slot::new()),
             snapshot: parking_lot::Mutex::new(Snapshot {
                 persist,
                 loaded: !persist,
@@ -71,10 +72,7 @@ impl Store {
     }
 
     pub fn slot(&self, provider: ProviderId) -> &Slot {
-        match provider {
-            ProviderId::Claude => &self.claude,
-            ProviderId::Codex => &self.codex,
-        }
+        &self.slots[provider.index()]
     }
 
     pub fn last_good(&self, provider: ProviderId) -> Option<GoodData> {
@@ -100,6 +98,7 @@ impl Store {
         plan: Option<String>,
         credits: Option<Credits>,
         using_overage: Option<bool>,
+        reset_credits: Option<ResetCredits>,
         now: i64,
     ) {
         let mut snapshot = self.snapshot.lock();
@@ -108,6 +107,7 @@ impl Store {
             windows: Vec::new(),
             credits: None,
             using_overage: None,
+            reset_credits: None,
             fetched_at: now,
         });
         for window in windows {
@@ -121,6 +121,7 @@ impl Store {
         good.plan = plan.or(good.plan);
         good.credits = credits.or(good.credits);
         good.using_overage = using_overage.or(good.using_overage);
+        good.reset_credits = reset_credits.or(good.reset_credits);
         good.fetched_at = now;
         snapshot.put(provider.as_str(), good);
     }
@@ -204,6 +205,23 @@ fn sanitize(good: GoodData) -> GoodData {
             ..c
         }),
         using_overage: good.using_overage,
+        reset_credits: good.reset_credits.map(|rc| ResetCredits {
+            available_count: rc.available_count,
+            credits: rc.credits.map(|list| {
+                list.into_iter()
+                    .take(MAX_PERSISTED_RESET_CREDITS)
+                    .map(|credit| ResetCredit {
+                        id: truncate(credit.id),
+                        reset_type: credit.reset_type.map(truncate),
+                        status: credit.status.map(truncate),
+                        granted_at: credit.granted_at,
+                        expires_at: credit.expires_at,
+                        title: credit.title.map(truncate),
+                        description: credit.description.map(truncate),
+                    })
+                    .collect()
+            }),
+        }),
         fetched_at: good.fetched_at,
     }
 }

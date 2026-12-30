@@ -66,7 +66,7 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
     seedBotRuns: (chatId, runs) =>
       changeThread(chatId, (thread) => {
         const known = new Set(thread.runs.map((entry) => entry.run.id));
-        const first = thread.runs.find((entry) => !entry.scheduled)?.run.created_at ?? "9";
+        const first = thread.runs[0]?.run.created_at ?? "9";
         const missing = runs.filter(
           ({ run }) => !known.has(run.id) && (run.created_at ?? "") < first,
         );

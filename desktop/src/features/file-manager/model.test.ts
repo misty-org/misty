@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FileEntry, SourceStat, TrashedItem } from "@/features/files";
+import type { FileEntry, SourceStat, TrashedItem } from "@/features/file-access";
 import {
   countText,
   extensionOf,
@@ -15,7 +15,6 @@ import {
   checkName,
   childOf,
   diskItem,
-  finderOrder,
   isOnlineOnly,
   foldersAbove,
   foldersBetween,
@@ -169,15 +168,6 @@ describe("items", () => {
     expect(isOnlineOnly(diskItem(entry("/a")))).toBe(false);
     expect(isOnlineOnly(sourceItem("s", { ...stat("d"), onlineOnly: true }, true))).toBe(true);
     expect(isOnlineOnly(sourceItem("s", stat("d"), true))).toBe(false);
-  });
-
-  it("orders folders first, then names as Finder does", () => {
-    const items = [
-      diskItem(entry("/file10")),
-      diskItem(entry("/file2")),
-      diskItem(entry("/zeta", { kind: "folder" })),
-    ];
-    expect(items.sort(finderOrder).map((item) => item.name)).toEqual(["zeta", "file2", "file10"]);
   });
 });
 

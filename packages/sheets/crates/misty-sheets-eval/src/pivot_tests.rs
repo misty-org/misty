@@ -78,7 +78,7 @@ fn pivot(wb: &Workbook) -> PivotTable {
 /// like the block on screen.
 ///
 /// A cell's own number format is applied, because a report cell may carry one:
-/// a measure has always been able to, and since `docs/85` §10 an item label
+/// a measure has always been able to, and an item label
 /// can too. Rendering with `format_general` regardless would have shown a date
 /// label as its serial and made the defect that note measures invisible to
 /// every test in this file.
@@ -969,7 +969,7 @@ fn getpivotdata_honours_the_pivots_own_page_filter() {
 // A pivot groups by a cell's *value*, and a date is a serial number, so a date
 // column on an axis produced row labels reading `45306`. The source shows
 // `2024-01-15`; the report showed a five-digit integer, as text, with no number
-// format — measured in `docs/85` §1.3.
+// format.
 
 /// 2024-01-15 and 2024-02-01, in the 1900 system, two regions each.
 const DATED: &[(f64, &str, f64)] = &[

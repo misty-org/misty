@@ -34,6 +34,11 @@ export const createSpaceLifecycleAPI = (request: SpaceRequest) => ({
       method: "PATCH",
       body: JSON.stringify({ general_channel_name: name }),
     }),
+  setTrashRetention: (spaceId: string, days: number) =>
+    request<Space>(`/spaces/${encodeURIComponent(spaceId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ trash_retention_days: days }),
+    }),
   delete: (spaceId: string, confirmation: string) =>
     request(`/spaces/${encodeURIComponent(spaceId)}`, {
       method: "DELETE",

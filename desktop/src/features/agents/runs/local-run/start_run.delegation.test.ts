@@ -6,10 +6,8 @@ const host = vi.hoisted(() => ({
   account: "owner",
   spaces: ["team"],
   order: [] as string[],
-  grants: vi.fn(),
   build: vi.fn(),
   remember: vi.fn(),
-  artifact: vi.fn(),
   invoke: vi.fn(),
 }));
 vi.mock("@/features/agents/personal/agent_account", () => ({
@@ -21,10 +19,6 @@ vi.mock("@/features/app-windows", () => ({
 }));
 vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/features/agents/runs/invocations/device_run_grants", () => ({
-  withDeviceRunGrants: host.grants,
-}));
-vi.mock("./artifacts", () => ({ rememberArtifactRequest: host.artifact }));
 vi.mock("./run_body", () => ({ buildRunBody: host.build }));
 vi.mock("./run_identity", () => ({
   runIdFor: async () => "run",
@@ -38,12 +32,10 @@ const parent: AiInvocationRequest = {
   surfaceId: "global",
   agentId: "agent",
   prompt: "Review",
-  context: [],
   idempotencyKey: "turn",
 };
 const built = {
   body: { account: "owner", engine: { id: "codex", model: "gpt-5" } },
-  sources: [],
   permissionMode: "supervised",
   collaborationMode: "act",
   engineId: "codex",
@@ -78,12 +70,10 @@ beforeEach(() => {
   host.account = "owner";
   host.spaces = ["team"];
   host.order = [];
-  host.grants.mockResolvedValue([]);
   host.build.mockResolvedValue(built);
   host.remember.mockImplementation(async () => {
     host.order.push("remember");
   });
-  host.artifact.mockResolvedValue(undefined);
   host.invoke.mockImplementation(async () => {
     host.order.push("start");
   });
@@ -94,7 +84,6 @@ describe("delegated local launches", () => {
     "keeps the exact parent scope %j through the last ownership check",
     async (spaceId) => {
       const result = await startLocalRun(child(spaceId));
-      expect(host.grants).toHaveBeenCalledWith(undefined, "agent", "run");
       expect(host.build).toHaveBeenCalledWith(expect.objectContaining({ spaceId }), "run", "");
       expect(host.remember).toHaveBeenCalledWith(
         "run",
@@ -104,7 +93,6 @@ describe("delegated local launches", () => {
           permissionMode: "supervised",
           collaborationMode: "act",
         }),
-        [],
         expect.objectContaining({ account: "owner", parentRunId: "parent" }),
       );
       expect(host.order.slice(-3)).toEqual(["remember", "verify", "start"]);
@@ -122,14 +110,14 @@ describe("delegated local launches", () => {
   });
 
   it.each([true, false])(
-    "refuses a missing Space before grants even when the target check passes (explicit %s)",
+    "refuses a missing Space even when the target check passes (explicit %s)",
     async (explicit) => {
       const input = child();
       host.spaces = [];
       if (explicit && input.delegationTarget) input.delegationTarget.verify = vi.fn();
       else input.delegationTarget = undefined;
       await expect(startLocalRun(input)).rejects.toThrow(/Space is no longer available/);
-      expect(host.grants).not.toHaveBeenCalled();
+      expect(host.build).not.toHaveBeenCalled();
       expect(host.invoke).not.toHaveBeenCalled();
     },
   );
@@ -145,16 +133,15 @@ describe("delegated local launches", () => {
     await expect(startLocalRun({ ...child(), ...conflict })).rejects.toThrow(
       /parent's local scope/,
     );
-    expect(host.grants).not.toHaveBeenCalled();
     expect(host.build).not.toHaveBeenCalled();
     expect(host.remember).not.toHaveBeenCalled();
     expect(host.invoke).not.toHaveBeenCalled();
   });
 
-  it("checks the owner before preparing grants", async () => {
+  it("checks the owner before preparing the run", async () => {
     host.account = "other";
     await expect(startLocalRun(child())).rejects.toThrow("Account changed");
-    expect(host.grants).not.toHaveBeenCalled();
+    expect(host.build).not.toHaveBeenCalled();
     expect(host.invoke).not.toHaveBeenCalled();
   });
 
@@ -176,17 +163,6 @@ describe("delegated local launches", () => {
     expect(host.remember).toHaveBeenCalledOnce();
     expect(host.invoke).not.toHaveBeenCalled();
   });
-
-  it("checks access after the last optional artifact write even if the write failed", async () => {
-    host.build.mockResolvedValue({ ...built, requestedKind: "note" });
-    host.artifact.mockImplementation(async () => {
-      host.spaces = [];
-      throw new Error("Artifact unavailable");
-    });
-    await expect(startLocalRun(child())).rejects.toThrow("Space revoked");
-    expect(host.artifact).toHaveBeenCalledOnce();
-    expect(host.invoke).not.toHaveBeenCalled();
-  });
 });
 
 describe("recording the effective CLI for later delegation", () => {
@@ -201,7 +177,6 @@ describe("recording the effective CLI for later delegation", () => {
       "run",
       "conversation",
       expect.objectContaining({ permissionMode: "supervised", collaborationMode: "act" }),
-      [],
       expect.objectContaining({ account: "owner", engineId: "codex", modelId: "gpt-5" }),
     );
   });
@@ -209,7 +184,7 @@ describe("recording the effective CLI for later delegation", () => {
   it("never records a requested CLI when the body resolved no engine", async () => {
     host.build.mockResolvedValue({ ...built, engineId: undefined, body: {} });
     await startLocalRun({ ...parent, engineId: "claude", modelId: "sonnet" });
-    const ownership = host.remember.mock.calls[0]?.[4];
+    const ownership = host.remember.mock.calls[0]?.[3];
     expect(ownership).toMatchObject({ account: "owner" });
     expect(ownership).not.toHaveProperty("engineId");
     expect(ownership).not.toHaveProperty("modelId");

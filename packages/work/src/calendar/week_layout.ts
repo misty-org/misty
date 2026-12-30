@@ -50,17 +50,6 @@ export interface CalendarFreeSlot {
   minutes: number;
 }
 
-export interface PhoneDayPlan {
-  dayKey: string;
-  weekday: number;
-  timezone: string;
-  allDay: CalendarOccurrence[];
-  dueItems: CalendarEventRecord[];
-  timed: PositionedCalendarBlock[];
-  freeSlots: CalendarFreeSlot[];
-  shortfalls: CalendarShortfall[];
-}
-
 interface CivilDate {
   year: number;
   month: number;
@@ -816,38 +805,6 @@ export function computeCalendarShortfalls(
   }
 
   return shortfalls;
-}
-
-/** Builds a mobile single-day vertical plan including overlap-laid-out blocks, free slots, and shortfalls. */
-export function buildPhoneDayPlan(
-  events: readonly CalendarEventRecord[],
-  settings: CalendarSettingsRecord,
-  dayKey: string,
-  nowIso?: string,
-): PhoneDayPlan {
-  const normalizedDay = /^\d{4}-\d{2}-\d{2}$/.test(dayKey.trim())
-    ? dayKey.trim()
-    : toDayKey(Date.parse(dayKey), settings.timezone);
-  const bounds = localDayBounds(normalizedDay, settings.timezone);
-  const startIso = new Date(bounds.startMs).toISOString();
-  const endIso = new Date(bounds.endMs).toISOString();
-
-  const expanded = expandRecurrences(events, startIso, endIso, settings.timezone);
-  const dueItems = events.filter((event) => event.kind === "due_item" && event.trashed_at === null);
-  const column = buildDayColumn(bounds.dayKey, settings.timezone, expanded, dueItems);
-  const freeSlots = computeUsableFreeSlots(events, settings, startIso, endIso, 15);
-  const shortfalls = computeCalendarShortfalls(events, settings, nowIso ?? startIso);
-
-  return {
-    dayKey: column.dayKey,
-    weekday: column.weekday,
-    timezone: settings.timezone,
-    allDay: column.allDay,
-    dueItems: column.dueItems,
-    timed: column.blocks,
-    freeSlots,
-    shortfalls,
-  };
 }
 
 /** The moment a day and a clock time ("09:30") mean in the calendar's timezone. */

@@ -17,7 +17,7 @@
 //! asks `$D2>100` of row 2 and `$D7>100` of row 7, and the `$` keeps the column
 //! at D throughout.
 //!
-//! Since `PERF-11` that shift is free. A parsed tree holds offsets from its
+//! That shift is free. A parsed tree holds offsets from its
 //! holding cell, so re-storing it once against the range's top-left
 //! ([`restore_at`]) and then evaluating it *at* each cell
 //! ([`Evaluator::eval_expr_at`]) shifts the references by construction. There

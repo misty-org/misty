@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
 import {
   Download,
+  FolderSync,
+  FolderTree,
   Library,
   Lock,
   PencilLine,
+  Plus,
   Star,
   StarOff,
+  Tag,
   Trash2,
   Upload,
   UsersRound,
@@ -16,17 +20,27 @@ import {
   MenuItem,
   MenuSeparator,
   MenuSubmenu,
-  useTouch,
+  Text,
 } from "@misty/ui";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import { DOC_TYPE_LIST, docTypeMeta } from "@/features/spaces/artifacts/doc_types";
 import { roomOf } from "@/features/spaces/rooms/room_kinds";
 import { useLibrary } from "./LibraryProvider";
 import { newKinds, type NewPlace } from "./library_new";
 import { isShared, kindOf, titleOf } from "./library_shelf";
 
-export const ItemIcon = ({ item }: { item: Artifact }) => (
-  <LibraryItemIcon kind={kindOf(item)} icon={item.icon} />
-);
+export const ItemIcon = ({ item }: { item: Artifact }) => {
+  const typed = docTypeMeta(item.doc_type);
+  if (typed && !item.icon) {
+    const Icon = typed.icon;
+    return (
+      <Text bare tone="muted" className="flex shrink-0">
+        <Icon className="size-(--ui-icon)" />
+      </Text>
+    );
+  }
+  return <LibraryItemIcon kind={kindOf(item)} icon={item.icon} />;
+};
 
 /** The kinds of page something new can be. */
 export function NewPages({ place }: { place: NewPlace }) {
@@ -41,6 +55,17 @@ export function NewPages({ place }: { place: NewPlace }) {
           onSelect={() => start(kind, place)}
         />
       ))}
+      <MenuSeparator />
+      <MenuSubmenu icon={Tag} label="Typed document">
+        {DOC_TYPE_LIST.map((entry) => (
+          <MenuItem
+            key={entry.type}
+            icon={entry.icon}
+            label={entry.label}
+            onSelect={() => start("page", { ...place, docType: entry.type })}
+          />
+        ))}
+      </MenuSubmenu>
       <MenuSeparator />
       <MenuItem
         icon={Upload}
@@ -106,26 +131,44 @@ export function AccessRows({ item }: { item: Artifact }) {
 
 function MoveTo({ item }: { item: Artifact }) {
   const { shelf, change } = useLibrary();
-  const book = shelf.bookOf(item);
-  const books = shelf.top.filter((other) => other.notebook && other.id !== book?.id);
-  if (!books.length && !book) return null;
+  const parent = shelf.parentOf(item);
+  const targets = shelf.items
+    .filter(
+      (other) =>
+        other.id !== item.id &&
+        other.id !== parent?.id &&
+        !other.page_id &&
+        !shelf.isDescendant(other.id, item.id),
+    )
+    .slice(0, 40);
+  if (!targets.length && !parent) return null;
   return (
-    <MenuSubmenu icon={<LibraryItemIcon kind="notebook" />} label="Move to">
-      {books.map((other) => (
+    <MenuSubmenu icon={FolderTree} label="Move / nest under">
+      {targets.map((other) => (
         <MenuItem
           key={other.id}
           icon={<ItemIcon item={other} />}
           label={titleOf(other)}
-          onSelect={() => change(item, { notebookId: other.id })}
+          onSelect={() =>
+            other.notebook && !item.notebook
+              ? change(item, { notebookId: other.id, parentArtifactId: null })
+              : change(item, { parentArtifactId: other.id, notebookId: null })
+          }
         />
       ))}
-      {book ? (
+      {parent ? (
         <>
-          {books.length ? <MenuSeparator /> : null}
+          {targets.length ? <MenuSeparator /> : null}
           <MenuItem
             icon={Library}
-            label="No notebook"
-            onSelect={() => change(item, { notebookId: null, shared: isShared(item) })}
+            label="Top level"
+            onSelect={() =>
+              change(item, {
+                notebookId: null,
+                parentArtifactId: null,
+                shared: isShared(item),
+              })
+            }
           />
         </>
       ) : null}
@@ -135,9 +178,19 @@ function MoveTo({ item }: { item: Artifact }) {
 
 /** Everything one can do with a notebook or a page, wherever it is listed. */
 export function ItemMenu({ item, more }: { item: Artifact; more?: ReactNode }) {
-  const { shelf, favorites, canWrite, manages, star, rename, discard, download, upload } =
-    useLibrary();
-  const touch = useTouch();
+  const {
+    shelf,
+    favorites,
+    canWrite,
+    manages,
+    star,
+    rename,
+    setDocType,
+    discard,
+    download,
+    upload,
+    openDiskMirror,
+  } = useLibrary();
   const starred = favorites.includes(item.id);
   const page = roomOf(item) === "page";
   return (
@@ -148,19 +201,48 @@ export function ItemMenu({ item, more }: { item: Artifact; more?: ReactNode }) {
         onSelect={() => star(item)}
       />
       {canWrite ? (
-        <MenuItem icon={PencilLine} label="Rename" onSelect={() => rename(item)} />
+        <>
+          <MenuItem icon={PencilLine} label="Rename" onSelect={() => rename(item)} />
+          <MenuSubmenu icon={Plus} label="New nested document">
+            <NewPages place={{ parentArtifactId: item.id }} />
+          </MenuSubmenu>
+          <MenuSubmenu icon={Tag} label="Document type">
+            <MenuCheckItem
+              label="Plain document"
+              checked={!item.doc_type}
+              closeOnSelect
+              onCheckedChange={() => setDocType(item, "")}
+            />
+            <MenuSeparator />
+            {DOC_TYPE_LIST.map((entry) => (
+              <MenuCheckItem
+                key={entry.type}
+                icon={entry.icon}
+                label={entry.label}
+                checked={item.doc_type === entry.type}
+                closeOnSelect
+                onCheckedChange={() => setDocType(item, entry.type)}
+              />
+            ))}
+          </MenuSubmenu>
+        </>
       ) : null}
       {item.created_by === shelf.me ? (
         <MenuSubmenu icon={isShared(item) ? UsersRound : Lock} label="Who can see it" width="lg">
           <AccessRows item={item} />
         </MenuSubmenu>
       ) : null}
-      {item.notebook || !canWrite ? null : <MoveTo item={item} />}
+      {canWrite ? <MoveTo item={item} /> : null}
+      <MenuItem
+        icon={FolderSync}
+        label="Mirror to workspace folder"
+        onSelect={() => openDiskMirror([item.id])}
+      />
       {page ? null : (
         <>
           <MenuSeparator />
           <MenuItem icon={Download} label="Download" onSelect={() => download(item)} />
-          {canWrite && !touch ? (
+          {canWrite ? (
             <MenuItem
               icon={Upload}
               label="Upload new version"

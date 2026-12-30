@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+pub use misty_core::clock::now_ms;
 use serde::{de::DeserializeOwned, Serialize};
 
 pub fn home_dir() -> PathBuf {
@@ -141,7 +142,8 @@ pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     if !misty_core::files::fs::is_dir(dir) {
-        misty_core::files::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        misty_core::files::fs::create_dir_all(dir)
+            .map_err(|e| format!("create {}: {e}", dir.display()))?;
     }
     let name = target
         .file_name()
@@ -152,7 +154,8 @@ pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
         uuid::Uuid::new_v4().simple()
     ));
     let result = write_staged(&tmp, &target, content).and_then(|()| {
-        misty_core::files::fs::rename(&tmp, &target).map_err(|e| format!("rename {}: {e}", target.display()))
+        misty_core::files::fs::rename(&tmp, &target)
+            .map_err(|e| format!("rename {}: {e}", target.display()))
     });
     if result.is_err() {
         let _ = misty_core::files::fs::remove_file(&tmp);
@@ -170,8 +173,8 @@ fn write_target(path: &Path) -> Result<PathBuf, String> {
     if let Ok(resolved) = misty_core::files::fs::canonicalize(path) {
         return Ok(resolved);
     }
-    let link =
-        misty_core::files::fs::read_link(path).map_err(|e| format!("read link {}: {e}", path.display()))?;
+    let link = misty_core::files::fs::read_link(path)
+        .map_err(|e| format!("read link {}: {e}", path.display()))?;
     Ok(match path.parent() {
         Some(parent) if link.is_relative() => parent.join(link),
         _ => link,
@@ -191,8 +194,11 @@ fn write_staged(tmp: &Path, target: &Path, content: &str) -> Result<(), String> 
         let owner_exec = misty_core::files::fs::metadata(target)
             .map(|meta| meta.permissions().mode() & 0o100)
             .unwrap_or(0);
-        misty_core::files::fs::set_permissions(tmp, std::fs::Permissions::from_mode(0o600 | owner_exec))
-            .map_err(|e| format!("chmod {}: {e}", tmp.display()))?;
+        misty_core::files::fs::set_permissions(
+            tmp,
+            std::fs::Permissions::from_mode(0o600 | owner_exec),
+        )
+        .map_err(|e| format!("chmod {}: {e}", tmp.display()))?;
     }
     #[cfg(not(unix))]
     let _ = target;
@@ -204,10 +210,13 @@ pub fn store() -> misty_core::storage::store::Store {
     #[cfg(test)]
     {
         if let Some(home) = std::env::var_os("MISTY_TEST_ENGINE_HOME").filter(|v| !v.is_empty()) {
-            return misty_core::storage::store::Store::at(PathBuf::from(home).join(".misty").join("misty.db"));
+            return misty_core::storage::store::Store::at(
+                PathBuf::from(home).join(".misty").join("misty.db"),
+            );
         }
     }
-    let home = misty_core::files::paths::misty_home_dir().unwrap_or_else(|| home_dir().join(".misty"));
+    let home =
+        misty_core::files::paths::misty_home_dir().unwrap_or_else(|| home_dir().join(".misty"));
     misty_core::storage::store::Store::in_home(&home)
 }
 
@@ -254,12 +263,6 @@ pub fn save_value<T: Serialize + ?Sized>(key: &str, value: &T) -> Result<(), Str
         )
         .map(|_| ())
         .map_err(|e| e.to_string())
-}
-
-pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as i64)
 }
 
 #[cfg(not(test))]

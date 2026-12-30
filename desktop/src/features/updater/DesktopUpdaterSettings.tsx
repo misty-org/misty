@@ -42,7 +42,7 @@ export function DesktopUpdaterSettings() {
 
   useEffect(() => {
     followSelfUpdate();
-    return onUpdateCheckRequest(() => void checkSelfUpdate());
+    return onUpdateCheckRequest(() => void checkSelfUpdate(true));
   }, []);
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export function DesktopUpdaterSettings() {
           <Button
             type="button"
             widthOf={["Update", "Check now"]}
-            onClick={() => navigate(routes.update, { state: { from: routes.agents } })}
+            onClick={() => navigate(routes.update, { state: { from: routes.build } })}
           >
             Update
           </Button>
@@ -89,7 +89,7 @@ export function DesktopUpdaterSettings() {
             variant="secondary"
             widthOf={["Update", "Check now"]}
             disabled={!supported || update.phase === "checking"}
-            onClick={() => void checkSelfUpdate()}
+            onClick={() => void checkSelfUpdate(true)}
           >
             Check now
           </Button>

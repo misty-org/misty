@@ -1,9 +1,9 @@
-//! `docs/155` §19 reading: chart text fonts (`c:txPr`, a title's rich text),
+//! The design reading: chart text fonts (`c:txPr`, a title's rich text),
 //! trendlines (`c:trendline`) and error bars (`c:errBars`).
 //!
 //! A child of `chart` so the parser's walk, shadows and carry rules are the
 //! same ones (it extends `Parser` rather than duplicating it), and a separate
-//! file so `chart.rs` stays under the `SKILL` §10 size line. Nothing here
+//! file so `chart.rs` stays under the size line. Nothing here
 //! throws: a value the model cannot hold leaves the field absent and keeps the
 //! source bytes, and a trendline or error bars the model cannot hold at all is
 //! carried whole on its series.

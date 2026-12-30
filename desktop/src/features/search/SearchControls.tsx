@@ -10,7 +10,6 @@ import {
   Separator,
   Surface,
   cn,
-  useTouch,
 } from "@misty/ui";
 import type { SearchScope } from "@/shared/lib/scoped_search";
 import { searchKinds, type SearchKind, type SearchHit } from "./search_types";
@@ -50,7 +49,6 @@ export function SearchControls({
   trailing?: ReactNode;
   onChange(value: string): void;
 }) {
-  const touch = useTouch();
   const input = useRef<HTMLInputElement>(null);
   const filterOptions = filters ?? [
     { prefix: "@", label: "Agents" },
@@ -60,8 +58,6 @@ export function SearchControls({
   const trimmed = raw.trimStart();
   const activePrefix =
     filterOptions.find(({ prefix }) => trimmed.startsWith(prefix))?.prefix ?? null;
-  const scopePrefix = touch && filters ? activePrefix : null;
-  const shown = scopePrefix ? trimmed.slice(scopePrefix.length) : raw;
   function togglePrefix(prefix: string) {
     const remainder = trimmed.slice(activePrefix?.length ?? 0).trimStart();
     onChange(activePrefix === prefix ? remainder : prefix + remainder);
@@ -69,12 +65,8 @@ export function SearchControls({
   }
   return (
     <>
-      <div className={cn("flex min-w-0 items-center", touch && "shrink-0 gap-2 px-4 pt-1 pb-2")}>
-        <Surface
-          tone={touch ? "faint" : "none"}
-          radius={touch ? "xl" : "none"}
-          className={cn("flex min-w-0 flex-1 items-center", touch && "h-10")}
-        >
+      <div className="flex min-w-0 items-center">
+        <Surface tone="none" radius="none" className="flex min-w-0 flex-1 items-center">
           {!acting && !scope ? <CommandPaletteLens /> : null}
           {acting ? (
             <span className="flex max-w-1/2 min-w-0 flex-none items-center gap-0.5 pt-1 pl-4">
@@ -95,67 +87,35 @@ export function SearchControls({
           ) : null}
           <CommandPaletteInput
             ref={input}
-            className={cn(
-              "misty-search-input py-3.5",
-              touch ? "min-w-0 py-0 pr-2 text-[max(1rem,16px)]" : "pr-14",
-              scope || acting ? "pl-2" : "pl-2.5",
-            )}
+            className={cn("misty-search-input py-3.5 pr-14", scope || acting ? "pl-2" : "pl-2.5")}
             placeholder={
-              scopePrefix
-                ? "Search " +
-                  filterOptions.find((item) => item.prefix === scopePrefix)?.label.toLowerCase()
-                : acting
-                  ? splitting
-                    ? "Pick where it opens"
-                    : "Search actions"
-                  : scope
-                    ? scope.placeholder
-                    : kind === "all"
-                      ? "Search anything"
-                      : (searchKinds.find((item) => item.id === kind)?.placeholder ?? "Search")
+              acting
+                ? splitting
+                  ? "Pick where it opens"
+                  : "Search actions"
+                : scope
+                  ? scope.placeholder
+                  : kind === "all"
+                    ? "Search anything"
+                    : (searchKinds.find((item) => item.id === kind)?.placeholder ?? "Search")
             }
-            value={acting ? actionText : shown}
-            onValueChange={(value) =>
-              onChange(
-                scopePrefix && !filterOptions.some((item) => value.startsWith(item.prefix))
-                  ? scopePrefix + value
-                  : value,
-              )
-            }
+            value={acting ? actionText : raw}
+            onValueChange={onChange}
             onKeyDown={(event) => {
-              if (scopePrefix && !shown && event.key === "Backspace") {
-                event.preventDefault();
-                onChange("");
-                return;
-              }
               if (scope && !raw && event.key === "Backspace") {
                 event.preventDefault();
                 clearScope?.();
               }
             }}
-            inputMode={touch ? "search" : undefined}
-            enterKeyHint={touch ? "search" : undefined}
             autoFocus
             aria-label="Search"
           />
-          {touch && shown && !acting && (
-            <IconButton
-              label="Clear search"
-              variant="quiet"
-              onClick={() => {
-                onChange(scopePrefix ?? "");
-                input.current?.focus();
-              }}
-            >
-              <X />
-            </IconButton>
-          )}
         </Surface>
         {trailing}
       </div>
       {!acting && !scope ? (
         <>
-          {!touch && <Separator />}
+          <Separator />
           <CommandPaletteScopes
             items={filterOptions}
             current={activePrefix}

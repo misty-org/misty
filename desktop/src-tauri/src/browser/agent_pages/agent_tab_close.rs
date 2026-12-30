@@ -36,6 +36,7 @@ const LARGEST_PICTURE_WIDTH: f64 = 1280.0;
 
 #[tauri::command]
 pub async fn browser_webview_picture(
+    caller: Webview,
     app: AppHandle,
     request: BrowserWebviewPictureRequest,
 ) -> Result<Value, String> {
@@ -45,9 +46,50 @@ pub async fn browser_webview_picture(
         .map_or(PICTURE_WIDTH, |width| {
             width.clamp(PICTURE_WIDTH, LARGEST_PICTURE_WIDTH)
         });
-    let picture = AgentPage::open(&app, &request.id)?
-        .picture(Some(width))
-        .await?;
+    let page = AgentPage::open(&app, &request.id)?;
+    if request.id.starts_with("page-") {
+        let owner = caller.label().to_owned();
+        if !app_windows::is_person_window(&owner) {
+            return Err("This page can't be captured.".into());
+        }
+        let Some(profile) = app_windows::profile_for_owner(&owner) else {
+            return Err("This page can't be captured.".into());
+        };
+        let allowed = {
+            let state = app.state::<BrowserSessionState>();
+            let Ok(sessions) = state.sessions.lock() else {
+                return Err("This page can't be captured.".into());
+            };
+            sessions.get(&request.id).is_some_and(|session| {
+                session.profile.as_deref() == Some(profile.as_str())
+                    && session.store_id.is_some()
+                    && !agent_controls_page(session)
+            })
+        };
+        if !allowed {
+            return Err("Private tabs can't be captured for chat.".into());
+        }
+        let mut url = page.url()?;
+        if !matches!(url.scheme(), "http" | "https") {
+            return Err("This page can't be captured.".into());
+        }
+        url.set_fragment(None);
+        let _ = url.set_username("");
+        let _ = url.set_password(None);
+        if crate::browser::bot_pages::sign_in::asks(&page, &url).await? {
+            return Err("Sign-in and password pages can't be captured for chat.".into());
+        }
+        let picture = page.picture(Some(width)).await?;
+        let mut after_url = page.url()?;
+        after_url.set_fragment(None);
+        let _ = after_url.set_username("");
+        let _ = after_url.set_password(None);
+        if after_url != url || crate::browser::bot_pages::sign_in::asks(&page, &after_url).await? {
+            return Err("Sign-in and password pages can't be captured for chat.".into());
+        }
+        return Ok(json!({ "dataUrl": picture }));
+    }
+    let picture = page.picture(Some(width)).await?;
     Ok(json!({ "dataUrl": picture }))
 }
 

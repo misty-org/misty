@@ -5,7 +5,7 @@ import { canDeleteSpace, canEditSpace, canManageSecurity } from "@misty/work/spa
 import { roleRights, spaceCan } from "@misty/work/spaces/space_rights";
 import { Button, ConfirmSheet, Field, GroupRow, Notice, Press, RowGroup, SectionHeading, SwitchRow } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { BellOff, LogOut, PencilLine, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react-native";
+import { BellOff, Cpu, LogOut, PencilLine, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,13 +25,14 @@ import { needsSecondFactor } from "./second_factor";
 import { setSpaceOutline, setSpacePicture } from "./space_picture";
 import { SpaceFace } from "./SpaceFace";
 import { SpacePage } from "./SpacePage";
+import { TeamEnvironmentSheet } from "./TeamEnvironmentSheet";
 
 /** A Space's settings: its name, its people and roles, who can open it, and leaving it. */
 export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages, "Space">) {
   const { id } = route.params;
   const { change } = useSpaces.getState();
   const { bottom } = useSafeAreaInsets();
-  const [sheet, setSheet] = useState<"name" | "picture" | "invite" | "leave" | "delete">();
+  const [sheet, setSheet] = useState<"name" | "picture" | "invite" | "team-env" | "leave" | "delete">();
   const [typed, setTyped] = useState("");
   const muted = useNotices((state) => state.mutedSpaces.includes(id));
   const close = () => setSheet(undefined);
@@ -60,6 +61,7 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
               <GroupRow icon={ShieldCheck} label="Roles and channels" value={String(roleRights(space, roles, []).custom.length)} onPress={() => navigation.navigate("SpaceRoles", { id })} />
             ) : null}
             {spaceCan(space, "space.invite") ? <GroupRow icon={UserPlus} label="Invite people" acts onPress={() => setSheet("invite")} /> : null}
+            <GroupRow icon={Cpu} label="Team agents" acts onPress={() => setSheet("team-env")} />
           </RowGroup>
           <RowGroup>
             <SwitchRow icon={BellOff} label="Mute this Space" line={`On this ${phoneWord}, for every chat in it`} on={muted} onChange={(on) => useNotices.getState().muteSpace(id, on)} />
@@ -94,6 +96,7 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
             onRemove={space.avatar_version ? () => change(() => setSpacePicture(id)) : undefined}
           />
           <InviteSheet spaceId={id} open={sheet === "invite"} onClose={close} />
+          <TeamEnvironmentSheet spaceId={id} open={sheet === "team-env"} onClose={close} />
           <ConfirmSheet
             open={sheet === "leave"}
             onClose={close}

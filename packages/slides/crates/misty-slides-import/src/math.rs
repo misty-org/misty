@@ -1,4 +1,4 @@
-//! Read equations (Tier 1K, `docs/spec/MATH.md`): `a14:m` in a paragraph, alone or in an
+//! Read equations (Tier 1K): `a14:m` in a paragraph, alone or in an
 //! `mc:AlternateContent`, and OMML standing alone.
 //!
 //! `mc:AlternateContent` here keeps both branches in the model: the equation and its
@@ -7,7 +7,7 @@
 //!
 //! An equation over a bound in `GraphicLimits` does not stop the slide: it stays in the
 //! tree as [`TextItem::Retained`], reported. Evidence: ECMA-376 Part 1 22.1;
-//! `MS-ODRAWXML` for `a14:m`; `INV-FB-03` in `docs/36`.
+//! `MS-ODRAWXML` for `a14:m`; `INV-FB-03` in the design.
 
 pub mod schema;
 
@@ -24,7 +24,6 @@ pub const A14: &[&str] = &["http://schemas.microsoft.com/office/drawing/2010/mai
 const MC: &[&str] = &[MARKUP_COMPATIBILITY];
 
 /// `a14:m`.
-// spec-audit: owner=m
 pub(crate) fn read_text_math(c: &mut SchemaReader<'_, '_>, el: &Elem) -> Res<TextMath> {
     c.enter()?;
     c.finish(el);
@@ -73,7 +72,6 @@ fn equation_shape(r: &Reader<'_>, el: &Elem) -> Result<Option<Shape>, ImportErro
     let [math] = inner.as_slice() else {
         return Ok(None);
     };
-    // spec-audit: x:drawing/2010/main:<m>
     if !math.is(A14, "m") {
         return Ok(None);
     }

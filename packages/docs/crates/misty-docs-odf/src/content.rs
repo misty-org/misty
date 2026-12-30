@@ -10991,7 +10991,7 @@ fn build_group_children(
                     preset: None,
                     adjustments: Vec::new(),
                     // ODF has no `a:custGeom` counterpart resolved yet
-                    // (`draw:polyline`/`draw:polygon` is `109` FID-G-02).
+                    // (`draw:polyline`/`draw:polygon` is the gap).
                     path: None,
                     fill: shape.fill.clone(),
                     stroke: shape.stroke.map(|stroke| ShapeStroke {

@@ -7,9 +7,26 @@ import type {
   WorkspacePane,
   WorkspaceTab,
   WorkspaceView,
+  WorkspaceViewHistory,
 } from "@/features/app-windows/tabs/workspace_views";
 
+function knownHistory(history: WorkspaceViewHistory | undefined): WorkspaceViewHistory | undefined {
+  const saved = Array.isArray(history?.entries) ? history.entries : [];
+  const entries = saved.flatMap((entry) => (knownRoute(entry) ? [entry] : []));
+  if (!history || !entries.length) return undefined;
+  const at = Number.isFinite(history.index) ? history.index : 0;
+  return { entries, index: Math.max(0, Math.min(at, entries.length - 1)) };
+}
+
 export function knownWorkspaceView(view: WorkspaceView | null | undefined): WorkspaceView | null {
+  const known = knownRoute(view);
+  if (!known?.history) return known;
+  const { history, ...rest } = known;
+  const kept = knownHistory(history);
+  return kept ? { ...rest, history: kept } : rest;
+}
+
+function knownRoute(view: WorkspaceView | null | undefined): WorkspaceView | null {
   if (!view || typeof view !== "object") return null;
   if (typeof view.id !== "string" || typeof view.route !== "string") return null;
   if (view.surfaceId === "space") return /^\/spaces(?:\/|$)/.test(view.route) ? view : null;
@@ -20,7 +37,6 @@ export function knownWorkspaceView(view: WorkspaceView | null | undefined): Work
   }
   if (view.surfaceId === "chats")
     return /^\/(?:chats|library)(?:[/?#]|$)/.test(view.route) ? view : null;
-  if (view.surfaceId === "agents") return /^\/agents(?:[/?#]|$)/.test(view.route) ? view : null;
   return null;
 }
 
@@ -33,17 +49,13 @@ function knownNode(node: WorkspaceDockNode): WorkspaceDockNode | null {
   }
   const views = (node.views ?? []).flatMap((view) => knownWorkspaceView(view) ?? []);
   if (!views.length) return null;
-  const entries = node.history?.entries?.flatMap((view) => knownWorkspaceView(view) ?? []);
-  const at = Number.isFinite(node.history?.index) ? node.history!.index : 0;
   return {
     ...node,
     views,
     activeViewId: views.some((view) => view.id === node.activeViewId)
       ? node.activeViewId
       : views[0].id,
-    history: entries?.length
-      ? { entries, index: Math.max(0, Math.min(at, entries.length - 1)) }
-      : undefined,
+    history: knownHistory(node.history),
   };
 }
 

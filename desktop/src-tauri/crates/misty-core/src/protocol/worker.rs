@@ -1,6 +1,6 @@
 //! The one link between Misty and its `misty-agents` worker: numbered channels over the worker's
 //! stdin and stdout, each a byte stream of its own in both directions. Misty opens a channel for
-//! each page or document it reads, and the worker serves
+//! each document it reads, and the worker serves
 //! each on a thread of its own. A channel lasts while both ends hold it: dropping one end closes it
 //! for the other, and the worker ending closes every channel.
 //!
@@ -22,25 +22,19 @@ const CLOSE: u8 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Service {
-    ReadPage,
     ReadDocument,
-    Command,
 }
 
 impl Service {
     fn code(self) -> u8 {
         match self {
-            Self::ReadPage => 3,
             Self::ReadDocument => 4,
-            Self::Command => 6,
         }
     }
 
     fn from_code(code: u8) -> Option<Self> {
         Some(match code {
-            3 => Self::ReadPage,
             4 => Self::ReadDocument,
-            6 => Self::Command,
             _ => return None,
         })
     }
@@ -370,7 +364,9 @@ mod tests {
         let link = Link::new(to_worker_misty, from_worker_misty, || {}).unwrap();
         let mut ends = Vec::new();
         for word in ["one", "two"] {
-            let (reader, mut writer) = link.open(Service::ReadPage, Priority::Background).unwrap();
+            let (reader, mut writer) = link
+                .open(Service::ReadDocument, Priority::Background)
+                .unwrap();
             writer.write_all(word.as_bytes()).unwrap();
             writer.finish().unwrap();
             ends.push((reader, writer));
@@ -383,7 +379,7 @@ mod tests {
                 line
             })
             .collect();
-        assert_eq!(answers, ["ReadPage:one", "ReadPage:two"]);
+        assert_eq!(answers, ["ReadDocument:one", "ReadDocument:two"]);
     }
 
     #[test]
@@ -391,7 +387,9 @@ mod tests {
         let (to_worker_misty, _to_worker_worker) = pair();
         let (from_worker_worker, from_worker_misty) = pair();
         let link = Link::new(to_worker_misty, from_worker_misty, || {}).unwrap();
-        let (mut reader, _writer) = link.open(Service::ReadPage, Priority::Interactive).unwrap();
+        let (mut reader, _writer) = link
+            .open(Service::ReadDocument, Priority::Interactive)
+            .unwrap();
         drop(from_worker_worker);
         let mut rest = Vec::new();
         reader.read_to_end(&mut rest).unwrap();

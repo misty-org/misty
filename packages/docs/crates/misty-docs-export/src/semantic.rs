@@ -93,7 +93,7 @@ use zip::{CompressionMethod, DateTime, ZipWriter};
 use crate::ExportError;
 // Own line (anti-conflict): legacy VML written back as its source.
 use crate::legacy_vml::LegacyVmlWrites;
-// Own line (anti-conflict): `docs/182` G-1.
+// Embedded font programs.
 use crate::font_programs::ProgramEmbed;
 use crate::report::{Disposition, DocxExport, ModelOutcome, Reporter};
 // Own `use` line, kept out of the sorted block above: the repo's parallel-PR
@@ -115,8 +115,8 @@ const DOC_CT: &str =
 /// ECMA-376 gives a template its own main-part type and nothing else: the parts,
 /// the relationships and the body are identical, and Word decides "open a copy
 /// of this" from this string alone. That is why a template is a `PackageKind`
-/// here rather than a second writer — two writers for one rule diverge
-/// (`SKILL` §8, "prefer one mechanism over two").
+/// here rather than a second writer — two writers for one rule diverge ("prefer
+/// one mechanism over two").
 const TEMPLATE_CT: &str =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml";
 const R_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -603,8 +603,8 @@ struct Ctx<'a> {
     ///
     /// Same mechanism as `media` one level up, and for the same reason: an
     /// object whose part the package will not carry is left out of the body
-    /// instead of pointing at a relationship for a part that is not there
-    /// (FID-R-06 for pictures, `109` HF-256 for charts).
+    /// instead of pointing at a relationship for a part that is not there (true
+    /// of pictures and of charts).
     ///
     /// `Some` on every surface that writes block content — the body, a
     /// header/footer, a notes part, the comments part — because each of them
@@ -613,7 +613,7 @@ struct Ctx<'a> {
     /// argument that those surfaces emitted no embedded-object relationships at
     /// all; that was true, and it was the defect, not a design — a header
     /// holding a chart wrote a `c:chart r:id` that `header{n}.xml.rels` never
-    /// declared, which is the unreadable-content shape HF-256 is about.
+    /// declared, which is unreadable content.
     ///
     /// `None` remains available for a surface that writes no block content, and
     /// still means "this surface emits no embedded-object relationships" rather
@@ -669,7 +669,7 @@ pub fn write_document(
 /// Serializes a v1 `Document` to a DOCX package, reporting what the package does
 /// not carry.
 ///
-/// Same bytes as [`write_document`], plus the compatibility report doc 35
+/// Same bytes as [`write_document`], plus the compatibility report the design
 /// requires: every construct the writer could not emit in full, with both
 /// disposition axes. A document the writer emits in full reports nothing.
 pub fn export_document(
@@ -709,7 +709,7 @@ pub fn write_document_with_retained_parts(
 /// what the package does not carry.
 ///
 /// Same bytes as [`write_document_with_retained_parts`] (see it for what
-/// retention covers), plus the compatibility report doc 35 requires.
+/// retention covers), plus the compatibility report the design requires.
 pub fn export_document_with_retained_parts(
     document: &Document,
     media: &BTreeMap<String, Vec<u8>>,
@@ -721,7 +721,7 @@ pub fn export_document_with_retained_parts(
 /// Which WordprocessingML package to write: a document or a template.
 ///
 /// The two differ by exactly one string — the main part's content type — so this
-/// is a parameter rather than a second writer (`SKILL` §8: prefer one mechanism
+/// is a parameter rather than a second writer (prefer one mechanism
 /// over two; a parallel path is evidence the abstraction is wrong).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum PackageKind {
@@ -736,8 +736,8 @@ pub enum PackageKind {
 /// Serializes a v1 `Document` as a document or a template package, reporting
 /// what the package does not carry.
 ///
-/// `docs/153` `shell.export-dotx`. Everything except the main part's content
-/// type is identical between the two kinds, which is why this is one function.
+/// Everything except the main part's content type is identical between the two
+/// kinds, which is why this is one function.
 ///
 /// # Errors
 ///
@@ -760,7 +760,7 @@ pub fn export_package(
 /// What a caller knows about the document that the model does not say.
 ///
 /// `#[non_exhaustive]` with builder methods, so a field added here later is not
-/// a breaking change to every caller (`SKILL` §6a.5).
+/// a breaking change to every caller.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct ExportOptions {
@@ -857,7 +857,7 @@ pub fn export_package_with_options(
     // before the body is written so their ids are reserved against hyperlink
     // minting; the referenced part BYTES come from the side-table.
     // The chart parts this export must GENERATE: a chart the editor minted has
-    // no retained bytes, so before HF-256 its relationship was emitted beside no
+    // no retained bytes, so earlier its relationship was emitted beside no
     // part at all. Computed before the availability set below, because a
     // generated part is one the package WILL contain.
     let generated_charts = generate_chart_parts(document, retained_parts, &mut reporter)?;
@@ -1589,7 +1589,7 @@ fn available_media(
 ///
 /// O(retained parts + generated charts), built once per export. A set rather
 /// than a pair of slices precisely so the per-object question is one probe and
-/// not a scan of both — `SKILL` §8's no-lookup-in-a-loop rule, which is the
+/// not a scan of both — the no-lookup-in-a-loop rule, which is the
 /// shape the `retained_parts.parts.iter().any(..)`-per-relationship test it
 /// replaces had.
 fn available_embedded_parts(
@@ -2095,7 +2095,7 @@ fn app_properties_xml(
     if let Some(value) = &app.hyperlink_base {
         write_text_element(&mut w, "HyperlinkBase", value)?;
     }
-    // `109` FID-AT-10. After `HyperlinkBase`, where Word writes it; the schema's
+    // After `HyperlinkBase`, where Word writes it; the schema's
     // `CT_Properties` is an `xsd:all`, so the order is Word's, not a rule.
     if let Some(value) = app.hyperlinks_changed {
         write_text_element(&mut w, "HyperlinksChanged", bool_token(value))?;
@@ -2770,7 +2770,7 @@ const TWIPS_PER_POINT: f64 = 20.0;
 /// to write. A body nobody references is legal OOXML (Word leaves such parts
 /// behind too) but it is also unbounded: turning Link to Previous off and on *n*
 /// times mints *n* bodies, and a writer that emits every table entry writes all of
-/// them on every save. `docs/129` (Link to Previous) named that and left the choice
+/// them on every save. The design (Link to Previous) named that and left the choice
 /// to this file; the choice is a reachability pass here, so the invariant holds for
 /// an orphan from *any* source — an edit op, an import of a file that already
 /// carried one, or a future op nobody has written yet — instead of being re-checked
@@ -4006,7 +4006,7 @@ fn push_password(el: &mut BytesStart<'_>, password: Option<&PasswordVerifier>) {
 /// false, matching the importer.
 ///
 /// The root declares a namespace only when an element in it is written, so a
-/// document with none of the `109` FID-AT-10 settings writes the bytes it always
+/// document with none of the settings writes the bytes it always
 /// did. The two verbatim fragments (`m:mathPr`, `w:shapeDefaults`) are checked
 /// before they are written ([`settings_fragment_is_writable`]): a snapshot is
 /// untrusted input, and raw bytes spliced into a part are the one place a model
@@ -4116,7 +4116,7 @@ fn settings_xml(
         w.write_event(Event::Empty(el)).map_err(pkg)?;
     }
     // `w:trackRevisions` (ECMA-376 §17.15.1.89). This wrote `w:trackChanges`,
-    // which is in no schema, until `109` FID-AT-11: a strict consumer refuses
+    // which is in no schema: a strict consumer refuses
     // an unknown element in the main namespace, and Word ignored it.
     if settings.track_changes {
         w.write_event(Event::Empty(start("w:trackRevisions")))
@@ -4171,8 +4171,8 @@ fn settings_xml(
     }
     // `CT_Settings` order: `w:defaultTableStyle`, `w:evenAndOddHeaders`, …,
     // `w:savePreviewPicture`, …, `w:updateFields`. This wrote
-    // `w:evenAndOddHeaders`, `w:updateFields`, `w:defaultTableStyle` until `109`
-    // FID-AT-10 put the sequence right, which a schema-validating consumer
+    // `w:evenAndOddHeaders`, `w:updateFields`, `w:defaultTableStyle` until an
+    // earlier change put the sequence right, which a schema-validating consumer
     // refuses whenever two of the three are present.
     if let Some(style) = &settings.default_table_style {
         let mut el = start("w:defaultTableStyle");
@@ -4801,7 +4801,7 @@ fn document_xml(
     // The page background (`w:background`), which ECMA-376 puts BEFORE `w:body` as
     // the first child of `w:document` — a `w:background` after the body is
     // schema-invalid and Word refuses the part. It was imported and then dropped on
-    // every save until FID-R-04; #541 named the loss (`docx.export.background`),
+    // every save; #541 named the loss (`docx.export.background`),
     // which converts a silent loss into a reported one rather than fixing it.
     // Word only PAINTS it when `w:displayBackgroundShape` is on, and that setting
     // travels through the model's own settings, so the two halves stay independent.
@@ -5203,7 +5203,7 @@ fn write_section_note_props(
 /// come through here, so the two encodings cannot drift: a field that fits in a
 /// paragraph and one that spans several produce the same markers, in the same
 /// order, with the same attributes. It replaced a second writer that emitted
-/// `w:fldSimple` for ordinary inline fields — `docs/128` section 5a, the gap that
+/// `w:fldSimple` for ordinary inline fields — the design, the gap that
 /// shape recorded.
 ///
 /// The update attributes go on the `begin` marker. `CT_FldChar` allows them on any
@@ -6785,8 +6785,8 @@ fn part_media(
 /// a header holding a chart needs the entry in `word/_rels/header1.xml.rels` —
 /// this walking the body alone left `word/header1.xml` carrying a `c:chart r:id`
 /// that no relationship part declared, which is the same unreadable-content
-/// shape HF-256 was, on a surface the fix had not reached. Each caller passes its
-/// own part's blocks and emits the result into its own `_rels`.
+/// shape an earlier change was, on a surface the fix had not reached. Each caller
+/// passes its own part's blocks and emits the result into its own `_rels`.
 ///
 /// # Complexity
 ///
@@ -6889,7 +6889,7 @@ fn collect_inline_embedded_rels(
         // A grouped shape's text box is a block container like any other, and a
         // chart or OLE object inside one writes its `c:chart`/`o:OLEObject r:id`
         // through `write_group_text_box`. Not descending here left that `r:id`
-        // undeclared — `109` HF-196, the same dangling relationship as HF-256
+        // undeclared — a known defect, the dangling chart relationship
         // one container deeper. `collect_group_media` has always descended; this
         // walk is the one that did not.
         InlineNode::Group(group) => collect_group_embedded_rels(group, out, seen),
@@ -7080,7 +7080,7 @@ fn write_inline(
         // complex spelling for every field it produces, `w:fldSimple` exists only
         // as a shorthand for a field with nothing nested in it, and anywhere
         // `w:fldSimple` is legal (`EG_PContent`) a `w:r` is legal too — so the
-        // simple spelling buys nothing and costs the fidelity gap `docs/128` §5a
+        // simple spelling buys nothing and costs the fidelity gap the design
         // recorded. One writer now serves the inline field and the
         // paragraph-spanning range alike.
         InlineNode::Field(field) => {
@@ -7707,8 +7707,8 @@ fn write_hlink_click(
 ///
 /// An INTERNAL target becomes a relationship to the fragment `#name`:
 /// `a:hlinkClick` has no `@anchor`, unlike `w:hyperlink`, so a link to a
-/// bookmark in the same document has nowhere else to go. That is also what
-/// ONLYOFFICE writes, and what the importer reads back.
+/// bookmark in the same document has nowhere else to go. The importer reads it
+/// back the same way.
 fn drawing_hlink(
     rels: &mut RelBuilder,
     link: Option<&DrawingHyperlink>,
@@ -9185,7 +9185,7 @@ fn wrap_side_str(side: WrapSide) -> &'static str {
 /// is written only when every part it names is one
 /// [`available_embedded_parts`] found, so the body never carries an `r:id` whose
 /// relationship [`collect_embedded_rels`] dropped. Writing the reference anyway
-/// was `109` HF-256's second half — a chart the editor minted whose projection
+/// was the second half — a chart the editor minted whose projection
 /// could not be regenerated still produced a `c:chart r:id` and a relationship
 /// pointing at no part, which is a corrupt package, while the export reported a
 /// clean save.

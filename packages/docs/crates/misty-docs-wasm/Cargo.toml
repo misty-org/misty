@@ -11,7 +11,7 @@ publish = false
 
 [lib]
 # `cdylib` for the web/webview WASM target (wasm-pack output); `rlib` so a native
-# desktop backend can link the same façade without WASM (doc 56 escape hatch) and
+# desktop backend can link the same façade without WASM and
 # so native parity tests exercise the same code.
 crate-type = ["cdylib", "rlib"]
 
@@ -39,10 +39,7 @@ wasm-opt = ['-Oz', '--enable-bulk-memory', '--enable-sign-ext', '--enable-nontra
 misty-docs-diff.workspace = true
 misty-docs-edit.workspace = true
 misty-docs-export.workspace = true
-# `pdf-source`: a PDF-origin session without the PDF reader. The reader, the importer and hayro are in the lazily loaded PDF
-# module (`misty-docs-wasm-pdf`); `webapp/tests/wasm_size.test.mjs` fails the
-# build if hayro is ever linked here again.
-misty-docs-io = { workspace = true, features = ["pdf-source"] }
+misty-docs-io.workspace = true
 misty-docs-layout.workspace = true
 misty-docs-model.workspace = true
 misty-docs-ooxml.workspace = true
@@ -59,8 +56,8 @@ misty-docs-review.workspace = true
 # copy would guarantee a second implementation of one rule.
 misty-docs-selection.workspace = true
 # The transaction envelope and the revision log: EVERY mutation of the live
-# document goes through it (doc 147, ADR-043, ADR-005). This dependency used to
-# be absent, which is precisely how ADR-005 came to be honoured nowhere.
+# document goes through it. This dependency used to
+# be absent, which is precisely how that rule came to be honoured nowhere.
 misty-docs-transaction.workspace = true
 # Unicode word segmentation for double-click word selection.
 unicode-segmentation.workspace = true

@@ -155,7 +155,7 @@ it("cycles eligible provider filters inside a comparison, clears search and keep
   Element.prototype.scrollIntoView = () => {};
   const change = vi.fn(),
     tab = vi.fn();
-  dispose.push(registerShortcutHandler("workspace.next_local", tab));
+  dispose.push(registerShortcutHandler("workspace.next_tab", tab));
   render(
     <ModelPicker
       label="Comparison"

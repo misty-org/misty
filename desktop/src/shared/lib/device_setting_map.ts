@@ -79,6 +79,8 @@ export function createDeviceSettingMap<T>(options: {
           typeof next === "function"
             ? (next as (current: T | undefined) => T | undefined)(current)
             : next;
+        // Nothing changed, so the whole document needn't be compared and saved.
+        if (Object.is(value, current)) return entries;
         const rest = Object.entries(entries).filter(([name]) => name !== resolved);
         if (value !== undefined) rest.push([resolved, value]);
         return Object.fromEntries(rest.slice(-limit));

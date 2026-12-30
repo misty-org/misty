@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => ({
 let mockAccounts: Array<{ id: string; email: string; username: string }> = [];
 
 vi.mock("@/features/account/api/api", () => ({
-  accountAPI: { googleAvailable: async () => ({ enabled: false }) },
+  accountAPI: {
+    googleAvailable: async () => ({ enabled: false }),
+    authProviders: async () => ({}),
+  },
 }));
 
 vi.mock("react-router-dom", async () => {

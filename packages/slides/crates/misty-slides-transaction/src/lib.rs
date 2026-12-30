@@ -2,12 +2,11 @@
 //!
 //! Every [`apply`] returns the **inverse** operation, so undo
 //! and redo are inverse replay through [`History`], never a second implementation that
-//! can drift. The operations are slides' text operations from
-//! `docs/24-OPERATIONS-AND-COLLABORATION.md`: from the Text family, insert text, delete
-//! a range and format a range over one shape's text body; from the Properties
-//! and Tree families, set a node's transform and delete or insert a node (moved
-//! here from `misty-slides-wasm`'s `txn.rs`), and set a shape's look, its geometry,
-//! adjust values, fill, line and style (`SHAPE-01`); from the Deck family, add, list,
+//! can drift. The operations are slides' text operations from the design: from the Text
+//! family, insert text, delete a range and format a range over one shape's text body;
+//! from the Properties and Tree families, set a node's transform and delete or insert a
+//! node (moved here from `misty-slides-wasm`'s `txn.rs`), and set a shape's look, its
+//! geometry, adjust values, fill, line and style; from the Deck family, add, list,
 //! remove, move and hide slides; from the Motion family, a slide's transition
 //! and the effects of its main animation sequence ([`animate`]). One op set, one
 //! undo stack.
@@ -340,7 +339,7 @@ pub enum Operation {
         /// What the list becomes.
         sections: Vec<design::SectionMark>,
     },
-    /// Properties: a shape's click hyperlink (`cNvPr/hlinkClick`, `UX-006`, Insert >
+    /// Properties: a shape's click hyperlink (`cNvPr/hlinkClick`, Insert >
     /// Link). `None` removes it. Its inverse is the link it had. Refused on a node
     /// with no `cNvPr`.
     SetLink {

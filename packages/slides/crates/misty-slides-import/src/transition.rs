@@ -26,7 +26,6 @@ pub const P159: &[&str] = &["http://schemas.microsoft.com/office/powerpoint/2015
 
 impl MotionReader<'_, '_> {
     /// `p:CT_SlideTransition`.
-    // spec-audit: owner=transition
     pub(crate) fn transition(&mut self, el: &Elem) -> Read<SlideTransition> {
         let mut e = el.clone();
         let mut transition = SlideTransition {
@@ -55,7 +54,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// The effect this child is, if it is one.
-    // spec-audit: owner=transition
     fn effect(&mut self, c: &Elem) -> Read<Option<TransitionEffect>> {
         use TransitionEffect as E;
         if c.in_namespace(ns::PML) {
@@ -111,7 +109,6 @@ impl MotionReader<'_, '_> {
         if c.is(P15, "prstTrans") {
             return Ok(Some(E::Preset(self.preset(c)?)));
         }
-        // spec-audit: x:powerpoint/2015/09/main:<morph>
         if c.is(P159, "morph") {
             return Ok(Some(E::Morph(self.morph(c)?)));
         }
@@ -130,7 +127,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_OrientationTransition`.
-    // spec-audit: owner=blinds,checker,comb,randomBar
     fn orientation(&mut self, c: &Elem) -> Read<OrientationTransition> {
         let mut e = c.clone();
         let t = OrientationTransition {
@@ -141,7 +137,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_EightDirectionTransition`.
-    // spec-audit: owner=cover,pull
     fn eight(&mut self, c: &Elem) -> Read<EightDirectionTransition> {
         let mut e = c.clone();
         let t = EightDirectionTransition {
@@ -152,7 +147,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_OptionalBlackTransition`.
-    // spec-audit: owner=cut,fade
     fn black(&mut self, c: &Elem) -> Read<OptionalBlackTransition> {
         let mut e = c.clone();
         let t = OptionalBlackTransition {
@@ -163,7 +157,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_SideDirectionTransition`.
-    // spec-audit: owner=push,wipe
     fn side(&mut self, c: &Elem) -> Read<SideDirectionTransition> {
         let mut e = c.clone();
         let t = SideDirectionTransition {
@@ -174,7 +167,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_SplitTransition`.
-    // spec-audit: owner=split
     fn split(&mut self, c: &Elem) -> Read<SplitTransition> {
         let mut e = c.clone();
         let t = SplitTransition {
@@ -186,7 +178,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_CornerDirectionTransition`.
-    // spec-audit: owner=strips
     fn corner(&mut self, c: &Elem) -> Read<CornerDirectionTransition> {
         let mut e = c.clone();
         let t = CornerDirectionTransition {
@@ -197,7 +188,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_WheelTransition`.
-    // spec-audit: owner=wheel
     fn wheel(&mut self, c: &Elem) -> Read<WheelTransition> {
         let mut e = c.clone();
         let t = WheelTransition {
@@ -208,7 +198,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_InOutTransition`.
-    // spec-audit: owner=zoom
     fn in_out(&mut self, c: &Elem) -> Read<InOutTransition> {
         let mut e = c.clone();
         let t = InOutTransition {
@@ -299,7 +288,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `CT_MorphTransition`.
-    // spec-audit: owner=morph
     fn morph(&mut self, c: &Elem) -> Read<MorphTransition> {
         let mut e = c.clone();
         let t = MorphTransition {
@@ -310,7 +298,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_TransitionSoundAction`.
-    // spec-audit: owner=sndAc
     fn sound_action(&mut self, el: &Elem) -> Read<TransitionSoundAction> {
         self.r.finish(el);
         let mut action = None;
@@ -336,7 +323,6 @@ impl MotionReader<'_, '_> {
     }
 
     /// `p:CT_TransitionStartSoundAction`.
-    // spec-audit: owner=stSnd
     fn start_sound(&mut self, el: &Elem) -> Read<TransitionStartSound> {
         let mut e = el.clone();
         let mut start = TransitionStartSound {

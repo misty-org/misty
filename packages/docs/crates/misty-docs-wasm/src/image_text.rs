@@ -8,7 +8,7 @@
 //! picture of that group, whose text is laid out but not painted
 //! (`RunProperties::no_text_fill`, `w14:textFill/w14:noFill`): the page shows
 //! the picture's own pixels. The model needs no marker beyond that, so the
-//! same rules hold for a box Word wrote, a box the PDF importer made, and a
+//! same rules hold for a box Word wrote, a box made from a scan, and a
 //! box saved and opened again.
 //!
 //! Its states, and the one mechanism behind each:

@@ -1,12 +1,6 @@
 import { dockTreeViews } from "@/features/app-windows/panes/dock_tree";
 import { isEmptyTab } from "@/features/app-windows/panes/layout_tabs";
-import { isTabGroupColor } from "@misty/ui";
-import type {
-  WorkspaceDockNode,
-  WorkspaceTab,
-  WorkspaceTabGroup,
-  WorkspaceView,
-} from "./workspace_views";
+import type { WorkspaceDockNode, WorkspaceTab, WorkspaceView } from "./workspace_views";
 import type { WorkspaceSide } from "./workspace_sides";
 
 interface StoredView {
@@ -36,18 +30,7 @@ export interface TabFields {
   order: number;
   side?: WorkspaceSide;
   title?: string;
-  group?: { id: string; title: string; color: WorkspaceTabGroup["color"] };
   tree: StoredNode;
-}
-
-export function fieldsGroup(fields: TabFields): WorkspaceTabGroup | undefined {
-  const group = fields.group;
-  if (!group || typeof group.id !== "string" || !isTabGroupColor(group.color)) return undefined;
-  return {
-    id: group.id,
-    title: typeof group.title === "string" ? group.title : "",
-    color: group.color,
-  };
 }
 
 export function tabStaysHere(tab: WorkspaceTab): boolean {
@@ -88,17 +71,11 @@ function storedNode(node: WorkspaceDockNode): StoredNode {
   };
 }
 
-export function tabFields(
-  tab: WorkspaceTab,
-  order: number,
-  side?: WorkspaceSide,
-  group?: WorkspaceTabGroup,
-): TabFields {
+export function tabFields(tab: WorkspaceTab, order: number, side?: WorkspaceSide): TabFields {
   return {
     order,
     ...(side ? { side } : {}),
     ...(tab.title ? { title: tab.title } : {}),
-    ...(group ? { group: { id: group.id, title: group.title, color: group.color } } : {}),
     tree: storedNode(tab.root),
   };
 }
@@ -144,6 +121,7 @@ function liveNode(
         state: view.state,
         createdAt: view.created_at,
         lastFocusedAt: known?.lastFocusedAt ?? 0,
+        ...(known?.history ? { history: known.history } : {}),
         ...(view.placeholder ? { placeholder: true } : {}),
       };
     }),
@@ -177,7 +155,6 @@ export function tabFromFields(
         ? previous.focusedPaneId
         : firstLeafId(fields.tree),
     ...(fields.title ? { title: fields.title } : {}),
-    ...(fieldsGroup(fields) ? { group: fieldsGroup(fields)!.id } : {}),
   };
 }
 

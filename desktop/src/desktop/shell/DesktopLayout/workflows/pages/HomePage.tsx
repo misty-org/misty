@@ -1,23 +1,32 @@
 import { useState } from "react";
-import { ArrowLeft, SquarePen } from "lucide-react";
+import { ArrowLeft, Pause, Play, ScrollText, SquarePen, Workflow } from "lucide-react";
 import {
   FramedBar,
   FramedPage,
   IconButton,
   ListRow,
+  MenuItem,
   MessageComposer,
   MessageComposerSend,
   RowGroupSection,
   Text,
 } from "@misty/ui";
-import { AgentPicker } from "../AgentPicker";
-import { askBuilder } from "../panel/builder";
-import { RunChat } from "../RunChat";
-import { chatKey, startOver } from "../run_chat";
-import { newWorkflow } from "../workflow_actions";
-import { editorFor } from "../workflow_editor";
-import { useList } from "../workflow_lists";
-import { openPlace } from "../workflow_paths";
+import { AgentPicker } from "@/desktop/shell/DesktopLayout/workflows/AgentPicker";
+import { askBuilder } from "@/desktop/shell/DesktopLayout/workflows/panel/builder";
+import { RunChat } from "@/desktop/shell/DesktopLayout/workflows/RunChat";
+import { chatKey, startOver } from "@/desktop/shell/DesktopLayout/workflows/run_chat";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
+import { startFromTemplate, templates } from "@/desktop/shell/DesktopLayout/workflows/templates";
+import {
+  newWorkflow,
+  pauseWorkflow,
+  runNow,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_actions";
+import { editorFor } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
+import type { WorkflowRow } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+import { WaitingForYou } from "./WaitingForYou";
 
 const ideas = [
   {
@@ -47,6 +56,48 @@ const nameFrom = (text: string) => {
     .replace(/[.,:;!?]+$/, "");
   return words.length > 40 ? `${words.slice(0, 40).trimEnd()}` : words || "New workflow";
 };
+
+/** When it runs next, or why it doesn't. */
+function whenText({ paused, trouble, nextRunAt, listens }: WorkflowRow): string | undefined {
+  if (paused) return "Paused";
+  if (trouble) return trouble;
+  if (nextRunAt) return `Runs ${atText(nextRunAt)}`;
+  return listens.length ? "Runs when something happens" : undefined;
+}
+
+function LiveRow({ workflow }: { workflow: WorkflowRow }) {
+  const { id, name, paused, listens, nextRunAt } = workflow;
+  const alone = listens.length > 0 || nextRunAt !== null || paused;
+  return (
+    <ListRow
+      label={name}
+      description={whenText(workflow)}
+      onOpen={() => openPlace({ view: listens.length ? "workflow" : "chat", id })}
+      menu={
+        <>
+          <MenuItem icon={Play} label="Run now" onSelect={() => void runNow(id)} />
+          {alone ? (
+            <MenuItem
+              icon={paused ? Play : Pause}
+              label={paused ? "Resume" : "Pause"}
+              onSelect={() => void pauseWorkflow(id, !paused)}
+            />
+          ) : null}
+          <MenuItem
+            icon={ScrollText}
+            label="History"
+            onSelect={() => openPlace({ view: "logs", id: `workflow:${id}` })}
+          />
+          <MenuItem
+            icon={Workflow}
+            label="Open workflow"
+            onSelect={() => openPlace({ view: "workflow", id })}
+          />
+        </>
+      }
+    />
+  );
+}
 
 /** Where a new workflow starts: say what should happen and an agent builds it. */
 function NewChat() {
@@ -103,6 +154,24 @@ function NewChat() {
             </>
           }
         />
+        <WaitingForYou />
+        {live.length ? (
+          <RowGroupSection title="Live">
+            {live.map((each) => (
+              <LiveRow key={each.id} workflow={each} />
+            ))}
+          </RowGroupSection>
+        ) : null}
+        <RowGroupSection title="Templates">
+          {templates.map((template) => (
+            <ListRow
+              key={template.name}
+              label={template.name}
+              description={template.description}
+              onOpen={() => void startFromTemplate(template)}
+            />
+          ))}
+        </RowGroupSection>
         <RowGroupSection title="Ideas">
           {ideas.map((idea) => (
             <ListRow
@@ -113,17 +182,6 @@ function NewChat() {
             />
           ))}
         </RowGroupSection>
-        {live.length ? (
-          <RowGroupSection title="Talk to a live workflow">
-            {live.map((each) => (
-              <ListRow
-                key={each.id}
-                label={each.name}
-                onOpen={() => openPlace({ view: "chat", id: each.id })}
-              />
-            ))}
-          </RowGroupSection>
-        ) : null}
       </div>
     </div>
   );

@@ -172,6 +172,8 @@ export type ItemBody =
       questions: Question[];
       answers?: unknown;
       byUser?: string | null;
+      answeredByUserId?: string | null;
+      answeredByName?: string | null;
     }
   | {
       type: "checkpoint";

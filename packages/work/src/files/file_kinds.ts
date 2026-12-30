@@ -17,6 +17,11 @@ export function extensionOf(name: string): string {
   return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "";
 }
 
+/** Whether a file's first bytes are a PDF's, whatever it is called. Documents that were once edited as PDFs kept
+ *  their old name. */
+export const isPdf = (bytes: Uint8Array) =>
+  [0x25, 0x50, 0x44, 0x46, 0x2d].every((byte, at) => bytes[at] === byte);
+
 const written: Record<string, FileKind> = {
   docx: "docs",
   doc: "docs",

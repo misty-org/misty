@@ -1,34 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileDiff, GitBranch, Link2, RefreshCw } from "lucide-react";
-import { ActivityRow, IconButton, RowTools, ToolLines, Tooltip } from "@misty/ui";
+import { FileDiff, GitBranch, Link2 } from "lucide-react";
+import { ActivityRow, ToolLines, Tooltip } from "@misty/ui";
 import { useSessionRegistry } from "@/features/sessions";
 import { useChatChanges } from "./chat_activity_api";
+import { useOverviewRead } from "./OverviewReads";
 import { repositoryForgeAPI, type GitRepoStatus } from "./repository_forge_api";
 import { openTool } from "@/features/agents/tool_host";
 
 function useEnvironmentGitStatus(folder?: string | null) {
   const [status, setStatus] = useState<{ folder: string; data: GitRepoStatus } | null>(null);
-  const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     if (!folder) return;
-    setBusy(true);
     try {
       const data = await repositoryForgeAPI.status(folder);
       setStatus({ folder, data });
     } catch {
       setStatus(null);
-    } finally {
-      setBusy(false);
     }
   }, [folder]);
   useEffect(() => {
     void load();
   }, [load]);
-  return {
-    status: folder && status?.folder === folder ? status.data : null,
-    busy,
-    refresh: () => void load(),
-  };
+  useOverviewRead(load);
+  return folder && status?.folder === folder ? status.data : null;
 }
 
 function EnvironmentGitRows({
@@ -38,7 +32,7 @@ function EnvironmentGitRows({
   conversationId: string;
   workingFolder?: string;
 }) {
-  const { status, busy, refresh } = useEnvironmentGitStatus(workingFolder);
+  const status = useEnvironmentGitStatus(workingFolder);
   const changes = useChatChanges(conversationId);
   const places = changes.data?.places ?? [];
   const added = places.reduce(
@@ -97,13 +91,6 @@ function EnvironmentGitRows({
                 {behind > 0 ? <span className="text-tone-red">↓{behind}</span> : null}
               </span>
             ) : undefined
-          }
-          end={
-            <RowTools>
-              <IconButton label="Refresh branch" disabled={busy} onClick={refresh}>
-                <RefreshCw />
-              </IconButton>
-            </RowTools>
           }
           onOpen={() => openTool("changes")}
         />

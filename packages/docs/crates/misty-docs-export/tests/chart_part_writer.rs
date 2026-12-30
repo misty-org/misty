@@ -498,7 +498,7 @@ fn the_generated_chart_part_is_in_the_package_declared_and_referenced_once() {
     let mut package =
         DocxPackage::open(&written, PackageLimits::default()).expect("the package opens");
 
-    // 1. The part exists. Before HF-256 this read was the failure: the
+    // 1. The part exists. Earlier this read was the failure: the
     //    relationship was written and the part was not.
     let part = package
         .read_part(CHART_PART)
@@ -836,8 +836,8 @@ fn a_retained_chart_part_is_copied_verbatim_and_not_regenerated() {
 ///
 /// A chart's embedded workbook hangs off `word/charts/_rels/chartN.xml.rels`, not
 /// the document's, so the writer has to emit that part itself. The second half is
-/// the point: naming a workbook the package does not contain is HF-256 one level
-/// down, so the `r:id` is dropped with it.
+/// the point: naming a workbook the package does not contain is the dangling
+/// relationship one level down, so the `r:id` is dropped with it.
 #[test]
 fn the_chart_parts_own_rels_is_written_only_when_the_workbook_is_there() {
     let workbook = EmbeddedPart {
@@ -1524,8 +1524,9 @@ fn zip_package(parts: &[(&str, &[u8])]) -> Vec<u8> {
 /// Every guard above that reads the projection back proves the chain works
 /// *through the importer*, and the importer is one implementation of the
 /// resolution. This walks it the way a consumer does and asserts each link
-/// separately, because HF-256 was a break in exactly one link — the last one —
-/// and a single reader that happens to tolerate a difference would hide it:
+/// separately, because an earlier change was a break in exactly one link — the
+/// last one — and a single reader that happens to tolerate a difference would
+/// hide it:
 ///
 /// 1. `word/document.xml` carries a `c:chart` with an `r:id`.
 /// 2. `word/_rels/document.xml.rels` declares a relationship with that `Id`,
@@ -1571,7 +1572,7 @@ fn the_drawings_relationship_id_resolves_through_opc_to_the_generated_chart_part
         .unwrap_or_else(|| {
             panic!(
                 "link 2: the body references {rel_id}, which `document.xml.rels` does not \
-                 declare — a dangling relationship is exactly what HF-256 was"
+                 declare — a dangling relationship is exactly what this guards"
             )
         })
         .clone();
@@ -1676,7 +1677,7 @@ fn chart_reference_ids(body: &[u8]) -> Vec<String> {
 /// while the package was still corrupt. The relationship was emitted
 /// unconditionally from the node's own `EmbeddedPart` and the body still carried
 /// the `c:chart r:id`, so the saved file advertised a chart part that was not
-/// there: the exact failure HF-256 names, in a narrower population, and the
+/// there: the same dangling relationship, in a narrower population, and the
 /// export reported a clean save of a file Word reports as unreadable.
 ///
 /// What a correct save does instead was already settled for pictures by
@@ -1743,7 +1744,7 @@ fn a_chart_part_the_package_will_not_contain_leaves_no_reference_behind() {
                 .iter()
                 .any(|rel| rel.relationship_type == CHART_REL_TYPE),
             "{case}: a relationship whose target is not in the package is the corruption \
-             HF-256 is about"
+             this guards"
         );
         // The body reference.
         assert_eq!(
@@ -1788,13 +1789,13 @@ fn a_chart_part_the_package_will_not_contain_leaves_no_reference_behind() {
 /// An ORPHAN projection — one whose anchor was removed — writes no part and
 /// leaves a package that reopens (the export consequence).
 ///
-/// HF-257 made `Document::validate` tolerate a projection whose anchor is gone,
-/// on the argument that a projection is a derived read index and a stale index
-/// is not corruption. That argument is only sound if nothing downstream acts on
-/// the orphan, so this is the half of it that lives in the exporter: the chart
-/// part writer keys off the objects it finds in the BODY, never off
-/// `Definitions::charts`, so an orphan contributes no part, no relationship and
-/// no content-type override.
+/// An earlier change made `Document::validate` tolerate a projection whose
+/// anchor is gone, on the argument that a projection is a derived read index
+/// and a stale index is not corruption. That argument is only sound if nothing
+/// downstream acts on the orphan, so this is the half of it that lives in the
+/// exporter: the chart part writer keys off the objects it finds in the BODY,
+/// never off `Definitions::charts`, so an orphan contributes no part, no
+/// relationship and no content-type override.
 ///
 /// The failure this catches is the obvious implementation of the writer —
 /// iterate the projection table — which would write `word/charts/chart7.xml`
@@ -1819,8 +1820,9 @@ fn an_orphan_projection_writes_no_part_and_the_package_still_reopens() {
         properties: ParagraphProperties::default().into(),
         inlines: Vec::new(),
     }));
-    // The positional removal HF-257 is about: the paragraph holding the chart
-    // goes, and nothing names the object, so the sidecar entry stays behind.
+    // The positional removal an earlier change is about: the paragraph holding
+    // the chart goes, and nothing names the object, so the sidecar entry stays
+    // behind.
     document
         .body_mut()
         .retain(|block| !matches!(block, BlockNode::Paragraph(paragraph) if paragraph.id == id(2)));
@@ -1831,7 +1833,7 @@ fn an_orphan_projection_writes_no_part_and_the_package_still_reopens() {
     );
     document
         .validate()
-        .expect("HF-257: an orphan projection must not invalidate the document");
+        .expect("an orphan projection must not invalidate the document");
 
     let export =
         export_document(&document, &BTreeMap::new()).expect("a document with an orphan writes");
@@ -1880,8 +1882,8 @@ fn an_orphan_projection_writes_no_part_and_the_package_still_reopens() {
 ///
 /// Row 1 the series names, column A the categories, one column per series, each
 /// number in the same lexical form the cache holds — `3.50`, not `3.5`. A
-/// workbook that disagreed with the cache would be the divergence `docs/155`
-/// §5.3 exists to prevent: the page showing one number and Edit Data another.
+/// workbook that disagreed with the cache would be the divergence the design
+/// exists to prevent: the page showing one number and Edit Data another.
 #[test]
 fn the_embedded_workbook_holds_the_chart_data_in_words_layout() {
     let chart = projection(
@@ -2382,7 +2384,7 @@ fn edit_and_save(package: &[u8], edit: impl FnOnce(&mut Chart)) -> (String, Char
 
 /// **A Word chart whose data was edited keeps everything Word put in it.**
 ///
-/// The whole point of `docs/155` §17: the chart is regenerated (it is dirty),
+/// The whole point of the design: the chart is regenerated (it is dirty),
 /// and the axis fonts, gridline colours, legend formatting, language, style and
 /// axis-crossing settings Word wrote all come back — in schema order, or Word
 /// would discard the chart — and the file reopens with the chart still fully

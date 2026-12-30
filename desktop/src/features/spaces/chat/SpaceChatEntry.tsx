@@ -48,7 +48,9 @@ function Conversation({ assistantChannel, ...props }: EntryProps & { conversatio
         .sort((a, b) => b.last_reply_at.localeCompare(a.last_reply_at)),
     [spaceThreads, conversationId],
   );
-  const threadPanel = useScopedChatPanel((state) => state);
+  const threadRootId = useScopedChatPanel((state) => state.threadRootId);
+  const openThread = useScopedChatPanel((state) => state.openThread);
+  const closeThread = useScopedChatPanel((state) => state.closeThread);
   const threadUnread = channelThreads.reduce((sum, thread) => sum + thread.unread_count, 0);
   const latestThread = channelThreads[0];
   const bar = useChatBar({
@@ -56,20 +58,20 @@ function Conversation({ assistantChannel, ...props }: EntryProps & { conversatio
     conversationId,
     muteId: chatMuteId(spaceId, conversationId),
     threads:
-      !direct && (channelThreads.length > 0 || Boolean(threadPanel.threadRootId))
+      !direct && (channelThreads.length > 0 || Boolean(threadRootId))
         ? {
             unread: threadUnread,
-            open: Boolean(threadPanel.threadRootId),
+            open: Boolean(threadRootId),
             toggle: () => {
-              if (threadPanel.threadRootId) {
-                threadPanel.closeThread();
+              if (threadRootId) {
+                closeThread();
                 if (params.has("thread")) {
                   const next = new URLSearchParams(params);
                   next.delete("thread");
                   setParams(next, { replace: true });
                 }
               } else if (latestThread) {
-                threadPanel.openThread(latestThread.root.id, latestThread.root);
+                openThread(latestThread.root.id, latestThread.root);
               }
             },
           }

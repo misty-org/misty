@@ -6,18 +6,7 @@ pub(in crate::browser) fn agent_controls_page(session: &BrowserSession) -> bool 
 }
 
 pub(in crate::browser) fn grant_acts(grant: &BrowserGrant) -> bool {
-    [
-        "browser.interact",
-        "browser.click",
-        "browser.type",
-        "browser.upload",
-        "browser.navigate",
-        "browser.steps",
-        "browser.fill_form",
-        "browser.skill",
-    ]
-    .iter()
-    .any(|capability| grant.capabilities.contains(*capability))
+    grant.capabilities.contains("browser.steps")
 }
 
 pub(in crate::browser) fn ring_agent(app: &AppHandle, id: &str) -> Option<String> {
@@ -43,19 +32,6 @@ pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: boo
         misty_page_runtime::browser::AGENT_RING,
         super::agent_tone::agent_css(ring_agent(app, id).as_deref())
     ));
-}
-
-#[tauri::command]
-pub fn browser_agent_grant_register(
-    caller: Webview,
-    app: AppHandle,
-    state: State<'_, BrowserSessionState>,
-    request: BrowserAgentGrantRequest,
-) -> Result<(), String> {
-    if !crate::browser::app_windows::is_person_window(caller.label()) {
-        return Err("Only a profile's window can run agents.".to_owned());
-    }
-    register_agent_grant(app, state, request)
 }
 
 pub(crate) fn register_agent_grant(
@@ -104,26 +80,6 @@ pub(crate) fn register_agent_grant(
     Ok(())
 }
 
-#[tauri::command]
-pub fn browser_agent_grant_revoke(
-    app: AppHandle,
-    state: State<'_, BrowserSessionState>,
-    request: BrowserAgentGrantRevokeRequest,
-) -> Result<(), String> {
-    let mut sessions = state
-        .sessions
-        .lock()
-        .map_err(|_| "Browser state is unavailable.")?;
-    let Some(session) = sessions.get_mut(&request.id) else {
-        return Ok(());
-    };
-    session.grants.remove(&request.grant_id);
-    let acting = agent_controls_page(session);
-    drop(sessions);
-    sync_agent_ring(&app, &request.id, acting);
-    Ok(())
-}
-
 pub(crate) fn revoke_execution_grant(
     app: &AppHandle,
     state: &BrowserSessionState,
@@ -150,35 +106,7 @@ pub(crate) fn revoke_execution_grant(
 }
 
 pub(in crate::browser) fn is_browser_capability(value: &str) -> bool {
-    matches!(
-        value,
-        "browser.workspace.visual"
-            | "browser.workspace.interact"
-            | "browser.inspect"
-            | "browser.visual"
-            | "browser.navigate"
-            | "browser.click"
-            | "browser.type"
-            | "browser.interact"
-            | "browser.upload"
-            | "browser.downloads.list"
-            | "browser.snapshot"
-            | "browser.console"
-            | "browser.network"
-            | "browser.storage"
-            | "browser.verify"
-            | "browser.highlight"
-            | "browser.emulate"
-            | "browser.pdf"
-            | "browser.page_tools"
-            | "browser.signins"
-            | "browser.find"
-            | "browser.extract"
-            | "browser.wait_for"
-            | "browser.steps"
-            | "browser.fill_form"
-            | "browser.skill"
-    )
+    value == "browser.steps"
 }
 
 pub(in crate::browser) fn resolve_agent_page(

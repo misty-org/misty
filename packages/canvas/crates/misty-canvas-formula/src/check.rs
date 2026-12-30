@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 //! The type checker: infers a formula's result type and rejects mismatches at edit time with a
-//! position (prototype 1c, 1e). Mixed IF branches are `#TYPE`, never a silent conversion.
+//! position. Mixed IF branches are `#TYPE`, never a silent conversion.
 
 use crate::syntax::{Expr, Node};
 use crate::{ErrCode, FormulaError, Ty};

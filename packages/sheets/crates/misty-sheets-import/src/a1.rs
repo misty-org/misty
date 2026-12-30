@@ -26,7 +26,7 @@
 //!   one bad `r` attribute in a hundred-sheet workbook would leave the user with
 //!   nothing, which is precisely the outcome the preservation architecture
 //! exists to avoid. Import
-//!   is loss-*aware*, not all-or-nothing. `docs/21-PARSER-LIMITS.md`'s "fail
+//!   is loss-*aware*, not all-or-nothing. The "fail
 //!   closed" governs *resource* bounds — a file that would exhaust memory —
 //!   and a single unrepresentable address threatens no resource.
 //! - **Clamp into range.** The worst of the three, and the tempting one, because
@@ -35,12 +35,12 @@
 //!   silent data *corruption* wearing the costume of a successful import, and it
 //!   breaks the first engineering priority (never produce wrong cell values)
 //!   with no diagnostic anywhere.
-//! - **Drop it and report it.** What this module does. docs/34 names exactly one
-//!   way for data to leave the system — `Omitted` + `NotRetained` — and requires
-//!   it to be counted and named in the `CompatibilityReport`. An address that
-//!   does not exist in the grid cannot be preserved verbatim either, since
-//!   re-emitting it is what corrupts the package, so `NotRetained` is not a
-//!   choice so much as a fact.
+//! - **Drop it and report it.** What this module does. The design names exactly
+//!   one way for data to leave the system — `Omitted` + `NotRetained` — and
+//!   requires it to be counted and named in the `CompatibilityReport`. An
+//!   address that does not exist in the grid cannot be preserved verbatim
+//!   either, since re-emitting it is what corrupts the package, so `NotRetained`
+//!   is not a choice so much as a fact.
 //!
 //! The rule is applied here rather than at each of the dozen call sites because
 //! here is the single point where file text becomes a [`CellRef`]. A cell, a

@@ -194,7 +194,7 @@ mod semantic_tests {
     /// A `TOC` field spanning four paragraphs: `begin` + instruction + `separate` in
     /// the first, three `TOC 1` entry rows, `end` in the last. Word writes exactly
     /// this shape, and it is the shape `sample.docx` does NOT have (its own TOC field
-    /// is single-paragraph, so it guards the inline path — `docs/128` §7).
+    /// is single-paragraph, so it guards the inline path).
     const SPANNING_TOC_XML: &[u8] = br#"<w:document xmlns:w="urn:w"><w:body>
         <w:p>
             <w:r><w:fldChar w:fldCharType="begin"/></w:r>
@@ -670,7 +670,7 @@ mod semantic_tests {
         let m1 = reopen(&pack(document_xml, document_rels));
 
         // Both statements of each name agree here (Word's own shape), so no
-        // inner name is kept: that is the empty state FID-AT-08 defines.
+        // inner name is kept: that is the empty state.
         let named = |name: &str, title: Option<&str>| ObjectName {
             name: Some(name.to_owned()),
             title: title.map(str::to_owned),
@@ -1927,7 +1927,7 @@ mod semantic_tests {
     }
 
     /// A `wps:wsp` that carries BOTH an `a:prstGeom` and a `wps:txbx` keeps its
-    /// geometry across a DOCX round trip (`109` FID-G).
+    /// geometry across a DOCX round trip.
     ///
     /// Before this, the importer took the text-box branch, which modeled no
     /// geometry, and the writer emitted an unconditional `prst="rect"`: an
@@ -4690,7 +4690,7 @@ mod semantic_tests {
 
     #[test]
     fn a_word_list_style_list_survives_the_semantic_round_trip() {
-        // `docs/142` LST-10, export half. The shape a Word List Style writes: one
+        // Export half. The shape a Word List Style writes: one
         // abstract that defers with `w:numStyleLink` and declares NO level, one
         // that answers it behind `w:styleLink`, and the List Style's own
         // `w:pPr/w:numPr` as the hop between them.
@@ -4895,7 +4895,7 @@ mod semantic_tests {
     /// default view, and the language that decides which East Asian face a
     /// `+mn-ea` theme font means was handed to whatever machine opened the file.
     /// Measured over the committed corpus: `view` in 5 of 37 importable
-    /// documents, `themeFontLang` in 3 (and 12 of 19 in `docs/160`'s corpus).
+    /// documents, `themeFontLang` in 3 (and 12 of 19 in the corpus).
     #[test]
     fn the_view_and_the_theme_font_languages_survive_a_save() {
         use misty_docs_model::v1::{DocumentView, ThemeFontLanguages};
@@ -5635,7 +5635,7 @@ mod semantic_tests {
     /// LibreOffice writes `<w:themeFontLang w:val="" w:eastAsia="" w:bidi=""/>`
     /// into every document: three empty languages, which state exactly what an
     /// absent element states. It was reported as a lost setting in 3 of the 37
-    /// committed documents — a false finding of HF-174's class. A real language
+    /// committed documents — a false finding of the class. A real language
     /// beside empty ones is still kept, and the empties are not invented.
     #[test]
     fn an_empty_theme_font_language_is_not_a_loss() {
@@ -7746,7 +7746,7 @@ mod semantic_tests {
         // The key deliverable: an unmodeled customXml store (data part + its owned
         // rels + props part) is imported, written by the semantic writer via the
         // side-table, and reopened; every part is byte-identical and its
-        // content-type resolves. Before P1F-2 the whole store was dropped on the
+        // content-type resolves. Earlier the whole store was dropped on the
         // first semantic edit→save.
         let source = customxml_package();
         let original = DocxPackage::open(&source, PackageLimits::default()).unwrap();
@@ -8179,7 +8179,7 @@ mod semantic_tests {
         assert!(import.retained_parts.is_empty());
         assert!(import.retained_parts.relationships.is_empty());
         // Both signature content parts are dispositioned `blocked`, not
-        // `not-retained`: doc 35's `blocked` is "retention refused by security or
+        // `not-retained`: the `blocked` is "retention refused by security or
         // resource policy; nothing is trusted or stored", which is exactly why a
         // signature is dropped here — a signature over regenerated content would
         // assert an integrity nobody verified. `not-retained` would say it was
@@ -8542,7 +8542,7 @@ mod semantic_tests {
         use misty_docs_model::v1::{BlockNode, InlineNode};
 
         // A paragraph carrying a non-breaking hyphen followed by a soft (optional)
-        // hyphen inside a run. Both hit the run catch-all before P1F-39 and
+        // hyphen inside a run. Both hit the run catch-all earlier and
         // vanished; now each is a first-class inert inline glyph.
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t xml:space="preserve">re</w:t><w:noBreakHyphen/><w:softHyphen/><w:t>do</w:t></w:r></w:p></w:body></w:document>"#;
         let (m1, m2) = round_trip_main_document(xml);
@@ -8575,7 +8575,7 @@ mod semantic_tests {
         };
 
         // A `w:ptab` (absolute-position tab) carrying all three required
-        // attributes; it hit the run catch-all before P1F-39.
+        // attributes; it hit the run catch-all.
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:ptab w:alignment="center" w:relativeTo="indent" w:leader="dot"/></w:r></w:p></w:body></w:document>"#;
         let (m1, m2) = round_trip_main_document(xml);
         assert_eq!(m1, m2, "a positional tab is a fixed point");
@@ -8630,7 +8630,7 @@ mod semantic_tests {
         }
 
         // A `w:altChunk` referencing an aggregated HTML content part, with a
-        // `w:matchSrc` property. Before P1F-39 it hit the block catch-all and the
+        // `w:matchSrc` property. Earlier it hit the block catch-all and the
         // sub-document vanished.
         let content_types = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/afchunk.htm" ContentType="text/html"/></Types>"#;
         let root_rels = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;

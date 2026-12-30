@@ -3,33 +3,33 @@
 
 //! Circular arcs and annular sectors as [`PathCommand`] lists.
 //!
-//! # The established approach, named before inventing one (`SKILL` §8)
+//! # The established approach, named before inventing one
 //!
 //! A circle is not a polynomial, so every vector pipeline approximates it. There
 //! are exactly three answers in common use, and this module takes the third:
 //!
 //! 1. **A dedicated arc command in the path, flattened by the backend.** What
-//!    `docs/155` §7.4 asked for, and what DrawingML itself writes (`a:arcTo`).
+//!    the design asked for, and what DrawingML itself writes (`a:arcTo`).
 //!    Rejected *here* only because [`PathCommand`] is the display-list mirror of
 //!    `misty_docs_model::v1::ShapePathCommand`; adding a fifth variant on one
 //!    side diverges the mirror, and the model is held by another lane. The
 //!    conversion in this module is exactly what such a backend would do anyway
 //!    (`ArcTo.js:216` in the market leader's engine flattens once, centrally,
 //!    for the same reason).
-//! 2. **A flattened polyline at a chord tolerance.** Rejected by `docs/155` §7.3
-//!    and `docs/119` §6: a many-sided polygon fan is a *second* curve mechanism
+//! 2. **A flattened polyline at a chord tolerance.** Rejected.3 and the design: a
+//!    many-sided polygon fan is a *second* curve mechanism
 //!    living beside the Bézier one the path primitive already has, and the vertex
 //!    count becomes a tuning knob that the golden harness then pins.
 //! 3. **Cubic Bézier approximation, one segment per quadrant.** The textbook
 //!    result: for a sweep `Δ`, the control handles leave the endpoints along the
 //!    tangents at distance `k = (4/3)·tan(Δ/4)·r`. This is what SVG renderers,
-//!    PostScript, cairo and Skia all do for an elliptical arc, and
-//!    `docs/155` §7.4 pre-authorised it in as many words: *"If the primitive ends
+//!    PostScript, cairo and Skia all do for an elliptical arc, and the design
+//!    pre-authorised it in as many words: *"If the primitive ends
 //!    up Bézier-only, charts will use the standard four-segment-per-quadrant
 //!    approximation and say so in code."* It is saying so.
 //!
 //! So this module adds **no new display-list primitive at all**. An arc is a
-//! *constructor over the existing path primitive*, which is why `docs/155` §7.1's
+//! *constructor over the existing path primitive*, which is why the
 //! "there is no arc, no quadratic and no cubic anywhere" no longer describes the
 //! tree: the shapes lane landed [`PathCommand::CubicTo`] and
 //! [`PathCommand::QuadTo`], and the backend's `command_path` already walks them.
@@ -182,7 +182,7 @@ fn append_arc(out: &mut Vec<PathCommand>, center: Point, radius: f64, start: i32
 /// A circular sector: a pie wedge when `inner_radius` is zero, an annular
 /// (doughnut) sector when it is not.
 ///
-/// **One mechanism, not two** (`SKILL` §8). A doughnut is a pie with a hole, so
+/// **One mechanism, not two**. A doughnut is a pie with a hole, so
 /// the hole is a parameter and not a second function: the returned figure is a
 /// *single closed contour* — outer arc forward, a radial segment inward, the
 /// inner arc backward, and the closing radial segment — so the hole falls outside
@@ -272,11 +272,11 @@ mod tests {
     /// Sampling straight segments matters and is not padding: an earlier version
     /// of this helper recorded only a `LineTo`'s endpoint, and two guards below
     /// then passed under the chord-fan mutation because a chord's endpoints lie
-    /// exactly on the circle and only its middle does not (`SKILL` §4 — the
+    /// exactly on the circle and only its middle does not (the
     /// mutation found the weak guard, which is what the mutation is for).
     ///
     /// Deliberately a *test* helper: production never flattens, because the
-    /// backend does (`SKILL` §8 — one curve mechanism, and it is not here).
+    /// backend does (one curve mechanism, and it is not here).
     fn flatten(commands: &[PathCommand], steps: usize) -> Vec<(f64, f64)> {
         let mut out = Vec::new();
         let mut pen = (0.0, 0.0);

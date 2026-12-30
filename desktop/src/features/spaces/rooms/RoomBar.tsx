@@ -21,7 +21,6 @@ import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { ItemMenu } from "@/features/spaces/library/LibraryMenus";
 import { useLibraryChrome, type LibraryPanel } from "@/features/spaces/library/LibraryProvider";
 import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
-import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import type { RoomPerson } from "./room_presence";
 
 export function roomTitle(name: string): string {
@@ -235,7 +234,6 @@ export function RoomFrame(props: {
         <FramedBar
           start={
             <div className="flex min-w-0 items-center gap-1.5">
-              <MobileBackSlot />
               <RoomName name={props.name} onRename={props.onRename} />
             </div>
           }

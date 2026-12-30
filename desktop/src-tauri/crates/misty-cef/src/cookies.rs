@@ -1,9 +1,9 @@
 //! Reading one profile's cookies and carrying a site's into another. Values stay in this process.
 //! Everything here runs on Chromium's UI thread.
 
+use crate::CefBrowserManager;
 use crate::live::cookies_on_ui_thread;
 pub use crate::outside_cookies::{OutsideCookie, SameSite};
-use crate::CefBrowserManager;
 use cef::rc::Rc;
 use cef::*;
 use std::sync::atomic::{AtomicUsize, Ordering};

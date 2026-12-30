@@ -21,7 +21,8 @@ pub struct OldKey {
 }
 
 fn load(name: String) -> Result<Option<OldKey>> {
-    let Some(text) = crate::storage::keychain::load(SERVICE, &name).map_err(|_| Error::SecureStorage)?
+    let Some(text) =
+        crate::storage::keychain::load(SERVICE, &name).map_err(|_| Error::SecureStorage)?
     else {
         return Ok(None);
     };

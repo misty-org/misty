@@ -1,8 +1,8 @@
 //! Guards for the structural diff.
 //!
 //! Every guard here asserts the **family and the location** of a change, never
-//! just that a count is non-zero. A diff test that counts is the exact trap
-//! SKILL §4 warns about: it passes when the engine says "something changed"
+//! just that a count is non-zero. A diff test that counts is the exact trap the
+//! house rule warns about: it passes when the engine says "something changed"
 //! about the wrong thing, and it passes when both inputs are identical.
 
 use misty_docs_import::{ImportConfig, import_main_document_xml};
@@ -103,7 +103,7 @@ fn has_finding(diff: &VersionDiff, code: FindingCode, construct: &str) -> bool {
 
 /// **The load-bearing fact this whole design rests on.**
 ///
-/// `docs/140` §11.2 step 2 says to match stable `NodeId` identities. Across two
+/// The design says to match stable `NodeId` identities. Across two
 /// independently parsed checkpoints there is nothing to match: the importer mints
 /// ids from a counter that restarts at one, so the *same* id names a *different*
 /// paragraph on the two sides as soon as anything is inserted above it.
@@ -1361,7 +1361,7 @@ fn cancelling_a_job_yields_no_result_and_stays_cancelled() {
 /// This is the shape that tempts a quadratic: a region with no unique common key
 /// where every deletion is a candidate for every insertion. The measured quantity
 /// is the comparison counter, not a wall clock — a clock cannot tell a slow
-/// constant from a quadratic (SKILL §8).
+/// constant from a quadratic.
 #[test]
 fn rewriting_every_paragraph_costs_linear_work_not_quadratic() {
     let build = |count: usize, suffix: &str| {

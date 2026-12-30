@@ -15,6 +15,22 @@ import { engine } from "./engine";
 // It tells this page about the call each time it draws, which mustn’t make it draw again.
 const Session = memo(engine.Session);
 
+function CallPictureHost({ active }: { active: boolean }) {
+  const pinned = usePhoneCall((state) => state.pinned);
+  const people = usePhoneCall((state) => state.controls?.people);
+  const video = people && featured(people, pinned);
+  // Android makes the whole app small, so then only the picture is drawn.
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    const listener = onSmall(setSmall);
+    return () => listener?.remove();
+  }, []);
+  const kept = active && Boolean(video);
+  useEffect(() => keepPicture(kept), [kept]);
+  if (!small) return null;
+  return <View className="absolute inset-0 bg-charcoal-bg">{video ? <engine.Picture whole video={video} /> : null}</View>;
+}
+
 /**
  * Holds the call over every page, so it goes on wherever the person is. Away from the call's own page
  * its strip takes the top of the screen, and the pages start under it.
@@ -33,18 +49,6 @@ export function CallHost({ onCallPage, onOpen, children }: { onCallPage: boolean
   // Leaving a call takes what it showed with it.
   useEffect(() => () => usePhoneCall.setState({ controls: null, pinned: null, sharerId: null }), [room]);
   const show = useCallback((next: CallControls) => usePhoneCall.setState({ controls: next }), []);
-
-  const pinned = usePhoneCall((state) => state.pinned);
-  const people = usePhoneCall((state) => state.controls?.people);
-  const video = people && featured(people, pinned);
-  // Android makes the whole app small, so then only the picture is drawn.
-  const [small, setSmall] = useState(false);
-  useEffect(() => {
-    const listener = onSmall(setSmall);
-    return () => listener?.remove();
-  }, []);
-  const kept = active?.state === "live" && Boolean(video);
-  useEffect(() => keepPicture(kept), [kept]);
 
   const strip = Boolean(active) && !onCallPage;
   const inside = useMemo(() => (around && strip ? { ...around, top: 0 } : around), [around, strip]);
@@ -68,8 +72,8 @@ export function CallHost({ onCallPage, onOpen, children }: { onCallPage: boolean
       <View className="flex-1">
         <SafeAreaInsetsContext.Provider value={inside}>{children}</SafeAreaInsetsContext.Provider>
       </View>
-      {small ? <View className="absolute inset-0 bg-charcoal-bg">{video ? <engine.Picture whole video={video} /> : null}</View> : null}
-      {news && !small ? (
+      <CallPictureHost active={live} />
+      {news ? (
         <Animated.View
           key={news.key}
           entering={FadeIn.duration(160)}

@@ -71,9 +71,9 @@ pub struct ReviewAnchorJson {
 /// One comment or threaded reply — the stable, typed element returned by
 /// `WasmDocument::list_comments` and `WasmDocument::comment_thread`.
 /// Replaces the untyped `comments` array formerly nested only inside
-/// `WasmDocument::review_summary` (docs/81 REVIEW-GAP-022): this exact
-/// field set is the public SDK contract and only grows additively within a
-/// major version. `anchor` is absent when the comment's range markers could
+/// `WasmDocument::review_summary`: this exact field set is the public SDK
+/// contract and only grows additively within a major version. `anchor` is
+/// absent when the comment's range markers could
 /// not be resolved in the live document tree ("no anchor cache").
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -103,11 +103,10 @@ pub struct ReviewCommentSummaryJson {
 /// One tracked-change or formatting revision — the stable, typed element
 /// returned by `WasmDocument::list_revisions`. Replaces the untyped
 /// `revisions` array formerly nested only inside
-/// `WasmDocument::review_summary` (docs/81 REVIEW-GAP-022): this exact field
+/// `WasmDocument::review_summary`: this exact field
 /// set is the public SDK contract and only grows additively within a major
 /// version. `move_pair` is present only on a paired `move_from`/`move_to`
-/// revision (docs/81 paired-move review); `formatting_delta` is present only
-/// on a `formatting` revision.
+/// revision; `formatting_delta` is present only on a `formatting` revision.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewRevisionSummaryJson {
@@ -138,8 +137,7 @@ pub struct ReviewRevisionSummaryJson {
 }
 
 /// The paired source/destination anchor of one imported `MoveFrom`/`MoveTo`
-/// suggestion (docs/81 paired-move review), correlated by their shared
-/// move-range `name`.
+/// suggestion, correlated by their shared move-range `name`.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewMovePairJson {
@@ -1154,7 +1152,7 @@ pub fn extend_review_group_insertion(
 /// covers plain text as well.
 ///
 /// Only a wholly-contained range is claimed. A range that straddles a wrapper
-/// boundary is the mixed case of docs/86 decision 4, where each covered segment
+/// boundary is the mixed case of the design, where each covered segment
 /// has to be handled by origin; answering `Some` here would silently apply one
 /// rule to all of it.
 pub fn enclosing_revision(
@@ -1251,7 +1249,7 @@ pub fn wrap_review_deletion(
                 // is nested there rather than refused. Word does the same: a
                 // `w:del` inside a `w:ins` records "this reviewer wants that
                 // reviewer's addition gone" without touching a character of it,
-                // which is exactly what docs/86 decision 4 asks for. Refusing
+                // which is exactly what the design asks for. Refusing
                 // instead is why a second reviewer's Backspace vanished with only
                 // a status line to show for it.
                 //
@@ -1447,7 +1445,7 @@ pub fn remove_authored_review_insertion(
     false
 }
 
-/// docs/86 decision 2 (Word semantics): a delete spanning the author's own
+/// Decision 2 (Word semantics): a delete spanning the author's own
 /// pending insertions *and* accepted text removes the not-yet-accepted
 /// insertions outright while the accepted text is suggested-for-deletion. This
 /// does the first half — strip the current author's own `Insertion` bytes that
@@ -2808,7 +2806,7 @@ pub fn coalesce_review_runs(inlines: &mut Vec<InlineNode>) {
 /// `local` (a byte offset within the wrapper), so a boundary exists where another
 /// author's edit can be placed.
 ///
-/// This is how `docs/86` says a foreign suggestion must be treated: "left intact
+/// This is how the design says a foreign suggestion must be treated: "left intact
 /// and… marked with our own deletion at the boundary; we do not silently discard
 /// another author's suggestion." Splitting divides the RANGE without touching a
 /// single character of its content — the other author's text, authorship and date
@@ -3757,7 +3755,7 @@ impl NoteAnchorLengths {
 ///
 /// So a review splice in a paragraph holding an equation is measured in a space
 /// the host's offsets do not come from. (`Tab` was in this table, charged zero
-/// here; that one is fixed, HF-297.) The rest is **not** fixed here: the
+/// here; that one is fixed.) The rest is **not** fixed here: the
 /// fix is for this crate to stop having a length function at all and call
 /// `misty-docs-edit`'s, which needs that function made `pub` in another lane's
 /// crate. Reported as a row rather than guessed at, because changing this
@@ -4117,7 +4115,7 @@ pub fn character_values(props: &RunProperties) -> serde_json::Map<String, serde_
         "characterScalePercent":props.character_scale_percent,"positionHalfPoints":props.position_half_points,
         "kerningHalfPoints":props.kerning_half_points,"ligatures":props.ligatures,
         // The Latin `w:lang` tag: what Set Language writes, and so what a tracked
-        // language change reports (`docs/153` `text.language-of-selection`).
+        // language change reports.
         "language":props.language.as_ref().and_then(|language| language.value.as_deref()),
     }).as_object().expect("character projection is an object").clone()
 }

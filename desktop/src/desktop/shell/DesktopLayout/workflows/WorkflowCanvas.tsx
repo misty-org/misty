@@ -44,8 +44,8 @@ import {
   dropBlocks,
   mayConnect,
   placeOf,
-  tidy,
 } from "./workflow_graph";
+import { tidy } from "./tidy_workflow";
 
 const nodeTypes = { block: BlockCard, container: ContainerCard, note: NoteCard };
 const edgeTypes = { line: WorkflowEdge };
@@ -55,25 +55,46 @@ export const blockDrag = "application/x-misty-block";
 
 function nodesOf(workflow: Workflow, selected: readonly string[], now: BlockNode[]): BlockNode[] {
   const old = new Map(now.map((node) => [node.id, node]));
+  const selectedSet = new Set(selected);
   const nodes: BlockNode[] = [];
+  let changed = false;
   const put = (parent: string | undefined) => {
     for (const block of Object.values(workflow.blocks)) {
       if (block.parentId !== parent) continue;
       const before = old.get(block.id);
-      nodes.push({
-        id: block.id,
-        type: cardOf(block.type),
-        position: block.position,
-        data: before?.data.block === block ? before.data : { block },
-        selected: selected.includes(block.id),
-        draggable: !block.locked,
-        ...(parent ? { parentId: parent } : {}),
-        ...(before?.measured ? { measured: before.measured } : {}),
-      });
+      const isSelected = selectedSet.has(block.id);
+      const draggable = !block.locked;
+      const type = cardOf(block.type);
+      if (
+        before &&
+        before.type === type &&
+        before.position.x === block.position.x &&
+        before.position.y === block.position.y &&
+        before.data.block === block &&
+        Boolean(before.selected) === isSelected &&
+        Boolean(before.draggable) === draggable &&
+        (before.parentId ?? undefined) === parent
+      ) {
+        nodes.push(before);
+      } else {
+        changed = true;
+        nodes.push({
+          id: block.id,
+          type,
+          position: block.position,
+          data: before?.data.block === block ? before.data : { block },
+          selected: isSelected,
+          draggable,
+          ...(parent ? { parentId: parent } : {}),
+          ...(before?.measured ? { measured: before.measured } : {}),
+        });
+      }
       put(block.id);
     }
   };
   put(undefined);
+  if (!changed && nodes.length === now.length && nodes.every((node, index) => node === now[index]))
+    return now;
   return nodes;
 }
 
@@ -128,17 +149,22 @@ export function WorkflowCanvas() {
 
   useEffect(() => setNodes((now) => nodesOf(workflow, selected, now)), [workflow, selected]);
 
+  const blockIdsKey = Object.keys(workflow.blocks).join("\0");
+  const workflowRef = useRef(workflow);
+  workflowRef.current = workflow;
+
   // A chat can add blocks where nobody is looking, and a new one can land outside the view.
   const seen = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
-    const ids = Object.keys(workflow.blocks);
+    const latest = workflowRef.current;
+    const ids = blockIdsKey ? blockIdsKey.split("\0") : [];
     const before = seen.current;
     seen.current = new Set(ids);
     if (!before) return;
     const box = frame.current?.getBoundingClientRect();
     const hidden = ids.some((id) => {
       if (before.has(id) || !box) return false;
-      const { x, y } = placeOf(workflow, id);
+      const { x, y } = placeOf(latest, id);
       const from = flowToScreenPosition({ x, y });
       const to = flowToScreenPosition({ x: x + blockWidth, y: y + 60 });
       return from.x < box.left || to.x > box.right || from.y < box.top || to.y > box.bottom;
@@ -147,11 +173,14 @@ export function WorkflowCanvas() {
     // New blocks count toward the fit only once they have been drawn and measured.
     const later = setTimeout(() => void fitView({ duration: 200, padding: 40, maxZoom: 1 }), 100);
     return () => clearTimeout(later);
-  }, [workflow, fitView, flowToScreenPosition]);
+  }, [blockIdsKey, fitView, flowToScreenPosition]);
 
+  const edgeTargetParentKey = workflow.edges
+    .map((edge) => (workflow.blocks[edge.target]?.parentId ? "1" : "0"))
+    .join("");
   const edges = useMemo<FlowEdge[]>(
     () =>
-      workflow.edges.map((edge) => ({
+      workflow.edges.map((edge, index) => ({
         id: edge.id,
         source: edge.source,
         sourceHandle: edge.sourceHandle,
@@ -159,9 +188,9 @@ export function WorkflowCanvas() {
         type: "line",
         selected: lines.includes(edge.id),
         // A line inside a loop stands above the loop's own fill.
-        zIndex: workflow.blocks[edge.target]?.parentId ? 1 : 0,
+        zIndex: edgeTargetParentKey[index] === "1" ? 1 : 0,
       })),
-    [workflow.edges, workflow.blocks, lines],
+    [workflow.edges, edgeTargetParentKey, lines],
   );
 
   const onNodesChange = useCallback(
@@ -250,7 +279,7 @@ export function WorkflowCanvas() {
         <div
           ref={frame}
           data-testid="workflow-canvas"
-          className="relative min-h-0 min-w-0 flex-1 bg-charcoal-bg"
+          className="relative min-h-0 min-w-0 flex-1 bg-pane"
           onKeyDown={onKeyDown}
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes(blockDrag) || locked) return;

@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
@@ -28,6 +28,7 @@ use crate::engine::ids::{RequestId, TurnId};
 use crate::engine::modes::{self, ModeSupport};
 use crate::engine::output::{EngineOutput, OutputSink};
 use crate::engine::transport::{CommandSpec, ProcessControl, Spawner, Stdin};
+use misty_core::clock::now_ms;
 
 pub use translate::JsonlProtocol;
 use translate::{pi, State};
@@ -37,13 +38,6 @@ pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 pub const START_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
-}
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
@@ -326,30 +320,59 @@ pub fn build_command(
     let mut args = Vec::new();
     match protocol {
         JsonlProtocol::StreamJson => {
-            if kind == EngineKind::Acp(AcpFlavor::Cursor) {
-                args.push(OsString::from("--print"));
-                args.push(OsString::from("--output-format"));
-                args.push(OsString::from("stream-json"));
+            if kind == EngineKind::Acp(AcpFlavor::Amp) {
+                if let Some(session_id) = native_session.filter(|s| !s.is_empty()) {
+                    args.push(OsString::from("threads"));
+                    args.push(OsString::from("continue"));
+                    args.push(OsString::from(session_id));
+                }
+                args.push(OsString::from("--execute"));
+                args.push(OsString::from("--stream-json"));
                 if open.policy.mode() == modes::MistyMode::FullAccess {
-                    args.push(OsString::from("--force"));
+                    args.push(OsString::from("--dangerously-allow-all"));
+                }
+                if let Some(model) = open
+                    .selection
+                    .model
+                    .as_deref()
+                    .filter(|m| !m.is_empty() && *m != "default")
+                {
+                    args.push(OsString::from("--mode"));
+                    args.push(OsString::from(model));
+                }
+                for extra in &open.args {
+                    push_if_missing(&mut args, &extra.to_string_lossy());
+                }
+                if let Some(text) = prompt {
+                    args.push(OsString::from("--"));
+                    args.push(OsString::from(text));
                 }
             } else {
-                args.push(OsString::from("--output-format"));
-                args.push(OsString::from("stream-json"));
-            }
-            if let Some(model) = open.selection.model.as_deref() {
-                args.push(OsString::from("--model"));
-                args.push(OsString::from(model));
-            }
-            if let Some(session_id) = native_session.filter(|s| !s.is_empty()) {
-                args.push(OsString::from("--resume"));
-                args.push(OsString::from(session_id));
-            }
-            for extra in &open.args {
-                push_if_missing(&mut args, &extra.to_string_lossy());
-            }
-            if let Some(text) = prompt {
-                args.push(OsString::from(text));
+                if kind == EngineKind::Acp(AcpFlavor::Cursor) {
+                    args.push(OsString::from("--print"));
+                    args.push(OsString::from("--output-format"));
+                    args.push(OsString::from("stream-json"));
+                    if open.policy.mode() == modes::MistyMode::FullAccess {
+                        args.push(OsString::from("--force"));
+                    }
+                } else {
+                    args.push(OsString::from("--output-format"));
+                    args.push(OsString::from("stream-json"));
+                }
+                if let Some(model) = open.selection.model.as_deref() {
+                    args.push(OsString::from("--model"));
+                    args.push(OsString::from(model));
+                }
+                if let Some(session_id) = native_session.filter(|s| !s.is_empty()) {
+                    args.push(OsString::from("--resume"));
+                    args.push(OsString::from(session_id));
+                }
+                for extra in &open.args {
+                    push_if_missing(&mut args, &extra.to_string_lossy());
+                }
+                if let Some(text) = prompt {
+                    args.push(OsString::from(text));
+                }
             }
         }
         JsonlProtocol::PiRpc => {
@@ -561,26 +584,50 @@ impl JsonlSession {
         self.shut().await;
         let open = lock(&self.shared.launch).clone();
         let native = self.native_session();
+        let send_prompt_via_stdin = self.shared.kind == EngineKind::Acp(AcpFlavor::Amp);
         let spec = build_command(
             self.shared.kind,
             self.shared.protocol,
             &open,
             native.as_deref(),
-            Some(&input.text),
+            (!send_prompt_via_stdin).then_some(input.text.as_str()),
         );
-        let spawned = self
+        let mut spawned = self
             .shared
             .spawner
             .spawn(spec)
             .await
             .map_err(|error| AdapterError::Transport(error.to_string()))?;
+        let stdin = if send_prompt_via_stdin {
+            spawned
+                .stdin
+                .write_all(input.text.as_bytes())
+                .await
+                .map_err(|error| AdapterError::Transport(error.to_string()))?;
+            if !input.text.ends_with('\n') {
+                spawned
+                    .stdin
+                    .write_all(b"\n")
+                    .await
+                    .map_err(|error| AdapterError::Transport(error.to_string()))?;
+            }
+            spawned
+                .stdin
+                .flush()
+                .await
+                .map_err(|error| AdapterError::Transport(error.to_string()))?;
+            let _ = spawned.stdin.shutdown().await;
+            None
+        } else {
+            Some(spawned.stdin)
+        };
         let reader = tokio::spawn(read_output(
             Arc::clone(&self.shared),
             spawned.stdout,
             Arc::clone(&spawned.control),
         ));
         *self.shared.proc.lock().await = Some(Proc {
-            stdin: Some(spawned.stdin),
+            stdin,
             control: spawned.control,
             reader,
             _files: None,

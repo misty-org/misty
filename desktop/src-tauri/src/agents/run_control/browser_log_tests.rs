@@ -103,7 +103,10 @@ fn a_failure_is_kept_as_failed_and_anything_else_as_completed() {
 
 #[test]
 fn long_text_is_clipped() {
-    assert_eq!(super::clip(&"x".repeat(1000)).len(), super::MAX_TEXT);
+    assert_eq!(
+        super::clip(&"x".repeat(1000)).len(),
+        super::super::run_steps::MAX_TEXT
+    );
     assert_eq!(super::clip("  a  "), "a");
 }
 

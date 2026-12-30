@@ -87,12 +87,6 @@ pub(in crate::browser) async fn dispatch(
         .await;
     }
     let authorize = || {
-        crate::agents::task_scopes::authorize_scope(
-            page.app(),
-            &request.scope_id,
-            &request.agent_id,
-            request.input["__mistyTaskId"].as_str().unwrap_or(""),
-        )?;
         let state = page.app().state::<BrowserSessionState>();
         let (id, _) = crate::browser::resolve_agent_page(page.app(), &state, request)?;
         let now = state

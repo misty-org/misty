@@ -2,7 +2,7 @@
 import { createContext, useContext } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
 import type { FileItem, FilesPlace } from "@/features/file-manager/model";
-import { noFilters, type FilesFilters } from "@/features/file-manager/search_filters";
+import { noFilters, type FilesFilters } from "@/features/file-manager/search/search_filters";
 import { samePlace } from "@/features/file-manager/model";
 
 type Modifiers = { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };

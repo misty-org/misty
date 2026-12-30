@@ -197,7 +197,7 @@ export function DirectMessagesSidebar({
                           : "Invite people to your Space to start a direct message."}
                       </Text>
                       {people.length > 0 && (
-                        <Button variant="quiet" onClick={() => setCreating(true)}>
+                        <Button variant="primary" onClick={() => setCreating(true)}>
                           New message
                         </Button>
                       )}

@@ -3,7 +3,7 @@ import {
   effectiveValues,
   editPreference,
   initialPreferencesState,
-  migratePreferencesState,
+  savedPreferencesState,
   resolveSetting,
 } from "./setting_resolution";
 import {
@@ -41,42 +41,9 @@ describe("device settings", () => {
     expect(next.plugin).toEqual({ future: true });
     expect(next.appearance).toMatchObject({ app_zoom: 2 });
   });
-  it("migrates the effective legacy profile and overrides into this device's values", () => {
-    const migrated = migratePreferencesState(
-      {
-        version: 1,
-        selectedProfileId: "work",
-        profiles: { work: { values: { "app.appearance.theme": "light" } } },
-        overrides: { work: { "app.startup.login": true } },
-      },
-      { appearance: { app_zoom: 1.25 } },
-    );
-    expect(migrated.values).toMatchObject({
-      "app.appearance.theme": "light",
-      "app.startup.login": true,
-      "app.zoom": 1.25,
-    });
-    expect(migrated).not.toHaveProperty("overrides");
-    expect(migrated).not.toHaveProperty("selectedProfileId");
-  });
-  it("turns an earlier synced state into local values: the copy with its queued edits applied", () => {
-    const migrated = migratePreferencesState(
-      {
-        version: 2,
-        profile: { values: { "app.zoom": 2, "files.startingFolder": "/old" } },
-        seed: {},
-        outbox: [
-          { id: "retired", set: { "files.hidden": true }, unset: [] },
-          { id: "mixed", set: { "app.zoom": 1.25 }, unset: ["files.startingFolder"] },
-        ],
-      },
-      {},
-    );
-    expect(migrated).toEqual({ version: 3, values: { "app.zoom": 1.25 } });
-  });
   it("keeps current values and drops ones that are no longer valid", () => {
     expect(
-      migratePreferencesState(
+      savedPreferencesState(
         {
           version: 3,
           values: { "app.zoom": 1.5, "app.zoom.future": 1, "app.appearance.theme": "x" },
@@ -85,8 +52,8 @@ describe("device settings", () => {
       ),
     ).toEqual({ version: 3, values: { "app.zoom": 1.5 } });
   });
-  it("starts from the legacy document when nothing was saved", () => {
-    expect(migratePreferencesState(null, { appearance: { app_zoom: 1.25 } }).values).toEqual({
+  it("starts from the settings document when nothing was saved", () => {
+    expect(savedPreferencesState(null, { appearance: { app_zoom: 1.25 } }).values).toEqual({
       "app.zoom": 1.25,
     });
   });

@@ -20,7 +20,7 @@ use objc2::{class, msg_send, sel};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::ffi::{c_void, CString};
+use std::ffi::{CString, c_void};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -49,7 +49,6 @@ struct Page {
     /// Chrome's own kind of window, which it needs back to go full screen.
     style: usize,
     closing: bool,
-    profile: String,
     radii: [f64; 4],
 }
 
@@ -356,7 +355,6 @@ pub(crate) fn open(
                     waiting: false,
                     style: 0,
                     closing: false,
-                    profile: spec.profile_id.clone(),
                     radii: [0.0; 4],
                 },
             )
@@ -468,14 +466,16 @@ unsafe extern "C-unwind" fn frame_for(
     } else {
         CEF_FRAME.get()
     };
-    frame.map_or(std::ptr::null(), |frame| unsafe { frame(class, name, style) })
+    frame.map_or(std::ptr::null(), |frame| unsafe {
+        frame(class, name, style)
+    })
 }
 
 unsafe fn use_plain_frames() {
     unsafe {
         use objc2::ffi::{
-            class_getClassMethod, class_getInstanceMethod, class_getSuperclass, class_replaceMethod,
-            method_getImplementation, method_getTypeEncoding, object_getClass,
+            class_getClassMethod, class_getInstanceMethod, class_getSuperclass,
+            class_replaceMethod, method_getImplementation, method_getTypeEncoding, object_getClass,
         };
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
@@ -507,8 +507,8 @@ unsafe fn use_plain_frames() {
             let main_method = class_getInstanceMethod(class, main_sel);
             if !main_method.is_null() {
                 if let Some(original) = method_getImplementation(main_method) {
-                    let _ =
-                        CEF_CAN_BECOME_MAIN.set(std::mem::transmute::<Imp, CanBecomeMain>(original));
+                    let _ = CEF_CAN_BECOME_MAIN
+                        .set(std::mem::transmute::<Imp, CanBecomeMain>(original));
                     class_replaceMethod(
                         (class as *const AnyClass).cast_mut(),
                         main_sel,
@@ -560,7 +560,10 @@ unsafe fn host_has_active_page(host: Id) -> bool {
                 return PAGES.with(|pages| {
                     pages.try_borrow().is_ok_and(|pages| {
                         pages.values().any(|page| {
-                            page.native == candidate && page.shown && !page.full_screen && !page.closing
+                            page.native == candidate
+                                && page.shown
+                                && !page.full_screen
+                                && !page.closing
                         })
                     })
                 });
@@ -649,8 +652,8 @@ unsafe extern "C-unwind" fn host_shadow_parameters(host: Id, name: Sel) -> Id {
 unsafe fn install_host_appearance(host: Id) {
     unsafe {
         use objc2::ffi::{
-            class_addMethod, class_getInstanceMethod, method_getImplementation, method_getTypeEncoding,
-            object_getClass,
+            class_addMethod, class_getInstanceMethod, method_getImplementation,
+            method_getTypeEncoding, object_getClass,
         };
         static INSTALL: std::sync::Once = std::sync::Once::new();
         INSTALL.call_once(|| {
@@ -732,7 +735,9 @@ unsafe fn install_host_appearance(host: Id) {
             let shadow_method = class_getInstanceMethod(class, shadow_sel);
             if !shadow_method.is_null() {
                 let encoding = method_getTypeEncoding(shadow_method);
-                if !encoding.is_null() && std::ffi::CStr::from_ptr(encoding).to_bytes() == b"@16@0:8" {
+                if !encoding.is_null()
+                    && std::ffi::CStr::from_ptr(encoding).to_bytes() == b"@16@0:8"
+                {
                     if let Some(original) = method_getImplementation(shadow_method) {
                         let _ = SHADOW_PARAMETERS
                             .set(std::mem::transmute::<Imp, ShadowParameters>(original));
@@ -829,7 +834,7 @@ pub fn resize_pages_on_ui_thread(window: usize, phase: ResizePhase) -> Vec<Strin
                 let _: () = msg_send![native, setFrame: target, display: Bool::NO];
             }
             if below {
-                fit_opening(host, native);
+                fit_opening(host);
             }
         }
     }
@@ -1163,14 +1168,16 @@ pub(crate) fn stack(view: usize, below: bool) {
             })
             .collect()
     });
-    if previous == Some(below) && moved.is_empty() {
+    let cleared = CLEARED.with(|cleared| cleared.borrow().contains_key(&(host as usize)));
+    if previous == Some(below) && moved.is_empty() && (below == cleared) {
         return;
     }
     // Clear first when the page goes behind, and last when it comes back, so nothing flashes.
     if below {
+        unsafe { clear_renderer_layers(view) };
         settle_host(host);
     }
-    for native in moved {
+    for &native in &moved {
         unsafe {
             let keyboard: Bool = msg_send![native, isKeyWindow];
             let _: () = msg_send![host, removeChildWindow: native];
@@ -1183,6 +1190,16 @@ pub(crate) fn stack(view: usize, below: bool) {
     }
     if !below {
         settle_host(host);
+        // Immediately refresh cursor & hover on the returned page if the pointer is already over it.
+        unsafe {
+            let mouse: NSPoint = msg_send![class!(NSEvent), mouseLocation];
+            for native in moved {
+                let frame: NSRect = msg_send![native, frame];
+                if inside(frame, mouse) {
+                    send_mouse_moved(native, mouse);
+                }
+            }
+        }
     }
 }
 
@@ -1196,10 +1213,62 @@ fn settle_menus(parent: Id) {
     }
 }
 
-/// A Misty window that a page shows through. Its color stays everywhere else.
+/// Ensures Misty's main CEF renderer `NSView` and its immediate Chromium subviews keep
+/// non-opaque transparent layers so alpha-0 cutout regions reveal pages stacked below.
+unsafe fn clear_renderer_layers(view: Id) {
+    unsafe {
+        if view.is_null() {
+            return;
+        }
+        let clear: Retained<AnyObject> = msg_send![class!(NSColor), clearColor];
+        let clear_cg: Id = msg_send![&*clear, performSelector: sel!(CGColor)];
+        let clear_one = |nsview: Id| {
+            let layer: Id = msg_send![nsview, layer];
+            if !layer.is_null() {
+                let _: () = msg_send![layer, setOpaque: Bool::NO];
+                let name: Id =
+                    msg_send![class!(NSString), stringWithUTF8String: c"backgroundColor".as_ptr()];
+                let _: () = msg_send![layer, setValue: clear_cg, forKey: name];
+            }
+        };
+        clear_one(view);
+        let subviews: Id = msg_send![view, subviews];
+        let count: usize = msg_send![subviews, count];
+        for i in 0..count {
+            let child: Id = msg_send![subviews, objectAtIndex: i];
+            clear_one(child);
+            let grand: Id = msg_send![child, subviews];
+            let gcount: usize = msg_send![grand, count];
+            for j in 0..gcount {
+                let grandchild: Id = msg_send![grand, objectAtIndex: j];
+                clear_one(grandchild);
+            }
+        }
+    }
+}
+
+/// A Misty window that one or more pages show through. A single even-odd `CAShapeLayer`
+/// paints the window's opaque color everywhere outside the live page holes.
 struct Opening {
     color: Retained<AnyObject>,
-    around: [Retained<AnyObject>; 4],
+    backdrop: Retained<AnyObject>,
+}
+
+#[repr(C)]
+struct CGPath {
+    _private: [u8; 0],
+}
+
+unsafe impl objc2::RefEncode for CGPath {
+    const ENCODING_REF: objc2::Encoding =
+        objc2::Encoding::Pointer(&objc2::Encoding::Struct("CGPath", &[]));
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGPathCreateMutable() -> *mut CGPath;
+    fn CGPathAddRect(path: *mut CGPath, transform: *const c_void, rect: NSRect);
+    fn CGPathRelease(path: *const CGPath);
 }
 
 unsafe fn apply_shadow_parameters(host: Id) {
@@ -1213,72 +1282,84 @@ unsafe fn apply_shadow_parameters(host: Id) {
     }
 }
 
-/// Misty's window is clear only where a page has to show through it, and only while one does.
-fn settle_host(host: Id) {
-    let through = PAGES.with(|pages| {
+fn pages_below_host(host: Id) -> Vec<Id> {
+    PAGES.with(|pages| {
         pages
             .borrow()
             .values()
-            .find(|page| {
+            .filter(|page| {
                 let of: Id = unsafe { msg_send![page.parent, window] };
-                page.shown && page.below && of == host
+                page.shown
+                    && page.below
+                    && !page.full_screen
+                    && !page.native.is_null()
+                    && of == host
             })
             .map(|page| page.native)
-    });
+            .collect()
+    })
+}
+
+/// Misty's window is clear only where live pages have to show through it, and only while they do.
+fn settle_host(host: Id) {
+    let through = pages_below_host(host);
     let key = host as usize;
     let cleared = CLEARED.with(|cleared| cleared.borrow().contains_key(&key));
     unsafe {
-        match through {
-            Some(native) => {
-                if !cleared {
-                    let _ = make_opening(host, native);
-                } else {
-                    fit_opening(host, native);
-                }
+        if !through.is_empty() {
+            if !cleared {
+                let _ = make_opening(host, &through);
+            } else {
+                fit_opening_for(host, &through);
             }
-            None => {
-                let opening = CLEARED.with(|cleared| cleared.borrow_mut().remove(&key));
-                if let Some(opening) = opening {
-                    let _: () = msg_send![class!(CATransaction), begin];
-                    let _: () = msg_send![class!(CATransaction), setDisableActions: Bool::YES];
-                    paint(host, &opening.color);
-                    let _: () = msg_send![host, setOpaque: Bool::YES];
-                    for side in &opening.around {
-                        let _: () = msg_send![side, removeFromSuperlayer];
-                    }
-                    let _: () = msg_send![class!(CATransaction), commit];
-                    apply_shadow_parameters(host);
-                }
+        } else {
+            let opening = CLEARED.with(|cleared| cleared.borrow_mut().remove(&key));
+            if let Some(opening) = opening {
+                let _: () = msg_send![class!(CATransaction), begin];
+                let _: () = msg_send![class!(CATransaction), setDisableActions: Bool::YES];
+                paint(host, &opening.color, true);
+                let _: () = msg_send![host, setOpaque: Bool::YES];
+                let _: () = msg_send![&*opening.backdrop, removeFromSuperlayer];
+                let _: () = msg_send![class!(CATransaction), commit];
+                apply_shadow_parameters(host);
             }
         }
     }
 }
 
-unsafe fn opening_sides(host: Id, content: Id, native: Id) -> [NSRect; 4] {
+/// Builds an even-odd `CGPath` covering `content.bounds` minus every `shown && below` page hole.
+unsafe fn update_opening_shape(host: Id, content: Id, backdrop: &AnyObject, natives: &[Id]) {
     unsafe {
         let area: NSRect = msg_send![content, bounds];
-        let frame: NSRect = msg_send![native, frame];
-        let frame: NSRect = msg_send![host, convertRectFromScreen: frame];
-        let hole: NSRect =
-            msg_send![content, convertRect: frame, fromView: std::ptr::null::<AnyObject>()];
-        let (left, top) = (hole.origin.x, hole.origin.y);
-        let (right, bottom) = (left + hole.size.width, top + hole.size.height);
-        let rect = |x: f64, y: f64, width: f64, height: f64| {
-            NSRect::new(
-                NSPoint::new(x, y),
-                NSSize::new(width.max(0.0), height.max(0.0)),
-            )
-        };
-        [
-            rect(0.0, 0.0, area.size.width, top),
-            rect(0.0, bottom, area.size.width, area.size.height - bottom),
-            rect(0.0, top, left, hole.size.height),
-            rect(right, top, area.size.width - right, hole.size.height),
-        ]
+        let _: () = msg_send![backdrop, setFrame: area];
+        let path = CGPathCreateMutable();
+        if path.is_null() {
+            return;
+        }
+        CGPathAddRect(path, std::ptr::null(), area);
+        for &native in natives {
+            let frame: NSRect = msg_send![native, frame];
+            let frame: NSRect = msg_send![host, convertRectFromScreen: frame];
+            let hole: NSRect =
+                msg_send![content, convertRect: frame, fromView: std::ptr::null::<AnyObject>()];
+            if hole.size.width > 0.0 && hole.size.height > 0.0 {
+                CGPathAddRect(path, std::ptr::null(), hole);
+            }
+        }
+        let _: () = msg_send![backdrop, setPath: path as *const CGPath];
+        CGPathRelease(path);
     }
 }
 
-unsafe fn make_opening(host: Id, native: Id) -> bool {
+unsafe fn set_shape_fill(backdrop: &AnyObject, color: &AnyObject) {
+    unsafe {
+        let name: Id = msg_send![class!(NSString), stringWithUTF8String: c"fillColor".as_ptr()];
+        let cg: Id = msg_send![color, performSelector: sel!(CGColor)];
+        let _: () = msg_send![backdrop, setValue: cg, forKey: name];
+    }
+}
+
+unsafe fn make_opening(host: Id, natives: &[Id]) -> bool {
     unsafe {
         let color: Option<Retained<AnyObject>> = msg_send![host, backgroundColor];
         let content: Id = msg_send![host, contentView];
@@ -1286,42 +1367,44 @@ unsafe fn make_opening(host: Id, native: Id) -> bool {
         let Some(color) = color.filter(|_| !layer.is_null()) else {
             return false;
         };
-        let sides = opening_sides(host, content, native);
         let _: () = msg_send![class!(CATransaction), begin];
         let _: () = msg_send![class!(CATransaction), setDisableActions: Bool::YES];
-        let around: [Retained<AnyObject>; 4] = std::array::from_fn(|index| {
-            let side: Retained<AnyObject> = msg_send![class!(CALayer), layer];
-            fill(Retained::as_ptr(&side).cast_mut(), &color);
-            let _: () = msg_send![&*side, setFrame: sides[index]];
-            let _: () = msg_send![layer, insertSublayer: &*side, atIndex: 0u32];
-            side
-        });
+        let backdrop: Retained<AnyObject> = msg_send![class!(CAShapeLayer), layer];
+        let even_odd: Id = msg_send![class!(NSString), stringWithUTF8String: c"even-odd".as_ptr()];
+        let _: () = msg_send![&*backdrop, setFillRule: even_odd];
+        set_shape_fill(&backdrop, &color);
+        update_opening_shape(host, content, &backdrop, natives);
+        let _: () = msg_send![layer, insertSublayer: &*backdrop, atIndex: 0u32];
         let clear: Retained<AnyObject> = msg_send![class!(NSColor), clearColor];
         CLEARED.with(|cleared| {
             cleared
                 .borrow_mut()
-                .insert(host as usize, Opening { color, around })
+                .insert(host as usize, Opening { color, backdrop })
         });
         let _: () = msg_send![host, setOpaque: Bool::NO];
-        paint(host, &clear);
+        paint(host, &clear, false);
         let _: () = msg_send![class!(CATransaction), commit];
         apply_shadow_parameters(host);
         true
     }
 }
 
-/// Lays Misty's color above, below and beside the page.
-unsafe fn fit_opening(host: Id, native: Id) {
+/// Refits Misty's opaque surround around every page currently stacked behind `host`.
+unsafe fn fit_opening(host: Id) {
+    let natives = pages_below_host(host);
+    if !natives.is_empty() {
+        unsafe { fit_opening_for(host, &natives) };
+    }
+}
+
+unsafe fn fit_opening_for(host: Id, natives: &[Id]) {
     unsafe {
         let content: Id = msg_send![host, contentView];
-        let sides = opening_sides(host, content, native);
         CLEARED.with(|cleared| {
             if let Some(opening) = cleared.borrow().get(&(host as usize)) {
                 let _: () = msg_send![class!(CATransaction), begin];
                 let _: () = msg_send![class!(CATransaction), setDisableActions: Bool::YES];
-                for (side, frame) in opening.around.iter().zip(sides) {
-                    let _: () = msg_send![side, setFrame: frame];
-                }
+                update_opening_shape(host, content, &opening.backdrop, natives);
                 let _: () = msg_send![class!(CATransaction), commit];
             }
         });
@@ -1344,37 +1427,54 @@ unsafe fn color_of(host: Id) -> Option<Retained<AnyObject>> {
 
 unsafe fn fill(layer: Id, color: &AnyObject) {
     unsafe {
-        let name: Id = msg_send![class!(NSString), stringWithUTF8String: c"backgroundColor".as_ptr()];
+        let name: Id =
+            msg_send![class!(NSString), stringWithUTF8String: c"backgroundColor".as_ptr()];
         let value: Id = msg_send![color, performSelector: sel!(CGColor)];
         let _: () = msg_send![layer, setValue: value, forKey: name];
     }
 }
 
-unsafe fn paint(host: Id, color: &AnyObject) {
+unsafe fn paint(host: Id, color: &AnyObject, opaque: bool) {
     unsafe {
         let _: () = msg_send![host, setBackgroundColor: color];
         let content: Id = msg_send![host, contentView];
         let layer: Id = msg_send![content, layer];
         if !layer.is_null() {
+            let _: () = msg_send![layer, setOpaque: Bool::new(opaque)];
             fill(layer, color);
         }
     }
 }
 
-/// Misty's window was painted in a new color. Keeps it for later if a page shows through now.
+/// Misty's window was painted in a new color. Updates the cutout fill in place without flashing.
 pub fn repainted(host: *mut c_void) {
+    let host: Id = host.cast();
+    if host.is_null() {
+        return;
+    }
     let key = host as usize;
-    let previous = CLEARED.with(|cleared| cleared.borrow_mut().remove(&key));
-    if let Some(opening) = previous {
-        unsafe {
-            let _: () = msg_send![class!(CATransaction), begin];
-            let _: () = msg_send![class!(CATransaction), setDisableActions: Bool::YES];
-            for side in &opening.around {
-                let _: () = msg_send![side, removeFromSuperlayer];
+    unsafe {
+        let new_color: Option<Retained<AnyObject>> = msg_send![host, backgroundColor];
+        let updated = CLEARED.with(|cleared| {
+            let mut cleared = cleared.borrow_mut();
+            let Some(opening) = cleared.get_mut(&key) else {
+                return false;
+            };
+            if let Some(color) = new_color {
+                opening.color = color;
+                let clear: Retained<AnyObject> = msg_send![class!(NSColor), clearColor];
+                let _: () = msg_send![class!(CATransaction), begin];
+                let _: () = msg_send![class!(CATransaction), setDisableActions: Bool::YES];
+                set_shape_fill(&opening.backdrop, &opening.color);
+                let _: () = msg_send![host, setOpaque: Bool::NO];
+                paint(host, &clear, false);
+                let _: () = msg_send![class!(CATransaction), commit];
             }
-            let _: () = msg_send![class!(CATransaction), commit];
+            true
+        });
+        if updated {
+            apply_shadow_parameters(host);
         }
-        settle_host(host.cast());
     }
 }
 
@@ -2038,9 +2138,4 @@ pub fn press_on_ui_thread(
 
 pub fn opened_since_on_ui_thread(before: usize) -> bool {
     windows_on_screen().len() > before
-}
-
-/// The profile of a page that is open here.
-pub fn profile_on_ui_thread(tab_id: &str) -> Option<String> {
-    page(tab_id, |page| page.profile.clone())
 }

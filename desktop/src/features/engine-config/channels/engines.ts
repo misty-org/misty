@@ -1,19 +1,49 @@
-import type { EngineId } from "@misty/work/engines/engine_names";
-
-export {
+import {
+  ENGINE_DOCS_URLS,
   ENGINE_IDS,
   ENGINE_NAMES,
   OFFERED_ENGINES,
   engineName,
+  engineSpec,
+  supportsAccountProfiles,
   type EngineId,
+  type ProfileCapableEngineId,
 } from "@misty/work/engines/engine_names";
 
-export const ENGINE_DOCS_URLS: Record<EngineId, string> = {
-  claude: "https://code.claude.com/docs/en/cli-reference",
-  codex: "https://learn.chatgpt.com/docs/codex/cli",
-  grok: "https://x.ai/cli",
-  agy: "https://www.antigravity.google/docs/cli/headless/",
-  gemini: "https://github.com/google-gemini/gemini-cli",
+export {
+  ENGINE_DOCS_URLS,
+  ENGINE_IDS,
+  ENGINE_NAMES,
+  OFFERED_ENGINES,
+  engineName,
+  engineSpec,
+  supportsAccountProfiles,
+  type EngineId,
+  type ProfileCapableEngineId,
 };
 
+export type ConfigurableEngineId = string;
+
 export const OFFICIAL_EDITABLE_ENGINES: readonly EngineId[] = ["claude", "codex", "grok", "agy"];
+
+/** Additional coding agents surfaced in Settings › Providers / Channels alongside the standard five. */
+export const EXTRA_PROVIDER_ENGINES: readonly string[] = [
+  "amp",
+  "reasonix",
+  "openrouter",
+  "huggingface",
+  "opencode",
+  "cursor",
+  "copilot",
+  "droid",
+  "kiro",
+  "qwen-code",
+  "kimi",
+  "pi",
+  "omp",
+  "kilo",
+  "cline",
+  "devin",
+  "hermes",
+  "command-code",
+];

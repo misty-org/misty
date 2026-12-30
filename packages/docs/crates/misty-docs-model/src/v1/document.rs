@@ -151,7 +151,7 @@ impl Document {
     }
 
     /// Returns the body blocks for in-place editing. The editing op set
-    /// (`misty-docs-edit`, doc 59) mutates the document through this; callers are
+    /// (`misty-docs-edit`) mutates the document through this; callers are
     /// responsible for preserving model invariants (validated on save/export).
     #[must_use]
     pub fn body_mut(&mut self) -> &mut Vec<BlockNode> {
@@ -201,15 +201,15 @@ impl Document {
     ///
     /// An operation that replaces one paragraph's inlines can break exactly these, so this
     /// is what it has to check. Calling `validate` instead makes a per-keystroke path
-    /// O(document) — `104` HF-111, the one violation `107` §4 B1 names by number.
+    /// O(document) — the one violation the design names by number.
     ///
     /// # What it deliberately does not check
     ///
     /// **Cross-document uniqueness of node ids.** An inline carrying an id that already
     /// exists elsewhere is not visible from one paragraph, and finding out is O(document) by
     /// construction. That is the same residual every other content-carrying operation has
-    /// (`147` §3.2 keeps whole-document validation off the apply path deliberately, and
-    /// `152` §10 Q2 records the residual); the identity partition is what makes it
+    /// (the design keeps whole-document validation off the apply path deliberately, and the
+    /// design records the residual); the identity partition is what makes it
     /// unreachable in practice, because the ids an editor mints come from a space nobody
     /// else mints in. It is caught at the next validation point — save, export, snapshot.
     ///
@@ -234,7 +234,7 @@ impl Document {
     ///
     /// **O(document), always** — 19 sub-validators, one of which walks every node id and
     /// another of which counts the graphemes of every run. It is a document-scale check and
-    /// must never sit on a per-keystroke path (`107` §4 B1, `147` §3.2). Each call is
+    /// must never sit on a per-keystroke path. Each call is
     /// charged to [`whole_document_validations`] so a guard can assert a keystroke ran none,
     /// which a millisecond threshold could not.
     pub fn validate(&self) -> Result<(), ModelError> {
@@ -342,7 +342,7 @@ impl Document {
                 check_domain(!language.is_empty() && language.len() <= 255, property)?;
             }
         }
-        // `109` FID-AT-10. The importer reads these through the same predicates,
+        // The importer reads these through the same predicates,
         // so a value that validates here is one the importer could have read.
         for (token, property) in [
             (&settings.decimal_symbol, "settings.decimalSymbol"),
@@ -653,7 +653,7 @@ impl Document {
     /// # Complexity
     ///
     /// O(document): one walk of every node id, the same walk `validate` makes. Callers run
-    /// it **once, at open or at join**, never per keystroke (`107` §4 B1).
+    /// it **once, at open or at join**, never per keystroke.
     #[must_use]
     pub fn highest_counter_in(&self, space: IdSpace) -> u64 {
         /// The low half of a [`NodeId`] is its counter.
@@ -733,14 +733,14 @@ impl Document {
         // Field ranges were absent from this walk until the identity partition needed it:
         // a `FieldRangeId` is a `NodeId` the editor mints, so leaving it out both hid a
         // duplicate from `validate` and would have let a reopened snapshot's generator
-        // reissue one. Enumerating families, not successes (`SKILL` §9.3).
+        // reissue one. Enumerating families, not successes.
         for (id, _) in self.definitions.field_ranges.iter() {
             visit(id.node_id())?;
         }
         // A `ChartId` is a `NodeId` the importer mints, so it belongs to this walk
         // for both of its readings: leaving it out would hide a duplicate from
         // `validate` and let a reopened snapshot's generator reissue one.
-        // Enumerating families, not successes (`SKILL` §9.3).
+        // Enumerating families, not successes.
         for (id, _) in self.definitions.charts.iter() {
             visit(id.node_id())?;
         }
@@ -2002,7 +2002,7 @@ impl Document {
     /// whole document); it runs per mutation, never per keystroke.
     ///
     /// Memory is O(field ranges in the container), not O(paragraphs): only the
-    /// range ids seen are kept, never a per-paragraph row (`docs/127` §3 records
+    /// range ids seen are kept, never a per-paragraph row (the design records
     /// what that costs on a 1.3M-paragraph document).
     fn validate_field_ranges(&self) -> Result<(), ModelError> {
         for (_, range) in self.definitions.field_ranges.iter() {
@@ -2057,7 +2057,7 @@ impl Document {
     ///    wrong write, and a projection describing a diagram is a claim about the
     ///    document that is false.
     /// 3. **The anchor names no embedded object at all.** TOLERATED, and this is
-    ///    the change HF-257 is.
+    ///    a deliberate change.
     ///
     /// State 3 used to be `DanglingChartObjectRef`, and that was the defect.
     /// Deleting a paragraph that contained a chart is a positional removal —
@@ -2133,7 +2133,7 @@ impl Document {
     ///
     /// Every container is walked, not just the body: a chart can be placed in a
     /// header or a footnote, and a validator that only knew about the body would
-    /// reject a legitimate projection there (`SKILL` §9.3 — enumerate families).
+    /// reject a legitimate projection there (enumerate families).
     fn visit_chart_object_ids(&self, found: &mut EmbeddedObjectIds) {
         for block in &self.body {
             record_chart_object_ids(block, found);
@@ -2644,7 +2644,7 @@ struct FieldRangeTally {
 ///
 /// O(inlines in the container) time and O(field ranges in the container) memory.
 /// See `Document::validate_field_ranges` for why this is not folded into the main
-/// validation recursion, and `docs/128` §3 for the four rules.
+/// validation recursion, and the design for the four rules.
 fn check_field_range_container(blocks: &[BlockNode]) -> Result<(), ModelError> {
     let mut tally = FieldRangeTally::default();
     check_field_range_blocks(blocks, &mut tally)?;
@@ -3068,9 +3068,9 @@ fn record_chart_object_ids_in_group(children: &[GroupChild], found: &mut Embedde
 ///
 /// A chart part is attacker-controlled input, so every list and every string has
 /// a finite ceiling. The importer declines to project a chart that exceeds one
-/// (reporting the loss instead of failing the import, `docs/155` §6.1
-/// consequence 3); this is the model-side floor that makes an over-bound
-/// projection unrepresentable however it was constructed.
+/// (reporting the loss instead of failing the import); this is the model-side
+/// floor that makes an over-bound projection unrepresentable however it was
+/// constructed.
 fn check_chart(chart: &Chart) -> Result<(), ModelError> {
     check_domain(
         chart.plot_area.groups.len() <= MAX_CHART_GROUPS,

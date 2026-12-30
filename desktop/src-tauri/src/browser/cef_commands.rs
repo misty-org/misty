@@ -6,7 +6,7 @@ use misty_cef::tab::TabSnapshot;
 use misty_cef::{BrowserEngineEvent, CefBrowserManager};
 use serde::Deserialize;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::browser::{bot_browser, bot_pages, chat_pages};
 
@@ -290,6 +290,12 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
             can_go_forward,
         } => {
             crate::browser::agent_pages::page::note_load(app, &tab_id, loading);
+            if !loading && tab_id.starts_with("page-") {
+                let id = tab_id.clone();
+                let _ = app.run_on_main_thread(move || {
+                    crate::browser::pages::create::reapply_preview_display_on_main(&id);
+                });
+            }
             let _ = app.emit(
                 "misty://browser-page",
                 serde_json::json!({
@@ -450,6 +456,8 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
             chat_pages::view_closed(app, &tab_id, by_itself);
             crate::browser::page_media::forget(app, &tab_id);
             crate::browser::agent_pages::page::forget(&tab_id);
+            crate::browser::pages::create::forget_preview_display(&tab_id);
+            crate::browser::pages::view_ops::cancel_picker_tab(&tab_id);
             crate::browser::cef_bridge::forget_page(&tab_id);
             let _ = app.emit(
                 "misty://browser-closed",

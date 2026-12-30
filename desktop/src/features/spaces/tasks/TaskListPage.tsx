@@ -86,7 +86,6 @@ export function TaskListPage({
   filtering,
   onSearch,
   end,
-  touch,
 }: {
   s: TasksPageState;
   g: TaskPageGroups;
@@ -96,12 +95,11 @@ export function TaskListPage({
   filtering: TaskFilterProps;
   onSearch(words?: string): void;
   end: FramedPageColumn | null;
-  touch: boolean;
 }) {
   const { scrolled, list, scope } = s;
   const viewBar = { s, filtering, onSearch };
   // One list with nothing beside it has no tabs, so its tools stand in the bar on top.
-  const alone = !touch && list.tabs.length === 1;
+  const alone = list.tabs.length === 1;
   const narrowing = s.searching || Boolean(s.filter.query) || filterCount(s.filter) > 0;
   const toolbar = [
     <TasksHeader

@@ -34,7 +34,7 @@ impl Go<'_> {
 pub async fn mark_document<H: PageHost>(host: &H) -> Option<String> {
     let token = host.fresh_id();
     let marked = host
-        .call(None, "mark", json!({ "token": token }), false)
+        .call(None, "mark", json!({ "token": token }))
         .await
         .ok()?;
     (marked["ok"] == true).then_some(token)
@@ -42,7 +42,7 @@ pub async fn mark_document<H: PageHost>(host: &H) -> Option<String> {
 
 pub async fn still_marked<H: PageHost>(host: &H, mark: Option<&str>) -> Option<bool> {
     let token = mark?;
-    let check = host.call(None, "waitCheck", json!({}), false).await.ok()?;
+    let check = host.call(None, "waitCheck", json!({})).await.ok()?;
     Some(check["mark"].as_str() == Some(token))
 }
 
@@ -58,7 +58,7 @@ pub async fn landed<H: PageHost>(
     loop {
         host.sleep(300).await;
         let url = host.url();
-        let check = host.call(None, "waitCheck", json!({}), false).await.ok();
+        let check = host.call(None, "waitCheck", json!({})).await.ok();
         let ready = check.as_ref().is_some_and(|check| check["ready"] == true);
         challenge = check
             .as_ref()
@@ -84,16 +84,11 @@ pub async fn landed<H: PageHost>(
         }
     }
     let _ = host
-        .call(
-            None,
-            "settle",
-            json!({"quietMs": 400, "maxMs": 3000}),
-            false,
-        )
+        .call(None, "settle", json!({"quietMs": 400, "maxMs": 3000}))
         .await;
     let declined = host.before_read().await;
     let args = json!({"candidateId": host.fresh_id(), "maxChars": SNAPSHOT_CHARS, "maxRefs": 800});
-    let mut snapshot = host.call(None, "snapshot", args, true).await.ok()?;
+    let mut snapshot = host.call(None, "snapshot", args).await.ok()?;
     if let Some(label) = declined {
         snapshot["consentDeclined"] = json!(label);
     }

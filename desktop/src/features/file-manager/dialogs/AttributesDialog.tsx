@@ -17,7 +17,7 @@ import {
   RowGroupStack,
   Switch,
 } from "@misty/ui";
-import { disk, type FileInfo } from "@/features/files";
+import { disk, type FileInfo } from "@/features/file-access";
 import { messageOf } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";
 

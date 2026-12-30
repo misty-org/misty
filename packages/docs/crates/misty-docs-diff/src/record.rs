@@ -35,7 +35,7 @@ pub const DIFF_SCHEMA: u32 = 1;
 /// Which document story a change is in.
 ///
 /// Headers, footers and notes are ordinary block content in the same id space as
-/// the body (`docs/140` §11.2 "story"), so they are diffed by the same pipeline;
+/// the body ("story"), so they are diffed by the same pipeline;
 /// the story only says *where*.
 ///
 /// **Every variant is named semantically, not by id.** Every definition id in
@@ -302,7 +302,7 @@ pub struct SideSummary {
 ///
 /// `comparisons` is the alignment-key comparison count. It is the quantity the
 /// doubling guard measures, because a wall clock cannot tell a slow constant
-/// from a quadratic (SKILL §8).
+/// from a quadratic.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiffDiagnostics {

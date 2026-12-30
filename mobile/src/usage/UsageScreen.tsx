@@ -2,10 +2,10 @@ import { formatCount, modelCost, modelFacts, usageSummary, type UsageChartMetric
 import { askApp } from "@misty/work/host/app_requests";
 import { limitProviderNames, type LimitProviderId } from "@misty/work/usage/provider_usage";
 import { unpackReport, usagePeriods, type UsagePeriod } from "@misty/work/usage/usage_requests";
-import { AgentLogo, ChoiceGroup, EmptyState, GroupRow, Notice, Press, RowGroup, SectionHeading, SeriesDot, Text, UsageChart } from "@misty/ui-native";
+import { AgentLogo, Button, ChoiceGroup, EmptyState, GroupRow, Notice, Press, RowGroup, SectionHeading, SeriesDot, Text, UsageChart } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMemo, useState, type ReactNode } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { askAgain, useAsked, useDoing } from "@/model/asked";
 import type { Computer } from "@/model/types";
@@ -179,7 +179,23 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
                     </RowGroup>
                   </View>
                 ) : null}
-                <Text size="meta" tone="muted" className="px-4">Counts what Misty ran on {computer?.name ?? "that computer"}, in every Space.</Text>
+                <View className="flex-row items-center justify-between px-4">
+                  <Text size="meta" tone="muted" className="min-w-0 flex-1">
+                    Counts what Misty ran on {computer?.name ?? "that computer"}, in every Space.
+                  </Text>
+                  <Button
+                    size="sm"
+                    label="Share"
+                    onPress={() => {
+                      const lines = [
+                        `Misty Usage (${days}d on ${computer?.name ?? "computer"})`,
+                        `${headline} (${runs} runs)`,
+                        ...shownModels.slice(0, 5).map((m) => `- ${m.model}: ${formatCount(m.totalTokens)} tokens ${modelCost(m)}`),
+                      ];
+                      void Share.share({ message: lines.join("\n") }).catch(() => undefined);
+                    }}
+                  />
+                </View>
               </>
             ) : (
               <EmptyState title="Nothing was used on this computer in this time" />

@@ -1,25 +1,13 @@
-import type { TabGroupColor } from "@misty/ui";
-
-export { browserHomeUrl } from "@/features/app-windows/addresses/browser_home";
-
-export type WorkspaceSurfaceId = "space" | "agents" | "chats" | "work";
+export type WorkspaceSurfaceId = "space" | "chats" | "work";
 
 export type WorkspaceGroupKey = `space:${string}` | `tool:${WorkspaceSurfaceId}` | `app:${string}`;
 type WorkspaceInstancePolicy = "multiple" | "single";
-type DockMountPolicy = "keep-alive" | "suspend" | "unmount";
 export type DockSplitDirection = "left" | "right" | "up" | "down";
 export type DockDropZone = "center" | DockSplitDirection;
 
-export interface DockWidgetDescriptor<TState = unknown> {
-  kind: WorkspaceSurfaceId;
-  instancePolicy: "singleton" | "per-space" | "multiple";
-  mountPolicy: DockMountPolicy;
-  minimumSize: { width: number; height: number };
-  contentWidth: number;
-  create: () => TState;
-  serialize: (state: TState) => unknown;
-  restore: (snapshot: unknown) => TState;
-  dispose?: (state: TState) => void;
+export interface WorkspaceViewHistory {
+  entries: WorkspaceView[];
+  index: number;
 }
 
 export interface WorkspaceView {
@@ -36,6 +24,8 @@ export interface WorkspaceView {
   state: unknown;
   createdAt: number;
   lastFocusedAt: number;
+  /** Where this tab has been. Its entries carry no history of their own. */
+  history?: WorkspaceViewHistory;
 }
 
 export interface WorkspacePane {
@@ -43,7 +33,8 @@ export interface WorkspacePane {
   id: string;
   views: WorkspaceView[];
   activeViewId: string | null;
-  history?: { entries: WorkspaceView[]; index: number };
+  /** Only in layouts saved before panes had tabs. Each tab keeps its own now. */
+  history?: WorkspaceViewHistory;
 }
 
 interface WorkspaceSplit {
@@ -62,7 +53,6 @@ export interface WorkspaceLayout {
   focusedPaneId: string;
   tabs?: WorkspaceTab[];
   activeTabId?: string;
-  groups?: WorkspaceTabGroup[];
 }
 
 export interface WorkspaceTab {
@@ -70,14 +60,6 @@ export interface WorkspaceTab {
   title?: string;
   root: WorkspaceDockNode;
   focusedPaneId: string;
-  group?: string;
-}
-
-export interface WorkspaceTabGroup {
-  id: string;
-  title: string;
-  color: TabGroupColor;
-  collapsed?: boolean;
 }
 
 export interface OpenWorkspaceSurfaceRequest {

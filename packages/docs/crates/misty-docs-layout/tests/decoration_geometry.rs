@@ -20,21 +20,12 @@
 //! redden on a font change that removes nothing; a guard pinned to the
 //! relationship cannot.
 //!
-//! # The competitive standard
+//! # The rule
 //!
-//! ONLYOFFICE draws the spelling line at the character underline's y, from the
-//! run's own metrics: `sdkjs/word/Editor/Paragraph.js` computes
-//! `UnderlineOffset = lineMetrics.TextDescent * 0.4`, and
-//! `sdkjs/word/Editor/Paragraph/draw/line-draw-state.js`'s
-//! `updateStrikeoutUnderlinePos` sets `underlineY = Baseline - yOffset +
-//! UnderlineOffset` and feeds that same y to `Underline`, `DUnderline` and
-//! `Spelling`. Their newer per-handler path agrees:
-//! `CGraphics.prototype.drawCustomRange` in `sdkjs/word/Drawing/Graphics.js`
-//! takes `baseLine` as a parameter and uses `0.1 * (baseLine - y0) + baseLine`
-//! for a spelling range, `0.2 * …` for a grammar one. Neither reads the line
-//! box. `TextDescent` is also not the line's `TextDescent + TextAscent +
-//! LineGap`, which is what the same file uses for a review RECT — the leading is
-//! deliberately excluded from the mark and included in the region fill.
+//! A spelling or grammar line sits at the character underline's y, from the
+//! run's own metrics; nothing reads the line box. The line's leading is
+//! deliberately excluded from the mark and included in a review rect's region
+//! fill.
 
 use misty_docs_layout::block::BlockFragment;
 use misty_docs_layout::compose::compose_page;

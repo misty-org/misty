@@ -1,6 +1,6 @@
-//! What typed text means, the way Excel (en-US) reads it (`XL-FEAT-001`).
+//! What typed text means, the way Excel (en-US) reads it.
 //!
-//! **One reader for typing and for formulas** (`XL-FEAT-019`). The SDK's
+//! **One reader for typing and for formulas**. The SDK's
 //! `input_edit` uses [`parse`] to decide what a typed entry is; the calc
 //! engine uses [`value_of`] for `VALUE`, `DATEVALUE`, `TIMEVALUE` and the
 //! coercion an operator applies to text (`="1,234"*1`). It lives here, below
@@ -20,7 +20,7 @@
 //! comes from the session clock (the SDK's `Environment::now`). With no clock set
 //! a year-less date is left as text rather than guessed into 1900.
 //!
-//! The plain decimal (`42`, `-0.5`) is deliberately **not** handled here; it
+//! The plain decimal (`-0.5`) is deliberately **not** handled here; it
 //! stays on the original path in `input_edit`, which owns the leading-zero and
 //! finiteness rules. ISO `yyyy-mm-dd` is also left to
 //! [`crate::parse_iso_datetime`] so typing and importing agree. [`value_of`]
@@ -282,7 +282,7 @@ fn fraction(text: &str) -> Option<Entry> {
     let value = whole.parse::<f64>().ok()? + num.parse::<f64>().ok()? / den_value;
     // Excel applies `# ?/?` for a one-digit denominator and `# ??/??` for two,
     // so `0 1/2` reads back as `1/2`, not `0.5`. This was held back while the
-    // renderer drew 0.5 under `# ?/?` as `1  / ` (`XL-FEAT-021`). A
+    // renderer drew 0.5 under `# ?/?` as `1  / `. A
     // three-digit denominator keeps General: which code Excel picks for it is
     // unverified, and a guessed `# ??/??` would round 1/100 to 0 on screen.
     let format = match width {
@@ -680,7 +680,7 @@ pub fn date_and_time_of(text: &str, now: f64) -> Option<(Option<f64>, Option<f64
     }
 }
 
-/// `42`, `-0.5`, `+3`, `.5`, `007`, `5.`: a sign, digits and one point.
+/// `-0.5`, `+3`, `.5`, `007`, `5.`: a sign, digits and one point.
 ///
 /// Spelled out rather than left to `f64::from_str`, which also reads `inf`,
 /// `infinity` and `NaN` — none of which is a number to Excel, and the first

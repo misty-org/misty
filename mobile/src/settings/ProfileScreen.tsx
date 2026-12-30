@@ -106,7 +106,7 @@ export function ProfileScreen({ route, navigation }: NativeStackScreenProps<Page
         open={sheet === "export"}
         onClose={close}
         title="Export your data"
-        body="Everything Misty's server holds about your account, your conversations with agents included, in one file. Links to your files in it work for 15 minutes."
+        body="Everything Misty's server holds about your account, your own conversations with agents included, in one file. Build chats others shared with you aren't included, except what you wrote in them, unless you copied them. Links to your files in it work for 15 minutes."
         confirm="Export"
         onProven={async (proof) => {
           const data = await client.exportData(proof);

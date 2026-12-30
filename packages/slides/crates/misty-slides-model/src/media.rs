@@ -1,4 +1,4 @@
-//! Audio, video and the parts that hold pictures and media (`docs/spec/MEDIA.md`).
+//! Audio, video and the parts that hold pictures and media.
 //!
 //! Every reference is a relationship id: the engine never parses media and
 //! never fetches a target. A media part is known by its [`ContentHash`], and

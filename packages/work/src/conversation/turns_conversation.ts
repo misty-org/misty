@@ -21,6 +21,11 @@ export interface TurnsConversation<T extends ConversationTurn> {
   pendingApprovals: StructuredApprovalRecord[];
 }
 
+const turnTranscriptCache = new WeakMap<
+  ConversationTurn,
+  { key: string; result: StructuredTranscriptResult }
+>();
+
 /** The messages, steps and open questions of a conversation's turns, as every app shows them. */
 export function turnsConversation<T extends ConversationTurn>({
   conversationId,
@@ -29,9 +34,14 @@ export function turnsConversation<T extends ConversationTurn>({
   agent,
   turns,
 }: TurnsConversationInput<T>): TurnsConversation<T> {
-  const perTurn = turns.map((turn) => ({
-    turn,
-    result: buildStructuredTranscript({
+  const baseKey = `${conversationId}\0${title}\0${viewer.id}\0${viewer.name}\0${agent.id}\0${agent.name}\0${agent.engine}`;
+  const perTurn = turns.map((turn) => {
+    const key = `${baseKey}\0${turn.run.id}\0${turn.status}\0${turn.events.length}`;
+    const cached = turnTranscriptCache.get(turn);
+    if (cached && cached.key === key) {
+      return { turn, result: cached.result };
+    }
+    const result = buildStructuredTranscript({
       sessionId: conversationId,
       title,
       viewerUserId: viewer.id,
@@ -39,8 +49,10 @@ export function turnsConversation<T extends ConversationTurn>({
       run: turn.run,
       events: turn.events,
       defaultAssistant: { ...agent, role: "agent" },
-    }),
-  }));
+    });
+    turnTranscriptCache.set(turn, { key, result });
+    return { turn, result };
+  });
   const messages = perTurn.flatMap(({ result }) => result.conversation.messages);
   const approvals = perTurn.flatMap(({ result }) => result.approvals);
   const createdAt = perTurn[0]?.result.conversation.createdAt ?? new Date(0).toISOString();

@@ -1,7 +1,7 @@
 //! Descriptive statistics, distributions, regression and the significance
 //! tests.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -278,8 +278,7 @@ pub(crate) fn eval_percentrank(ev: &mut Evaluator<'_>, sheet: usize, args: &[Exp
     };
     // Truncated, not rounded: PERCENTRANK reports significant digits rather
     // than a rounded value — but with the rounding fuzz PERCENTRANK.EXC has,
-    // so an exact 0.1 that floating point holds as 0.0999… keeps its digit
-    // (`XL-FEAT-132`).
+    // so an exact 0.1 that floating point holds as 0.0999… keeps its digit.
     Value::Number(truncate_digits(rank, digits.min(15)))
 }
 
@@ -465,7 +464,7 @@ pub(crate) fn standard_normal_cdf(z: f64) -> f64 {
 /// and continued fraction converge to 1e-15 — where the Abramowitz & Stegun
 /// rational approximation this replaced was good to only 1.5e-7, visible in
 /// the seventh digit of `NORM.S.DIST`, `ERF` and everything built on them
-/// (`XL-FEAT-013`: `ERF.PRECISE` exists to be precise).
+/// (`ERF.PRECISE` exists to be precise).
 pub(crate) fn erf(x: f64) -> f64 {
     if x == 0.0 {
         return 0.0;
@@ -1148,7 +1147,7 @@ pub(crate) fn eval_prob(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) -> 
 /// AVERAGE, STDEV and VAR `#DIV/0!` (and the population forms too, which need
 /// one value). Code 3 is COUNTA — every non-empty cell, text and logicals
 /// included. It used to be `#DIV/0!` for all but 2 and 3, and 3 counted only
-/// numbers (`XL-FEAT-136`).
+/// numbers.
 pub(crate) fn eval_subtotal(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) -> Value {
     if args.len() < 2 {
         return Value::Error(ErrorValue::Value);
@@ -1183,7 +1182,7 @@ pub(crate) fn eval_subtotal(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr])
                 for at in cells {
                     // MS: nested subtotals "are ignored to avoid double
                     // counting" — the rule AGGREGATE's options 0-3 follow, and
-                    // the same test (`XL-FEAT-132`).
+                    // the same test.
                     if is_subtotal_cell(ev, target, at) {
                         continue;
                     }
@@ -1257,7 +1256,7 @@ pub(crate) fn lookup_compare(a: &Value, b: &Value) -> std::cmp::Ordering {
 }
 
 /// [`lookup_compare`] with numbers equal to 15 significant digits, the
-/// equality `=` uses (`XL-FEAT-011`) — for *finding* a key.
+/// equality `=` uses — for *finding* a key.
 ///
 /// Not for sorting: SORT and SORTBY stay on the exact order, because a
 /// tolerance is not transitive and a sort over a non-transitive order has no
@@ -1372,7 +1371,7 @@ pub(crate) fn rows_to_value(rows: Vec<Vec<Value>>) -> Value {
     }
 }
 
-// --- The 2010 statistics names (XL-FEAT-013) --------------------------------
+// --- The 2010 statistics names --------------------------------
 
 /// The binomial point probability, exact at the edges `p = 0` and `p = 1`
 /// where the log-space form would compute `0 · ln 0`.

@@ -1,12 +1,5 @@
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
-mod applets;
-mod archive;
-pub mod script_mode;
-mod shell;
-
-pub use self::shell::{run_command, terminal};
-
 use std::{ffi::OsStr, path::Path};
 
 pub fn called_as(first: Option<&OsStr>) -> String {
@@ -15,20 +8,6 @@ pub fn called_as(first: Option<&OsStr>) -> String {
         .and_then(Path::file_stem)
         .unwrap_or_default();
     stem.to_string_lossy().to_ascii_lowercase()
-}
-
-const COMMAND_NOT_FOUND: i32 = 127;
-
-pub fn run(args: &[std::ffi::OsString]) -> i32 {
-    let name = called_as(args.first().map(|arg| arg.as_os_str()));
-    applets::run(&name, args).unwrap_or_else(|| {
-        if matches!(name.as_str(), "sh" | "bash") {
-            self::shell::run(args)
-        } else {
-            eprintln!("{name}: not one of Misty's tools");
-            COMMAND_NOT_FOUND
-        }
-    })
 }
 
 #[cfg(test)]

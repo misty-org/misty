@@ -510,24 +510,22 @@ pub fn builtin_registry_with_format_limits(
         .expect("built-in ODT exporter registration is unique");
     // Import only: no exporter is registered, so `.rtf` never appears in
     // `export_formats()` and the UI cannot offer a save format the engine
-    // cannot write (`docs/110` §11 records what a writer would add).
+    // cannot write (the design records what a writer would add).
     registry
         .register_importer(Arc::new(crate::RtfAdapter::new(rtf_limits)))
         .expect("built-in RTF importer registration is unique");
     // Export only, and registered here rather than left to each host to opt
     // into: a capability a host must remember to switch on is a capability
     // some host will ship without, which is the "built but not reachable"
-    // pattern `docs/105` §9 rule 4 names as the most expensive recurring
+    // pattern the design names as the most expensive recurring
     // defect here — the RTF importer landed exactly that way. PDF has no
     // importer, so it never becomes a format the picker offers to open.
     crate::register_pdf_exporter(&mut registry)
         .expect("built-in PDF exporter registration is unique");
-    // Export only, and built in for the same reason PDF is: `docs/153`
-    // `shell.export-markdown`. ONLYOFFICE's Download-as grid offers `MD`; ours
-    // did not. Registered here rather than behind an opt-in so the capability is
-    // reachable in every host rather than in the ones that remembered.
-    // Both ways since `shell.import-markdown`: the importer's probe is
-    // name-only, so a `.txt` still opens as plain text.
+    // Export only, and built in for the same reason PDF is. Registered here
+    // rather than behind an opt-in so the capability is reachable in every host
+    // rather than in the ones that remembered. It imports too: the importer's
+    // probe is name-only, so a `.txt` still opens as plain text.
     let adapter = Arc::new(crate::MarkdownAdapter::default());
     registry
         .register_importer(adapter.clone())
@@ -535,7 +533,7 @@ pub fn builtin_registry_with_format_limits(
     registry
         .register_exporter(adapter)
         .expect("built-in Markdown exporter registration is unique");
-    // Export only, built in for the same reason: `docs/153` `shell.export-html`.
+    // Export only, built in for the same reason: the design `shell.export-html`.
     // Theirs is a zip of markup plus sibling image files; ours is one file with
     // the pictures inside it, which is the local-first argument applied to an
     // export.
@@ -547,7 +545,7 @@ pub fn builtin_registry_with_format_limits(
     registry
         .register_exporter(adapter)
         .expect("built-in HTML exporter registration is unique");
-    // Export only, built in for the same reason: `docs/153` `shell.export-dotx`.
+    // Export only, built in for the same reason: the design `shell.export-dotx`.
     registry
         .register_exporter(Arc::new(crate::DotxAdapter::default()))
         .expect("built-in DOTX exporter registration is unique");
@@ -961,10 +959,10 @@ mod tests {
     /// must say so.
     ///
     /// "The caller asked for `ExportMode::Semantic`" explains the drop; it does
-    /// not make the dropped `customXml` less gone. Doc 35 admits `not-retained`
-    /// only when a report records it, so the same export that silently shed the
-    /// side-table now names it — and the preserving mode, which really does carry
-    /// the part, stays silent.
+    /// not make the dropped `customXml` less gone. The design admits
+    /// `not-retained` only when a report records it, so the same export that
+    /// silently shed the side-table now names it — and the preserving mode, which
+    /// really does carry the part, stays silent.
     #[test]
     fn a_semantic_save_reports_the_opaque_parts_a_preserving_save_would_carry() {
         use std::io::{Cursor, Write as _};
@@ -1282,7 +1280,7 @@ mod tests {
     ///
     /// Before, an edited save wrote the page and word counts the file had when
     /// it was opened — what a file browser or document library shows AS the
-    /// document — exactly as it carried a stale thumbnail before FID-R-05.
+    /// document — exactly as it carried a stale thumbnail.
     #[test]
     fn an_edited_save_leaves_its_stale_statistics_out_and_says_so() {
         use std::io::{Cursor, Read as _, Write as _};

@@ -735,7 +735,7 @@ mod tests {
     }
 
     /// A stream decoded with the wrong key is refused rather than handed to the
-    /// font collection as if it were a face (`40` §3.3 G4, and the difference
+    /// font collection as if it were a face (and the difference
     /// between a substituted face and painted tofu).
     #[test]
     fn a_wrong_key_is_refused_instead_of_yielding_a_bogus_face() {

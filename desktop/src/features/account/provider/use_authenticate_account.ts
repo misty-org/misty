@@ -75,7 +75,7 @@ export function useAuthenticateAccount(
         setUserState(nextUser);
         setAccounts(listSavedAccountSessions());
         if (window.location.pathname.startsWith("/spaces/")) {
-          navigate(routes.agents, {
+          navigate(routes.build, {
             replace: true,
           });
         }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileEntry, Source, SourceStat, TrashedItem } from "@/features/files";
+import type { FileEntry, Source, SourceStat, TrashedItem } from "@/features/file-access";
 import { answer, flush, invoke, refuse, resetNative, sent } from "./tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({
@@ -20,9 +20,9 @@ import { canCreateIn, canPasteIn, createFileActions, type ActionDeps } from "./f
 import { diskItem, sourceItem, trashedItem, type FilesPlace } from "./model";
 import { createBrowserStore } from "./store/browser_store";
 import { setCut, useCut } from "./store/cut_store";
-import type { TransferWhere } from "./transfers";
+import type { TransferWhere } from "./transfers/transfers";
 import { itemTrashWords } from "./trash_words";
-import { usePlacesStore } from "./use_files_places";
+import { usePlacesStore } from "./sidebar/use_files_places";
 
 const entry = (path: string, more: Partial<FileEntry> = {}): FileEntry => ({
   name: path.split("/").pop() ?? path,

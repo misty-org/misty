@@ -1,4 +1,4 @@
-//! PowerPoint's shape experience (`SHAPE-01`): every preset of the Shapes gallery,
+//! PowerPoint's shape experience: every preset of the Shapes gallery,
 //! drawn as an icon by the geometry engine; inserting one at a drawn box; the yellow
 //! adjust handles, which edit `a:avLst`; and the Shape Format tab's fill, outline and
 //! theme styles. Every change is one [`Operation::SetLook`] or `InsertNode`, with its

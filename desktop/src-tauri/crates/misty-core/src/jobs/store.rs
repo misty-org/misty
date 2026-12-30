@@ -6,6 +6,7 @@ use std::{path::Path, time::Duration};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
 
+pub(crate) use crate::clock::now_ms;
 use crate::jobs::{JobId, JobResult, Priority, Progress, Status};
 
 const KEPT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -50,13 +51,6 @@ pub struct JobRow {
 
 pub(crate) struct Store {
     db: Connection,
-}
-
-pub(crate) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 fn row(row: &Row<'_>) -> rusqlite::Result<JobRow> {

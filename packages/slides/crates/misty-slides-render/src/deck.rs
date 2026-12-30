@@ -306,8 +306,8 @@ impl Deck {
         }
     }
 
-    /// The theme slide `index` draws with, its master's: for a host's colour pickers
-    /// (`SHAPE-01`).
+    /// The theme slide `index` draws with, its master's: for a host's colour
+    /// pickers.
     pub fn theme_of_slide(&self, index: usize) -> Option<&Theme> {
         let ordinal = self.parts.structure.slide(index)?;
         self.scene(ordinal).theme

@@ -49,9 +49,8 @@
 //! - **A positioned table does not split across pages.** It is carried as one
 //!   [`PlacedAnchor`], which is a single-page object. Word breaks a tall
 //!   positioned table; we clamp it to the page its anchor resolved on.
-//! - **`w:tblOverlap="never"` is honoured only between positioned tables**
-//!   (ONLYOFFICE's `Correct_Values` rule: push the later table down), not
-//!   against floating drawings.
+//! - **`w:tblOverlap="never"` is honoured only between positioned tables** (the
+//!   later table is pushed down), not against floating drawings.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -243,8 +242,7 @@ pub(crate) fn resolve(
         // paint off the sheet (module docs, "deliberate limits").
         let content = layout.pages[page_index].content_area;
         rect = clamp_to_page(rect, content, layout.pages[page_index].page_size);
-        // `w:tblOverlap="never"`: Word — and ONLYOFFICE's
-        // `CTableAnchorPosition.Correct_Values` — pushes the later table DOWN
+        // `w:tblOverlap="never"`: Word pushes the later table DOWN
         // clear of an earlier one it would cover, never sideways.
         if floating.table.properties.overlap != Some(TableOverlap::Overlap) {
             rect = displace_from_earlier(rect, page_index, &out);
@@ -333,13 +331,13 @@ pub(crate) fn place_floating_tables(
 ///
 /// | `w:tblpPr` | `wp:anchor` | Why |
 /// | --- | --- | --- |
-/// | `horzAnchor="text"` (and absent) | `relativeFrom="column"` | `ST_HAnchor` `text` is the *text column*, and `text` is Word's default when the attribute is omitted. ONLYOFFICE collapses `text` onto `margin` because it has no columns; we have them, so the column frame is used. |
+/// | `horzAnchor="text"` (and absent) | `relativeFrom="column"` | `ST_HAnchor` `text` is the *text column*, and `text` is Word's default when the attribute is omitted. |
 /// | `horzAnchor="margin"` / `"page"` | `margin` / `page` | Same frames. |
 /// | `vertAnchor="text"` (and absent) | `relativeFrom="paragraph"` | Both mean "the current position in the flow". |
 /// | `vertAnchor="margin"` / `"page"` | `margin` / `page` | Same frames. |
 /// | `tblpXSpec` / `tblpYSpec` | `<wp:align>` | The named form wins over the offset (§17.4.58), which is exactly `HorizontalPosition::Align`'s precedence over `Offset`. |
 /// | `tblpX` / `tblpY` (twips) | `<wp:posOffset>` (EMU) | ×635, exact. |
-/// | `tblpYSpec="inline"` | `align="top"` | `ST_YAlign` `inline` has no `wp:align` counterpart; Word (and ONLYOFFICE's `Calculate_Y`) treats it as top-of-frame. |
+/// | `tblpYSpec="inline"` | `align="top"` | `ST_YAlign` `inline` has no `wp:align` counterpart; Word treats it as top-of-frame. |
 /// | the four `*FromText` | `distT`/`distB`/`distL`/`distR` | Same quantity, twips → EMU. |
 /// | — | `wrap="square"` | A positioned table always wraps text; `w:tblpPr` has no wrap-mode attribute. |
 #[must_use]
@@ -405,7 +403,7 @@ fn table_float_anchor(position: &TableFloatPosition) -> DrawingAnchor {
 /// Where each top-level body block landed: its page and its page-local box.
 ///
 /// Built in **one** walk of the layout so resolving many positioned tables never
-/// re-walks the pages (the `paragraph_properties`-in-a-loop trap, `SKILL` §8).
+/// re-walks the pages (the `paragraph_properties`-in-a-loop trap).
 /// A block spanning pages keeps its FIRST page and the union of its boxes there,
 /// which is the flow position a following block resolves against.
 fn flow_positions(
@@ -509,7 +507,7 @@ fn block_id(block: &BlockNode) -> Option<NodeId> {
 }
 
 /// Flows one positioned table through the **same** block pipeline the body uses,
-/// at the width of its own text column (`SKILL`'s uniform-flow rule: no
+/// at the width of its own text column (the house rule uniform-flow rule: no
 /// context-limited feature set for a table just because it floats).
 fn flow_rows(
     document: &Document,
@@ -541,7 +539,7 @@ fn flow_rows(
         // float gate in `crate::anchor` closes the drawing/text-box half of the
         // same problem by deriving placement from the layout; a positioned table
         // is lifted out of the galley before pagination, so it has no fragment
-        // to be absent. `109` FOLD-002.
+        // to be absent.
         &crate::fold::FoldSet::EMPTY,
         fit,
     )
@@ -584,9 +582,8 @@ fn clamp_to_page(rect: Rect, content: Rect, page: Size) -> Rect {
 /// `w:tblOverlap="never"`: push this table down clear of every earlier
 /// positioned table on the same page it would otherwise cover.
 ///
-/// Word — and ONLYOFFICE's `CTableAnchorPosition.Correct_Values` — displaces
-/// **vertically only**; a horizontal shift changes the table's own line breaking
-/// and so cannot be applied after the fact.
+/// Word displaces **vertically only**; a horizontal shift changes the table's
+/// own line breaking and so cannot be applied after the fact.
 fn displace_from_earlier(rect: Rect, page_index: usize, placed: &[ResolvedFloatingTable]) -> Rect {
     let mut rect = rect;
     let mut moved = true;

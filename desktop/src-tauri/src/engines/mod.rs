@@ -4,12 +4,15 @@
 //! the same run events Misty's own agent produces, so one chat shows them all. Misty holds none of
 //! their keys and never reads or reuses their sign-in.
 
+pub mod account_profiles;
 pub(crate) mod acp_core;
 mod acp_session;
 pub(crate) mod agent_host;
 pub mod agy;
+pub mod background_work;
 mod bridge;
 pub mod catalog;
+pub mod cli_manage;
 pub mod extension_repos;
 pub use crate::config::engine_channels as channels;
 pub mod chat_folder;
@@ -17,11 +20,10 @@ pub mod chat_media;
 pub mod claude;
 mod claude_channel;
 pub(crate) mod claude_core;
-pub mod reported;
-
 pub mod codex;
 mod codex_app;
 pub(crate) mod codex_core;
+pub mod codex_goals;
 mod codex_provider_env;
 mod codex_read_only;
 pub(crate) mod codex_rpc;
@@ -39,6 +41,8 @@ mod item_projection;
 pub(crate) mod job;
 mod kept_out;
 pub(crate) mod live_runs;
+pub mod mcp_apps;
+pub mod mcp_manage;
 pub(crate) mod memory_tools;
 pub mod models;
 pub mod modes;
@@ -48,26 +52,27 @@ pub(crate) mod own_turns;
 pub mod plan_review;
 mod reader;
 mod registry;
+pub mod reported;
 pub mod resolve;
 mod run_prompt;
 pub mod runs;
 mod shell_env;
-pub mod skill_manifest;
 pub mod skills_secrets;
 pub mod slash;
 pub(crate) mod space_tools;
 pub mod store;
 pub mod support;
+pub mod thread_fork;
 pub mod thread_turns;
 pub(crate) mod transcripts;
 pub mod turn;
-
-pub(crate) use resolve::command_for_binary;
+pub mod turn_undo;
 
 pub use plan_review::{PlanApproval, PlanReview, PlanReviewKind};
 pub use reader::sweep_staging_dirs;
 pub(crate) use reader::{cleanup_staged_files, read_line_capped, LineRead};
 pub(crate) use registry::kill_process_group;
+pub(crate) use resolve::command_for_binary;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -243,7 +248,10 @@ impl Engine for AcpEngine {
     }
     fn supports_mcp(&self) -> bool {
         // Ante takes no tools from the app that runs it.
-        !matches!(self.0, misty_agents::engine::AcpFlavor::Pi | misty_agents::engine::AcpFlavor::Ante)
+        !matches!(
+            self.0,
+            misty_agents::engine::AcpFlavor::Pi | misty_agents::engine::AcpFlavor::Ante
+        )
     }
     fn supports_web_search(&self) -> bool {
         true
@@ -372,27 +380,76 @@ pub fn installed(engine_id: &str) -> bool {
     (path.is_absolute() && path.is_file()) || resolve::find_program(&bin).is_some()
 }
 
+fn valid_custom_bin(
+    settings: &crate::engines::support::settings::AppSettings,
+    engine_id: &str,
+) -> Option<String> {
+    let custom = settings.bin_override(engine_id)?;
+    let trimmed = custom.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    match crate::engines::support::settings::validate_bin_override(trimmed) {
+        Ok(path) => Some(resolve::resolve_launchable_cli_binary(
+            &path.to_string_lossy(),
+        )),
+        Err(reason) => {
+            eprintln!("[engine] ignoring invalid {engine_id} bin override: {reason}");
+            None
+        }
+    }
+}
+
 pub(crate) fn engine_bin(
     settings: &crate::engines::support::settings::AppSettings,
     engine_id: &str,
 ) -> String {
-    if let Some(custom) = settings.bin_override(engine_id) {
-        let trimmed = custom.trim();
-        if !trimmed.is_empty() {
-            match crate::engines::support::settings::validate_bin_override(trimmed) {
-                Ok(path) => return resolve::resolve_launchable_cli_binary(&path.to_string_lossy()),
-                Err(reason) => {
-                    eprintln!("[engine] ignoring invalid {engine_id} bin override: {reason}");
+    match cli_manage::binary_source_for(engine_id).as_deref() {
+        Some("managed") => {
+            if let Some(managed) = cli_manage::managed_binary_path(engine_id) {
+                return resolve::resolve_launchable_cli_binary(&managed.to_string_lossy());
+            }
+            if engine_id == "codex" {
+                if let Some(from_home) = codex_bin_from_home(settings) {
+                    return from_home;
                 }
             }
+            resolve::resolve_launchable_cli_binary(cli_binary_name(engine_id))
+        }
+        Some("system") => {
+            if engine_id == "codex" {
+                if let Some(from_home) = codex_bin_from_home(settings) {
+                    return from_home;
+                }
+            }
+            resolve::resolve_launchable_cli_binary(cli_binary_name(engine_id))
+        }
+        Some("custom") => {
+            if let Some(custom) = valid_custom_bin(settings, engine_id) {
+                return custom;
+            }
+            if engine_id == "codex" {
+                if let Some(from_home) = codex_bin_from_home(settings) {
+                    return from_home;
+                }
+            }
+            resolve::resolve_launchable_cli_binary(cli_binary_name(engine_id))
+        }
+        _ => {
+            if let Some(custom) = valid_custom_bin(settings, engine_id) {
+                return custom;
+            }
+            if engine_id == "codex" {
+                if let Some(from_home) = codex_bin_from_home(settings) {
+                    return from_home;
+                }
+            }
+            if let Some(managed) = cli_manage::managed_binary_path(engine_id) {
+                return resolve::resolve_launchable_cli_binary(&managed.to_string_lossy());
+            }
+            resolve::resolve_launchable_cli_binary(cli_binary_name(engine_id))
         }
     }
-    if engine_id == "codex" {
-        if let Some(from_home) = codex_bin_from_home(settings) {
-            return from_home;
-        }
-    }
-    resolve::resolve_launchable_cli_binary(cli_binary_name(engine_id))
 }
 type BinaryMark = (u64, Option<std::time::SystemTime>);
 
@@ -460,19 +517,20 @@ pub async fn list() -> Vec<EngineInfo> {
     .await
 }
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "resolves configured engine binary paths, which live outside the file gate"
+)]
 fn list_engines_blocking() -> Vec<(EngineInfo, String)> {
     let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
     crate::engines::support::config::ENGINES
         .iter()
         .map(|id| {
             let engine = engine_by_id(id).expect("known engine");
-            let installed = match settings.bin_override(id) {
-                Some(custom) if !custom.trim().is_empty() => {
-                    crate::engines::support::settings::validate_bin_override(custom).is_ok()
-                }
-                _ if *id == "codex" && codex_bin_from_home(&settings).is_some() => true,
-                _ => resolve::find_cli_binary(cli_binary_name(id), None).is_some(),
-            };
+            let bin = engine_bin(&settings, id);
+            let path = Path::new(&bin);
+            let installed =
+                (path.is_absolute() && path.is_file()) || resolve::find_program(&bin).is_some();
             let info = EngineInfo {
                 id: id.to_string(),
                 name: engine_name(id),
@@ -491,7 +549,7 @@ fn list_engines_blocking() -> Vec<(EngineInfo, String)> {
                 modes: modes::named(engine.as_ref()),
                 plan: engine.plan_approval(),
             };
-            (info, engine_bin(&settings, id))
+            (info, bin)
         })
         .collect()
 }
@@ -509,9 +567,8 @@ pub fn engine_name(id: &str) -> &'static str {
         "pi" => "Pi",
         "muse" => "Muse",
         "fx" => "fx",
-        other => {
-            misty_agents::engine::EngineKind::from_id(other).map_or("Engine", misty_agents::engine::EngineKind::display_name)
-        }
+        other => misty_agents::engine::EngineKind::from_id(other)
+            .map_or("Engine", misty_agents::engine::EngineKind::display_name),
     }
 }
 
@@ -679,8 +736,17 @@ fn prepare_launch(
         ));
     }
     let provider_id = provider_id.filter(|s| !s.trim().is_empty());
-    let provider =
-        crate::engines::support::config::resolve_provider(engine, provider_id.as_deref())?;
+    let is_account_profile = provider_id.as_deref().is_some_and(|pid| {
+        account_profiles::resolve_profile_env(engine, pid)
+            .ok()
+            .flatten()
+            .is_some()
+    });
+    let provider = if is_account_profile {
+        None
+    } else {
+        crate::engines::support::config::resolve_provider(engine, provider_id.as_deref())?
+    };
     let mut channel_env = match provider.as_ref() {
         Some(p) => crate::engines::support::provider_files::channel_env(engine, p)?,
         None => HashMap::new(),
@@ -886,120 +952,8 @@ mod prompt_contribution_tests {
 }
 
 #[cfg(test)]
-mod permission_tests {
-    use super::*;
-
-    #[test]
-    fn every_registered_engine_has_an_adapter() {
-        for id in crate::engines::support::config::ENGINES {
-            assert!(engine_by_id(id).is_some(), "{id}");
-        }
-    }
-
-    fn req(permission: Option<&str>) -> SendRequest {
-        SendRequest {
-            permission: permission.map(str::to_string),
-            ..SendRequest::for_test("/tmp", "hi")
-        }
-    }
-
-    fn build(engine: &dyn Engine, req: &SendRequest) -> Result<BuiltCommand, String> {
-        let _home = crate::engines::support::paths::HOME_ENV_LOCK.lock();
-        engine.build_command(req, "fake-bin")
-    }
-
-    fn argv(engine: &dyn Engine, req: &SendRequest) -> Vec<String> {
-        let built = build(engine, req).unwrap();
-        built
-            .command
-            .as_std()
-            .get_args()
-            .map(|a| a.to_string_lossy().to_string())
-            .collect()
-    }
-
-    #[test]
-    fn unsupported_mode_falls_back_to_first_supported() {
-        let codex = codex::CodexEngine;
-        assert_eq!(codex.resolve_permission(Some("plan")), "plan");
-        assert_eq!(codex.resolve_permission(Some("read-only")), "read-only");
-        assert_eq!(codex.resolve_permission(Some("manual")), "read-only");
-        assert_eq!(codex.resolve_permission(None), "read-only");
-        let grok = grok::GrokEngine;
-        assert_eq!(grok.resolve_permission(Some("auto")), "manual");
-        assert_eq!(grok.resolve_permission(Some("plan")), "plan");
-        assert_eq!(grok.resolve_permission(Some("read-only")), "manual");
-    }
-
-    #[test]
-    fn claude_maps_modes_to_permission_flags() {
-        let e = claude::ClaudeEngine::new();
-        let auto = argv(&e, &req(Some("auto")));
-        assert!(auto.contains(&"--permission-mode".to_string()));
-        assert!(auto.contains(&"acceptEdits".to_string()));
-        assert!(!auto.contains(&"--dangerously-skip-permissions".to_string()));
-        assert!(auto
-            .windows(3)
-            .any(|w| w == ["--allowedTools", "WebSearch", "WebFetch"]));
-
-        let manual = argv(&e, &req(Some("manual")));
-        assert!(manual.contains(&"default".to_string()));
-        assert!(!manual.contains(&"--allowedTools".to_string()));
-
-        let plan = argv(&e, &req(Some("plan")));
-        assert!(plan.contains(&"plan".to_string()));
-
-        let bypass = argv(&e, &req(Some("bypass")));
-        if e.supported_permissions().contains(&"bypass") {
-            assert!(bypass.contains(&"--dangerously-skip-permissions".to_string()));
-            assert!(bypass.contains(&"--settings".to_string()));
-            assert!(!bypass.contains(&"--permission-mode".to_string()));
-        } else {
-            assert!(!bypass.contains(&"--dangerously-skip-permissions".to_string()));
-        }
-    }
-
-    #[test]
-    fn plan_capability_matrix_matches_the_adapter_evidence() {
-        let typed: Vec<(Box<dyn Engine>, plan_review::PlanReviewKind)> = vec![
-            (
-                Box::new(codex::CodexEngine),
-                plan_review::PlanReviewKind::NextTurn,
-            ),
-            (
-                Box::new(grok::GrokEngine),
-                plan_review::PlanReviewKind::NativeRequest,
-            ),
-        ];
-        for (engine, kind) in typed {
-            let id = engine.id().to_string();
-            match engine.plan_approval() {
-                PlanApproval::Typed { review_kind, .. } => assert_eq!(review_kind, kind, "{id}"),
-                other => panic!("{id} must be Typed, got {other:?}"),
-            }
-            assert!(
-                engine.supported_permissions().contains(&"plan"),
-                "{id} picker must offer plan"
-            );
-        }
-    }
-
-    #[test]
-    fn claude_passes_granted_dirs_as_add_dir() {
-        let e = claude::ClaudeEngine::new();
-        let mut r = req(Some("auto"));
-        r.additional_dirs = vec![
-            "/data/shared".to_string(),
-            "/tmp".to_string(),
-            "   ".to_string(),
-            "/data/shared".to_string(),
-        ];
-        let args = argv(&e, &r);
-        let pairs: Vec<&[String]> = args.windows(2).filter(|w| w[0] == "--add-dir").collect();
-        assert_eq!(pairs.len(), 1, "{args:?}");
-        assert_eq!(pairs[0][1], "/data/shared");
-    }
-}
+#[path = "permission_tests.rs"]
+mod permission_tests;
 #[cfg(test)]
 mod codex_home_bin_tests {
     use super::*;

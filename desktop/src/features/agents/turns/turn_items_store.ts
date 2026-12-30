@@ -7,26 +7,72 @@ import {
   applyOutput,
   emptyTurnItems,
   seedItems,
+  terminalStatus,
   type TurnItems,
 } from "@misty/work/turns/turn_items";
 import { engineOutputOf, itemsOfEvents } from "@misty/work/turns/run_items";
 import { turnView, type TurnView } from "@misty/work/turns/turn_view";
 
 /** A turn's items, whether they were rebuilt from saved events, and whether live engine deltas feed them. */
-type StoredTurnItems = TurnItems & { rebuilt?: boolean; liveStream?: boolean };
+type StoredTurnItems = TurnItems & {
+  rebuilt?: boolean;
+  liveStream?: boolean;
+  sourceItems?: readonly Item[];
+};
 
 interface TurnItemsStore {
   byRun: Record<string, StoredTurnItems>;
+  interactiveKey: string;
 }
 
-export const useTurnItemsStore = create<TurnItemsStore>(() => ({ byRun: {} }));
+function isRunInteractive(state: TurnItems | undefined): boolean {
+  if (!state) return false;
+  for (const id of state.order) {
+    const item = state.items[id];
+    if (!item) continue;
+    if (
+      (item.type === "approval_request" && !terminalStatus(item.status)) ||
+      (item.type === "input_request" && item.answers == null && !terminalStatus(item.status)) ||
+      (item.type === "proposed_plan" &&
+        (item.streaming || item.review.state === "waiting" || item.review.state === "draft"))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function computeInteractiveKey(byRun: Record<string, StoredTurnItems>): string {
+  const active: string[] = [];
+  for (const [runId, state] of Object.entries(byRun)) {
+    if (isRunInteractive(state)) active.push(runId);
+  }
+  return active.join("\0");
+}
+
+function updateRunEntry(
+  state: TurnItemsStore,
+  runId: string,
+  nextEntry: StoredTurnItems,
+): TurnItemsStore {
+  const prevEntry = state.byRun[runId];
+  if (prevEntry === nextEntry) return state;
+  const byRun = { ...state.byRun, [runId]: nextEntry };
+  const wasInteractive = isRunInteractive(prevEntry);
+  const nowInteractive = isRunInteractive(nextEntry);
+  const interactiveKey =
+    wasInteractive === nowInteractive ? state.interactiveKey : computeInteractiveKey(byRun);
+  return { byRun, interactiveKey };
+}
+
+export const useTurnItemsStore = create<TurnItemsStore>(() => ({ byRun: {}, interactiveKey: "" }));
 
 function change(runId: string, next: (current: StoredTurnItems) => StoredTurnItems) {
   if (!runId) return;
   useTurnItemsStore.setState((state) => {
     const current = state.byRun[runId] ?? emptyTurnItems();
     const changed = next(current);
-    return changed === current ? state : { byRun: { ...state.byRun, [runId]: changed } };
+    return changed === current ? state : updateRunEntry(state, runId, changed);
   });
 }
 
@@ -73,19 +119,26 @@ export function seedTurnItems(runId: string, items: readonly Item[]) {
   useTurnItemsStore.setState((state) => {
     const current = state.byRun[runId];
     if (current?.liveStream && current.ended) return state;
-    return {
-      byRun: { ...state.byRun, [runId]: { ...seedItems(items), ended: true } },
-    };
+    if (current?.ended && current.sourceItems === items) return state;
+    return updateRunEntry(state, runId, {
+      ...seedItems(items),
+      ended: true,
+      sourceItems: items,
+    });
   });
 }
 
 export function baseTurnItems(runId: string, items: readonly Item[]) {
   if (!runId) return;
   useTurnItemsStore.setState((state) => {
-    if (state.byRun[runId]?.liveStream) return state;
-    return {
-      byRun: { ...state.byRun, [runId]: { ...seedItems(items), rebuilt: true } },
-    };
+    const current = state.byRun[runId];
+    if (current?.liveStream) return state;
+    if (!current?.ended && current?.rebuilt && current.sourceItems === items) return state;
+    return updateRunEntry(state, runId, {
+      ...seedItems(items),
+      rebuilt: true,
+      sourceItems: items,
+    });
   });
 }
 
@@ -94,6 +147,39 @@ export function useTurnItems(runId: string | undefined): TurnItems | undefined {
 }
 
 let watching = false;
+type BufferedDelta = Extract<EngineOutput, { type: "item_delta" }>;
+const pendingDeltas = new Map<string, BufferedDelta[]>();
+let deltaFrame = 0;
+
+function flushPendingDeltas(onlyRunId?: string) {
+  if (onlyRunId !== undefined) {
+    const queued = pendingDeltas.get(onlyRunId);
+    if (!queued?.length) return;
+    pendingDeltas.delete(onlyRunId);
+    change(onlyRunId, (current) => {
+      let next = current;
+      for (const delta of queued) next = applyOutput(next, delta);
+      return next === current && current.liveStream ? current : { ...next, liveStream: true };
+    });
+    return;
+  }
+  deltaFrame = 0;
+  if (pendingDeltas.size === 0) return;
+  const entries = [...pendingDeltas.entries()];
+  pendingDeltas.clear();
+  useTurnItemsStore.setState((state) => {
+    let nextState = state;
+    for (const [runId, queued] of entries) {
+      const current = nextState.byRun[runId] ?? emptyTurnItems();
+      let next = current;
+      for (const delta of queued) next = applyOutput(next, delta);
+      if (next !== current || !current.liveStream) {
+        nextState = updateRunEntry(nextState, runId, { ...next, liveStream: true });
+      }
+    }
+    return nextState;
+  });
+}
 
 export function watchTurnItems() {
   if (watching) return;
@@ -101,7 +187,28 @@ export function watchTurnItems() {
   try {
     watchAllRunEvents((runId, event) => {
       const output = engineOutputOf(event);
-      if (output) applyTurnOutput(runId, output);
+      if (!output) return;
+      if (output.type === "item_delta" && typeof requestAnimationFrame === "function") {
+        let list = pendingDeltas.get(runId);
+        if (!list) {
+          list = [];
+          pendingDeltas.set(runId, list);
+        }
+        const prev = list[list.length - 1];
+        if (
+          prev &&
+          prev.data.itemId === output.data.itemId &&
+          prev.data.field === output.data.field
+        ) {
+          prev.data = { ...prev.data, chunk: prev.data.chunk + output.data.chunk };
+        } else {
+          list.push({ type: "item_delta", data: { ...output.data } });
+        }
+        if (!deltaFrame) deltaFrame = requestAnimationFrame(() => flushPendingDeltas());
+        return;
+      }
+      flushPendingDeltas(runId);
+      applyTurnOutput(runId, output);
     });
   } catch {
     watching = false;
@@ -118,7 +225,7 @@ export async function restoreTurnItems(runId: string): Promise<TurnItems | undef
   const state = follow ? itemsOfEvents(follow.events) : undefined;
   if (!state) return undefined;
   useTurnItemsStore.setState((current) =>
-    current.byRun[runId] ? current : { byRun: { ...current.byRun, [runId]: state } },
+    current.byRun[runId] ? current : updateRunEntry(current, runId, state),
   );
   return useTurnItemsStore.getState().byRun[runId];
 }

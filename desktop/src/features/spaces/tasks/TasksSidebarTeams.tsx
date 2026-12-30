@@ -16,10 +16,10 @@ import {
   StarOff,
   type LucideIcon,
 } from "lucide-react";
-import { FoldChevron, IconButton, MenuItem, MenuSeparator, usePointerReorder } from "@misty/ui";
+import { IconButton, MenuItem, MenuSeparator, NavBranch, usePointerReorder } from "@misty/ui";
 import type { SpaceTeam } from "@misty/work/tasks/task_types";
-import { projectRepositoryPort } from "./project_ports";
-import { useProjectCheckout } from "./project_repository_store";
+import { projectRepositoryPort } from "@/features/spaces/code-review/project_ports";
+import { useProjectCheckout } from "@/features/spaces/code-review/project_repository_store";
 import { failed } from "./task_errors";
 import { sameScope, type TaskScope, type TeamPlace } from "./task_scope";
 import { sidebarParts } from "./tasks_sidebar";
@@ -111,13 +111,14 @@ function TeamRows({
         bright={here}
         aria-expanded={open}
         shortcut={shortcut}
-        trailing={<FoldChevron open={open} />}
+        fold
         menu={() => <TeamMenuItems s={s} team={team} />}
         data-reorder-handle=""
         onClick={() => sidebarParts.toggle(part)}
       />
-      {open
-        ? rows.map(({ kind, label, Icon }) => (
+      {open ? (
+        <NavBranch under="glyph">
+          {rows.map(({ kind, label, Icon }) => (
             <PlaceRow
               key={kind}
               inset
@@ -128,8 +129,9 @@ function TeamRows({
               countLabel="in triage"
               onClick={() => s.go({ kind, id: team.id } as TaskScope)}
             />
-          ))
-        : null}
+          ))}
+        </NavBranch>
+      ) : null}
     </div>
   );
 }

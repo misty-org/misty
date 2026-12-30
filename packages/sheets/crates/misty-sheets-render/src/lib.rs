@@ -21,7 +21,7 @@ pub mod pdf;
 mod tile;
 
 /// Japanese, Chinese and Korean faces, re-exported for hosts that drive this
-/// crate (`XL-FEAT-140`): register the slices, set the default region.
+/// crate: register the slices, set the default region.
 pub use misty_fonts::cjk;
 
 pub use tile::render_tile_png;
@@ -182,7 +182,7 @@ fn draw_item(
             // whole range — which erases the gridlines `draw_gridlines` laid
             // down between the cells it covers, since they are not cell
             // boundaries any more. A merged header still ruled into three is
-            // the visible half of RND-03.
+            // the visible half of the defect.
             let mut ground = Paint::default();
             ground.set_color(
                 fill.as_deref()
@@ -510,9 +510,10 @@ fn draw_wedge(
 /// *is* the extent in OOXML — dragging a corner handle in Excel distorts the
 /// picture, and a `twoCellAnchor` records the result — so fitting it inside and
 /// centring it would put the picture somewhere the file does not say it is.
-/// Note that the editor canvas does letterbox (`drawImages` in
-/// `webapp/editor.js`), so the two disagree today; the canvas is the one that
-/// does not match Excel, and that is tracked rather than silently copied here.
+/// Note that the editor canvas does letterbox (`drawImages` in misty-ui's
+/// `sheets/src/editor.core.ts`), so the two disagree today; the canvas is the
+/// one that does not match Excel, and that is tracked rather than silently
+/// copied here.
 fn draw_image(
     pixmap: &mut Pixmap,
     rect: &LayoutRect,
@@ -568,14 +569,14 @@ const DEFAULT_FONT_PT: f32 = 11.0;
 /// reads as sitting inside the cell rather than as the cell's own fill.
 /// Whether this build can shape text.
 ///
-/// `ADR-018` gates shaping behind a Cargo feature — on for native, off for
+/// The design gates shaping behind a Cargo feature — on for native, off for
 /// WebAssembly, where the browser has a shaper already and the bundle does not
-/// need a second one. [`64`](../../../docs/64-TEXT-SHAPING.md) promises that a
+/// need a second one. The design promises that a
 /// build without it **says so** "rather than silently producing wrong output …
 /// a caller rendering a thumbnail can then decide, rather than discovering it
 /// from a customer".
 ///
-/// Nothing could be asked until now (`DOC-031`). A caller that renders Arabic,
+/// Nothing could be asked until now. A caller that renders Arabic,
 /// Hebrew, Devanagari or Thai on an unshaped build gets a picture with the
 /// glyphs in the wrong order and no indication of it, which is the one outcome
 /// that promise rules out.
@@ -606,7 +607,7 @@ pub const DEFAULT_DATA_BAR: &str = "638EC6";
 ///
 /// **The canvas in the editor draws its own bars**, because there is no display
 /// list on that side of the WebAssembly boundary — building one is a far larger
-/// change than `RND-08` reads as. What that row is actually about is the two
+/// change than it sounds. What matters here is the two
 /// renderers being able to disagree, and they could: the inset, the alpha and
 /// the default colour were written out twice, in Rust and in JavaScript, and
 /// agreed only because somebody had copied them across.
@@ -727,7 +728,7 @@ fn draw_glyphs(
     // Per character: the face `TextFaces` resolves it to — the cell's own,
     // a CJK slice, or the coverage fallback — so the run stays metric-correct
     // across faces, and a CJK character whose slice has not loaded keeps its
-    // one-em gap (`XL-FEAT-140`). The PDF writer and `advance_width` resolve
+    // one-em gap. The PDF writer and `advance_width` resolve
     // through the same type, so all three agree.
     let resolved: Vec<(char, fonts::Resolved)> =
         content.chars().map(|ch| (ch, faces.resolve(ch))).collect();

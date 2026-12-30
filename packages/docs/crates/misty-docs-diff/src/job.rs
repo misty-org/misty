@@ -2,19 +2,19 @@
 //!
 //! # Why a job and not a function
 //!
-//! Diffing two documents is unambiguously O(document), and SKILL §8 is explicit:
-//! anything O(document) must not run on the main thread, must show real progress,
-//! and must be cancellable. A `fn diff(a, b) -> VersionDiff` can satisfy none of
-//! those three from inside wasm — once it is entered, the thread is gone until it
-//! returns.
+//! Diffing two documents is unambiguously O(document), and the house rule is
+//! explicit: anything O(document) must not run on the main thread, must show real
+//! progress, and must be cancellable. A `fn diff(a, b) -> VersionDiff` can
+//! satisfy none of those three from inside wasm — once it is entered, the thread
+//! is gone until it returns.
 //!
 //! So the engine exposes a **budgeted coroutine**: [`DiffJob::step`] does at most
 //! `budget` units of work and returns, the [`Progress`] it returns is real (it
 //! counts blocks actually projected), and
 //! [`DiffJob::cancel`] takes effect at the next step boundary. The host decides
-//! the thread. That is the same shape `webapp/src/background_measure.mjs` already
-//! uses to measure the rest of a long document between frames, and it is what
-//! lets this work in a Worker **or** on the main thread without the engine
+//! the thread. That is the same shape misty-ui's `docs/src/background_measure.ts`
+//! already uses to measure the rest of a long document between frames, and it is
+//! what lets this work in a Worker **or** on the main thread without the engine
 //! knowing which.
 //!
 //! # The job holds no borrow
@@ -899,7 +899,7 @@ impl DiffJob {
     ///
     /// Move detection is a **hash join**: unmatched blocks are bucketed by
     /// subtree hash and a pair is a move only when the hash occurs exactly once
-    /// on each side. That is `docs/140` §11.2 step 6's confidence threshold made
+    /// on each side. That is the confidence threshold made
     /// concrete, and it is O(u) rather than the O(u²) a pairwise search would
     /// cost. Content-identical-but-ambiguous regions are reported as a deletion
     /// plus an insertion with an `AmbiguousMatch` finding, never as a guess.

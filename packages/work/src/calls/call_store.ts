@@ -91,7 +91,7 @@ export const useCallStore = create<CallState>((set, get) => ({
   },
   setLive() {
     const active = get().active;
-    if (active) set({ active: { ...active, state: "live" } });
+    if (active && active.state !== "live") set({ active: { ...active, state: "live" } });
   },
   setAnswered() {
     const active = get().active;

@@ -4,7 +4,7 @@
 //! comment action and every accept/reject decision the editor offers, as pure
 //! functions of a document and two id sources.
 //!
-//! This is `docs/178` §8 prerequisite A1. These bodies used to be methods on
+//! This is the design prerequisite A1. These bodies used to be methods on
 //! `misty-docs-wasm`'s `WasmDocument`, so a native caller (the Native SDK, the
 //! MCP server) could only make a suggestion by writing a second lowering, which
 //! would drift from the editor's. Now the editor's methods are thin wrappers that
@@ -148,7 +148,7 @@ const MAX_MENTION_LINK_BYTES: usize = 2048;
 
 /// The comment body: one paragraph whose mention spans are hyperlink runs to their links.
 ///
-/// **The shape is the editor's, not a measured Word one.** `docs/175` §12 Q4 asks for Word's
+/// **The shape is the editor's, not a measured Word one.** The design asks for Word's
 /// own mention shape to be measured from a Word-authored file before the model is extended;
 /// none is in the corpus. So the model is **not** extended: a mention is the existing
 /// `Hyperlink` inline around the `@Name` run, which every reader already round-trips, and
@@ -858,7 +858,7 @@ pub fn suggest_delete(
 
 /// One paragraph's share of a suggested deletion, applied to a review body that
 /// may hold several paragraphs. Single- and cross-paragraph deletion share it,
-/// so both follow docs/86 decision 2 the same way: the author's own pending
+/// so both follow the design the same way: the author's own pending
 /// insertions are removed outright and only accepted text is suggested deleted.
 #[allow(clippy::too_many_arguments)]
 fn suggest_deletion_into_body(

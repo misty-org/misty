@@ -21,7 +21,6 @@ export const settingsSectionIds = [
   "appearance",
   "display",
   "source-control",
-  "projects",
   "diffs",
   "worktrees",
   "files-access",

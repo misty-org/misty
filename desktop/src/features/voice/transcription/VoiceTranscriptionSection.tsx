@@ -10,7 +10,7 @@ import {
   readModels,
   useModelDownload,
   type VoiceModel,
-} from "./local_models";
+} from "@/native/speech_models";
 
 interface Catalog {
   status: WhisperServerStatus;
@@ -166,7 +166,7 @@ export function VoiceTranscriptionSection() {
     <>
       <Row
         label="Transcribe with"
-        description={`Buddy on this computer uses ${backend}. Calls and shared voice channels have separate settings.`}
+        description={`Buddy and calls with agents use ${backend} on this computer. Calls with people have separate settings.`}
       >
         <Button onClick={() => openSettings("agents-buddy", "Voice transcription")}>
           Buddy settings

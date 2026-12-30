@@ -18,7 +18,6 @@ export function installMistyDeepLinkHandler(
   let unlisten: UnlistenFn | null = null;
   let lastCurrentSignature: string | null = null;
   let lastHandledAt = 0;
-  const currentUrlPoll: number | null = null;
   const handleUrls = async (urls: string[] | null, source: "current" | "event") => {
     if (!active || !urls) return;
     const mistyUrls = urls.filter((url) => !isWebUrl(url));
@@ -60,7 +59,6 @@ export function installMistyDeepLinkHandler(
     active = false;
     window.removeEventListener("focus", handleCurrentUrls);
     document.removeEventListener("visibilitychange", handleVisibleCurrentUrls);
-    if (currentUrlPoll !== null) window.clearInterval(currentUrlPoll);
     if (unlisten) void unlisten();
   };
 }
@@ -96,7 +94,11 @@ export function routeForMistyDeepLink(
   if (first === "open") {
     return normalizeDeepLinkRoute(rest, url.search, isRouteAllowed);
   }
-  if (first === "auth" && rest[0] === "google" && rest[1] === "complete") {
+  if (
+    first === "auth" &&
+    (rest[0] === "google" || rest[0] === "github" || rest[0] === "apple") &&
+    rest[1] === "complete"
+  ) {
     deliverGoogleSignInCode(url.searchParams.get("code") ?? "");
     return null;
   }

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Insert ▸ Text from file (`docs/153` `page.textFromFile`): another document's
-//! body, merged in at the caret as ONE undoable action.
+//! Insert ▸ Text from file: another document's body, merged in at the caret as
+//! ONE undoable action.
 //!
 //! # What Word does, and what this does
 //!
-//! Word's Insert ▸ Object ▸ Text from File (ONLYOFFICE: `btnTextFromFile`,
-//! `web-apps/apps/documenteditor/main/app/view/Toolbar.js`) opens a DOCX, ODT,
+//! Word's Insert ▸ Object ▸ Text from File opens a DOCX, ODT,
 //! RTF or text file and puts its content where the insertion point is, keeping
 //! the source's formatting. A style the destination already has (by name) takes
 //! the destination's definition, which is Word's "use destination styles" rule

@@ -178,7 +178,7 @@ mod tests {
             "render-control",
             "misty-agent-01951d32-40ac-7000-8000-000000000001",
             "misty-main",
-            "space-personal",
+            "window-template",
         ] {
             assert!(!allows(label), "{label}");
         }

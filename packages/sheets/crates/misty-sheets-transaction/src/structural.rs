@@ -133,7 +133,7 @@ pub(crate) enum ShiftKind {
 
 /// The lines of the other axis a structural edit is confined to, inclusive —
 /// `None` for whole rows or columns, `Some` for Insert/Delete Cells with a
-/// shift (`XL-UX-173`), which moves only the cells in the block's columns
+/// shift, which moves only the cells in the block's columns
 /// (rows).
 pub(crate) type Cross = Option<(u32, u32)>;
 
@@ -444,7 +444,7 @@ fn shift_metadata_block(
 /// Returns the inverse — the matching delete, plus restores when the insert
 /// had to clip something at the edge of the grid.
 ///
-/// # Refused at the edge of the grid (`XL-FEAT-126`)
+/// # Refused at the edge of the grid
 ///
 /// An insert pushes the last `count` lines off the grid. If anything there is
 /// *content* — see [`edge_loss`] — the insert is refused with
@@ -660,12 +660,12 @@ pub(crate) fn delete(
     let restores = snapshot_for_delete(workbook, sheet, axis, at, cross);
     // Names live outside the grid, so re-opening the band cannot bring back one
     // the delete turned into `#REF!`: the snapshot has to. Taken for a whole
-    // line as well as a block (XL-FEAT-157) — it used to be the block's alone,
+    // line as well as a block — it used to be the block's alone,
     // and undoing a row delete left the name broken.
     let names_restore = Some(Operation::SetDefinedNames(workbook.defined_names.clone()));
     let metadata_restore = snapshot_metadata(workbook, sheet);
     // A pivot reading this sheet usually *lives* on another one, and the
-    // snapshot above covers only this sheet — so until `PIV-06` the delete's
+    // snapshot above covers only this sheet — so earlier the delete's
     // inverse could not restore the source rectangle it had just shrunk, let
     // alone the fields it now renumbers. Snapshotted before mutation, like
     // everything else here.
@@ -673,9 +673,9 @@ pub(crate) fn delete(
     // and `rewrite_chart_series` below rewrites series across the *whole*
     // workbook. Until this, a delete on `Data` broke a chart on `Report` and the
     // inverse could not put it back: undo re-opened the band and left the series
-    // at `#REF!`, permanently. Exactly the shape `PIV-06` fixed for pivots one
-    // line above — and `sheets_charting` already existed for the `RemoveSheet`
-    // path, so what was missing was the call, not the machinery.
+    // at `#REF!`, permanently. Exactly the shape an earlier change fixed for
+    // pivots one line above — and `sheets_charting` already existed for the
+    // `RemoveSheet` path, so what was missing was the call, not the machinery.
     //
     // One list, deduplicated: a sheet holding both a pivot and a chart on this
     // data would otherwise be snapshotted twice, and the second restore would
@@ -1400,7 +1400,7 @@ impl_positional!(crate::SheetMetadata);
 /// Bump `cell`'s along-axis coordinate by `count` if it sits on or after `at`,
 /// stopping at the last line of the grid.
 ///
-/// The stop is what clips a range reaching the edge (`XL-FEAT-126`); anything
+/// The stop is what clips a range reaching the edge; anything
 /// that would be *lost* there was refused by [`edge_loss`] before this runs.
 fn insert_coord(axis: Axis, cell: &mut CellRef, at: u32, count: u32) {
     let coord = axis.coord(*cell);
@@ -1789,12 +1789,12 @@ struct RewriteCtx<'a> {
     kind: ShiftKind,
     at: u32,
     count: u32,
-    /// Set when an insert pushed a reference against the edge of the grid
-    /// (`XL-FEAT-126`): a range clamped at the last line, or a single
+    /// Set when an insert pushed a reference against the edge of the grid: a
+    /// range clamped at the last line, or a single
     /// reference turned `#REF!`. The matching delete cannot undo either, so
     /// the caller keeps the original for the inverse.
     clipped: std::cell::Cell<bool>,
-    /// The band a block shift is confined to (`XL-UX-173`); `None` for whole
+    /// The band a block shift is confined to; `None` for whole
     /// lines.
     cross: Cross,
 }
@@ -1858,8 +1858,9 @@ fn rewrite_all_formulas(
         // addresses — "is this reference at or past the insertion point" is a
         // question about an address, not an offset — so the tree is resolved
         // against its own cell first and re-stored after. The rewrite itself is
-        // unchanged by `PERF-11`, which is the point: what moving a formula
-        // does to its meaning is handled where the cells move, not here.
+        // unchanged by relative storage, which is the point: what moving a
+        // formula does to its meaning is handled where the cells move, not
+        // here.
         let origin = Origin::at(job.at.row, job.at.col);
         let absolute = restore_at(&job.expr, origin, ABSOLUTE);
         let rewritten = restore_at(&rewrite_expr(&absolute, &ctx), ABSOLUTE, origin);
@@ -1883,7 +1884,7 @@ fn rewrite_all_formulas(
 ///
 /// `structural.rs` shifts merges, sizing, hidden sets, the freeze boundary,
 /// outline levels, tables and autofilters — everything position-indexed except
-/// this, until `FID-24`. A name pointing at `A10` still pointed at `A10` after
+/// this. A name pointing at `A10` still pointed at `A10` after
 /// five rows were inserted above it, so every formula using that name silently
 /// read different cells. Silent is the whole of the problem: nothing is marked
 /// `#REF!`, nothing is refused, the number just changes.
@@ -2078,7 +2079,7 @@ fn shift_drawings_and_pivot_sources(workbook: &mut Workbook, sheet: usize, shift
 /// `u32` addressing a cache field, and `<field x="…"/>` must name one that
 /// exists — neither end has a "broken" value to write. An out-of-range index is
 /// not a broken field, it is a file Excel opens as damaged, which is the fault
-/// `PIV-05` closed on the import side.
+/// an earlier change closed on the import side.
 ///
 /// So a field whose column is deleted is **dropped**, which is what Excel does,
 /// and which is also the convention every other position-indexed thing on this
@@ -2199,8 +2200,8 @@ fn sheets_sourcing(workbook: &Workbook, sheet: usize) -> Vec<usize> {
 ///
 /// A chart read from a file also has a retained part holding these same
 /// references, and that part is what the writer emits. Shifting the model
-/// therefore fixes what is drawn on screen but not yet what is saved — see
-/// `FID-27`, which is that half.
+/// therefore fixes what is drawn on screen but not yet what is saved —, which
+/// is that half.
 fn rewrite_chart_series(workbook: &mut Workbook, target: &str, shift: Shift) -> bool {
     let Shift {
         axis,
@@ -2830,11 +2831,11 @@ fn moved_reference(
 
 /// Defined names that must be repointed because the cells they name were moved.
 ///
-/// The sibling of [`repointed_after_move`] for names rather than formulas.
-/// `FID-24` made an insert or a delete shift defined names; a **cut** left them
-/// behind, so `Rate` went on meaning `$A$1` after `$A$1` had gone to `G6` and
-/// every formula using the name silently read the wrong cell. A name is the
-/// indirection people reach for precisely so they do not have to track
+/// The sibling of [`repointed_after_move`] for names rather than formulas. An
+/// earlier change made an insert or a delete shift defined names; a **cut**
+/// left them behind, so `Rate` went on meaning `$A$1` after `$A$1` had gone to
+/// `G6` and every formula using the name silently read the wrong cell. A name
+/// is the indirection people reach for precisely so they do not have to track
 /// addresses, which makes it the worst place for an address to go stale.
 ///
 /// Returns the whole list when anything changed, because that is the shape

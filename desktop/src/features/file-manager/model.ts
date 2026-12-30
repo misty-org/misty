@@ -5,7 +5,7 @@ import type {
   ShownItem,
   SourceStat,
   TrashedItem,
-} from "@/features/files";
+} from "@/features/file-access";
 
 export type FilesPlace =
   | { kind: "disk"; path: string }
@@ -183,13 +183,6 @@ export const idAt = ({ source, path }: Spot) => (source === undefined ? path : `
 export const takesItems = (item: FileItem) =>
   item.folder &&
   (item.source.kind === "disk" || (item.source.kind === "source" && item.source.writable));
-
-const nameOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-
-export function finderOrder(a: FileItem, b: FileItem): number {
-  if (a.folder !== b.folder) return a.folder ? -1 : 1;
-  return nameOrder.compare(a.name, b.name);
-}
 
 export function diskItem(entry: FileEntry): FileItem {
   return {

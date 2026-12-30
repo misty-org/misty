@@ -66,17 +66,19 @@ fn setting(flavor: AcpFlavor) -> Option<Setting> {
             ..mode("ask", Some("smart"), "bypass")
         },
         AcpFlavor::Hermes => mode("ask", None, "session"),
+        AcpFlavor::Reasonix => mode("default", None, "bypass"),
         _ => return None,
     })
 }
 
 /// The value this agent needs for the person's chosen mode, if it has a setting for it.
+/// In Misty's Auto judge mode, keep the CLI in its asking mode so every file write and command
+/// routes through `MistyGate` (`auto_judge::evaluate`, hardcoded guardrails, and plain-word rules).
 pub fn value(flavor: AcpFlavor, mode: MistyMode) -> Option<&'static str> {
     let setting = setting(flavor)?;
     Some(match mode {
-        MistyMode::Supervised | MistyMode::Plan => setting.ask,
+        MistyMode::Supervised | MistyMode::Plan | MistyMode::Auto => setting.ask,
         MistyMode::AcceptEdits => setting.edits.unwrap_or(setting.ask),
-        MistyMode::Auto => setting.auto.unwrap_or(setting.ask),
         MistyMode::FullAccess => setting.full,
     })
 }
@@ -149,6 +151,50 @@ pub(super) fn env(flavor: AcpFlavor, asks: bool, env: &mut Vec<(OsString, OsStri
         AcpFlavor::Hermes => unset(env, "HERMES_YOLO_MODE"),
         AcpFlavor::Dsh => unset(env, "DSH_PERMISSION_MODE"),
         AcpFlavor::OpenCode => ask_by_config(env, "OPENCODE", rules("build"), asks),
+        AcpFlavor::OpenRouter => {
+            let base = env
+                .iter()
+                .find(|(key, _)| key.to_str() == Some("OPENROUTER_BASE_URL"))
+                .and_then(|(_, value)| value.to_str())
+                .filter(|url| !url.trim().is_empty())
+                .unwrap_or("https://openrouter.ai/api/v1")
+                .to_owned();
+            let provider = json!({
+                "provider": {
+                    "openrouter": {
+                        "options": {
+                            "baseURL": base,
+                            "apiKey": "{env:OPENROUTER_API_KEY}"
+                        }
+                    }
+                }
+            });
+            merge_opencode_config(env, provider);
+            ask_by_config(env, "OPENCODE", rules("build"), asks);
+        }
+        AcpFlavor::HuggingFace => {
+            let base = env
+                .iter()
+                .find(|(key, _)| key.to_str() == Some("HF_BASE_URL"))
+                .and_then(|(_, value)| value.to_str())
+                .filter(|url| !url.trim().is_empty())
+                .unwrap_or("https://router.huggingface.co/v1")
+                .to_owned();
+            let provider = json!({
+                "provider": {
+                    "huggingface": {
+                        "npm": "@ai-sdk/openai-compatible",
+                        "name": "Hugging Face",
+                        "options": {
+                            "baseURL": base,
+                            "apiKey": "{env:HF_TOKEN}"
+                        }
+                    }
+                }
+            });
+            merge_opencode_config(env, provider);
+            ask_by_config(env, "OPENCODE", rules("build"), asks);
+        }
         AcpFlavor::Kilo => {
             set(env, "KILO_ENABLE_QUESTION_TOOL", "false");
             ask_by_config(env, "KILO", rules("code"), asks);
@@ -185,6 +231,18 @@ fn ordered_rules(agent: &str) -> Value {
         .map(|action| json!({ "action": action, "resource": "*", "effect": "ask" }))
         .collect();
     json!({ "permissions": ask, "agents": { agent: { "permissions": ask } } })
+}
+
+fn merge_opencode_config(env: &mut Vec<(OsString, OsString)>, added: Value) {
+    let name = "OPENCODE_CONFIG_CONTENT";
+    let mut config = env
+        .iter()
+        .find(|(key, _)| key.to_str() == Some(name))
+        .and_then(|(_, kept)| serde_json::from_str::<Value>(kept.to_str()?).ok())
+        .filter(Value::is_object)
+        .unwrap_or_else(|| json!({}));
+    merge(&mut config, added);
+    set(env, name, &config.to_string());
 }
 
 fn ask_by_config(env: &mut Vec<(OsString, OsString)>, prefix: &str, ask: Value, asks: bool) {

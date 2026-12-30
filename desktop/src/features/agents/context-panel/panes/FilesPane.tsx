@@ -28,7 +28,7 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { disk, FileNameIcon } from "@/features/files";
+import { disk, FileNameIcon } from "@/features/file-access";
 import {
   filesAPI,
   type DirEntry,
@@ -45,6 +45,7 @@ import { joinPath } from "@/features/agents/context-panel/files/paths";
 import { chatActivityAPI } from "@/features/agents/context-panel/chat_activity_api";
 import { nameOf, useFolderGrants } from "@/features/agents/context-panel/ChatActivity";
 import { useChatDialog } from "@/features/agents/context-panel/side_panel_store";
+import { OpenInEditorSubmenu } from "@/features/agents/context-panel/editor/FavoriteEditor";
 import { PaneFolder } from "./PaneFolder";
 
 const EditorPane = lazyTool(() => import("@/features/agents/context-panel/editor/EditorPane"));
@@ -133,6 +134,7 @@ function useFound(roots: Root[], query: string) {
 function FileMenu(props: { path: string; lent: boolean; onUndo(): void }) {
   return (
     <>
+      <OpenInEditorSubmenu path={props.path} />
       <MenuItem
         icon={FolderOpen}
         label="Show in folder"

@@ -1,6 +1,7 @@
 // Misty binds to the local conversation instead of an Electron pane.
 import { itemsOfEvents } from "@misty/work/turns/run_items";
 import { turnView } from "@misty/work/turns/turn_view";
+import { invoke } from "@/native/invoke";
 import { localDocuments } from "@/features/agents/conversations/state/local_chats";
 import { assertDelegationScope } from "@/features/agents/runs/local-run/delegation_target";
 import { readRunFollow } from "@/features/agents/runs/invocations/invocation_subscription";
@@ -10,7 +11,11 @@ import { childrenOf, clip, type Child } from "@/features/agents/tools/delegation
 import { delegatedWorker, launchDelegation } from "@/features/agents/tools/delegation_runs";
 import { archiveMessages, archiveBudget, pageMessages } from "./worker_output";
 import { assignment, callFor, matchesPlacement, recoverChild } from "./dispatch_recovery";
-import { sameWorkerSelection, selectedWorkerRef } from "./worker_selection";
+import {
+  modelSelectionGuideForRun,
+  sameWorkerSelection,
+  selectedWorkerRef,
+} from "./worker_selection";
 import { commands, reads, workerActions, type Command } from "./contract";
 import {
   active,
@@ -317,6 +322,63 @@ function waitForMail(ms: number, signal: AbortSignal) {
   });
 }
 
+async function resolveGuideForParent(parent: RunEntry): Promise<string | undefined> {
+  try {
+    const folder = await resolveFolderForParent(parent);
+    const guide = await modelSelectionGuideForRun({
+      account: parent.account,
+      folder,
+      refresh: true,
+    });
+    return guide.promptBlock;
+  } catch {
+    return undefined;
+  }
+}
+
+async function resolveFolderForParent(parent: RunEntry): Promise<string | undefined> {
+  if (!parent.conversationId) return undefined;
+  try {
+    const stored = await invoke<{ state?: unknown }>("settings_session_state", {
+      scope: "shell.build-threads.v1",
+    });
+    const unwrapped =
+      stored?.state &&
+      typeof stored.state === "object" &&
+      (stored.state as { deviceSetting?: number }).deviceSetting === 1
+        ? (stored.state as { value?: unknown }).value
+        : stored?.state;
+    if (!unwrapped || typeof unwrapped !== "object" || Array.isArray(unwrapped)) return undefined;
+    for (const entry of Object.values(unwrapped as Record<string, unknown>)) {
+      if (!entry || typeof entry !== "object") continue;
+      const threads = (entry as { threads?: unknown }).threads;
+      if (!Array.isArray(threads)) continue;
+      for (const item of threads) {
+        if (!item || typeof item !== "object") continue;
+        const thread = item as { id?: unknown; checkoutPath?: unknown; folderPath?: unknown };
+        if (thread.id !== parent.conversationId) continue;
+        if (typeof thread.checkoutPath === "string" && thread.checkoutPath.trim()) {
+          return thread.checkoutPath.trim();
+        }
+        if (typeof thread.folderPath === "string" && thread.folderPath.trim()) {
+          return thread.folderPath.trim();
+        }
+      }
+    }
+  } catch {
+    // Ignore outside desktop shell.
+  }
+  return undefined;
+}
+
+const GUIDE_ACTIONS = new Set<Command["action"]>([
+  "run-create",
+  "run-current",
+  "run-show",
+  "task-create",
+  "task-list",
+]);
+
 async function execute(
   store: Store,
   caller: Caller,
@@ -325,6 +387,7 @@ async function execute(
   command: Exclude<Command, { action: "worker-read" }>,
   requestId: string,
   fingerprint: string,
+  modelSelectionGuide?: string,
 ) {
   const previous = (state: Ledger) => {
     const row = requested(state, caller.actor, requestId);
@@ -352,11 +415,14 @@ async function execute(
         updatedAt: now,
       };
       if (!old) {
-        const result = applyCommand(state, caller, target, record);
+        const result = applyCommand(state, caller, target, record, modelSelectionGuide);
         if (deadline !== undefined) {
           if (result.count === 0 && performance.now() < deadline && record.run)
             return { waitFor: record.run };
           result.timedOut = result.count === 0;
+        }
+        if (modelSelectionGuide && !caller.workerId && GUIDE_ACTIONS.has(target.action)) {
+          result.modelSelectionGuide = modelSelectionGuide;
         }
         state.requests.push(record);
         if (!record.dispatch) return { outcome: complete(record, result) };
@@ -417,7 +483,7 @@ async function execute(
         ...request,
         callId,
         input: {
-          browser: d.browser,
+          browser: false,
           tasks: [assignment(d, reserve.spec, parent)],
         },
       },
@@ -475,12 +541,33 @@ export async function coordinate(request: LocalToolRequest) {
       ...page,
     };
   }
-  if (reads.has(command.action))
-    return store.access((state) => applyCommand(state, caller, command), false);
+  const needsGuide =
+    !caller.workerId &&
+    (GUIDE_ACTIONS.has(command.action) ||
+      command.action === "dispatch" ||
+      command.action === "worker-start" ||
+      (command.action === "send" && command.followUp));
+  const modelSelectionGuide = needsGuide ? await resolveGuideForParent(parent) : undefined;
+  if (reads.has(command.action)) {
+    const result = await store.access((state) => applyCommand(state, caller, command), false);
+    if (modelSelectionGuide && GUIDE_ACTIONS.has(command.action)) {
+      return { ...result, modelSelectionGuide };
+    }
+    return result;
+  }
   const requestId =
     ("requestId" in command && command.requestId) ||
     "request_" + (await digest([request.runId, request.callId]));
   if (!request.callId.trim() || requestId.length > 200) throw deny("Supply a valid request ID.");
   const fingerprint = await digest({ ...command, requestId });
-  return execute(store, caller, parent, request, command, requestId, fingerprint);
+  return execute(
+    store,
+    caller,
+    parent,
+    request,
+    command,
+    requestId,
+    fingerprint,
+    modelSelectionGuide,
+  );
 }

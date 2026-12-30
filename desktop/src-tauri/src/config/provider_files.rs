@@ -41,16 +41,12 @@ fn backup_path(engine: &str, target: &Target) -> PathBuf {
         .join(format!("{name}.{}", support::now_ms()))
 }
 
-pub fn provider_file_paths(engine: &str) -> Vec<String> {
+#[cfg(test)]
+pub(crate) fn provider_file_paths(engine: &str) -> Vec<String> {
     targets(engine)
         .iter()
         .map(|t| t.path.display().to_string())
         .collect()
-}
-
-#[tauri::command]
-pub async fn engine_channels_official_paths(engine: String) -> Vec<String> {
-    provider_file_paths(&engine)
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -266,6 +262,30 @@ pub fn env_mapping(engine: &str) -> [(&'static str, &'static str); 4] {
             ("model", "FX_MODEL"),
             ("configDir", "FX_HOME"),
         ],
+        "amp" => [
+            ("baseUrl", "AMP_BASE_URL"),
+            ("apiKey", "AMP_API_KEY"),
+            ("model", "AMP_MODEL"),
+            ("configDir", "AMP_HOME"),
+        ],
+        "reasonix" => [
+            ("baseUrl", "REASONIX_BASE_URL"),
+            ("apiKey", "REASONIX_API_KEY"),
+            ("model", "REASONIX_MODEL"),
+            ("configDir", "REASONIX_HOME"),
+        ],
+        "openrouter" => [
+            ("baseUrl", "OPENROUTER_BASE_URL"),
+            ("apiKey", "OPENROUTER_API_KEY"),
+            ("model", "OPENROUTER_MODEL"),
+            ("configDir", "OPENCODE_CONFIG_DIR"),
+        ],
+        "huggingface" => [
+            ("baseUrl", "HF_BASE_URL"),
+            ("apiKey", "HF_TOKEN"),
+            ("model", "HF_MODEL"),
+            ("configDir", "OPENCODE_CONFIG_DIR"),
+        ],
         _ => [
             ("baseUrl", ""),
             ("apiKey", ""),
@@ -415,6 +435,53 @@ pub fn channel_env(engine: &str, provider: &Value) -> Result<HashMap<String, Str
 pub fn codex_api_key(provider: &Value) -> Option<String> {
     non_empty_str(provider.pointer("/settingsConfig/auth/OPENAI_API_KEY"))
         .or_else(|| channel_field("codex", provider, "apiKey"))
+}
+
+pub fn profile_config_dir_env_key(engine: &str) -> Option<&'static str> {
+    match engine {
+        "claude" => Some("CLAUDE_CONFIG_DIR"),
+        "codex" => Some("CODEX_HOME"),
+        "grok" => Some("GROK_HOME"),
+        "agy" => Some("ANTIGRAVITY_HOME"),
+        _ => None,
+    }
+}
+
+/// Ambient credential env variables that must be stripped when launching an isolated managed
+/// account profile so the profile never silently inherits shell keys or another account's login.
+pub fn profile_ambient_auth_keys(engine: &str) -> &'static [&'static str] {
+    match engine {
+        "claude" => &[
+            "ANTHROPIC_API_KEY",
+            "ANTHROPIC_AUTH_TOKEN",
+            "CLAUDE_CODE_OAUTH_TOKEN",
+        ],
+        "codex" => &["OPENAI_API_KEY"],
+        "grok" => &[
+            "XAI_API_KEY",
+            "GROK_API_KEY",
+            "GROK_CODE_XAI_API_KEY",
+            "GROK_CONFIG",
+            "GROK_CONFIG_PATH",
+        ],
+        "agy" => &["GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTIGRAVITY_API_KEY"],
+        _ => &[],
+    }
+}
+
+/// Returns `(set_vars, unset_keys)` to launch `engine` strictly inside an isolated `config_dir`.
+pub fn profile_launch_env(
+    engine: &str,
+    config_dir: &Path,
+) -> Option<(HashMap<String, String>, Vec<&'static str>)> {
+    let dir_key = profile_config_dir_env_key(engine)?;
+    let mut set_vars = HashMap::new();
+    set_vars.insert(
+        dir_key.to_string(),
+        config_dir.to_string_lossy().into_owned(),
+    );
+    let unset_keys = profile_ambient_auth_keys(engine).to_vec();
+    Some((set_vars, unset_keys))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

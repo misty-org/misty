@@ -250,8 +250,7 @@ pub struct Sheet {
     /// byte for byte on the same reasoning as [`SheetProtection`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carried: Vec<(String, BTreeMap<String, String>)>,
-    /// The worksheet's own `<extLst>`, as XML text, carried verbatim
-    /// (`XL-FEAT-007`).
+    /// The worksheet's own `<extLst>`, as XML text, carried verbatim.
     ///
     /// Where Excel keeps everything added to the format after 2007 —
     /// sparklines, `x14` conditional formats and validations, slicer
@@ -840,8 +839,8 @@ pub struct Table {
     /// The serde default is **1**, the value whose omission is skipped. It was
     /// `u32::default()`, 0: a table with a header row — every ordinary one —
     /// was written without the field and read back as headerless, so a joining
-    /// participant's tables lost their headers. Found by `PERF-16`, whose
-    /// worker open crosses the same serialisation.
+    /// participant's tables lost their headers. Found by the worker open, which
+    /// crosses the same serialisation.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub header_row_count: u32,
     /// Number of totals rows: 0 or 1.

@@ -1,4 +1,4 @@
-//! Tier 1G import: every row of `docs/spec/TABLE.md`, read from the checklist at test
+//! Tier 1G import: every row of the design, read from the checklist at test
 //! time; merges; the `tableStyles` part; an unknown GUID; hostile tables; nothing from a
 //! document in a diagnostic.
 
@@ -46,7 +46,7 @@ fn read_table(table: &str) -> (Table, Findings) {
     ((**node.table.as_ref().unwrap()).clone(), findings)
 }
 
-/// `docs/21` quotes this figure.
+/// The design quotes this figure.
 #[test]
 fn a_cell_costs_no_more_than_docs_21_says() {
     assert!(

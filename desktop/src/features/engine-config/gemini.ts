@@ -32,10 +32,7 @@ export function officialGemini(
   return (
     rows.length === 1 &&
     row.enabled === true &&
-    (row.current === null ||
-      row.current === "" ||
-      row.current === "__local_settings_json__" ||
-      row.current === "__local_config_toml__") &&
+    (row.current === null || row.current === "" || row.current === "__local_settings_json__") &&
     Array.isArray(row.channels) &&
     row.channels.length === 0
   );

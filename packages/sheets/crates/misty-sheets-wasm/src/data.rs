@@ -1,7 +1,7 @@
 //! Structured data over the grid: validation, conditional formats,
 //! autofilter and tables.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -188,7 +188,7 @@ pub fn session_validation_error(sheet: usize, row: u32, col: u32, input: &str) -
         //
         // The number is the one the entry *becomes* — `50%` is 0.5, `$1,200`
         // is 1200, `3/15/2026` a date serial — read by the same decision the
-        // commit makes (`XL-FEAT-127`). It used to be `trimmed.parse::<f64>()`,
+        // commit makes. It used to be `trimmed.parse::<f64>()`,
         // which reads none of those, so a decimal rule between 0 and 1 refused
         // the `50%` Excel accepts.
         let number = s.typed_number(sheet, CellRef::new(row, col), input);
@@ -266,7 +266,7 @@ pub fn session_validation_error(sheet: usize, row: u32, col: u32, input: &str) -
     .unwrap_or_else(|| ("stop".to_owned(), String::new(), false));
     // `own` says whether `text` is the rule's own message. Excel's alert shows
     // the author's message when there is one and its own default sentence
-    // otherwise (XL-UX-174) — not the generated description, which stays here
+    // otherwise — not the generated description, which stays here
     // for hosts that want to say why.
     format!(
         "{{\"style\":{},\"title\":{},\"text\":{},\"own\":{own}}}",
@@ -428,7 +428,7 @@ pub fn session_set_validation(
     let kind = misty_sheets_model::DvKind::from_ooxml(kind);
     // A bound typed as a cell takes an entry — `50%`, `$1,000`, `1/1/2026` —
     // is stored as the number it means, as Excel's dialog stores a date bound
-    // as its serial (`XL-FEAT-127`). Left as typed, the rule cannot compare
+    // as its serial. Left as typed, the rule cannot compare
     // against it and so refuses nothing. A bound that is not a number
     // (`TODAY()`, a reference) is kept as written.
     let numeric = matches!(
@@ -2312,8 +2312,8 @@ mod filter_value_order_tests {
 /// The filter menu's "Sort A→Z", checked at the seam the browser cannot be
 /// asked about here: which block gets sorted, and whether the heading survives.
 ///
-/// `filterSortRange` in `webapp/editor.dialogs.js` is arithmetic over three
-/// bindings' JSON, and `sortFilterColumn` hands the result to
+/// `filterSortRange` in misty-ui's `sheets/src/editor.dialogs.ts` is arithmetic
+/// over three bindings' JSON, and `sortFilterColumn` hands the result to
 /// `session_sort_range_multi` with `hasHeader` true. Every one of those calls
 /// is reproduced below, in order and with the same arguments, so the range the
 /// host computes is exercised rather than asserted from reading.
@@ -2338,7 +2338,8 @@ mod filter_sort_range_tests {
             .to_owned()
     }
 
-    /// `filterSortRange(col)`, transcribed from `webapp/editor.dialogs.js`.
+    /// `filterSortRange(col)`, transcribed from misty-ui's
+    /// `sheets/src/editor.dialogs.ts`.
     fn filter_sort_range(col: u32) -> Option<(u32, u32, u32, u32)> {
         let regions: serde_json::Value =
             serde_json::from_str(&session_filter_regions(0)).expect("regions are json");
@@ -2505,7 +2506,7 @@ mod filter_sort_range_tests {
         session_set_filter_values(0, 0, vec!["West".to_owned()]).unwrap();
     }
 
-    /// **`DATA-DUP-01`: Remove Duplicates sees only the rows the filter shows.**
+    /// **Remove Duplicates sees only the rows the filter shows.**
     ///
     /// It scanned every row in the band, so a filtered view compared rows that
     /// were not on screen — and the damage ran the wrong way round. With the
@@ -2557,7 +2558,7 @@ mod filter_sort_range_tests {
         );
     }
 
-    /// **`DATA-SORT-01`: a sort under a filter still hides the excluded rows.**
+    /// **A sort under a filter still hides the excluded rows.**
     ///
     /// `filter_hidden` is a set of row *indices*, and nothing rebuilds it but
     /// `commit_filter` and a load — so a sort that moved data underneath it left
@@ -2668,7 +2669,7 @@ mod filter_sort_range_tests {
     /// the open re-derives which rows the filter hid. It used to happen here,
     /// after the SDK had already recalculated — so `SUBTOTAL(9, …)`, which
     /// counts hand-hidden rows but never filtered ones, came back including the
-    /// East row (`XL-FEAT-136`). Now it happens inside the open, before.
+    /// East row. Now it happens inside the open, before.
     #[test]
     fn a_filtered_list_reopens_with_its_filter_and_its_subtotal() {
         filtered_grid();
@@ -2784,8 +2785,8 @@ mod validation_readback_tests {
 /// **Whole-row highlighting, through the bindings the editor actually calls.**
 ///
 /// The engine could hold and evaluate a formula rule and still be unreachable
-/// from the product: that gap — "engine ✓ / editor ✗" — is the one
-/// `docs/12` counts seven times. So this drives `session_add_cf` with the
+/// from the product: that gap — "engine ✓ / editor ✗" — is the one the design
+/// counts seven times. So this drives `session_add_cf` with the
 /// `formula` kind and reads the grid back through `session_cells`, which is the
 /// call the canvas makes for every frame.
 #[cfg(test)]
@@ -2817,9 +2818,9 @@ mod formula_cf_tests {
     /// precisely a rule that paints blanks, and whole-row highlighting is the
     /// commonest conditional format there is.
     ///
-    /// So the feature `CF-01` was built for failed on any real table, wherever
-    /// a column happened to be empty. The blank column here is the whole point
-    /// of the fixture.
+    /// So the feature an earlier change was built for failed on any real table,
+    /// wherever a column happened to be empty. The blank column here is the
+    /// whole point of the fixture.
     #[test]
     fn a_whole_row_rule_paints_the_blank_cells_in_the_row_too() {
         session_new();
@@ -2904,7 +2905,7 @@ mod formula_cf_tests {
     /// **"Light Red Fill with Dark Red Text" is two colours, not one.**
     ///
     /// Excel's quick-rule dialogs (Greater Than…, Duplicate Values…) default to
-    /// that preset (XL-UX-037). The binding took a fill only, so the text half
+    /// that preset. The binding took a fill only, so the text half
     /// of every preset would have been dropped without a word. The rule must
     /// paint both, and say so through `session_cf_rules`.
     #[test]
@@ -2933,7 +2934,7 @@ mod formula_cf_tests {
     }
 }
 
-/// Turn numbers stored as text into numbers (`DATA-NT-01`).
+/// Turn numbers stored as text into numbers.
 ///
 /// The counterpart to the `nt` flag `session_cells` emits. The engine is right
 /// to keep `"10"` as text — coercing on the way in would silently change

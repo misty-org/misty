@@ -8,7 +8,7 @@ use misty_core::protocol::{
     SessionPaths, StopRuns,
 };
 
-use crate::host::peer::PeerPolicy;
+use crate::host::remote::peer::PeerPolicy;
 use crate::host::server::{self, Host, Start};
 
 struct Running {
@@ -277,7 +277,10 @@ fn a_connection_that_never_says_hello_hears_nothing_and_is_closed() {
         waiting: 0,
     });
     let began = std::time::Instant::now();
-    let read = misty_core::protocol::wire::read_message::<_, HostFrame>(&mut stream, misty_core::protocol::wire::MAX_FRAME);
+    let read = misty_core::protocol::wire::read_message::<_, HostFrame>(
+        &mut stream,
+        misty_core::protocol::wire::MAX_FRAME,
+    );
     assert!(
         matches!(
             read,
@@ -299,7 +302,7 @@ fn a_connection_that_never_says_hello_hears_nothing_and_is_closed() {
 
 #[test]
 fn a_bridge_is_let_in_only_while_control_from_other_devices_is_on() {
-    use crate::host::peer::PeerClass;
+    use crate::host::remote::peer::PeerClass;
     assert!(server::admits(PeerClass::App, false));
     assert!(server::admits(PeerClass::Tool, false));
     assert!(!server::admits(PeerClass::Bridge, false));
@@ -428,8 +431,11 @@ fn a_request_before_hello_closes_the_connection() {
         },
     )
     .unwrap();
-    let frame: HostFrame =
-        misty_core::protocol::wire::read_message(&mut stream, misty_core::protocol::wire::MAX_FRAME).unwrap();
+    let frame: HostFrame = misty_core::protocol::wire::read_message(
+        &mut stream,
+        misty_core::protocol::wire::MAX_FRAME,
+    )
+    .unwrap();
     assert_eq!(
         frame,
         HostFrame::Reply {
@@ -437,10 +443,11 @@ fn a_request_before_hello_closes_the_connection() {
             result: Err(HostError::NoHello)
         }
     );
-    assert!(
-        misty_core::protocol::wire::read_message::<_, HostFrame>(&mut stream, misty_core::protocol::wire::MAX_FRAME)
-            .is_err()
-    );
+    assert!(misty_core::protocol::wire::read_message::<_, HostFrame>(
+        &mut stream,
+        misty_core::protocol::wire::MAX_FRAME
+    )
+    .is_err());
     running
         .host
         .request_stop(crate::host::terminal::shutdown::ShutdownReason::Unknown);
@@ -464,8 +471,11 @@ fn an_older_protocol_is_refused() {
         },
     )
     .unwrap();
-    let frame: HostFrame =
-        misty_core::protocol::wire::read_message(&mut stream, misty_core::protocol::wire::MAX_FRAME).unwrap();
+    let frame: HostFrame = misty_core::protocol::wire::read_message(
+        &mut stream,
+        misty_core::protocol::wire::MAX_FRAME,
+    )
+    .unwrap();
     assert!(matches!(
         frame,
         HostFrame::Reply {
@@ -998,18 +1008,21 @@ fn go_background_host_contract() {
     assert_eq!(url.scheme(), "http");
     assert_eq!(url.host_str(), Some("127.0.0.1"));
     let account = std::env::var("MISTY_FIXTURE_USER").unwrap();
-    let session = misty_core::protocol::paths::session_name(&url.origin().ascii_serialization(), &account);
+    let session =
+        misty_core::protocol::paths::session_name(&url.origin().ascii_serialization(), &account);
     let running = start_as(app_policy(), &session);
     let mut lines = std::io::stdin().lock().lines();
     runtime().block_on(async {
         let app = hub_for(&running.paths);
         assert!(app
-            .request(ClientMessage::Settings(misty_core::protocol::HostSettingsPatch {
-                remote_control: Some(true),
-                notices: Some(false),
-                sounds: Some(false),
-                ..Default::default()
-            }))
+            .request(ClientMessage::Settings(
+                misty_core::protocol::HostSettingsPatch {
+                    remote_control: Some(true),
+                    notices: Some(false),
+                    sounds: Some(false),
+                    ..Default::default()
+                }
+            ))
             .await
             .is_ok());
         assert_eq!(

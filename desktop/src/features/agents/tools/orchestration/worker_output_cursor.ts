@@ -23,16 +23,14 @@ type WorkerOutputCursorPayload = {
 export type DecodedWorkerOutputCursor =
   | {
       source: "terminal";
-      sourceIdentity: string | null;
+      sourceIdentity: string;
       position: number;
-      legacy: boolean;
     }
   | {
       source: "transcript";
       sourceIdentity: string;
       position: number;
       boundaryCheckpoint: string | null;
-      legacy: false;
     };
 
 export async function createWorkerOutputSourceIdentity(fields: readonly string[]): Promise<string> {
@@ -65,13 +63,8 @@ export function decodeWorkerOutputCursor(
   if (cursor === undefined) {
     return null;
   }
-  if (typeof cursor === "number") {
-    return decodeLegacyTerminalCursor(cursor);
-  }
-  if (/^\d+$/.test(cursor)) {
-    return decodeLegacyTerminalCursor(Number.parseInt(cursor, 10));
-  }
   if (
+    typeof cursor === "number" ||
     cursor.length > WORKER_OUTPUT_CURSOR_MAX_LENGTH ||
     !cursor.startsWith(WORKER_OUTPUT_CURSOR_PREFIX)
   ) {
@@ -110,21 +103,12 @@ export function decodeWorkerOutputCursor(
         sourceIdentity: parsed.i,
         position: parsed.p,
         boundaryCheckpoint: parsed.c ?? null,
-        legacy: false,
       }
     : {
         source: "terminal",
         sourceIdentity: parsed.i,
         position: parsed.p,
-        legacy: false,
       };
-}
-
-function decodeLegacyTerminalCursor(position: number): DecodedWorkerOutputCursor {
-  if (!Number.isSafeInteger(position) || position < 0) {
-    throw invalidCursor();
-  }
-  return { source: "terminal", sourceIdentity: null, position, legacy: true };
 }
 
 function isWorkerOutputCursorPayload(value: unknown): value is WorkerOutputCursorPayload {

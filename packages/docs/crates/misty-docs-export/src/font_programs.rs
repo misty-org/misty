@@ -1,7 +1,6 @@
-//! Embedding a non-DOCX font program as an obfuscated `.odttf` (`docs/182`
-//! gap G-1).
+//! Embedding a non-DOCX font program as an obfuscated `.odttf`.
 //!
-//! A PDF import carries its embedded faces as [`EmbeddedFontProgram`]s: plain
+//! A document made from a PDF carries its embedded faces as [`EmbeddedFontProgram`]s: plain
 //! font bytes in the resource map plus the family and style they serve. A DOCX
 //! can carry a face only as a `w:font/w:embed*` entry in `fontTable.xml`, whose
 //! relationship points at an **obfuscated** part (ECMA-376 Part 1 §17.8.1): the

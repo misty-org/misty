@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useBrowserTabs } from "@/features/browser/place/browser_tabs";
 import { useSessionRegistry } from "@/features/sessions";
-import { readWorkspacePrompt } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_session_view";
+import { readWorkspacePrompt } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_session_view";
 import { PageAgents } from "./PageAgents";
 import { readPage } from "./page_context";
 import { useKeptPages } from "./page_agents_store";
@@ -15,7 +15,7 @@ vi.mock("@/features/agents", async (original) => ({
   useAgentAccountId: () => "me",
   useDefaultEngine: () => ({ ...engine.value, retry: vi.fn() }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceSessionView", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspaceSessionView", () => ({
   WorkspaceSessionView: ({ session }: { session: { target: string } }) => (
     <p data-testid="chat">{session.target}</p>
   ),

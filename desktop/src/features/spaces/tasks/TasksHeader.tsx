@@ -1,18 +1,19 @@
 import type { ReactNode } from "react";
-import { MoreHorizontal, Star } from "lucide-react";
+import { Layers, MoreHorizontal, Star } from "lucide-react";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   FramedBar,
   IconButton,
   MenuTrigger,
   PathLine,
-  useTouch,
   type PathLineSegment,
 } from "@misty/ui";
+import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflow_skills";
 import { cycleDays, cycleName } from "@misty/work/tasks/cycles";
 import type { FavoriteKind } from "@misty/work/tasks/project_types";
-import { MobileBackSlot } from "@/shared/platform/MobileSurface";
+import { useReviewDraftController } from "@/features/spaces/code-review/ReviewDraftButtons";
 import { placeNames } from "./TasksSidebar";
 import { teamPlaceNames } from "./TasksSidebarTeams";
 import { CycleIcon, ProjectMark, TeamMark, ViewMark } from "./ToneIcon";
@@ -130,42 +131,63 @@ export function TasksHeader({
   menu?: ReactNode;
   children?: ReactNode;
 }) {
-  const touch = useTouch();
   const star = starOf(s);
   const starred = star ? s.work.isFavorite(star.kind, star.id) : false;
   const trail = trailOf(s);
+  const batchDraft = useReviewDraftController({ spaceId: s.space.id });
+  const visibleTasks = s.openTasks;
+  const runBatchTickets = () => {
+    const keys = visibleTasks
+      .slice(0, 30)
+      .map((t) => `${t.key}: ${t.title}`)
+      .join("\n");
+    const prompt = WORKFLOW_SKILL_MAP["batch-tickets"]!.buildPrompt(
+      keys ? `Tasks to batch:\n${keys}` : (trail[trail.length - 1]?.label ?? "current tasks"),
+      { spaceId: s.space.id },
+    );
+    batchDraft.start({
+      mode: "send",
+      title: "Run tickets in dependency batches",
+      prompt,
+    });
+  };
   return (
-    <FramedBar
-      start={
-        <div className="flex min-w-0 items-center gap-0.5">
-          <MobileBackSlot />
-          {lead}
-          {touch && lead ? null : (
+    <>
+      <FramedBar
+        start={
+          <div className="flex min-w-0 items-center gap-0.5">
+            {lead}
             <PathLine
               label="Where you are"
               segments={trail}
               className={lead ? "pl-1" : undefined}
             />
-          )}
-          {star ? (
-            <IconButton
-              label={starred ? "Remove from favorites" : "Add to favorites"}
-              aria-pressed={starred}
-              onClick={() => s.work.toggleFavorite(star.kind, star.id)}
-            >
-              <Star fill={starred ? "currentColor" : "none"} />
-            </IconButton>
-          ) : null}
-          {menu ? (
-            <DropdownMenu>
-              <MenuTrigger iconOnly icon={MoreHorizontal} label="More" />
-              <DropdownMenuContent align="start">{menu}</DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-        </div>
-      }
-    >
-      {children}
-    </FramedBar>
+            {star ? (
+              <IconButton
+                label={starred ? "Remove from favorites" : "Add to favorites"}
+                aria-pressed={starred}
+                onClick={() => s.work.toggleFavorite(star.kind, star.id)}
+              >
+                <Star fill={starred ? "currentColor" : "none"} />
+              </IconButton>
+            ) : null}
+            {menu ? (
+              <DropdownMenu>
+                <MenuTrigger iconOnly icon={MoreHorizontal} label="More" />
+                <DropdownMenuContent align="start">{menu}</DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+        }
+      >
+        {batchDraft.canDraft && visibleTasks.length > 0 ? (
+          <Button variant="quiet" size="sm" icon={Layers} onClick={runBatchTickets}>
+            Run in batches
+          </Button>
+        ) : null}
+        {children}
+      </FramedBar>
+      {batchDraft.dialog}
+    </>
   );
 }

@@ -15,8 +15,9 @@
 //!    compressed bytes, and headers agree.
 //!
 //! PowerPoint was not available when these rules were written or built. Marks in the
-//! comments are those of `docs/36`, kept as they stand there: a rule marked Inferred or
-//! Unverified is implemented, and `PV-01` is what confirms or overturns it.
+//! comments are those of the design, kept as they stand there: a rule marked Inferred
+//! or Unverified is implemented, and a check against PowerPoint is what confirms or
+//! overturns it.
 
 mod bookkeeping;
 mod clone;

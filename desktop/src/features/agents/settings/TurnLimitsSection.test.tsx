@@ -14,7 +14,10 @@ vi.mock("@/features/settings", () => ({
   }),
   useDevicePreferences: (select: (state: { ready: boolean }) => boolean) => select(settings),
 }));
-vi.mock("@/features/settings/SettingsControls", () => ({ SwitchControl: () => null }));
+vi.mock("@/features/settings/SettingsControls", () => ({
+  DropdownControl: () => null,
+  SwitchControl: () => null,
+}));
 import { TurnLimitsSection } from "./TurnLimitsSection";
 afterEach(cleanup);
 

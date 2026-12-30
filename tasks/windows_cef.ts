@@ -42,6 +42,8 @@ export interface StageWindowsCefOptions {
   targetDir: string;
   /** Staged GUI executable name (default `misty-desktop.exe`). */
   exeName?: string;
+  /** Optional paired DLL name (default `<exeStem>.dll`). */
+  dllName?: string;
   /** Optional console executable name for `bootstrapc.exe` (default `misty-desktop-console.exe`). */
   consoleExeName?: string;
   /** When true, fail if `exeName` or its paired DLL already exists (used for unique dev copies). */
@@ -87,7 +89,7 @@ export function stageWindowsCefRuntime(options: StageWindowsCefOptions): StagedW
   mkdirSync(options.targetDir, { recursive: true });
   const mode = options.exclusive ? constants.COPYFILE_EXCL : 0;
   const executable = join(options.targetDir, exeName);
-  const dll = join(options.targetDir, `${stem}.dll`);
+  const dll = join(options.targetDir, options.dllName ?? `${stem}.dll`);
   copyFileSync(bootstrapSrc, executable, mode);
   copyFileSync(options.dllPath, dll, mode);
 

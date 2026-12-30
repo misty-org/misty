@@ -39,8 +39,6 @@ import {
   UnassignedFace,
   taskPriorities,
   taskPriorityName,
-  taskStatuses,
-  taskStatusName,
   dayLabel,
 } from "@misty/ui";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
@@ -62,29 +60,7 @@ import type {
   TaskChange,
   TaskLabel,
   TaskPriority,
-  TaskStatus,
 } from "@misty/work/tasks/task_types";
-
-export function StatusMenuItems({
-  value,
-  onPick,
-}: {
-  value: TaskStatus;
-  onPick(status: TaskStatus): void;
-}) {
-  return (
-    <MenuRadioGroup value={value} onValueChange={(next) => onPick(next as TaskStatus)}>
-      {taskStatuses.map((status) => (
-        <MenuRadioItem
-          key={status}
-          value={status}
-          icon={<TaskStatusMark status={status} bare />}
-          label={taskStatusName(status)}
-        />
-      ))}
-    </MenuRadioGroup>
-  );
-}
 
 export function PriorityMenuItems({
   value,

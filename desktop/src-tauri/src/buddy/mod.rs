@@ -12,8 +12,6 @@ pub(crate) mod annotation_types;
 pub(crate) mod annotations;
 mod ax;
 pub(crate) mod bar;
-pub(crate) mod browser_bridge;
-pub(crate) mod clocks;
 pub(crate) mod driver;
 pub(crate) mod global_dictation;
 pub(crate) mod hotkeys;
@@ -246,7 +244,6 @@ pub fn init(app: &AppHandle) {
     annotations::init(app);
     rich_card::init(app);
     tts::init(app);
-    clocks::init(app);
     proactive::init(app);
     bar::init(app);
     hotkeys::init(app);

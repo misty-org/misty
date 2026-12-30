@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod boundary {
-    use serde_json::Value;
     use misty_core::storage::tabs::document::entities;
+    use serde_json::Value;
 
     const RECORDS: &str = include_str!("testdata/renderer_records.json");
 

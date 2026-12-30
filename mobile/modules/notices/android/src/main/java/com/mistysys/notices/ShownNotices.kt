@@ -4,8 +4,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import org.json.JSONObject
 
@@ -40,16 +43,60 @@ internal object ShownNotices {
       else -> return
     }
     val (title, body) = words(code, notice) ?: return
+    show(context, kind, notice, title, body, answers(context, notice, false))
+  }
+
+  /** While an answer is on its way, so that nobody gives it twice. */
+  fun working(context: Context, notice: JSONObject, action: String) =
+    show(context, Kind.AGENTS, notice, if (action == "show") "Getting what it says" else "Sending your answer", null, emptyList(), true)
+
+  /** How an answer went, or what the agent asks once the person wanted to see it. The phone's own settings keep it off a locked screen. */
+  fun said(context: Context, notice: JSONObject, title: String, body: String?, shown: Boolean) =
+    show(context, Kind.AGENTS, notice, title, body, if (shown) answers(context, notice, true) else emptyList(), shown)
+
+  /**
+   * What can be done on the notification itself. The server names the request only when there is just one. A request can
+   * be allowed, and a question answered, only once the notification has shown it: nobody says yes to something unseen.
+   */
+  private fun answers(context: Context, notice: JSONObject, shown: Boolean): List<Notification.Action> {
+    if (notice.optString("code") != "agents" || notice.optString("conversation").isEmpty() || notice.optString("turn").isEmpty()) return emptyList()
+    val show = button(context, notice, "show", "Show")
+    return when (notice.optString("ask")) {
+      "approval" -> listOf(if (shown) button(context, notice, "allow", "Allow") else show, button(context, notice, "deny", "Don’t allow"))
+      "question" -> listOf(if (shown) button(context, notice, "reply", "Answer", "Your answer") else show)
+      "reply" -> listOfNotNull(button(context, notice, "reply", "Reply", "What next?"), show.takeUnless { shown })
+      else -> emptyList()
+    }
+  }
+
+  private fun button(context: Context, notice: JSONObject, action: String, label: String, hint: String? = null): Notification.Action {
+    val intent = Intent(context, NoticeAnswerService::class.java)
+      // Two requests never share a button, so a late press can't answer the wrong one.
+      .setData(Uri.fromParts("misty-answer", "${notice.optString("turn")}/${notice.optString("request")}/$action", null))
+      .putExtra(EXTRA, notice.toString())
+      .putExtra(NoticeAnswerService.ACTION, action)
+    // What was typed is put into the intent, which a fixed one wouldn't take.
+    val change = if (hint != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else if (hint != null) 0 else PendingIntent.FLAG_IMMUTABLE
+    val pressed = PendingIntent.getService(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or change)
+    return Notification.Action.Builder(Icon.createWithResource(context, R.drawable.misty_notice), label, pressed).apply {
+      if (hint != null) addRemoteInput(RemoteInput.Builder(NoticeAnswerService.TYPED).setLabel(hint).build())
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAuthenticationRequired(true)
+    }.build()
+  }
+
+  private fun show(context: Context, kind: Kind, notice: JSONObject, title: String, body: String?, actions: List<Notification.Action>, silent: Boolean = false) {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
-    val tag = tagOf(code, space, channel)
+    val tag = tagOf(notice.optString("code"), notice.optString("space"), notice.optString("channel"))
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(EXTRA, notice.toString())
     val tapped = PendingIntent.getActivity(context, tag.hashCode(), launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    val quiet = notice.optBoolean("quiet")
+    val quiet = silent || notice.optBoolean("quiet")
     val shown = builder(context, manager, kind)
       .setSmallIcon(R.drawable.misty_notice)
       .setContentTitle(title)
       .setContentText(body)
+      .setStyle(Notification.BigTextStyle().bigText(body))
+      .apply { actions.forEach { addAction(it) } }
       .setContentIntent(tapped)
       .setAutoCancel(true)
       .setNumber(notice.optInt("messages") + notice.optInt("needs_you"))

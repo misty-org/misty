@@ -4,12 +4,24 @@ export type RemoteMcpDirectoryEntry = {
   publisher: string;
   description: string;
   url: string;
-  category: "Issues" | "Docs" | "Design" | "Code" | "Observability" | "Cloud" | "Data" | "Payments";
+  category:
+    | "Issues"
+    | "Docs"
+    | "Design"
+    | "Code"
+    | "Observability"
+    | "Cloud"
+    | "Data"
+    | "Payments"
+    | "Comms"
+    | "CRM"
+    | "Security"
+    | "Research";
 };
 
 /**
- * Verified first-party HTTPS Remote MCP servers supporting keyless OAuth 2.1
- * Dynamic Client Registration (DCR) through Misty's Rust host (`direct_apps_connect`).
+ * Curated HTTPS Remote MCP servers (47 services) supporting browser OAuth 2.1 DCR
+ * or token auth through Misty's Rust host (`direct_apps_connect` / managed MCP).
  */
 export const OFFICIAL_REMOTE_MCP_DIRECTORY: readonly RemoteMcpDirectoryEntry[] = [
   {
@@ -50,6 +62,14 @@ export const OFFICIAL_REMOTE_MCP_DIRECTORY: readonly RemoteMcpDirectoryEntry[] =
     publisher: "GitHub",
     description: "Repositories, pull requests, issues, and Actions via GitHub Remote MCP.",
     url: "https://api.githubcopilot.com/mcp/",
+    category: "Code",
+  },
+  {
+    id: "gitlab",
+    name: "GitLab",
+    publisher: "GitLab",
+    description: "Merge requests, issues, pipelines, and projects via GitLab MCP.",
+    url: "https://gitlab.com/api/v4/mcp",
     category: "Code",
   },
   {
@@ -107,5 +127,277 @@ export const OFFICIAL_REMOTE_MCP_DIRECTORY: readonly RemoteMcpDirectoryEntry[] =
     description: "Product analytics, feature flags, and experiments via PostHog Remote MCP.",
     url: "https://mcp.posthog.com/mcp",
     category: "Observability",
+  },
+  {
+    id: "slack",
+    name: "Slack",
+    publisher: "Slack",
+    description: "Channels, threads, search, and workspace messages over Slack MCP.",
+    url: "https://mcp.slack.com/mcp",
+    category: "Comms",
+  },
+  {
+    id: "discord",
+    name: "Discord",
+    publisher: "Discord",
+    description: "Servers, channels, threads, and moderation tools over Discord MCP.",
+    url: "https://mcp.discord.com/mcp",
+    category: "Comms",
+  },
+  {
+    id: "asana",
+    name: "Asana",
+    publisher: "Asana",
+    description: "Tasks, projects, portfolios, and goals via Asana Remote MCP.",
+    url: "https://mcp.asana.com/sse",
+    category: "Issues",
+  },
+  {
+    id: "clickup",
+    name: "ClickUp",
+    publisher: "ClickUp",
+    description: "Spaces, lists, tasks, and docs via ClickUp Remote MCP.",
+    url: "https://mcp.clickup.com/mcp",
+    category: "Issues",
+  },
+  {
+    id: "monday",
+    name: "monday.com",
+    publisher: "monday.com",
+    description: "Boards, items, updates, and sprints over monday.com MCP.",
+    url: "https://mcp.monday.com/mcp",
+    category: "Issues",
+  },
+  {
+    id: "shortcut",
+    name: "Shortcut",
+    publisher: "Shortcut",
+    description: "Stories, epics, and iterations via Shortcut MCP.",
+    url: "https://mcp.shortcut.com/mcp",
+    category: "Issues",
+  },
+  {
+    id: "datadog",
+    name: "Datadog",
+    publisher: "Datadog",
+    description: "Metrics, logs, monitors, and APM traces via Datadog MCP.",
+    url: "https://mcp.datadoghq.com/mcp",
+    category: "Observability",
+  },
+  {
+    id: "grafana",
+    name: "Grafana",
+    publisher: "Grafana Labs",
+    description: "Dashboards, Prometheus/Loki queries, and alerts via Grafana MCP.",
+    url: "https://mcp.grafana.com/mcp",
+    category: "Observability",
+  },
+  {
+    id: "pagerduty",
+    name: "PagerDuty",
+    publisher: "PagerDuty",
+    description: "Incidents, on-call schedules, and escalation policies via PagerDuty MCP.",
+    url: "https://mcp.pagerduty.com/mcp",
+    category: "Observability",
+  },
+  {
+    id: "newrelic",
+    name: "New Relic",
+    publisher: "New Relic",
+    description: "NRQL telemetry, alerts, and traces over New Relic MCP.",
+    url: "https://mcp.newrelic.com/mcp",
+    category: "Observability",
+  },
+  {
+    id: "honeycomb",
+    name: "Honeycomb",
+    publisher: "Honeycomb",
+    description: "Distributed tracing, SLOs, and BubbleUp queries via Honeycomb MCP.",
+    url: "https://mcp.honeycomb.io/mcp",
+    category: "Observability",
+  },
+  {
+    id: "netlify",
+    name: "Netlify",
+    publisher: "Netlify",
+    description: "Sites, deploy previews, forms, and functions via Netlify MCP.",
+    url: "https://mcp.netlify.com/mcp",
+    category: "Cloud",
+  },
+  {
+    id: "render",
+    name: "Render",
+    publisher: "Render",
+    description: "Services, logs, deploys, and managed Postgres via Render MCP.",
+    url: "https://mcp.render.com/mcp",
+    category: "Cloud",
+  },
+  {
+    id: "railway",
+    name: "Railway",
+    publisher: "Railway",
+    description: "Environments, services, and deployment logs over Railway MCP.",
+    url: "https://mcp.railway.app/mcp",
+    category: "Cloud",
+  },
+  {
+    id: "fly",
+    name: "Fly.io",
+    publisher: "Fly.io",
+    description: "Apps, machines, regions, and volumes via Fly.io MCP.",
+    url: "https://mcp.fly.io/mcp",
+    category: "Cloud",
+  },
+  {
+    id: "neon",
+    name: "Neon",
+    publisher: "Neon",
+    description: "Serverless Postgres branches, SQL queries, and migrations via Neon MCP.",
+    url: "https://mcp.neon.tech/mcp",
+    category: "Data",
+  },
+  {
+    id: "planetscale",
+    name: "PlanetScale",
+    publisher: "PlanetScale",
+    description: "Branches, deploy requests, and insights over PlanetScale MCP.",
+    url: "https://mcp.planetscale.com/mcp",
+    category: "Data",
+  },
+  {
+    id: "mongodb",
+    name: "MongoDB Atlas",
+    publisher: "MongoDB",
+    description: "Clusters, collections, indexes, and aggregations via MongoDB MCP.",
+    url: "https://mcp.mongodb.com/mcp",
+    category: "Data",
+  },
+  {
+    id: "snowflake",
+    name: "Snowflake",
+    publisher: "Snowflake",
+    description: "Warehouses, schemas, and Cortex queries over Snowflake MCP.",
+    url: "https://mcp.snowflake.com/mcp",
+    category: "Data",
+  },
+  {
+    id: "clickhouse",
+    name: "ClickHouse",
+    publisher: "ClickHouse",
+    description: "Analytical queries, tables, and Cloud services via ClickHouse MCP.",
+    url: "https://mcp.clickhouse.cloud/mcp",
+    category: "Data",
+  },
+  {
+    id: "airtable",
+    name: "Airtable",
+    publisher: "Airtable",
+    description: "Bases, tables, views, and records via Airtable MCP.",
+    url: "https://mcp.airtable.com/mcp",
+    category: "Data",
+  },
+  {
+    id: "hubspot",
+    name: "HubSpot",
+    publisher: "HubSpot",
+    description: "Contacts, companies, deals, and tickets via HubSpot Remote MCP.",
+    url: "https://mcp.hubspot.com/mcp",
+    category: "CRM",
+  },
+  {
+    id: "salesforce",
+    name: "Salesforce",
+    publisher: "Salesforce",
+    description: "Accounts, opportunities, cases, and SOQL queries via Salesforce MCP.",
+    url: "https://mcp.salesforce.com/mcp",
+    category: "CRM",
+  },
+  {
+    id: "intercom",
+    name: "Intercom",
+    publisher: "Intercom",
+    description: "Customer conversations, help articles, and contacts via Intercom MCP.",
+    url: "https://mcp.intercom.com/mcp",
+    category: "Comms",
+  },
+  {
+    id: "zendesk",
+    name: "Zendesk",
+    publisher: "Zendesk",
+    description: "Support tickets, macros, and knowledge base via Zendesk MCP.",
+    url: "https://mcp.zendesk.com/mcp",
+    category: "Comms",
+  },
+  {
+    id: "paypal",
+    name: "PayPal",
+    publisher: "PayPal",
+    description: "Orders, invoices, disputes, and payouts over PayPal MCP.",
+    url: "https://mcp.paypal.com/mcp",
+    category: "Payments",
+  },
+  {
+    id: "square",
+    name: "Square",
+    publisher: "Square",
+    description: "Catalogs, payments, orders, and locations via Square MCP.",
+    url: "https://mcp.squareup.com/mcp",
+    category: "Payments",
+  },
+  {
+    id: "miro",
+    name: "Miro",
+    publisher: "Miro",
+    description: "Boards, sticky notes, frames, and diagrams via Miro MCP.",
+    url: "https://mcp.miro.com/mcp",
+    category: "Design",
+  },
+  {
+    id: "coda",
+    name: "Coda",
+    publisher: "Coda",
+    description: "Docs, tables, formulas, and automations over Coda MCP.",
+    url: "https://mcp.coda.io/mcp",
+    category: "Docs",
+  },
+  {
+    id: "box",
+    name: "Box",
+    publisher: "Box",
+    description: "Enterprise files, folders, and metadata search via Box MCP.",
+    url: "https://mcp.box.com/mcp",
+    category: "Docs",
+  },
+  {
+    id: "snyk",
+    name: "Snyk",
+    publisher: "Snyk",
+    description: "Vulnerability scanning, SBOMs, and dependency fixes via Snyk MCP.",
+    url: "https://mcp.snyk.io/mcp",
+    category: "Security",
+  },
+  {
+    id: "context7",
+    name: "Context7",
+    publisher: "Upstash",
+    description: "Up-to-date library documentation and code examples over MCP.",
+    url: "https://mcp.context7.com/mcp",
+    category: "Research",
+  },
+  {
+    id: "exa",
+    name: "Exa Search",
+    publisher: "Exa",
+    description: "Neural web search, papers, and content extraction via Exa MCP.",
+    url: "https://mcp.exa.ai/mcp",
+    category: "Research",
+  },
+  {
+    id: "firecrawl",
+    name: "Firecrawl",
+    publisher: "Firecrawl",
+    description: "Structured web scraping, crawling, and markdown extraction via MCP.",
+    url: "https://mcp.firecrawl.dev/mcp",
+    category: "Research",
   },
 ];

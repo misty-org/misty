@@ -14,7 +14,6 @@ type PresenceLockState = {
   error?: string;
   onAppStateChange: (nextState: AppStateStatus, signedIn: boolean, now?: number) => void;
   unlock: () => Promise<boolean>;
-  lockNow: () => void;
   reset: () => void;
 };
 
@@ -68,8 +67,6 @@ export const usePresenceLock = create<PresenceLockState>((set, get) => ({
       return false;
     }
   },
-
-  lockNow: () => set({ locked: true, error: undefined }),
 
   reset: () => set({ locked: false, unlocking: false, backgroundedAt: null, error: undefined }),
 }));

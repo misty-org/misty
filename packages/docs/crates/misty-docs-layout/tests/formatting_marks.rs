@@ -1,5 +1,4 @@
-//! Non-printing characters (`docs/153` `shell.formatting-marks`), end to end
-//! through the real driver.
+//! Non-printing characters, end to end through the real driver.
 //!
 //! The geometry half of the proof — that marks move nothing and the geometry
 //! golden does not budge — lives in `geometry_snapshot.rs`, next to the golden it

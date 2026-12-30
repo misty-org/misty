@@ -46,7 +46,9 @@ pub fn disk_access(_app: &AppHandle) -> DiskAccess {
 }
 
 fn open_gate() {
-    misty_core::files::protected::set_whole_disk(misty_core::files::disk::system_allows_whole_disk());
+    misty_core::files::protected::set_whole_disk(
+        misty_core::files::disk::system_allows_whole_disk(),
+    );
     misty_core::files::disk::allow_files();
 }
 

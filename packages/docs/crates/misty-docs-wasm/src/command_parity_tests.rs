@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! `docs/181` §3, guard G7: the editor's wasm method and the capability
+//! Guard G7: the editor's wasm method and the capability
 //! registry's lowering produce the **same operations** on the same document
 //! and the same resolved input, family by family (tables, character and
 //! paragraph formatting, lists, links, fields, notes, sections, objects,
@@ -12,7 +12,7 @@
 //! for the operations, then drives the editor's method on the real document
 //! and reads the commit it made back off the revision log. Equal lists mean an
 //! agent's edit and a person's are one edit. A second, inline lowering in a
-//! wasm method (the shape of the `docs/181` §0 row divergence) breaks this the
+//! wasm method (the shape of the row divergence) breaks this the
 //! moment it differs; [`the_editor_builds_no_moved_lowering_itself`] refuses
 //! the inline copy even before it differs.
 
@@ -237,7 +237,7 @@ fn captions_and_cross_references_are_one_lowering_for_the_editor_and_agents() {
     }
 }
 
-/// HF-227: `misty-docs-io` holds a copy of the editor's list level (the viewer
+/// `misty-docs-io` holds a copy of the editor's list level (the viewer
 /// must not link the editing crates), so an imported Markdown or plain-text
 /// list and a list made with the ribbon number and indent identically only if
 /// the two copies agree. Every level of both kinds is compared. Mutation proof:

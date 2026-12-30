@@ -1,4 +1,4 @@
-//! Ink as plain typed values (`docs/spec/INK.md`, W3C InkML): the part a `p:contentPart`
+//! Ink as plain typed values (W3C InkML): the part a `p:contentPart`
 //! names, `inkml:ink`, with `msink:context` inside `inkml:annotationXML`, and the
 //! recorded `iact:actions`.
 //!

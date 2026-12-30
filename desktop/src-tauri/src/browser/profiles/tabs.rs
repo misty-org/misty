@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
 use misty_core::storage::tabs::document::entities::{Fields, Kind};
+use serde::{Deserialize, Serialize};
 
 use super::*;
 

@@ -70,7 +70,9 @@ fn file_outside(path: &str, folder: &str) -> Option<String> {
     if matches!(within, "Users" | "home") {
         return None;
     }
-    Some(crate::engine::redact::redact_secrets(&format!("\u{2026}/{name}")))
+    Some(crate::engine::redact::redact_secrets(&format!(
+        "\u{2026}/{name}"
+    )))
 }
 
 fn shorten(text: String, limit: usize) -> String {

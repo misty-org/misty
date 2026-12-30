@@ -49,7 +49,7 @@ pub fn session_undo_mark() -> f64 {
 }
 
 /// Make everything applied since [`session_undo_mark`] one undo step — the
-/// value typed and the column widening it caused (`XL-UX-036`). Returns
+/// value typed and the column widening it caused. Returns
 /// whether the history was regrouped.
 #[wasm_bindgen]
 pub fn session_group_undo_since(mark: f64) -> bool {

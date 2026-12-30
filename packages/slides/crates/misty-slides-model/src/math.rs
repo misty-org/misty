@@ -1,4 +1,4 @@
-//! Equations as plain typed values (`docs/spec/MATH.md`): OMML as PowerPoint holds it,
+//! Equations as plain typed values: OMML as PowerPoint holds it,
 //! in `a14:m` in a paragraph.
 //!
 //! An equation has a fallback for readers that do not know `a14`: a whole `p:sp` around

@@ -171,7 +171,7 @@ pub enum BreakSite {
 ///
 /// **Complexity.** The accept path is a single non-recursive pass over the body's
 /// top-level block list: O(top-level body blocks), no id resolved inside a loop,
-/// and no use of `find_paragraph`/`find_paragraph_mut` (HF-184's linear scans get
+/// and no use of `find_paragraph`/`find_paragraph_mut` (the linear scans get
 /// no new call site here). The refusal path — reached at most once per refused
 /// gesture, and it mutates nothing — then walks the nested containers to name the
 /// one the caret is in, which is O(document); a precise sentence is worth one walk
@@ -428,7 +428,7 @@ pub fn section_break_ops(
 ) -> Vec<Operation> {
     let mut leading = split.caret_properties.clone();
     leading.section_break = Some(split.current);
-    // docs/108 Decision 1: splitting a paragraph leaves the ORIGINAL mark on the
+    // Splitting a paragraph leaves the ORIGINAL mark on the
     // trailing half and gives the leading half a brand-new one, so a tracked
     // paragraph-mark insertion must not be charged to both halves. The leading
     // half's mark is the one that now carries the `w:sectPr`, and it is new.
@@ -1229,7 +1229,7 @@ mod tests {
     /// The guard is a **ratio**, not a clock: a millisecond threshold cannot tell
     /// a quadratic from a slow constant and is flaky under load. Doubling the
     /// document must roughly double the blocks examined; resolving each
-    /// paragraph's properties by id instead — the HF-184 shape — quadruples it.
+    /// paragraph's properties by id instead — the shape — quadruples it.
     #[test]
     fn resolving_a_section_split_is_linear_in_the_document() {
         fn visits(paragraphs: u64) -> u64 {

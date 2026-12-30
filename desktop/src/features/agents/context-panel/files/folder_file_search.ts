@@ -69,5 +69,5 @@ export async function searchFolderFiles(
 export function openFolderFile(path: string): string {
   useSidePanel.getState().open("files");
   void useFilesStore.getState().openFile(path);
-  return "/agents";
+  return "/build";
 }

@@ -15,8 +15,10 @@ describe("Profile window labels contract", () => {
         text
           .split("\n")
           .map((line, index) => [index + 1, line] as const)
-          // A checkout named after Git's main branch is not a window.
-          .filter(([, line]) => line.includes('"main"') && !line.includes("checkout_id:"))
+          // A window is named by its label. Git's main branch and a folder of that name aren't one.
+          .filter(([, line]) =>
+            /(?:window|label|webview)[^"]*"main"|"main"[^"]*(?:window|label|webview)/i.test(line),
+          )
           .map(([line]) => `${path}:${line}`),
       );
     expect(failures, failures.join("\n")).toEqual([]);

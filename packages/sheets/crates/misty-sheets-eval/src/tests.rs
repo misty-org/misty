@@ -762,8 +762,8 @@ fn set_formula(wb: &mut Workbook, row: u32, col: u32, formula: &str) -> (usize, 
 ///
 /// The existing differential tests drive `recalculate_incremental`, which
 /// rebuilds the graph every pass and therefore cannot go stale — so none of them
-/// exercise the thing step three of `docs/66` actually changed. This one holds a
-/// single [`Recalculator`] across the whole sequence, so every edit after the
+/// exercise the thing step three of the design actually changed. This one holds
+/// a single [`Recalculator`] across the whole sequence, so every edit after the
 /// first is answered by a graph that was *patched* rather than built.
 ///
 /// The edits deliberately include formula rewrites, not only value changes. A
@@ -932,7 +932,7 @@ fn every_dotted_function_is_written_with_the_xlfn_prefix() {
     // change; this is what makes that instruction enforceable.
     //
     // `ERROR.TYPE` predates the convention and must stay undecorated. So do
-    // the four below, which Excel writes **bare** (XL-FEAT-129: the earlier
+    // the four below, which Excel writes **bare** (the earlier
     // claim that "every dotted name" needs the prefix was wrong for them, and
     // a prefix made Excel read them as `#NAME?`; checked against XlsxWriter's
     // table of the functions Excel qualifies).
@@ -1077,7 +1077,7 @@ fn text_function_formats_via_the_display_engine() {
     assert_eq!(text_at(&wb, 3, 1), "5.000");
 }
 
-/// `XL-FEAT-021`: TEXT with a fraction code. This printed `1  / ` for a half —
+/// TEXT with a fraction code. This printed `1  / ` for a half —
 /// the numeric path read `# ?/?` as an integer with literal padding.
 #[test]
 fn text_function_lays_out_fractions() {
@@ -1368,7 +1368,7 @@ fn structured_references_resolve_to_the_data_body() {
     assert_eq!(value_at(&wb, 6, 0), CellValue::Number(600.0));
 }
 
-/// XL-FEAT-137: a structured reference is its range in an array context, so a
+/// A structured reference is its range in an array context, so a
 /// function that lifts over a range lifts over `Sales[Amount]` too, and an
 /// operator applied to one is applied to each cell. Both were `#VALUE!`.
 #[test]
@@ -1415,7 +1415,7 @@ fn a_totals_row_formula_does_not_include_itself() {
     assert_eq!(value_at(&wb, 3, 1), CellValue::Number(300.0));
 }
 
-/// `XL-FEAT-008`. A `Sales` table over A1:D5 — header row, three data rows, a
+/// A `Sales` table over A1:D5 — header row, three data rows, a
 /// totals row — whose `Line` column is a calculated column written three ways,
 /// and a column name with a space in it. Formulas outside the table, in F,
 /// exercise every other specifier form.
@@ -2520,7 +2520,7 @@ fn whole_column_and_whole_row_references_evaluate() {
 }
 
 /// `=SUM(1:1)` — the unanchored spelling, which was a parse error while `$1:$1`
-/// worked (XL-FEAT-016) — plus a multi-row span and a sheet-qualified one.
+/// worked — plus a multi-row span and a sheet-qualified one.
 #[test]
 fn unanchored_whole_row_references_evaluate() {
     let mut b = Builder::new();
@@ -2904,7 +2904,7 @@ fn volatile_functions_read_the_supplied_clock_and_seed() {
 }
 
 /// `DATEVALUE` reads a slash date the way typing it does — en-US, the
-/// product's one locale, month first (`XL-FEAT-019`). It used to refuse
+/// product's one locale, month first. It used to refuse
 /// `03/04/2024` as ambiguous while the same text typed into a cell became
 /// 4 March, so the function and the cell beside it disagreed about one date.
 #[test]
@@ -4171,10 +4171,10 @@ fn a_spill_is_not_blocked_by_its_own_previous_output() {
 
 /// Iterative calculation: a formula that depends on itself, on purpose.
 ///
-/// P2-004. Circular references were detected and reported, never resolved — so
+/// Circular references were detected and reported, never resolved — so
 /// a workbook whose author enabled iteration, which is the only way some
 /// financial models can be written at all, opened here as a sheet of `#REF!`.
-/// `docs/29`'s note on `<calcPr>` said exactly this would happen: the settings
+/// The note on `<calcPr>` said exactly this would happen: the settings
 /// have been carried verbatim since before there was an engine to read them.
 mod iterative {
     use misty_sheets_formula::parse;
@@ -4725,9 +4725,9 @@ mod cancellation {
 
     /// **A recalculation stops itself, without anybody passing a token.**
     ///
-    /// docs/21 asks for a bound, not merely a way for a caller to impose one:
-    /// an embedder who passes nothing must still be safe from a workbook that
-    /// will not finish. Measured in work rather than seconds — see
+    /// The design asks for a bound, not merely a way for a caller to impose
+    /// one: an embedder who passes nothing must still be safe from a workbook
+    /// that will not finish. Measured in work rather than seconds — see
     /// `RecalcLimits` for why a clock would be both unavailable on wasm and a
     /// determinism regression.
     #[test]
@@ -4946,10 +4946,10 @@ fn dotted_names_that_gained_a_cumulative_flag_honour_it() {
     );
 }
 
-/// `XL-FEAT-002/003/004`: the array formulas every Excel user writes —
-/// `SUMPRODUCT(--(r>2))`, `SUM(IF(r>2,…))`, `SUM(-r)` — all answered a
-/// plausible wrong number (0) or `#VALUE!`, because unary operators and `IF`
-/// collapsed an array to its corner and `SUMPRODUCT` only read references.
+/// The array formulas every Excel user writes — `SUMPRODUCT(--(r>2))`,
+/// `SUM(IF(r>2,…))`, `SUM(-r)` — all answered a plausible wrong number (0) or
+/// `#VALUE!`, because unary operators and `IF` collapsed an array to its corner
+/// and `SUMPRODUCT` only read references.
 #[test]
 fn array_lifting_unary_if_and_sumproduct() {
     use misty_sheets_model::ErrorValue;
@@ -5058,7 +5058,7 @@ fn array_lifting_unary_if_and_sumproduct() {
 
 /// A sheet-scoped name is seen only from its own sheet, where it shadows a
 /// workbook name of the same spelling; and names match case-insensitively
-/// (`XL-UX-022`, Excel's New Name scope).
+/// (Excel's New Name scope).
 #[test]
 fn a_sheet_scoped_name_wins_on_its_sheet_and_is_invisible_elsewhere() {
     use misty_sheets_model::DefinedName;
@@ -5121,7 +5121,7 @@ fn a_sheet_scoped_name_wins_on_its_sheet_and_is_invisible_elsewhere() {
     );
 }
 
-/// The spill operator (XL-FEAT-015): `B1#` is everything `B1` spilled, and it
+/// The spill operator: `B1#` is everything `B1` spilled, and it
 /// follows the spill as it grows. A cell that does not spill has no spill
 /// range, which is `#REF!`. Microsoft, "Spilled range operator".
 #[test]
@@ -5157,7 +5157,7 @@ fn the_spill_operator_reads_the_whole_spill() {
     assert_eq!(value_at(&wb, 6, 2), CellValue::Number(6.0));
 }
 
-/// Implicit intersection (XL-FEAT-015). Microsoft, "Implicit intersection
+/// Implicit intersection. Microsoft, "Implicit intersection
 /// operator: @": a range gives "the value from the cell on the same row or
 /// column as the formula", an array its top-left value, a single item itself;
 /// a range with no cell in line with the formula is `#VALUE!`.
@@ -5191,7 +5191,7 @@ fn the_implicit_intersection_operator_picks_the_cell_in_line() {
     assert_eq!(value_at(&wb, 0, 5), CellValue::Number(10.0));
 }
 
-/// 3-D references (XL-FEAT-017): Excel's functions take the same cells on
+/// 3-D references: Excel's functions take the same cells on
 /// every sheet from one tab to another; anywhere else a 3-D reference is
 /// `#VALUE!`. The span is positional, so a sheet inserted between the tabs is
 /// counted and one moved out is not.

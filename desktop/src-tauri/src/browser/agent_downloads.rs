@@ -1,5 +1,4 @@
-//! What an agent downloaded on its page, so it can wait for the file and use it again.
-use crate::browser::agent_pages::task_files;
+//! What was downloaded on an agent's page, so a click can say what it brought.
 use crate::browser::*;
 use misty_cef::downloads::{DownloadRecord, DownloadState};
 
@@ -19,19 +18,9 @@ pub(in crate::browser) fn note(app: &AppHandle, record: &DownloadRecord) {
     let Some(session) = sessions.get_mut(&record.tab_id) else {
         return;
     };
-    // Reading a finished file to know it again takes a moment, so it happens elsewhere.
-    if !add(session, record) || record.state != DownloadState::Completed {
-        return;
+    if add(session, record) && record.state == DownloadState::Completed {
+        finish(session, &record.id);
     }
-    let (app, record) = (app.clone(), record.clone());
-    tauri::async_runtime::spawn_blocking(move || {
-        let file = task_files::fingerprint(&record.destination_path).ok();
-        if let Ok(mut sessions) = app.state::<BrowserSessionState>().sessions.lock() {
-            if let Some(session) = sessions.get_mut(&record.tab_id) {
-                finish(session, &record.id, file);
-            }
-        }
-    });
 }
 
 /// Returns whether the download still has to be finished.
@@ -41,10 +30,6 @@ fn add(session: &mut BrowserSession, record: &DownloadRecord) -> bool {
         .iter()
         .any(|item| item.download_id == record.id)
     {
-        let asked = session
-            .pending_agent_download
-            .take()
-            .filter(|asked| asked.expires_at > Utc::now());
         session.downloads.push(BrowserDownload {
             download_id: record.id.clone(),
             tab_id: record.tab_id.clone(),
@@ -52,11 +37,6 @@ fn add(session: &mut BrowserSession, record: &DownloadRecord) -> bool {
             path: record.destination_path.to_string_lossy().into_owned(),
             state: "requested".to_owned(),
             success: false,
-            initiator: if asked.is_some() { "agent" } else { "human" }.to_owned(),
-            agent_id: asked.as_ref().map(|asked| asked.agent_id.clone()),
-            grant_id: asked.as_ref().map(|asked| asked.grant_id.clone()),
-            task_id: asked.and_then(|asked| asked.task_id),
-            file: None,
             error: None,
         });
         if session.downloads.len() > KEPT {
@@ -81,7 +61,7 @@ fn add(session: &mut BrowserSession, record: &DownloadRecord) -> bool {
     true
 }
 
-fn finish(session: &mut BrowserSession, id: &str, file: Option<task_files::DownloadFile>) {
+fn finish(session: &mut BrowserSession, id: &str) {
     if let Some(item) = session
         .downloads
         .iter_mut()
@@ -89,7 +69,6 @@ fn finish(session: &mut BrowserSession, id: &str, file: Option<task_files::Downl
     {
         item.state = "finished".to_owned();
         item.success = true;
-        item.file = file;
     }
 }
 
@@ -117,45 +96,28 @@ mod tests {
         }
     }
 
-    fn asking() -> BrowserSession {
-        BrowserSession {
-            pending_agent_download: Some(PendingAgentDownload {
-                grant_id: "grant".to_owned(),
-                agent_id: "agent".to_owned(),
-                task_id: Some("task".to_owned()),
-                expires_at: Utc::now() + chrono::Duration::seconds(30),
-            }),
-            ..Default::default()
-        }
-    }
-
     #[test]
-    fn a_download_belongs_to_the_agent_that_asked_and_finishes_once() {
-        let mut session = asking();
+    fn a_download_is_kept_once_and_finishes_once() {
+        let mut session = BrowserSession::default();
         assert!(add(&mut session, &record("one", DownloadState::InProgress)));
         assert!(add(&mut session, &record("one", DownloadState::Completed)));
-        finish(&mut session, "one", None);
+        finish(&mut session, "one");
         assert!(!add(&mut session, &record("one", DownloadState::Completed)));
         let [item] = &session.downloads[..] else {
             panic!("one download is kept once");
         };
         assert_eq!(item.state, "finished");
         assert!(item.success);
-        assert_eq!(item.initiator, "agent");
-        assert_eq!(item.task_id.as_deref(), Some("task"));
     }
 
     #[test]
-    fn a_download_nobody_asked_for_and_a_stopped_one_say_so() {
-        let mut session = asking();
+    fn a_stopped_download_says_so() {
+        let mut session = BrowserSession::default();
         assert!(!add(
             &mut session,
             &record("one", DownloadState::Interrupted)
         ));
         assert_eq!(session.downloads[0].state, "failed");
         assert!(session.downloads[0].error.is_some());
-        add(&mut session, &record("two", DownloadState::InProgress));
-        assert_eq!(session.downloads[1].initiator, "human");
-        assert!(session.downloads[1].task_id.is_none());
     }
 }

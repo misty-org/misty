@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! MOD-01: block schema validation. Every rule has a negative case; unknown content is a
+//! Block schema validation. Every rule has a negative case; unknown content is a
 //! warning and is kept.
 
 use misty_canvas_model::import::markdown_to_json;
@@ -392,8 +392,8 @@ fn patch_refuses_invalid_blocks_with_the_path() {
     );
 }
 
-/// Deeply nested content is refused with an error, not a stack overflow (the same class as
-/// SEC-29): a document built in memory has no JSON parser depth cap in front of it.
+/// Deeply nested content is refused with an error, not a stack overflow: a document built
+/// in memory has no JSON parser depth cap in front of it.
 #[test]
 fn deeply_nested_content_is_an_error_not_a_crash() {
     // Built by hand: `json!` would serialise the inner value recursively and overflow first.

@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use tauri::{DragDropEvent, Runtime, Webview, WebviewEvent, Window, WindowEvent};
 
 const REMEMBERED: usize = 64;
-const LARGEST: u64 = 10 * 1024 * 1024;
+const LARGEST: u64 = 64 * 1024 * 1024;
 
 static DROPPED: Mutex<VecDeque<PathBuf>> = Mutex::new(VecDeque::new());
 
@@ -64,14 +64,15 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     if !was_dropped(path) {
         return Err(format!("{name} wasn't dropped on Misty."));
     }
-    let meta = misty_core::files::fs::metadata(path).map_err(|_| format!("Misty couldn't open {name}."))?;
+    let meta = misty_core::files::fs::metadata(path)
+        .map_err(|_| format!("Misty couldn't open {name}."))?;
     if meta.is_dir() {
         return Err(format!(
             "{name} is a folder. Drop the files inside it instead."
         ));
     }
     if meta.len() > LARGEST {
-        return Err(format!("{name} is larger than 10 MB."));
+        return Err(format!("{name} is larger than 64 MiB."));
     }
     misty_core::files::fs::read(path).map_err(|_| format!("Misty couldn't read {name}."))
 }

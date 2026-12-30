@@ -1,12 +1,9 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useEffect, useState } from "react";
 import { useAgentAccountId } from "@/features/agents/personal/agent_account";
-import { endAllHostedSessions } from "@/features/agents/runs/hosted-sessions/hosted_sessions";
 import { startLocalToolHost } from "@/features/agents/tools/host";
 import { startLocalRunWork } from "@/features/agents/tools";
 import { followChatPages } from "@/features/agents/tabs/chat_pages";
-import { watchLocalExecutionForKeepAwake } from "./keep_awake";
-import { useLocalExecution } from "@/features/agents/runs/local-execution/local_execution_state";
 import { isHostWindow, onHostWindow } from "@/features/app-windows";
 
 function useHostWindow() {
@@ -29,18 +26,7 @@ export function AgentJobWorker() {
 
   useEffect(() => {
     if (!hasTauriInternals() || !host) return;
-    const stopRunWork = startLocalRunWork();
-    const unwatch = watchLocalExecutionForKeepAwake((listener) => {
-      const running = (state: ReturnType<typeof useLocalExecution.getState>) =>
-        state.execution?.state === "running" || state.execution?.state === "waiting";
-      listener(running(useLocalExecution.getState()));
-      return useLocalExecution.subscribe((state) => listener(running(state)));
-    });
-    return () => {
-      stopRunWork();
-      unwatch();
-      void endAllHostedSessions();
-    };
+    return startLocalRunWork();
   }, [host, accountId]);
   useEffect(() => {
     if (!hasTauriInternals() || !host) return;

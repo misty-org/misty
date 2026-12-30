@@ -15,6 +15,7 @@ import { onSpaceWindowSwitch } from "@/features/app-windows";
 import { whisperServerAPI } from "@/features/buddy";
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
 import { invoke } from "@/native/invoke";
+import { voiceNoteFile } from "./voice_note";
 
 const holdThresholdMs = 300;
 const captureLimitMs = 300_000;
@@ -40,12 +41,15 @@ export function DraftDictation({
   setDraft,
   reportError,
   onPreview,
+  onVoiceNote,
 }: {
   textarea: RefObject<HTMLTextAreaElement | null>;
   setDraft: Dispatch<SetStateAction<string>>;
   reportError: (message: string) => void;
   /** An empty string marks an active session with no words yet. */
   onPreview?: (text: string | undefined) => void;
+  /** Takes the recording too, when the person wants it with the message. */
+  onVoiceNote?: (file: File) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const shortcut = useShortcutLabel(command);
@@ -87,6 +91,8 @@ export function DraftDictation({
     if (!textarea.current || textarea.current.disabled || document.hidden) return;
     const field = textarea.current;
     const original = field.value;
+    // Words as they are spoken come from a pass that keeps no recording, so a voice note goes without them.
+    const keepsAudio = Boolean(onVoiceNote);
     const { selectionStart, selectionEnd } = field;
     const started = performance.now();
     const modifiers = ["Alt", "Control", "Meta", "Shift"].filter((k) => event?.getModifierState(k));
@@ -156,7 +162,7 @@ export function DraftDictation({
       const modelId = installedModels.includes(config.model) ? config.model : installedModels[0];
       if (!cliBinaryAvailable || !modelId) {
         reportError(
-          "Dictation needs whisper-cli and a local model. Open Voice transcription in Settings.",
+          "Dictation needs whisper-cli and a local model. Get one in Hub › Agents › Speech.",
         );
         return;
       }
@@ -170,6 +176,7 @@ export function DraftDictation({
       const speech = draftSpeechOptions(modelId, config);
       const enabled =
         onPreview &&
+        !keepsAudio &&
         config.mode === "cli" &&
         config.previewDrafts === true &&
         config.model === modelId;
@@ -224,20 +231,22 @@ export function DraftDictation({
       clearTimeout(timer);
       if (keep) setPhase("transcribing");
       pendingFinal = keep;
-      const result = await invoke<{ transcript: string; provider: string }>(
-        "voice_dictation_stop",
-        {
-          options: {
-            mode: keep ? "local" : "discard",
-            modelId,
-            ...speech,
-            ...(previewId ? { previewId } : {}),
-            includeAudio: false,
-          },
+      const result = await invoke<{
+        transcript: string;
+        provider: string;
+        audioWavBase64?: string | null;
+      }>("voice_dictation_stop", {
+        options: {
+          mode: keep ? "local" : "discard",
+          modelId,
+          ...speech,
+          ...(previewId ? { previewId } : {}),
+          includeAudio: keep && keepsAudio,
         },
-      );
+      });
       pendingFinal = false;
       if (!keep || !live()) return;
+      if (keepsAudio && result.audioWavBase64) onVoiceNote?.(voiceNoteFile(result.audioWavBase64));
       const text = result.transcript.trim();
       if (!text || result.provider !== "local-whisper") {
         reportError("No speech recognized. Try dictating again.");

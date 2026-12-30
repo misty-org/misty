@@ -63,6 +63,8 @@ export default defineConfig({
     server: { deps: { inline: [/[\\/]misty-ui[\\/]node_modules[\\/]/] } },
     environment: "jsdom",
     pool: "threads",
+    // Printed straight away: a line sent to the main thread as a file closes fails the whole run.
+    disableConsoleIntercept: true,
     execArgv: ["--no-experimental-webstorage"],
     maxWorkers: process.env.MISTY_SHARED_CPU
       ? Math.max(1, Math.floor(availableParallelism() / 2))

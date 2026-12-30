@@ -48,41 +48,6 @@ fn browser_bounds_do_not_require_creation_fields() {
 }
 
 #[test]
-fn browser_capabilities_are_closed_over_known_operations() {
-    assert!(is_browser_capability("browser.inspect"));
-    assert!(is_browser_capability("browser.type"));
-    assert!(is_browser_capability("browser.interact"));
-    assert!(is_browser_capability("browser.downloads.list"));
-    assert!(!is_browser_capability("browser.eval"));
-}
-
-#[test]
-fn new_snapshots_invalidate_old_element_references() {
-    let mut session = BrowserSession::default();
-    let first = replace_snapshot_targets(
-        &mut session,
-        vec![RawInteractiveElement {
-            target: "snapshot-a:0".to_owned(),
-            tag: "button".to_owned(),
-            role: String::new(),
-            name: "First".to_owned(),
-        }],
-    );
-    let first_ref = first[0]["ref"].as_str().unwrap().to_owned();
-    let second = replace_snapshot_targets(
-        &mut session,
-        vec![RawInteractiveElement {
-            target: "snapshot-b:0".to_owned(),
-            tag: "a".to_owned(),
-            role: String::new(),
-            name: "Second".to_owned(),
-        }],
-    );
-    assert!(!session.element_targets.contains_key(&first_ref));
-    assert_ne!(first[0]["ref"], second[0]["ref"]);
-}
-
-#[test]
 fn grants_are_agent_capability_and_expiry_scoped() {
     let mut session = BrowserSession::default();
     session.grants.insert(

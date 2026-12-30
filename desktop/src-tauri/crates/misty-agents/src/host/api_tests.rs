@@ -5,8 +5,8 @@ use misty_core::protocol::{ProcessExit, RunNote};
 
 use super::*;
 use crate::host::clients::Clients;
-use crate::host::journal::Journal;
 use crate::host::notify::{Notice, Notices};
+use crate::host::runs::journal::Journal;
 use crate::host::settings::Settings;
 
 struct Fixture {

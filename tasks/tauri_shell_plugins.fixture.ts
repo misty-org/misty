@@ -15,7 +15,7 @@ async function page({ label, subframe = false, metadata = true, notification = t
     Notification: notification ? NativeNotification : undefined,
     __TAURI_INTERNALS__: {
       ...(metadata
-        ? { metadata: { currentWindow: { label: "space-personal" }, currentWebview: { label } } }
+        ? { metadata: { currentWindow: { label: "window-template" }, currentWebview: { label } } }
         : {}),
       invoke: async (command, args) => {
         calls.push({ command, args });
@@ -64,14 +64,14 @@ for (const label of [
   }
 }
 
-for (const options of [{ label: "space-personal", subframe: true }, { metadata: false }]) {
+for (const options of [{ label: "window-template", subframe: true }, { metadata: false }]) {
   const result = await page(options);
   assert.deepEqual(result.calls, []);
   assert.equal(result.listeners.length, 0);
   assert.equal(result.window.Notification, result.NativeNotification);
 }
 
-const shell = await page({ label: "space-personal" });
+const shell = await page({ label: "window-template" });
 assert.equal(shell.event.defaultPrevented, true);
 assert.deepEqual(
   shell.calls.map((call) => call.command),

@@ -106,7 +106,9 @@ pub(super) fn renderer_headers(headers: &HeaderMap) -> Vec<(String, String)> {
         .iter()
         .filter(|(name, _)| {
             *name != reqwest::header::SET_COOKIE
-                && !name.as_str().eq_ignore_ascii_case(misty_core::auth::NONCE_HEADER)
+                && !name
+                    .as_str()
+                    .eq_ignore_ascii_case(misty_core::auth::NONCE_HEADER)
                 && *name != ACCESS_TOKEN_HEADER
                 && *name != REFRESH_TOKEN_HEADER
                 && *name != SESSION_ENDED_HEADER
@@ -197,7 +199,11 @@ impl AccountClient {
         if let Some(credential) = credential {
             builder = builder.header(
                 AUTHORIZATION,
-                authorization(&format!("{} {}", misty_core::auth::SCHEME, credential.as_str()))?,
+                authorization(&format!(
+                    "{} {}",
+                    misty_core::auth::SCHEME,
+                    credential.as_str()
+                ))?,
             );
         }
         Ok(builder)
@@ -301,7 +307,10 @@ impl AccountClient {
                 serde_json::to_string(&saved).map_err(|_| "Could not encode account session")?,
             );
             credential_io(|| {
-                misty_core::storage::keychain::account::store(&key(url, &saved.account_id), &encoded)
+                misty_core::storage::keychain::account::store(
+                    &key(url, &saved.account_id),
+                    &encoded,
+                )
             })?;
             *self
                 .account_id
@@ -314,7 +323,9 @@ impl AccountClient {
             .lock()
             .map_err(|_| "Account session unavailable")?;
         if let Some(saved_account) = account_id.as_deref() {
-            credential_io(|| misty_core::storage::keychain::account::delete(&key(url, saved_account)))?;
+            credential_io(|| {
+                misty_core::storage::keychain::account::delete(&key(url, saved_account))
+            })?;
             *account_id = None;
         }
         Ok(None)

@@ -675,7 +675,7 @@ mod tests {
     #[test]
     fn a_table_of_contents_row_exports_the_page_number_it_shows() {
         // The cached page number was ALREADY part of the row's visible text before
-        // OO-001 — as flattened plain text, because the PAGEREF field was dropped
+        // — as flattened plain text, because the PAGEREF field was dropped
         // on import. Gaining the field must not cost the text it shows. This is the
         // guard that catches a fix that models the field and loses its result, and
         // it runs over a real product surface (Save as .txt), not a test-local

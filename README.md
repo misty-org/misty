@@ -8,8 +8,7 @@
   <a href="https://mistysys.com">Website</a> ·
   <a href="https://mistysys.com/docs">Docs</a> ·
   <a href="https://discord.gg/B5WgSw6uX">Discord</a> ·
-  <a href="https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Good first issues</a> ·
-  <a href="https://github.com/misty-org/misty/releases">Download</a>
+  <a href="https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Good first issues</a>
 </p>
 
 **Tools that people and agents use together.**
@@ -39,14 +38,14 @@ Your group talks through a trip, an event or a launch in a Space. Your agent tur
 - **Build.** Run Claude Code, Codex, Grok, Antigravity or Gemini CLI side by side, on this computer, a paired one or over SSH. Open the files they change, then keep or undo each edit. Agents ask before they look outside their folder.
 - **Browser.** Your own tabs, profiles and Chrome extensions beside a chat, next to the pages its agents open. Watch what they do and take over when you want to.
 - **Bots.** Agents with a job of their own, one chat that never ends and schedules they keep while you're away. Each lives on the one computer you pick for it.
-- **Hub.** Skills and MCP servers for your agents.
+- **Hub.** Everything you set up for your agents and computers: skills, MCP servers, devices, storage and Git.
 - **Mobile.** Follow work, start it and answer approvals from your phone.
 
 The [system map](docs/system-map.svg) shows how the parts fit together.
 
 ## Install
 
-Download the latest beta build for macOS or Windows from [Releases](https://github.com/misty-org/misty/releases).
+There's no public download yet. Until the first beta is on [Releases](https://github.com/misty-org/misty/releases), build Misty from source with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contributing & Help Wanted
 

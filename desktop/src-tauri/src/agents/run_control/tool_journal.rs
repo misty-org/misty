@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use super::local_tools::LocalToolOutcome;
+use misty_core::clock::now_ms;
 use misty_core::storage::store::Store;
 
 const JOURNAL_DAYS: i64 = 7;
@@ -18,13 +19,6 @@ pub(super) struct ToolJournal {
     store: Store,
     account: String,
     saved_runs: Vec<String>,
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or_default()
 }
 
 fn outcome_json(outcome: &LocalToolOutcome) -> String {

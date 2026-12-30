@@ -403,7 +403,10 @@ pub async fn sources_rename(
 /// person.
 pub(super) async fn agreed_for_good(paths: &[String], place: &str) -> Result<(), String> {
     let what = match paths {
-        [one] => format!("\u{201c}{}\u{201d}", misty_core::sources::store::name_of(one)),
+        [one] => format!(
+            "\u{201c}{}\u{201d}",
+            misty_core::sources::store::name_of(one)
+        ),
         many => format!("{} items", many.len()),
     };
     let title = format!("Delete {what} from {place}?");

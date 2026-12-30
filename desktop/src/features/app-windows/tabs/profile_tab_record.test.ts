@@ -12,11 +12,11 @@ import {
 function view(id: string, chat: string, extra: Partial<WorkspaceView> = {}): WorkspaceView {
   return {
     id,
-    surfaceId: "agents",
-    groupKey: "tool:agents",
+    surfaceId: "work",
+    groupKey: "app:workbench",
     instanceKey: id,
-    title: "Agents",
-    route: `/agents?conversation=${chat}`,
+    title: "Build",
+    route: `/build?conversation=${chat}`,
     sidebarVisible: true,
     state: { draft: chat },
     createdAt: 5,
@@ -39,7 +39,7 @@ describe("a tab as the profile keeps it", () => {
     expect(encodedFields(tabFields(decoded, 3))).toBe(encodedFields(fields));
   });
 
-  it("reads a record an older version pinned as a plain tab, keeping its group", () => {
+  it("reads a record an older version pinned as a plain tab", () => {
     const fields = {
       ...tabFields(tab([view("v", "one")]), 0),
       pinned_url: "https://example.test/",
@@ -47,8 +47,7 @@ describe("a tab as the profile keeps it", () => {
     };
     expect(usableFields(fields)).toBe(true);
     const decoded = tabFromFields("layout:one", fields);
-    expect(Object.keys(decoded).sort()).toEqual(["focusedPaneId", "group", "id", "root"]);
-    expect(decoded.group).toBe("g");
+    expect(Object.keys(decoded).sort()).toEqual(["focusedPaneId", "id", "root"]);
   });
 
   it("doesn't change when only focus does", () => {
@@ -66,7 +65,7 @@ describe("a tab as the profile keeps it", () => {
     const fields = tabFields(tab([view("v", "two")]), 0);
     const updated = tabFromFields(here.id, fields, here);
     const first = dockTreeViews(updated.root)[0];
-    expect(first.route).toBe("/agents?conversation=two");
+    expect(first.route).toBe("/build?conversation=two");
     expect(first.state).toEqual({ draft: "two" });
     expect(first.lastFocusedAt).toBe(9);
   });

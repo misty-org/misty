@@ -31,7 +31,7 @@ pub struct DefinedName {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
     /// The rest of `<definedName>`'s attributes (ECMA-376 §18.2.5), kept so a
-    /// save writes back what the file said (`XL-FEAT-124`). Skipped when every
+    /// save writes back what the file said. Skipped when every
     /// one is absent, so an ordinary name serializes exactly as before.
     #[serde(default, skip_serializing_if = "NameAttributes::is_empty")]
     pub attributes: NameAttributes,
@@ -54,7 +54,7 @@ impl DefinedName {
 /// shows. The rest tell Excel a name is a macro (`function`, `vbProcedure`,
 /// `xlm`, `functionGroupId`, `shortcutKey`) or how to publish it, and losing
 /// them is a silent change to the user's file. Every field is skipped when
-/// absent and defaulted when missing, so this is additive by ADR-010 and
+/// absent and defaulted when missing, so this is additive by design and
 /// `SCHEMA_VERSION` does not move.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

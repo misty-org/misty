@@ -6,7 +6,7 @@ import {
 } from "@/features/sessions/desktop_persistence";
 import { clearRequestTraces, followRequestTraces } from "@/api/client/request_traces";
 import { useUserStore } from "@/features/account/core";
-import { invoke } from "@tauri-apps/api/core";
+import { provideBuildHere } from "@/native/build";
 import {
   accountResets,
   deviceDataErasers,
@@ -29,7 +29,7 @@ import {
   useWorkspaceStore,
   useWorkspaceViewTitle,
 } from "@/features/app-windows";
-import { loadLinkPreview } from "@/features/files";
+import { loadLinkPreview } from "@/features/file-access";
 import { linkPreviewPort } from "@/shared/lib/link_preview_port";
 import { workspaceViewTitlePort } from "@/shared/lib/workspace_title_port";
 import { shellNavigationPort } from "@/shell/shell_navigation_port";
@@ -39,20 +39,32 @@ import { liveAgentsPort } from "@/shared/lib/live_agents_port";
 import {
   listLiveAgents,
   liveAgentRoute,
-} from "@/desktop/shell/DesktopLayout/workbench/workspaces/live_agents";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/live_agents";
 import { workDraftPort } from "@/shared/lib/work_draft_port";
+import { commentDraftPort } from "@/shared/lib/comment_draft_port";
+import { threadFoldersPort } from "@/shared/lib/thread_folders_port";
+import {
+  getBuildThread,
+  getBuildThreadsState,
+} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import { requestBuildFoldersEdit } from "@/desktop/shell/DesktopLayout/build-page/worktree_prefs";
+import { useBotsStore } from "@/features/sessions";
+import { appendSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
 import { agentControlPort } from "@/shared/lib/agent_control_port";
 import * as desktopAgentControl from "@/native/agent_control";
 import {
+  appendWorkDraft,
   openWorkDraft,
+  workDraftRoute,
   workDraftTargets,
-} from "@/desktop/shell/DesktopLayout/workbench/workspaces/work_draft";
-import { useAttentionCounts } from "@/desktop/shell/DesktopLayout/attention";
-import { useFocusedRoute } from "@/desktop/shell/DesktopLayout/SpaceNavigator";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/work_draft";
+import { provideSubagentContinue } from "@/desktop/shell/DesktopLayout/build-page/subagent_continue";
+import { useFocusedRoute } from "@/desktop/shell/DesktopLayout/navbar/SpaceNavigator";
 import { shortcutScope } from "@/features/shortcuts";
 import type { ShortcutScope } from "@/shared/shortcuts/shortcut_types";
 import { allBrowsingData, clearBrowsingData, personStore } from "@/features/browser";
 import { screenAudioPort } from "@/features/voice";
+import { botSchedulePort } from "@/shared/lib/bot_schedule_port";
 import {
   projectRepositoryPort,
   followProjectCheckouts,
@@ -62,23 +74,107 @@ import {
 } from "@/features/spaces";
 
 liveAgentsPort.provide({ list: listLiveAgents, route: liveAgentRoute });
-workDraftPort.provide({ targets: workDraftTargets, open: openWorkDraft });
+provideBuildHere();
+provideSubagentContinue();
+botSchedulePort.provide({
+  create: async (input) =>
+    (
+      await import("@/desktop/shell/DesktopLayout/workflows/workflow_files")
+    ).createScheduledBotWorkflow(input),
+});
+threadFoldersPort.provide({
+  getPrimaryFolder(conversationId) {
+    const scope = useUserStore.getState().me?.id || useUserStore.getState().accountId || "local";
+    const thread = getBuildThread(scope, conversationId);
+    return thread?.checkoutPath || thread?.folderPath;
+  },
+  getExtraFolders(conversationId) {
+    const scope = useUserStore.getState().me?.id || useUserStore.getState().accountId || "local";
+    const thread = getBuildThread(scope, conversationId);
+    return thread?.extraFolders ?? [];
+  },
+  openManageFolders(conversationId) {
+    requestBuildFoldersEdit.run(conversationId);
+  },
+  findOwnerForBranch(repoPath, branch) {
+    const scope = useUserStore.getState().me?.id || useUserStore.getState().accountId || "local";
+    const cleanBranch = branch.replace(/^refs\/heads\//, "").trim();
+    if (!cleanBranch) return undefined;
+    const threads = getBuildThreadsState(scope).threads;
+    const match = threads.find((t) => {
+      if (t.archived) return false;
+      if (
+        (t.folderPath === repoPath || t.checkoutPath === repoPath) &&
+        t.worktreeBranch?.replace(/^refs\/heads\//, "") === cleanBranch
+      ) {
+        return true;
+      }
+      return (t.extraFolders ?? []).some(
+        (extra) =>
+          (extra.folderPath === repoPath || extra.checkoutPath === repoPath) &&
+          extra.worktreeBranch?.replace(/^refs\/heads\//, "") === cleanBranch,
+      );
+    });
+    return match ? { threadId: match.id, title: match.title, engine: match.engine } : undefined;
+  },
+});
+workDraftPort.provide({
+  targets: workDraftTargets,
+  open: openWorkDraft,
+  append: appendWorkDraft,
+  route: workDraftRoute,
+});
+commentDraftPort.provide({
+  targets() {
+    const workTargets = workDraftTargets().map((item) => ({
+      id: item.id,
+      name: item.name,
+      kind: item.kind === "new-thread" ? ("new-thread" as const) : ("thread" as const),
+      detail: item.branch ?? item.folderPath,
+      folderPath: item.folderPath,
+      branch: item.branch,
+    }));
+    const bots = Object.values(useBotsStore.getState().botsById).map((bot) => ({
+      id: `bot:${bot.botId}`,
+      name: bot.name || "Bot",
+      kind: "bot" as const,
+      detail: bot.card.job || bot.instructions || "Bot chat",
+    }));
+    return [...workTargets, ...bots];
+  },
+  insertDraft(targetId, text, options) {
+    const scope = useUserStore.getState().me?.id || useUserStore.getState().accountId || "local";
+    if (targetId.startsWith("bot:")) {
+      const botId = targetId.slice(4);
+      const bot = useBotsStore.getState().botsById[botId];
+      const chatKey = bot?.sessionId || botId;
+      appendSessionDraft(scope, "bot", chatKey, text);
+      const params = new URLSearchParams({ bot: botId });
+      if (bot?.sessionId) params.set("chat", bot.sessionId);
+      const route = `/bots?${params.toString()}`;
+      if (options?.navigate !== false) requestOpenRoute(route);
+      return { targetId, targetName: bot?.name || "Bot", route };
+    }
+    const resolvedId =
+      options?.navigate !== false ? openWorkDraft(targetId, text) : appendWorkDraft(targetId, text);
+    const route = workDraftRoute(resolvedId);
+    return { targetId: resolvedId, route };
+  },
+});
 shellNavigationPort.provide({
   switchSpace: switchSpaceWindow,
-  openRoute: (route) => requestOpenRoute(route),
   useFocusedRoute,
-  useAttentionCounts,
   useActiveSpace: useWindowSpace,
 });
 workspaceViewTitlePort.provide(useWorkspaceViewTitle);
 linkPreviewPort.provide(loadLinkPreview);
 projectRepositoryPort.provide({
   Views: lazyTool(async () => ({
-    default: (await import("@/features/spaces/tasks/ProjectRepositoryViews"))
+    default: (await import("@/features/spaces/code-review/ProjectRepositoryViews"))
       .ProjectRepositoryViews,
   })),
   Inbox: lazyTool(async () => ({
-    default: (await import("@/features/spaces/tasks/WorkbenchTrackerInbox")).WorkbenchTrackerInbox,
+    default: (await import("@/features/spaces/tasks/trackers/TrackerInbox")).WorkbenchTrackerInbox,
   })),
   remoteInfo: repositoryForgeAPI.remoteInfo,
   clone: repositoryForgeAPI.clone,
@@ -94,10 +190,7 @@ const desktopScope = () => {
   };
 };
 const diagnostics = followRequestTraces(desktopScope);
-const checkouts = followProjectCheckouts(desktopScope, async (account, path) => {
-  const git = await invoke<{ repo_root: string } | null>("host_git_info", { account, path });
-  return git?.repo_root === path;
-});
+const checkouts = followProjectCheckouts(desktopScope);
 const unsubscribeScopes = [
   useUserStore.subscribe(diagnostics.sync),
   useProfileWindowStore.subscribe(diagnostics.sync),

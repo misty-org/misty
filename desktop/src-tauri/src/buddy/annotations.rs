@@ -603,7 +603,6 @@ pub(crate) struct DrawInput {
     pub latex: Option<String>,
     pub clip_rect: Option<ClipRect>,
     pub anchor: bool,
-    pub dom_selector: Option<String>,
     pub sketchy: bool,
     pub clear_previous: bool,
     pub keep: bool,
@@ -628,7 +627,6 @@ impl Default for DrawInput {
             latex: None,
             clip_rect: None,
             anchor: true,
-            dom_selector: None,
             sketchy: false,
             clear_previous: false,
             keep: false,
@@ -795,7 +793,6 @@ pub(crate) fn add_from_frame(input: DrawInput) -> Result<String, String> {
             lx,
             ly,
             anchor_window_id,
-            input.dom_selector,
         );
     }
 

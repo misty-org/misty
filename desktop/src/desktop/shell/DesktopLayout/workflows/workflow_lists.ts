@@ -1,5 +1,12 @@
 import { useEffect } from "react";
 import { create } from "zustand";
+import type {
+  MissedStart,
+  OpenFolder,
+  ReplyDraft,
+  ReplyPlace,
+  WaitingRun,
+} from "@misty/work/build/triggers";
 import type { ServiceInfo } from "@misty/workflows";
 import { errorText } from "@/shared/lib/format";
 import {
@@ -18,19 +25,30 @@ interface Lists {
   overview: { folders: Folder[]; workflows: WorkflowRow[] };
   services: ServiceInfo[];
   agents: AgentChoice[];
+  bots: AgentChoice[];
   secrets: string[];
   accounts: Account[];
   tables: TableInfo[];
   bases: KnowledgeBase[];
   files: StoredFile[];
+  missed: MissedStart[];
+  drafts: ReplyDraft[];
+  places: ReplyPlace[];
+  questions: WaitingRun[];
+  folders: OpenFolder[];
 }
 export type ListName = keyof Lists;
 
 /** Which lists something the host says has changed belongs to. */
 const changedLists: Record<string, ListName[]> = {
-  workflows: ["overview"],
+  workflows: ["overview", "missed"],
+  triggers: ["overview"],
+  missed: ["missed"],
+  drafts: ["drafts"],
+  places: ["places"],
+  questions: ["questions"],
   secrets: ["secrets"],
-  accounts: ["accounts"],
+  accounts: ["accounts", "places"],
   table: ["tables"],
   knowledge: ["bases"],
   file: ["files"],
@@ -70,7 +88,9 @@ function hearChanges() {
         ? (changedLists[event.what] ?? [])
         : event.kind === "saved"
           ? (["overview"] as const)
-          : [];
+          : event.kind === "run" && event.run.endedAt
+            ? (["questions"] as const)
+            : [];
     for (const name of names) if (wanted.has(name)) void loadList(name);
   });
 }

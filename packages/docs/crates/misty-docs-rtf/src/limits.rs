@@ -159,8 +159,8 @@ impl Default for RtfLimits {
     /// Defaults sized so the **browser** is safe without the host having to
     /// remember to pass smaller ones.
     ///
-    /// `max_paragraphs` is the block ceiling measured for the wasm viewer in
-    /// `docs/104` HF-158, not a native-host number. A registry built with
+    /// `max_paragraphs` is the block ceiling measured for the wasm viewer in a
+    /// known defect, not a native-host number. A registry built with
     /// [`RtfLimits::default`] in a 32-bit wasm module therefore cannot admit a
     /// document that would exhaust linear memory, which is exactly the failure
     /// the plain-text adapter shipped before its limits were split.

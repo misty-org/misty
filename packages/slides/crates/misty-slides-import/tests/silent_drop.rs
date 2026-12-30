@@ -34,7 +34,7 @@ const EMPTY_HOLDERS: [&str; 7] = [
 
 type Read = (SlidePart, Vec<String>, Vec<String>);
 
-/// Read with the part's own relationships (`CLOSE-04`): read with none, every `r:id` is
+/// Read with the part's own relationships: read with none, every `r:id` is
 /// reported dangling, and that report names the element and so hides whatever is dropped
 /// inside it.
 fn read(xml: &[u8], rels: &[Relationship]) -> Option<Read> {
@@ -195,7 +195,7 @@ fn within(tree: &XmlTree, outer: ElementId, inner: ElementId) -> bool {
 
 /// Whether the report names something holding this, for this element's own sake. A report
 /// names elements by kind, so a finding on one `a:blip` would otherwise cover what is
-/// dropped from every other (`CLOSE-04`). Each holder is asked alone, as in
+/// dropped from every other. Each holder is asked alone, as in
 /// [`goes_unnoticed`]: every other element of its name goes first, and then the finding has
 /// to go with it.
 fn named_above(tree: &XmlTree, rels: &[Relationship], as_read: &Read, above: &[Held]) -> bool {
@@ -332,7 +332,7 @@ fn a_stranger_on_a_format_scheme_or_object_default_is_reported_where_it_is() {
     }
 }
 
-/// `T1C-03`: `xfrm` and `@bwMode` in a default's `spPr` have no place in the model, so they
+/// `xfrm` and `@bwMode` in a default's `spPr` have no place in the model, so they
 /// have to be in the report.
 #[test]
 fn what_a_default_sp_pr_holds_beyond_the_model_is_reported() {

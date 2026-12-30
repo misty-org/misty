@@ -24,6 +24,16 @@ pub(crate) fn core_launch(req: &SendRequest, launch: &str) -> Result<CoreLaunch,
         serde_json::json!({})
     };
     keep_out(&mut settings, req)?;
+    if let Some(app) = crate::engines::runs::app() {
+        let db = tauri::Manager::state::<crate::app::runtime::MistyRuntime>(&app)
+            .environment
+            .store();
+        let denied = crate::engines::mcp_manage::claude_disallowed_mcp_tools(&db);
+        if !denied.is_empty() {
+            args.push("--disallowedTools".into());
+            args.push(denied.join(",").into());
+        }
+    }
     args.push("--settings".into());
     args.push(settings.to_string().into());
     let staging = crate::engines::support::paths::app_home().join("claude-staging");

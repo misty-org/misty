@@ -11,13 +11,16 @@ import {
 import { cancelDeferredHide } from "@/features/app-windows";
 import { hideBrowserRuntime, presentReconciledPage } from "./browser_runtime_visibility";
 import type { BrowserBounds } from "@/features/app-windows";
+import type { PagePresentation } from "@/features/browser/settings/browser_display";
 
-const adoptedBounds = new Map<string, BrowserBounds>();
+export type AdoptedBrowserBounds = BrowserBounds & { presentation?: PagePresentation };
+
+const adoptedBounds = new Map<string, AdoptedBrowserBounds>();
 
 export function showAdoptedBrowserPage(
   runtimeId: string,
   presentedKey: string,
-  bounds: BrowserBounds,
+  bounds: AdoptedBrowserBounds,
 ): Promise<void> {
   adoptedPages.set(runtimeId, presentedKey);
   desiredVisibleRuntimeIds.add(runtimeId);

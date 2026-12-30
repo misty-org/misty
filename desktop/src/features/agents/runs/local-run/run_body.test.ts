@@ -37,7 +37,6 @@ vi.mock("@/features/agents/local_run", () => ({
   blankConversationState: () => ({ permissionMode: "", mode: undefined }),
   collaborationOf: () => ({ mode: "act" }),
   readConversationState: vi.fn(async () => host.state),
-  computerName: vi.fn(async () => "Studio Mac"),
 }));
 vi.mock("@/native/invoke", () => ({
   invoke: vi.fn(async (command: string, args: unknown) => {
@@ -49,13 +48,9 @@ vi.mock("@/native/invoke", () => ({
 vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
   localAttachmentsForRun: vi.fn(async () => [{ name: "notes.txt" }]),
 }));
-vi.mock("@/features/agents/conversations/composer/controls/composer_choices", () => ({
+vi.mock("@/features/agents/conversations/composer/controls/composer_choices", async (original) => ({
+  ...(await original<object>()),
   choicesForTurn: vi.fn(async () => host.choices),
-}));
-vi.mock("./resolved_context", () => ({
-  resolveContext: vi.fn(async () => [
-    { kind: "note", title: "Plan", content: "Ship it", citation: { id: "n" } },
-  ]),
 }));
 
 import { buildRunBody } from "./run_body";
@@ -66,7 +61,6 @@ const input = (patch: Record<string, unknown> = {}) =>
     surfaceId: "global",
     trigger: "message",
     prompt: "Summarize the plan",
-    context: [],
     agentId: "ada",
     ...patch,
   }) as never;
@@ -124,14 +118,13 @@ describe("buildRunBody", () => {
     },
   );
 
-  it("sends the run's folder, sources, attachments and mode", async () => {
+  it("sends the run's folder, attachments and mode", async () => {
     host.apps = [{ id: "app" }];
-    const { body, sources, permissionMode, collaborationMode } = await buildRunBody(
+    const { body, permissionMode, collaborationMode } = await buildRunBody(
       input({
         engineId: "codex",
         spaceId: "space-1",
         workspaceFolder: "/work",
-        deviceContexts: [{ deviceId: "d1" }],
         images: [{ mimeType: "image/png", dataUrl: "data:x" }],
       }),
       "run-1",
@@ -139,7 +132,6 @@ describe("buildRunBody", () => {
     );
     expect(permissionMode).toBe("full-access");
     expect(collaborationMode).toBe("act");
-    expect(sources).toHaveLength(1);
     expect(body).toMatchObject({
       account: "acct",
       workspace_folder: "/work",
@@ -148,9 +140,7 @@ describe("buildRunBody", () => {
       conversation_id: "conv",
       signed_in: true,
       apps_connected: true,
-      device_names: { d1: "Studio Mac" },
       engine: { id: "codex", model: "sonnet", effort: "high", space: "space-1" },
-      resolved_context: [{ kind: "note", title: "Plan", content: "Ship it" }],
       attachments: [
         { name: "notes.txt" },
         { name: "image-1", mime_type: "image/png", data_url: "data:x" },
@@ -192,9 +182,9 @@ describe("Gemini CLI request", () => {
     host.defaultEngine = "gemini";
     host.mode = { id: "supervised", kind: "asks", native: "default" };
   });
-  it("never sends a stale conversation model, effort or thinking preference to Gemini", async () => {
+  it("never sends a stale conversation model or effort to Gemini", async () => {
     const result = await buildRunBody(
-      input({ modelId: "sonnet", reasoningEffort: "high", thinkingMode: "deep" }),
+      input({ modelId: "sonnet", reasoningEffort: "high" }),
       "run",
       "conv",
     );
@@ -206,7 +196,6 @@ describe("Gemini CLI request", () => {
     });
     expect(result.body.model_id).toBeUndefined();
     expect(result.body.reasoning_effort).toBeUndefined();
-    expect(result.body.thinking_mode).toBeUndefined();
   });
   it.each([{ collaborationMode: "plan" }, { permissionMode: "plan" }])(
     "refuses unsupported scope or permissions %o",

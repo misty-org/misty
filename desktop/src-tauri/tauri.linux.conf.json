@@ -3,7 +3,7 @@
   "app": {
     "windows": [
       {
-        "label": "space-personal",
+        "label": "window-template",
         "create": false,
         "title": "Misty",
         "visible": false,
@@ -24,6 +24,16 @@
     ]
   },
   "bundle": {
-    "targets": ["appimage"]
+    "targets": ["appimage", "deb", "rpm"],
+    "category": "DeveloperTool",
+    "shortDescription": "Build together with AI agents, Bots, and live Spaces",
+    "linux": {
+      "deb": {
+        "section": "devel"
+      },
+      "rpm": {
+        "release": "1"
+      }
+    }
   }
 }

@@ -238,7 +238,8 @@ fn outputs_folder(place: &Place) -> Result<PathBuf, (String, String)> {
         .clone()
         .ok_or_else(|| refused("no_folder", "This run has no folder to work in."))?;
     let outputs = crate::engines::chat_folder::outputs_of(&folder);
-    misty_core::files::fs::create_dir_all(&outputs).map_err(|error| refused("io", error.to_string()))?;
+    misty_core::files::fs::create_dir_all(&outputs)
+        .map_err(|error| refused("io", error.to_string()))?;
     Ok(outputs)
 }
 
@@ -302,8 +303,6 @@ async fn save(
         }
         None => {
             let tags = super::Tags {
-                agent_id: &place.agent,
-                thread_id: &place.thread,
                 path: &path,
                 place: super::Place {
                     notebook_id: input["notebook"].as_str().unwrap_or("").trim().to_owned(),
@@ -371,7 +370,8 @@ async fn open(
             .ok_or_else(|| refused("bad_path", "That artifact can't land in outputs/."))?,
     );
     if let Some(parent) = to.parent() {
-        misty_core::files::fs::create_dir_all(parent).map_err(|error| refused("io", error.to_string()))?;
+        misty_core::files::fs::create_dir_all(parent)
+            .map_err(|error| refused("io", error.to_string()))?;
     }
     let version = input["version"].as_u64().filter(|version| *version > 0);
     let size = super::download(server, &place.space, &artifact.id, version, &to, MOST_READ)
@@ -410,7 +410,8 @@ async fn read(
         .await
         .map_err(server_refused)?;
     let into = folder.join(READ_FOLDER);
-    misty_core::files::fs::create_dir_all(&into).map_err(|error| refused("io", error.to_string()))?;
+    misty_core::files::fs::create_dir_all(&into)
+        .map_err(|error| refused("io", error.to_string()))?;
     let to = into.join(safe_name(&artifact.name));
     let version = input["version"].as_u64().filter(|version| *version > 0);
     let size = super::download(server, &place.space, id, version, &to, MOST_READ)

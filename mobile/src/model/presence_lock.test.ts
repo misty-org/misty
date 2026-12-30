@@ -45,7 +45,7 @@ describe("presence_lock", () => {
   });
 
   test("unlocks after successful biometric/passcode authentication", async () => {
-    usePresenceLock.getState().lockNow();
+    usePresenceLock.setState({ locked: true });
     expect(usePresenceLock.getState().locked).toBe(true);
     authMock.authenticateUserPresence.mockResolvedValueOnce(true);
 
@@ -56,7 +56,7 @@ describe("presence_lock", () => {
   });
 
   test("stays locked and records error if authentication is refused", async () => {
-    usePresenceLock.getState().lockNow();
+    usePresenceLock.setState({ locked: true });
     authMock.authenticateUserPresence.mockRejectedValueOnce(new Error("Face ID canceled"));
 
     const ok = await usePresenceLock.getState().unlock();

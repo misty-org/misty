@@ -1,9 +1,5 @@
 import { localCollaborationAPI } from "./local_api";
 import type {
-  AgentPlan,
-  AgentPlanPayload,
-  AgentQuestionAnswer,
-  AgentQuestionSet,
   ConversationCollaboration,
   ConversationMode,
   PermissionMode,
@@ -16,14 +12,4 @@ export const collaborationAPI = {
     localCollaborationAPI.setMode(conversationId, mode),
   setPermissionMode: (conversationId: string, permissionMode: PermissionMode | "") =>
     localCollaborationAPI.setPermissionMode(conversationId, permissionMode),
-  answer: (
-    questionSetId: string,
-    answers: AgentQuestionAnswer[],
-    conversationId: string,
-  ): Promise<{ questionSet: AgentQuestionSet; continuation?: { prompt: string } }> =>
-    localCollaborationAPI.answer(questionSetId, answers, conversationId),
-  approvePlan: (plan: AgentPlan) => localCollaborationAPI.approvePlan(plan),
-  revisePlan: (plan: AgentPlan, payload: AgentPlanPayload) =>
-    localCollaborationAPI.revisePlan(plan, payload),
-  rejectPlan: (plan: AgentPlan) => localCollaborationAPI.rejectPlan(plan),
 };

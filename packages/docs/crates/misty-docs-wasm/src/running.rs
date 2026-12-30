@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Header and footer band commands the editing chrome runs against the page in
-//! view: Link to Previous, Remove, and the page-number position presets
-//! (`docs/168` batch 8).
+//! view: Link to Previous, Remove, and the page-number position presets.
 //!
 //! The lowerings are `misty_docs_command::sections`, shared with agents
 //! (`link_to_previous`, `remove_header_footer`, `insert_page_number`); this
@@ -60,12 +59,11 @@ impl WasmDocument {
     /// `{"section":2,"kind":"default","linked":true,"shown":true}`.
     ///
     /// `linked` is `null` on the first section's pages — there is no previous
-    /// section, which is the state ONLYOFFICE disables the control in
-    /// (`controller/HeaderFooterTab.js:247`) — and otherwise whether this
-    /// section declares the page's variant itself. `kind` is the variant the
-    /// page applies (first page, even page, or default), because linkage is per
-    /// variant. `shown` says whether the band holds anything
-    /// visible, which is what Remove needs to be offered.
+    /// section, which is the state a host disables the control in — and
+    /// otherwise whether this section declares the page's variant itself.
+    /// `kind` is the variant the page applies (first page, even page, or
+    /// default), because linkage is per variant. `shown` says whether the band
+    /// holds anything visible, which is what Remove needs to be offered.
     ///
     /// O(sections).
     #[wasm_bindgen(js_name = runningLinkState)]
@@ -90,7 +88,7 @@ impl WasmDocument {
     }
 
     /// Links the band `region` on `page` to the previous section's, or unlinks
-    /// it (Word's and ONLYOFFICE's "Link to previous"), as one undoable action.
+    /// it (Word's "Link to Previous"), as one undoable action.
     ///
     /// Unlinking copies the band the page was showing into the section — every
     /// inline kind, the page number and the logo included, with fresh ids
@@ -119,12 +117,11 @@ impl WasmDocument {
             .map_err(to_js)
     }
 
-    /// Removes the header or footer the page shows (Word's Remove Header,
-    /// ONLYOFFICE's `asc_RemoveHeader`), from this section's pages and the
-    /// sections linked to it, never from an earlier section's — see
-    /// `misty_docs_command::sections::remove_running_content`. One undoable
-    /// action; `(node, offset)` is the caret to keep, normally the body position
-    /// the host returns to.
+    /// Removes the header or footer the page shows (Word's Remove Header), from
+    /// this section's pages and the sections linked to it, never from an earlier
+    /// section's — see `misty_docs_command::sections::remove_running_content`.
+    /// One undoable action; `(node, offset)` is the caret to keep, normally the
+    /// body position the host returns to.
     ///
     /// # Errors
     /// When the page shows no such band, or the choke point refuses.
@@ -141,10 +138,10 @@ impl WasmDocument {
     }
 
     /// Puts a page number in the band `region` on `page`, aligned `left`,
-    /// `center` or `right` — the six top/bottom position presets of Word's and
-    /// ONLYOFFICE's Page Number gallery. Creates the band when the page has
-    /// none, and keeps whatever the band already holds (where both references
-    /// clear it — `misty_docs_command::sections::insert_page_number`). The caret
+    /// `center` or `right` — the six top/bottom position presets of Word's Page
+    /// Number gallery. Creates the band when the page has none, and keeps
+    /// whatever the band already holds (where Word clears it —
+    /// `misty_docs_command::sections::insert_page_number`). The caret
     /// lands after the number, in the band. One undoable action.
     ///
     /// `before`, `between` and `after`, when any is given, make it Word's "Page

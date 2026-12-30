@@ -1,12 +1,6 @@
 import { useCallback } from "react";
 import { createUiMemory } from "@misty/ui";
-import {
-  defaultDisplay,
-  displayReset,
-  layoutNames,
-  type TaskDisplay,
-  type TaskLayout,
-} from "@misty/work/tasks/task_display";
+import { defaultDisplay, displayReset, type TaskDisplay } from "@misty/work/tasks/task_display";
 import { noFilter, type SubjectFilter, type TaskFilter } from "@misty/work/tasks/task_view";
 
 /** How a list looks and what narrows it, as a saved view holds them. */
@@ -117,40 +111,3 @@ export const openTabs = createUiMemory<string>({
   scope: "tasks-tabs",
   normalize: (stored) => (typeof stored === "string" ? stored : undefined),
 });
-
-export interface OldView {
-  name: string;
-  look: TaskLook;
-}
-
-/** The views kept on this device before the server kept them. */
-const oldViews = createUiMemory<{ id: string; name: string; layout: TaskLayout }[]>({
-  scope: "tasks-project-views",
-  normalize: (stored) => {
-    const views = (stored as { views?: unknown } | undefined)?.views;
-    if (!Array.isArray(views)) return undefined;
-    const made = views.filter(
-      (view): view is { id: string; name: string; layout: TaskLayout } =>
-        typeof view?.id === "string" &&
-        view.id.startsWith("view-") &&
-        typeof view.name === "string" &&
-        Object.hasOwn(layoutNames, view.layout),
-    );
-    return made.length ? made : undefined;
-  },
-});
-
-/** Takes the old views of a list, with how each looked. Give them back if they can't be saved. */
-export function takeOldViews(key: string): { views: OldView[]; giveBack(): void } {
-  const kept = oldViews.get(key);
-  if (kept) oldViews.set(key, undefined);
-  return {
-    views: (kept ?? []).map(({ id, name, layout }) => {
-      const look = looks.read(`${key}:${id}`);
-      return { name, look: { ...look, display: { ...look.display, layout } } };
-    }),
-    giveBack: () => {
-      if (kept) oldViews.set(key, kept);
-    },
-  };
-}

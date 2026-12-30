@@ -9,7 +9,7 @@
 //! `w:trPr/w:del` on every row and `w:del` around the cells' text. The model already carried
 //! the row mark (`TableRowProperties::row_revision`, imported and exported verbatim) but no
 //! command could author one, so `insert_table` was untrackable and an assistant in Suggesting
-//! mode could not propose a table at all (`docs/183` §22 item 1).
+//! mode could not propose a table at all.
 //!
 //! # One card, decided as one
 //!

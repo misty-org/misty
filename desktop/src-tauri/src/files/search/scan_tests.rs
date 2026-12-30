@@ -306,13 +306,78 @@ fn applying_stops_when_told_to() {
 }
 
 #[test]
-fn the_top_part_of_a_path_names_its_folder_under_home() {
-    let home = Path::new("/home/me");
-    assert_eq!(
-        top_part(home, "/home/me/Documents/a.txt"),
-        Some("Documents")
-    );
-    assert_eq!(top_part(home, "/home/me/loose.txt"), Some("loose.txt"));
-    assert_eq!(top_part(home, "/elsewhere/a.txt"), None);
-    assert!(!Changes::default().any());
+fn a_walk_saves_its_place_inside_a_folder_and_picks_up_there() {
+    let mut home = home();
+    put(&home.home.join("Alpha/a/one.txt"), b"x");
+    put(&home.home.join("Alpha/b/two.txt"), b"x");
+    put(&home.home.join("Beta/three.txt"), b"x");
+    let mut parts = Vec::new();
+    let mut done = |_: &Catalog, part: &str| {
+        parts.push(part.to_owned());
+        Ok(())
+    };
+    scan_saving(
+        &mut home.catalog,
+        &home.home,
+        None,
+        &yes,
+        &|| {},
+        &mut done,
+        Duration::ZERO,
+    )
+    .unwrap();
+    assert_eq!(parts, vec!["Alpha/a", "Alpha/b", "Alpha", "Beta"]);
+
+    fs::remove_file(home.home.join("Alpha/a/one.txt")).unwrap();
+    fs::remove_file(home.home.join("Alpha/b/two.txt")).unwrap();
+    let mut parts = Vec::new();
+    let changes = full_scan(&mut home, Some("Alpha/a"), &mut parts);
+    assert_eq!(parts, vec!["Alpha", "Beta"]);
+    assert_eq!(changes.removed, 1);
+    assert_eq!(names(&home.catalog, "one"), vec!["one.txt"]);
+    assert!(names(&home.catalog, "two").is_empty());
+}
+
+#[test]
+fn a_resumed_walk_still_drops_a_folder_that_went() {
+    let mut home = home();
+    put(&home.home.join("Alpha/deep/one.txt"), b"x");
+    put(&home.home.join("Beta/two.txt"), b"x");
+    full_scan(&mut home, None, &mut Vec::new());
+
+    fs::remove_dir_all(home.home.join("Alpha")).unwrap();
+    let changes = full_scan(&mut home, Some("Alpha"), &mut Vec::new());
+    assert_eq!(changes.removed, 3);
+    assert_eq!(count(&home), 2);
+}
+
+#[test]
+fn folders_below_the_last_part_are_walked_too() {
+    let mut home = home();
+    put(&home.home.join("a/b/c/d/e/f/deep.txt"), b"x");
+    full_scan(&mut home, None, &mut Vec::new());
+    assert_eq!(names(&home.catalog, "deep"), vec!["deep.txt"]);
+
+    fs::remove_file(home.home.join("a/b/c/d/e/f/deep.txt")).unwrap();
+    let changes = full_scan(&mut home, None, &mut Vec::new());
+    assert_eq!(changes.removed, 1);
+}
+
+#[test]
+fn what_was_indexed_in_a_cache_before_is_dropped() {
+    let mut home = home();
+    put(&home.home.join("go/src/main.go"), b"x");
+    full_scan(&mut home, None, &mut Vec::new());
+    let old = home.home.join("go/pkg/mod/left.go");
+    let doc = catalog::doc_at(&old, true, false, 1, None).unwrap();
+    let publish = || {};
+    let mut sink = Sink::new(&mut home.catalog, &publish);
+    sink.accept(doc).unwrap();
+    sink.finish().unwrap();
+    assert_eq!(names(&home.catalog, "left"), vec!["left.go"]);
+
+    let changes = forget_generated(&mut home.catalog, &home.home, &publish).unwrap();
+    assert_eq!(changes.removed, 1);
+    assert!(names(&home.catalog, "left").is_empty());
+    assert_eq!(names(&home.catalog, "main"), vec!["main.go"]);
 }

@@ -1,6 +1,6 @@
 //! Stopping a long job that has already started.
 //!
-//! docs/07 and docs/21 both promise that admission and full recalculation are
+//! The design promises that admission and full recalculation are
 //! "bounded *and* cancellable". They were bounded. Nothing in any crate could
 //! stop one, so a workbook that was inside every limit and simply
 //! enormous held the only thread the browser has until it finished.

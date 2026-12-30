@@ -65,6 +65,5 @@ fn ids_serialize_as_plain_strings() {
         serde_json::to_value(&native).unwrap(),
         serde_json::json!({ "strength": "strong", "id": "toolu_1" })
     );
-    assert!(native.is_strong());
     assert_eq!(native.id(), "toolu_1");
 }

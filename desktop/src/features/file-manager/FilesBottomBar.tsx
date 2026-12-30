@@ -1,6 +1,6 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { BottomBar, Button, Progress, Text } from "@misty/ui";
-import type { FreeSpace, Progress as FilesProgress } from "@/features/files";
+import type { FreeSpace, Progress as FilesProgress } from "@/features/file-access";
 import { countText, formatBytes } from "./format";
 
 export function FilesListFooter({

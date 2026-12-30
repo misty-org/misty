@@ -128,7 +128,7 @@ fn a_long_caption_with_a_sequence_field_wraps_instead_of_running_off_the_page() 
 
 #[test]
 fn a_cross_reference_in_a_long_sentence_wraps_too() {
-    // The other half of OO-005: a `REF` field inside ordinary body prose. Same
+    // The other half: a `REF` field inside ordinary body prose. Same
     // guarantee, different field keyword, because the routing decision is made
     // per field kind and a per-keyword mistake would pass the caption test.
     let document = document(vec![paragraph(

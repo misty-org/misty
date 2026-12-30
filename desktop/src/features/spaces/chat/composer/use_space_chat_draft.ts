@@ -21,14 +21,47 @@ const emptyDraft = (): DraftState => ({
 });
 const emptySnapshot = emptyDraft();
 const drafts = new Map<string, DraftState>();
-const listeners = new Set<() => void>();
+const listenersByKey = new Map<string, Set<() => void>>();
 let generation = -1;
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
+
+function notifyKey(key: string) {
+  const group = listenersByKey.get(key);
+  if (!group) return;
+  for (const listener of group) listener();
+}
+
+function subscribeKey(key: string, listener: () => void) {
+  let group = listenersByKey.get(key);
+  if (!group) {
+    group = new Set();
+    listenersByKey.set(key, group);
+  }
+  group.add(listener);
   return () => {
-    listeners.delete(listener);
+    const active = listenersByKey.get(key);
+    if (!active) return;
+    active.delete(listener);
+    if (active.size === 0) listenersByKey.delete(key);
   };
-};
+}
+
+/** Sets the reply target for a Social Chat draft without subscribing the caller to text keystrokes. */
+export function setSpaceChatReplyTo(
+  spaceId: string,
+  conversationId: string,
+  replyToMessageId: string,
+) {
+  const session = readAPISessionGeneration();
+  if (session !== generation) {
+    drafts.clear();
+    generation = session;
+  }
+  const key = JSON.stringify([session, spaceId, conversationId]);
+  const current = drafts.get(key) ?? emptyDraft();
+  if (current.replyToMessageId === replyToMessageId) return;
+  drafts.set(key, { ...current, replyToMessageId });
+  notifyKey(key);
+}
 
 export function useSpaceChatDraft(spaceId: string, conversationId = "") {
   const session = readAPISessionGeneration();
@@ -37,8 +70,9 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
     generation = session;
   }
   const key = JSON.stringify([session, spaceId, conversationId]);
-  if (!drafts.has(key)) drafts.set(key, emptyDraft());
-  const state = useSyncExternalStore(subscribe, () => drafts.get(key) ?? emptySnapshot);
+  const subscribe = useCallback((listener: () => void) => subscribeKey(key, listener), [key]);
+  const getSnapshot = useCallback(() => drafts.get(key) ?? emptySnapshot, [key]);
+  const state = useSyncExternalStore(subscribe, getSnapshot);
   const setters = useMemo(() => {
     const setter =
       <K extends keyof DraftState>(field: K): Dispatch<SetStateAction<DraftState[K]>> =>
@@ -49,8 +83,9 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
           typeof value === "function"
             ? (value as (old: DraftState[K]) => DraftState[K])(current[field])
             : value;
+        if (Object.is(current[field], next)) return;
         drafts.set(key, { ...current, [field]: next });
-        listeners.forEach((listener) => listener());
+        notifyKey(key);
       };
     return {
       setText: setter("text"),

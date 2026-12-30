@@ -19,6 +19,58 @@ const NULL_DEVICE: &str = "NUL";
 #[cfg(not(windows))]
 const NULL_DEVICE: &str = "/dev/null";
 
+/// A note beside a checkout's own Git data. A chat's own computer changes that checkout's files, but never gets its Git
+/// data, so it can neither see this note nor take it away.
+const OWN_COMPUTER: &str = "misty-own-computer";
+
+/// Where a checkout keeps its Git data: its `.git` folder, or the folder a worktree's `.git` file names.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "Git's own data, which for a worktree is outside the opened project"
+)]
+fn git_data(checkout: &Path) -> Option<PathBuf> {
+    checkout.ancestors().find_map(|folder| {
+        let git = folder.join(".git");
+        let about = std::fs::metadata(&git).ok()?;
+        if about.is_dir() {
+            return Some(git);
+        }
+        let named = std::fs::read_to_string(&git).ok()?;
+        Some(folder.join(named.strip_prefix("gitdir:")?.trim()))
+    })
+}
+
+/// Notes that a chat's own computer writes into this checkout, or that the owner took it back. While it is noted, the
+/// repository's hooks and cleanup script don't run from Misty: code from that computer could have changed them, and they
+/// would run on this one. A folder without Git has neither.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "Git's own data, which for a worktree is outside the opened project"
+)]
+pub fn note_own_computer(checkout: &Path, writes: bool) -> Result<(), String> {
+    let Some(note) = git_data(checkout).map(|data| data.join(OWN_COMPUTER)) else {
+        return Ok(());
+    };
+    let done = if writes {
+        std::fs::write(note, "")
+    } else {
+        match std::fs::remove_file(note) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            done => done,
+        }
+    };
+    done.map_err(|error| format!("This folder's Git data couldn't be changed: {error}"))
+}
+
+/// Whether a chat's own computer wrote into this checkout and the owner hasn't taken it back.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "Git's own data, which for a worktree is outside the opened project"
+)]
+pub fn is_from_own_computer(checkout: &Path) -> bool {
+    git_data(checkout).is_some_and(|data| data.join(OWN_COMPUTER).exists())
+}
+
 const CLEARED: &[&str] = &[
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -606,6 +658,7 @@ impl<'a> Run<'a> {
         self.network()
     }
 
+    /// Runs the repository's hooks, except in a checkout that a chat's own computer writes into.
     pub fn with_hooks(mut self) -> Self {
         self.hooks = true;
         self.timeout = LONG;
@@ -689,7 +742,7 @@ impl<'a> Run<'a> {
             "-c",
             "core.quotePath=false",
         ]);
-        if !self.hooks {
+        if !self.hooks || is_from_own_computer(&self.dir) {
             cmd.args(["-c", &format!("core.hooksPath={NULL_DEVICE}")]);
         }
         if !self.repo_programs {

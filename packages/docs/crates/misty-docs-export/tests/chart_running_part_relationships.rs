@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A chart is savable on every surface that can hold one, not only in the body
-//! (and HF-196's export half).
+//! (and the export half).
 //!
 //! # What was broken, measured on this branch
 //!
-//! `chart_part_writer.rs` closed HF-256 for the body: a chart the editor minted
+//! `chart_part_writer.rs` closed this for the body: a chart the editor minted
 //! got its `word/charts/chartN.xml`, its content-type `Override` and its
 //! `document.xml.rels` entry. The relationship walk behind it visited
 //! `document.body()` and nothing else, and the model admits a chart in a header,
@@ -31,8 +31,8 @@
 //! ```
 //!
 //! An `r:id` that resolves to no relationship is the shape Word reports as
-//! unreadable content — the same defect HF-256 names, on the surfaces its first
-//! half did not reach.
+//! unreadable content — the same defect, on the surfaces the body's fix did not
+//! reach.
 //!
 //! # What these guards assert
 //!
@@ -42,7 +42,7 @@
 //! `[Content_Types].xml` declares that part as a chart. The link numbers are in
 //! the failure messages so a break says which one.
 //!
-//! The surfaces are enumerated rather than sampled (`SKILL` §9.3: absence from a
+//! The surfaces are enumerated rather than sampled (absence from a
 //! matrix is an overstatement by omission), and [`SURFACES`] is the list — a
 //! surface that stops working names itself.
 
@@ -467,7 +467,7 @@ fn assert_chart_resolves_from(package: &mut DocxPackage, surface: &str, part: &s
             panic!(
                 "link 2 ({surface}): {part} references {rel_id}, which its own relationship part \
                  does not declare — an `r:id` resolving to nothing is what Word reports as \
-                 unreadable content (109 HF-256). Declared: {:?}",
+                 unreadable content. Declared: {:?}",
                 relationships.iter().map(|rel| &rel.id).collect::<Vec<_>>()
             )
         });
@@ -519,7 +519,7 @@ fn assert_chart_resolves_from(package: &mut DocxPackage, surface: &str, part: &s
 
 /// A chart the editor minted on each non-body surface saves as a chart.
 ///
-/// This is HF-256's own claim — a part, its content type and a relationship that
+/// This is the own claim — a part, its content type and a relationship that
 /// resolves — asserted on the five surfaces the body-only walk never visited.
 #[test]
 fn a_chart_on_every_block_container_resolves_to_the_part_the_export_generated() {
@@ -560,7 +560,7 @@ fn a_chart_with_no_part_leaves_no_reference_on_any_block_container() {
         assert!(
             chart_reference_ids(&bytes).is_empty(),
             "{}: {} must not reference a chart part the package does not contain — that \
-             dangling `r:id` is HF-256 itself",
+             dangling `r:id` is the defect itself",
             surface.name,
             surface.part
         );
@@ -732,11 +732,12 @@ fn a_running_part_does_not_hand_a_charts_id_to_a_hyperlink() {
 ///
 /// `write_group_text_box` writes the blocks of a grouped shape's text box, so a
 /// chart in one is written with its `c:chart r:id`. The relationship walk did not
-/// descend into a group — `collect_group_media` always has — which is what HF-196
-/// reported as a dangling relationship and Word offering to repair the file.
+/// descend into a group — `collect_group_media` always has — which is what an
+/// earlier change reported as a dangling relationship and Word offering to repair
+/// the file.
 ///
 /// Measured before this change, the symptom had already MOVED: the availability
-/// gate added with HF-256's first half meant the undeclared part was not
+/// gate added with the first half meant the undeclared part was not
 /// available, so the object was dropped from the body instead of dangling. The
 /// pre-fix failure of this guard was `link 1: word/document.xml must carry
 /// exactly one c:chart r:id, got []` — a silent loss rather than a corrupt file.

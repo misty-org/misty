@@ -1,4 +1,4 @@
-import type { MistyPickerSource } from "@/features/files";
+import type { MistyPickerSource } from "@/features/file-access";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { Ref, RefObject, UIEventHandler } from "react";
 import type { ChatSuggestionsState } from "@/features/spaces/chat/hooks/use_chat_suggestions";
@@ -18,7 +18,7 @@ export interface SpaceChatThreadProps extends Pick<
   scope: ReturnType<typeof useSpaceChatScope>;
   editing: MessageEditingState;
   actions: ReturnType<typeof useSpaceChatMessageActions>;
-  suggestions: ChatSuggestionsState;
+  suggestions?: ChatSuggestionsState;
   currentUserId: string | undefined;
   error: string;
   setError: (message: string) => void;

@@ -3,16 +3,9 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use super::{Artifact, Filter, Place, Source, Tags, Wire};
+use crate::browser::app_windows::person_window;
 
 const MOST_BYTES: u64 = 2 * 1024 * 1024 * 1024;
-
-fn person_window(webview: &tauri::Webview) -> Result<(), String> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
-        Ok(())
-    } else {
-        Err("Only Misty's own windows can do that.".into())
-    }
-}
 
 fn safe(id: &str) -> bool {
     !id.is_empty()
@@ -138,16 +131,17 @@ pub async fn project_artifact_create(
     if !place.notebook_id.is_empty() {
         checked(&[&place.notebook_id])?;
     }
+    if !place.parent_artifact_id.is_empty() {
+        checked(&[&place.parent_artifact_id])?;
+    }
+    if !place.task_id.is_empty() {
+        checked(&[&place.task_id])?;
+    }
     if path.len() > 4096 || path.chars().any(char::is_control) || mime.len() > 255 {
         return Err("That artifact can't be saved.".into());
     }
     let server = crate::server_api::active()?;
-    let tags = Tags {
-        agent_id: "",
-        thread_id: "",
-        path: &path,
-        place,
-    };
+    let tags = Tags { path: &path, place };
     super::create(
         &server,
         &space,

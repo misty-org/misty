@@ -38,6 +38,8 @@ pub fn close_browser_webview(
     if misty_cef::previews::is(&request.id) {
         crate::browser::cef_bridge::forget_page(&request.id);
     }
+    crate::browser::pages::create::forget_preview_display(&request.id);
+    crate::browser::pages::view_ops::cancel_picker_tab(&request.id);
     crate::browser::cef_bridge::close_tab(&app, request.id);
     Ok(())
 }

@@ -99,7 +99,6 @@ fn vad_endpoint_latency_matches_260ms_budget_and_triggers_early_transcribe() {
 
     assert_eq!(early_ms, Some(VAD_EARLY_TRANSCRIBE_MS));
     assert_eq!(end_ms, Some(VAD_SILENCE_STOP_MS));
-    assert_eq!(detector.silence_ms(), VAD_SILENCE_STOP_MS);
 }
 
 #[test]

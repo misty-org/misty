@@ -478,7 +478,7 @@ fn write_titles(tree: &mut XmlTree, start: usize, old: usize, titles: &[String])
 }
 
 /// The title a slide's `app.xml` entry holds: its title placeholder's text. Unverified
-/// against what PowerPoint writes, and on `PV-01`'s list.
+/// against what PowerPoint writes, and on the list.
 pub(crate) fn slide_title(tree: &XmlTree) -> String {
     let mut stack = vec![tree.root()];
     let mut budget = 100_000usize;

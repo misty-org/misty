@@ -1,5 +1,4 @@
-//! The password hashes OOXML protection carries, for Protect / Unprotect Sheet
-//! (`XL-UX-023`).
+//! The password hashes OOXML protection carries, for Protect / Unprotect Sheet.
 //!
 //! Two forms reach a file. Excel 2013 and later write the agile one —
 //! `algorithmName="SHA-512" hashValue saltValue spinCount` — and everything

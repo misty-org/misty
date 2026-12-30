@@ -12,7 +12,7 @@
 //! lookup** — the keystroke shape. The second walk instruments its own cost —
 //! `note_blocks(blocks.len())` — so the engine was counting the walk it was doing.
 //! On a 1.3-million-paragraph document that is 2.6 million block visits per
-//! character typed, and `docs/107` §4 is explicit that per-interaction work is O(1)
+//! character typed, and the design is explicit that per-interaction work is O(1)
 //! in document size.
 //!
 //! # The known pattern, named before the code
@@ -51,7 +51,7 @@
 //! fixed, rather than growing with the document — which matters, because the
 //! document this was written for holds 1.3 million paragraphs and a map keyed by
 //! every one of them would add more memory than the paragraphs themselves cost
-//! after `docs/111`'s interning work. A typing burst touches one or two paragraphs,
+//! after the interning work. A typing burst touches one or two paragraphs,
 //! so a handful of slots is all the hit rate needs. It lives in thread-local
 //! storage rather than on the document, for the reasons on `ROUTES`.
 //!
@@ -830,7 +830,7 @@ fn locate_in_table(table: &Table, id: NodeId, steps: &mut Vec<u32>) -> bool {
 
 /// The inline half of [`locate_in_blocks`]. Descent is the one declared container
 /// set, so a paragraph inside a text box inside a content control or a tracked
-/// insertion gets a route like any other (HF-194/195's shape).
+/// insertion gets a route like any other (the shape).
 fn locate_in_inlines(inlines: &[InlineNode], id: NodeId, steps: &mut Vec<u32>) -> bool {
     for (index, inline) in inlines.iter().enumerate() {
         let Ok(index) = u32::try_from(index) else {
@@ -1104,7 +1104,7 @@ mod tests {
 
     /// A second lookup of the same paragraph walks no blocks at all.
     ///
-    /// This is the HF-184 guarantee stated as work rather than as milliseconds: the
+    /// This is the guarantee stated as work rather than as milliseconds: the
     /// first lookup pays for the walk, and every lookup after it in the same
     /// paragraph — which is what a typing burst is — examines nothing.
     #[test]
@@ -1137,7 +1137,7 @@ mod tests {
     /// The work a warm lookup does is the same at `n` and `2n` blocks, and the
     /// measurement can see growth — so the first half is a result and not a tautology.
     ///
-    /// `SKILL` §8: guard complexity by DOUBLING, never by a clock. A millisecond
+    /// Guard complexity by DOUBLING, never by a clock. A millisecond
     /// threshold cannot tell a slow constant from a quadratic and is flaky under load.
     #[test]
     fn lookup_cost_does_not_scale_with_the_document() {

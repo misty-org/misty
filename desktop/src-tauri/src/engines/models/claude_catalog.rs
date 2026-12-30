@@ -64,16 +64,17 @@ fn signed_in_org() -> Option<String> {
 }
 
 fn catalog_file(dir: &std::path::Path, org: Option<&str>) -> Option<PathBuf> {
-    let mut files: Vec<(PathBuf, String, std::time::SystemTime)> = misty_core::files::fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let modified = entry.metadata().ok()?.modified().ok()?;
-            (name.ends_with(".json") && !name.starts_with("published"))
-                .then(|| (entry.path(), name, modified))
-        })
-        .collect();
+    let mut files: Vec<(PathBuf, String, std::time::SystemTime)> =
+        misty_core::files::fs::read_dir(dir)
+            .ok()?
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let modified = entry.metadata().ok()?.modified().ok()?;
+                (name.ends_with(".json") && !name.starts_with("published"))
+                    .then(|| (entry.path(), name, modified))
+            })
+            .collect();
     files.sort_by(|a, b| b.2.cmp(&a.2));
     let terminal = |name: &str| name.ends_with("-cc.json");
     let desktop = |name: &str| name.ends_with("-ccd.json");

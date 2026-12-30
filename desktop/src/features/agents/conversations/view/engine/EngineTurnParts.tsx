@@ -14,7 +14,12 @@ export function EngineAsks(props: {
   return (
     <div className="grid gap-3">
       {turn.questions.map((item) => (
-        <EngineQuestionCard key={item.id} runId={props.runId} item={item} />
+        <EngineQuestionCard
+          key={item.id}
+          runId={props.runId}
+          item={item}
+          conversationId={props.conversationId}
+        />
       ))}
       {plan ? (
         <EnginePlanReview

@@ -1,6 +1,6 @@
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { BookOpen, LogOut, MoreHorizontal, RefreshCw } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { BookOpen, Download, Layers, LogOut, MoreHorizontal, RefreshCw } from "lucide-react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { DesktopSettingsRow, DesktopSettingsSection } from "@/features/settings";
 import {
   AgentLogo,
@@ -9,22 +9,33 @@ import {
   DropdownMenuContent,
   MenuItem,
   MenuTrigger,
-  notify,
   PaneLoading,
+  Progress,
   Text,
   Tooltip,
+  notify,
 } from "@misty/ui";
 import {
   ENGINE_DOCS_URLS,
   ENGINE_NAMES,
   OFFERED_ENGINES,
+  engineSpec,
   type EngineId,
 } from "@/features/engine-config/channels/engines";
+import { OTHER_AGENT_HELP } from "@misty/work/engines/engine_names";
+import { notifyCliConfigChanged } from "@/features/engine-config/channels/providers";
 import { geminiRequirement, geminiSignIn, supportedGemini } from "@/features/engine-config/gemini";
+import {
+  cliManageAPI,
+  listenCliManageProgress,
+  notifyCliManageChanged,
+  type CliManageProgressEvent,
+} from "@/native/cli_manage";
+import { errorText } from "@/shared/lib/format";
 import type { CliVersionStatus } from "./api";
+import { CliVersionDialog } from "./CliVersionDialog";
 import { SignInButton } from "./SignInButton";
 import { SignInDialog } from "./SignInDialog";
-import { TERMINAL_AGENT_HELP, type TerminalAgentHelp } from "./terminal_agents";
 import { useCliVersionStatus } from "./use_cli_version_status";
 
 function openDocs(url: string) {
@@ -38,17 +49,70 @@ export function versionText(raw: string): string {
   return `v${number ? number[0] : raw.trim().replace(/^v/i, "")}`;
 }
 
+function useCliInstaller(engine: string, name: string, onDone: () => void) {
+  const [installing, setInstalling] = useState(false);
+  const [progress, setProgress] = useState<CliManageProgressEvent | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!installing) return;
+    let stop: (() => void) | null = null;
+    let active = true;
+    void listenCliManageProgress(engine, (event) => {
+      if (!active) return;
+      setProgress(event);
+    }).then((unlisten) => {
+      if (active) stop = unlisten;
+      else unlisten();
+    });
+    return () => {
+      active = false;
+      stop?.();
+    };
+  }, [engine, installing]);
+
+  const runInstall = async (version = "latest") => {
+    setInstalling(true);
+    setInstallError(null);
+    try {
+      const result = await cliManageAPI.install(engine, version);
+      notify({ message: `Installed ${name} v${result.version}` });
+      notifyCliManageChanged();
+      notifyCliConfigChanged();
+      onDone();
+    } catch (reason) {
+      const message = errorText(reason);
+      setInstallError(message);
+      notify({ message, tone: "error" });
+    } finally {
+      setInstalling(false);
+      setProgress(null);
+    }
+  };
+
+  return { installing, progress, installError, runInstall };
+}
+
 function StatusLine({
   status,
   error,
   signedIn,
   signInDetail,
+  installError,
 }: {
   status: CliVersionStatus | null;
   error: string | null;
   signedIn: boolean | null;
   signInDetail: string | null;
+  installError?: string | null;
 }) {
+  if (installError) {
+    return (
+      <Text bare tone="danger" size="meta">
+        {installError}
+      </Text>
+    );
+  }
   if (status === null) {
     return error ? (
       <Tooltip content={error}>
@@ -86,25 +150,77 @@ function AgentRowLogo({ id, name }: { id: string; name: string }) {
   );
 }
 
-function TerminalAgentRow({ agent }: { agent: TerminalAgentHelp }) {
+function TerminalAgentRow({ agent }: { agent: (typeof OTHER_AGENT_HELP)[number] }) {
+  const managed = Boolean(agent.npmPackage);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const { installing, progress, installError, runInstall } = useCliInstaller(
+    agent.id,
+    agent.name,
+    () => undefined,
+  );
+  const description = installError ? (
+    <Text bare tone="danger" size="meta">
+      {installError}
+    </Text>
+  ) : progress ? (
+    <span className="grid gap-1">
+      <span>{progress.message}</span>
+      <Progress value={progress.percent} />
+    </span>
+  ) : agent.signIn ? (
+    `Sign in with ${agent.signIn}`
+  ) : undefined;
+
   return (
-    <DesktopSettingsRow
-      label={agent.name}
-      leading={<AgentRowLogo id={agent.id} name={agent.name} />}
-      description={agent.signIn ? `Sign in with ${agent.signIn}` : undefined}
-    >
-      <Button aria-label={`${agent.name} docs`} onClick={() => openDocs(agent.docs)}>
-        Docs
-      </Button>
-    </DesktopSettingsRow>
+    <>
+      <DesktopSettingsRow
+        label={agent.name}
+        leading={<AgentRowLogo id={agent.id} name={agent.name} />}
+        description={description}
+      >
+        {managed ? (
+          <Button
+            aria-label={`Install ${agent.name}`}
+            disabled={installing}
+            onClick={() => void runInstall("latest")}
+          >
+            Install
+          </Button>
+        ) : (
+          <Button aria-label={`${agent.name} docs`} onClick={() => openDocs(agent.docs)}>
+            Docs
+          </Button>
+        )}
+        <DropdownMenu>
+          <MenuTrigger label={`${agent.name} actions`} iconOnly icon={MoreHorizontal} />
+          <DropdownMenuContent align="end">
+            {managed ? (
+              <MenuItem
+                icon={Layers}
+                label="Versions"
+                disabled={installing}
+                onSelect={() => setVersionsOpen(true)}
+              />
+            ) : null}
+            <MenuItem icon={BookOpen} label="Docs" onSelect={() => openDocs(agent.docs)} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </DesktopSettingsRow>
+      {versionsOpen ? (
+        <CliVersionDialog engine={agent.id} onClose={() => setVersionsOpen(false)} />
+      ) : null}
+    </>
   );
 }
 
 function CliRow({ engine }: { engine: EngineId }) {
   const { status, signIn, loading, error, refresh } = useCliVersionStatus(engine);
   const name = ENGINE_NAMES[engine];
+  const managed = Boolean(engineSpec(engine)?.npmPackage);
   const checking = status === null && !error;
   const [signingIn, setSigningIn] = useState<{ provider?: string; signOut?: boolean } | null>(null);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const { installing, progress, installError, runInstall } = useCliInstaller(engine, name, refresh);
   const update = engine === "gemini" && status?.installed && !supportedGemini(status.localVersion);
   const missing = status !== null && !status.installed;
   const canSignIn =
@@ -112,29 +228,52 @@ function CliRow({ engine }: { engine: EngineId }) {
     status?.installed === true &&
     signIn !== null &&
     signIn.signedIn !== true;
+
   let action: ReactNode = null;
-  if (missing || update)
-    action = (
-      <Button
-        aria-label={`${update ? "Update" : "Get"} ${name}`}
-        onClick={() => openDocs(ENGINE_DOCS_URLS[engine])}
-      >
-        {update ? "Update" : "Get it"}
-      </Button>
-    );
-  else if (canSignIn) action = <SignInButton onSignIn={setSigningIn} />;
+  if (missing || update) {
+    if (managed) {
+      action = (
+        <Button
+          aria-label={`${update ? "Update" : "Install"} ${name}`}
+          variant="primary"
+          disabled={installing}
+          onClick={() => void runInstall("latest")}
+        >
+          {update ? "Update" : "Install"}
+        </Button>
+      );
+    } else {
+      action = (
+        <Button
+          aria-label={`${update ? "Update" : "Get"} ${name}`}
+          onClick={() => openDocs(ENGINE_DOCS_URLS[engine])}
+        >
+          {update ? "Update" : "Get it"}
+        </Button>
+      );
+    }
+  } else if (canSignIn) {
+    action = <SignInButton onSignIn={setSigningIn} />;
+  }
+
   return (
     <>
       <DesktopSettingsRow
         label={name}
         leading={<AgentRowLogo id={engine} name={name} />}
         description={
-          checking ? undefined : (
+          checking ? undefined : progress ? (
+            <span className="grid gap-1">
+              <span>{progress.message}</span>
+              <Progress value={progress.percent} />
+            </span>
+          ) : (
             <StatusLine
               status={status}
               error={error}
               signedIn={status?.installed ? (signIn?.signedIn ?? null) : null}
               signInDetail={signIn?.detail ?? null}
+              installError={installError}
             />
           )
         }
@@ -147,6 +286,22 @@ function CliRow({ engine }: { engine: EngineId }) {
         <DropdownMenu>
           <MenuTrigger label={`${name} actions`} iconOnly icon={MoreHorizontal} />
           <DropdownMenuContent align="end">
+            {managed ? (
+              <>
+                <MenuItem
+                  icon={Download}
+                  label={status?.installed ? "Update" : "Install"}
+                  disabled={installing}
+                  onSelect={() => void runInstall("latest")}
+                />
+                <MenuItem
+                  icon={Layers}
+                  label="Versions"
+                  disabled={installing}
+                  onSelect={() => setVersionsOpen(true)}
+                />
+              </>
+            ) : null}
             {engine !== "gemini" && status?.installed && signIn?.signedIn ? (
               <MenuItem
                 icon={LogOut}
@@ -170,6 +325,13 @@ function CliRow({ engine }: { engine: EngineId }) {
           refresh();
         }}
       />
+      {versionsOpen ? (
+        <CliVersionDialog
+          engine={engine}
+          onChanged={refresh}
+          onClose={() => setVersionsOpen(false)}
+        />
+      ) : null}
     </>
   );
 }
@@ -181,7 +343,7 @@ export function ClisSection() {
         <CliRow key={engine} engine={engine} />
       ))}
       <DesktopSettingsSection title="More agents">
-        {TERMINAL_AGENT_HELP.map((agent) => (
+        {OTHER_AGENT_HELP.map((agent) => (
           <TerminalAgentRow key={agent.id} agent={agent} />
         ))}
       </DesktopSettingsSection>

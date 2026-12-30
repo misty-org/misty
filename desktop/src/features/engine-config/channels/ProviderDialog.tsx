@@ -1,5 +1,5 @@
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@misty/ui";
-import type { EngineId } from "./engines";
+import type { ConfigurableEngineId } from "./engines";
 import {
   ClaudeFormSections,
   CodexFormSections,
@@ -20,7 +20,7 @@ export function ProviderDialog({
   onSubmit,
   onCancel,
 }: {
-  engine: EngineId;
+  engine: ConfigurableEngineId;
   title: string;
   initial?: ProviderFormValue;
   channelId?: string;

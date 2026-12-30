@@ -1,12 +1,26 @@
 import { useEffect, useState } from "react";
-import { Square, Workflow as WorkflowIcon } from "lucide-react";
+import { MessageCircle, Square, Workflow as WorkflowIcon } from "lucide-react";
 import { Badge, Button, EmptyState, IconButton, PaneLoading, Text } from "@misty/ui";
 import { errorText } from "@/shared/lib/format";
-import { atText, statusTones, statusWords, tookText, triggerWords } from "../run_words";
-import { RunQuestions, StepDetails, StepList } from "../RunSteps";
-import { ValueView } from "../ValueView";
-import { askHost, attempt, onWorkflowEvent, type RunDetails } from "../workflow_host";
-import { openPlace } from "../workflow_paths";
+import {
+  atText,
+  runState,
+  tookText,
+  triggerWords,
+} from "@/desktop/shell/DesktopLayout/workflows/run_words";
+import {
+  RunQuestions,
+  StepDetails,
+  StepList,
+} from "@/desktop/shell/DesktopLayout/workflows/RunSteps";
+import { ValueView } from "@/desktop/shell/DesktopLayout/workflows/ValueView";
+import {
+  askHost,
+  attempt,
+  onWorkflowEvent,
+  type RunDetails,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { openChat, openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
 
 /** One run: what it was given, every block and what came out. */
 export function RunDetailsPane({ id }: { id: string }) {
@@ -44,7 +58,7 @@ export function RunDetailsPane({ id }: { id: string }) {
         <Text size="body" weight="medium" className="min-w-0 flex-1">
           {run.workflowName}
         </Text>
-        <Badge tone={statusTones[run.status]}>{statusWords[run.status]}</Badge>
+        <Badge tone={runState(run).tone}>{runState(run).words}</Badge>
         {run.endedAt ? null : (
           <IconButton
             label="Stop"
@@ -59,6 +73,7 @@ export function RunDetailsPane({ id }: { id: string }) {
           ["Started", atText(run.startedAt)],
           ["Took", tookText(run.startedAt, run.endedAt)],
           ["Trigger", triggerWords[run.trigger]],
+          ["Started by", run.event ?? ""],
           ["Version", run.version ? String(run.version) : "Draft"],
         ].map(([label, value]) =>
           value ? (
@@ -71,7 +86,17 @@ export function RunDetailsPane({ id }: { id: string }) {
           ) : null,
         )}
       </div>
-      <div>
+      <div className="flex flex-wrap gap-2">
+        {run.chats.map((chat, index) => (
+          <Button
+            key={chat}
+            variant="secondary"
+            icon={MessageCircle}
+            onClick={() => openChat(chat)}
+          >
+            {run.chats.length > 1 ? `Open chat ${index + 1}` : "Open chat"}
+          </Button>
+        ))}
         <Button
           variant="secondary"
           icon={WorkflowIcon}

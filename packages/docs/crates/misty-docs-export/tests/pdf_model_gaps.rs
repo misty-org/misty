@@ -1,11 +1,10 @@
-//! The DOCX writer carries, or reports, the two model slots a PDF import needs
-//! (`docs/182` gaps G-1 and G-2).
+//! The DOCX writer carries, or reports, the two model slots a document made from a PDF uses.
 //!
-//! - **G-1.** A non-DOCX font program is embedded as an obfuscated `.odttf`
+//! - A non-DOCX font program is embedded as an obfuscated `.odttf`
 //!   (ECMA-376 Part 1 §17.8.1) under its family's `w:font`, or reported by
 //!   reason. The obfuscation is checked by an independent decoder written here,
 //!   and the package is reopened by the real importer.
-//! - **G-2.** DrawingML has no fill-rule attribute (`CT_Path2D`, §20.1.9.15), so
+//! - DrawingML has no fill-rule attribute (`CT_Path2D`, §20.1.9.15), so
 //!   an even-odd geometry is written re-wound to paint the same under either
 //!   rule, or reported when no winding can.
 
@@ -76,7 +75,7 @@ fn features(report: &CompatibilityReport) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
-// --- G-1: font programs ------------------------------------------------------
+// --- Font programs ------------------------------------------------------
 
 /// A TrueType sfnt header followed by recognisable filler: the writer checks the
 /// signature, never parses tables, so this is enough to prove the bytes travel.
@@ -130,7 +129,7 @@ fn attribute<'a>(xml: &'a str, element: &str, name: &str) -> &'a str {
     &rest[start..end]
 }
 
-/// G-1 carried: a TrueType program becomes `w:font/w:embedBold` with a
+/// Carried: a TrueType program becomes `w:font/w:embedBold` with a
 /// `/font` relationship to an `.odttf` that decodes back to the exact bytes,
 /// the package reopens with the face where Word would look for it, and nothing
 /// is reported.
@@ -310,7 +309,7 @@ fn an_uncarried_font_program_is_reported_by_reason() {
     assert!(table.contains("<w:embedBoldItalic "), "{table}");
 }
 
-// --- G-2: the even-odd fill rule ---------------------------------------------
+// --- The even-odd fill rule ---------------------------------------------
 
 fn square(x: i64, y: i64, size: i64) -> Vec<ShapePathCommand> {
     let mut commands = vec![ShapePathCommand::MoveTo {
@@ -413,7 +412,7 @@ fn geometry_of(document: &Document) -> CustomGeometry {
     shape.path.clone().expect("a custom geometry")
 }
 
-/// G-2 carried: nested same-wound squares under even-odd are written with the
+/// Carried: nested same-wound squares under even-odd are written with the
 /// inner square reversed, so Word (or anything painting non-zero) shows the
 /// hole, and the save reports nothing because nothing was lost.
 #[test]
@@ -448,7 +447,7 @@ fn an_even_odd_ring_is_written_re_wound_so_its_hole_survives() {
     assert_eq!(reopened, geometry.to_non_zero().unwrap());
 }
 
-/// G-2 reported: crossing subpaths cannot be re-wound, so the geometry is
+/// Reported: crossing subpaths cannot be re-wound, so the geometry is
 /// written as authored and the rule is named as not carried.
 #[test]
 fn an_even_odd_geometry_that_cannot_be_re_wound_is_reported() {

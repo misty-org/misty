@@ -75,8 +75,9 @@ function useNames(): ReadonlyMap<string, string> {
   const bases = useList("bases").items ?? [];
   const files = useList("files").items ?? [];
   const agents = useList("agents").items ?? [];
+  const bots = useList("bots").items ?? [];
   return new Map(
-    [...accounts, ...workflows, ...tables, ...bases, ...files, ...agents].map(
+    [...accounts, ...workflows, ...tables, ...bases, ...files, ...agents, ...bots].map(
       ({ id, name }) => [id, name] as const,
     ),
   );

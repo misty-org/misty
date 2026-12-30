@@ -170,13 +170,13 @@ fn op_blocks(
         };
         ids.push(id);
     }
-    // MOD-01: refuse blocks that break the schema, naming the bad node; unknown content
+    // Refuse blocks that break the schema, naming the bad node; unknown content
     // is kept (a warning).
     let report = crate::validate::record(crate::validate::validate_blocks("blocks", &nodes));
     if let Some(e) = report.first_error() {
         return Err(PatchError::Invalid(n, e));
     }
-    // OFF-05: `misty-pending:` uploads come only from an editor's offline queue.
+    // `misty-pending:` uploads come only from an editor's offline queue.
     if nodes.iter().any(|b| !crate::pending::refs(b).is_empty()) {
         return Err(PatchError::Invalid(
             n,

@@ -15,7 +15,7 @@ import {
   RowGroupStack,
   Text,
 } from "@misty/ui";
-import { sourcesAPI, type Redundancy, type Source } from "@/features/files";
+import { sourcesAPI, type Redundancy, type Source } from "@/features/file-access";
 import { countText, formatBytes, messageOf } from "@/features/file-manager/format";
 import { nameOf, parentOf } from "@/features/file-manager/model";
 

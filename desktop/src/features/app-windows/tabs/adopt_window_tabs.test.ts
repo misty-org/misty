@@ -7,11 +7,11 @@ import { openPage } from "@/tests/workspace_page";
 
 const view = (id: string, placeholder = false): WorkspaceView => ({
   id,
-  surfaceId: "agents",
-  groupKey: "tool:agents",
+  surfaceId: "work",
+  groupKey: "app:workbench",
   instanceKey: id,
   title: id,
-  route: "/agents",
+  route: "/build",
   sidebarVisible: false,
   state: {},
   createdAt: 1,

@@ -6,7 +6,7 @@
 //! pixmap: rectangles are filled/stroked directly, and glyph runs are rasterized
 //! by extracting each glyph's outline from the *same* font face the shaper used
 //! (via `skrifa`), so shaping and rendering agree exactly. This is the first of
-//! the pluggable backends (`43-…` §5.2 — the WASM canvas and GPU/`vello` backends
+//! the pluggable backends (the WASM canvas and GPU/`vello` backends
 //! consume the same display list). The display list is in device-independent
 //! twips; the device scale (DPI × zoom) is applied here, at paint.
 //!
@@ -57,7 +57,7 @@ use tiny_skia::{
     RadialGradient, Rect as SkRect, Shader, SpreadMode, Stroke, StrokeDash, Transform,
 };
 
-/// Secure per-image decode defaults from `docs/21-PARSER-LIMITS.md`.
+/// Secure per-image decode defaults from the design.
 const MAX_DECODED_IMAGE_DIMENSION: u32 = 32_768;
 const MAX_DECODED_IMAGE_PIXELS: u64 = 100_000_000;
 const MAX_DECODED_IMAGE_BYTES: u64 = MAX_DECODED_IMAGE_PIXELS * 4;
@@ -474,11 +474,6 @@ fn render_image(
     // `a:alphaModFix@amt` scales the picture's alpha: 20000 is 20% opaque,
     // which is how Word writes a watermark (ECMA-376 §20.1.8.1 — the amount is
     // the alpha to scale TO, not the transparency). Absent is fully opaque.
-    //
-    // ONLYOFFICE models the same thing as a `CAlphaModFix` effect on the
-    // blipFill with an `amt` in the same 0..100000 range; their transparency
-    // SLIDER inverts it on the way in, which is a property of that control and
-    // not of the format, so it is not copied here.
     let paint = PixmapPaint {
         quality: FilterQuality::Bilinear,
         opacity: opacity.map_or(1.0, |amount| {
@@ -2537,7 +2532,7 @@ fn size_factor(size: Option<LineEndSize>) -> f32 {
 }
 
 /// A [`GlyphSource`] backed by a single font blob for `FontId(0)` — the current
-/// default face until the font resolver (`P1C-002`) supplies the full set.
+/// default face until the font resolver supplies the full set.
 #[derive(Clone, Copy, Debug)]
 pub struct SingleFontSource<'a> {
     data: &'a [u8],

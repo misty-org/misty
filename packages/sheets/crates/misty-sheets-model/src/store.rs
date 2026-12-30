@@ -3,9 +3,9 @@
 //! The public API here (point access, ordered iteration, blank-eviction) is the
 //! stable contract; the internal representation is a tuning decision. This shell
 //! uses an ordered `BTreeMap` keyed row-major, which already gives deterministic
-//! iteration and zero cost for empty cells. The row-blocked tile layout in
-//! `docs/23-CELL-STORE-REPRESENTATION.md` is a later performance implementation
-//! *behind this same API* — swapping it in is not an API change.
+//! iteration and zero cost for empty cells. The row-blocked tile layout in the
+//! design is a later performance implementation *behind this same API* —
+//! swapping it in is not an API change.
 
 use std::collections::BTreeMap;
 
@@ -26,8 +26,8 @@ pub struct CellRef {
 
 /// The last addressable row, zero-based: 2^20 rows.
 ///
-/// `docs/21-PARSER-LIMITS.md` has listed "Max rows / columns — 2^20 rows x 2^14
-/// cols" as a non-bypassable admission limit since Phase 0, and until FID-18
+/// The design has listed "Max rows / columns — 2^20 rows x 2^14 cols" as a
+/// non-bypassable admission limit since Phase 0, and earlier
 /// **no constant anywhere in `crates/` said so**. A worksheet naming
 /// `<row r="4294967295">` imported unbounded, was written straight back, and
 /// produced a package Excel and LibreOffice refuse to open. A documented limit

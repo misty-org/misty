@@ -23,7 +23,13 @@ import {
   type SplitPanesHandle,
 } from "@misty/ui";
 import { claimShortcuts } from "@/features/shortcuts";
-import { terminalPanes, useTerminalStore, type TerminalTab } from "./terminal_store";
+import {
+  terminalPanes,
+  terminalsInTabs,
+  useTerminalStore,
+  type TerminalTab,
+} from "./terminal_store";
+import { terminalAPI } from "./terminal_api";
 import {
   activatePane,
   activePaneId,
@@ -60,9 +66,32 @@ export default function TerminalPanel({ chat, folder }: { chat: string; folder: 
   const panel = useRef<HTMLDivElement>(null);
   const afterMenu = useRef<(() => void) | null>(null);
 
+  const [checked, setChecked] = useState<string>();
+  const place = `${chat}\n${folder}`;
   useEffect(() => {
-    if (!tabs.length) newTab(chat, folder);
-  }, [tabs.length, chat, folder, newTab]);
+    let active = true;
+    void terminalAPI
+      .list()
+      .then((kept) => {
+        if (!active) return;
+        const store = useTerminalStore.getState();
+        const open = terminalsInTabs(store.tabsByChat);
+        for (const item of kept)
+          if (item.folder === folder && !open.has(item.id))
+            store.reopenTab(chat, item.id, item.folder);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setChecked(place);
+      });
+    return () => {
+      active = false;
+    };
+  }, [chat, folder, place]);
+  // Shells still running come back first. Without any, or once the last one ends, a fresh one opens.
+  useEffect(() => {
+    if (checked === place && !tabs.length) newTab(chat, folder);
+  }, [checked, place, tabs.length, chat, folder, newTab]);
 
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[tabs.length - 1];
   const focusId = active && activePaneId(active);

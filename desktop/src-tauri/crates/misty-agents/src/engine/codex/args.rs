@@ -3,7 +3,9 @@ use std::ffi::OsString;
 use serde_json::{json, Value};
 
 use crate::engine::adapter::{OpenSession, RuntimePolicy, Selection};
-use crate::engine::bot_lockdown::{apply_codex_lockdown, apply_codex_thread_config, BotLockdownConfig};
+use crate::engine::bot_lockdown::{
+    apply_codex_lockdown, apply_codex_thread_config, BotLockdownConfig,
+};
 use crate::engine::capabilities::Capabilities;
 use crate::engine::engine::EngineKind;
 use crate::engine::items::Attachment;
@@ -167,9 +169,9 @@ pub fn apply_mcp(spec: &mut CommandSpec, mcp: &Value) {
                 .filter(|(k, _)| bare_key(k))
                 .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
                 .collect();
-            let clashes = pairs.iter().any(|(k, v)| {
-                !codex_own_env(k) && held.get(k).is_some_and(|earlier| earlier != v)
-            });
+            let clashes = pairs
+                .iter()
+                .any(|(k, v)| !codex_own_env(k) && held.get(k).is_some_and(|earlier| earlier != v));
             if clashes {
                 continue;
             }
@@ -391,8 +393,18 @@ pub fn thread_config(open: &OpenSession, extra: &Value, mode: &CodexMode) -> (Op
     }
 }
 
+/// The mode a thread opens in. In a chat with its own computer Codex may change nothing here, whatever the mode is.
+pub(super) fn opening_mode(policy: &RuntimePolicy, extra: &Value) -> CodexMode {
+    let mut mode = native_mode(policy);
+    if BotLockdownConfig::from_thread_config(extra).is_some_and(|lockdown| lockdown.chat) {
+        mode.sandbox = "read-only".into();
+        mode.approval = "untrusted".into();
+    }
+    mode
+}
+
 pub fn thread_start(open: &OpenSession, extra: &Value) -> wire::ThreadStartParams {
-    let mode = native_mode(&open.policy);
+    let mode = opening_mode(&open.policy, extra);
     let (config, keep_sandbox) = thread_config(open, extra, &mode);
     wire::ThreadStartParams {
         approval_policy: Some(approval(&mode.approval)),
@@ -407,7 +419,7 @@ pub fn thread_start(open: &OpenSession, extra: &Value) -> wire::ThreadStartParam
 }
 
 pub fn thread_resume(open: &OpenSession, extra: &Value, thread: &str) -> wire::ThreadResumeParams {
-    let mode = native_mode(&open.policy);
+    let mode = opening_mode(&open.policy, extra);
     let (config, keep_sandbox) = thread_config(open, extra, &mode);
     wire::ThreadResumeParams {
         approval_policy: Some(approval(&mode.approval)),
@@ -418,6 +430,33 @@ pub fn thread_resume(open: &OpenSession, extra: &Value, thread: &str) -> wire::T
         sandbox: keep_sandbox.then(|| sandbox(&mode.sandbox)),
         service_tier: open.selection.service_tier.clone(),
         thread_id: thread.to_owned(),
+        ..Default::default()
+    }
+}
+
+pub fn thread_fork(
+    open: &OpenSession,
+    extra: &Value,
+    thread_id: &str,
+    last_turn_id: Option<String>,
+    cwd: Option<String>,
+) -> wire::ThreadForkParams {
+    let mode = opening_mode(&open.policy, extra);
+    let (config, keep_sandbox) = thread_config(open, extra, &mode);
+    let cwd = cwd
+        .filter(|folder| !folder.is_empty())
+        .unwrap_or_else(|| open.folder.to_string_lossy().into_owned());
+    wire::ThreadForkParams {
+        approval_policy: Some(approval(&mode.approval)),
+        config,
+        cwd: Some(cwd),
+        developer_instructions: open.system.clone().filter(|text| !text.trim().is_empty()),
+        exclude_turns: Some(true),
+        last_turn_id,
+        model: open.selection.model.clone(),
+        sandbox: keep_sandbox.then(|| sandbox(&mode.sandbox)),
+        service_tier: open.selection.service_tier.clone(),
+        thread_id: thread_id.to_owned(),
         ..Default::default()
     }
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, ScrollText, Square } from "lucide-react";
 import { Badge, FramedBar, IconButton, Pressable, Text } from "@misty/ui";
-import { statusTones, statusWords, tookText } from "./run_words";
+import { runState, tookText } from "./run_words";
 import { RunQuestions, StepDetails, StepList } from "./RunSteps";
 import { ValueView } from "./ValueView";
 import { useEditorState } from "./workflow_editor";
@@ -27,7 +27,7 @@ export function RunBar({ open, onOpen }: { open: boolean; onOpen(open: boolean):
           <Text size="control">Logs</Text>
           {run ? (
             <>
-              <Badge tone={statusTones[run.status]}>{statusWords[run.status]}</Badge>
+              <Badge tone={runState(run).tone}>{runState(run).words}</Badge>
               <Text size="meta" tone="muted">
                 {run.error ?? tookText(run.startedAt, run.endedAt)}
               </Text>

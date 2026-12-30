@@ -2,9 +2,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use misty_core::protocol::{RunState, Sound};
+use misty_core::protocol::{NotificationSeverity, RunState, Sound};
+use misty_core::text::clip;
 
-use crate::host::journal::Meta;
+use crate::host::runs::journal::Meta;
 use crate::host::settings::Settings;
 
 const SAME_NOTICE: Duration = Duration::from_secs(60);
@@ -19,6 +20,7 @@ pub(crate) struct Notice {
     pub body: String,
     pub route: Option<String>,
     pub sound: Option<Sound>,
+    pub severity: NotificationSeverity,
 }
 
 pub(crate) type Deliver = Arc<dyn Fn(Notice, bool) + Send + Sync>;
@@ -27,16 +29,6 @@ pub(crate) struct Notices {
     settings: Arc<Settings>,
     deliver: Deliver,
     sent: Mutex<HashMap<String, Instant>>,
-}
-
-fn clip(text: &str, limit: usize) -> String {
-    let text = text.trim();
-    if text.chars().count() <= limit {
-        return text.to_owned();
-    }
-    let mut clipped: String = text.chars().take(limit - 1).collect();
-    clipped.push('…');
-    clipped
 }
 
 pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notice)> {
@@ -53,11 +45,12 @@ pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notic
             RunState::Running | RunState::Waiting | RunState::Resumed
         )
     };
-    let (kind, title, sound) = match (before, meta.state) {
+    let (kind, title, sound, severity) = match (before, meta.state) {
         (from, RunState::Waiting) if from != RunState::Waiting => (
             "waiting",
             format!("{who} is waiting for you"),
             Sound::Request,
+            NotificationSeverity::NeedsAction,
         ),
         (from, RunState::Exited) if live(from) => {
             let failed = meta
@@ -69,9 +62,19 @@ pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notic
                     exit.code.is_some_and(|code| code != 0) || exit.signal.is_some()
                 });
             if failed {
-                ("failed", format!("{who} stopped"), Sound::Request)
+                (
+                    "failed",
+                    format!("{who} stopped"),
+                    Sound::Request,
+                    NotificationSeverity::Failure,
+                )
             } else {
-                ("finished", format!("{who} finished"), Sound::Done)
+                (
+                    "finished",
+                    format!("{who} finished"),
+                    Sound::Done,
+                    NotificationSeverity::Done,
+                )
             }
         }
         _ => return None,
@@ -83,6 +86,7 @@ pub(crate) fn notice_for(before: RunState, meta: &Meta) -> Option<(String, Notic
             body: clip(&body, BODY_CHARS),
             route: None,
             sound: Some(sound),
+            severity,
         },
     ))
 }
@@ -116,7 +120,7 @@ impl Notices {
             return;
         };
         let kept = self.settings.kept();
-        if app_attached || !kept.notices || !self.first(&key) {
+        if app_attached || !kept.severity_enabled(notice.severity) || !self.first(&key) {
             return;
         }
         let enabled = notice.sound.is_some_and(|sound| kept.sound_enabled(sound));
@@ -125,12 +129,17 @@ impl Notices {
 
     pub(crate) fn turn_ended(&self, meta: &Meta, failed: bool, app_attached: bool) {
         let kept = self.settings.kept();
+        let severity = if failed {
+            NotificationSeverity::Failure
+        } else {
+            NotificationSeverity::Done
+        };
         let key = format!(
             "{}:turn:{}",
             meta.run_id,
             if failed { "failed" } else { "finished" }
         );
-        if app_attached || !kept.notices || !self.first(&key) {
+        if app_attached || !kept.severity_enabled(severity) || !self.first(&key) {
             return;
         }
         let who = meta
@@ -150,14 +159,31 @@ impl Notices {
                 body: clip(meta.title.as_deref().unwrap_or_default(), BODY_CHARS),
                 route: None,
                 sound: Some(sound),
+                severity,
             },
             kept.sound_enabled(sound),
         );
     }
 
     pub(crate) fn asked_by_app(&self, title: &str, body: &str, route: &str, sound: Option<Sound>) {
+        let severity = match sound {
+            Some(Sound::Request) => NotificationSeverity::NeedsAction,
+            Some(Sound::Done) => NotificationSeverity::Done,
+            None => NotificationSeverity::Info,
+        };
+        self.asked_by_app_with_severity(title, body, route, sound, severity);
+    }
+
+    pub(crate) fn asked_by_app_with_severity(
+        &self,
+        title: &str,
+        body: &str,
+        route: &str,
+        sound: Option<Sound>,
+        severity: NotificationSeverity,
+    ) {
         let kept = self.settings.kept();
-        if !kept.notices {
+        if !kept.severity_enabled(severity) {
             return;
         }
         let route = (route.starts_with('/') && !route.starts_with("//") && !route.contains("://"))
@@ -168,6 +194,7 @@ impl Notices {
                 body: clip(body, BODY_CHARS),
                 route,
                 sound,
+                severity,
             },
             sound.is_some_and(|sound| kept.sound_enabled(sound)),
         );
@@ -181,7 +208,7 @@ impl Notices {
         app_attached: bool,
     ) -> bool {
         let kept = self.settings.kept();
-        if app_attached || !kept.notices {
+        if app_attached || !kept.severity_enabled(NotificationSeverity::NeedsAction) {
             return false;
         }
         let who = agent
@@ -194,6 +221,7 @@ impl Notices {
                 body: clip(body, BODY_CHARS),
                 route: None,
                 sound: None,
+                severity: NotificationSeverity::NeedsAction,
             },
             false,
         );
@@ -212,18 +240,28 @@ impl Notices {
         if before != misty_core::protocol::AgentState::Working {
             return;
         }
-        let (kind, verb, sound) = match after {
-            misty_core::protocol::AgentState::Blocked => ("blocked", "is waiting for input", Sound::Request),
-            misty_core::protocol::AgentState::Idle => ("done", "finished", Sound::Done),
+        let (kind, verb, sound, severity) = match after {
+            misty_core::protocol::AgentState::Blocked => (
+                "blocked",
+                "is waiting for input",
+                Sound::Request,
+                NotificationSeverity::NeedsAction,
+            ),
+            misty_core::protocol::AgentState::Idle => {
+                ("done", "finished", Sound::Done, NotificationSeverity::Done)
+            }
             _ => return,
         };
         let kept = self.settings.kept();
+        if !kept.severity_enabled(severity) {
+            return;
+        }
         let key = format!("terminal:{terminal_id}:{kind}");
         if !self.first(&key) {
             return;
         }
         let enabled = kept.sound_enabled(sound);
-        if app_attached || !kept.notices {
+        if app_attached {
             crate::host::terminal::sound::play(sound.into(), enabled);
             return;
         }
@@ -237,6 +275,7 @@ impl Notices {
                 body: clip(title.unwrap_or_default(), BODY_CHARS),
                 route: None,
                 sound: Some(sound),
+                severity,
             },
             enabled,
         );
@@ -312,7 +351,7 @@ fn show(_notice: &Notice) {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::host::journal::ProcRecord;
+    use crate::host::runs::journal::ProcRecord;
     use misty_core::protocol::ProcessExit;
 
     fn meta(state: RunState, code: Option<i32>) -> Meta {
@@ -472,5 +511,34 @@ mod tests {
         assert!(!notices.asked_by_agent(Some("Scout"), "Done", "", false));
         notices.asked_by_app("Ana mentioned you", "", "/spaces/s1/chat", None);
         assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn per_severity_switches_gate_os_notifications() {
+        let (settings, notices, seen) = collect();
+        // Info is off by default; done/failure/needs_action are on.
+        notices.asked_by_app("Background update", "", "/", None);
+        assert_eq!(seen.lock().unwrap().len(), 0);
+        settings
+            .apply(misty_core::protocol::HostSettingsPatch {
+                notify_done: Some(false),
+                notify_info: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+        notices.run_changed(RunState::Running, &meta(RunState::Exited, Some(0)), false);
+        assert_eq!(seen.lock().unwrap().len(), 0);
+        notices.asked_by_app("Background update", "", "/", None);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        assert_eq!(
+            seen.lock().unwrap()[0].0.severity,
+            NotificationSeverity::Info
+        );
+        notices.run_changed(RunState::Running, &meta(RunState::Exited, Some(1)), false);
+        assert_eq!(seen.lock().unwrap().len(), 2);
+        assert_eq!(
+            seen.lock().unwrap()[1].0.severity,
+            NotificationSeverity::Failure
+        );
     }
 }

@@ -7,13 +7,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBots, useBotSync } from "@/model/bot_store";
 import type { Pages } from "@/shell/pages";
 import { AuditPart } from "./AuditPart";
-import { AutomationsPart } from "./AutomationsPart";
 import { ExchangesPart } from "./ExchangesPart";
 import { SitesPart } from "./SitesPart";
 
-const titles = { sites: "Websites", automations: "Schedules", exchanges: "With my other Bots", audit: "Log" } as const;
+const titles = { sites: "Websites", exchanges: "With my other Bots", audit: "Log" } as const;
 
-/** One side of a Bot on a page of its own: its websites, schedules, work with other Bots or log. */
+/** One side of a Bot on a page of its own: its websites, work with other Bots or log. */
 export function PartScreen({ route, navigation }: NativeStackScreenProps<Pages, "BotPart">) {
   const { id, part } = route.params;
   const { bottom } = useSafeAreaInsets();
@@ -33,7 +32,6 @@ export function PartScreen({ route, navigation }: NativeStackScreenProps<Pages, 
       ) : (
         <FormBody contentStyle={{ paddingTop: 9, paddingBottom: bottom + 18, gap: 18 }}>
           {part === "sites" ? <SitesPart bot={bot} /> : null}
-          {part === "automations" ? <AutomationsPart bot={bot} navigation={navigation} turn={turn} /> : null}
           {part === "exchanges" ? <ExchangesPart bot={bot} /> : null}
           {part === "audit" ? <AuditPart botId={bot.id} turn={turn} /> : null}
         </FormBody>

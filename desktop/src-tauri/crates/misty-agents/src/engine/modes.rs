@@ -60,7 +60,10 @@ impl MistyMode {
     }
 
     pub fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|mode| mode.id() == id.trim())
+        match id.trim() {
+            "auto_judge" | "auto-judge" | "judge" => Some(Self::Auto),
+            trimmed => Self::ALL.into_iter().find(|mode| mode.id() == trimmed),
+        }
     }
 
     pub fn runtime(self) -> RuntimeMode {
@@ -338,54 +341,6 @@ pub fn native(
             value: consent::value(flavor, mode).map(owned),
         },
     })
-}
-
-fn legacy_permission(value: &str) -> Option<MistyMode> {
-    match value {
-        "ask" | "manual" => Some(MistyMode::Supervised),
-        "auto" => Some(MistyMode::Auto),
-        "accept-edits" => Some(MistyMode::AcceptEdits),
-        "plan" => Some(MistyMode::Plan),
-        "bypass" => Some(MistyMode::FullAccess),
-        _ => None,
-    }
-}
-
-fn legacy_engine_mode(engine: EngineKind, value: &str) -> Option<MistyMode> {
-    use MistyMode::*;
-    match (engine, value) {
-        (_, "plan") => Some(Plan),
-        (EngineKind::Claude, "default" | "manual") => Some(Supervised),
-        (EngineKind::Claude, "acceptEdits") => Some(AcceptEdits),
-        (EngineKind::Claude, "bypassPermissions") => Some(FullAccess),
-        (EngineKind::Codex, "read-only") => Some(Supervised),
-        (EngineKind::Codex, "default") => Some(AcceptEdits),
-        (EngineKind::Acp(AcpFlavor::Grok), "default" | "ask") => Some(Supervised),
-        (EngineKind::Acp(AcpFlavor::Grok), "always-approve") => Some(FullAccess),
-        (EngineKind::Acp(AcpFlavor::Agy), "default") => Some(Supervised),
-        (EngineKind::Acp(AcpFlavor::Agy), "accept-edits") => Some(AcceptEdits),
-        (EngineKind::Acp(AcpFlavor::Agy), "auto") => Some(Auto),
-        (EngineKind::Acp(_), "default") => Some(Supervised),
-        (EngineKind::Acp(_), "accept-edits" | "acceptEdits") => Some(AcceptEdits),
-        _ => None,
-    }
-}
-
-pub fn migrate_saved(
-    engine: EngineKind,
-    engine_mode: Option<&str>,
-    permission_mode: Option<&str>,
-) -> Option<MistyMode> {
-    let engine_mode = engine_mode.map(str::trim).filter(|value| !value.is_empty());
-    let permission_mode = permission_mode
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
-    engine_mode
-        .and_then(|value| MistyMode::from_id(value).or_else(|| legacy_engine_mode(engine, value)))
-        .or_else(|| {
-            permission_mode
-                .and_then(|value| MistyMode::from_id(value).or_else(|| legacy_permission(value)))
-        })
 }
 
 #[cfg(test)]

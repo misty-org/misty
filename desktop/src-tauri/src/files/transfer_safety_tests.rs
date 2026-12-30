@@ -488,7 +488,10 @@ impl misty_core::jobs::Job for Other {
         "Other".into()
     }
 
-    fn run<'a>(&'a mut self, cx: &'a misty_core::jobs::JobContext) -> misty_core::jobs::JobFuture<'a> {
+    fn run<'a>(
+        &'a mut self,
+        cx: &'a misty_core::jobs::JobContext,
+    ) -> misty_core::jobs::JobFuture<'a> {
         Box::pin(async move {
             loop {
                 cx.check()?;

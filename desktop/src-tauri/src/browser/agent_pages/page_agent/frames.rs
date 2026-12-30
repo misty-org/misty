@@ -12,12 +12,11 @@ use std::{
 mod splice;
 #[cfg(test)]
 use splice::shown_url;
-pub(super) use splice::{append_markdown, merge_skills, splice_trees};
+pub(super) use splice::{merge_skills, splice_trees};
 
 const MAX_FRAMES: usize = 6;
 const FRAME_TREE_CHARS: usize = 6_000;
 const FRAME_TREES_CHARS: usize = 16_000;
-const FRAME_MARKDOWN_CHARS: usize = 40_000;
 const FRAME_REFS: u64 = 300;
 pub(super) const REF_RANGE: u64 = 1_000_000;
 const SLOTS: usize = 9;
@@ -126,39 +125,21 @@ fn recent(mut frames: Vec<Frame>) -> Vec<Frame> {
 }
 
 pub(super) async fn trees(view: &AgentPage) -> Vec<FrameRead> {
-    read(view, "snapshot", "tree", FRAME_TREE_CHARS, true).await
-}
-
-pub(super) async fn markdown(view: &AgentPage) -> Vec<FrameRead> {
-    read(view, "markdown", "markdown", FRAME_MARKDOWN_CHARS, false).await
-}
-
-async fn read(
-    view: &AgentPage,
-    operation: &str,
-    field: &str,
-    chars: usize,
-    refs: bool,
-) -> Vec<FrameRead> {
     let frames = recent(view.frames().await);
     if frames.is_empty() {
         return Vec::new();
     }
     let tab = view.id().to_owned();
     let reads = frames.iter().map(|frame| {
-        let slot = refs.then(|| slot_for(&tab, frame.id));
-        let mut args = json!({"candidateId": uuid::Uuid::new_v4().to_string(), "maxChars": chars, "maxRefs": 0});
-        if let Some(slot) = slot {
-            args["maxRefs"] = json!(FRAME_REFS);
-            args["refBase"] = json!(slot * REF_RANGE + 1);
-        }
+        let slot = slot_for(&tab, frame.id);
+        let args = json!({"candidateId": uuid::Uuid::new_v4().to_string(), "maxChars": FRAME_TREE_CHARS, "maxRefs": FRAME_REFS, "refBase": slot * REF_RANGE + 1});
         let tab = tab.clone();
         async move {
-            let value = call_in_frame(view, frame.id, operation, args).await?;
-            if let (Some(slot), Some(document)) = (slot, value["documentId"].as_str()) {
+            let value = call_in_frame(view, frame.id, "snapshot", args).await?;
+            if let Some(document) = value["documentId"].as_str() {
                 remember_document(&tab, slot, document);
             }
-            let text = value[field].as_str()?.trim().to_owned();
+            let text = value["tree"].as_str()?.trim().to_owned();
             (!text.is_empty() && !text.contains("(the page shows no readable content)")).then(
                 || FrameRead {
                     url: value["url"].as_str().unwrap_or(&frame.url).to_owned(),

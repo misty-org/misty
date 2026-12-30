@@ -3,7 +3,7 @@
 //!
 //! **The notes master's exact form is Unverified**: it has the root and `clrMap` ECMA-376
 //! documents, and the six placeholders a third-party report says PowerPoint expects, with
-//! geometry scaled from `notesSz`. `F-007` is to compare it with one PowerPoint wrote.
+//! geometry scaled from `notesSz`. It is still to be compared with one PowerPoint wrote.
 
 use misty_slides_ooxml::{Conformance, ElementId, XmlTree};
 

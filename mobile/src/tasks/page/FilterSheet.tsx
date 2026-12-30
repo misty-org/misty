@@ -44,10 +44,19 @@ function markOf({ status, priority, labelTone, userId, teamId, projectId }: Filt
 }
 
 /** What the open view leaves out: every fact of a task, then the choices of one, then the days for a date. */
-export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /** What the choices are counted among. */ tasks: readonly SpaceTask[]; fields: readonly TeamField[]; onClose: () => void }) {
+export function FilterSheet(props: { open: boolean; /** What the choices are counted among. */ tasks: readonly SpaceTask[]; fields: readonly TeamField[]; onClose: () => void }) {
+  if (!props.open) return null;
+  return <OpenFilterSheet {...props} />;
+}
+
+function OpenFilterSheet({ open, tasks, fields, onClose }: { open: boolean; tasks: readonly SpaceTask[]; fields: readonly TeamField[]; onClose: () => void }) {
   const { filter, scope } = useTaskView();
-  const { teams, labels: every, setFilter } = useTasks();
-  const { people, spaces, spaceId } = useChats();
+  const teams = useTasks((state) => state.teams);
+  const every = useTasks((state) => state.labels);
+  const setFilter = useTasks((state) => state.setFilter);
+  const people = useChats((state) => state.people);
+  const spaces = useChats((state) => state.spaces);
+  const spaceId = useChats((state) => state.spaceId);
   const { projects, cycles, estimates, uses } = usePlanning();
   const [subject, setSubjectShown] = useState<FilterSubject>();
   /** The days being picked, in place of the choices. */

@@ -6,7 +6,7 @@
 //! expansion ratio, path safety), then exposes on-demand, size-capped part
 //! reads. It backs `.pptx` through `misty-slides-ooxml`.
 //!
-//! The design is in `docs/28-XLSX-PACKAGE-READER.md` and `docs/21-PARSER-LIMITS.md`.
+//! The design is in the design.
 
 mod directory;
 mod error;

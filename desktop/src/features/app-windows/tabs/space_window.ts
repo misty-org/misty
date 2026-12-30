@@ -23,10 +23,6 @@ export const useSpaceWindowStore = create<{ identity: SpaceWindowIdentity }>(() 
   identity: identityFor(openingSpaceKey()),
 }));
 
-export function spaceForNewItems(): string | null {
-  return useSpaceWindowStore.getState().identity.spaceId;
-}
-
 const listeners = new Set<(next: SpaceWindowIdentity, previous: SpaceWindowIdentity) => void>();
 
 export function spaceWindow(): SpaceWindowIdentity {

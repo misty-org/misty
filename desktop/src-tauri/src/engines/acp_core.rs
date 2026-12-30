@@ -62,7 +62,9 @@ pub(super) fn verdict(ask: &GateAsk, roots: &[PathBuf], planning: bool) -> GateV
 
 pub(super) fn touches(ask: &GateAsk) -> (gate_policy::RequestKind, gate_policy::Touches) {
     let kind = match client_policy::request_kind(&ask.input) {
-        misty_agents::engine::approvals::RequestKind::FileRead => gate_policy::RequestKind::FileRead,
+        misty_agents::engine::approvals::RequestKind::FileRead => {
+            gate_policy::RequestKind::FileRead
+        }
         _ => gate_policy::RequestKind::FileChange,
     };
     let touches = match client_policy::touches(&ask.input) {

@@ -1,7 +1,7 @@
 //! Copy, cut and paste — the internal clip and the OS clipboard's TSV and
 //! HTML flavours.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -421,7 +421,7 @@ pub(crate) fn html_cell_css(style: &Style) -> String {
     // is not is dropped — the cell renders in the default colour rather than
     // carrying an attacker's string into a document. Doing it here rather than
     // at import also covers every emitter that formats a colour, and the CI
-    // SEC-001 sink check cannot see this file at all: it greps `webapp/*.js`
+    // sink check cannot see this file at all: it greps the web app's JavaScript
     // and the host's HTML, so markup assembled in Rust was outside it.
     // **An eight-digit OOXML colour is `AARRGGBB`; an eight-digit CSS colour is
     // `RRGGBBAA`.** Emitting one as the other silently swaps alpha for red: an
@@ -627,9 +627,8 @@ impl PastedEdge {
 /// it back, and a collaborator receives it as a unit rather than watching a
 /// grid fill in cell by cell.
 ///
-/// The markup itself never reaches here — see
-/// [68](../../../docs/68-CLIPBOARD-HTML-PASTE.md) for why the browser parses it
-/// and what that costs.
+/// The markup itself never reaches here — see the design for why the browser
+/// parses it and what that costs.
 #[wasm_bindgen]
 pub fn session_paste_html(sheet: usize, row: u32, col: u32, cells: &str) -> Result<(), JsError> {
     let parsed: Vec<PastedCell> =
@@ -810,7 +809,7 @@ pub(crate) struct Clip {
     cut: bool,
     cells: Vec<ClipCell>,
     /// The source columns' widths in twips, by offset from the copied range's
-    /// first column, for a paste that asks for them (`UX-CLIP-02`).
+    /// first column, for a paste that asks for them.
     ///
     /// Captured on copy rather than read on paste, because by then the source
     /// may have been resized — or, after a cut, may not be there at all. Only
@@ -884,7 +883,7 @@ fn clip_store(s: &WorkbookSession, sheet: usize, rows: &[u32], cols: &[u32], cut
 /// `cut` marks the source to be cleared on the next paste. The OS clipboard TSV
 /// is produced separately by [`session_copy_tsv`]. Which rows and columns go is
 /// `copied_axes`'s answer (rows a filter hides are left out, rows and
-/// columns hidden by hand are not — XL-UX-176).
+/// columns hidden by hand are not).
 #[wasm_bindgen]
 pub fn session_clip_copy(sheet: usize, r0: u32, c0: u32, r1: u32, c1: u32, cut: bool) {
     let _ = with_session(|s| {
@@ -934,7 +933,7 @@ pub fn session_clip_paste(sheet: usize, row: u32, col: u32) -> Result<(), JsErro
 /// `"formats"` (the source style only, keeping the target's value),
 /// `"formulas"` (value + formula, reference-shifted, keeping the target's
 /// formatting), `"transpose"` (a full paste with rows and columns swapped), or
-/// `"widths"` (the source columns' widths and nothing else — `UX-CLIP-02`).
+/// `"widths"` (the source columns' widths and nothing else).
 /// A cut only takes effect for `"all"` (Excel disables cut with paste-special).
 #[wasm_bindgen]
 pub fn session_clip_paste_mode(
@@ -980,7 +979,7 @@ pub fn session_clip_paste_mode(
             let cut = clip.cut && mode == "all";
             let mut ops = Vec::new();
 
-            // **Column widths, and nothing else** (`UX-CLIP-02`). Excel's
+            // **Column widths, and nothing else**. Excel's
             // Paste Special has this as its own option because a plain paste
             // must not reshape the sheet it lands in — a person pasting three
             // cells does not expect their columns to move. Asked for
@@ -1099,7 +1098,7 @@ pub fn session_clip_paste_mode(
                         let mut out = cc.cell.clone();
                         out.style = target_style;
                         // The source's cached value is the *source's* answer;
-                        // at a new address it is nobody's (`XL-FEAT-005`).
+                        // at a new address it is nobody's.
                         out.flags.remove(misty_sheets_model::CellFlags::FILE_CACHED);
                         if let Some(expr) = &cc.formula {
                             // **No shift.** The tree is stored relative to the
@@ -1123,7 +1122,7 @@ pub fn session_clip_paste_mode(
                         // in Excel, because the cell did not change what it
                         // means, only where it lives.
                         //
-                        // **Since `PERF-11` the two have swapped which one does
+                        // **the two have swapped which one does
                         // the work.** A stored tree is relative to its cell, so
                         // a copy shifts by being read at the destination and
                         // needs nothing done to it; a cut has to be re-stored,
@@ -1132,7 +1131,7 @@ pub fn session_clip_paste_mode(
                         // A cut keeps the file's cached value — the formula
                         // still means what it meant — but a copy's formula is
                         // read from a new cell, and the source's value is not
-                        // its answer (`XL-FEAT-005`).
+                        // its answer.
                         if !cut {
                             out.flags.remove(misty_sheets_model::CellFlags::FILE_CACHED);
                         }
@@ -1330,7 +1329,7 @@ pub fn session_remove_duplicates(
                 // visible one with it, which is exactly the measured case.
                 //
                 // `is_row_hidden`, not `filter_hidden`, so a row hidden by
-                // hand is respected too — the same predicate `DATA-SORT-01`
+                // hand is respected too — the same predicate an earlier change
                 // settled on, and the one `clip_capture` already uses when it
                 // copies a filtered range. A filtered view deletes what it
                 // shows.

@@ -1,50 +1,32 @@
 import {
   ArrowDownUp,
   Camera,
-  CheckSquare,
   Compass,
   Eye,
+  FileDown,
   FileText,
+  Globe,
   Hourglass,
-  Keyboard,
-  ListFilter,
-  MousePointer2,
   MousePointerClick,
-  Puzzle,
-  ScanSearch,
   Search,
-  Target,
-  Type,
-  Upload,
   Wrench,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import type { BrowserLogRow } from "./browser_log_api";
 
 const actions: Record<string, [verb: string, icon: LucideIcon]> = {
-  navigate: ["Opened", Compass],
-  click: ["Clicked", MousePointerClick],
-  double_click: ["Double-clicked", MousePointerClick],
-  right_click: ["Right-clicked", MousePointerClick],
-  type: ["Typed into", Type],
-  fill: ["Filled in", Type],
-  fill_form: ["Filled in a form", Type],
-  press: ["Pressed keys in", Keyboard],
-  select: ["Chose in", ListFilter],
-  check: ["Ticked", CheckSquare],
-  uncheck: ["Unticked", CheckSquare],
-  hover: ["Pointed at", MousePointer2],
-  scroll: ["Scrolled", ArrowDownUp],
-  scroll_to: ["Scrolled to", ArrowDownUp],
-  upload: ["Uploaded a file to", Upload],
+  open: ["Opened", Compass],
+  search: ["Searched the web for", Globe],
+  close: ["Closed the page", X],
+  read: ["Read the page", FileText],
   snapshot: ["Read the page", Eye],
   find: ["Looked for", Search],
-  extract: ["Read out", FileText],
-  wait_for: ["Waited for", Hourglass],
   visual: ["Looked at the page", Camera],
-  inspect: ["Inspected", ScanSearch],
-  skill: ["Used", Puzzle],
-  act: ["Worked toward", Target],
+  scroll: ["Scrolled", ArrowDownUp],
+  click: ["Clicked", MousePointerClick],
+  wait: ["Waited for", Hourglass],
+  pdf: ["Saved the page as a PDF", FileDown],
 };
 
 const bare = (operation: string) => operation.replace(/^browser\./, "");
@@ -64,9 +46,9 @@ export function actionIcon(row: BrowserLogRow): LucideIcon {
 export function actionSentence(row: BrowserLogRow): string {
   const name = bare(row.operation);
   const verb = actions[name]?.[0] ?? name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-  if (!row.target) return verb;
-  const target = name === "navigate" ? row.target.replace(/^https?:\/\/(www\.)?/, "") : row.target;
-  return name === "find" || name === "wait_for" || name === "extract"
+  if (!row.target) return name === "wait" ? "Waited for the page" : verb;
+  const target = name === "open" ? row.target.replace(/^https?:\/\/(www\.)?/, "") : row.target;
+  return name === "find" || name === "search" || name === "wait"
     ? `${verb} “${target}”`
     : `${verb} ${target}`;
 }

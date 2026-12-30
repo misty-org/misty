@@ -1,4 +1,4 @@
-//! `XL-UX-173`: Insert Cells and Delete Cells with a shift adjust references.
+//! Insert Cells and Delete Cells with a shift adjust references.
 //!
 //! Excel's Insert ▸ Shift cells down (right) and Delete ▸ Shift cells up
 //! (left) move only the cells in the selection's columns (rows), and every

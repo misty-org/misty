@@ -1,6 +1,6 @@
 //! The one builder the text-markup importers (Markdown, HTML) drive.
 //!
-//! # The pattern, named first (`SKILL` §8)
+//! # The pattern, named first
 //!
 //! This is a **builder over an event stream**: a front end (the CommonMark
 //! pull parser, the bounded HTML tokenizer) turns its source into a flat
@@ -12,7 +12,7 @@
 //! each built model nodes would be two places for a list's numbering or a
 //! heading's style to disagree; one builder is one.
 //!
-//! The vocabulary is the paste path's (`webapp/src/clipboard.mjs`
+//! The vocabulary is the paste path's (misty-ui's `docs/src/clipboard.ts`
 //! `htmlToStructured`, then `misty-docs-wasm`'s `pasteExternalStructured`):
 //! a heading takes Word's "Heading N" style with the outline level and size the
 //! paste path gives it (`clipboard_outline::pasted_heading_style`), a list item
@@ -138,8 +138,8 @@ pub(crate) enum UrlKind {
 }
 
 /// Classifies a link destination. Mirrors the paste path's
-/// `safeLinkTarget` (`webapp/src/clipboard.mjs`): the scheme decides, and an
-/// unknown one is refused rather than guessed at. O(url).
+/// `safeLinkTarget` (misty-ui's `docs/src/clipboard.ts`): the scheme decides,
+/// and an unknown one is refused rather than guessed at. O(url).
 pub(crate) fn classify_url(raw: &str) -> UrlKind {
     let url: String = raw
         .trim()

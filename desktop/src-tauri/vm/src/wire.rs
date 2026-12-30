@@ -52,6 +52,87 @@ pub enum Ask {
     Reset {
         machine: String,
     },
+    /// Starts a command of a chat that goes on by itself: a server, or a terminal.
+    Spawn(Spawn),
+    /// What a spawned command said from `offset` on. Waits up to `wait_ms` for something new.
+    Read {
+        run: String,
+        offset: u64,
+        #[serde(default)]
+        wait_ms: u64,
+    },
+    Write {
+        run: String,
+        /// In base64, because a key can send any byte.
+        data: String,
+    },
+    Resize {
+        run: String,
+        cols: u16,
+        rows: u16,
+    },
+    /// Ends a spawned command with everything it started.
+    Kill {
+        run: String,
+    },
+    /// What listens on a port in the room where a chat's commands run.
+    Ports {
+        machine: String,
+    },
+    /// Gives a port in the machine one on this computer, for this computer only.
+    Forward {
+        machine: String,
+        port: u16,
+    },
+    Unforward {
+        machine: String,
+        port: u16,
+    },
+    /// How much processor, memory and disk it uses.
+    Usage {
+        machine: String,
+    },
+    /// Records the screen under a name, or ends that. Ending it writes the video to `to` on this computer.
+    Record {
+        machine: String,
+        name: String,
+        #[serde(default)]
+        to: Option<String>,
+    },
+    /// Takes the project's own files out of a machine before its disk is saved for other chats.
+    Clear {
+        machine: String,
+        to: Vec<String>,
+    },
+    /// Saves the disk of a machine under a name others can start from.
+    Save {
+        machine: String,
+        disk: String,
+    },
+    /// Throws a saved disk away.
+    Unsave {
+        disk: String,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Spawn {
+    pub machine: String,
+    /// The name every later question about it uses.
+    pub run: String,
+    pub argv: Vec<String>,
+    pub dir: String,
+    #[serde(default)]
+    pub env: Vec<(String, String)>,
+    /// A terminal has a size. A command without one gets no input.
+    #[serde(default)]
+    pub terminal: Option<Screen>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct Screen {
+    pub cols: u16,
+    pub rows: u16,
 }
 
 #[derive(Debug, Deserialize)]
@@ -63,6 +144,12 @@ pub struct Start {
     pub cpus: u8,
     pub memory_mib: u32,
     pub disk_mib: u32,
+    /// The saved disk a new machine starts from instead of the plain image.
+    #[serde(default)]
+    pub from: Option<String>,
+    /// Whether a machine that is there already gets this size now.
+    #[serde(default)]
+    pub resize: bool,
 }
 
 #[derive(Debug, Deserialize)]

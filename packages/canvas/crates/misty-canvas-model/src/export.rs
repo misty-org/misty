@@ -207,7 +207,7 @@ struct Cx<'a> {
     opts: &'a Options<'a>,
 }
 
-/// OFF-05: what an export shows for an image added offline whose
+/// What an export shows for an image added offline whose
 /// device has not uploaded it yet (`src = "misty-pending:<uuid>"`).
 pub const PENDING_TEXT: &str = "Image uploading from another device";
 /// The same for a file attachment (`url = "misty-pending:<uuid>"`).
@@ -328,7 +328,7 @@ fn md_inline(nodes: &[Value]) -> String {
                     None => t,
                 }
             }
-            // LINK-01: unlowered (no host URL): the label as text.
+            // Unlowered (no host URL): the label as text.
             "canvasLink" => md_text(attr_str(n, "label")),
             "mention" => format!("@{}", md_text(attr_str(n, "label"))),
             "dateMention" => iso_date(attr_str(n, "date"))

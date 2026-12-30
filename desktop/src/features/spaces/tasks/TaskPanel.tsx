@@ -1,12 +1,4 @@
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  Hash,
-  Link2,
-  Maximize2,
-  MoreHorizontal,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, Hash, Link2, Maximize2, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   CopyButton,
@@ -21,10 +13,9 @@ import {
   PathLine,
   SidePanel,
   SidePanelHeader,
-  useTouch,
   type PathLineSegment,
 } from "@misty/ui";
-import { teamIcon } from "./TeamPicker";
+import { teamIcon } from "./TeamOptions";
 import { type TaskPeople } from "./TaskFace";
 import { TaskProperties } from "./TaskProperties";
 import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
@@ -165,7 +156,6 @@ export function TaskPage({
   /** The list stands beside it, so its name and the way back to it are left out. */
   bare?: boolean;
 }) {
-  const touch = useTouch();
   const { detail, failed, load } = useTaskDetail(props.spaceId, props.task.id);
   const [picker, setPicker] = useState<TaskRelationKind | "parent" | null>(null);
   const [addingLink, setAddingLink] = useState(false);
@@ -174,8 +164,8 @@ export function TaskPage({
   const main = useRef<HTMLElement>(null);
   // Its keys work from the start, without a click into it first.
   useEffect(() => {
-    if (!touch) main.current?.focus({ preventScroll: true });
-  }, [touch, props.task.id]);
+    main.current?.focus({ preventScroll: true });
+  }, [props.task.id]);
   const current = detail ? { ...detail.task, ...props.task } : props.task;
   const onKeyDown = useTaskKeys(
     props,
@@ -188,7 +178,7 @@ export function TaskPage({
   );
   const team = props.teams.find((item) => item.id === current.team_id);
   const trail: PathLineSegment[] = [
-    ...(touch || bare ? [] : [{ id: "from", label: from, onSelect: onBack }]),
+    ...(bare ? [] : [{ id: "from", label: from, onSelect: onBack }]),
     ...(team && team.name !== from
       ? [
           {
@@ -232,11 +222,6 @@ export function TaskPage({
           <FramedBar
             start={
               <div className="flex min-w-0 items-center gap-0.5">
-                {touch ? (
-                  <IconButton label="Back to the list" onClick={onBack}>
-                    <ArrowLeft />
-                  </IconButton>
-                ) : null}
                 {lead}
                 <PathLine label="Where this task is" segments={trail} className="pl-1" />
                 <TaskMore props={props} current={current} />

@@ -99,7 +99,9 @@ fn calls_and_outcomes_travel_as_json() {
     let call = Call::StopTask { task: "t1".into() };
     let back: Call = serde_json::from_value(serde_json::to_value(&call).unwrap()).unwrap();
     assert_eq!(back, call);
-    let queued = SendOutcome::Queue(crate::engine::turn_runner::QueueReason::Declined("why".into()));
+    let queued = SendOutcome::Queue(crate::engine::turn_runner::QueueReason::Declined(
+        "why".into(),
+    ));
     let back: SendOutcome = serde_json::from_value(serde_json::to_value(&queued).unwrap()).unwrap();
     assert_eq!(back, queued);
     let back: StopOutcome =

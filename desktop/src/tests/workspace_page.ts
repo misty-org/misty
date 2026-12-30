@@ -2,8 +2,8 @@ import type { WorkspaceView } from "@/features/app-windows";
 
 interface PageOpener {
   addSurface(request: {
-    surfaceId: "agents";
-    groupKey: "tool:agents";
+    surfaceId: "work";
+    groupKey: "app:workbench";
     title: string;
     route: string;
     paneId?: string;
@@ -17,10 +17,10 @@ export function openPage(
 ): WorkspaceView {
   const name = request.url ? new URL(request.url).hostname : "new";
   const view = store.addSurface({
-    surfaceId: "agents",
-    groupKey: "tool:agents",
+    surfaceId: "work",
+    groupKey: "app:workbench",
     title: name,
-    route: `/agents?conversation=${name}`,
+    route: `/build?conversation=${name}`,
     paneId: request.paneId,
   });
   store.focusView(view.id);

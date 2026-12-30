@@ -98,7 +98,7 @@ pub(super) fn cannot_start(
         let (folder, _) = folders.closed.first()?;
         return Some(format!(
             "\u{201c}{}\u{201d} is closed to this agent, and {name} can't be kept out of it in Full \
-             access. Choose another mode, or change the folder in Settings, under Agents.",
+             access. Choose another mode, or change the folder in Hub, under Agents.",
             folder.display()
         ));
     }
@@ -113,7 +113,7 @@ pub(super) fn cannot_start(
         .find(|(folder, _)| !told && works_in(folder))?;
     Some(format!(
         "\u{201c}{}\u{201d} is closed to this agent and is in a folder it works in, and {name} can't \
-         be kept out of it. Use Claude Code or Codex here, or change the folder in Settings, under \
+         be kept out of it. Use Claude Code or Codex here, or change the folder in Hub, under \
          Agents.",
         folder.display()
     ))

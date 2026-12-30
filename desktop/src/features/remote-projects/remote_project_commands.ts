@@ -11,7 +11,6 @@ import {
   createProjectAccess,
   resolveProjectTarget,
   type ProjectAccessClient,
-  type ProjectGitBlameLine,
   type ProjectSearchOptions,
 } from "./project_access";
 import type { ProjectItemChange } from "@misty/work/project/project_access_changes";
@@ -273,31 +272,6 @@ async function addWorktree(call: Call) {
   };
 }
 
-const blamed = new Map<string, { at: number; lines: Promise<ProjectGitBlameLine[]> }>();
-const BLAME_KEPT_MS = 20_000;
-
-async function lineBlame({ access, relative, args, address, root }: Call) {
-  const file = address(`${root}/${relative}`);
-  let kept = blamed.get(file);
-  if (!kept || Date.now() - kept.at > BLAME_KEPT_MS) {
-    kept = { at: Date.now(), lines: access.gitFileBlame(relative) };
-    kept.lines.catch(() => blamed.delete(file));
-    blamed.set(file, kept);
-    if (blamed.size > 20) blamed.delete(blamed.keys().next().value!);
-  }
-  const line = (await kept.lines).find((item) => item.line === args.line);
-  if (!line) return null;
-  if (/^0+$/.test(line.sha)) return { kind: "modified" };
-  return {
-    kind: "commit",
-    oid: line.sha,
-    author: line.author,
-    time: line.authorTime,
-    summary: line.summary,
-    change: null,
-  };
-}
-
 async function pasteItem({ access, args, address, root, hostId }: Call) {
   const to = within(root, pathIn(text(args.targetDir), hostId));
   const { path, isDir } = await access.copyItem(pathIn(text(args.source), hostId), to);
@@ -333,7 +307,6 @@ const COMMANDS: Record<string, (call: Call) => Promise<unknown>> = {
   project_workspace_file_changed: watchFile,
   project_workspace_mutate: ({ access, args }) =>
     access.changeItems(args.request as ProjectItemChange),
-  project_line_blame: lineBlame,
   project_create_file: ({ access, relative }) => access.createFile(relative),
   project_trash: ({ access, relative }) => access.trashEntry(relative),
   project_paste: pasteItem,
@@ -364,10 +337,6 @@ const COMMANDS: Record<string, (call: Call) => Promise<unknown>> = {
     }),
   repo_git_working_diff: async ({ access, args }) => {
     const review = await access.gitReview(text(args.scope) || "all", args.baseRef as string | null);
-    return patchDiff(review.label, review.patch);
-  },
-  repo_git_diff_base: async ({ access, args }) => {
-    const review = await access.gitReview("base", args.baseRef as string | null);
     return patchDiff(review.label, review.patch);
   },
   repo_git_commit_diff: async ({ access, args }) =>

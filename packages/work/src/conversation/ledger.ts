@@ -35,5 +35,3 @@ export function splitLedger(text: string): { text: string; rows: LedgerRow[] } {
     return { text: rest.trim(), rows: [] };
   }
 }
-
-export const isOpen = (row: LedgerRow) => row.state !== "done" && row.state !== "skipped";

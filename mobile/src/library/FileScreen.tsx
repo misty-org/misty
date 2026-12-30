@@ -1,7 +1,7 @@
 import { Button, EmptyState, FileKindMark, IconButton, Notice, PageHeader } from "@misty/ui-native";
 import type { RoomPerson } from "@misty/work/realtime/room_people";
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
-import { Clock, Ellipsis, Redo2, Undo2 } from "lucide-react-native";
+import { Clock, Ellipsis, MessageSquare, Redo2, Undo2 } from "lucide-react-native";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { Faces } from "@/chats/Face";
@@ -40,7 +40,8 @@ export function FileScreen() {
 function FilePage({ file }: { file: LibraryFile }) {
   const navigation = useNavigation<PagesNavigation>();
   const { version: asked } = useRoute<RouteProp<Pages, "File">>().params;
-  const { restore, loadVersions } = useLibrary();
+  const restore = useLibrary((state) => state.restore);
+  const loadVersions = useLibrary((state) => state.loadVersions);
   const { canWrite } = useLibraryRights(file.spaceId);
   const everyone = useChats((state) => state.people);
   const now = latest(file);
@@ -117,6 +118,7 @@ function FilePage({ file }: { file: LibraryFile }) {
               </>
             ) : (
               <>
+                <IconButton label="Comments" icon={MessageSquare} onPress={() => setStep("comments")} />
                 <IconButton label="Activity" icon={Clock} onPress={activity} />
                 <IconButton label="More" icon={Ellipsis} onPress={() => setStep("menu")} />
               </>

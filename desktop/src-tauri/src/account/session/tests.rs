@@ -195,9 +195,11 @@ fn tokens_are_taken_from_headers_and_stripped_for_the_renderer() {
         Captured::Ended
     ));
     assert!(client.access_header().is_none());
-    assert!(misty_core::storage::keychain::account::load(&key(&url, "ada"))
-        .unwrap()
-        .is_none());
+    assert!(
+        misty_core::storage::keychain::account::load(&key(&url, "ada"))
+            .unwrap()
+            .is_none()
+    );
 }
 
 async fn fixture_server(
@@ -275,9 +277,11 @@ async fn a_refused_refresh_ends_the_session() {
     assert!(answer.ended);
     assert!(client.access_header().is_none());
     assert!(client.refresh_header(&base).is_none());
-    assert!(misty_core::storage::keychain::account::load(&key(&base, "ada"))
-        .unwrap()
-        .is_none());
+    assert!(
+        misty_core::storage::keychain::account::load(&key(&base, "ada"))
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(client.refresh_after(&base, None).await.unwrap().status, 401);
 }
 

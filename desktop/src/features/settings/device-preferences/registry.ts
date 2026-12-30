@@ -36,6 +36,14 @@ export const settingSearchEntries: SettingSearchEntry[] = [
     platforms: ["desktop"],
     keywords: ["payments", "buy", "purchase", "approve"],
   },
+  {
+    id: "app.worktrees.agent_policy",
+    label: "Agent worktree creation",
+    page: "worktrees",
+    owner: "device",
+    platforms: ["desktop"],
+    keywords: ["git", "worktree", "agent", "permission", "allow", "ask", "never"],
+  },
 ];
 export const definitionById = new Map(settingDefinitions.map((d) => [d.id, d]));
 export function definitionForLegacy(section: string, key: string) {

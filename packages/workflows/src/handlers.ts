@@ -2,6 +2,7 @@ import {
   askForJson,
   openTools,
   runAgent,
+  type AgentTool,
   type InputField,
   type Message,
   type ToolChoice,
@@ -17,7 +18,7 @@ import {
   referenceName,
   type Lookup,
 } from "./references.ts";
-import type { Block, BlockLog } from "./types.ts";
+import type { Block, BlockLog, FolderRule } from "./types.ts";
 
 export interface Work {
   run: Run;
@@ -105,6 +106,20 @@ function readAnswer(answer: HttpAnswer): unknown {
   return words;
 }
 
+/** In a run that began with other people's words, the person allows each thing an agent wants to change. */
+function askFirst(work: Work) {
+  const key = keyOf(work.block.id, work.turn);
+  let asked = 0;
+  return async (tool: AgentTool, input: Record<string, unknown>) => {
+    const { approved, note } = await work.run.host.answer(`${key}:tool:${asked++}`, {
+      message: `${work.block.name} wants to use ${tool.name}. This run began with something other people can write.`,
+      display: JSON.stringify(input, null, 2).slice(0, 4000),
+    });
+    if (!approved)
+      throw new Error(`The person said no.${note ? ` They wrote: ${asText(note)}` : ""}`);
+  };
+}
+
 const personal: Record<string, RegExp> = {
   email: /[\w.+-]+@[\w-]+\.[\w.-]+\w/g,
   card: /\b(?:\d[ -]?){13,19}\b/g,
@@ -120,6 +135,12 @@ export const handlers: Record<string, (work: Work) => Promise<unknown>> = {
     time: new Date(work.run.host.now()).toISOString(),
     ...fromStart(work),
   }),
+  // What happened is kept before the run starts, so a block that listens has its answer from then on.
+  github_trigger: async (work) => fromStart(work),
+  linear_trigger: async (work) => fromStart(work),
+  slack_trigger: async (work) => fromStart(work),
+  sentry_trigger: async (work) => fromStart(work),
+  chat_trigger: async (work) => fromStart(work),
   note: async () => ({}),
 
   async agent(work) {
@@ -176,6 +197,7 @@ export const handlers: Record<string, (work: Work) => Promise<unknown>> = {
       [...system, ...before, ...talk],
       tools,
       format,
+      run.request.outside ? askFirst(work) : undefined,
     );
     if (conversation)
       await run.host.store("memory.add", {
@@ -188,6 +210,37 @@ export const handlers: Record<string, (work: Work) => Promise<unknown>> = {
       agent: answer.agent,
       ...(answer.toolCalls.length ? { toolCalls: answer.toolCalls } : {}),
     };
+  },
+
+  async build_chat(work) {
+    const request = {
+      ...who(work),
+      key: keyOf(work.block.id, work.turn),
+      prompt: text(work, "prompt").trim(),
+      title: text(work, "title").trim(),
+      mode: asText(work.values.mode),
+      folders: ((work.values.folders as FolderRule[] | undefined) ?? []).map((rule) => ({
+        ...rule,
+        is: asText(fillText(rule.is ?? "", work.lookup)),
+      })),
+      base: text(work, "base").trim(),
+    };
+    if (!request.prompt) throw new Error("It needs some work for the agent.");
+    work.saw({ prompt: request.prompt });
+    return work.run.host.chat(request);
+  },
+
+  async bot(work) {
+    const request = {
+      key: keyOf(work.block.id, work.turn),
+      bot: asText(work.values.bot).trim(),
+      prompt: text(work, "prompt").trim(),
+      outside: Boolean(work.run.request.outside),
+    };
+    if (!request.bot) throw new Error("Choose a Bot first.");
+    if (!request.prompt) throw new Error("It needs instructions for the Bot.");
+    work.saw({ bot: request.bot, prompt: request.prompt });
+    return work.run.host.bot(request);
   },
 
   async api(work) {

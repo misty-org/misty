@@ -6,7 +6,14 @@ import { coalescedReload, resetCoalescedReloads } from "@misty/work/realtime/coa
 import type { SpaceEvent } from "@misty/work/realtime/live_types";
 import { runsTopic } from "@misty/work/runs/owner_runs";
 import { messageFromSpaceEvent, patchedBySpaceEvent } from "@misty/work/spaces/message_list";
-import { sharedWorkspaceTopic } from "@misty/work/spaces/shared_workspaces";
+import { sharedBuildChatTopic } from "@misty/work/spaces/shared_build_chats";
+import { sharedBuildChatHereTopic } from "@misty/work/spaces/shared_build_work";
+import {
+  sharedWorkspaceReactionTopic,
+  sharedWorkspaceTopic,
+  sharedWorkspaceTypingTopic,
+  type SharedTurnReaction,
+} from "@misty/work/spaces/shared_workspaces";
 import { isReset, onAccountEvent, startAccountEvents, type AccountEvent } from "./account_events";
 import { useAccount } from "./account_store";
 import { useBots } from "./bot_store";
@@ -18,6 +25,7 @@ import { useLibrary } from "./library_store";
 import { onLiveLost, onLiveMessage, onLiveOpen, onMissedEvents, onSpaceEvent, startLive } from "./live";
 import { onScreen } from "./on_screen";
 import { reloadPermissions } from "./permission_store";
+import { reloadSharedBuildChats, takeSharedBuildChatEvent, takeSharedBuildHereEvent } from "./shared_build_chats_store";
 import { reloadShared, takeSharedEvent, useShared } from "./shared_store";
 import { useSpaces } from "./space_store";
 import { useStore } from "./store";
@@ -119,8 +127,38 @@ function takeSpaceEvent(event: SpaceEvent) {
       return reloadBots();
     case permissionsTopic:
       return soon(`permissions:${spaceId}`, 300, () => reloadPermissions(spaceId));
-    case sharedWorkspaceTopic:
-      return takeSharedEvent(spaceId, { workspaceId: text(payload.workspace_id), chatId: text(payload.chat_id), turnId: text(payload.turn_id) }, soon);
+    case sharedWorkspaceTopic: {
+      const workspaceId = text(payload.workspace_id) || event.entity_id || "";
+      const chatId = text(payload.chat_id);
+      if (type === sharedWorkspaceReactionTopic) {
+        const turnId = text(payload.turn_id);
+        if (turnId && Array.isArray(payload.reactions)) {
+          const parsed: SharedTurnReaction[] = payload.reactions.flatMap((entry) => {
+            if (!entry || typeof entry !== "object") return [];
+            const record = entry as Record<string, unknown>;
+            const emoji = text(record.emoji);
+            if (!emoji) return [];
+            const userIds = Array.isArray(record.user_ids)
+              ? record.user_ids.filter((id): id is string => typeof id === "string" && id.length > 0)
+              : [];
+            const count = typeof record.count === "number" ? record.count : userIds.length;
+            return [{ emoji, count, user_ids: userIds }];
+          });
+          useShared.getState().applyReactionEvent(turnId, parsed);
+        } else if (workspaceId) {
+          soon(`shared reactions:${workspaceId}:${chatId}`, 300, () => useShared.getState().loadReactions(spaceId, workspaceId, chatId || undefined));
+        }
+        return;
+      }
+      if (type === sharedWorkspaceTypingTopic) {
+        const userId = text(payload.user_id) || event.actor_user_id || "";
+        if (workspaceId && userId) {
+          useShared.getState().applyTypingEvent(workspaceId, chatId, userId, payload.active === true);
+        }
+        return;
+      }
+      return takeSharedEvent(spaceId, { workspaceId, chatId, turnId: text(payload.turn_id) }, soon);
+    }
     default:
       return useSpaces.getState().records?.[spaceId] && type !== "space.deleted" ? reloadSpace(spaceId) : reloadSpaces();
   }
@@ -213,6 +251,7 @@ function reloadAccount() {
   if (useCalendar.getState().loaded) again("calendar", () => useCalendar.getState().loadWeek());
   again("permissions", () => reloadPermissions());
   again("shared", reloadShared);
+  again("shared-build-chats", reloadSharedBuildChats);
 }
 
 function takeAccountEvent(event: AccountEvent) {
@@ -222,6 +261,10 @@ function takeAccountEvent(event: AccountEvent) {
     case "conversation":
     case "queued_message":
       return id ? takeConversation(id) : reloadWork();
+    case sharedBuildChatTopic:
+      return takeSharedBuildChatEvent(id, soon);
+    case sharedBuildChatHereTopic:
+      return takeSharedBuildHereEvent(id, soon);
     case botConversationTopic:
       return soon("bot conversations", 300, () => useBots.getState().loadConversations());
     case waitingTopic:
@@ -277,12 +320,19 @@ export function startUpdates(): () => void {
       for (const spaceId of new Set(useLibrary.getState().files.map((file) => file.spaceId))) reloadLibrary(spaceId);
     }),
     onLiveMessage(takeMessageType),
-    onLiveOpen(reloadFailed),
-    onLiveLost(() => useChats.setState({ typing: {} })),
+    onLiveOpen(() => {
+      reloadFailed();
+      void useStore.getState().sendKept();
+    }),
+    onLiveLost(() => {
+      useChats.setState({ typing: {} });
+      useShared.setState({ typing: {} });
+    }),
     onAccountEvent(takeAccountEvent),
   ];
   spacesAndTasks();
   reloadAccount();
+  void useStore.getState().sendKept();
   stops.push(startLive(), startAccountEvents());
   return () => {
     for (const stop of stops) stop();

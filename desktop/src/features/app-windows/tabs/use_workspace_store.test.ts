@@ -1,4 +1,8 @@
-import { activeLayoutView, allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
+import {
+  activeLayoutView,
+  allLayoutViews,
+  mapLayoutViews,
+} from "@/features/app-windows/panes/layout_tabs";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   canFitDockSplit,
@@ -6,7 +10,6 @@ import {
   dockLeaves,
   dockTreeViews,
   findDockLeaf,
-  insertDockSplit,
 } from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceView } from "./workspace_views";
 import { workspaceSurfaceFromRoute } from "./route_surface";
@@ -19,10 +22,10 @@ import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/wo
 const record = (state: unknown) => JSON.stringify({ version: browserWorkspaceStoreVersion, state });
 
 const pageRequest = {
-  surfaceId: "agents" as const,
-  groupKey: "tool:agents" as const,
-  title: "Agents",
-  route: "/agents",
+  surfaceId: "work" as const,
+  groupKey: "app:workbench" as const,
+  title: "Build",
+  route: "/build",
   instancePolicy: "multiple" as const,
 };
 
@@ -41,7 +44,7 @@ describe("desktop dock store", () => {
     expect(findDockLeaf(empty.root, empty.focusedPaneId)?.activeViewId).toBeNull();
     const next = store.newTab();
     expect(allLayoutViews(useWorkspaceStore.getState().layout)).toMatchObject([
-      { id: next.id, surfaceId: "agents", title: "Agents", placeholder: true },
+      { id: next.id, surfaceId: "work", title: "Build", placeholder: true },
     ]);
   });
 
@@ -61,7 +64,7 @@ describe("desktop dock store", () => {
     const store = useWorkspaceStore.getState();
     const browser = store.addSurface(pageRequest);
     expect(dockTreeViews(useWorkspaceStore.getState().layout.root)).toMatchObject([
-      { id: browser.id, title: "Agents" },
+      { id: browser.id, title: "Build" },
     ]);
 
     expect(store.closeView(browser.id)).toBe(true);
@@ -106,38 +109,38 @@ describe("desktop dock store", () => {
 
   it("lets a tool be opened in an empty workspace", () => {
     useWorkspaceStore.getState().openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
       instancePolicy: "single",
     });
     expect(allLayoutViews(useWorkspaceStore.getState().layout).map((tab) => tab.surfaceId)).toEqual(
-      ["agents"],
+      ["work"],
     );
   });
 
-  it("keeps Agents singleton even when opened repeatedly", () => {
-    const inbox = workspaceSurfaceFromRoute("/agents");
+  it("keeps Build singleton even when opened repeatedly", () => {
+    const inbox = workspaceSurfaceFromRoute("/build");
     expect(inbox).not.toBeNull();
     useWorkspaceStore.getState().openSurface(inbox!);
     useWorkspaceStore.getState().openSurface(inbox!);
 
     expect(
       dockTreeViews(useWorkspaceStore.getState().layout.root).filter(
-        (tab) => tab.groupKey === "tool:agents",
+        (tab) => tab.groupKey === "app:workbench",
       ),
     ).toHaveLength(1);
   });
 
   it("adds repeated app launches as separate window tabs", () => {
-    const files = workspaceSurfaceFromRoute("/agents");
-    if (!files) throw new Error("Expected an Agents workspace surface");
+    const files = workspaceSurfaceFromRoute("/build");
+    if (!files) throw new Error("Expected a Build workspace surface");
 
     const first = useWorkspaceStore.getState().addSurface(files);
     const second = useWorkspaceStore.getState().addSurface(files);
     const fileTabs = allLayoutViews(useWorkspaceStore.getState().layout).filter(
-      (tab) => tab.groupKey === "tool:agents" && !tab.placeholder,
+      (tab) => tab.groupKey === "app:workbench" && !tab.placeholder,
     );
 
     expect(second.id).not.toBe(first.id);
@@ -145,8 +148,8 @@ describe("desktop dock store", () => {
   });
 
   it("fills an empty split with a page that is already open", () => {
-    const inboxRequest = workspaceSurfaceFromRoute("/agents");
-    if (!inboxRequest) throw new Error("Expected an Agents workspace surface");
+    const inboxRequest = workspaceSurfaceFromRoute("/build");
+    if (!inboxRequest) throw new Error("Expected a Build workspace surface");
     const first = useWorkspaceStore.getState().openSurface(inboxRequest);
     const firstPane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
     const secondPaneId = useWorkspaceStore.getState().splitPane(firstPane.id, "right");
@@ -157,7 +160,7 @@ describe("desktop dock store", () => {
     expect(second.id).not.toBe(first.id);
     expect(
       dockTreeViews(useWorkspaceStore.getState().layout.root).filter(
-        (tab) => tab.groupKey === "tool:agents",
+        (tab) => tab.groupKey === "app:workbench",
       ),
     ).toHaveLength(2);
     expect(useWorkspaceStore.getState().openSurface(inboxRequest).id).toBe(second.id);
@@ -277,15 +280,15 @@ describe("desktop dock store", () => {
     const duplicate = useWorkspaceStore.getState().openSurface({ ...pageRequest, forceNew: true });
     expect(same.id).toBe(first.id);
     expect(duplicate.id).not.toBe(first.id);
-    expect(useWorkspaceStore.getState().lastUsedViewByGroup["tool:agents"]).toBe(duplicate.id);
+    expect(useWorkspaceStore.getState().lastUsedViewByGroup["app:workbench"]).toBe(duplicate.id);
   });
 
   it("can keep an embedded dock widget on its owning tool route", () => {
     const terminal = useWorkspaceStore.getState().openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
       instancePolicy: "multiple",
     });
 
@@ -372,7 +375,7 @@ describe("desktop dock store", () => {
     expect(splitId).toBeTruthy();
     expect(leaves).toHaveLength(2);
     expect(leaves[0].views.map((tab) => tab.surfaceId)).toEqual([browser.surfaceId]);
-    expect(leaves[1].views).toMatchObject([{ placeholder: true, title: "Agents" }]);
+    expect(leaves[1].views).toMatchObject([{ placeholder: true, title: "Build" }]);
   });
 
   it("opens a tool tab into an empty split pane", () => {
@@ -411,28 +414,6 @@ describe("desktop dock store", () => {
     expect(current.layout.focusedPaneId).toBe(rightPaneId);
   });
 
-  it("repairs legacy empty split leaves with the default tab", () => {
-    const browser = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
-    const pane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
-    const empty = createDockLeaf();
-    useWorkspaceStore.setState((state) => ({
-      layout: {
-        ...state.layout,
-        root: insertDockSplit(state.layout.root, pane.id, empty, "right"),
-      },
-    }));
-
-    useWorkspaceStore.getState().fillEmptyPanes();
-
-    const leaves = dockLeaves(useWorkspaceStore.getState().layout.root);
-    expect(leaves).toHaveLength(2);
-    expect(leaves.flatMap((leaf) => leaf.views).map((tab) => tab.id)).toContain(browser.id);
-    expect(leaves.every((leaf) => leaf.views.length > 0)).toBe(true);
-    expect(findDockLeaf(useWorkspaceStore.getState().layout.root, empty.id)?.views).toMatchObject([
-      { surfaceId: "agents", route: "/agents", placeholder: true },
-    ]);
-  });
-
   it("rejects split geometry that would violate either widget minimum", () => {
     const files = { width: 360, height: 240 };
     const code = { width: 480, height: 280 };
@@ -453,7 +434,7 @@ describe("desktop dock store", () => {
     const remaining = dockLeaves(useWorkspaceStore.getState().layout.root);
     expect(remaining).toHaveLength(1);
     expect(
-      remaining[0].views.filter((tab) => tab.surfaceId === "agents").map((tab) => tab.id),
+      remaining[0].views.filter((tab) => tab.surfaceId === "work").map((tab) => tab.id),
     ).toEqual([first.id]);
   });
 
@@ -482,7 +463,11 @@ describe("desktop dock store", () => {
 
   it("preserves sidebar visibility in saved workspaces", () => {
     const tab = useWorkspaceStore.getState().openSurface(pageRequest);
-    useWorkspaceStore.getState().toggleSidebar(tab.id);
+    useWorkspaceStore.setState(({ layout }) => ({
+      layout: mapLayoutViews(layout, (view) =>
+        view.id === tab.id ? { ...view, sidebarVisible: false } : view,
+      ),
+    }));
     const saved = record(partialWorkspaceStore(useWorkspaceStore.getState()));
     useWorkspaceStore.getState().reset();
     useWorkspaceStore.setState(parseWorkspaceRecord(saved));
@@ -501,13 +486,4 @@ describe("desktop dock store", () => {
     expect(firstIndex).toBeGreaterThanOrEqual(0);
     expect(tabs[firstIndex + 1].id).toBe(second.id);
   });
-});
-
-it("rejects invalid window tab reordering without changing the layout", () => {
-  const store = useWorkspaceStore.getState();
-  store.reset();
-  openPage(store, { url: "https://example.com" });
-  const before = useWorkspaceStore.getState().layout;
-  store.reorderTabs(["missing"]);
-  expect(useWorkspaceStore.getState().layout).toBe(before);
 });

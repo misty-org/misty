@@ -2,8 +2,8 @@ use misty_core::files::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use sha2::{Digest, Sha256};
 use misty_core::storage::tabs::{document::ViewRecord, local::LocalStore, sealed};
+use sha2::{Digest, Sha256};
 use tokio::sync::{RwLock, RwLockReadGuard};
 
 use crate::browser::app_windows;

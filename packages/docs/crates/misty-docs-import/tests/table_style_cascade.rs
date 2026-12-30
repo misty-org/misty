@@ -7,19 +7,19 @@
 //! `style` ×32, `tblCellMar` ×20 and `tblInd` ×1 "kept in the file, not shown
 //! or editable". Three separate defects produced them:
 //!
-//! - **HF-401** Google writes `Normal`, `Heading1`…`Heading6`, `Title`,
+//! - Google writes `Normal`, `Heading1`…`Heading6`, `Title`,
 //!   `Subtitle` and `TableNormal` up to four times. Every later copy was
 //!   dropped and reported, and the last `TableNormal` copy was the only one that
 //!   carried the cell margins.
-//! - **HF-402** it writes twips with a decimal tail (`w:w="108.0"`), which a
+//! - It writes twips with a decimal tail (`w:w="108.0"`), which a
 //!   strict integer parse refused: 5 table styles × 4 margin edges = the 20
 //!   `tblCellMar` findings, and the one `tblInd`. And even a table style whose
 //!   margins and indent *did* parse never reached layout: nothing cascaded a
 //!   table style's `w:tblPr` into the table, so every styled table was laid out
 //!   with Word's built-in margins and no indent.
-//! - **HF-403** a `w:style` with no `@w:type` (a paragraph style, by ECMA-376
+//! - A `w:style` with no `@w:type` (a paragraph style, by ECMA-376
 //!   §17.7.4.17) was read as "no kind" and reported lost.
-//! - **HF-404** a fractional paragraph indent (`w:right="49.27"`) was dropped
+//! - A fractional paragraph indent (`w:right="49.27"`) was dropped
 //!   with no finding at all.
 //!
 //! # Why this paginates

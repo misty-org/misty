@@ -6,7 +6,7 @@
 //! 1. **Every field is written in the complex spelling.** The writer used to emit
 //!    an ordinary field as a self-contained `w:fldSimple` and only a legacy form
 //!    field as the four-run `w:fldChar` sequence, so a complex field in the source
-//!    was normalized down to the simple spelling on save. `docs/128` §5a recorded
+//!    was normalized down to the simple spelling on save. The design recorded
 //!    that as a real gap; these tests close it.
 //!
 //! 2. **`w:fldLock` and `w:dirty` survive a round trip.** Both are author intent
@@ -476,8 +476,7 @@ fn an_unreferenced_running_body_is_not_written_and_the_drop_is_reported() {
     assert_eq!(
         part_names(&export.bytes),
         part_names(&clean_bytes),
-        "three unlink/re-link cycles leave the package's part list unchanged — the \
-         acceptance criterion docs/129 §3 states"
+        "three unlink/re-link cycles leave the package's part list unchanged"
     );
     assert!(
         export.bytes.len() <= clean_bytes.len(),
@@ -548,7 +547,7 @@ fn a_running_body_reached_only_from_a_sect_pr_change_snapshot_is_still_written()
     // A `w:sectPrChange`'s prior snapshot carries its own `w:headerReference`, and
     // the writer emits it. A reachability pass that looked only at the live section
     // would leave that reference naming a part the package does not contain — a
-    // broken package, which is exactly the invariant FID-R-06 exists for.
+    // broken package, which is exactly the invariant an earlier change exists for.
     let mut document = reopen(&package_with_one_header_and_footer());
     let historic = HeaderFooterId::new(NodeId::from_parts(960, 1).unwrap());
     document

@@ -48,12 +48,9 @@ afterEach(() => {
   state.load.mockClear();
   create.mockClear();
 });
-it.each([
-  ["/spaces/project", "tasks"],
-  ["/spaces/project/hub", "hub"],
-])("opens %s in its current section", async (route, section) => {
-  mount(route);
-  expect(await screen.findByRole("textbox", { name: section + " draft" })).toBeTruthy();
+it("opens a Space in Tasks", async () => {
+  mount("/spaces/project");
+  expect(await screen.findByRole("textbox", { name: "tasks draft" })).toBeTruthy();
 });
 it("keeps the page available without a pull tab, overlay, or Escape-to-close behavior", () => {
   const { container } = mount();

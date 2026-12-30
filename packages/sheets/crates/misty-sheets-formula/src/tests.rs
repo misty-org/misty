@@ -51,7 +51,7 @@ fn respects_precedence() {
         }
     ));
 
-    // 2 ^ 3 ^ 2 is left-associative, as in Excel -> (2 ^ 3) ^ 2 (XL-FEAT-135)
+    // 2 ^ 3 ^ 2 is left-associative, as in Excel -> (2 ^ 3) ^ 2
     let expr = parse("2^3^2").unwrap();
     let Expr::Binary {
         op: BinaryOp::Power,
@@ -175,7 +175,7 @@ fn structured_references_parse_and_print() {
         "SUM(Sales[#All])",
         "SUM([Amount])",
         "SUM(Sales[[#Headers],[Amount]])",
-        // XL-FEAT-008: this-row and multi-item forms, which an xlsx writes as
+        // This-row and multi-item forms, which an xlsx writes as
         // `[#This Row]` and the UI as `@`; both must come back as written.
         "Sales[@Amount]*2",
         "[@[Unit Price]]*[@Qty]",
@@ -239,7 +239,7 @@ fn an_unnamed_axis_spans_the_sheet_but_is_marked() {
 
 /// Copying `A:A` down must not turn it into `A2:A1048576`.
 ///
-/// Asserted through the printer since `PERF-11`, because a copy shifts by being
+/// Asserted through the printer, because a copy shifts by being
 /// *read* at the destination — and it caught a real defect: `StoredRef` carried
 /// over `shift_ref`'s rule for `$`-anchored axes and not its rule for
 /// **unnamed** ones, so `A:A` read six rows down came out `A6:#REF!`.
@@ -288,7 +288,7 @@ fn prints_what_was_typed() {
         "-(2^2)",
         "(A1+B1)/(C1-D1)",
         "(1+2)%",
-        // Left-associative `^`, as in Excel, needs none (XL-FEAT-135).
+        // Left-associative `^`, as in Excel, needs none.
         "2^3^2",
         // Nothing to bracket at all.
         "42",
@@ -330,7 +330,7 @@ fn redundant_brackets_are_not_preserved() {
 
 /// The bounds that keep an untrusted formula from aborting the process.
 ///
-/// PROD-02. A stack overflow is `SIGABRT` — not an `Err`, not a catchable
+/// A stack overflow is `SIGABRT` — not an `Err`, not a catchable
 /// panic, and not something a `Result` signature can express — so it has to be
 /// prevented rather than handled, and prevented *here*, because every caller
 /// downstream is powerless. Reachable from an imported `.xlsx`, from the
@@ -530,7 +530,7 @@ fn an_ordinary_sheet_name_is_still_written_without_quotes() {
     assert_eq!(bare("A1"), "'A1'!A1");
 }
 
-/// **`^` is left-associative, as in Excel** (XL-FEAT-135): `2^3^2` is
+/// **`^` is left-associative, as in Excel**: `2^3^2` is
 /// `(2^3)^2` = 64, not `2^(3^2)` = 512. The parser and the printer share the
 /// rule, so the explicit right-nested form keeps its brackets and the
 /// left-nested one prints bare.
@@ -546,8 +546,8 @@ fn power_is_left_associative_as_in_excel() {
     assert_eq!(crate::parse("2^(3^2)").unwrap().to_string(), "2^(3^2)");
 }
 
-/// Whole-row references read and print exactly as whole columns do
-/// (XL-FEAT-016). Excel: "all cells in row 5" is `5:5`, rows 5 through 10 is
+/// Whole-row references read and print exactly as whole columns do. Excel: "all
+/// cells in row 5" is `5:5`, rows 5 through 10 is
 /// `5:10`. A bare digit run lexes as a number, which is why `1:1` failed while
 /// `$1:$1` — a word, because of the `$` — already worked.
 #[test]
@@ -603,7 +603,7 @@ fn first_arg(expr: &Expr) -> &Expr {
     }
 }
 
-/// Array constants (XL-FEAT-014): `,` between columns, `;` between rows, and
+/// Array constants: `,` between columns, `;` between rows, and
 /// only constants inside — numbers (a leading `-` allowed), text, logicals and
 /// error values. Excel: "Use array constants in array formulas".
 #[test]
@@ -668,7 +668,7 @@ fn an_array_constant_is_bounded() {
     );
 }
 
-/// The spill operator (XL-FEAT-015): `A1#` is the whole range A1 spilled.
+/// The spill operator: `A1#` is the whole range A1 spilled.
 /// Excel stores it as `_xlfn.ANCHORARRAY(A1)`, so that is the tree; the
 /// printer shows the operator, as the formula bar does.
 #[test]
@@ -715,7 +715,7 @@ fn error_literals_are_untouched_by_the_spill_operator() {
     }
 }
 
-/// Implicit intersection (XL-FEAT-015): `@` before a reference, a range or a
+/// Implicit intersection: `@` before a reference, a range or a
 /// call. Stored by Excel as `_xlfn.SINGLE(...)`, which is the tree.
 #[test]
 fn the_implicit_intersection_operator_parses_and_prints() {
@@ -749,7 +749,7 @@ fn the_implicit_intersection_operator_parses_and_prints() {
     }
 }
 
-/// 3-D references (XL-FEAT-017): the same cell or range on every sheet from
+/// 3-D references: the same cell or range on every sheet from
 /// one tab to another. Excel quotes the pair once when either name needs it.
 #[test]
 fn three_d_references_parse_and_print() {
@@ -912,7 +912,7 @@ fn an_intersection_as_a_callee_round_trips() {
     }
 }
 
-/// Found by the `formula_parse` fuzz target on main (XL-FEAT-158). `@` takes a
+/// Found by the `formula_parse` fuzz target on main. `@` takes a
 /// whole postfix operand, so `@A1%` is `@(A1%)`; a `%` applied to an
 /// intersection must keep its brackets. It printed `(@A1)%` as `@A1%` — a
 /// different tree — and `SU(@(@x)%)` as `SU(@@x%)`, which does not parse.

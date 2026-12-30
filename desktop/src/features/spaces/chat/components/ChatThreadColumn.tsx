@@ -77,6 +77,91 @@ export function ChatThreadHeader({
   );
 }
 
+function ChatThreadReplyComposer({
+  spaceId,
+  threadId,
+  channelName,
+  typingLabel,
+  onTypingInput,
+  onStopTyping,
+  onSend,
+}: {
+  spaceId: string;
+  threadId: string;
+  channelName: string;
+  typingLabel: string;
+  onTypingInput: (text: string) => void;
+  onStopTyping: () => void;
+  onSend(text: string): Promise<void>;
+}) {
+  const { text, setText } = useSpaceChatDraft(spaceId, `thread:${threadId}`);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const value = text;
+    if (!value.trim()) return;
+    setText("");
+    onStopTyping();
+    void onSend(value);
+  };
+  const focusEnd = () =>
+    requestAnimationFrame(() => {
+      const area = textarea.current;
+      if (!area) return;
+      area.focus();
+      area.setSelectionRange(area.value.length, area.value.length);
+    });
+  return (
+    <ComposerDock aria-label="Reply composer">
+      <TypingLine label={typingLabel || undefined} />
+      <form ref={form} onSubmit={submit}>
+        <MessageComposer
+          variant="dock"
+          inputRef={textarea}
+          inputProps={{
+            "aria-label": "Reply",
+            maxLength: MAX_REPLY_LENGTH,
+            value: text,
+            placeholder: `Reply in ${channelName}`,
+            onChange: (event) => {
+              setText(event.target.value);
+              onTypingInput(event.target.value);
+            },
+            onKeyDown: (event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (!event.repeat) form.current?.requestSubmit();
+              }
+            },
+          }}
+          end={
+            <>
+              <ChatEmojiPicker
+                side="top"
+                align="end"
+                open={emojiOpen}
+                onOpenChange={setEmojiOpen}
+                onSelect={(emoji) => {
+                  setText((current) => current + emoji);
+                  focusEnd();
+                }}
+              >
+                <IconButton label="Emoji" aria-pressed={emojiOpen}>
+                  <Smile />
+                </IconButton>
+              </ChatEmojiPicker>
+              <MessageComposerSend type="submit" label="Send reply" disabled={!text.trim()} />
+            </>
+          }
+        />
+      </form>
+    </ComposerDock>
+  );
+}
+
 export function ChatThreadColumn({
   spaceId,
   threadId,
@@ -118,10 +203,6 @@ export function ChatThreadColumn({
 }) {
   const accountUserId = useUserStore((state) => state.me?.id || state.accountId);
   const viewerUserId = currentUserId ?? accountUserId;
-  const { text, setText } = useSpaceChatDraft(spaceId, `thread:${threadId}`);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  const form = useRef<HTMLFormElement>(null);
   const everyone = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
   const avatars = useMemberAvatarUrls(spaceId, everyone);
   const outlines = useMemberOutlines(spaceId, everyone);
@@ -133,21 +214,6 @@ export function ChatThreadColumn({
     size: everyone.length,
     loadOlder: hasOlder ? onLoadOlder : undefined,
   });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const value = text;
-    if (!value.trim()) return;
-    setText("");
-    onStopTyping();
-    void onSend(value);
-  };
-  const focusEnd = () =>
-    requestAnimationFrame(() => {
-      const area = textarea.current;
-      if (!area) return;
-      area.focus();
-      area.setSelectionRange(area.value.length, area.value.length);
-    });
   const entry = (message: SpaceMessage, grouped: boolean): ReactNode => {
     const outgoing = isOutgoingConversationMessage(
       {
@@ -245,51 +311,15 @@ export function ChatThreadColumn({
         ) : null}
       </div>
       {canWrite && root ? (
-        <ComposerDock aria-label="Reply composer">
-          <TypingLine label={typingLabel || undefined} />
-          <form ref={form} onSubmit={submit}>
-            <MessageComposer
-              variant="dock"
-              inputRef={textarea}
-              inputProps={{
-                "aria-label": "Reply",
-                maxLength: MAX_REPLY_LENGTH,
-                value: text,
-                placeholder: `Reply in ${channelName}`,
-                onChange: (event) => {
-                  setText(event.target.value);
-                  onTypingInput(event.target.value);
-                },
-                onKeyDown: (event) => {
-                  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    if (!event.repeat) form.current?.requestSubmit();
-                  }
-                },
-              }}
-              end={
-                <>
-                  <ChatEmojiPicker
-                    side="top"
-                    align="end"
-                    open={emojiOpen}
-                    onOpenChange={setEmojiOpen}
-                    onSelect={(emoji) => {
-                      setText((current) => current + emoji);
-                      focusEnd();
-                    }}
-                  >
-                    <IconButton label="Emoji" aria-pressed={emojiOpen}>
-                      <Smile />
-                    </IconButton>
-                  </ChatEmojiPicker>
-                  <MessageComposerSend type="submit" label="Send reply" disabled={!text.trim()} />
-                </>
-              }
-            />
-          </form>
-        </ComposerDock>
+        <ChatThreadReplyComposer
+          spaceId={spaceId}
+          threadId={threadId}
+          channelName={channelName}
+          typingLabel={typingLabel}
+          onTypingInput={onTypingInput}
+          onStopTyping={onStopTyping}
+          onSend={onSend}
+        />
       ) : null}
     </section>
   );

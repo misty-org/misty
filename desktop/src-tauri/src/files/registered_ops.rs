@@ -718,8 +718,10 @@ pub async fn files_op<R: tauri::Runtime>(
 ) -> Result<serde_json::Value, String> {
     person_window(&webview)?;
     let window = webview.label().to_owned();
-    blocking(move || misty_core::files::ops::call(&name, input, &OpContext::person(&window).tracked(op_id)))
-        .await
+    blocking(move || {
+        misty_core::files::ops::call(&name, input, &OpContext::person(&window).tracked(op_id))
+    })
+    .await
 }
 
 #[cfg(test)]

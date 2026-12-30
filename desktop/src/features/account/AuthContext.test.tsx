@@ -139,10 +139,10 @@ vi.mock("@/shell", () => {
     useAppRouteMemoryStore: Object.assign(vi.fn(), {
       getState: () => ({
         resetAppRoute: vi.fn(),
-        lastAppRoute: "/agents",
+        lastAppRoute: "/build",
       }),
     }),
-    routes: { agents: "/agents", welcome: "/welcome", signIn: "/signin" },
+    routes: { build: "/build", welcome: "/welcome", signIn: "/signin" },
   };
 });
 vi.mock("@/features/spaces", async (importOriginal) => ({
@@ -546,7 +546,7 @@ describe("AuthProvider account switching", () => {
               <Routes>
                 <Route element={<AccountOutlet />}>
                   <Route path="/signin" element={<SignIn />} />
-                  <Route path="/agents" element={<Workspace />} />
+                  <Route path="/build" element={<Workspace />} />
                 </Route>
               </Routes>
             </AuthProvider>

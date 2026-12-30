@@ -27,6 +27,10 @@ pub struct BrowserCookieImportRequest {
     #[serde(default)]
     pub domains: Option<Vec<String>>,
     pub profile_id: String,
+    #[serde(default)]
+    pub cookie_file_text: Option<String>,
+    #[serde(default)]
+    pub cookie_file_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -68,6 +72,7 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
         let app_support = home.join("Library/Application Support");
         let chromium_roots = [
             ("chrome", "Google Chrome", app_support.join("Google/Chrome")),
+            ("chromium", "Chromium", app_support.join("Chromium")),
             ("arc", "Arc", app_support.join("Arc/User Data")),
             (
                 "brave",
@@ -75,6 +80,19 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
                 app_support.join("BraveSoftware/Brave-Browser"),
             ),
             ("edge", "Microsoft Edge", app_support.join("Microsoft Edge")),
+            ("vivaldi", "Vivaldi", app_support.join("Vivaldi")),
+            (
+                "opera",
+                "Opera",
+                app_support.join("com.operasoftware.Opera"),
+            ),
+            (
+                "opera-gx",
+                "Opera GX",
+                app_support.join("com.operasoftware.OperaGX"),
+            ),
+            ("helium", "Helium", app_support.join("net.imput.helium")),
+            ("aside", "Aside", app_support.join("Aside")),
         ];
         for (slug, label, root) in chromium_roots {
             collect_chromium_profiles(&mut sources, slug, label, &root);
@@ -111,15 +129,25 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
         if let Some(local_app) = dirs::data_local_dir() {
             let chromium_roots = [
                 ("chrome", "Google Chrome", local_app.join("Google/Chrome/User Data")),
+                ("chromium", "Chromium", local_app.join("Chromium/User Data")),
                 ("arc", "Arc", local_app.join("Packages/TheBrowserCompany.Arc_ttt1ap7aakyb4/LocalCache/Local/Arc/User Data")),
                 ("brave", "Brave", local_app.join("BraveSoftware/Brave-Browser/User Data")),
                 ("edge", "Microsoft Edge", local_app.join("Microsoft/Edge/User Data")),
+                ("vivaldi", "Vivaldi", local_app.join("Vivaldi/User Data")),
+                ("helium", "Helium", local_app.join("Helium/User Data")),
+                ("aside", "Aside", local_app.join("Aside/User Data")),
             ];
             for (slug, label, root) in chromium_roots {
                 collect_chromium_profiles(&mut sources, slug, label, &root);
             }
         }
         if let Some(roaming) = dirs::data_dir() {
+            for (slug, label, rel) in [
+                ("opera", "Opera", "Opera Software/Opera Stable"),
+                ("opera-gx", "Opera GX", "Opera Software/Opera GX Stable"),
+            ] {
+                collect_chromium_profiles(&mut sources, slug, label, &roaming.join(rel));
+            }
             collect_firefox_profiles(
                 &mut sources,
                 "firefox",
@@ -134,8 +162,13 @@ fn discover_sources() -> Vec<CookieBrowserSource> {
         if let Some(cfg) = dirs::config_dir() {
             let chromium_roots = [
                 ("chrome", "Google Chrome", cfg.join("google-chrome")),
+                ("chromium", "Chromium", cfg.join("chromium")),
                 ("brave", "Brave", cfg.join("BraveSoftware/Brave-Browser")),
                 ("edge", "Microsoft Edge", cfg.join("microsoft-edge")),
+                ("vivaldi", "Vivaldi", cfg.join("vivaldi")),
+                ("opera", "Opera", cfg.join("opera")),
+                ("helium", "Helium", cfg.join("helium")),
+                ("aside", "Aside", cfg.join("aside")),
             ];
             for (slug, label, root) in chromium_roots {
                 collect_chromium_profiles(&mut sources, slug, label, &root);
@@ -233,14 +266,6 @@ pub async fn browser_cookies_import(
 ) -> Result<CookieImportResult, String> {
     crate::project::person_window(&caller)?;
     let profile = valid(&request.profile_id)?.to_owned();
-    let sources = tokio::task::spawn_blocking(discover_sources)
-        .await
-        .map_err(|err| err.to_string())?;
-    let source = sources
-        .into_iter()
-        .find(|s| s.id == request.source_id)
-        .ok_or_else(|| "Selected browser profile was not found.".to_owned())?;
-
     let domain_filters: Vec<String> = request
         .domains
         .unwrap_or_default()
@@ -248,6 +273,52 @@ pub async fn browser_cookies_import(
         .map(|d| d.trim().trim_start_matches('.').to_lowercase())
         .filter(|d| !d.is_empty())
         .collect();
+
+    if request.source_id == "file:cookies" || request.cookie_file_text.is_some() {
+        let raw_text = request
+            .cookie_file_text
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "Select or paste a Netscape (.txt) or JSON cookie file.".to_owned())?
+            .to_owned();
+        let file_label = request
+            .cookie_file_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Cookie file")
+            .to_owned();
+        let (cookies, skipped) = parse_cookie_file(&raw_text, &domain_filters)?;
+        let domains: Vec<String> = cookies
+            .iter()
+            .map(|c| c.domain.trim_start_matches('.').to_owned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        if cookies.is_empty() {
+            return Err("No valid matching cookies were found in that file.".into());
+        }
+        let imported = keep_cookies(&app, profile, cookies).await?;
+        if imported == 0 {
+            return Err("The Browser couldn't keep the cookies from that file.".into());
+        }
+        return Ok(CookieImportResult {
+            source_id: "file:cookies".into(),
+            browser: file_label,
+            imported,
+            skipped,
+            domains,
+        });
+    }
+
+    let sources = tokio::task::spawn_blocking(discover_sources)
+        .await
+        .map_err(|err| err.to_string())?;
+    let source = sources
+        .into_iter()
+        .find(|s| s.id == request.source_id)
+        .ok_or_else(|| "Selected browser profile was not found.".to_owned())?;
 
     let source_clone = source.clone();
     let (cookies, skipped) = tokio::task::spawn_blocking(move || {
@@ -465,9 +536,14 @@ fn read_chromium_cookies(
 fn chromium_decryption_key(source: &CookieBrowserSource, _db_path: &Path) -> Option<Vec<u8>> {
     let service = match source.id.split(':').next().unwrap_or("") {
         "chrome" => "Chrome Safe Storage",
+        "chromium" => "Chromium Safe Storage",
         "arc" => "Arc Safe Storage",
         "brave" => "Brave Safe Storage",
         "edge" => "Microsoft Edge Safe Storage",
+        "vivaldi" => "Vivaldi Safe Storage",
+        "opera" | "opera-gx" => "Opera Safe Storage",
+        "helium" => "Helium Safe Storage",
+        "aside" => "Aside Safe Storage",
         _ => return None,
     };
     let output = std::process::Command::new("/usr/bin/security")
@@ -727,6 +803,119 @@ fn read_safari_binary_cookies(
             }
             out.push(cookie);
         }
+    }
+    Ok((out, skipped))
+}
+
+fn parse_cookie_file(raw: &str, filters: &[String]) -> Result<(Vec<OutsideCookie>, usize), String> {
+    let trimmed = raw.trim();
+    if trimmed.starts_with('[') || trimmed.starts_with('{') {
+        let parsed: serde_json::Value =
+            serde_json::from_str(trimmed).map_err(|e| format!("Invalid JSON cookie file: {e}"))?;
+        let items = if let Some(arr) = parsed.as_array() {
+            arr.as_slice()
+        } else if let Some(arr) = parsed.get("cookies").and_then(|v| v.as_array()) {
+            arr.as_slice()
+        } else {
+            return Err("JSON cookie file must contain an array of cookies.".into());
+        };
+        let mut out = Vec::new();
+        let mut skipped = 0usize;
+        for entry in items {
+            let domain = entry["domain"]
+                .as_str()
+                .or_else(|| entry["host"].as_str())
+                .unwrap_or("")
+                .trim()
+                .to_owned();
+            let name = entry["name"].as_str().unwrap_or("").trim().to_owned();
+            let value = entry["value"].as_str().unwrap_or("").to_owned();
+            if domain.is_empty() || name.is_empty() || !domain_matches(&domain, filters) {
+                skipped += 1;
+                continue;
+            }
+            let path = entry["path"].as_str().unwrap_or("/").to_owned();
+            let expires = entry["expirationDate"]
+                .as_f64()
+                .or_else(|| entry["expires"].as_f64())
+                .map(|n| n as i64)
+                .filter(|&n| n > 0)
+                .map(firefox_expiry);
+            let same_site = match entry["sameSite"]
+                .as_str()
+                .unwrap_or("")
+                .to_ascii_lowercase()
+                .as_str()
+            {
+                "no_restriction" | "none" => SameSite::None,
+                "lax" => SameSite::Lax,
+                "strict" => SameSite::Strict,
+                _ => SameSite::Unset,
+            };
+            let cookie = OutsideCookie {
+                domain,
+                name,
+                value,
+                path,
+                expires,
+                secure: entry["secure"].as_bool().unwrap_or(false),
+                http_only: entry["httpOnly"].as_bool().unwrap_or(false),
+                same_site,
+            };
+            if expired(&cookie) {
+                skipped += 1;
+                continue;
+            }
+            out.push(cookie);
+        }
+        return Ok((out, skipped));
+    }
+
+    // Netscape HTTP Cookie File format (tab-separated 7 columns).
+    let mut out = Vec::new();
+    let mut skipped = 0usize;
+    for raw_line in trimmed.lines() {
+        let mut line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut http_only = false;
+        if let Some(rest) = line.strip_prefix("#HttpOnly_") {
+            http_only = true;
+            line = rest;
+        } else if line.starts_with('#') {
+            continue;
+        }
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() < 7 {
+            skipped += 1;
+            continue;
+        }
+        let domain = parts[0].trim().to_owned();
+        let path = parts[2].trim().to_owned();
+        let secure = parts[3].trim().eq_ignore_ascii_case("TRUE");
+        let expiry_raw = parts[4].trim().parse::<i64>().unwrap_or(0);
+        let name = parts[5].trim().to_owned();
+        let value = parts[6].to_owned();
+        if domain.is_empty() || name.is_empty() || !domain_matches(&domain, filters) {
+            skipped += 1;
+            continue;
+        }
+        let cookie = OutsideCookie {
+            domain,
+            name,
+            value,
+            path: if path.is_empty() { "/".into() } else { path },
+            expires: (expiry_raw > 0).then(|| firefox_expiry(expiry_raw)),
+            secure,
+            http_only,
+            same_site: SameSite::Unset,
+        };
+        if expired(&cookie) {
+            skipped += 1;
+            continue;
+        }
+        out.push(cookie);
     }
     Ok((out, skipped))
 }

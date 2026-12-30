@@ -128,7 +128,7 @@ fn on_start(
                 // face; it is refused because its `r:id` names no `.odttf` part in
                 // the package or its `w:fontKey` is missing, and without both there
                 // is nothing to decrypt. That is structurally unusable, not merely
-                // unmodeled, which is `rejected` in `35`'s vocabulary.
+                // unmodeled, which is `rejected` in the vocabulary.
                 reporter.report_invalid(name.as_ref());
             }
             set(current, |font| match name.as_ref() {

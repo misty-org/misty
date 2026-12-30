@@ -23,10 +23,9 @@ use crate::properties::{ExportError, Writer};
 
 type Result<T = ()> = std::result::Result<T, ExportError>;
 
-/// The section list's `ext`, as `docs/36` has it (`INV-SL-01`).
+/// The section list's `ext`, as the design has it (`INV-SL-01`).
 const SECTION_URI: &str = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
 
-// spec-audit: owner=section
 fn section_node(s: &Section) -> Node {
     Node::new(P14, "section")
         .lex("name", s.name.as_ref())
@@ -40,8 +39,6 @@ fn section_node(s: &Section) -> Node {
 }
 
 /// Bring the main part's section list from `before` to `after`.
-// spec-audit: owner=sectionLst
-// spec-audit: x:powerpoint/2010/main:<sectionLst>
 pub(crate) fn patch_sections(
     w: &mut Writer<'_>,
     root: &Elem,

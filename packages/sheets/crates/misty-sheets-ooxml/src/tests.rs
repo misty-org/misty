@@ -1,5 +1,5 @@
 //! Discovery tests over a minimal, in-memory `.xlsx`. Reaching "opens a trivial
-//! .xlsx and discovers the workbook part" is the Phase 0 exit gate for F-011.
+//! .xlsx and discovers the workbook part" is what this checks.
 
 use std::io::{Cursor, Write};
 

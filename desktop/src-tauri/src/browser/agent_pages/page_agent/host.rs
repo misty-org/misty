@@ -31,13 +31,12 @@ impl PageHost for TabHost<'_> {
         frame: Option<u64>,
         operation: &str,
         args: Value,
-        semantic: bool,
     ) -> Result<Value, String> {
         let mut held = dialogs_held().subscribe();
         if self.held_dialog().await.is_some() {
             return Err(misty_page_runtime::DIALOG_HELD.to_owned());
         }
-        let call = call_at(self.view, frame, operation, args, semantic);
+        let call = call_at(self.view, frame, operation, args);
         tokio::pin!(call);
         loop {
             tokio::select! {
@@ -107,12 +106,6 @@ impl PageHost for TabHost<'_> {
     }
 
     fn authorize(&self) -> Result<(), String> {
-        crate::agents::task_scopes::authorize_scope(
-            self.app,
-            &self.request.scope_id,
-            &self.request.agent_id,
-            self.request.input["__mistyTaskId"].as_str().unwrap_or(""),
-        )?;
         resolve_agent_page(self.app, self.state, self.request)?;
         Ok(())
     }
@@ -156,9 +149,6 @@ impl PageHost for TabHost<'_> {
     }
 
     fn downloads(&self) -> Vec<Value> {
-        let task = self.request.input["__mistyTaskId"]
-            .as_str()
-            .filter(|task| !task.is_empty());
         let Ok((id, _)) = resolve_agent_page(self.app, self.state, self.request) else {
             return Vec::new();
         };
@@ -171,7 +161,6 @@ impl PageHost for TabHost<'_> {
                 session
                     .downloads
                     .iter()
-                    .filter(|item| task.is_none_or(|task| item.task_id.as_deref() == Some(task)))
                     .filter_map(|item| serde_json::to_value(item).ok())
                     .map(|mut item| {
                         item["sourceScopeId"] = json!(self.request.scope_id);

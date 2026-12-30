@@ -1,4 +1,4 @@
-// Settings › Agents: what Misty manages of the agent engines themselves, on this computer only. Each
+// Hub › Agents: what Misty manages of the agent engines themselves, on this computer only. Each
 // engine's own MCP servers, a prompt library, plan limits, installing and updating the CLIs,
 // provider channels, and the network proxy.
 
@@ -14,7 +14,6 @@ pub mod channels;
 pub mod cli_lifecycle;
 pub mod engine_runs;
 pub mod mcp;
-pub mod prompts;
 pub mod provider_files;
 pub mod provider_models;
 pub mod proxy;

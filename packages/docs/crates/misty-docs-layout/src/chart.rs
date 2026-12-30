@@ -1,40 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Chart composition — turning a typed [`Chart`] projection into the box-local
-//! paint primitives a chart box carries (`docs/155` §9 increment 5, ADR-050
-//! part 4).
+//! paint primitives a chart box carries.
 //!
 //! # What this is
 //!
 //! `misty_docs_model::v1::Chart` is a **read projection of a retained part**:
 //! the chart's XML is byte-preserved and re-emitted verbatim,
 //! and this module never writes anything back. It reads the projection's cached
-//! data tables — the cache *is* the data, which is what Word and ONLYOFFICE's
-//! document editor both draw from — and produces a list of
-//! [`ChartPrimitive`]s positioned relative to the chart box's own top-left
-//! corner. Composition translates them into page space, exactly as it does for an
-//! inline text box.
+//! data tables — the cache *is* the data, which is what Word draws from — and
+//! produces a list of [`ChartPrimitive`]s positioned relative to the chart box's
+//! own top-left corner. Composition translates them into page space, exactly as
+//! it does for an inline text box.
 //!
 //! Nothing here opens the embedded workbook, parses a `c:f` formula, or resolves
-//! a cell reference. `docs/155` §5.2 is the line that stops a document editor
+//! a cell reference. The design is the line that stops a document editor
 //! growing a spreadsheet engine.
 //!
 //! # What draws
 //!
-//! `docs/155` §7.3 split delivery by primitive rather than by family. Bar,
-//! column, line (including `c:smooth`), area and scatter (tier 1A) use the
-//! rectangle, straight-line and polyline primitives the display list has. Pie
-//! and doughnut (tier 1B) needed an arc between two radii; they draw through the
-//! shared sector geometry in [`crate::arc`] rather than a
-//! many-sided polygon fan, which `docs/119` §6 named the wrong axis.
-//! [`is_drawable`] is the single place that decides, and a chart with no drawable
-//! group yields no primitives at all — so the caller keeps its reported
-//! placeholder rather than painting an empty frame.
+//! The design split delivery by primitive rather than by family. Bar, column,
+//! line (including `c:smooth`), area and scatter (tier 1A) use the rectangle,
+//! straight-line and polyline primitives the display list has. Pie and doughnut
+//! (tier 1B) needed an arc between two radii; they draw through the shared sector
+//! geometry in [`crate::arc`] rather than a many-sided polygon fan, which the
+//! design named the wrong axis. [`is_drawable`] is the single place that decides,
+//! and a chart with no drawable group yields no primitives at all — so the caller
+//! keeps its reported placeholder rather than painting an empty frame.
 //!
 //! A smooth series *is* drawn, as a sampled polyline. That is not an
 //! approximation standing in for a curve: `c:smooth` is a function evaluated at
 //! points, and ten straight segments per interval is what the shipping market
-//! leader draws (`docs/155` §3.3 — their true-Bézier variants are switched off
+//! leader draws (their true-Bézier variants are switched off
 //! behind `//TODO … draws incorrectly`).
 //!
 //! # Complexity
@@ -42,7 +39,7 @@
 //! [`compose_chart`] is O(points in the chart + labels shaped), and the point
 //! count is bounded by `MAX_CHART_DATA_POINTS` per range. It is **per visible
 //! chart** work and is independent of document size, so it does not enter the
-//! O(1)-per-interaction budget (`SKILL` §8). Every by-id lookup is
+//! O(1)-per-interaction budget. Every by-id lookup is
 //! hoisted out of its loop: a group's axes are resolved once per group, never per
 //! point.
 
@@ -100,7 +97,7 @@ const LEGEND_GAP: Twip = Twip(80);
 /// aims for a comparable count; the exact figure only has to be stable.
 const TARGET_INTERVALS: f64 = 5.0;
 
-/// Straight segments a smoothed interval is sampled into (`docs/155` §3.3 — the
+/// Straight segments a smoothed interval is sampled into (the
 /// count ONLYOFFICE's shipping `calculateSplineLine` uses).
 const SMOOTH_SAMPLES: usize = 10;
 
@@ -181,7 +178,7 @@ pub type LabelShaper<'a> = dyn FnMut(&str, &ChartTextStyle) -> Option<ChartLabel
 
 /// The colours a chart resolves its series and text against.
 ///
-/// Series colours come from the **document theme** (`docs/155` §12 Q-D): a chart
+/// Series colours come from the **document theme**: a chart
 /// carries its own `colors1.xml` palette, but that part is out of scope and
 /// preserved, and the theme already exists in the model. A series with an
 /// explicit solid `c:spPr` fill overrides the accent.
@@ -217,8 +214,8 @@ impl Default for ChartStyle {
 /// document's own resolver gives when no `a:clrScheme` is declared.
 ///
 /// A caller with a theme passes its own resolver to [`compose_chart`] instead, so
-/// this module holds no second copy of the `w:themeColor` rule (`SKILL` §8:
-/// prefer one mechanism over two).
+/// this module holds no second copy of the `w:themeColor` rule (prefer one
+/// mechanism over two).
 #[must_use]
 pub fn resolve_literal_color(color: Color) -> [u8; 4] {
     match color {
@@ -316,7 +313,7 @@ fn resolve_text(
 /// drawn**: tier 1A's bar, column, line (including `c:smooth`), area and scatter,
 /// and tier 1B's pie and doughnut, which needed the arc that
 /// [`crate::arc::sector`] builds from the path primitive the shapes lane landed.
-/// The families `docs/155` §4.3 puts out of scope never reach a
+/// The families the design puts out of scope never reach a
 /// [`ChartGroupKind`] at all, so there is nothing for this to refuse — it is
 /// kept, exhaustive and total, because the next family added to the model must
 /// make a deliberate choice here rather than defaulting into the drawers.
@@ -352,8 +349,8 @@ fn colors_by_point(kind: ChartGroupKind) -> bool {
 /// Whether any of `chart`'s groups can be drawn at all.
 ///
 /// The caller's gate: `false` means keep the placeholder, because a frame with
-/// nothing in it is less honest than a labelled placeholder (`docs/155` §6.2 —
-/// the omitted-and-preserved path).
+/// nothing in it is less honest than a labelled placeholder (the
+/// omitted-and-preserved path).
 ///
 /// Complexity: O(groups), which is bounded by `MAX_CHART_GROUPS`.
 #[must_use]
@@ -591,12 +588,12 @@ struct LegendEntry {
 /// **A pie or doughnut legend names CATEGORIES, not series.** That is not a
 /// special case bolted on: these two families colour by point, so the legend has
 /// to key the same thing the fills key, or every swatch would be the wrong
-/// colour. Word and ONLYOFFICE both list categories here.
+/// colour. Word lists categories here too.
 ///
 /// Complexity: O(series + categories), with the category labels gathered once for
 /// the whole chart rather than per group — `category_labels` walks the series
 /// list, so calling it inside the group loop would be the by-id-lookup-in-a-loop
-/// shape `SKILL` §8 forbids.
+/// shape the house rule forbids.
 fn place_legend(
     chart: &Chart,
     area: Rect,
@@ -1264,8 +1261,8 @@ fn draw_group(
 
 /// A pie or doughnut group's geometry settings.
 ///
-/// One struct for both families, because a doughnut *is* a pie with a hole
-/// (`SKILL` §8: one mechanism, not two). A pie is `hole_percent: 0`, and nothing
+/// One struct for both families, because a doughnut *is* a pie with a hole (one
+/// mechanism, not two). A pie is `hole_percent: 0`, and nothing
 /// below branches on the family again.
 #[derive(Clone, Copy)]
 struct PieShape {
@@ -1281,7 +1278,7 @@ struct PieShape {
 /// # What is drawn
 ///
 /// A pie plots its **first series only**, which is what the format means and what
-/// Word and ONLYOFFICE both do — a `c:pieChart` with two series shows the first
+/// Word does — a `c:pieChart` with two series shows the first
 /// and reports the rest. A doughnut plots **every** series as a concentric ring,
 /// the first series innermost, splitting the band between the hole and the outer
 /// radius equally. Both are the same loop with a different radial band, which is
@@ -1954,8 +1951,7 @@ fn show_value(series: &Series) -> bool {
 /// per interval.
 ///
 /// `c:smooth` is a function evaluated at points, not a shape outline, so a
-/// sampled polyline is the honest representation and is what ONLYOFFICE's
-/// shipping `calculateSplineLine` produces. When
+/// sampled polyline is the honest representation. When
 /// [`crate::display::PathCommand`] gains an arc this becomes a real cubic; until
 /// then it is not an approximation standing in for one.
 ///

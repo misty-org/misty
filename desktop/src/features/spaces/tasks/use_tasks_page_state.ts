@@ -1,21 +1,30 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { addDays, dayString, useConfirmDelete } from "@misty/ui";
 import { useAuth } from "@/features/account";
+import { useWorkspaceViewId } from "@/features/app-windows";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import type { NewProjectStart } from "./NewProjectDialog";
 import type { NewTaskStart } from "./NewTaskDialog";
 import type { NewViewStart } from "./ViewDialog";
-import type { ProjectRepoSurface } from "./ProjectRepositoryViews";
+import type { ProjectRepoSurface } from "@/features/spaces/code-review/ProjectRepositoryViews";
 import { assigneeName, useSpacesPeople } from "./TaskFace";
-import { firstScope, lastMadeIn, listsTasks, rememberScope, type TaskScope } from "./task_scope";
+import {
+  firstScope,
+  lastMadeIn,
+  listsTasks,
+  rememberScope,
+  rememberTabScope,
+  type TaskScope,
+} from "./task_scope";
 import { projectIsOpen } from "@misty/work/tasks/project_types";
 import { filterSeed, filterTeam } from "@misty/work/tasks/task_display";
 import { filterName, type FilterFrom } from "@misty/work/tasks/task_filters";
 import { filterTasks, sortTasks } from "@misty/work/tasks/task_view";
-import { chooseTab, overviewTab, useOldViews, useTaskList } from "./use_task_list";
+import { chooseTab, overviewTab, useTaskList } from "./use_task_list";
 import { useInboxLook } from "./use_inbox_look";
+import { openPageIn } from "./use_tasks_travel";
 import { useSpaceWork } from "./use_space_work";
 import { useTasksData, type TaskSource } from "./use_tasks";
 import type { SpaceTask, TaskChange } from "@misty/work/tasks/task_types";
@@ -63,7 +72,9 @@ export function useTasksPageState({
   const work = useSpaceWork(place);
   const people = useSpacesPeople(spaceIds);
   const { confirm, dialog } = useConfirmDelete();
-  const [scope, keepScope] = useState<TaskScope>(() => firstScope(place));
+  const tabId = useWorkspaceViewId();
+  const [scope, keepScope] = useState<TaskScope>(() => firstScope(place, tabId));
+  useEffect(() => rememberTabScope(place, tabId, scope), [place, tabId, scope]);
   const setScope = useCallback(
     (next: TaskScope) => {
       rememberScope(place, next);
@@ -75,7 +86,6 @@ export function useTasksPageState({
   /** The teams the person is in, which their sidebar lists. */
   const ownTeams = useMemo(() => teams.filter((item) => item.role), [teams]);
   const list = useTaskList({ scope, work, teams, me });
-  useOldViews(work, teams, data.teamsReady);
   const { team, tab, layout, filter, look } = list;
   const setup = team && data.setups.find((item) => item.team_id === team.id);
   const view = { id: tab.id, name: tab.name, layout };
@@ -84,7 +94,7 @@ export function useTasksPageState({
     : { ...look.display, includeSubtasks: setup?.include_subtasks ?? true };
 
   const [openId, setOpenId] = useState<string | null>(null);
-  const [pageId, setPageId] = useState<string | null>(null);
+  const [pageId, setPageId] = useState<string | null>(() => openPageIn(tabId, place));
   const [focusId, setFocusId] = useState<string | null>(null);
   /** The task under the pointer, which keys act on until J or K picks another. */
   const hovered = useRef<string | null>(null);
@@ -111,9 +121,7 @@ export function useTasksPageState({
   const [searching, setSearching] = useState(false);
   const [finding, setFinding] = useState(false);
   const [showingKeys, setShowingKeys] = useState(false);
-  const [jumping, setJumping] = useState<"team" | "project" | "view" | "cycle" | "place" | null>(
-    null,
-  );
+  const [jumping, setJumping] = useState<"team" | "project" | "view" | "cycle" | null>(null);
   const [timelineFrom, setTimelineFrom] = useState(() => dayString(addDays(new Date(), -14)));
   const sequence = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -146,22 +154,56 @@ export function useTasksPageState({
     ],
     [place, withinTeam, withinProject, withinCycle],
   );
-  const nameOf = (task: SpaceTask) => assigneeName(task, people.everyone);
-  const inView = (task: SpaceTask) =>
-    list.holds(task) && (display.includeSubtasks || !task.parent_task_id);
-  const narrowed = (tasks: SpaceTask[]) =>
-    sortTasks(filterTasks(tasks, filter, display.weekStart), display.sort, nameOf);
-
   const closed = data.closedIn(sources);
   const archived = data.archivedIn(sources);
   /** The view's tasks before its filter, and after it. */
-  const viewTasks = data.tasks.filter(inView);
-  const openTasks = narrowed(viewTasks);
+  const viewTasks = useMemo(
+    () =>
+      data.tasks.filter(
+        (task) => list.holds(task) && (display.includeSubtasks || !task.parent_task_id),
+      ),
+    [data.tasks, list, display.includeSubtasks],
+  );
+  const openTasks = useMemo(() => {
+    const nameOf = (task: SpaceTask) => assigneeName(task, people.everyone);
+    return sortTasks(filterTasks(viewTasks, filter, display.weekStart), display.sort, nameOf);
+  }, [viewTasks, filter, display.weekStart, display.sort, people.everyone]);
   // Active work keeps what was finished at the end of its board.
-  const finishedInView = (task: SpaceTask) =>
-    view.id === "active" ? list.inPlace(task) : inView(task);
-  const closedTasks = closed && narrowed(closed.tasks.filter(finishedInView));
-  const archivedTasks = archived && narrowed(archived.filter(inView));
+  const closedTasks = useMemo(() => {
+    if (!closed) return closed;
+    const nameOf = (task: SpaceTask) => assigneeName(task, people.everyone);
+    const filtered = closed.tasks.filter((task) =>
+      view.id === "active"
+        ? list.inPlace(task)
+        : list.holds(task) && (display.includeSubtasks || !task.parent_task_id),
+    );
+    return sortTasks(filterTasks(filtered, filter, display.weekStart), display.sort, nameOf);
+  }, [
+    closed,
+    view.id,
+    list,
+    display.includeSubtasks,
+    filter,
+    display.weekStart,
+    display.sort,
+    people.everyone,
+  ]);
+  const archivedTasks = useMemo(() => {
+    if (!archived) return archived;
+    const nameOf = (task: SpaceTask) => assigneeName(task, people.everyone);
+    const filtered = archived.filter(
+      (task) => list.holds(task) && (display.includeSubtasks || !task.parent_task_id),
+    );
+    return sortTasks(filterTasks(filtered, filter, display.weekStart), display.sort, nameOf);
+  }, [
+    archived,
+    list,
+    display.includeSubtasks,
+    filter,
+    display.weekStart,
+    display.sort,
+    people.everyone,
+  ]);
 
   const allKnown = useMemo(() => {
     const known = new Map<string, SpaceTask>();

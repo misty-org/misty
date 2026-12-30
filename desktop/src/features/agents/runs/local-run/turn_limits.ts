@@ -10,6 +10,7 @@ export function workerLimit() {
 export interface TurnLimits {
   caps?: { turnTokens?: number; turnCostUsd?: number };
   resumeAfterLimit: boolean;
+  maxResumeWaitMs?: number;
 }
 
 const positive = (value: unknown) =>
@@ -22,6 +23,7 @@ export function turnLimits(engine: string): TurnLimits {
   const counts = engine === "claude" || engine === "codex";
   const tokens = counts ? positive(agent.turn_token_cap) : undefined;
   const cost = engine === "claude" ? positive(agent.turn_cost_cap_usd) : undefined;
+  const maxWait = positive(agent.max_resume_wait_ms);
   return {
     caps:
       tokens || cost
@@ -31,5 +33,6 @@ export function turnLimits(engine: string): TurnLimits {
           }
         : undefined,
     resumeAfterLimit: agent.resume_after_limit === true,
+    maxResumeWaitMs: maxWait ? Math.round(maxWait) : undefined,
   };
 }

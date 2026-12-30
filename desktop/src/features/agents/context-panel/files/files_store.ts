@@ -20,9 +20,7 @@ export interface FilesStore {
   dirtyPaths: Record<string, true>;
   openFile(path: string, verified?: FileContent): Promise<void>;
   saveFile(path: string, content: string): Promise<string>;
-  activateFile(path: string | null): void;
   reloadFile(path: string): Promise<void>;
-  closeFile(path: string): void;
   setFileDirty(path: string, dirty: boolean): void;
 }
 
@@ -97,17 +95,6 @@ export const createFilesStore = () =>
       return content;
     },
 
-    activateFile: (path) => {
-      if (path === null) {
-        set({ activeFilePath: null });
-        return;
-      }
-      const known = get().fileStates[path];
-      if (!known) return;
-      set({ activeFilePath: path });
-      if (!known.content && !known.loading) void get().reloadFile(path);
-    },
-
     reloadFile: async (path) => {
       if (!get().fileStates[path]) return;
       set((state) => {
@@ -143,22 +130,6 @@ export const createFilesStore = () =>
         });
       }
     },
-
-    closeFile: (path) =>
-      set((state) => {
-        if (!state.fileStates[path]) return state;
-        const openFiles = state.openFiles.filter((open) => open !== path);
-        const fileStates = { ...state.fileStates };
-        delete fileStates[path];
-        const dirtyPaths = { ...state.dirtyPaths };
-        delete dirtyPaths[path];
-        let activeFilePath = state.activeFilePath;
-        if (activeFilePath === path) {
-          const index = state.openFiles.indexOf(path);
-          activeFilePath = openFiles[Math.min(index, openFiles.length - 1)] ?? null;
-        }
-        return { openFiles, fileStates, dirtyPaths, activeFilePath };
-      }),
 
     setFileDirty: (path, dirty) =>
       set((state) => {

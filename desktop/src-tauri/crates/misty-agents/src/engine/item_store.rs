@@ -156,53 +156,11 @@ impl ItemStore {
             .collect()
     }
 
-    pub fn open_requests(&self) -> impl Iterator<Item = &Item> {
-        self.items
-            .iter()
-            .filter(|item| item.body.is_request() && !item.status.is_terminal())
-    }
-
     fn emit(&mut self, id: &ItemId, now_ms: i64) -> Option<EngineOutput> {
         let item = self.get(id)?.clone();
         self.last_upsert_ms.insert(id.clone(), now_ms);
         Some(EngineOutput::ItemUpserted(Box::new(item)))
     }
-}
-
-pub fn coalesce_batch(outputs: Vec<EngineOutput>) -> Vec<EngineOutput> {
-    let mut last_upsert: HashMap<ItemId, usize> = HashMap::new();
-    for (at, output) in outputs.iter().enumerate() {
-        if let EngineOutput::ItemUpserted(item) = output {
-            last_upsert.insert(item.id.clone(), at);
-        }
-    }
-    let mut result: Vec<EngineOutput> = Vec::with_capacity(outputs.len());
-    for (at, output) in outputs.into_iter().enumerate() {
-        match output {
-            EngineOutput::ItemUpserted(item) => {
-                if last_upsert.get(&item.id) == Some(&at) {
-                    result.push(EngineOutput::ItemUpserted(item));
-                }
-            }
-            EngineOutput::ItemDelta(delta) => {
-                if last_upsert
-                    .get(&delta.item_id)
-                    .is_some_and(|upsert_at| *upsert_at > at)
-                {
-                    continue;
-                }
-                if let Some(EngineOutput::ItemDelta(previous)) = result.last_mut() {
-                    if previous.item_id == delta.item_id && previous.field == delta.field {
-                        previous.chunk.push_str(&delta.chunk);
-                        continue;
-                    }
-                }
-                result.push(EngineOutput::ItemDelta(delta));
-            }
-            other => result.push(other),
-        }
-    }
-    result
 }
 
 #[cfg(test)]

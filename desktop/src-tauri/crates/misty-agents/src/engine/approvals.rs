@@ -240,12 +240,6 @@ impl Grants {
         self.grants.retain(|kept| !same_grant(kept, grant));
         before != self.grants.len()
     }
-
-    pub fn drop_thread(&mut self, thread: &ThreadId) {
-        self.grants.retain(|grant| {
-            grant.scope != GrantScope::Thread || grant.thread.as_ref() != Some(thread)
-        });
-    }
 }
 
 fn same_grant(a: &Grant, b: &Grant) -> bool {
@@ -327,10 +321,6 @@ pub fn may_owner_steer_or_stop(turn_sender: &str, by: &str, same_owner_control: 
         return false;
     }
     may_steer_or_stop(turn_sender, by) || same_owner_control
-}
-
-pub fn may_answer(turn_sender: &str, user: &str, can_approve_agent_actions: bool) -> bool {
-    may_steer_or_stop(turn_sender, user) || (!user.is_empty() && can_approve_agent_actions)
 }
 
 #[cfg(test)]

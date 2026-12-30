@@ -49,7 +49,7 @@ const MICROSOFT_READ_RELS: &[&str] = &[
     "http://schemas.microsoft.com/office/2018/10/relationships/authors",
 ];
 
-/// Relationship types in ECMA-376 that a presentation may use (`docs/spec/parts.md`).
+/// Relationship types in ECMA-376 that a presentation may use.
 /// Transitional files spell two with a hyphen, as real decks do; Strict does not.
 const KNOWN_RELS: &[&str] = &[
     "officeDocument",
@@ -184,7 +184,7 @@ pub enum FindingKind {
     DisguisedPartName,
     /// The part breaks ECMA-376 Part 3's syntax. Nothing was guessed at.
     MarkupCompatibility,
-    /// Damage was repaired ([`docs/29`](crate::RecoveryReport)).
+    /// Damage was repaired ([`RecoveryReport`](crate::RecoveryReport)).
     Repaired(Repair),
 }
 
@@ -263,7 +263,7 @@ pub struct PresentationPackage {
 
 impl PresentationPackage {
     /// Open `bytes`, recovering from what is wrong with them: strict first, and on failure
-    /// a repair. Refuses only what `docs/29` lists: a Compound File, the whole-file size
+    /// a repair. Refuses only what the design lists: a Compound File, the whole-file size
     /// limit, and what holds no ZIP entry at all. An unedited save returns `bytes`.
     pub fn open(bytes: Vec<u8>, limits: OoxmlLimits) -> Result<Self, OoxmlError> {
         Self::open_with(

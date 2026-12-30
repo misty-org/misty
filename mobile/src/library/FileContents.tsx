@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { onAndroid } from "@/shell/this_phone";
 import { OfficeFile } from "../../modules/office";
 import { BoardViewer, type BoardPlace, type FileRoom } from "./BoardViewer";
+import { shownAs } from "./contents";
 import { DocViewer } from "./DocViewer";
 import type { Keeper } from "./edit/keeper";
 import { titleOf, type Shown } from "./kinds";
@@ -16,7 +17,7 @@ import { TextViewer } from "./TextViewer";
 import { VideoViewer } from "./VideoViewer";
 import { WebmViewer } from "./WebmViewer";
 
-type Open = { uri: string; office?: OfficeFile };
+type Open = { uri: string; as: Shown; office?: OfficeFile };
 type Opening = {
   name: string;
   /** What it is shown with. */
@@ -59,12 +60,14 @@ export function FileContents({
     const timer = setTimeout(() => setSlow(true), 400);
     (async () => {
       const uri = await contents();
-      if (shown === "docs" || shown === "sheets" || shown === "slides") {
-        const made = await OfficeFile.open(shown, uri, name);
+      // Decided before the file is opened to edit, so nothing can be saved over a PDF.
+      const as = await shownAs(shown, uri);
+      if (as === "docs" || as === "sheets" || as === "slides") {
+        const made = await OfficeFile.open(as, uri, name);
         if (!wanted) return void made.close();
         office = made;
       }
-      if (wanted) setOpen({ uri, office });
+      if (wanted) setOpen({ uri, as, office });
     })().catch((error: unknown) => wanted && fail(error));
     return () => {
       wanted = false;
@@ -81,7 +84,7 @@ export function FileContents({
   if (shown === "none") return <EmptyState title="Misty can't show this kind of file yet" action={share} />;
   if (problem) return <EmptyState title={problem} action={share} />;
   if (!open) return <View className="flex-1 items-center justify-center">{slow ? <Spinner label="Opening" size="leading" /> : null}</View>;
-  switch (shown) {
+  switch (open.as) {
     case "docs":
       return <DocViewer doc={open.office as OfficeFile<"docs">} keep={keep} />;
     case "sheets":
@@ -94,12 +97,12 @@ export function FileContents({
       return <ImageViewer uri={open.uri} name={titleOf(name)} />;
     case "page":
     case "whiteboard":
-      return <BoardViewer board={board ?? { id: name, title: titleOf(name), library: () => [] }} room={room} uri={open.uri} kind={shown} keep={keep} onProblem={fail} />;
+      return <BoardViewer board={board ?? { id: name, title: titleOf(name), library: () => [] }} room={room} uri={open.uri} kind={open.as} keep={keep} onProblem={fail} />;
     case "video":
       return <VideoViewer uri={open.uri} />;
     case "webm":
       return onAndroid ? <VideoViewer uri={open.uri} /> : <WebmViewer uri={open.uri} onProblem={fail} />;
     default:
-      return <TextViewer uri={open.uri} markdown={shown === "markdown"} prose={/\.(md|markdown|txt)$/i.test(name)} keep={keep} onProblem={fail} />;
+      return <TextViewer uri={open.uri} markdown={open.as === "markdown"} prose={/\.(md|markdown|txt)$/i.test(name)} keep={keep} onProblem={fail} />;
   }
 }

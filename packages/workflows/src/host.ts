@@ -100,6 +100,24 @@ export interface Host {
   store(action: string, input: Record<string, unknown>): Promise<unknown>;
   /** Waits for the person. The run can be put away until they answer. */
   answer(key: string, question: unknown): Promise<Record<string, unknown>>;
+  /** Lets an agent work in a folder in a Build chat, and waits for its answer. */
+  chat(request: {
+    key: string;
+    prompt: string;
+    title: string;
+    agent: string;
+    model: string;
+    mode: string;
+    folders: unknown;
+    base: string;
+  }): Promise<{ chat: string; answer: string; folder: string; branch: string }>;
+  /** Asks one of the person's Bots on this computer to do something in its chat, and waits for its reply. */
+  bot(request: {
+    key: string;
+    bot: string;
+    prompt: string;
+    outside: boolean;
+  }): Promise<{ answer: string; bot: string; chat: string }>;
   /** Waits until a time, also when Misty restarts before it. */
   until(key: string, time: number): Promise<void>;
   report(log: BlockLog): void;

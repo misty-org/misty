@@ -34,7 +34,6 @@ vi.mock("@/features/agents/runs/local-run/delegation_target", () => ({
   resolveDelegationTargets: fixture.resolve,
   assertDelegationScope: fixture.verify,
 }));
-vi.mock("@/features/agents/tools/device_job", () => ({}));
 const act = (
   action: string,
   args: Record<string, unknown> = {},
@@ -74,7 +73,6 @@ async function remember(
       spaceId: options.space ?? "alpha",
       collaborationMode: options.plan ? "plan" : "act",
     } as AiInvocationRequest,
-    [],
     { account: options.owner ?? "me", parentRunId: options.parent, engineId: "claude" },
   );
 }
@@ -430,7 +428,6 @@ it("recovers completion mail once and allows an explicitly reviewed follow-up to
       workerId: "child-2",
       engine: "codex",
       model: "gpt-5",
-      browser: false,
     },
   });
   expect((await act("brief", { dispatch: nextId })).brief).toContain("See \\u0024skill and report");

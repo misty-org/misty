@@ -4,27 +4,13 @@ import {
   sameWorkerSelection,
   selectedWorkerRef,
 } from "./orchestration/worker_selection";
-import type { AiInvocationDeviceContext } from "@misty/work/runs/invocation_types";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
 import { invoke } from "@/native/invoke";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 const scope = "device:agent-run-contexts";
-const contextLifetimeMs = 6 * 3_600_000;
 const entryLifetimeMs = 24 * 3_600_000;
-
-export interface RunDeviceContext {
-  id: string;
-  deviceId: string;
-  kind: AiInvocationDeviceContext["kind"];
-  opaqueRef: string;
-  displayName: string;
-  capabilities: string[];
-  metadata: Record<string, unknown>;
-  runGrant?: { payload: string; signature: string };
-  expiresAt: string;
-}
 
 export interface RunEntry {
   runId: string;
@@ -47,9 +33,6 @@ export interface RunEntry {
   account: string;
   parentRunId?: string;
   notebookKey?: string;
-  captureAttached: boolean;
-  attachments: Array<{ id: string; name: string }>;
-  contexts: RunDeviceContext[];
   updatedAt: number;
 }
 
@@ -87,20 +70,6 @@ async function change(update: (runs: Record<string, RunEntry>) => void) {
   }
 }
 
-function asContext(context: AiInvocationDeviceContext, now: number): RunDeviceContext {
-  return {
-    id: crypto.randomUUID(),
-    deviceId: context.deviceId,
-    kind: context.kind,
-    opaqueRef: context.opaqueRef,
-    displayName: context.displayName ?? "",
-    capabilities: context.capabilities,
-    metadata: { ...context.metadata },
-    runGrant: context.runGrant,
-    expiresAt: new Date(now + contextLifetimeMs).toISOString(),
-  };
-}
-
 type RunOwnership = Pick<
   RunEntry,
   "account" | "parentRunId" | "notebookKey" | "engineId" | "nestedWorkerMaxDepth" | "modelId"
@@ -110,7 +79,6 @@ export async function rememberRun(
   runId: string,
   conversationId: string | undefined,
   request: AiInvocationRequest,
-  signed: AiInvocationDeviceContext[] | undefined,
   ownership: RunOwnership = { account: "" },
 ) {
   const now = Date.now();
@@ -127,10 +95,6 @@ export async function rememberRun(
       !sameWorkerSelection(recordedSelection(earlier), target ?? {})
     ) {
       throw new Error("This worker already belongs to a different repository or branch.");
-    }
-    const contexts = (signed ?? []).map((context) => asContext(context, now));
-    for (const joined of earlier?.contexts ?? []) {
-      if (!contexts.some((item) => item.opaqueRef === joined.opaqueRef)) contexts.push(joined);
     }
     runs[runId] = {
       runId,
@@ -150,12 +114,6 @@ export async function rememberRun(
             ...(target.baseBranch !== undefined ? { workerBaseBranch: target.baseBranch } : {}),
           }
         : {}),
-      captureAttached: Boolean(request.capture),
-      attachments: (request.attachmentIds ?? []).map((id) => ({
-        id,
-        name: request.attachmentNames?.[id] ?? "attachment",
-      })),
-      contexts,
       updatedAt: now,
       ...ownership,
     };
@@ -188,5 +146,3 @@ export async function loadRunEntry(runId: string): Promise<RunEntry | null> {
   await new Promise((done) => setTimeout(done, 1_000));
   return read();
 }
-
-export * from "./run_context_scopes";

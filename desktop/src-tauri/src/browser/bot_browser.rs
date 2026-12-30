@@ -16,12 +16,11 @@ use misty_cef::bot_network_lock::{
 use misty_cef::bot_profile::{BotBrowserProfileKind, BotProfileVault, SealedBotCookie};
 use misty_cef::cookies::{self, OutsideCookie, SiteCookie};
 use misty_cef::CefBrowserManager;
+use misty_core::storage::store::Store;
 use rand::Rng;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
-use misty_core::storage::store::Store;
-use tauri::{AppHandle, Emitter, Manager, State, Webview};
+use tauri::{AppHandle, Manager, State, Webview};
 use url::Url;
 
 use crate::app::runtime::MistyRuntime;
@@ -200,14 +199,6 @@ fn set_bot_paused(app: &AppHandle, account_id: &str, bot_id: &str, paused: bool)
             }
         }
     }
-    let _ = app.emit(
-        "misty://bot-browser-take-over",
-        json!({
-            "accountId": account_id,
-            "botId": bot_id,
-            "paused": paused,
-        }),
-    );
     if !paused {
         // A page the owner kept after its job ended isn't needed anymore.
         let (app, account, bot) = (app.clone(), account_id.to_owned(), bot_id.to_owned());

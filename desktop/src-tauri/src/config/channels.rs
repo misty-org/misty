@@ -14,10 +14,9 @@ use std::collections::BTreeMap;
 use super::support;
 
 pub const LOCAL_PROVIDER_ID: &str = "__local_settings_json__";
-pub const LEGACY_LOCAL_CONFIG_TOML_ID: &str = "__local_config_toml__";
 pub const DISABLED_PROVIDER_ID: &str = "__disabled__";
 
-pub const ENGINES: [&str; 34] = [
+pub const ENGINES: [&str; 38] = [
     "claude",
     "codex",
     "grok",
@@ -52,6 +51,10 @@ pub const ENGINES: [&str; 34] = [
     "command-code",
     "mistral-vibe",
     "qoder",
+    "amp",
+    "reasonix",
+    "openrouter",
+    "huggingface",
 ];
 
 const STORE_KEY: &str = "channels";
@@ -315,13 +318,13 @@ pub fn ensure_engine_enabled(engine: &str) -> Result<(), String> {
         .section(engine)
         .ok_or_else(|| format!("Unknown engine: {engine}"))?;
     if section.current.as_deref() == Some(DISABLED_PROVIDER_ID) {
-        return Err(format!("{engine} is turned off in Settings"));
+        return Err(format!("{engine} is turned off in Hub"));
     }
     Ok(())
 }
 
 fn is_official_provider(id: &str) -> bool {
-    id.is_empty() || id == LOCAL_PROVIDER_ID || id == LEGACY_LOCAL_CONFIG_TOML_ID
+    id.is_empty() || id == LOCAL_PROVIDER_ID
 }
 
 pub fn find_provider<'a>(
@@ -353,7 +356,7 @@ fn ensure_gemini_channel(current: Option<&str>, requested: Option<&str>) -> Resu
     {
         return Ok(());
     }
-    Err("Enable Gemini CLI and use its own sign-in in Settings.".into())
+    Err("Enable Gemini CLI and use its own sign-in in Hub, under Agents.".into())
 }
 
 pub fn resolve_provider(engine: &str, provider_id: Option<&str>) -> Result<Option<Value>, String> {
@@ -367,7 +370,7 @@ pub fn resolve_provider(engine: &str, provider_id: Option<&str>) -> Result<Optio
         ensure_gemini_channel(section.current.as_deref(), explicit)?;
     }
     if id == DISABLED_PROVIDER_ID {
-        return Err(format!("{engine} is turned off in Settings"));
+        return Err(format!("{engine} is turned off in Hub"));
     }
     if is_official_provider(id) {
         return Ok(None);
@@ -519,10 +522,7 @@ pub fn set_current_provider(engine: &str, id: &str) -> Result<(), String> {
         ensure_gemini_channel(None, Some(id))?;
     }
     mutate_section(engine, |section| {
-        if id != LOCAL_PROVIDER_ID
-            && id != DISABLED_PROVIDER_ID
-            && id != LEGACY_LOCAL_CONFIG_TOML_ID
-        {
+        if id != LOCAL_PROVIDER_ID && id != DISABLED_PROVIDER_ID {
             if let Some((matched_key, _)) = find_provider(section, id)? {
                 section.current = Some(matched_key.to_string());
                 return Ok(());

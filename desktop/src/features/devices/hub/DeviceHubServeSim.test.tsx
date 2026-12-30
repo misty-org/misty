@@ -20,6 +20,7 @@ vi.mock("@/features/app-windows", () => ({
   onSpaceWindowSwitch: () => () => {},
   useProfileWindowStore: { subscribe: () => () => {} },
 }));
+vi.mock("./SimulatorSettingsDrawer", () => ({ SimulatorExtraControlsBar: () => null }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 
 const iosWithoutServeSim: SimulatorDevice = {

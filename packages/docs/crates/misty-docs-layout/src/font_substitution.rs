@@ -674,7 +674,7 @@ mod tests {
         assert_eq!(DeclaredFamilies::default().kind_of("anything"), None);
     }
 
-    /// Complexity is a gate (SKILL §8): this lookup sits on the layout path, once
+    /// Complexity is a gate: this lookup sits on the layout path, once
     /// per run, so its cost must not grow with the size of the document's font
     /// table. Asserted by DOUBLING the table, not by timing: a binary search
     /// answers in one more comparison when the table doubles, a linear scan in

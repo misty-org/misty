@@ -78,7 +78,7 @@ pub(super) async fn create(
     )
     .await?;
     let current: Arc<dyn Fn() -> bool + Send + Sync> = Arc::new(current);
-    remember_main_macos_webview(&app, caller.window().label())?;
+    remember_main_macos_webview(&app, caller.window().label()).await?;
     let id = request.id.clone();
     if owner_of(&id).is_some() {
         return Err(UNAVAILABLE.into());

@@ -4,9 +4,11 @@
 //! headless `misty-agents` background host, TypeScript runtime, and Go server parity tests.
 
 pub mod action_id;
+pub mod agent_comms;
 mod card_gaps;
 pub mod catalog;
 pub mod codegen;
+pub mod comments;
 pub mod computer;
 pub mod documents;
 pub mod gate;
@@ -19,17 +21,16 @@ mod team_limits;
 mod tests;
 
 pub use action_id::{
-    ActionId, BrowserHostAction, DesktopAction, DeviceHostAction, FilesExtraAction,
+    ActionId, BrowserHostAction, ChatWorkAction, DesktopAction, DeviceHostAction, FilesExtraAction,
     ForgeExtraAction, HeadlessOfficeAction, HostAction, HostExtraServerAction, ScreenHostAction,
     TeamAction, WindowAction, WorktreeHostAction,
 };
 pub use card_gaps::{extract_host, site_origin, CardAddition, SiteAddition, SiteMode};
 pub use catalog::{
-    ask_read_only_tools, catalog, chat_domain_actions, lookup, lookup_id, output_schema,
-    valid_desktop_pages, window_action_spec, window_action_specs, writable_setting_allowlist,
-    ActionCallers, ActionExecution, ActionHome, ActionSafety, ActionSpec, DomainInfo, FixedLimit,
-    Permission, PolicyRuleSpec, ReadSensitivity, ResultAudience, UndoKind, HOST_DOMAINS,
-    LOCAL_DOMAINS, POLICY_ONLY_RULES,
+    ask_read_only_tools, catalog, lookup, lookup_id, output_schema, valid_desktop_pages,
+    window_action_spec, window_action_specs, writable_setting_allowlist, ActionCallers,
+    ActionExecution, ActionHome, ActionSafety, ActionSpec, FixedLimit, Permission, PolicyRuleSpec,
+    ReadSensitivity, ResultAudience, UndoKind, POLICY_ONLY_RULES,
 };
 pub use codegen::{
     check_generated_files, export_actions_json, export_go_agentrules_tools,

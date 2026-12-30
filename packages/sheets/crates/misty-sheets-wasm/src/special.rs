@@ -1,4 +1,4 @@
-//! Go To Special (`XL-UX-020`): which cells of a range are constants, formulas
+//! Go To Special: which cells of a range are constants, formulas
 //! or blanks, answered in one call rather than one `session_cell_input` per cell.
 
 use super::*;

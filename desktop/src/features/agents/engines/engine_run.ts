@@ -1,12 +1,10 @@
 import { apiRequest } from "@/api/client/request";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { stopRunFamily } from "@misty/work/runs/owner_runs";
-import { desktopDeviceGrants } from "@/features/agents/personal/device_grants";
 import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents/runs/invocations/api";
 import type { AiInvocationEvent } from "@misty/work/runs/invocation_types";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
-import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
-import { runIdFor } from "@/features/agents/runs/local-run/run_identity";
+import { followAddress, runIdFor } from "@/features/agents/runs/local-run/run_identity";
 import { resolveDefaultEngine } from "./default_engine";
 import type { OpenPage } from "@misty/work/runs/open_page";
 import { mistyEngine } from "@misty/work/engines/engine_models";
@@ -25,6 +23,7 @@ export interface EngineRunInput {
   prompt: string;
   key: string;
   session?: string;
+  fresh?: boolean;
   spaceId?: string;
   history?: { prompt: string; reply?: string; at: string }[];
   agent?: { id: string; engine: string };
@@ -79,7 +78,6 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     surfaceId: "global",
     trigger: "message",
     prompt: input.prompt,
-    context: [],
     engineId,
     agentId: input.agent?.id,
     spaceId: input.spaceId,
@@ -89,6 +87,7 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     workspaceFolder: input.workspaceFolder,
     executionMode: "user",
     collaborationMode: "act",
+    fresh: input.fresh,
     images: input.images,
     files: input.files,
     page: input.page,
@@ -97,7 +96,6 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
       reply: turn.reply,
       created_at: turn.at,
     })),
-    deviceContexts: await desktopDeviceGrants().catch(() => []),
     idempotencyKey: idempotencyKeyFor(input.key),
   };
 }

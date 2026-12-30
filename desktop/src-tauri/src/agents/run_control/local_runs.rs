@@ -60,20 +60,20 @@ fn ended_state(events: &[Value]) -> Option<&str> {
 }
 
 fn follow_state(events: &[Value], live: bool) -> String {
-    let proposing = || {
-        events
-            .iter()
-            .any(|event| event["type"] == "local.artifact_answer")
-    };
     match ended_state(events) {
         Some(state) => state.to_owned(),
-        None if live || proposing() => "running".to_owned(),
+        None if live => "running".to_owned(),
         None => "missing".to_owned(),
     }
 }
 
 fn account_of_run(run_id: &str) -> Option<String> {
     log().accounts.get(run_id).cloned()
+}
+
+/// Keeps what a run that no window started says to the windows of its own account.
+pub(crate) fn note_account(run_id: &str, account: &str) {
+    log().accounts.insert(run_id.to_owned(), account.to_owned());
 }
 
 pub(crate) fn publish_native(app: &AppHandle, run_id: &str, event: &Value) {
@@ -96,7 +96,7 @@ fn person_window<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
     }
 }
 
-pub(super) fn window_of_run<R: Runtime>(webview: &Webview<R>, run_id: &str) -> Result<(), String> {
+fn window_of_run<R: Runtime>(webview: &Webview<R>, run_id: &str) -> Result<(), String> {
     person_window(webview)?;
     match (account_of_run(run_id), account_of_window(webview.label())) {
         (Some(run), Some(window)) if run != window => {
@@ -108,14 +108,6 @@ pub(super) fn window_of_run<R: Runtime>(webview: &Webview<R>, run_id: &str) -> R
 
 fn publishable(kind: &str) -> bool {
     !kind.starts_with("invocation.") && !kind.starts_with("app.")
-}
-
-fn may_end_proposal(events: &[Value], kind: &str) -> bool {
-    matches!(kind, "invocation.completed" | "invocation.failed")
-        && events
-            .iter()
-            .any(|event| event["type"] == "local.artifact_answer")
-        && ended_state(events).is_none()
 }
 
 #[tauri::command]
@@ -138,7 +130,7 @@ pub async fn agent_run_start(
     let started = if crate::engines::runs::wants(&body) {
         crate::engines::runs::start_from(&app, run_id.clone(), body, Some(webview.label())).await
     } else {
-        Err("Pick a default engine in Settings › Agents.".to_owned())
+        Err("Pick a default engine in Hub › Agents.".to_owned())
     };
     if started.is_err() {
         super::run_ledger::note_event(&app, &run_id, &json!({ "type": "invocation.failed" }));
@@ -191,22 +183,6 @@ pub fn agent_run_publish<R: Runtime>(
         "misty://agent-run-event",
         json!({ "runId": run_id, "from": webview.label(), "event": event }),
     );
-    Ok(())
-}
-
-#[tauri::command]
-pub fn agent_run_end_proposal(
-    app: AppHandle,
-    webview: Webview,
-    run_id: String,
-    event: Value,
-) -> Result<(), String> {
-    window_of_run(&webview, &run_id)?;
-    let known = log().events.get(&run_id).cloned().unwrap_or_default();
-    if !may_end_proposal(&known, event["type"].as_str().unwrap_or("")) {
-        return Err("That run isn't waiting for a proposal.".into());
-    }
-    publish_native(&app, &run_id, &event);
     Ok(())
 }
 

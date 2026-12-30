@@ -32,7 +32,7 @@ pub async fn run_skill<H: PageHost>(host: &H, input: &Value) -> Result<Value, St
     for _ in 0..MAX_PHASES {
         host.authorize()?;
         next["documentId"] = json!(skill_document);
-        let result = host.call(frame, "skill", next.clone(), false).await?;
+        let result = host.call(frame, "skill", next.clone()).await?;
         if result["ok"] != true {
             if !dispatched && result["errorCode"] == "browser_snapshot_stale" {
                 return Err(page_error(
@@ -74,7 +74,7 @@ pub async fn run_skill<H: PageHost>(host: &H, input: &Value) -> Result<Value, St
             None => break,
         }
     }
-    let page = host.call(None, "observe", json!({}), false).await?;
+    let page = host.call(None, "observe", json!({})).await?;
     let mut output =
         json!({"skill": skill, "action": action, "ok": ok, "phases": phases, "page": page});
     if !ok && !dispatched {

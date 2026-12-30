@@ -1,7 +1,10 @@
 import {
+  Activity,
   Bot,
   CircleArrowUp,
   Compass,
+  GitBranch,
+  HardDrive,
   Laptop,
   LayoutGrid,
   PackageCheck,
@@ -17,7 +20,10 @@ export const hubParts: readonly ChoiceGroupOption<HubPart>[] = [
   { value: "extensions", label: "Extensions", icon: Puzzle },
   { value: "agents", label: "Agents", icon: Bot },
   { value: "devices", label: "Devices", icon: Laptop },
+  { value: "storage", label: "Storage", icon: HardDrive },
+  { value: "git", label: "Git", icon: GitBranch },
   { value: "server", label: "Server", icon: Server },
+  { value: "health", label: "Health", icon: Activity },
 ];
 
 /** The lists of the Extensions part. The MCP servers are the ones each agent's own files set up. */
@@ -40,6 +46,8 @@ export interface HubPlace {
   view: ExtensionView;
   /** The section a link asked for. */
   at?: HubSection;
+  /** The one setting in it that a link asked for, by its label. */
+  row?: string;
 }
 
 const isPart = (value: string | null): value is HubPart =>
@@ -57,5 +65,6 @@ export function hubPlace(route: string): HubPlace {
     part: isPart(part) ? part : at ? hubSections[at] : "extensions",
     view: view ?? (tab === "mcp" || at === "mcp-servers" ? "servers" : "installed"),
     at,
+    row: query.get("row") || undefined,
   };
 }

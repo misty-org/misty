@@ -18,10 +18,9 @@
 //!   model (a trendline, a data table, a gradient fill).
 //! - The embedded workbook named by `c:externalData` is a **typed pointer**
 //!   ([`Chart::external_data`]), never bytes and never opened. The cached data
-//!   tables in the part are the rendering truth, which is what Word itself and
-//!   ONLYOFFICE's document editor both draw from.
-//!   Reading the workbook is how a document editor grows a spreadsheet engine by
-//!   accident; `misty-sheets` is a separate product.
+//!   tables in the part are the rendering truth, which is what Word itself draws
+//!   from. Reading the workbook is how a document editor grows a spreadsheet
+//!   engine by accident; `misty-sheets` is a separate product.
 //!
 //! # No floating point
 //!
@@ -91,8 +90,8 @@ pub enum ChartCoverage {
 impl ChartCoverage {
     /// Whether a writer may regenerate the chart part from this projection.
     ///
-    /// `docs/155` §6.1 consequence 1: a chart whose projection is `Partial`
-    /// cannot be made dirty, because regenerating it would drop the constructs
+    /// A chart whose projection is `Partial` cannot be made dirty, because
+    /// regenerating it would drop the constructs
     /// the projection does not hold without saying so.
     #[must_use]
     pub const fn permits_regeneration(self) -> bool {
@@ -179,7 +178,7 @@ pub struct DataRange {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ChartText {
     /// The cached text, with the paragraph and run structure of a `c:rich` body
-    /// flattened away (`docs/155` §4.2 admits cached rich text only).
+    /// flattened away (the design admits cached rich text only).
     pub text: String,
     /// The `c:strRef/c:f` this text came from, verbatim, when it came from one.
     /// Never parsed — see [`DataRange::formula`].
@@ -217,7 +216,7 @@ pub struct ChartXml {
 }
 
 /// Chart text formatting: the run defaults a `c:txPr` (or a title's rich
-/// text) declares in `a:defRPr` — what ONLYOFFICE's and Word's chart Font
+/// text) declares in `a:defRPr` — what Word's chart Font
 /// controls set.
 ///
 /// Every field is optional and absent means "inherit": from the chart-space
@@ -1175,7 +1174,7 @@ pub struct Axis {
 /// The plot area (`c:plotArea`): a list of chart groups and a list of axes.
 ///
 /// Both are lists for the same reason, and it is the central modeling decision
-/// of `docs/155` §4.2: a combo chart is more than one group, and a secondary axis
+/// of the design: a combo chart is more than one group, and a secondary axis
 /// is one more axis that a group names. Neither is a feature to add later.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -1197,7 +1196,7 @@ pub struct PlotArea {
 /// Resolves in `Definitions::charts`, keyed by [`ChartId`](crate::v1::ChartId).
 /// Like every other definition in that table the chart does **not** carry its own
 /// id: the map key is the identity, so an id field and a key that disagree are
-/// unrepresentable rather than merely invalid. (`docs/155` §8.3 sketched an `id`
+/// unrepresentable rather than merely invalid. (the design sketched an `id`
 /// field; every v1 definition value omits one — `MediaReference`'s doc comment
 /// states the rule — and the `FieldRangeId` comment in `v1::ids` is the same
 /// argument. The deviation is deliberate.)
@@ -1207,8 +1206,8 @@ pub struct PlotArea {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Chart {
-    /// The `EmbeddedObject` node this projects — a `NodeId` anchor, per
-    /// `docs/45` invariant I3. Must resolve to an object whose kind is
+    /// The `EmbeddedObject` node this projects — a `NodeId` anchor, per the
+    /// design. Must resolve to an object whose kind is
     /// `EmbeddedKind::Chart`; a dangling projection is a `ModelError`, exactly as
     /// a dangling media reference is.
     pub object: NodeId,
@@ -1243,7 +1242,7 @@ pub struct Chart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_data: Option<EmbeddedPart>,
     /// Whether an edit has made this projection the AUTHORITY over the chart's
-    /// source part — `docs/155` §6.1's "a chart is dirty or it is not".
+    /// source part — the "a chart is dirty or it is not".
     ///
     /// `false` (every imported chart, until edited): export copies the retained
     /// part bytes and this projection is only a read index over them. `true`:

@@ -6,7 +6,7 @@ vi.mock("@/features/app-windows", async (original) => ({
   ...(await original<object>()),
   useWorkspaceViewFocused: () => page.focused,
 }));
-vi.mock("./browser_parts", () => ({ keyCommands: () => page.commands }));
+vi.mock("./views/browser_parts", () => ({ keyCommands: () => page.commands }));
 vi.mock("@/shared/platform/desktop_os", async (original) => ({
   ...(await original<object>()),
   desktopOs: () => "macos",

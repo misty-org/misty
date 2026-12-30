@@ -1,5 +1,5 @@
 //! **What a file carried that this engine cannot compute or parse must survive
-//! an edited save** (`XL-FEAT-005`, `XL-FEAT-006`, `XL-FEAT-007`).
+//! an edited save**.
 //!
 //! An unedited save hands back the opened bytes, so every one of these losses
 //! was invisible until somebody changed one unrelated cell — and then the
@@ -67,8 +67,9 @@ fn sheet1() -> String {
             r#"<row r="4"><c r="A4"><f>A1+1</f><v>43</v></c></row>"#,
             // 005, the probe's own case: a real Excel function this engine
             // does not implement, written without a prefix. (It was `XOR`
-            // until XL-FEAT-012 implemented that; `PHONETIC` is out of scope
-            // there and predates the `_xlfn.` prefix, so it is written bare.)
+            // until an earlier change implemented that; `PHONETIC` is out of
+            // scope there and predates the `_xlfn.` prefix, so it is written
+            // bare.)
             r#"<row r="5"><c r="A5"><f>PHONETIC(B1)</f><v>7</v></c></row>"#,
             "</sheetData>@EXT@</worksheet>"
     )
@@ -106,7 +107,7 @@ fn edited_save(bytes: Vec<u8>) -> (WorkbookSession, Vec<u8>) {
     (session, saved)
 }
 
-/// **XL-FEAT-005, on open.** The cached value is what Excel shows; `#NAME?` is
+/// **On open.** The cached value is what Excel shows; `#NAME?` is
 /// what this engine would compute. The file's answer wins, and so does every
 /// formula reading it.
 #[test]
@@ -138,7 +139,7 @@ fn an_unsupported_function_opens_showing_its_cached_value() {
     );
 }
 
-/// **XL-FEAT-005/006, on save.** Every formula comes back as the file wrote
+/// **On save.** Every formula comes back as the file wrote
 /// it — prefix included — with the value the file cached.
 #[test]
 fn formulas_the_engine_cannot_compute_or_parse_survive_an_edited_save() {
@@ -196,7 +197,7 @@ fn formulas_the_engine_cannot_compute_or_parse_survive_an_edited_save() {
     );
 }
 
-/// **XL-FEAT-007.** The sparkline group, and every namespace it uses, is still
+/// The sparkline group, and every namespace it uses, is still
 /// in the sheet after an unrelated edit.
 #[test]
 fn a_worksheet_ext_lst_survives_an_edited_save() {
@@ -252,8 +253,8 @@ fn a_follower_of_an_unreadable_shared_master_is_named_in_the_save_loss() {
     let sheet = concat!(
         r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>"#,
         // The intersection operator (a space), which this parser does not read.
-        // The example was an array constant until XL-FEAT-014 made that one
-        // readable — and the follower then expanded, as it should.
+        // The example was an array constant until an earlier change made that
+        // one readable — and the follower then expanded, as it should.
         r#"<row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">SUM(B1:C2 C1:D2)+B1</f><v>3</v></c></row>"#,
         r#"<row r="2"><c r="A2"><f t="shared" si="0"/><v>3</v></c></row>"#,
         "</sheetData></worksheet>"

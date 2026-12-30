@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Paste as picture (`docs/153` `text.paste-as-picture`): lay clipboard content
-//! out with the engine and hand back a PNG of it, trimmed to its ink.
+//! Paste as picture: lay clipboard content out with the engine and hand back a
+//! PNG of it, trimmed to its ink.
 //!
-//! Word's Paste Special ▸ Picture and ONLYOFFICE's paste-as-image both turn the
-//! clipboard into an image of how it LOOKS. Rasterising in the browser (an HTML
-//! fragment drawn into a `<canvas>` through an SVG `foreignObject`) would draw
-//! it with the browser's fonts and CSS, not the document's, taint the canvas on
-//! any cross-origin image, and still not match what pasting the same content as
+//! Word's Paste Special ▸ Picture turns the clipboard into an image of how it
+//! LOOKS. Rasterising in the browser (an HTML fragment drawn into a `<canvas>`
+//! through an SVG `foreignObject`) would draw it with the browser's fonts and
+//! CSS, not the document's, taint the canvas on any cross-origin image, and
+//! still not match what pasting the same content as
 //! text would have produced. So the engine does it, with the pipeline that
 //! paints pages:
 //!

@@ -1,5 +1,5 @@
 //! Rectangular table-cell selection: the grid geometry and the merged-cell
-//! expansion rule (row TBL-16).
+//! expansion rule.
 //!
 //! A [`TableCellSelection`] is an anchor cell plus a focus cell — the cell a drag
 //! started in and the cell it is currently over. The rectangle they describe is

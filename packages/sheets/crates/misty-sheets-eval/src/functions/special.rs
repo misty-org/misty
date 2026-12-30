@@ -4,7 +4,7 @@
 //! statistics: several distributions are defined in terms of them, and their
 //! accuracy is the accuracy of everything built on top.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -349,7 +349,7 @@ pub(crate) fn eval_betainv(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) 
     Value::Number(lo + (hi - lo) * (a + b) / 2.0)
 }
 
-// --- The 2010 distribution names (XL-FEAT-013) -----------------------------
+// --- The 2010 distribution names -----------------------------
 //
 // Excel 2010 renamed the distributions and, in renaming them, changed what
 // several of them answer: `CHIDIST`, `FDIST` and `TDIST` are upper tails, while

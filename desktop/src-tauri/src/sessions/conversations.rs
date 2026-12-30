@@ -1,9 +1,9 @@
 //! The conversations this computer runs: saved here first, then sent to the server for the owner's other devices.
 
 use misty_agents::engine::clean_turn::clean_own_turn;
+use misty_core::storage::store::Store;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
-use misty_core::storage::store::Store;
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;

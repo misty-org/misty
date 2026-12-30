@@ -10,6 +10,7 @@ import {
 import { spaceIcons } from "@misty/ui";
 import {
   Bot,
+  Building2,
   CalendarClock,
   CalendarDays,
   Folder,
@@ -18,7 +19,7 @@ import {
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
-import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/space_navigation";
+import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
 
 export interface SearchPlace {
   id: string;
@@ -40,7 +41,7 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
         label: "Work",
         icon: spaceIcons.agents,
         keywords: ["workspaces", "agents"],
-        open: () => go("/work"),
+        open: () => go("/build"),
       },
     ];
     if (spaceId)
@@ -73,13 +74,21 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
         id: "bots",
         label: "Bots",
         icon: Bot,
+        keywords: ["schedules", "cron", "recurring"],
         open: () => go("/bots"),
+      },
+      {
+        id: "office",
+        label: "Office",
+        icon: Building2,
+        keywords: ["agents", "working", "activity", "map", "desks", "lounge"],
+        open: () => go("/office"),
       },
       {
         id: "automations",
         label: "Automations",
         icon: CalendarClock,
-        keywords: ["schedules", "cron", "recurring"],
+        keywords: ["workflows", "schedules", "integrations", "accounts", "secrets", "tables"],
         open: () => go("/automations"),
       },
       {

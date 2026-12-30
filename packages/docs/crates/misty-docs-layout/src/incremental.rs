@@ -1,8 +1,8 @@
 //! Incremental wiring — the bridge that turns `repaginate` into an editor loop.
 //!
 //! The paginator ([`crate::paginate`]) already knows how to re-flow only the
-//! neighborhood of an edit (`repaginate`, the stabilization halt, `43-…` §3.4,
-//! §7.4). This module wires that machinery to what an editor actually has after a
+//! neighborhood of an edit (`repaginate`, the stabilization halt).
+//! This module wires that machinery to what an editor actually has after a
 //! model transaction — a set of changed node ids — and adds the two pieces that
 //! make the incremental engine usable:
 //!
@@ -25,7 +25,7 @@
 //!    There used to be a third entry here, `paginate_viewport`, which
 //!    paginated the whole galley and then windowed the result. It was removed
 //!    rather than kept: it required the full paint tier to exist before it
-//!    could return a window, which is the precise misreading `docs/113` §2
+//!    could return a window, which is the precise misreading the design
 //!    warns against, and it had no consumer. `window_of` is what it looked
 //!    like it was.
 //!
@@ -45,7 +45,7 @@ use crate::units::Twip;
 // --- Dirty tracking --------------------------------------------------------
 
 /// The set of model nodes a transaction reported as changed — the *damage set*
-/// at block granularity (`43-…` §7.4 step 1). An editor collects the node ids a
+/// at block granularity. An editor collects the node ids a
 /// `misty-docs-model` edit touched (a run rewritten, a paragraph split/joined,
 /// properties changed) and hands them here; the incremental engine uses them to
 /// invalidate exactly the affected galley fragments and cached paragraph lines.
@@ -88,7 +88,7 @@ impl DirtySet {
     /// An ordinary damage set is only a *hint*: the galley cache re-derives every
     /// paragraph's content hash and compares, so a caller that forgets a node is
     /// still served a correct layout — at `O(document)` per edit, which is the
-    /// cost `docs/107` B1 forbids. A complete set is the
+    /// cost the design forbids. A complete set is the
     /// **validity stamp** that lets the cache skip re-deriving a clean
     /// paragraph altogether, which is what makes the work proportional to the
     /// edit rather than to the document.

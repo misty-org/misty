@@ -27,6 +27,7 @@ export interface Column<Item> {
 /** One of the page's lists as a table: a search, its buttons, then a row for each thing. */
 export function Listing<Item extends { id: string }>({
   title,
+  tabs,
   items,
   problem,
   reload,
@@ -43,6 +44,8 @@ export function Listing<Item extends { id: string }>({
   body,
 }: {
   title: string;
+  /** The other lists of the same place. */
+  tabs?: ReactNode;
   items: readonly Item[] | undefined;
   problem?: string;
   reload(): void;
@@ -69,12 +72,15 @@ export function Listing<Item extends { id: string }>({
         <FramedBar
           aria-label={title}
           start={
-            <SearchField
-              aria-label={`Search ${title.toLowerCase()}`}
-              placeholder={`Search ${title.toLowerCase()}`}
-              value={search}
-              onChange={(event) => onSearch(event.target.value)}
-            />
+            <>
+              {tabs}
+              <SearchField
+                aria-label={`Search ${title.toLowerCase()}`}
+                placeholder={`Search ${title.toLowerCase()}`}
+                value={search}
+                onChange={(event) => onSearch(event.target.value)}
+              />
+            </>
           }
         >
           {actions}

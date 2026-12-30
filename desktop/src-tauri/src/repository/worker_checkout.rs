@@ -5,8 +5,8 @@
 use super::{clones, git::Git, worktree};
 use crate::agents::run_control::worker_target::Selection;
 use misty_core::files::fs;
-use std::path::{Path, PathBuf};
 use misty_core::storage::store::Store;
+use std::path::{Path, PathBuf};
 
 const REFUSED: &str =
     "Open a linked thread at its original base commit before starting a detached worker.";

@@ -1,4 +1,4 @@
-import type { CoreBlock, Field } from "./types.ts";
+import type { CoreBlock, Field, ServiceAccountField } from "./types.ts";
 
 const agentFields: Field[] = [
   { id: "agent", title: "Agent", type: "agent" },
@@ -13,6 +13,16 @@ const agentFields: Field[] = [
 
 const option = (id: string, label: string) => ({ id, label });
 const when = (field: string, value: unknown) => ({ field, value });
+
+/** Whose doings may start a run. The program checks it before anything starts. */
+const people = (names: string): Field => ({
+  id: "people",
+  title: "Who can start it",
+  type: "long-input",
+  rows: 2,
+  placeholder: "Only you",
+  description: `${names} You always can. When this is empty, nothing anyone else does starts it.`,
+});
 
 /** Everything a workflow can be made of besides services. */
 export const coreBlocks: readonly CoreBlock[] = [
@@ -37,6 +47,255 @@ export const coreBlocks: readonly CoreBlock[] = [
       { id: "inputs", title: "Inputs", type: "inputs" },
     ],
     outputs: { time: { type: "string", description: "When it was due" } },
+  },
+  {
+    type: "github_trigger",
+    name: "GitHub",
+    group: "triggers",
+    description: "Run it when something happens to a pull request",
+    fields: [
+      { id: "account", title: "Account", type: "account", service: "github_v3", required: true },
+      {
+        id: "event",
+        title: "When",
+        type: "dropdown",
+        default: "opened",
+        options: [
+          option("opened", "A pull request is opened"),
+          option("updated", "A pull request gets new commits"),
+          option("merged", "A pull request is merged"),
+          option("review", "A review is submitted"),
+          option("check_failed", "A check fails"),
+        ],
+      },
+      {
+        id: "repository",
+        title: "Repositories",
+        type: "long-input",
+        rows: 2,
+        placeholder: "owner/name",
+        description: "One on each line, ten at most.",
+        required: true,
+      },
+      {
+        id: "base",
+        title: "Base branch",
+        type: "short-input",
+        placeholder: "Any branch",
+        description: "For a failed check, the branch itself is watched too.",
+      },
+      { id: "label", title: "Label", type: "short-input", placeholder: "Any label" },
+      people("GitHub names, one on each line."),
+    ],
+    outputs: {
+      event: { type: "string", description: "What happened" },
+      repository: { type: "string", description: "The repository, as owner/name" },
+      number: { type: "number", description: "The pull request's number" },
+      title: { type: "string", description: "Its title" },
+      body: { type: "string", description: "Its description" },
+      author: { type: "string", description: "Who opened it" },
+      url: { type: "string", description: "Its address" },
+      branch: { type: "string", description: "Its branch" },
+      base: { type: "string", description: "The branch it goes into" },
+      commit: { type: "string", description: "Its newest commit" },
+      labels: { type: "json", description: "Its labels" },
+      draft: { type: "boolean", description: "Whether it is a draft" },
+      mergedBy: { type: "string", description: "Who merged it" },
+      pushedBy: { type: "string", description: "Who pushed the newest commit" },
+      review: { type: "json", description: "The review: state, text, author and url" },
+      checkNames: { type: "string", description: "The checks that failed" },
+      checks: { type: "json", description: "The checks that failed, with their addresses" },
+    },
+  },
+  {
+    type: "linear_trigger",
+    name: "Linear",
+    group: "triggers",
+    description: "Run it when something happens to an issue",
+    fields: [
+      { id: "account", title: "Account", type: "account", service: "linear_v2", required: true },
+      {
+        id: "event",
+        title: "When",
+        type: "dropdown",
+        default: "assigned",
+        options: [
+          option("created", "An issue is created"),
+          option("changed", "An issue changes"),
+          option("labelled", "An issue gets a label"),
+          option("assigned", "An issue is assigned"),
+        ],
+      },
+      {
+        id: "team",
+        title: "Team",
+        type: "short-input",
+        placeholder: "Any team, or a key like ENG",
+      },
+      { id: "project", title: "Project", type: "short-input", placeholder: "Any project" },
+      { id: "label", title: "Label", type: "short-input", placeholder: "Any label" },
+      {
+        id: "assignee",
+        title: "Assigned to",
+        type: "short-input",
+        placeholder: "The account's own user",
+        description: "An email address. Empty means the user the key belongs to.",
+        condition: when("event", "assigned"),
+      },
+      people("Email addresses, one on each line."),
+    ],
+    outputs: {
+      event: { type: "string", description: "What happened" },
+      id: { type: "string", description: "The issue's ID" },
+      identifier: { type: "string", description: "Its short name, such as ENG-12" },
+      title: { type: "string", description: "Its title" },
+      text: { type: "string", description: "Its description" },
+      url: { type: "string", description: "Its address" },
+      state: { type: "string", description: "Its state" },
+      team: { type: "string", description: "The team's key" },
+      project: { type: "string", description: "Its project" },
+      labels: { type: "json", description: "Its labels" },
+      assignee: { type: "string", description: "Who it is assigned to" },
+      author: { type: "string", description: "Who did this" },
+      change: { type: "json", description: "What changed: from, to, labels and assignee" },
+    },
+  },
+  {
+    type: "slack_trigger",
+    name: "Slack",
+    group: "triggers",
+    description: "Run it when someone writes in Slack",
+    fields: [
+      {
+        id: "account",
+        title: "Account",
+        type: "account",
+        service: "slack_v2",
+        description: "It needs an app-level token too, which you add to the account.",
+        required: true,
+      },
+      {
+        id: "event",
+        title: "When",
+        type: "dropdown",
+        default: "mention",
+        options: [
+          option("mention", "Someone mentions it"),
+          option("message", "Someone writes a message"),
+          option("reaction", "Someone reacts to a message"),
+        ],
+      },
+      {
+        id: "channel",
+        title: "Channels",
+        type: "long-input",
+        rows: 2,
+        placeholder: "Any channel it is in",
+        description: "One on each line, such as #dev.",
+      },
+      {
+        id: "reaction",
+        title: "Reaction",
+        type: "short-input",
+        placeholder: "Any reaction, or a name like eyes",
+        condition: when("event", "reaction"),
+      },
+      people(
+        "Email addresses or member IDs, one on each line. With a bot's token, list yourself too.",
+      ),
+    ],
+    outputs: {
+      event: { type: "string", description: "What happened" },
+      text: { type: "string", description: "The message" },
+      author: { type: "string", description: "Who wrote it" },
+      by: { type: "string", description: "Who did this" },
+      byId: { type: "string", description: "Their member ID" },
+      channel: { type: "string", description: "The channel's ID" },
+      channelName: { type: "string", description: "The channel's name" },
+      ts: { type: "string", description: "The message's own time, which Slack calls ts" },
+      thread: { type: "string", description: "The thread it is in" },
+      reaction: { type: "string", description: "The reaction" },
+      url: { type: "string", description: "The message's address" },
+    },
+  },
+  {
+    type: "sentry_trigger",
+    name: "Sentry",
+    group: "triggers",
+    description: "Run it when an error is new or comes back",
+    fields: [
+      { id: "account", title: "Account", type: "account", service: "sentry_v2", required: true },
+      {
+        id: "event",
+        title: "When",
+        type: "dropdown",
+        default: "new",
+        options: [
+          option("new", "An error is new"),
+          option("returning", "A fixed error comes back"),
+        ],
+      },
+      {
+        id: "organization",
+        title: "Organization",
+        type: "short-input",
+        placeholder: "Its short name in Sentry's addresses",
+        required: true,
+      },
+      {
+        id: "project",
+        title: "Project",
+        type: "short-input",
+        placeholder: "Its short name in Sentry's addresses",
+        required: true,
+      },
+    ],
+    outputs: {
+      event: { type: "string", description: "What happened" },
+      id: { type: "string", description: "The issue's ID" },
+      shortId: { type: "string", description: "Its short name" },
+      title: { type: "string", description: "The error" },
+      culprit: { type: "string", description: "Where it happened" },
+      level: { type: "string", description: "How bad it is" },
+      project: { type: "string", description: "The project" },
+      count: { type: "string", description: "How often it happened" },
+      users: { type: "number", description: "How many people it hit" },
+      firstSeen: { type: "string", description: "When it was first seen" },
+      lastSeen: { type: "string", description: "When it was last seen" },
+      url: { type: "string", description: "Its address" },
+    },
+  },
+  {
+    type: "chat_trigger",
+    name: "Finished chat",
+    group: "triggers",
+    description: "Run it when an agent finishes in a chat of yours",
+    fields: [
+      {
+        id: "event",
+        title: "When",
+        type: "dropdown",
+        default: "any",
+        options: [
+          option("any", "A chat finishes, well or not"),
+          option("done", "A chat finishes well"),
+          option("failed", "A chat fails"),
+        ],
+      },
+      {
+        id: "folder",
+        title: "Folder",
+        type: "short-input",
+        placeholder: "Any folder, or its full path",
+      },
+    ],
+    outputs: {
+      event: { type: "string", description: "What happened" },
+      chat: { type: "string", description: "The chat's ID" },
+      state: { type: "string", description: "done or failed" },
+      folder: { type: "string", description: "The folder it worked in" },
+      answer: { type: "string", description: "The last thing the agent said" },
+    },
   },
   {
     type: "agent",
@@ -87,6 +346,86 @@ export const coreBlocks: readonly CoreBlock[] = [
       content: { type: "string", description: "What the agent answered" },
       agent: { type: "string", description: "Which agent answered" },
       toolCalls: { type: "json", description: "The tools it used" },
+    },
+  },
+  {
+    type: "build_chat",
+    name: "Build chat",
+    group: "blocks",
+    description: "Let an agent work in a folder, in a chat and a branch of its own",
+    fields: [
+      {
+        id: "prompt",
+        title: "Work",
+        type: "long-input",
+        placeholder: "What the agent should do",
+        required: true,
+      },
+      {
+        id: "folders",
+        title: "Folder",
+        type: "folders",
+        description:
+          "When none of these fits, or two do, Misty asks you which one and waits. With no folder here it always asks.",
+      },
+      ...agentFields,
+      {
+        id: "mode",
+        title: "Permissions",
+        type: "dropdown",
+        default: "ask",
+        options: [
+          option("ask", "Ask before it changes something"),
+          option("approved_ahead", "Edit without asking"),
+        ],
+      },
+      {
+        id: "title",
+        title: "Chat title",
+        type: "short-input",
+        placeholder: "What started it",
+        advanced: true,
+      },
+      {
+        id: "base",
+        title: "Start from branch",
+        type: "short-input",
+        placeholder: "What the folder has open now",
+        description: "The newest version of it is fetched first.",
+        advanced: true,
+      },
+    ],
+    outputs: {
+      answer: { type: "string", description: "The last thing the agent said" },
+      chat: { type: "string", description: "The chat's ID" },
+      folder: { type: "string", description: "The folder it worked in" },
+      branch: { type: "string", description: "The chat's branch" },
+    },
+  },
+  {
+    type: "bot",
+    name: "Bot",
+    group: "blocks",
+    description: "Ask one of your Bots on this computer to do something in its chat",
+    fields: [
+      {
+        id: "bot",
+        title: "Bot",
+        type: "bot",
+        required: true,
+      },
+      {
+        id: "prompt",
+        title: "Instructions",
+        type: "long-input",
+        placeholder: "What the Bot should do",
+        required: true,
+      },
+    ],
+    outputs: {
+      answer: { type: "string", description: "What the Bot replied" },
+      bot: { type: "string", description: "The Bot's ID" },
+      chat: { type: "string", description: "The Bot's chat ID" },
     },
   },
   {
@@ -632,9 +971,18 @@ export const coreBlocks: readonly CoreBlock[] = [
   },
 ];
 
+/** What an account keeps besides what the service's own blocks need. */
+export const accountExtras: Readonly<Record<string, readonly ServiceAccountField[]>> = {
+  slack_v2: [
+    { id: "appToken", label: "App-level token, to start workflows", secret: true, optional: true },
+  ],
+};
+
 const byType = new Map(coreBlocks.map((block) => [block.type, block]));
 
 export const coreBlock = (type: string): CoreBlock | undefined => byType.get(type);
-export const isTrigger = (type: string): boolean => type === "start" || type === "schedule";
+export const isTrigger = (type: string): boolean => byType.get(type)?.group === "triggers";
+/** Whether it waits for something to happen in a service or in Misty. */
+export const isListener = (type: string): boolean => type.endsWith("_trigger") && isTrigger(type);
 export const isContainer = (type: string): boolean => type === "loop" || type === "parallel";
 export const isService = (type: string): boolean => !byType.has(type);

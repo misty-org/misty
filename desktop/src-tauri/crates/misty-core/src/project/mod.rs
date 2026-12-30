@@ -14,7 +14,6 @@ pub mod folder_watch;
 pub mod forge;
 pub mod git;
 pub mod git_address;
-mod git_blame;
 pub mod git_client;
 pub mod git_commit_actions;
 pub mod git_conflicts;
@@ -28,13 +27,15 @@ mod git_worktree;
 pub mod html_preview;
 pub mod item_changes;
 pub mod path;
+pub mod port_forward;
 pub mod repo_scripts;
 pub mod run_files;
 pub mod run_log;
 pub mod run_snapshots;
 pub mod scrub;
-mod search_path;
+pub mod search_path;
 pub mod shared_workspace;
+pub mod shell_config;
 #[cfg(test)]
 mod test_repo;
 

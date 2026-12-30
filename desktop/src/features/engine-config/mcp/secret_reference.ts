@@ -1,5 +1,6 @@
 // Only a pointer is saved. No provider credential ever passes through React.
 import { isOnePasswordAccount, isOnePasswordReference, type OnePasswordCheck } from "@misty/ui";
+import { ENGINE_NAMES } from "@misty/work/engines/engine_names";
 import { invoke } from "@/native/invoke";
 import type { McpAddRequest } from "./api";
 import type { McpEngineId, McpInventory } from "./types";
@@ -15,10 +16,10 @@ export type SecretServer = {
 };
 
 export const engineLabel: Record<McpEngineId, string> = {
-  claude: "Claude Code",
-  codex: "Codex",
-  grok: "Grok",
-  agy: "Antigravity",
+  claude: ENGINE_NAMES.claude,
+  codex: ENGINE_NAMES.codex,
+  grok: ENGINE_NAMES.grok,
+  agy: ENGINE_NAMES.agy,
 };
 
 export function destinations(inventory: McpInventory | null, destination: Destination) {

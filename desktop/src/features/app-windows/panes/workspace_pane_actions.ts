@@ -1,13 +1,11 @@
 import { normalizeDockingLayout, validDockingLayout } from "@/shell/docking_layout";
 import { traversePaneHistory } from "./pane_history";
-import { appendTab, layoutTabs, activateTab } from "./layout_tabs";
+import { layoutTabs, activateTab } from "./layout_tabs";
 import {
   collapseEmptyDockLeaves,
-  createDockId,
   createDockLeaf,
   dockLeaves,
   dockTreeViews,
-  fillEmptyDockLeaves,
   findDockLeaf,
   insertDockSplit,
   splitKeepsGrid,
@@ -23,6 +21,11 @@ import {
   removeDockView,
 } from "@/features/app-windows/tabs/workspace_view_operations";
 import { maxWorkspacePanes } from "@/features/app-windows/tabs/workspace_views";
+import {
+  pushClosedWorkspaceItem,
+  rememberClosedWorkspacePane,
+} from "@/features/app-windows/tabs/closed_workspace_items";
+import { pageHasTabs, pageOfRoute } from "@/features/app-windows/tabs/pages";
 import { createDefaultWorkspaceView } from "@/features/app-windows/tabs/workspace_default_view";
 import type { StoreApi } from "zustand";
 import type { WorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
@@ -37,15 +40,11 @@ export function workspacePaneActions(
   | "moveView"
   | "dockView"
   | "dockViews"
-  | "detachPaneToTab"
-  | "reorderPaneViews"
-  | "reorderView"
   | "splitPane"
   | "closePane"
   | "movePane"
   | "swapPanes"
   | "setWindowDockingLayout"
-  | "fillEmptyPanes"
   | "updateSplitRatio"
 > {
   return {
@@ -54,11 +53,7 @@ export function workspacePaneActions(
         pane = findDockLeaf(current.layout.root, paneId ?? current.layout.focusedPaneId);
       if (!pane) return null;
       const next = traversePaneHistory(pane, delta);
-      if (
-        !next ||
-        (pane.views[0]?.id !== next.views[0]?.id && !canCloseWorkspaceView(pane.views[0]))
-      )
-        return null;
+      if (!next) return null;
       set(
         withLayout(current, {
           ...current.layout,
@@ -66,11 +61,11 @@ export function workspacePaneActions(
           focusedPaneId: pane.id,
         }),
       );
-      return next.views[0] ?? null;
+      return next.views.find((view) => view.id === next.activeViewId) ?? next.views[0] ?? null;
     },
     moveView: (tabId, paneId, index) => get().dockView(tabId, paneId, "center", index),
     dockView: (tabId, paneId, zone, index) => get().dockViews([tabId], paneId, zone, index),
-    dockViews: (tabIds, paneId, zone) => {
+    dockViews: (tabIds, paneId, zone, index) => {
       const current = get();
       if (tabIds.length !== 1) return false;
       const source = layoutTabs(current.layout).find((tab) =>
@@ -84,14 +79,45 @@ export function workspacePaneActions(
         source &&
         dockLeaves(source.root).find((pane) => pane.views.some((view) => view.id === tabIds[0]));
       const moving = sourcePane?.views.find((view) => view.id === tabIds[0]);
-      if (!source || !targetTab || !target || !moving || !sourcePane || sourcePane.id === paneId)
-        return false;
+      if (!source || !targetTab || !target || !moving || !sourcePane) return false;
+      const samePane = sourcePane.id === paneId;
+      if (samePane) {
+        if (sourcePane.views.length < 2) return false;
+        if (zone === "center") {
+          if (index === undefined) return false;
+          const views = sourcePane.views.filter((view) => view.id !== moving.id);
+          views.splice(index, 0, moving);
+          const root = mapDockLeaf(source.root, paneId, (pane) => ({ ...pane, views }));
+          const tabs = layoutTabs(current.layout).map((tab) =>
+            tab.id === source.id ? { ...tab, root } : tab,
+          );
+          set(
+            withLayout(
+              current,
+              activateTab({ ...current.layout, tabs }, current.layout.activeTabId ?? source.id),
+            ),
+          );
+          return true;
+        }
+      }
       if (zone !== "center" && dockLeaves(targetTab.root).length >= maxWorkspacePanes) return false;
       if (zone !== "center" && !splitKeepsGrid(targetTab.root, paneId, zone)) return false;
       const same = source.id === targetTab.id;
       let sourceRoot = source.root;
       let targetRoot = targetTab.root;
-      if (zone === "center") {
+      const shown = target.views.find((view) => view.id === target.activeViewId) ?? target.views[0];
+      const page = pageOfRoute(moving.route);
+      const joins =
+        !shown || shown.placeholder || (pageHasTabs(page) && pageOfRoute(shown.route) === page);
+      if (zone === "center" && joins) {
+        sourceRoot = removeDockView(sourceRoot, moving.id);
+        targetRoot = mapDockLeaf(same ? sourceRoot : targetRoot, paneId, (pane) => {
+          const views = pane.views.filter((view) => !view.placeholder);
+          views.splice(index ?? views.length, 0, moving);
+          return { ...pane, views, activeViewId: moving.id };
+        });
+      } else if (zone === "center") {
+        // Two pages never share a row of tabs, so their panes trade places.
         sourceRoot = mapDockLeaf(sourceRoot, sourcePane.id, (pane) => ({
           ...pane,
           views: target.views,
@@ -100,13 +126,18 @@ export function workspacePaneActions(
         }));
         targetRoot = mapDockLeaf(same ? sourceRoot : targetRoot, paneId, (pane) => ({
           ...pane,
-          views: [moving],
+          views: sourcePane.views,
           activeViewId: moving.id,
           history: sourcePane.history,
         }));
       } else {
         sourceRoot = removeDockView(sourceRoot, moving.id);
-        targetRoot = insertDockSplit(same ? sourceRoot : targetRoot, paneId, sourcePane, zone);
+        targetRoot = insertDockSplit(
+          same ? sourceRoot : targetRoot,
+          paneId,
+          sourcePane.views.length > 1 ? createDockLeaf([moving]) : sourcePane,
+          zone,
+        );
       }
       const destinationRoot = collapseEmptyDockLeaves(targetRoot)!;
       const sourceRemaining = collapseEmptyDockLeaves(sourceRoot);
@@ -118,43 +149,19 @@ export function workspacePaneActions(
           return [{ ...tab, root: destinationRoot, focusedPaneId: destinationPane.id }];
         if (tab.id !== source.id) return [tab];
         return sourceRemaining
-          ? [{ ...tab, root: sourceRemaining, focusedPaneId: dockLeaves(sourceRemaining)[0].id }]
+          ? [
+              {
+                ...tab,
+                root: sourceRemaining,
+                focusedPaneId: findDockLeaf(sourceRemaining, tab.focusedPaneId)
+                  ? tab.focusedPaneId
+                  : dockLeaves(sourceRemaining)[0].id,
+              },
+            ]
           : [];
       });
       set(withLayout(current, activateTab({ ...current.layout, tabs }, targetTab.id)));
       return true;
-    },
-    detachPaneToTab: (viewId) => {
-      const current = get();
-      const source = layoutTabs(current.layout).find((tab) =>
-        dockTreeViews(tab.root).some((view) => view.id === viewId),
-      );
-      if (!source) return false;
-      if (dockLeaves(source.root).length === 1) return get().focusView(viewId);
-      const pane = dockLeaves(source.root).find((pane) => pane.views[0]?.id === viewId)!;
-      const root = removeDockLeaf(source.root, pane.id)!;
-      const updated = { ...source, root, focusedPaneId: dockLeaves(root)[0].id };
-      const newTab = { id: createDockId("tab"), root: pane, focusedPaneId: pane.id };
-      const tabs = layoutTabs(current.layout).map((tab) => (tab.id === source.id ? updated : tab));
-      set(
-        withLayout(current, appendTab(activateTab({ ...current.layout, tabs }, source.id), newTab)),
-      );
-      return true;
-    },
-    reorderPaneViews: (_paneId, ids) => {
-      const tabs = layoutTabs(get().layout);
-      const order = ids
-        .map((id) => tabs.find((tab) => dockTreeViews(tab.root).some((view) => view.id === id))?.id)
-        .filter((id): id is string => Boolean(id));
-      if (order.length === tabs.length) get().reorderTabs(order);
-    },
-    reorderView: (_paneId, tabId, index) => {
-      const tabs = layoutTabs(get().layout);
-      const moving = tabs.find((tab) => dockTreeViews(tab.root).some((view) => view.id === tabId));
-      if (!moving) return;
-      const ids = tabs.filter((tab) => tab.id !== moving.id).map((tab) => tab.id);
-      ids.splice(Math.max(0, Math.min(index, ids.length)), 0, moving.id);
-      get().reorderTabs(ids);
     },
     splitPane: (paneId, direction, tabId) => {
       const current = get();
@@ -179,9 +186,27 @@ export function workspacePaneActions(
       return leaf.id;
     },
     closePane: (paneId) => {
-      const pane = findDockLeaf(get().layout.root, paneId);
-      if (dockLeaves(get().layout.root).length > 1 && pane?.views[0])
-        get().closeView(pane.views[0].id, paneId);
+      const current = get();
+      const pane = findDockLeaf(current.layout.root, paneId);
+      const view = pane?.views.find((item) => item.id === pane.activeViewId) ?? pane?.views[0];
+      const root = removeDockLeaf(current.layout.root, paneId);
+      if (!pane || !view || !root) return false;
+      if (!pane.views.every((item) => canCloseWorkspaceView(item))) return false;
+      const owner = layoutTabs(current.layout).find((tab) => findDockLeaf(tab.root, paneId));
+      set({
+        ...withLayout(current, {
+          ...current.layout,
+          root,
+          focusedPaneId: findDockLeaf(root, current.layout.focusedPaneId)
+            ? current.layout.focusedPaneId
+            : dockLeaves(root)[0].id,
+        }),
+        closedItems: pushClosedWorkspaceItem(current.closedItems, {
+          ...rememberClosedWorkspacePane(current.layout, pane, view, current.activeWindowId),
+          tabId: owner?.id,
+        }),
+      });
+      return true;
     },
     movePane: (paneId, direction, targetPaneId) => {
       const current = get();
@@ -204,14 +229,6 @@ export function workspacePaneActions(
     setWindowDockingLayout: (dockingLayout) => {
       if (!validDockingLayout(dockingLayout)) return;
       set({ dockingLayout: normalizeDockingLayout(dockingLayout) });
-    },
-    fillEmptyPanes: () => {
-      set((current) => {
-        const root = fillEmptyDockLeaves(current.layout.root, () => createDefaultWorkspaceView());
-        return root === current.layout.root
-          ? current
-          : withLayout(current, { ...current.layout, root });
-      });
     },
     updateSplitRatio: (splitId, ratio) => {
       set((current) => {

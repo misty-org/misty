@@ -7,7 +7,7 @@ pub async fn browser_webviews_set_overlay_active(
     app: AppHandle,
     active: bool,
 ) -> Result<(), String> {
-    remember_main_macos_webview(&app, caller.window().label())?;
+    remember_main_macos_webview(&app, caller.window().label()).await?;
     if let Ok(mut map) = renderers().lock() {
         map.entry(caller.window().label().to_owned())
             .or_default()

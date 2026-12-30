@@ -22,6 +22,7 @@ export { openSignInSheet, useSignInSheetStore } from "./sign-in-sheet/sign_in_sh
 export { useNativeSessionStore } from "./native-session";
 
 export { AccountRemovalSection, AccountSection } from "./settings/AccountSection";
+export { AlertKindsSection } from "./settings/AlertKindsSection";
 export { PasswordSection } from "./settings/PasswordSection";
 export { ServerSection } from "./settings/ServerSection";
 export { ComputersSection, LiveHostDialog } from "./settings/ComputersSection";
@@ -52,7 +53,6 @@ export {
 export type {
   HostChangesResult,
   HostEngineSession,
-  HostFolderEntry,
   HostRunInfo,
   HostStatusResult,
   HostStreamHandle,
@@ -61,21 +61,15 @@ export type {
   TerminalStreamEvent,
 } from "@misty/work/host/host_types";
 export {
-  checkDeviceRunnable,
-  compatibleComputers,
   isComputerPlatform,
-  listReachableComputers,
   listUnifiedDevices,
   toUnifiedDevice,
-  type DeviceCompatibility,
   type UnifiedDevice,
 } from "./devices/device_compatibility";
 export {
   hostAnswerApproval,
   hostAttachTerminal,
   hostGetChanges,
-  hostListFolder,
-  hostReadFile,
   hostStopTurn,
   hostSubscribe,
   hostTerminalClose,
@@ -95,6 +89,15 @@ export {
   isDeviceCode,
 } from "./devices/device_code";
 export { deviceSignInAPI, type DeviceSignInStart } from "./devices/device_sign_in_api";
+export {
+  pairVerificationDigits,
+  phonePairingAPI,
+  type PhonePairingApproveResponse,
+  type PhonePairingClaim,
+  type PhonePairingOffer,
+  type PhonePairingState,
+  type PhonePairingStatus,
+} from "./devices/phone_pairing";
 export { useSessionsStore } from "./settings/sessions_store";
 export { DevicePreferencesBridge } from "./DevicePreferencesBridge";
 export { SecurityNotices } from "./SecurityNotices";

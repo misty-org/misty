@@ -47,6 +47,7 @@ impl Provider {
             windows: Vec::new(),
             credits: None,
             using_overage: None,
+            reset_credits: None,
             fetched_at: None,
             error: None,
             source: format!("{} usage", self.id()),
@@ -480,6 +481,7 @@ pub(super) fn cached(window: &str) -> Vec<ProviderLimits> {
                     windows: good.windows,
                     credits: good.credits,
                     using_overage: good.using_overage,
+                    reset_credits: good.reset_credits,
                     fetched_at: Some(good.fetched_at),
                     error: None,
                     source: format!("{} usage", provider.id()),
@@ -527,6 +529,7 @@ pub async fn engine_check_cli_usage<R: tauri::Runtime>(
                 windows: row.windows.clone(),
                 credits: row.credits.clone(),
                 using_overage: row.using_overage,
+                reset_credits: row.reset_credits.clone(),
                 fetched_at: row.fetched_at.unwrap_or_else(system_now_ms),
             },
         );

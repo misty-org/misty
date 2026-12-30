@@ -12,11 +12,11 @@
           "views": [
             {
               "id": "view-layout:one",
-              "surface": "agents",
-              "group_key": "tool:agents",
+              "surface": "work",
+              "group_key": "app:workbench",
               "instance_key": "view-layout:one",
-              "title": "Agents",
-              "route": "/agents?chat=one",
+              "title": "Build",
+              "route": "/build?chat=one",
               "sidebar": true,
               "state": null,
               "created_at": 1700000000000

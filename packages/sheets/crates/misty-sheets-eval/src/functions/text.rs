@@ -1,6 +1,6 @@
 //! Text: extraction, joining, case, encoding width and `TEXT` formatting.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -147,7 +147,7 @@ pub(crate) fn eval_value(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) ->
         Ok(s) => s,
         Err(e) => return Value::Error(e),
     };
-    // What typing the text into a cell would store (`XL-FEAT-019`).
+    // What typing the text into a cell would store.
     match crate::value::text_to_number(&text) {
         Some(n) => Value::Number(n),
         None => Value::Error(ErrorValue::Value),
@@ -256,7 +256,7 @@ pub(crate) fn eval_textjoin(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr])
     };
     // Joined as it goes, so a result past a cell's 32,767 characters is
     // `#VALUE!` (Microsoft documents it) as soon as it gets there — not after
-    // building the whole of it (`XL-FEAT-132`).
+    // building the whole of it.
     let mut out = String::new();
     let mut first = true;
     for arg in &args[2..] {

@@ -34,9 +34,8 @@ pub enum ErrorValue {
     /// know.
     Calc,
     /// `#BUSY!` — a custom function whose answer has not arrived
-    /// yet. Excel's and ONLYOFFICE's value for a call still computing
-    /// (ONLYOFFICE `sdkjs` `cErrorType.busy`). A file saved while a call is in
-    /// flight carries it; a reader that predates it shows the text.
+    /// yet. Excel's value for a call still computing. A file saved while a call
+    /// is in flight carries it; a reader that predates it shows the text.
     Busy,
 }
 

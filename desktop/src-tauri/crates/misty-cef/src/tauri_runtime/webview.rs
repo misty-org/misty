@@ -5,30 +5,32 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::{
-  Mutex,
-  atomic::{AtomicBool, Ordering},
-  mpsc,
+    Mutex,
+    atomic::{AtomicBool, Ordering},
+    mpsc,
 };
 
 use cef::*;
 use sha2::{Digest, Sha256};
 use tauri_runtime::{
-  Cookie, Error, Result, Runtime, UserEvent, WebviewDispatch,
-  dpi::{PhysicalPosition, PhysicalSize, Position, Rect, Size},
-  webview::{
-    DetachedWebview, InitializationScript, PendingWebview, UriSchemeProtocolHandler,
-    WebviewAttributes,
-  },
-  window::WindowId,
+    Cookie, Error, Result, Runtime, UserEvent, WebviewDispatch,
+    dpi::{PhysicalPosition, PhysicalSize, Position, Rect, Size},
+    webview::{
+        DetachedWebview, InitializationScript, PendingWebview, UriSchemeProtocolHandler,
+        WebviewAttributes,
+    },
+    window::WindowId,
 };
 use tauri_utils::{
-  Theme,
-  config::{BackgroundThrottlingPolicy, Color},
-  html::normalize_script_for_csp,
+    Theme,
+    config::{BackgroundThrottlingPolicy, Color},
+    html::normalize_script_for_csp,
 };
 use url::Url;
 
-use crate::tauri_runtime::cef_impl::{client as browser_client, cookie, request_context, request_handler};
+use crate::tauri_runtime::cef_impl::{
+    client as browser_client, cookie, request_context, request_handler,
+};
 use crate::tauri_runtime::runtime::{CefRuntime, Message, RuntimeContext, WinitCefApp};
 use crate::tauri_runtime::window::AppWindow;
 
@@ -38,11 +40,11 @@ use crate::tauri_runtime::window::AppWindow;
 /// [`tauri_runtime::WebviewDispatch::with_webview`].
 #[derive(Clone)]
 pub struct Webview {
-  browser: cef::Browser,
-  snapshot: WebviewSnapshot,
-  frame_navigation_state: crate::tauri_runtime::FrameNavigationState,
-  popups: Vec<Webview>,
-  opener: Option<crate::tauri_runtime::FrameNavigationState>,
+    browser: cef::Browser,
+    snapshot: WebviewSnapshot,
+    frame_navigation_state: crate::tauri_runtime::FrameNavigationState,
+    popups: Vec<Webview>,
+    opener: Option<crate::tauri_runtime::FrameNavigationState>,
 }
 
 /// Native state sampled on the CEF UI thread immediately before a
@@ -51,102 +53,105 @@ pub struct Webview {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct WebviewSnapshot {
-  /// Native browser identity, distinct for each popup.
-  pub browser_id: i32,
-  /// Native JavaScript dialog observation. Unknown is distinct from absent.
-  pub dialogs: crate::tauri_runtime::NativeDialogObservation,
-  /// All-frame document generation validated against the current native frame
-  /// identities and load state. `None` means document admission is unavailable.
-  pub document: Option<crate::tauri_runtime::NativeDocumentToken>,
-  /// Runtime window label; CEF-owned popups have no Tauri window label.
-  pub window_label: Option<String>,
-  /// Opaque lifetime of the runtime window. Labels and native handle values
-  /// may be reused after teardown; this token distinguishes their replacements.
-  /// `None` means the runtime could not observe a native window lifetime.
-  pub window: Option<crate::tauri_runtime::NativeWindowToken>,
-  /// Whether the actual native parent matches the observed native window.
-  /// `None` means the platform could not establish the relationship. A
-  /// CEF-owned popup always reports `None`, permanently rather than
-  /// transiently: CEF owns its native window, so there is no independently
-  /// observed parent for the runtime to check it against. Offscreen webviews
-  /// also report `None` because there is no native browser child.
-  pub parent_matches: Option<bool>,
-  /// Current bounds relative to the native parent, in the indicated DPI units.
-  /// Offscreen bounds are the requested layout, in logical pixels.
-  pub bounds: Option<Rect>,
-  /// Native view visibility. `None` means native inspection was unavailable.
-  /// Visibility is separate from occlusion, minimization, and page lifecycle.
-  /// Offscreen webviews report their requested visibility.
-  pub visible: Option<bool>,
+    /// Native browser identity, distinct for each popup.
+    pub browser_id: i32,
+    /// Native JavaScript dialog observation. Unknown is distinct from absent.
+    pub dialogs: crate::tauri_runtime::NativeDialogObservation,
+    /// All-frame document generation validated against the current native frame
+    /// identities and load state. `None` means document admission is unavailable.
+    pub document: Option<crate::tauri_runtime::NativeDocumentToken>,
+    /// Runtime window label; CEF-owned popups have no Tauri window label.
+    pub window_label: Option<String>,
+    /// Opaque lifetime of the runtime window. Labels and native handle values
+    /// may be reused after teardown; this token distinguishes their replacements.
+    /// `None` means the runtime could not observe a native window lifetime.
+    pub window: Option<crate::tauri_runtime::NativeWindowToken>,
+    /// Whether the actual native parent matches the observed native window.
+    /// `None` means the platform could not establish the relationship. A
+    /// CEF-owned popup always reports `None`, permanently rather than
+    /// transiently: CEF owns its native window, so there is no independently
+    /// observed parent for the runtime to check it against. Offscreen webviews
+    /// also report `None` because there is no native browser child.
+    pub parent_matches: Option<bool>,
+    /// Current bounds relative to the native parent, in the indicated DPI units.
+    /// Offscreen bounds are the requested layout, in logical pixels.
+    pub bounds: Option<Rect>,
+    /// Native view visibility. `None` means native inspection was unavailable.
+    /// Visibility is separate from occlusion, minimization, and page lifecycle.
+    /// Offscreen webviews report their requested visibility.
+    pub visible: Option<bool>,
 }
 
 impl Webview {
-  pub(crate) fn new(
-    browser: cef::Browser,
-    snapshot: WebviewSnapshot,
-    frame_navigation_state: crate::tauri_runtime::FrameNavigationState,
-  ) -> Self {
-    Self {
-      browser,
-      snapshot,
-      frame_navigation_state,
-      popups: Vec::new(),
-      opener: None,
+    pub(crate) fn new(
+        browser: cef::Browser,
+        snapshot: WebviewSnapshot,
+        frame_navigation_state: crate::tauri_runtime::FrameNavigationState,
+    ) -> Self {
+        Self {
+            browser,
+            snapshot,
+            frame_navigation_state,
+            popups: Vec::new(),
+            opener: None,
+        }
     }
-  }
 
-  /// Returns the native state sampled for this `with_webview` callback.
-  /// Retaining the handle does not refresh this observation.
-  pub fn snapshot(&self) -> &WebviewSnapshot {
-    &self.snapshot
-  }
+    /// Returns the native state sampled for this `with_webview` callback.
+    /// Retaining the handle does not refresh this observation.
+    pub fn snapshot(&self) -> &WebviewSnapshot {
+        &self.snapshot
+    }
 
-  /// Returns read-only live navigation state for this native browser lifetime.
-  /// Unlike `snapshot`, this handle follows subsequent native frame events.
-  pub fn frame_navigation_state(&self) -> &crate::tauri_runtime::FrameNavigationState {
-    &self.frame_navigation_state
-  }
+    /// Returns read-only live navigation state for this native browser lifetime.
+    /// Unlike `snapshot`, this handle follows subsequent native frame events.
+    pub fn frame_navigation_state(&self) -> &crate::tauri_runtime::FrameNavigationState {
+        &self.frame_navigation_state
+    }
 
-  pub(crate) fn set_opener(&mut self, opener: crate::tauri_runtime::FrameNavigationState) {
-    self.opener = Some(opener);
-  }
+    pub(crate) fn set_opener(&mut self, opener: crate::tauri_runtime::FrameNavigationState) {
+        self.opener = Some(opener);
+    }
 
-  /// Native CEF-owned popup descendants sampled in this same UI-thread callback.
-  /// Popup windows have no Tauri label and retain their actual CEF opener.
-  pub fn popups(&self) -> &[Webview] {
-    &self.popups
-  }
+    /// Native CEF-owned popup descendants sampled in this same UI-thread callback.
+    /// Popup windows have no Tauri label and retain their actual CEF opener.
+    pub fn popups(&self) -> &[Webview] {
+        &self.popups
+    }
 
-  /// Exact native opener lifetime, if this is a CEF-owned popup.
-  pub fn opener(&self) -> Option<&crate::tauri_runtime::FrameNavigationState> {
-    self.opener.as_ref()
-  }
+    /// Exact native opener lifetime, if this is a CEF-owned popup.
+    pub fn opener(&self) -> Option<&crate::tauri_runtime::FrameNavigationState> {
+        self.opener.as_ref()
+    }
 
-  /// Select an observed document within this runtime-owned browser family.
-  /// The returned snapshot is valid only for the current native callback.
-  pub fn for_document(&self, document: &crate::tauri_runtime::NativeDocumentToken) -> Option<&Webview> {
-    std::iter::once(self)
-      .chain(self.popups.iter())
-      .find(|view| view.snapshot.document.as_ref() == Some(document))
-  }
+    /// Select an observed document within this runtime-owned browser family.
+    /// The returned snapshot is valid only for the current native callback.
+    pub fn for_document(
+        &self,
+        document: &crate::tauri_runtime::NativeDocumentToken,
+    ) -> Option<&Webview> {
+        std::iter::once(self)
+            .chain(self.popups.iter())
+            .find(|view| view.snapshot.document.as_ref() == Some(document))
+    }
 
-  /// Returns the [`cef::Browser`] backing this webview.
-  ///
-  /// From the browser you can reach the rest of the CEF API, such as the
-  /// browser host, the main frame or the native window handle.
-  pub fn browser(&self) -> cef::Browser {
-    self.browser.clone()
-  }
+    /// Returns the [`cef::Browser`] backing this webview.
+    ///
+    /// From the browser you can reach the rest of the CEF API, such as the
+    /// browser host, the main frame or the native window handle.
+    pub fn browser(&self) -> cef::Browser {
+        self.browser.clone()
+    }
 }
 
 pub fn webview_version() -> tauri_runtime::Result<String> {
-  Ok(crate::tauri_runtime::downgrade::ChromiumVersion::embedded().to_string())
+    Ok(crate::tauri_runtime::downgrade::ChromiumVersion::embedded().to_string())
 }
 
 #[inline]
 fn color_to_argb(color: Color) -> u32 {
-  let (r, g, b, a) = color.into();
-  ((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | (b as u32)
+    let (r, g, b, a) = color.into();
+    ((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | (b as u32)
 }
 
 /// Maps the subset of [`WebviewAttributes`] that CEF's `BrowserSettings`
@@ -185,36 +190,36 @@ fn color_to_argb(color: Color) -> u32 {
 /// "unset", so a webview gets an opaque white background unless it asks to be
 /// transparent or names a color of its own.
 fn browser_settings_from_webview_attributes(
-  webview_attributes: &WebviewAttributes,
+    webview_attributes: &WebviewAttributes,
 ) -> cef::BrowserSettings {
-  cef::BrowserSettings {
-    javascript: cef::State::from(if webview_attributes.javascript_disabled {
-      cef::sys::cef_state_t::STATE_DISABLED
-    } else {
-      cef::sys::cef_state_t::STATE_ENABLED
-    }),
-    javascript_access_clipboard: cef::State::from(if webview_attributes.clipboard {
-      cef::sys::cef_state_t::STATE_ENABLED
-    } else {
-      cef::sys::cef_state_t::STATE_DISABLED
-    }),
-    background_color: match (
-      webview_attributes.background_color,
-      webview_attributes.transparent,
-    ) {
-      (Some(color), _) => color_to_argb(color),
-      (None, true) => 0x00_00_00_00,
-      (None, false) => 0xFF_FF_FF_FF,
-    },
-    // Browser chrome a Tauri window has no business showing: the status bubble is
-    // the link target that slides in over the bottom-left of the page on hover,
-    // and the zoom bubble the popup Chrome anchors to its (absent) toolbar on
-    // Ctrl+Plus. Both draw over the app's own UI; both are ignored under Alloy
-    // style.
-    chrome_status_bubble: cef::State::from(cef::sys::cef_state_t::STATE_DISABLED),
-    chrome_zoom_bubble: cef::State::from(cef::sys::cef_state_t::STATE_DISABLED),
-    ..Default::default()
-  }
+    cef::BrowserSettings {
+        javascript: cef::State::from(if webview_attributes.javascript_disabled {
+            cef::sys::cef_state_t::STATE_DISABLED
+        } else {
+            cef::sys::cef_state_t::STATE_ENABLED
+        }),
+        javascript_access_clipboard: cef::State::from(if webview_attributes.clipboard {
+            cef::sys::cef_state_t::STATE_ENABLED
+        } else {
+            cef::sys::cef_state_t::STATE_DISABLED
+        }),
+        background_color: match (
+            webview_attributes.background_color,
+            webview_attributes.transparent,
+        ) {
+            (Some(color), _) => color_to_argb(color),
+            (None, true) => 0x00_00_00_00,
+            (None, false) => 0xFF_FF_FF_FF,
+        },
+        // Browser chrome a Tauri window has no business showing: the status bubble is
+        // the link target that slides in over the bottom-left of the page on hover,
+        // and the zoom bubble the popup Chrome anchors to its (absent) toolbar on
+        // Ctrl+Plus. Both draw over the app's own UI; both are ignored under Alloy
+        // style.
+        chrome_status_bubble: cef::State::from(cef::sys::cef_state_t::STATE_DISABLED),
+        chrome_zoom_bubble: cef::State::from(cef::sys::cef_state_t::STATE_DISABLED),
+        ..Default::default()
+    }
 }
 
 /// Warns about the attributes of a webview that the CEF runtime cannot honour.
@@ -224,48 +229,48 @@ fn browser_settings_from_webview_attributes(
 /// API that does the same thing where one exists: an application ported from WebView2 or
 /// WKWebView may rely on the attribute, and silently dropping it is the worst outcome.
 fn warn_about_unsupported_attributes(label: &str, attributes: &WebviewAttributes) {
-  if attributes.additional_browser_args.is_some() {
-    log::warn!(
-      "webview {label:?} sets additional_browser_args, which the CEF runtime does not support: \
+    if attributes.additional_browser_args.is_some() {
+        log::warn!(
+            "webview {label:?} sets additional_browser_args, which the CEF runtime does not support: \
        Chromium's command line is per process, not per webview. Use `Cef::command_line_arg` \
        to pass switches to the browser process."
-    );
-  }
-  if attributes.accept_first_mouse {
-    log::warn!(
-      "webview {label:?} sets accept_first_mouse, which the CEF runtime does not support: \
+        );
+    }
+    if attributes.accept_first_mouse {
+        log::warn!(
+            "webview {label:?} sets accept_first_mouse, which the CEF runtime does not support: \
        Chromium's own view decides whether the click that activates a window reaches the page."
-    );
-  }
-  if attributes.browser_extensions_enabled || attributes.extensions_path.is_some() {
-    log::warn!(
-      "webview {label:?} asks for browser extensions, which the CEF runtime does not support: \
+        );
+    }
+    if attributes.browser_extensions_enabled || attributes.extensions_path.is_some() {
+        log::warn!(
+            "webview {label:?} asks for browser extensions, which the CEF runtime does not support: \
        CEF removed its extension loading API."
-    );
-  }
-  if let Some(policy) = &attributes.background_throttling
-    && !matches!(policy, BackgroundThrottlingPolicy::Throttle)
-  {
-    log::warn!(
-      "webview {label:?} sets a background throttling policy, which the CEF runtime cannot \
+        );
+    }
+    if let Some(policy) = &attributes.background_throttling
+        && !matches!(policy, BackgroundThrottlingPolicy::Throttle)
+    {
+        log::warn!(
+            "webview {label:?} sets a background throttling policy, which the CEF runtime cannot \
        apply per webview: Chromium throttles hidden pages process-wide (its default is the \
        `throttle` policy). Pass `--disable-background-timer-throttling` through \
        `Cef::command_line_arg` to turn it off for every webview."
-    );
-  }
-  // The overlay variant only exists on Windows; elsewhere the configuration maps to
-  // `Default` before it reaches the runtime.
-  #[cfg(windows)]
-  if !matches!(
-    attributes.scroll_bar_style,
-    tauri_runtime::webview::ScrollBarStyle::Default
-  ) {
-    log::warn!(
-      "webview {label:?} asks for overlay scrollbars, which the CEF runtime cannot apply per \
+        );
+    }
+    // The overlay variant only exists on Windows; elsewhere the configuration maps to
+    // `Default` before it reaches the runtime.
+    #[cfg(windows)]
+    if !matches!(
+        attributes.scroll_bar_style,
+        tauri_runtime::webview::ScrollBarStyle::Default
+    ) {
+        log::warn!(
+            "webview {label:?} asks for overlay scrollbars, which the CEF runtime cannot apply per \
        webview: Chromium's overlay scrollbars are a process-wide feature. Enable it for every \
        webview with `Cef::enable_features([\"OverlayScrollbar\"])`."
-    );
-  }
+        );
+    }
 }
 
 /// A Chrome DevTools Protocol notification observed on a native browser.
@@ -278,22 +283,22 @@ fn warn_about_unsupported_attributes(label: &str, attributes: &WebviewAttributes
 /// observer.
 #[derive(Debug, Clone)]
 pub enum DevToolsProtocol {
-  /// The raw agent message, before it is classified as an event or a result.
-  Message(Vec<u8>),
-  /// An agent event. Events are unsolicited and carry no request identifier.
-  Event { method: String, params: Vec<u8> },
-  /// The result of one request.
-  ///
-  /// `message_id` correlates with the `id` of the request that produced it.
-  /// Compare it against an identifier obtained from
-  /// [`allocate_devtools_message_id`](crate::tauri_runtime::allocate_devtools_message_id);
-  /// a result whose identifier you did not allocate answers someone else's
-  /// request. Numeric correlation does not authorize a browser or document.
-  MethodResult {
-    message_id: i32,
-    success: bool,
-    result: Vec<u8>,
-  },
+    /// The raw agent message, before it is classified as an event or a result.
+    Message(Vec<u8>),
+    /// An agent event. Events are unsolicited and carry no request identifier.
+    Event { method: String, params: Vec<u8> },
+    /// The result of one request.
+    ///
+    /// `message_id` correlates with the `id` of the request that produced it.
+    /// Compare it against an identifier obtained from
+    /// [`allocate_devtools_message_id`](crate::tauri_runtime::allocate_devtools_message_id);
+    /// a result whose identifier you did not allocate answers someone else's
+    /// request. Numeric correlation does not authorize a browser or document.
+    MethodResult {
+        message_id: i32,
+        success: bool,
+        result: Vec<u8>,
+    },
 }
 
 pub(crate) type DevToolsProtocolHandler = dyn Fn(DevToolsProtocol) + Send + Sync;
@@ -312,53 +317,53 @@ pub(crate) type DevToolsProtocolHandler = dyn Fn(DevToolsProtocol) + Send + Sync
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ChromeCommandGroup {
-  /// Ctrl+N, Ctrl+Shift+N, Ctrl+T and the whole tab strip: new window, new incognito
-  /// window, new tab, duplicate, restore, reorder, and select tab 1-8.
-  ///
-  /// An app window has no tab strip for these to act on, and the windows they open are
-  /// real Chrome windows the application does not own.
-  WindowAndTab,
-  /// Ctrl+P, Ctrl+S, Ctrl+U, Ctrl+O: print, print without preview, save page, view
-  /// source, open file, and the PWA install and shortcut commands.
-  ///
-  /// The commonest group to want back — Ctrl+P is a keystroke users expect. Note that
-  /// `WebviewDispatch::print` prints on request without this, and that `IDC_OPEN_FILE`
-  /// and `IDC_SAVE_PAGE` raise OS file dialogs.
-  Document,
-  /// Ctrl+L and its neighbours: focus the omnibox, the search box, the toolbar, the menu
-  /// bar or the bookmarks bar, plus Home and open-current-URL.
-  ///
-  /// An app window has none of that chrome, so these can only move keyboard focus
-  /// somewhere the user cannot see; Home and open-current-URL additionally navigate the
-  /// webview away from the app's own UI.
-  BrowserChrome,
-  /// Ctrl+H, Ctrl+J, Ctrl+D, Ctrl+Shift+Delete and the rest: history, downloads,
-  /// bookmarks, settings, clear browsing data, the task manager, sign-in, about and
-  /// feedback.
-  ///
-  /// These load Chrome WebUI pages *in place of the app's UI*, in the very webview the
-  /// accelerator was pressed in, and expose the browsing data of every webview sharing
-  /// the request context.
-  BrowserSurface,
-  /// Alt+Left and Alt+Right: back and forward through the session history.
-  ///
-  /// The browser is created at an internal placeholder URL and only then navigated to the
-  /// app's own, so the app's first screen already sits on a second history entry and
-  /// going back from it lands on a blank page. `WebviewDispatch::go_back` and
-  /// `go_forward` work without this.
-  History,
+    /// Ctrl+N, Ctrl+Shift+N, Ctrl+T and the whole tab strip: new window, new incognito
+    /// window, new tab, duplicate, restore, reorder, and select tab 1-8.
+    ///
+    /// An app window has no tab strip for these to act on, and the windows they open are
+    /// real Chrome windows the application does not own.
+    WindowAndTab,
+    /// Ctrl+P, Ctrl+S, Ctrl+U, Ctrl+O: print, print without preview, save page, view
+    /// source, open file, and the PWA install and shortcut commands.
+    ///
+    /// The commonest group to want back — Ctrl+P is a keystroke users expect. Note that
+    /// `WebviewDispatch::print` prints on request without this, and that `IDC_OPEN_FILE`
+    /// and `IDC_SAVE_PAGE` raise OS file dialogs.
+    Document,
+    /// Ctrl+L and its neighbours: focus the omnibox, the search box, the toolbar, the menu
+    /// bar or the bookmarks bar, plus Home and open-current-URL.
+    ///
+    /// An app window has none of that chrome, so these can only move keyboard focus
+    /// somewhere the user cannot see; Home and open-current-URL additionally navigate the
+    /// webview away from the app's own UI.
+    BrowserChrome,
+    /// Ctrl+H, Ctrl+J, Ctrl+D, Ctrl+Shift+Delete and the rest: history, downloads,
+    /// bookmarks, settings, clear browsing data, the task manager, sign-in, about and
+    /// feedback.
+    ///
+    /// These load Chrome WebUI pages *in place of the app's UI*, in the very webview the
+    /// accelerator was pressed in, and expose the browsing data of every webview sharing
+    /// the request context.
+    BrowserSurface,
+    /// Alt+Left and Alt+Right: back and forward through the session history.
+    ///
+    /// The browser is created at an internal placeholder URL and only then navigated to the
+    /// app's own, so the app's first screen already sits on a second history entry and
+    /// going back from it lands on a blank page. `WebviewDispatch::go_back` and
+    /// `go_forward` work without this.
+    History,
 }
 
 impl ChromeCommandGroup {
-  /// Every group, which is what the runtime blocks when a webview allows none. The
-  /// blocklist is resolved from this, so a variant added here is blocked by default.
-  pub(crate) const ALL: &'static [Self] = &[
-    Self::WindowAndTab,
-    Self::Document,
-    Self::BrowserChrome,
-    Self::BrowserSurface,
-    Self::History,
-  ];
+    /// Every group, which is what the runtime blocks when a webview allows none. The
+    /// blocklist is resolved from this, so a variant added here is blocked by default.
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::WindowAndTab,
+        Self::Document,
+        Self::BrowserChrome,
+        Self::BrowserSurface,
+        Self::History,
+    ];
 }
 
 /// One message a renderer wrote to the JavaScript console.
@@ -368,35 +373,35 @@ impl ChromeCommandGroup {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct ConsoleMessage {
-  /// How severe the renderer considers the message.
-  pub level: ConsoleMessageLevel,
-  /// The message text, already formatted by the renderer the way DevTools shows
-  /// it.
-  pub message: String,
-  /// What wrote the message — a script URL, usually. Empty when CEF names none.
-  pub source: String,
-  /// The 1-based line in `source`. Zero when CEF names none.
-  pub line: i32,
+    /// How severe the renderer considers the message.
+    pub level: ConsoleMessageLevel,
+    /// The message text, already formatted by the renderer the way DevTools shows
+    /// it.
+    pub message: String,
+    /// What wrote the message — a script URL, usually. Empty when CEF names none.
+    pub source: String,
+    /// The 1-based line in `source`. Zero when CEF names none.
+    pub line: i32,
 }
 
 /// The severity of a [`ConsoleMessage`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConsoleMessageLevel {
-  /// `console.debug`.
-  Verbose,
-  /// `console.log` and `console.info`. Also CEF's default severity, which it
-  /// documents as INFO.
-  Info,
-  /// `console.warn`.
-  Warning,
-  /// `console.error`, and messages the renderer itself reports as errors, such as
-  /// an uncaught exception or a blocked subresource.
-  Error,
-  /// A fatal log severity. No console API produces one.
-  Fatal,
-  /// A severity this build of the runtime does not name.
-  Other,
+    /// `console.debug`.
+    Verbose,
+    /// `console.log` and `console.info`. Also CEF's default severity, which it
+    /// documents as INFO.
+    Info,
+    /// `console.warn`.
+    Warning,
+    /// `console.error`, and messages the renderer itself reports as errors, such as
+    /// an uncaught exception or a blocked subresource.
+    Error,
+    /// A fatal log severity. No console API produces one.
+    Fatal,
+    /// A severity this build of the runtime does not name.
+    Other,
 }
 
 /// Synchronous observer of renderer console output.
@@ -406,760 +411,780 @@ pub type ConsoleMessageHandler = dyn Fn(ConsoleMessage) + Send + Sync + 'static;
 pub type BrowserSettingsCallback = dyn Fn(&mut cef::BrowserSettings) + Send + Sync + 'static;
 
 impl ConsoleMessage {
-  pub(crate) fn from_cef(
-    level: cef::LogSeverity,
-    message: Option<&CefString>,
-    source: Option<&CefString>,
-    line: i32,
-  ) -> Self {
-    use cef::sys::cef_log_severity_t;
+    pub(crate) fn from_cef(
+        level: cef::LogSeverity,
+        message: Option<&CefString>,
+        source: Option<&CefString>,
+        line: i32,
+    ) -> Self {
+        use cef::sys::cef_log_severity_t;
 
-    Self {
-      level: match cef_log_severity_t::from(level) {
-        cef_log_severity_t::LOGSEVERITY_VERBOSE => ConsoleMessageLevel::Verbose,
-        cef_log_severity_t::LOGSEVERITY_DEFAULT | cef_log_severity_t::LOGSEVERITY_INFO => {
-          ConsoleMessageLevel::Info
+        Self {
+            level: match cef_log_severity_t::from(level) {
+                cef_log_severity_t::LOGSEVERITY_VERBOSE => ConsoleMessageLevel::Verbose,
+                cef_log_severity_t::LOGSEVERITY_DEFAULT | cef_log_severity_t::LOGSEVERITY_INFO => {
+                    ConsoleMessageLevel::Info
+                }
+                cef_log_severity_t::LOGSEVERITY_WARNING => ConsoleMessageLevel::Warning,
+                cef_log_severity_t::LOGSEVERITY_ERROR => ConsoleMessageLevel::Error,
+                cef_log_severity_t::LOGSEVERITY_FATAL => ConsoleMessageLevel::Fatal,
+                _ => ConsoleMessageLevel::Other,
+            },
+            message: message.map(ToString::to_string).unwrap_or_default(),
+            source: source.map(ToString::to_string).unwrap_or_default(),
+            line,
         }
-        cef_log_severity_t::LOGSEVERITY_WARNING => ConsoleMessageLevel::Warning,
-        cef_log_severity_t::LOGSEVERITY_ERROR => ConsoleMessageLevel::Error,
-        cef_log_severity_t::LOGSEVERITY_FATAL => ConsoleMessageLevel::Fatal,
-        _ => ConsoleMessageLevel::Other,
-      },
-      message: message.map(ToString::to_string).unwrap_or_default(),
-      source: source.map(ToString::to_string).unwrap_or_default(),
-      line,
     }
-  }
 }
 /// A webview's bounds expressed as a fraction of its parent window, used to
 /// reposition/resize auto-resize webviews when the parent window changes size.
 #[derive(Clone, Copy)]
 pub(crate) struct BoundsRate {
-  pub(crate) x: f32,
-  pub(crate) y: f32,
-  pub(crate) width: f32,
-  pub(crate) height: f32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
 }
 
 impl Default for BoundsRate {
-  fn default() -> Self {
-    Self {
-      x: 0.,
-      y: 0.,
-      width: 1.,
-      height: 1.,
+    fn default() -> Self {
+        Self {
+            x: 0.,
+            y: 0.,
+            width: 1.,
+            height: 1.,
+        }
     }
-  }
 }
 
 pub(crate) struct AppWebview {
-  pub(crate) webview_id: u32,
-  pub(crate) label: String,
-  pub(crate) browser: cef::Browser,
-  pub(crate) browser_id: i32,
-  pub(crate) frame_navigation_state: crate::tauri_runtime::FrameNavigationState,
-  pub(crate) popup_family: Arc<crate::tauri_runtime::popup::PopupFamily>,
-  pub(crate) dialogs: crate::tauri_runtime::dialog::DialogState,
-  pub(crate) host: cef::BrowserHost,
-  pub(crate) uri_scheme_protocols: Arc<HashMap<String, Arc<Box<UriSchemeProtocolHandler>>>>,
-  pub(crate) devtools_protocol_handlers: Arc<Mutex<Vec<Arc<DevToolsProtocolHandler>>>>,
-  /// Keeps the DevTools message observer registered. Dropping this unregisters the observer.
-  pub(crate) devtools_observer_registration: Arc<Mutex<Option<cef::Registration>>>,
-  /// Whether a DevTools window may be opened for this webview. The DevTools *protocol*
-  /// stays available either way — the runtime's own startup rides on it.
-  pub(crate) devtools_enabled: bool,
-  pub(crate) bounds_rate: Option<BoundsRate>,
-  pub(crate) offscreen: Option<crate::tauri_runtime::OffscreenView>,
-  pub(crate) page_fullscreen: PageFullscreen,
+    pub(crate) webview_id: u32,
+    pub(crate) label: String,
+    pub(crate) browser: cef::Browser,
+    pub(crate) browser_id: i32,
+    pub(crate) frame_navigation_state: crate::tauri_runtime::FrameNavigationState,
+    pub(crate) popup_family: Arc<crate::tauri_runtime::popup::PopupFamily>,
+    pub(crate) dialogs: crate::tauri_runtime::dialog::DialogState,
+    pub(crate) host: cef::BrowserHost,
+    pub(crate) uri_scheme_protocols: Arc<HashMap<String, Arc<Box<UriSchemeProtocolHandler>>>>,
+    pub(crate) devtools_protocol_handlers: Arc<Mutex<Vec<Arc<DevToolsProtocolHandler>>>>,
+    /// Keeps the DevTools message observer registered. Dropping this unregisters the observer.
+    pub(crate) devtools_observer_registration: Arc<Mutex<Option<cef::Registration>>>,
+    /// Whether a DevTools window may be opened for this webview. The DevTools *protocol*
+    /// stays available either way — the runtime's own startup rides on it.
+    pub(crate) devtools_enabled: bool,
+    pub(crate) bounds_rate: Option<BoundsRate>,
+    pub(crate) offscreen: Option<crate::tauri_runtime::OffscreenView>,
+    pub(crate) page_fullscreen: PageFullscreen,
 }
 
 /// Whether the page shows an element through the HTML Fullscreen API, as CEF reports it to
 /// `DisplayHandler::on_fullscreen_mode_change`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PageFullscreen {
-  #[default]
-  Off,
-  /// `owns_window` when the window was put in fullscreen for this page, so leaving it
-  /// restores the window; a window already fullscreen by the app or the user stays that way.
-  On { owns_window: bool },
+    #[default]
+    Off,
+    /// `owns_window` when the window was put in fullscreen for this page, so leaving it
+    /// restores the window; a window already fullscreen by the app or the user stays that way.
+    On { owns_window: bool },
 }
 
 impl AppWebview {
-  fn resize(&self, scale: f64, x: i32, y: i32, width: i32, height: i32) {
-    if let Some(view) = &self.offscreen {
-      *view.bounds.lock().unwrap_or_else(|e| e.into_inner()) = Rect {
-        position: tauri_runtime::dpi::LogicalPosition::new(x as f64 / scale, y as f64 / scale)
-          .into(),
-        size: tauri_runtime::dpi::LogicalSize::new(
-          width.max(0) as f64 / scale,
-          height.max(0) as f64 / scale,
-        )
-        .into(),
-      };
-    } else {
-      self.apply_physical_bounds(scale, x, y, width, height);
-    }
-  }
-
-  pub(crate) fn set_bounds(&mut self, parent_size: PhysicalSize<u32>, scale: f64, bounds: Rect) {
-    let position = bounds.position.to_physical::<i32>(scale);
-    let size = bounds.size.to_physical::<u32>(scale);
-
-    let x = position.x;
-    let y = position.y;
-    let w = size.width as i32;
-    let h = size.height as i32;
-
-    if self.bounds_rate.is_some() {
-      let win_w = parent_size.width.max(1) as f32;
-      let win_h = parent_size.height.max(1) as f32;
-      self.bounds_rate = Some(BoundsRate {
-        x: x as f32 / win_w,
-        y: y as f32 / win_h,
-        width: w as f32 / win_w,
-        height: h as f32 / win_h,
-      });
+    fn resize(&self, scale: f64, x: i32, y: i32, width: i32, height: i32) {
+        if let Some(view) = &self.offscreen {
+            *view.bounds.lock().unwrap_or_else(|e| e.into_inner()) = Rect {
+                position: tauri_runtime::dpi::LogicalPosition::new(
+                    x as f64 / scale,
+                    y as f64 / scale,
+                )
+                .into(),
+                size: tauri_runtime::dpi::LogicalSize::new(
+                    width.max(0) as f64 / scale,
+                    height.max(0) as f64 / scale,
+                )
+                .into(),
+            };
+        } else {
+            self.apply_physical_bounds(scale, x, y, width, height);
+        }
     }
 
-    self.host.notify_move_or_resize_started();
-    self.resize(scale, x, y, w, h);
-    self.host.was_resized();
-  }
+    pub(crate) fn set_bounds(&mut self, parent_size: PhysicalSize<u32>, scale: f64, bounds: Rect) {
+        let position = bounds.position.to_physical::<i32>(scale);
+        let size = bounds.size.to_physical::<u32>(scale);
 
-  pub(crate) fn set_visible(&self, visible: bool) {
-    self.host.was_hidden(if visible { 0 } else { 1 });
-    if let Some(view) = &self.offscreen {
-      view.visible.store(visible, Ordering::Relaxed);
-      view.request_redraw();
-    } else {
-      self.apply_visible(visible);
+        let x = position.x;
+        let y = position.y;
+        let w = size.width as i32;
+        let h = size.height as i32;
+
+        if self.bounds_rate.is_some() {
+            let win_w = parent_size.width.max(1) as f32;
+            let win_h = parent_size.height.max(1) as f32;
+            self.bounds_rate = Some(BoundsRate {
+                x: x as f32 / win_w,
+                y: y as f32 / win_h,
+                width: w as f32 / win_w,
+                height: h as f32 / win_h,
+            });
+        }
+
+        self.host.notify_move_or_resize_started();
+        self.resize(scale, x, y, w, h);
+        self.host.was_resized();
     }
-  }
 
-  pub fn url(&self) -> Option<String> {
-    self
-      .browser
-      .main_frame()
-      .map(|frame| cef::CefString::from(&frame.url()).to_string())
-  }
+    pub(crate) fn set_visible(&self, visible: bool) {
+        self.host.was_hidden(if visible { 0 } else { 1 });
+        if let Some(view) = &self.offscreen {
+            view.visible.store(visible, Ordering::Relaxed);
+            view.request_redraw();
+        } else {
+            self.apply_visible(visible);
+        }
+    }
+
+    pub fn url(&self) -> Option<String> {
+        self.browser
+            .main_frame()
+            .map(|frame| cef::CefString::from(&frame.url()).to_string())
+    }
 }
 
 impl<T: UserEvent> WinitCefApp<T> {
-  pub(crate) fn create_webview(
-    &mut self,
-    window_id: WindowId,
-    webview_id: u32,
-    pending: PendingWebview<T, CefRuntime<T>>,
-  ) -> Result<()> {
-    let Self {
-      context,
-      scheme_registry,
-      state,
-      ..
-    } = self;
-    let Some(appwindow) = state.windows.get_mut(&window_id) else {
-      return Err(Error::CreateWebview(
-        format!("window {window_id:?} does not exist").into(),
-      ));
-    };
-    Self::build_and_attach_webview(
-      context,
-      scheme_registry,
-      &mut state.live_browsers,
-      appwindow,
-      webview_id,
-      browser_client::DragDropEventTarget::Webview,
-      pending,
-    )
-  }
+    pub(crate) fn create_webview(
+        &mut self,
+        window_id: WindowId,
+        webview_id: u32,
+        pending: PendingWebview<T, CefRuntime<T>>,
+    ) -> Result<()> {
+        let Self {
+            context,
+            scheme_registry,
+            state,
+            ..
+        } = self;
+        let Some(appwindow) = state.windows.get_mut(&window_id) else {
+            return Err(Error::CreateWebview(
+                format!("window {window_id:?} does not exist").into(),
+            ));
+        };
+        Self::build_and_attach_webview(
+            context,
+            scheme_registry,
+            &mut state.live_browsers,
+            appwindow,
+            webview_id,
+            browser_client::DragDropEventTarget::Webview,
+            pending,
+        )
+    }
 
-  /// Builds a webview and attaches it to `appwindow`, bumping `live_browsers`
-  /// and relaying it out. Works whether `appwindow` already lives in `state` or
-  /// is still being assembled, so window and child creation share one path.
-  pub(crate) fn build_and_attach_webview(
-    context: &RuntimeContext<T>,
-    scheme_registry: &request_handler::SchemeRegistry,
-    live_browsers: &mut usize,
-    appwindow: &mut AppWindow,
-    webview_id: u32,
-    drag_drop_event_target: browser_client::DragDropEventTarget,
-    pending: PendingWebview<T, CefRuntime<T>>,
-  ) -> Result<()> {
-    // Windows/macOS use the native window/view; Linux uses the GTK content-area
-    // X11 host so CEF children cannot cover GTK UI like menus.
-    let offscreen = pending
-      .runtime_specific_attributes
-      .offscreen
-      .as_ref()
-      .map(|_| {
+    /// Builds a webview and attaches it to `appwindow`, bumping `live_browsers`
+    /// and relaying it out. Works whether `appwindow` already lives in `state` or
+    /// is still being assembled, so window and child creation share one path.
+    pub(crate) fn build_and_attach_webview(
+        context: &RuntimeContext<T>,
+        scheme_registry: &request_handler::SchemeRegistry,
+        live_browsers: &mut usize,
+        appwindow: &mut AppWindow,
+        webview_id: u32,
+        drag_drop_event_target: browser_client::DragDropEventTarget,
+        pending: PendingWebview<T, CefRuntime<T>>,
+    ) -> Result<()> {
+        // Windows/macOS use the native window/view; Linux uses the GTK content-area
+        // X11 host so CEF children cannot cover GTK UI like menus.
+        let offscreen = pending
+            .runtime_specific_attributes
+            .offscreen
+            .as_ref()
+            .map(|_| {
+                let scale = appwindow.window.scale_factor();
+                let bounds = pending
+                    .webview_attributes
+                    .bounds
+                    .unwrap_or_else(|| Rect {
+                        position: PhysicalPosition::new(0, 0).into(),
+                        size: appwindow.safe_surface_size().into(),
+                    })
+                    .to_logical::<f64, f64>(scale);
+                crate::tauri_runtime::OffscreenView {
+                    window: Arc::downgrade(&appwindow.window),
+                    bounds: Arc::new(Mutex::new(Rect {
+                        position: bounds.position.into(),
+                        size: bounds.size.into(),
+                    })),
+                    visible: Arc::new(AtomicBool::new(true)),
+                }
+            });
+        let parent = appwindow.cef_host_handle();
+        let parent_size = appwindow.safe_surface_size();
         let scale = appwindow.window.scale_factor();
-        let bounds = pending
-          .webview_attributes
-          .bounds
-          .unwrap_or_else(|| Rect {
-            position: PhysicalPosition::new(0, 0).into(),
-            size: appwindow.safe_surface_size().into(),
-          })
-          .to_logical::<f64, f64>(scale);
-        crate::tauri_runtime::OffscreenView {
-          window: Arc::downgrade(&appwindow.window),
-          bounds: Arc::new(Mutex::new(Rect {
-            position: bounds.position.into(),
-            size: bounds.size.into(),
-          })),
-          visible: Arc::new(AtomicBool::new(true)),
-        }
-      });
-    let parent = appwindow.cef_host_handle();
-    let parent_size = appwindow.safe_surface_size();
-    let scale = appwindow.window.scale_factor();
-    let app_wide_theme = *context.app_wide_theme.lock().unwrap();
-    let theme = appwindow.resolved_theme(app_wide_theme);
-    let Some(child) = Self::build_browser_child(
-      context,
-      scheme_registry,
-      appwindow.id,
-      webview_id,
-      parent,
-      parent_size,
-      scale,
-      theme,
-      drag_drop_event_target,
-      offscreen,
-      pending,
-    ) else {
-      return Err(Error::CreateWebview(
-        "failed to create CEF browser".to_string().into(),
-      ));
-    };
-
-    // On Windows a window's webviews are sibling child HWNDs. Put each new one
-    // on top of the ones already there — the order they were created in — and
-    // pin it, so Chromium's focus raise cannot reshuffle them behind our back
-    // and bury an overlay webview under the one that fills the window.
-    #[cfg(windows)]
-    if child.offscreen.is_none() {
-      child.unclip_siblings();
-      child.raise_to_top();
-    } else {
-      appwindow.background_surface = None;
-    }
-
-    *live_browsers += 1;
-    appwindow.children.push(child);
-    layout_app_window(appwindow);
-    Ok(())
-  }
-
-  pub(crate) fn build_browser_child(
-    context: &RuntimeContext<T>,
-    scheme_registry: &request_handler::SchemeRegistry,
-    window_id: WindowId,
-    webview_id: u32,
-    parent: cef::sys::cef_window_handle_t,
-    parent_size: PhysicalSize<u32>,
-    scale: f64,
-    theme: Option<Theme>,
-    drag_drop_event_target: browser_client::DragDropEventTarget,
-    offscreen: Option<crate::tauri_runtime::OffscreenView>,
-    mut pending: PendingWebview<T, CefRuntime<T>>,
-  ) -> Option<AppWebview> {
-    let bounds_rate = compute_child_bounds_rate(
-      pending.webview_attributes.bounds.as_ref(),
-      pending.webview_attributes.auto_resize,
-      parent_size,
-      scale,
-    );
-    let devtools_enabled = context.devtools_allowed
-      && (cfg!(debug_assertions) || cfg!(feature = "devtools"))
-      && pending.webview_attributes.devtools.unwrap_or(true);
-
-    // Alloy style keeps none of Chrome's accelerator table, so the DevTools chord has
-    // to be scripted the way it is for every webview `tauri-runtime-wry` drives. A
-    // Chrome style browser must not get the script: it dispatches `IDC_DEV_TOOLS` for
-    // the same chord, and with both in place the toggle closes the window the
-    // accelerator just opened.
-    #[cfg(any(debug_assertions, feature = "devtools"))]
-    if devtools_enabled
-      && (offscreen.is_some() || is_alloy_style(pending.runtime_specific_attributes.runtime_style))
-    {
-      pending.webview_attributes.initialization_scripts.push(
-        tauri_runtime::webview::InitializationScript {
-          script: tauri_runtime::webview::devtools_shortcut_script(),
-          for_main_frame_only: true,
-        },
-      );
-    }
-
-    let initialization_scripts = initialization_scripts(&mut pending.webview_attributes);
-    let uri_scheme_protocols: Arc<HashMap<_, _>> = Arc::new(
-      pending
-        .uri_scheme_protocols
-        .into_iter()
-        .map(|(scheme, handler)| (scheme, Arc::new(handler)))
-        .collect(),
-    );
-    let on_page_load_handler = pending.on_page_load_handler.take().map(Arc::from);
-    let document_title_changed_handler =
-      pending.document_title_changed_handler.take().map(Arc::from);
-    let zoom_hotkeys_enabled = pending.webview_attributes.zoom_hotkeys_enabled;
-    let allowed_chrome_commands = pending
-      .runtime_specific_attributes
-      .allowed_chrome_commands
-      .clone();
-    let drag_drop_handler_enabled = pending.webview_attributes.drag_drop_handler_enabled;
-    let drag_drop_state = Arc::new(Mutex::new(browser_client::DragDropState::default()));
-    let web_content_process_terminate_handler = pending
-      .on_web_content_process_terminate_handler
-      .take()
-      .map(Arc::from);
-    let frame_navigation_state = crate::tauri_runtime::FrameNavigationState::new();
-    let popup_family = Arc::new(crate::tauri_runtime::popup::PopupFamily::new(
-      frame_navigation_state.clone(),
-    ));
-    let dialogs = crate::tauri_runtime::dialog::DialogState::new(frame_navigation_state.clone());
-    let frame_state_for_events = frame_navigation_state.clone();
-    let frame_event_handler = pending
-      .runtime_specific_attributes
-      .frame_event_handler
-      .clone();
-    let handlers = browser_client::TauriCefBrowserClientHandlers {
-      // The internal navigation observer must see every notification this client
-      // receives; the app observer is bound to this exact native browser. CEF can
-      // route a browser this webview does not own through the same client — a
-      // DevTools window is the standing case — and a `FrameEvent` carries the full
-      // URL, so those must never reach an observer registered for this webview.
-      frame_event_handler: Some(Arc::new(move |event| {
-        frame_state_for_events.on_frame_event(&event);
-        if frame_state_for_events.has_browser_id(event.browser_id)
-          && let Some(handler) = &frame_event_handler
-        {
-          handler(event);
-        }
-      })),
-      ipc_handler: pending.ipc_handler.map(Arc::from),
-      on_page_load_handler,
-      document_title_changed_handler,
-      navigation_handler: pending.navigation_handler.map(Arc::from),
-      new_window_handler: pending.new_window_handler.map(Arc::from),
-      download_handler: pending.download_handler.take(),
-      console_message_handler: pending
-        .runtime_specific_attributes
-        .console_message_handler
-        .clone(),
-      permission_request_handler: pending.permission_request_handler.take().map(Arc::from),
-      web_content_process_terminate_handler,
-    };
-
-    let mut client =
-      browser_client::TauriCefBrowserClient::build(browser_client::TauriCefBrowserClientArgs {
-        context: context.clone(),
-        window_id,
-        webview_id,
-        label: pending.label.clone(),
-        initial_url: Some(pending.url.as_str().to_string()),
-        devtools_enabled,
-        zoom_hotkeys_enabled,
-        allowed_chrome_commands,
-        drag_drop_event_target,
-        drag_drop_handler_enabled,
-        drag_drop_state,
-        frame_navigation_state: frame_navigation_state.clone(),
-        popup_family: Arc::downgrade(&popup_family),
-        opener: None,
-        render_handler: offscreen
-          .as_ref()
-          .zip(pending.runtime_specific_attributes.offscreen.as_ref())
-          .map(|(view, options)| (options.render_handler)(view.clone())),
-        cursor_handler: pending
-          .runtime_specific_attributes
-          .offscreen
-          .as_ref()
-          .and_then(|options| options.cursor_handler.clone()),
-        handlers,
-        sender: context.sender.clone(),
-      });
-
-    // If the bounds are not specified, default to the parent window's size and position.
-    // aka full-window webview.
-    let bounds = pending.webview_attributes.bounds.unwrap_or_else(|| Rect {
-      position: PhysicalPosition::new(0, 0).into(),
-      size: parent_size.into(),
-    });
-    #[cfg(not(target_os = "macos"))]
-    let bounds = bounds.to_physical::<i32, i32>(scale);
-    #[cfg(target_os = "macos")]
-    let bounds = bounds.to_logical::<i32, i32>(scale);
-    let bounds = cef::Rect {
-      x: bounds.position.x,
-      y: bounds.position.y,
-      width: bounds.size.width,
-      height: bounds.size.height,
-    };
-
-    // Let CEF pick the runtime style unless overridden per-webview.
-    let cef_runtime_style = match pending.runtime_specific_attributes.runtime_style {
-      Some(RuntimeStyle::Alloy) => cef::RuntimeStyle::ALLOY,
-      Some(RuntimeStyle::Chrome) => cef::RuntimeStyle::CHROME,
-      None => cef::RuntimeStyle::DEFAULT,
-    };
-
-    let window_info = if let Some(options) = &pending.runtime_specific_attributes.offscreen {
-      options.window_info(parent)
-    } else {
-      let mut info = cef::WindowInfo::default().set_as_child(parent, &bounds);
-      info.runtime_style = cef_runtime_style;
-      info
-    };
-    let mut settings = browser_settings_from_webview_attributes(&pending.webview_attributes);
-    // Applied last so an application can override what the runtime mapped.
-    if let Some(callback) = &pending
-      .runtime_specific_attributes
-      .browser_settings_callback
-    {
-      callback(&mut settings);
-    }
-    let settings = settings;
-    // CEF has no per-browser user agent — `CefSettings.user_agent` is fixed for the whole
-    // process before any browser exists — so the per-webview attribute is served through
-    // the DevTools protocol instead, which overrides both the header and
-    // `navigator.userAgent` for this one target.
-    let user_agent = pending.webview_attributes.user_agent.clone();
-
-    warn_about_unsupported_attributes(&pending.label, &pending.webview_attributes);
-
-    let custom_protocol_scheme = if pending.webview_attributes.use_https_scheme {
-      "https"
-    } else {
-      "http"
-    }
-    .to_string();
-    let custom_scheme_domain_names: Vec<String> = uri_scheme_protocols
-      .keys()
-      .map(|scheme| format!("{scheme}.localhost"))
-      .collect();
-    let real_initial_url = pending.url.as_str().to_string();
-    let (browser_tx, browser_rx) = mpsc::channel();
-    let (init_done, on_initialized) = request_context::deferred_init_continuation({
-      let scheme_registry = scheme_registry.clone();
-      let uri_scheme_protocols = uri_scheme_protocols.clone();
-      let custom_protocol_scheme = custom_protocol_scheme.clone();
-      let label = pending.label.clone();
-      move |mut request_context| {
-        request_context::apply_theme_scheme(request_context.as_ref(), theme);
-
-        // Create with an inert document so the BrowserHost exists before the real
-        // navigation; the real URL is loaded once the document-start script is set.
-        let initial_url = CefString::from(INITIAL_LOAD_URL);
-        let Some(browser) = cef::browser_host_create_browser_sync(
-          Some(&window_info),
-          Some(&mut client),
-          Some(&initial_url),
-          Some(&settings),
-          None,
-          request_context.as_mut(),
+        let app_wide_theme = *context.app_wide_theme.lock().unwrap();
+        let theme = appwindow.resolved_theme(app_wide_theme);
+        let Some(child) = Self::build_browser_child(
+            context,
+            scheme_registry,
+            appwindow.id,
+            webview_id,
+            parent,
+            parent_size,
+            scale,
+            theme,
+            drag_drop_event_target,
+            offscreen,
+            pending,
         ) else {
-          log::error!("failed to create CEF browser for webview {label:?}");
-          return;
+            return Err(Error::CreateWebview(
+                "failed to create CEF browser".to_string().into(),
+            ));
         };
-        let Some(host) = browser.host() else {
-          log::error!("CEF browser for webview {label:?} has no host");
-          return;
-        };
-        let browser_id = browser.identifier();
 
+        // On Windows a window's webviews are sibling child HWNDs. Put each new one
+        // on top of the ones already there — the order they were created in — and
+        // pin it, so Chromium's focus raise cannot reshuffle them behind our back
+        // and bury an overlay webview under the one that fills the window.
+        #[cfg(windows)]
+        if child.offscreen.is_none() {
+            child.unclip_siblings();
+            child.raise_to_top();
+        } else {
+            appwindow.background_surface = None;
+        }
+
+        *live_browsers += 1;
+        appwindow.children.push(child);
+        layout_app_window(appwindow);
+        Ok(())
+    }
+
+    pub(crate) fn build_browser_child(
+        context: &RuntimeContext<T>,
+        scheme_registry: &request_handler::SchemeRegistry,
+        window_id: WindowId,
+        webview_id: u32,
+        parent: cef::sys::cef_window_handle_t,
+        parent_size: PhysicalSize<u32>,
+        scale: f64,
+        theme: Option<Theme>,
+        drag_drop_event_target: browser_client::DragDropEventTarget,
+        offscreen: Option<crate::tauri_runtime::OffscreenView>,
+        mut pending: PendingWebview<T, CefRuntime<T>>,
+    ) -> Option<AppWebview> {
+        let bounds_rate = compute_child_bounds_rate(
+            pending.webview_attributes.bounds.as_ref(),
+            pending.webview_attributes.auto_resize,
+            parent_size,
+            scale,
+        );
+        let devtools_enabled = context.devtools_allowed
+            && (cfg!(debug_assertions) || cfg!(feature = "devtools"))
+            && pending.webview_attributes.devtools.unwrap_or(true);
+
+        // Alloy style keeps none of Chrome's accelerator table, so the DevTools chord has
+        // to be scripted the way it is for every webview `tauri-runtime-wry` drives. A
+        // Chrome style browser must not get the script: it dispatches `IDC_DEV_TOOLS` for
+        // the same chord, and with both in place the toggle closes the window the
+        // accelerator just opened.
+        #[cfg(any(debug_assertions, feature = "devtools"))]
+        if devtools_enabled
+            && (offscreen.is_some()
+                || is_alloy_style(pending.runtime_specific_attributes.runtime_style))
         {
-          let mut registry = scheme_registry.lock().unwrap();
-          for (scheme, handler) in uri_scheme_protocols.iter() {
-            registry.insert(
-              (browser_id, scheme.clone()),
-              (
-                label.clone(),
-                handler.clone(),
-                initialization_scripts.clone(),
-              ),
+            pending.webview_attributes.initialization_scripts.push(
+                tauri_runtime::webview::InitializationScript {
+                    script: tauri_runtime::webview::devtools_shortcut_script(),
+                    for_main_frame_only: true,
+                },
             );
-          }
         }
 
-        // The app observers registered through `on_dev_tools_protocol` live in
-        // this list, and it belongs to this one native browser. Every CEF-owned
-        // popup registers its own protocol observer against a list of its own,
-        // so nothing registered here ever observes a popup: a
-        // `DevToolsProtocol` notification carries the page's content, its
-        // network activity and its dialog messages with no browser identity to
-        // separate them, and a popup navigates wherever its own content goes —
-        // an SSO or OAuth window is the standing case.
-        let devtools_protocol_handlers: Arc<Mutex<Vec<Arc<DevToolsProtocolHandler>>>> =
-          Arc::default();
-        let pending_initial_loads: PendingInitialLoads = Arc::new(Mutex::new(HashMap::new()));
-        let devtools_observer_registration = Arc::new(Mutex::new(add_dev_tools_observer(
-          &browser,
-          devtools_protocol_handlers.clone(),
-          pending_initial_loads.clone(),
-          dialogs.clone(),
-        )));
-        // Before the initial navigation below, so the first request already carries it.
-        if let Some(user_agent) = &user_agent {
-          apply_user_agent_override(&host, user_agent);
-        }
-        load_initial_url_after_registering_initialization_scripts(
-          &browser,
-          &initialization_scripts,
-          &custom_protocol_scheme,
-          &custom_scheme_domain_names,
-          &real_initial_url,
-          &pending_initial_loads,
+        let initialization_scripts = initialization_scripts(&mut pending.webview_attributes);
+        let uri_scheme_protocols: Arc<HashMap<_, _>> = Arc::new(
+            pending
+                .uri_scheme_protocols
+                .into_iter()
+                .map(|(scheme, handler)| (scheme, Arc::new(handler)))
+                .collect(),
+        );
+        let on_page_load_handler = pending.on_page_load_handler.take().map(Arc::from);
+        let document_title_changed_handler =
+            pending.document_title_changed_handler.take().map(Arc::from);
+        let zoom_hotkeys_enabled = pending.webview_attributes.zoom_hotkeys_enabled;
+        let allowed_chrome_commands = pending
+            .runtime_specific_attributes
+            .allowed_chrome_commands
+            .clone();
+        let drag_drop_handler_enabled = pending.webview_attributes.drag_drop_handler_enabled;
+        let drag_drop_state = Arc::new(Mutex::new(browser_client::DragDropState::default()));
+        let web_content_process_terminate_handler = pending
+            .on_web_content_process_terminate_handler
+            .take()
+            .map(Arc::from);
+        let frame_navigation_state = crate::tauri_runtime::FrameNavigationState::new();
+        let popup_family = Arc::new(crate::tauri_runtime::popup::PopupFamily::new(
+            frame_navigation_state.clone(),
+        ));
+        let dialogs =
+            crate::tauri_runtime::dialog::DialogState::new(frame_navigation_state.clone());
+        let frame_state_for_events = frame_navigation_state.clone();
+        let frame_event_handler = pending
+            .runtime_specific_attributes
+            .frame_event_handler
+            .clone();
+        let handlers = browser_client::TauriCefBrowserClientHandlers {
+            // The internal navigation observer must see every notification this client
+            // receives; the app observer is bound to this exact native browser. CEF can
+            // route a browser this webview does not own through the same client — a
+            // DevTools window is the standing case — and a `FrameEvent` carries the full
+            // URL, so those must never reach an observer registered for this webview.
+            frame_event_handler: Some(Arc::new(move |event| {
+                frame_state_for_events.on_frame_event(&event);
+                if frame_state_for_events.has_browser_id(event.browser_id)
+                    && let Some(handler) = &frame_event_handler
+                {
+                    handler(event);
+                }
+            })),
+            ipc_handler: pending.ipc_handler.map(Arc::from),
+            on_page_load_handler,
+            document_title_changed_handler,
+            navigation_handler: pending.navigation_handler.map(Arc::from),
+            new_window_handler: pending.new_window_handler.map(Arc::from),
+            download_handler: pending.download_handler.take(),
+            console_message_handler: pending
+                .runtime_specific_attributes
+                .console_message_handler
+                .clone(),
+            permission_request_handler: pending.permission_request_handler.take().map(Arc::from),
+            web_content_process_terminate_handler,
+        };
+
+        let mut client = browser_client::TauriCefBrowserClient::build(
+            browser_client::TauriCefBrowserClientArgs {
+                context: context.clone(),
+                window_id,
+                webview_id,
+                label: pending.label.clone(),
+                initial_url: Some(pending.url.as_str().to_string()),
+                devtools_enabled,
+                zoom_hotkeys_enabled,
+                allowed_chrome_commands,
+                drag_drop_event_target,
+                drag_drop_handler_enabled,
+                drag_drop_state,
+                frame_navigation_state: frame_navigation_state.clone(),
+                popup_family: Arc::downgrade(&popup_family),
+                opener: None,
+                render_handler: offscreen
+                    .as_ref()
+                    .zip(pending.runtime_specific_attributes.offscreen.as_ref())
+                    .map(|(view, options)| (options.render_handler)(view.clone())),
+                cursor_handler: pending
+                    .runtime_specific_attributes
+                    .offscreen
+                    .as_ref()
+                    .and_then(|options| options.cursor_handler.clone()),
+                handlers,
+                sender: context.sender.clone(),
+            },
         );
 
-        browser_tx
-          .send(AppWebview {
-            webview_id,
-            label,
-            browser,
-            browser_id,
-            frame_navigation_state,
-            popup_family,
-            dialogs,
-            host,
-            uri_scheme_protocols,
-            devtools_protocol_handlers,
-            devtools_observer_registration,
-            devtools_enabled,
-            bounds_rate,
-            offscreen,
-            page_fullscreen: Default::default(),
-          })
-          .expect("failed to send initialized CEF browser");
-      }
-    });
-    let main_thread: request_handler::MainThreadDispatcher = Arc::new({
-      let context = context.clone();
-      move |task| {
-        let _ = context.send_message(Message::Task(task));
-      }
-    });
-    let request_context = request_context::request_context_from_webview_attributes(
-      &context.cache_path,
-      &pending.webview_attributes,
-      context.profile_preferences.clone(),
-      context.content_settings.clone(),
-      uri_scheme_protocols.keys(),
-      &custom_protocol_scheme,
-      scheme_registry.clone(),
-      main_thread,
-      on_initialized,
-    );
-    if request_context.is_none() {
-      init_done.store(true, Ordering::SeqCst);
-    }
-    request_context::wait_for_deferred_init(&init_done);
+        // If the bounds are not specified, default to the parent window's size and position.
+        // aka full-window webview.
+        let bounds = pending.webview_attributes.bounds.unwrap_or_else(|| Rect {
+            position: PhysicalPosition::new(0, 0).into(),
+            size: parent_size.into(),
+        });
+        #[cfg(not(target_os = "macos"))]
+        let bounds = bounds.to_physical::<i32, i32>(scale);
+        #[cfg(target_os = "macos")]
+        let bounds = bounds.to_logical::<i32, i32>(scale);
+        let bounds = cef::Rect {
+            x: bounds.position.x,
+            y: bounds.position.y,
+            width: bounds.size.width,
+            height: bounds.size.height,
+        };
 
-    // `None` here means browser creation failed (or the request context never
-    // initialized); the continuation logs the reason. Soft-fail instead of
-    // taking down the whole process.
-    browser_rx.recv().ok()
-  }
+        // Let CEF pick the runtime style unless overridden per-webview.
+        let cef_runtime_style = match pending.runtime_specific_attributes.runtime_style {
+            Some(RuntimeStyle::Alloy) => cef::RuntimeStyle::ALLOY,
+            Some(RuntimeStyle::Chrome) => cef::RuntimeStyle::CHROME,
+            None => cef::RuntimeStyle::DEFAULT,
+        };
 
-  /// Moves a webview to another window, see [`WebviewDispatch::reparent`].
-  fn reparent_webview(
-    &mut self,
-    window_id: WindowId,
-    webview_id: u32,
-    target_window_id: WindowId,
-  ) -> Result<()> {
-    // If the runtime is exiting, leave the webview alone to avoid a macOS crash on exit.
-    if self.state.exiting {
-      return Err(Error::FailedToSendMessage);
-    }
-
-    let Some(appwindow) = self.state.windows.get(&window_id) else {
-      return Err(Error::WindowNotFound);
-    };
-    let Some(child) = appwindow
-      .children
-      .iter()
-      .find(|child| child.webview_id == webview_id)
-    else {
-      return Err(Error::WindowNotFound);
-    };
-
-    // CEF fixes an OSR browser's native dialog parent at creation.
-    if child.offscreen.is_some() && window_id != target_window_id {
-      return Err(Error::CreateWebview(
-        "offscreen webviews cannot be reparented".into(),
-      ));
-    }
-    if window_id == target_window_id {
-      return Ok(());
-    }
-
-    if !self.state.windows.contains_key(&target_window_id) {
-      return Err(Error::WindowNotFound);
-    }
-
-    let Some(mut child) = self
-      .state
-      .windows
-      .get_mut(&window_id)
-      .and_then(|appwindow| {
-        let index = appwindow
-          .children
-          .iter()
-          .position(|child| child.webview_id == webview_id)?;
-        // The page leaves HTML fullscreen with the window it was shown in fullscreen on,
-        // and that window goes back to how it was before the page took it fullscreen.
-        let page_fullscreen = appwindow.children[index].page_fullscreen;
-        appwindow.set_page_fullscreen(webview_id, false);
-        let child = appwindow.children.remove(index);
-        if page_fullscreen != PageFullscreen::Off {
-          child.host.exit_fullscreen(1);
+        let window_info = if let Some(options) = &pending.runtime_specific_attributes.offscreen {
+            options.window_info(parent)
+        } else {
+            let mut info = cef::WindowInfo::default().set_as_child(parent, &bounds);
+            info.runtime_style = cef_runtime_style;
+            info
+        };
+        let mut settings = browser_settings_from_webview_attributes(&pending.webview_attributes);
+        // Applied last so an application can override what the runtime mapped.
+        if let Some(callback) = &pending
+            .runtime_specific_attributes
+            .browser_settings_callback
+        {
+            callback(&mut settings);
         }
-        Some(child)
-      })
-    else {
-      return Err(Error::WindowNotFound);
-    };
+        let settings = settings;
+        let initial_transparent = offscreen.is_none() && settings.background_color == 0;
+        // CEF has no per-browser user agent — `CefSettings.user_agent` is fixed for the whole
+        // process before any browser exists — so the per-webview attribute is served through
+        // the DevTools protocol instead, which overrides both the header and
+        // `navigator.userAgent` for this one target.
+        let user_agent = pending.webview_attributes.user_agent.clone();
 
-    let Some(target_appwindow) = self.state.windows.get_mut(&target_window_id) else {
-      return Err(Error::WindowNotFound);
-    };
+        warn_about_unsupported_attributes(&pending.label, &pending.webview_attributes);
 
-    // The parent size must be the area the child is laid out into, which on Linux is the
-    // CEF host rather than the toplevel - `layout_app_window` applies `bounds_rate` against
-    // the same value.
-    let parent_size = target_appwindow.safe_surface_size();
-    let bounds = child.bounds().unwrap_or_else(|| Rect {
-      position: PhysicalPosition::new(0, 0).into(),
-      size: parent_size.into(),
-    });
-    child.reparent(target_appwindow);
-    child.set_bounds(parent_size, target_appwindow.window.scale_factor(), bounds);
-    // Re-parenting does not preserve z-order: a view docked back into a
-    // window that already owns a full-window main webview must be put back
-    // on top, or it lands behind it and renders nothing.
-    #[cfg(windows)]
-    child.raise_to_top();
+        let custom_protocol_scheme = if pending.webview_attributes.use_https_scheme {
+            "https"
+        } else {
+            "http"
+        }
+        .to_string();
+        let custom_scheme_domain_names: Vec<String> = uri_scheme_protocols
+            .keys()
+            .map(|scheme| format!("{scheme}.localhost"))
+            .collect();
+        let real_initial_url = pending.url.as_str().to_string();
+        let (browser_tx, browser_rx) = mpsc::channel();
+        let (init_done, on_initialized) = request_context::deferred_init_continuation({
+            let scheme_registry = scheme_registry.clone();
+            let uri_scheme_protocols = uri_scheme_protocols.clone();
+            let custom_protocol_scheme = custom_protocol_scheme.clone();
+            let label = pending.label.clone();
+            move |mut request_context| {
+                request_context::apply_theme_scheme(request_context.as_ref(), theme);
 
-    target_appwindow.children.push(child);
-    Ok(())
-  }
+                // Create with an inert document so the BrowserHost exists before the real
+                // navigation; the real URL is loaded once the document-start script is set.
+                let initial_url = CefString::from(INITIAL_LOAD_URL);
+                let Some(browser) = cef::browser_host_create_browser_sync(
+                    Some(&window_info),
+                    Some(&mut client),
+                    Some(&initial_url),
+                    Some(&settings),
+                    None,
+                    request_context.as_mut(),
+                ) else {
+                    log::error!("failed to create CEF browser for webview {label:?}");
+                    return;
+                };
+                let Some(host) = browser.host() else {
+                    log::error!("CEF browser for webview {label:?} has no host");
+                    return;
+                };
+                let browser_id = browser.identifier();
+
+                {
+                    let mut registry = scheme_registry.lock().unwrap();
+                    for (scheme, handler) in uri_scheme_protocols.iter() {
+                        registry.insert(
+                            (browser_id, scheme.clone()),
+                            (
+                                label.clone(),
+                                handler.clone(),
+                                initialization_scripts.clone(),
+                            ),
+                        );
+                    }
+                }
+
+                // The app observers registered through `on_dev_tools_protocol` live in
+                // this list, and it belongs to this one native browser. Every CEF-owned
+                // popup registers its own protocol observer against a list of its own,
+                // so nothing registered here ever observes a popup: a
+                // `DevToolsProtocol` notification carries the page's content, its
+                // network activity and its dialog messages with no browser identity to
+                // separate them, and a popup navigates wherever its own content goes —
+                // an SSO or OAuth window is the standing case.
+                let devtools_protocol_handlers: Arc<Mutex<Vec<Arc<DevToolsProtocolHandler>>>> =
+                    Arc::default();
+                let pending_initial_loads: PendingInitialLoads =
+                    Arc::new(Mutex::new(HashMap::new()));
+                let devtools_observer_registration = Arc::new(Mutex::new(add_dev_tools_observer(
+                    &browser,
+                    devtools_protocol_handlers.clone(),
+                    pending_initial_loads.clone(),
+                    dialogs.clone(),
+                )));
+                // Before the initial navigation below, so the first request already carries it.
+                if let Some(user_agent) = &user_agent {
+                    apply_user_agent_override(&host, user_agent);
+                }
+                // CEF ignores alpha=0 in `BrowserSettings.background_color` for windowed browsers
+                // and falls back to Blink's opaque default canvas (#121212 in dark color-scheme,
+                // white in light). Override the compositor base background through CDP so CSS
+                // transparent regions actually alpha-blend over native views/windows underneath.
+                if initial_transparent {
+                    apply_background_color_override(&host, Some(Color(0, 0, 0, 0)));
+                    #[cfg(target_os = "macos")]
+                    crate::tauri_runtime::platform::macos::webview::apply_transparent_layers(&host);
+                }
+                load_initial_url_after_registering_initialization_scripts(
+                    &browser,
+                    &initialization_scripts,
+                    &custom_protocol_scheme,
+                    &custom_scheme_domain_names,
+                    &real_initial_url,
+                    &pending_initial_loads,
+                );
+
+                browser_tx
+                    .send(AppWebview {
+                        webview_id,
+                        label,
+                        browser,
+                        browser_id,
+                        frame_navigation_state,
+                        popup_family,
+                        dialogs,
+                        host,
+                        uri_scheme_protocols,
+                        devtools_protocol_handlers,
+                        devtools_observer_registration,
+                        devtools_enabled,
+                        bounds_rate,
+                        offscreen,
+                        page_fullscreen: Default::default(),
+                    })
+                    .expect("failed to send initialized CEF browser");
+            }
+        });
+        let main_thread: request_handler::MainThreadDispatcher = Arc::new({
+            let context = context.clone();
+            move |task| {
+                let _ = context.send_message(Message::Task(task));
+            }
+        });
+        let request_context = request_context::request_context_from_webview_attributes(
+            &context.cache_path,
+            &pending.webview_attributes,
+            context.profile_preferences.clone(),
+            context.content_settings.clone(),
+            uri_scheme_protocols.keys(),
+            &custom_protocol_scheme,
+            scheme_registry.clone(),
+            main_thread,
+            on_initialized,
+        );
+        if request_context.is_none() {
+            init_done.store(true, Ordering::SeqCst);
+        }
+        request_context::wait_for_deferred_init(&init_done);
+
+        // `None` here means browser creation failed (or the request context never
+        // initialized); the continuation logs the reason. Soft-fail instead of
+        // taking down the whole process.
+        browser_rx.recv().ok()
+    }
+
+    /// Moves a webview to another window, see [`WebviewDispatch::reparent`].
+    fn reparent_webview(
+        &mut self,
+        window_id: WindowId,
+        webview_id: u32,
+        target_window_id: WindowId,
+    ) -> Result<()> {
+        // If the runtime is exiting, leave the webview alone to avoid a macOS crash on exit.
+        if self.state.exiting {
+            return Err(Error::FailedToSendMessage);
+        }
+
+        let Some(appwindow) = self.state.windows.get(&window_id) else {
+            return Err(Error::WindowNotFound);
+        };
+        let Some(child) = appwindow
+            .children
+            .iter()
+            .find(|child| child.webview_id == webview_id)
+        else {
+            return Err(Error::WindowNotFound);
+        };
+
+        // CEF fixes an OSR browser's native dialog parent at creation.
+        if child.offscreen.is_some() && window_id != target_window_id {
+            return Err(Error::CreateWebview(
+                "offscreen webviews cannot be reparented".into(),
+            ));
+        }
+        if window_id == target_window_id {
+            return Ok(());
+        }
+
+        if !self.state.windows.contains_key(&target_window_id) {
+            return Err(Error::WindowNotFound);
+        }
+
+        let Some(mut child) = self
+            .state
+            .windows
+            .get_mut(&window_id)
+            .and_then(|appwindow| {
+                let index = appwindow
+                    .children
+                    .iter()
+                    .position(|child| child.webview_id == webview_id)?;
+                // The page leaves HTML fullscreen with the window it was shown in fullscreen on,
+                // and that window goes back to how it was before the page took it fullscreen.
+                let page_fullscreen = appwindow.children[index].page_fullscreen;
+                appwindow.set_page_fullscreen(webview_id, false);
+                let child = appwindow.children.remove(index);
+                if page_fullscreen != PageFullscreen::Off {
+                    child.host.exit_fullscreen(1);
+                }
+                Some(child)
+            })
+        else {
+            return Err(Error::WindowNotFound);
+        };
+
+        let Some(target_appwindow) = self.state.windows.get_mut(&target_window_id) else {
+            return Err(Error::WindowNotFound);
+        };
+
+        // The parent size must be the area the child is laid out into, which on Linux is the
+        // CEF host rather than the toplevel - `layout_app_window` applies `bounds_rate` against
+        // the same value.
+        let parent_size = target_appwindow.safe_surface_size();
+        let bounds = child.bounds().unwrap_or_else(|| Rect {
+            position: PhysicalPosition::new(0, 0).into(),
+            size: parent_size.into(),
+        });
+        child.reparent(target_appwindow);
+        child.set_bounds(parent_size, target_appwindow.window.scale_factor(), bounds);
+        // Re-parenting does not preserve z-order: a view docked back into a
+        // window that already owns a full-window main webview must be put back
+        // on top, or it lands behind it and renders nothing.
+        #[cfg(windows)]
+        child.raise_to_top();
+
+        target_appwindow.children.push(child);
+        Ok(())
+    }
 }
 
 /// The native [`Webview`] handed to [`WebviewDispatch::with_webview`].
 fn native_webview(appwindow: &AppWindow, index: usize) -> Webview {
-  let child = &appwindow.children[index];
-  let document = child
-    .frame_navigation_state
-    .observe_document(&child.browser);
-  let dialogs = child.dialogs.snapshot(document.as_ref());
-  let snapshot = WebviewSnapshot {
-    browser_id: child.browser_id,
-    dialogs,
-    document,
-    window_label: Some(appwindow.label.clone()),
-    window: Some(appwindow.lifetime.clone()),
-    parent_matches: if child.offscreen.is_some() {
-      None
-    } else {
-      child.native_parent_matches(appwindow)
-    },
-    bounds: child.bounds(),
-    visible: child
-      .offscreen
-      .as_ref()
-      .map(|view| view.is_visible())
-      .or_else(|| child.native_visible()),
-  };
-  let mut native = Webview::new(
-    child.browser.clone(),
-    snapshot,
-    child.frame_navigation_state.clone(),
-  );
-  native.popups = child.popup_family.observe();
-  native
+    let child = &appwindow.children[index];
+    let document = child
+        .frame_navigation_state
+        .observe_document(&child.browser);
+    let dialogs = child.dialogs.snapshot(document.as_ref());
+    let snapshot = WebviewSnapshot {
+        browser_id: child.browser_id,
+        dialogs,
+        document,
+        window_label: Some(appwindow.label.clone()),
+        window: Some(appwindow.lifetime.clone()),
+        parent_matches: if child.offscreen.is_some() {
+            None
+        } else {
+            child.native_parent_matches(appwindow)
+        },
+        bounds: child.bounds(),
+        visible: child
+            .offscreen
+            .as_ref()
+            .map(|view| view.is_visible())
+            .or_else(|| child.native_visible()),
+    };
+    let mut native = Webview::new(
+        child.browser.clone(),
+        snapshot,
+        child.frame_navigation_state.clone(),
+    );
+    native.popups = child.popup_family.observe();
+    native
 }
 
 /// Sets the bounds of the webview at `index`, laid out against its window.
 fn set_child_bounds(appwindow: &mut AppWindow, index: usize, bounds: Rect) {
-  let parent_size = appwindow.safe_surface_size();
-  let scale = appwindow.window.scale_factor();
-  appwindow.children[index].set_bounds(parent_size, scale, bounds);
+    let parent_size = appwindow.safe_surface_size();
+    let scale = appwindow.window.scale_factor();
+    appwindow.children[index].set_bounds(parent_size, scale, bounds);
 }
 
 fn evaluate_script_with_callback(
-  child: &AppWebview,
-  script: String,
-  callback: Box<dyn Fn(String) + Send + 'static>,
+    child: &AppWebview,
+    script: String,
+    callback: Box<dyn Fn(String) + Send + 'static>,
 ) {
-  let host = &child.host;
-  let Ok(message_id) = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id() else {
-    callback(String::new());
-    return;
-  };
-  let callback = Arc::new(Mutex::new(Some(callback)));
-  let registration = Arc::new(Mutex::new(None));
-  let mut observer =
-    EvalScriptWithCallbackDevToolsObserver::new(message_id, callback.clone(), registration.clone());
-
-  if let Some(observer_registration) = host.add_dev_tools_message_observer(Some(&mut observer)) {
-    *registration.lock().unwrap() = Some(observer_registration);
-
-    let message = serde_json::json!({
-      "id": message_id,
-      "method": "Runtime.evaluate",
-      "params": {
-        "expression": script,
-        "returnByValue": true,
-      }
-    })
-    .to_string();
-
-    if host.send_dev_tools_message(Some(message.as_bytes())) != 1 {
-      let _ = registration.lock().unwrap().take();
-      if let Some(callback) = callback.lock().unwrap().take() {
+    let host = &child.host;
+    let Ok(message_id) = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id()
+    else {
         callback(String::new());
-      }
+        return;
+    };
+    let callback = Arc::new(Mutex::new(Some(callback)));
+    let registration = Arc::new(Mutex::new(None));
+    let mut observer = EvalScriptWithCallbackDevToolsObserver::new(
+        message_id,
+        callback.clone(),
+        registration.clone(),
+    );
+
+    if let Some(observer_registration) = host.add_dev_tools_message_observer(Some(&mut observer)) {
+        *registration.lock().unwrap() = Some(observer_registration);
+
+        let message = serde_json::json!({
+          "id": message_id,
+          "method": "Runtime.evaluate",
+          "params": {
+            "expression": script,
+            "returnByValue": true,
+          }
+        })
+        .to_string();
+
+        if host.send_dev_tools_message(Some(message.as_bytes())) != 1 {
+            let _ = registration.lock().unwrap().take();
+            if let Some(callback) = callback.lock().unwrap().take() {
+                callback(String::new());
+            }
+        }
+    } else if let Some(callback) = callback.lock().unwrap().take() {
+        callback(String::new());
     }
-  } else if let Some(callback) = callback.lock().unwrap().take() {
-    callback(String::new());
-  }
 }
 
 fn add_devtools_protocol_handler(
-  child: &AppWebview,
-  handler: Arc<DevToolsProtocolHandler>,
+    child: &AppWebview,
+    handler: Arc<DevToolsProtocolHandler>,
 ) -> Result<()> {
-  child
-    .devtools_protocol_handlers
-    .lock()
-    .unwrap()
-    .push(handler);
+    child
+        .devtools_protocol_handlers
+        .lock()
+        .unwrap()
+        .push(handler);
 
-  let needs_devtools_observer = child
-    .devtools_observer_registration
-    .lock()
-    .unwrap()
-    .is_none();
-  if !needs_devtools_observer {
-    return Ok(());
-  }
+    let needs_devtools_observer = child
+        .devtools_observer_registration
+        .lock()
+        .unwrap()
+        .is_none();
+    if !needs_devtools_observer {
+        return Ok(());
+    }
 
-  let registration = add_dev_tools_observer(
-    &child.browser,
-    child.devtools_protocol_handlers.clone(),
-    Arc::new(Mutex::new(HashMap::new())),
-    child.dialogs.clone(),
-  )
-  .ok_or(Error::FailedToSendMessage)?;
-  *child.devtools_observer_registration.lock().unwrap() = Some(registration);
-  Ok(())
+    let registration = add_dev_tools_observer(
+        &child.browser,
+        child.devtools_protocol_handlers.clone(),
+        Arc::new(Mutex::new(HashMap::new())),
+        child.dialogs.clone(),
+    )
+    .ok_or(Error::FailedToSendMessage)?;
+    *child.devtools_observer_registration.lock().unwrap() = Some(registration);
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum RuntimeStyle {
-  Alloy,
-  Chrome,
+    Alloy,
+    Chrome,
 }
 
 /// The CEF-specific webview attributes, set through
@@ -1241,88 +1266,88 @@ pub enum RuntimeStyle {
 ///   can take the accelerators back with [`ChromeCommandGroup::History`].
 #[derive(Default, Clone)]
 pub struct CefWebviewAttributes {
-  /// Windowless rendering and application-provided CEF callbacks.
-  pub offscreen: Option<crate::tauri_runtime::Offscreen>,
-  /// The browser runtime style, see [`RuntimeStyle`]. CEF picks one when not set.
-  pub runtime_style: Option<RuntimeStyle>,
-  /// Observer of the native lifecycle events of every frame of the webview.
-  ///
-  /// Scoped to this webview's own native browser — its main frame and its child
-  /// frames. Every notification carries that one
-  /// [`browser_id`](crate::tauri_runtime::FrameEvent::browser_id). A CEF-owned popup is a
-  /// separate browser that navigates wherever its own content goes, and a
-  /// [`FrameEvent`](crate::tauri_runtime::FrameEvent) carries the full URL, so popups are never
-  /// reported here. Observe them through [`Webview::popups`], whose
-  /// [`FrameNavigationState`](crate::tauri_runtime::FrameNavigationState) follows a popup's
-  /// native lifecycle without exposing its URLs.
-  pub frame_event_handler: Option<Arc<crate::tauri_runtime::FrameEventHandler>>,
-  /// Observer of the messages the renderer writes to the JavaScript console.
-  ///
-  /// Scoped to this webview's own native browser, so neither a CEF-owned popup's
-  /// output nor that of a DevTools window opened on this webview is reported here.
-  pub console_message_handler: Option<Arc<ConsoleMessageHandler>>,
-  /// Families of Chrome commands this webview keeps rather than swallows.
-  ///
-  /// Empty by default, which blocks every group in [`ChromeCommandGroup`].
-  pub allowed_chrome_commands: Vec<ChromeCommandGroup>,
-  /// Last look at the [`cef::BrowserSettings`] before the browser is created.
-  ///
-  /// Runs after the runtime has mapped the portable [`WebviewAttributes`], so it can
-  /// change what the runtime decided as well as set the fields that have no portable
-  /// equivalent — the font families and sizes, `remote_fonts`, `local_storage`,
-  /// `databases`, `webgl`, `tab_to_links`, `javascript_dom_paste`, `default_encoding`.
-  pub browser_settings_callback: Option<Arc<BrowserSettingsCallback>>,
+    /// Windowless rendering and application-provided CEF callbacks.
+    pub offscreen: Option<crate::tauri_runtime::Offscreen>,
+    /// The browser runtime style, see [`RuntimeStyle`]. CEF picks one when not set.
+    pub runtime_style: Option<RuntimeStyle>,
+    /// Observer of the native lifecycle events of every frame of the webview.
+    ///
+    /// Scoped to this webview's own native browser — its main frame and its child
+    /// frames. Every notification carries that one
+    /// [`browser_id`](crate::tauri_runtime::FrameEvent::browser_id). A CEF-owned popup is a
+    /// separate browser that navigates wherever its own content goes, and a
+    /// [`FrameEvent`](crate::tauri_runtime::FrameEvent) carries the full URL, so popups are never
+    /// reported here. Observe them through [`Webview::popups`], whose
+    /// [`FrameNavigationState`](crate::tauri_runtime::FrameNavigationState) follows a popup's
+    /// native lifecycle without exposing its URLs.
+    pub frame_event_handler: Option<Arc<crate::tauri_runtime::FrameEventHandler>>,
+    /// Observer of the messages the renderer writes to the JavaScript console.
+    ///
+    /// Scoped to this webview's own native browser, so neither a CEF-owned popup's
+    /// output nor that of a DevTools window opened on this webview is reported here.
+    pub console_message_handler: Option<Arc<ConsoleMessageHandler>>,
+    /// Families of Chrome commands this webview keeps rather than swallows.
+    ///
+    /// Empty by default, which blocks every group in [`ChromeCommandGroup`].
+    pub allowed_chrome_commands: Vec<ChromeCommandGroup>,
+    /// Last look at the [`cef::BrowserSettings`] before the browser is created.
+    ///
+    /// Runs after the runtime has mapped the portable [`WebviewAttributes`], so it can
+    /// change what the runtime decided as well as set the fields that have no portable
+    /// equivalent — the font families and sizes, `remote_fonts`, `local_storage`,
+    /// `databases`, `webgl`, `tab_to_links`, `javascript_dom_paste`, `default_encoding`.
+    pub browser_settings_callback: Option<Arc<BrowserSettingsCallback>>,
 }
 
 impl std::fmt::Debug for CefWebviewAttributes {
-  fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-    formatter
-      .debug_struct("CefWebviewAttributes")
-      .field("runtime_style", &self.runtime_style)
-      .field("offscreen", &self.offscreen.is_some())
-      .field("frame_event_handler", &self.frame_event_handler.is_some())
-      .field(
-        "console_message_handler",
-        &self.console_message_handler.is_some(),
-      )
-      .field("allowed_chrome_commands", &self.allowed_chrome_commands)
-      .field(
-        "browser_settings_callback",
-        &self.browser_settings_callback.is_some(),
-      )
-      .finish()
-  }
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CefWebviewAttributes")
+            .field("runtime_style", &self.runtime_style)
+            .field("offscreen", &self.offscreen.is_some())
+            .field("frame_event_handler", &self.frame_event_handler.is_some())
+            .field(
+                "console_message_handler",
+                &self.console_message_handler.is_some(),
+            )
+            .field("allowed_chrome_commands", &self.allowed_chrome_commands)
+            .field(
+                "browser_settings_callback",
+                &self.browser_settings_callback.is_some(),
+            )
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct CefInitScript {
-  pub(crate) script: String,
-  pub(crate) hash: String,
-  for_main_frame_only: bool,
+    pub(crate) script: String,
+    pub(crate) hash: String,
+    for_main_frame_only: bool,
 }
 
 impl CefInitScript {
-  /// Whether this script must run in a document loaded in the given frame.
-  pub(crate) fn runs_in_frame(&self, is_main_frame: bool) -> bool {
-    is_main_frame || !self.for_main_frame_only
-  }
-
-  fn new(script: InitializationScript) -> Self {
-    let mut hasher = Sha256::new();
-    hasher.update(normalize_script_for_csp(script.script.as_bytes()));
-    let hash = format!(
-      "'sha256-{}'",
-      base64::Engine::encode(
-        &base64::engine::general_purpose::STANDARD,
-        hasher.finalize()
-      )
-    );
-    Self {
-      script: script.script,
-      hash,
-      for_main_frame_only: script.for_main_frame_only,
+    /// Whether this script must run in a document loaded in the given frame.
+    pub(crate) fn runs_in_frame(&self, is_main_frame: bool) -> bool {
+        is_main_frame || !self.for_main_frame_only
     }
-  }
+
+    fn new(script: InitializationScript) -> Self {
+        let mut hasher = Sha256::new();
+        hasher.update(normalize_script_for_csp(script.script.as_bytes()));
+        let hash = format!(
+            "'sha256-{}'",
+            base64::Engine::encode(
+                &base64::engine::general_purpose::STANDARD,
+                hasher.finalize()
+            )
+        );
+        Self {
+            script: script.script,
+            hash,
+            for_main_frame_only: script.for_main_frame_only,
+        }
+    }
 }
 
 /// Whether the browser created for a webview will be Alloy style.
@@ -1334,463 +1359,461 @@ impl CefInitScript {
 /// #3294).
 #[cfg(any(debug_assertions, feature = "devtools"))]
 fn is_alloy_style(runtime_style: Option<RuntimeStyle>) -> bool {
-  cfg!(target_os = "macos") || matches!(runtime_style, Some(RuntimeStyle::Alloy))
+    cfg!(target_os = "macos") || matches!(runtime_style, Some(RuntimeStyle::Alloy))
 }
 
 pub(crate) fn initialization_scripts(attrs: &mut WebviewAttributes) -> Arc<Vec<CefInitScript>> {
-  let mut initialization_scripts = Vec::new();
+    let mut initialization_scripts = Vec::new();
 
-  if attrs.drag_drop_handler_enabled {
-    let drag_script = browser_client::drag_drop_initialization_script();
-    initialization_scripts.push(CefInitScript::new(drag_script));
-  }
+    if attrs.drag_drop_handler_enabled {
+        let drag_script = browser_client::drag_drop_initialization_script();
+        initialization_scripts.push(CefInitScript::new(drag_script));
+    }
 
-  initialization_scripts.extend(
-    std::mem::take(&mut attrs.initialization_scripts)
-      .into_iter()
-      .map(CefInitScript::new),
-  );
+    initialization_scripts.extend(
+        std::mem::take(&mut attrs.initialization_scripts)
+            .into_iter()
+            .map(CefInitScript::new),
+    );
 
-  Arc::new(initialization_scripts)
+    Arc::new(initialization_scripts)
 }
 
 #[derive(Debug, Clone)]
 pub struct CefWebviewDispatcher<T: UserEvent> {
-  pub(crate) window_id: Arc<Mutex<WindowId>>,
-  pub(crate) webview_id: u32,
-  pub(crate) context: RuntimeContext<T>,
+    pub(crate) window_id: Arc<Mutex<WindowId>>,
+    pub(crate) webview_id: u32,
+    pub(crate) context: RuntimeContext<T>,
 }
 
 impl<T: UserEvent> CefWebviewDispatcher<T> {
-  fn window_id(&self) -> WindowId {
-    *self.window_id.lock().unwrap()
-  }
+    fn window_id(&self) -> WindowId {
+        *self.window_id.lock().unwrap()
+    }
 
-  /// Runs `f` on the event loop with the webview's window and the webview's index in its
-  /// children. `f` does not run if the webview is gone or the runtime is exiting.
-  fn run_on_main_thread_with_webview_and_window<F>(&self, f: F) -> Result<()>
-  where
-    F: FnOnce(&mut AppWindow, usize) + Send + 'static,
-  {
-    // Read the window id before sending, not while waiting: CEF page-load callbacks on the
-    // UI thread may need this same lock to dispatch work before servicing the closure.
-    let window_id = self.window_id();
-    let webview_id = self.webview_id;
-    self.context.run_on_main_thread_with_app(move |app, _| {
-      // If the runtime is exiting, don't touch the webview to avoid a macOS crash on exit.
-      if app.state.exiting {
-        return;
-      }
-      let Some(appwindow) = app.state.windows.get_mut(&window_id) else {
-        return;
-      };
-      let Some(index) = appwindow
-        .children
-        .iter()
-        .position(|child| child.webview_id == webview_id)
-      else {
-        return;
-      };
-      f(appwindow, index)
-    })
-  }
+    /// Runs `f` on the event loop with the webview's window and the webview's index in its
+    /// children. `f` does not run if the webview is gone or the runtime is exiting.
+    fn run_on_main_thread_with_webview_and_window<F>(&self, f: F) -> Result<()>
+    where
+        F: FnOnce(&mut AppWindow, usize) + Send + 'static,
+    {
+        // Read the window id before sending, not while waiting: CEF page-load callbacks on the
+        // UI thread may need this same lock to dispatch work before servicing the closure.
+        let window_id = self.window_id();
+        let webview_id = self.webview_id;
+        self.context.run_on_main_thread_with_app(move |app, _| {
+            // If the runtime is exiting, don't touch the webview to avoid a macOS crash on exit.
+            if app.state.exiting {
+                return;
+            }
+            let Some(appwindow) = app.state.windows.get_mut(&window_id) else {
+                return;
+            };
+            let Some(index) = appwindow
+                .children
+                .iter()
+                .position(|child| child.webview_id == webview_id)
+            else {
+                return;
+            };
+            f(appwindow, index)
+        })
+    }
 
-  fn run_on_main_thread_with_webview_and_window_blocking<R, F>(&self, f: F) -> Result<R>
-  where
-    R: Send + 'static,
-    F: FnOnce(&mut AppWindow, usize) -> R + Send + 'static,
-  {
-    let (tx, rx) = mpsc::channel();
-    self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
-      let _ = tx.send(f(appwindow, index));
-    })?;
-    rx.recv().map_err(|_| Error::FailedToReceiveMessage)
-  }
+    fn run_on_main_thread_with_webview_and_window_blocking<R, F>(&self, f: F) -> Result<R>
+    where
+        R: Send + 'static,
+        F: FnOnce(&mut AppWindow, usize) -> R + Send + 'static,
+    {
+        let (tx, rx) = mpsc::channel();
+        self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
+            let _ = tx.send(f(appwindow, index));
+        })?;
+        rx.recv().map_err(|_| Error::FailedToReceiveMessage)
+    }
 
-  /// Runs `f` on the event loop with the webview, see
-  /// [`Self::run_on_main_thread_with_webview_and_window`].
-  fn run_on_main_thread_with_webview<F>(&self, f: F) -> Result<()>
-  where
-    F: FnOnce(&mut AppWebview) + Send + 'static,
-  {
-    self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
-      f(&mut appwindow.children[index])
-    })
-  }
+    /// Runs `f` on the event loop with the webview, see
+    /// [`Self::run_on_main_thread_with_webview_and_window`].
+    fn run_on_main_thread_with_webview<F>(&self, f: F) -> Result<()>
+    where
+        F: FnOnce(&mut AppWebview) + Send + 'static,
+    {
+        self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
+            f(&mut appwindow.children[index])
+        })
+    }
 
-  fn run_on_main_thread_with_webview_blocking<R, F>(&self, f: F) -> Result<R>
-  where
-    R: Send + 'static,
-    F: FnOnce(&mut AppWebview) -> R + Send + 'static,
-  {
-    self.run_on_main_thread_with_webview_and_window_blocking(move |appwindow, index| {
-      f(&mut appwindow.children[index])
-    })
-  }
+    fn run_on_main_thread_with_webview_blocking<R, F>(&self, f: F) -> Result<R>
+    where
+        R: Send + 'static,
+        F: FnOnce(&mut AppWebview) -> R + Send + 'static,
+    {
+        self.run_on_main_thread_with_webview_and_window_blocking(move |appwindow, index| {
+            f(&mut appwindow.children[index])
+        })
+    }
 
-  /// Sends a UTF-8 encoded Chrome DevTools Protocol message to the DevTools agent.
-  ///
-  /// The message's `id` must come from
-  /// [`allocate_devtools_message_id`](crate::tauri_runtime::allocate_devtools_message_id), the
-  /// allocator every caller on this browser shares. A hardcoded or
-  /// self-incremented `id` can consume another caller's
-  /// [`DevToolsProtocol::MethodResult`]. The runtime's own requests use
-  /// identifiers reserved above that allocator's range, so they cannot be
-  /// answered by a caller's message.
-  pub fn send_dev_tools_message(&self, message: &[u8]) -> Result<()> {
-    let message = message.to_vec();
-    self.run_on_main_thread_with_webview_blocking(move |child| {
-      if child.host.send_dev_tools_message(Some(&message)) == 1 {
-        Ok(())
-      } else {
-        Err(Error::FailedToSendMessage)
-      }
-    })?
-  }
+    /// Sends a UTF-8 encoded Chrome DevTools Protocol message to the DevTools agent.
+    ///
+    /// The message's `id` must come from
+    /// [`allocate_devtools_message_id`](crate::tauri_runtime::allocate_devtools_message_id), the
+    /// allocator every caller on this browser shares. A hardcoded or
+    /// self-incremented `id` can consume another caller's
+    /// [`DevToolsProtocol::MethodResult`]. The runtime's own requests use
+    /// identifiers reserved above that allocator's range, so they cannot be
+    /// answered by a caller's message.
+    pub fn send_dev_tools_message(&self, message: &[u8]) -> Result<()> {
+        let message = message.to_vec();
+        self.run_on_main_thread_with_webview_blocking(move |child| {
+            if child.host.send_dev_tools_message(Some(&message)) == 1 {
+                Ok(())
+            } else {
+                Err(Error::FailedToSendMessage)
+            }
+        })?
+    }
 
-  /// Observes the [`DevToolsProtocol`] traffic of this browser.
-  ///
-  /// The observer receives every message on the browser, including the runtime's
-  /// own requests, so results must be matched against an identifier obtained from
-  /// [`allocate_devtools_message_id`](crate::tauri_runtime::allocate_devtools_message_id).
-  ///
-  /// Scoped to this webview's own native browser. A CEF-owned popup is a
-  /// separate browser whose protocol traffic — its page content, its network
-  /// activity and its dialog messages — is never reported here, the way a
-  /// [`FrameEvent`](crate::tauri_runtime::FrameEvent) of a popup is not. Observe popups
-  /// through [`Webview::popups`], whose
-  /// [`FrameNavigationState`](crate::tauri_runtime::FrameNavigationState) follows a popup's
-  /// native lifecycle without exposing what it loaded.
-  pub fn on_dev_tools_protocol<F: Fn(DevToolsProtocol) + Send + Sync + 'static>(
-    &self,
-    f: F,
-  ) -> Result<()> {
-    let handler =
-      Arc::new(move |protocol: DevToolsProtocol| f(protocol)) as Arc<DevToolsProtocolHandler>;
-    self.run_on_main_thread_with_webview_blocking(move |child| {
-      add_devtools_protocol_handler(child, handler)
-    })?
-  }
+    /// Observes the [`DevToolsProtocol`] traffic of this browser.
+    ///
+    /// The observer receives every message on the browser, including the runtime's
+    /// own requests, so results must be matched against an identifier obtained from
+    /// [`allocate_devtools_message_id`](crate::tauri_runtime::allocate_devtools_message_id).
+    ///
+    /// Scoped to this webview's own native browser. A CEF-owned popup is a
+    /// separate browser whose protocol traffic — its page content, its network
+    /// activity and its dialog messages — is never reported here, the way a
+    /// [`FrameEvent`](crate::tauri_runtime::FrameEvent) of a popup is not. Observe popups
+    /// through [`Webview::popups`], whose
+    /// [`FrameNavigationState`](crate::tauri_runtime::FrameNavigationState) follows a popup's
+    /// native lifecycle without exposing what it loaded.
+    pub fn on_dev_tools_protocol<F: Fn(DevToolsProtocol) + Send + Sync + 'static>(
+        &self,
+        f: F,
+    ) -> Result<()> {
+        let handler =
+            Arc::new(move |protocol: DevToolsProtocol| f(protocol)) as Arc<DevToolsProtocolHandler>;
+        self.run_on_main_thread_with_webview_blocking(move |child| {
+            add_devtools_protocol_handler(child, handler)
+        })?
+    }
 }
 pub(crate) fn create_webview_detached<T: UserEvent>(
-  context: &RuntimeContext<T>,
-  window_id: WindowId,
-  pending: PendingWebview<T, CefRuntime<T>>,
+    context: &RuntimeContext<T>,
+    window_id: WindowId,
+    pending: PendingWebview<T, CefRuntime<T>>,
 ) -> Result<DetachedWebview<T, CefRuntime<T>>> {
-  let label = pending.label.clone();
-  let webview_id = context.next_webview_id();
-  let (result_tx, result_rx) = mpsc::channel();
-  context.run_on_main_thread_with_app(move |app, _| {
-    let result = app.create_webview(window_id, webview_id, pending);
-    // The caller stopped waiting: see `RuntimeContext::wait_for_creation`.
-    if let Err(mpsc::SendError(Err(error))) = result_tx.send(result) {
-      log::error!("failed to create webview: {error}");
-    }
-  })?;
-  // Wait until the event loop has created the browser so a creation failure is
-  // surfaced to the caller instead of leaving a detached, dead browser.
-  context.wait_for_creation(result_rx)?;
-  Ok(DetachedWebview {
-    label,
-    dispatcher: CefWebviewDispatcher {
-      window_id: Arc::new(Mutex::new(window_id)),
-      webview_id,
-      context: context.clone(),
-    },
-  })
+    let label = pending.label.clone();
+    let webview_id = context.next_webview_id();
+    let (result_tx, result_rx) = mpsc::channel();
+    context.run_on_main_thread_with_app(move |app, _| {
+        let result = app.create_webview(window_id, webview_id, pending);
+        // The caller stopped waiting: see `RuntimeContext::wait_for_creation`.
+        if let Err(mpsc::SendError(Err(error))) = result_tx.send(result) {
+            log::error!("failed to create webview: {error}");
+        }
+    })?;
+    // Wait until the event loop has created the browser so a creation failure is
+    // surfaced to the caller instead of leaving a detached, dead browser.
+    context.wait_for_creation(result_rx)?;
+    Ok(DetachedWebview {
+        label,
+        dispatcher: CefWebviewDispatcher {
+            window_id: Arc::new(Mutex::new(window_id)),
+            webview_id,
+            context: context.clone(),
+        },
+    })
 }
 
 impl<T: UserEvent> WebviewDispatch<T> for CefWebviewDispatcher<T> {
-  type Runtime = CefRuntime<T>;
+    type Runtime = CefRuntime<T>;
 
-  fn run_on_main_thread<F: FnOnce() + Send + 'static>(&self, f: F) -> Result<()> {
-    self.context.run_on_main_thread(f)
-  }
+    fn run_on_main_thread<F: FnOnce() + Send + 'static>(&self, f: F) -> Result<()> {
+        self.context.run_on_main_thread(f)
+    }
 
-  fn with_webview<F: FnOnce(<Self::Runtime as Runtime<T>>::Webview) + Send + 'static>(
-    &self,
-    f: F,
-  ) -> Result<()> {
-    self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
-      f(native_webview(appwindow, index))
-    })
-  }
+    fn with_webview<F: FnOnce(<Self::Runtime as Runtime<T>>::Webview) + Send + 'static>(
+        &self,
+        f: F,
+    ) -> Result<()> {
+        self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
+            f(native_webview(appwindow, index))
+        })
+    }
 
-  fn open_devtools(&self) {
-    #[cfg(any(debug_assertions, feature = "devtools"))]
-    {
-      let _ = self.run_on_main_thread_with_webview(|child| {
-        // Refused here rather than by Chromium: the preference that would have told
-        // Chromium to refuse it also switches off the DevTools protocol this runtime
-        // starts every webview with. See `DevToolsPolicy`.
-        if child.devtools_enabled {
-          child.host.show_dev_tools(None, None, None, None);
-        } else {
-          log::warn!(
-            "not opening devtools for webview {:?}: they are disabled for this webview \
+    fn open_devtools(&self) {
+        #[cfg(any(debug_assertions, feature = "devtools"))]
+        {
+            let _ = self.run_on_main_thread_with_webview(|child| {
+                // Refused here rather than by Chromium: the preference that would have told
+                // Chromium to refuse it also switches off the DevTools protocol this runtime
+                // starts every webview with. See `DevToolsPolicy`.
+                if child.devtools_enabled {
+                    child.host.show_dev_tools(None, None, None, None);
+                } else {
+                    log::warn!(
+                        "not opening devtools for webview {:?}: they are disabled for this webview \
              or by Cef::devtools",
-            child.label
-          );
+                        child.label
+                    );
+                }
+            });
         }
-      });
+        #[cfg(not(any(debug_assertions, feature = "devtools")))]
+        log::warn!(
+            "devtools are not available: enable the `devtools` feature of `tauri-runtime-cef`"
+        );
     }
-    #[cfg(not(any(debug_assertions, feature = "devtools")))]
-    log::warn!("devtools are not available: enable the `devtools` feature of `tauri-runtime-cef`");
-  }
 
-  fn close_devtools(&self) {
-    #[cfg(any(debug_assertions, feature = "devtools"))]
-    {
-      let _ = self.run_on_main_thread_with_webview(|child| child.host.close_dev_tools());
+    fn close_devtools(&self) {
+        #[cfg(any(debug_assertions, feature = "devtools"))]
+        {
+            let _ = self.run_on_main_thread_with_webview(|child| child.host.close_dev_tools());
+        }
     }
-  }
 
-  fn is_devtools_open(&self) -> Result<bool> {
-    #[cfg(any(debug_assertions, feature = "devtools"))]
-    {
-      self.run_on_main_thread_with_webview_blocking(|child| child.host.has_dev_tools() == 1)
+    fn is_devtools_open(&self) -> Result<bool> {
+        #[cfg(any(debug_assertions, feature = "devtools"))]
+        {
+            self.run_on_main_thread_with_webview_blocking(|child| child.host.has_dev_tools() == 1)
+        }
+        #[cfg(not(any(debug_assertions, feature = "devtools")))]
+        {
+            Ok(false)
+        }
     }
-    #[cfg(not(any(debug_assertions, feature = "devtools")))]
-    {
-      Ok(false)
+
+    fn url(&self) -> Result<String> {
+        self.run_on_main_thread_with_webview_blocking(|child| child.url().unwrap_or_default())
     }
-  }
 
-  fn url(&self) -> Result<String> {
-    self.run_on_main_thread_with_webview_blocking(|child| child.url().unwrap_or_default())
-  }
+    fn bounds(&self) -> Result<Rect> {
+        self.run_on_main_thread_with_webview_blocking(|child| child.bounds())?
+            .ok_or(Error::FailedToSendMessage)
+    }
 
-  fn bounds(&self) -> Result<Rect> {
-    self
-      .run_on_main_thread_with_webview_blocking(|child| child.bounds())?
-      .ok_or(Error::FailedToSendMessage)
-  }
+    fn position(&self) -> Result<PhysicalPosition<i32>> {
+        self.run_on_main_thread_with_webview_and_window_blocking(|appwindow, index| {
+            let scale = appwindow.window.scale_factor();
+            appwindow.children[index]
+                .bounds()
+                .map(|bounds| bounds.position.to_physical::<i32>(scale))
+        })?
+        .ok_or(Error::FailedToSendMessage)
+    }
 
-  fn position(&self) -> Result<PhysicalPosition<i32>> {
-    self
-      .run_on_main_thread_with_webview_and_window_blocking(|appwindow, index| {
-        let scale = appwindow.window.scale_factor();
-        appwindow.children[index]
-          .bounds()
-          .map(|bounds| bounds.position.to_physical::<i32>(scale))
-      })?
-      .ok_or(Error::FailedToSendMessage)
-  }
+    fn size(&self) -> Result<PhysicalSize<u32>> {
+        self.run_on_main_thread_with_webview_and_window_blocking(|appwindow, index| {
+            let scale = appwindow.window.scale_factor();
+            appwindow.children[index]
+                .bounds()
+                .map(|bounds| bounds.size.to_physical::<u32>(scale))
+        })?
+        .ok_or(Error::FailedToSendMessage)
+    }
 
-  fn size(&self) -> Result<PhysicalSize<u32>> {
-    self
-      .run_on_main_thread_with_webview_and_window_blocking(|appwindow, index| {
-        let scale = appwindow.window.scale_factor();
-        appwindow.children[index]
-          .bounds()
-          .map(|bounds| bounds.size.to_physical::<u32>(scale))
-      })?
-      .ok_or(Error::FailedToSendMessage)
-  }
+    fn navigate(&self, url: Url) -> Result<()> {
+        self.run_on_main_thread_with_webview(move |child| {
+            if let Some(frame) = child.browser.main_frame() {
+                frame.load_url(Some(&cef::CefString::from(url.as_str())));
+            }
+        })
+    }
 
-  fn navigate(&self, url: Url) -> Result<()> {
-    self.run_on_main_thread_with_webview(move |child| {
-      if let Some(frame) = child.browser.main_frame() {
-        frame.load_url(Some(&cef::CefString::from(url.as_str())));
-      }
-    })
-  }
+    fn reload(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| child.browser.reload())
+    }
 
-  fn reload(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| child.browser.reload())
-  }
+    fn go_back(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| child.browser.go_back())
+    }
 
-  fn go_back(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| child.browser.go_back())
-  }
+    fn can_go_back(&self) -> Result<bool> {
+        self.run_on_main_thread_with_webview_blocking(|child| child.browser.can_go_back() == 1)
+    }
 
-  fn can_go_back(&self) -> Result<bool> {
-    self.run_on_main_thread_with_webview_blocking(|child| child.browser.can_go_back() == 1)
-  }
+    fn go_forward(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| child.browser.go_forward())
+    }
 
-  fn go_forward(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| child.browser.go_forward())
-  }
+    fn can_go_forward(&self) -> Result<bool> {
+        self.run_on_main_thread_with_webview_blocking(|child| child.browser.can_go_forward() == 1)
+    }
 
-  fn can_go_forward(&self) -> Result<bool> {
-    self.run_on_main_thread_with_webview_blocking(|child| child.browser.can_go_forward() == 1)
-  }
+    fn print(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| child.host.print())
+    }
 
-  fn print(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| child.host.print())
-  }
+    fn close(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| child.host.close_browser(0))
+    }
 
-  fn close(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| child.host.close_browser(0))
-  }
+    fn set_bounds(&self, bounds: Rect) -> Result<()> {
+        self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
+            set_child_bounds(appwindow, index, bounds)
+        })
+    }
 
-  fn set_bounds(&self, bounds: Rect) -> Result<()> {
-    self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
-      set_child_bounds(appwindow, index, bounds)
-    })
-  }
+    fn set_size(&self, size: Size) -> Result<()> {
+        self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
+            let bounds = appwindow.children[index].bounds().unwrap_or_default();
+            set_child_bounds(
+                appwindow,
+                index,
+                Rect {
+                    position: bounds.position,
+                    size,
+                },
+            );
+        })
+    }
 
-  fn set_size(&self, size: Size) -> Result<()> {
-    self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
-      let bounds = appwindow.children[index].bounds().unwrap_or_default();
-      set_child_bounds(
-        appwindow,
-        index,
-        Rect {
-          position: bounds.position,
-          size,
-        },
-      );
-    })
-  }
+    fn set_position(&self, position: Position) -> Result<()> {
+        self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
+            let bounds = appwindow.children[index].bounds().unwrap_or_default();
+            set_child_bounds(
+                appwindow,
+                index,
+                Rect {
+                    position,
+                    size: bounds.size,
+                },
+            );
+        })
+    }
 
-  fn set_position(&self, position: Position) -> Result<()> {
-    self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
-      let bounds = appwindow.children[index].bounds().unwrap_or_default();
-      set_child_bounds(
-        appwindow,
-        index,
-        Rect {
-          position,
-          size: bounds.size,
-        },
-      );
-    })
-  }
+    fn set_focus(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| child.host.set_focus(1))
+    }
 
-  fn set_focus(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| child.host.set_focus(1))
-  }
+    fn hide(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| child.set_visible(false))
+    }
 
-  fn hide(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| child.set_visible(false))
-  }
+    fn show(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| child.set_visible(true))
+    }
 
-  fn show(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| child.set_visible(true))
-  }
+    fn eval_script<S: Into<String>>(&self, script: S) -> Result<()> {
+        let script = script.into();
+        self.run_on_main_thread_with_webview(move |child| {
+            if let Some(frame) = child.browser.main_frame() {
+                let script = cef::CefString::from(script.as_str());
+                let url = cef::CefString::from("");
+                frame.execute_java_script(Some(&script), Some(&url), 0);
+            }
+        })
+    }
 
-  fn eval_script<S: Into<String>>(&self, script: S) -> Result<()> {
-    let script = script.into();
-    self.run_on_main_thread_with_webview(move |child| {
-      if let Some(frame) = child.browser.main_frame() {
-        let script = cef::CefString::from(script.as_str());
-        let url = cef::CefString::from("");
-        frame.execute_java_script(Some(&script), Some(&url), 0);
-      }
-    })
-  }
+    fn eval_script_with_callback<S: Into<String>>(
+        &self,
+        script: S,
+        callback: impl Fn(String) + Send + 'static,
+    ) -> Result<()> {
+        let script = script.into();
+        self.run_on_main_thread_with_webview(move |child| {
+            evaluate_script_with_callback(child, script, Box::new(callback))
+        })
+    }
 
-  fn eval_script_with_callback<S: Into<String>>(
-    &self,
-    script: S,
-    callback: impl Fn(String) + Send + 'static,
-  ) -> Result<()> {
-    let script = script.into();
-    self.run_on_main_thread_with_webview(move |child| {
-      evaluate_script_with_callback(child, script, Box::new(callback))
-    })
-  }
+    fn reparent(&self, window_id: WindowId) -> Result<()> {
+        let current_window_id = self.window_id();
+        let webview_id = self.webview_id;
+        self.context
+            .run_on_main_thread_with_app_blocking(move |app, _| {
+                app.reparent_webview(current_window_id, webview_id, window_id)
+            })??;
+        *self.window_id.lock().unwrap() = window_id;
+        Ok(())
+    }
 
-  fn reparent(&self, window_id: WindowId) -> Result<()> {
-    let current_window_id = self.window_id();
-    let webview_id = self.webview_id;
-    self
-      .context
-      .run_on_main_thread_with_app_blocking(move |app, _| {
-        app.reparent_webview(current_window_id, webview_id, window_id)
-      })??;
-    *self.window_id.lock().unwrap() = window_id;
-    Ok(())
-  }
+    fn cookies_for_url(&self, url: Url) -> Result<Vec<Cookie<'static>>> {
+        let (tx, rx) = mpsc::channel();
+        self.run_on_main_thread_with_webview(move |child| {
+            if let Some(manager) = child.cookie_manager() {
+                cookie::visit_url_cookies(manager, url, tx);
+            } else {
+                let _ = tx.send(Ok(Vec::new()));
+            }
+        })?;
+        rx.recv().map_err(|_| Error::FailedToReceiveMessage)?
+    }
 
-  fn cookies_for_url(&self, url: Url) -> Result<Vec<Cookie<'static>>> {
-    let (tx, rx) = mpsc::channel();
-    self.run_on_main_thread_with_webview(move |child| {
-      if let Some(manager) = child.cookie_manager() {
-        cookie::visit_url_cookies(manager, url, tx);
-      } else {
-        let _ = tx.send(Ok(Vec::new()));
-      }
-    })?;
-    rx.recv().map_err(|_| Error::FailedToReceiveMessage)?
-  }
+    fn cookies(&self) -> Result<Vec<Cookie<'static>>> {
+        let (tx, rx) = mpsc::channel();
+        self.run_on_main_thread_with_webview(move |child| {
+            if let Some(manager) = child.cookie_manager() {
+                cookie::visit_all_cookies(manager, tx);
+            } else {
+                let _ = tx.send(Ok(Vec::new()));
+            }
+        })?;
+        rx.recv().map_err(|_| Error::FailedToReceiveMessage)?
+    }
 
-  fn cookies(&self) -> Result<Vec<Cookie<'static>>> {
-    let (tx, rx) = mpsc::channel();
-    self.run_on_main_thread_with_webview(move |child| {
-      if let Some(manager) = child.cookie_manager() {
-        cookie::visit_all_cookies(manager, tx);
-      } else {
-        let _ = tx.send(Ok(Vec::new()));
-      }
-    })?;
-    rx.recv().map_err(|_| Error::FailedToReceiveMessage)?
-  }
+    fn set_cookie(&self, cookie: Cookie<'_>) -> Result<()> {
+        let cookie = cookie.into_owned();
+        self.run_on_main_thread_with_webview(move |child| {
+            if let Some(manager) = child.cookie_manager() {
+                let url = child.url();
+                cookie::set_cookie(manager, url, cookie);
+            }
+        })
+    }
 
-  fn set_cookie(&self, cookie: Cookie<'_>) -> Result<()> {
-    let cookie = cookie.into_owned();
-    self.run_on_main_thread_with_webview(move |child| {
-      if let Some(manager) = child.cookie_manager() {
-        let url = child.url();
-        cookie::set_cookie(manager, url, cookie);
-      }
-    })
-  }
+    fn delete_cookie(&self, cookie: Cookie<'_>) -> Result<()> {
+        let cookie = cookie.into_owned();
+        self.run_on_main_thread_with_webview(move |child| {
+            if let Some(manager) = child.cookie_manager() {
+                let url = child.url();
+                cookie::delete_cookie(manager, url, cookie);
+            }
+        })
+    }
 
-  fn delete_cookie(&self, cookie: Cookie<'_>) -> Result<()> {
-    let cookie = cookie.into_owned();
-    self.run_on_main_thread_with_webview(move |child| {
-      if let Some(manager) = child.cookie_manager() {
-        let url = child.url();
-        cookie::delete_cookie(manager, url, cookie);
-      }
-    })
-  }
+    fn set_auto_resize(&self, auto_resize: bool) -> Result<()> {
+        self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
+            appwindow.children[index].bounds_rate = if auto_resize {
+                let parent_size = appwindow.safe_surface_size();
+                let scale = appwindow.window.scale_factor();
+                let bounds = appwindow.children[index].bounds();
+                compute_child_bounds_rate(bounds.as_ref(), true, parent_size, scale)
+            } else {
+                None
+            };
+        })
+    }
 
-  fn set_auto_resize(&self, auto_resize: bool) -> Result<()> {
-    self.run_on_main_thread_with_webview_and_window(move |appwindow, index| {
-      appwindow.children[index].bounds_rate = if auto_resize {
-        let parent_size = appwindow.safe_surface_size();
-        let scale = appwindow.window.scale_factor();
-        let bounds = appwindow.children[index].bounds();
-        compute_child_bounds_rate(bounds.as_ref(), true, parent_size, scale)
-      } else {
-        None
-      };
-    })
-  }
+    fn set_zoom(&self, scale_factor: f64) -> Result<()> {
+        self.run_on_main_thread_with_webview(move |child| {
+            // CEF uses a logarithmic zoom level where percentage = 1.2^level
+            // (Chromium's kTextSizeMultiplierRatio). Convert from Tauri linear
+            // scale factor (1.0 = 100%) to CEF's level (0.0 = 100%)
+            const CEF_ZOOM_BASE: f64 = 1.2;
+            let zoom_level = if scale_factor > 0.0 {
+                scale_factor.ln() / CEF_ZOOM_BASE.ln()
+            } else {
+                0.0
+            };
+            child.host.set_zoom_level(zoom_level);
+        })
+    }
 
-  fn set_zoom(&self, scale_factor: f64) -> Result<()> {
-    self.run_on_main_thread_with_webview(move |child| {
-      // CEF uses a logarithmic zoom level where percentage = 1.2^level
-      // (Chromium's kTextSizeMultiplierRatio). Convert from Tauri linear
-      // scale factor (1.0 = 100%) to CEF's level (0.0 = 100%)
-      const CEF_ZOOM_BASE: f64 = 1.2;
-      let zoom_level = if scale_factor > 0.0 {
-        scale_factor.ln() / CEF_ZOOM_BASE.ln()
-      } else {
-        0.0
-      };
-      child.host.set_zoom_level(zoom_level);
-    })
-  }
+    fn set_background_color(&self, color: Option<Color>) -> Result<()> {
+        self.run_on_main_thread_with_webview(move |child| child.set_background_color(color))
+    }
 
-  fn set_background_color(&self, color: Option<Color>) -> Result<()> {
-    self.run_on_main_thread_with_webview(move |child| child.set_background_color(color))
-  }
-
-  fn clear_all_browsing_data(&self) -> Result<()> {
-    self.run_on_main_thread_with_webview(|child| {
-      if let Some(manager) = child.cookie_manager() {
-        manager.delete_cookies(None, None, None);
-        manager.flush_store(None);
-      }
-      if let Some(request_context) = child.host.request_context() {
-        request_context.clear_http_cache(None);
-      }
-    })
-  }
+    fn clear_all_browsing_data(&self) -> Result<()> {
+        self.run_on_main_thread_with_webview(|child| {
+            if let Some(manager) = child.cookie_manager() {
+                manager.delete_cookies(None, None, None);
+                manager.flush_store(None);
+            }
+            if let Some(request_context) = child.host.request_context() {
+                request_context.clear_http_cache(None);
+            }
+        })
+    }
 }
 /// Reposition every child webview to follow the parent window size.
 ///
@@ -1798,33 +1821,33 @@ impl<T: UserEvent> WebviewDispatch<T> for CefWebviewDispatcher<T> {
 /// from the current window size; children with fixed bounds keep whatever bounds
 /// they were last given.
 pub(crate) fn layout_app_window(appwindow: &AppWindow) {
-  // An offscreen webview paints into the toplevel itself, so the X11 host the
-  // windowed browsers live in would only cover it. Unmap the host while every
-  // webview of the window is offscreen.
-  #[cfg(target_os = "linux")]
-  appwindow.cef_host.set_visible(
-    appwindow.children.is_empty()
-      || appwindow
-        .children
-        .iter()
-        .any(|child| child.offscreen.is_none()),
-  );
-  let parent_size = appwindow.safe_surface_size();
-  let win_w = parent_size.width as f32;
-  let win_h = parent_size.height as f32;
-  let scale = appwindow.window.scale_factor();
-  for child in &appwindow.children {
-    let Some(rate) = child.bounds_rate else {
-      continue;
-    };
-    let x = (rate.x * win_w).round() as i32;
-    let y = (rate.y * win_h).round() as i32;
-    let w = (rate.width * win_w).round() as i32;
-    let h = (rate.height * win_h).round() as i32;
-    child.host.notify_move_or_resize_started();
-    child.resize(scale, x, y, w, h);
-    child.host.was_resized();
-  }
+    // An offscreen webview paints into the toplevel itself, so the X11 host the
+    // windowed browsers live in would only cover it. Unmap the host while every
+    // webview of the window is offscreen.
+    #[cfg(target_os = "linux")]
+    appwindow.cef_host.set_visible(
+        appwindow.children.is_empty()
+            || appwindow
+                .children
+                .iter()
+                .any(|child| child.offscreen.is_none()),
+    );
+    let parent_size = appwindow.safe_surface_size();
+    let win_w = parent_size.width as f32;
+    let win_h = parent_size.height as f32;
+    let scale = appwindow.window.scale_factor();
+    for child in &appwindow.children {
+        let Some(rate) = child.bounds_rate else {
+            continue;
+        };
+        let x = (rate.x * win_w).round() as i32;
+        let y = (rate.y * win_h).round() as i32;
+        let w = (rate.width * win_w).round() as i32;
+        let h = (rate.height * win_h).round() as i32;
+        child.host.notify_move_or_resize_started();
+        child.resize(scale, x, y, w, h);
+        child.host.was_resized();
+    }
 }
 
 /// Compute the bounds rate of a child webview relative to its parent window.
@@ -1832,50 +1855,50 @@ pub(crate) fn layout_app_window(appwindow: &AppWindow) {
 /// For webiews filling the window, default rate is used, otherwise the rate is computed from the current bounds and parent size
 /// if auto_resize is enabled, otherwise None is returned.
 pub(crate) fn compute_child_bounds_rate(
-  bounds: Option<&Rect>,
-  auto_resize: bool,
-  parent_size: PhysicalSize<u32>,
-  scale: f64,
+    bounds: Option<&Rect>,
+    auto_resize: bool,
+    parent_size: PhysicalSize<u32>,
+    scale: f64,
 ) -> Option<BoundsRate> {
-  let Some(bounds) = bounds else {
-    return Some(BoundsRate::default());
-  };
+    let Some(bounds) = bounds else {
+        return Some(BoundsRate::default());
+    };
 
-  if !auto_resize {
-    return None;
-  }
+    if !auto_resize {
+        return None;
+    }
 
-  let min_w = parent_size.width.max(1) as i32;
-  let min_h = parent_size.height.max(1) as i32;
+    let min_w = parent_size.width.max(1) as i32;
+    let min_h = parent_size.height.max(1) as i32;
 
-  let pos = bounds.position.to_physical::<i32>(scale);
-  let size = bounds.size.to_physical::<u32>(scale);
+    let pos = bounds.position.to_physical::<i32>(scale);
+    let size = bounds.size.to_physical::<u32>(scale);
 
-  let x = pos.x;
-  let y = pos.y;
-  let w = size.width;
-  let h = size.height;
+    let x = pos.x;
+    let y = pos.y;
+    let w = size.width;
+    let h = size.height;
 
-  Some(BoundsRate {
-    x: x as f32 / min_w as f32,
-    y: y as f32 / min_h as f32,
-    width: w as f32 / min_w as f32,
-    height: h as f32 / min_h as f32,
-  })
+    Some(BoundsRate {
+        x: x as f32 / min_w as f32,
+        y: y as f32 / min_h as f32,
+        width: w as f32 / min_w as f32,
+        height: h as f32 / min_h as f32,
+    })
 }
 
 pub(crate) const INITIAL_LOAD_URL: &str = concat!(
-  "data:text/html;charset=utf-8,",
-  "%3C!doctype%20html%3E",
-  "%3Chtml%20data-tauri-cef-internal%3D%22initial-load%22%3E",
-  "%3Chead%3E",
-  "%3Cmeta%20charset%3D%22utf-8%22%3E",
-  "%3Ctitle%3ETauri%20CEF%20Initial%20Load%3C%2Ftitle%3E",
-  "%3C%2Fhead%3E",
-  "%3Cbody%20data-tauri-cef-internal%3D%22initial-load%22%3E",
-  "%3C!--%20Tauri%20CEF%20internal%20initial%20load%20placeholder%20--%3E",
-  "%3C%2Fbody%3E",
-  "%3C%2Fhtml%3E",
+    "data:text/html;charset=utf-8,",
+    "%3C!doctype%20html%3E",
+    "%3Chtml%20data-tauri-cef-internal%3D%22initial-load%22%3E",
+    "%3Chead%3E",
+    "%3Cmeta%20charset%3D%22utf-8%22%3E",
+    "%3Ctitle%3ETauri%20CEF%20Initial%20Load%3C%2Ftitle%3E",
+    "%3C%2Fhead%3E",
+    "%3Cbody%20data-tauri-cef-internal%3D%22initial-load%22%3E",
+    "%3C!--%20Tauri%20CEF%20internal%20initial%20load%20placeholder%20--%3E",
+    "%3C%2Fbody%3E",
+    "%3C%2Fhtml%3E",
 );
 
 /// Maps a pending `Page.addScriptToEvaluateOnNewDocument` CDP message id to the
@@ -1965,22 +1988,22 @@ cef::wrap_dev_tools_message_observer! {
 }
 
 fn runtime_evaluate_result_to_json(result: Option<&[u8]>) -> String {
-  let Some(result) = result else {
-    return String::new();
-  };
-  let Ok(result) = serde_json::from_slice::<serde_json::Value>(result) else {
-    return String::new();
-  };
+    let Some(result) = result else {
+        return String::new();
+    };
+    let Ok(result) = serde_json::from_slice::<serde_json::Value>(result) else {
+        return String::new();
+    };
 
-  if result.get("exceptionDetails").is_some() {
-    return String::new();
-  }
+    if result.get("exceptionDetails").is_some() {
+        return String::new();
+    }
 
-  let remote_object = result.get("result").unwrap_or(&result);
-  remote_object
-    .get("value")
-    .and_then(|value| serde_json::to_string(value).ok())
-    .unwrap_or_default()
+    let remote_object = result.get("result").unwrap_or(&result);
+    remote_object
+        .get("value")
+        .and_then(|value| serde_json::to_string(value).ok())
+        .unwrap_or_default()
 }
 
 type EvalScriptCallback = Box<dyn Fn(String) + Send + 'static>;
@@ -2037,53 +2060,90 @@ cef::wrap_dev_tools_message_observer! {
 /// Scoped to this one native browser, so a CEF-owned popup keeps the process-wide user
 /// agent from `Cef::user_agent`; use that one to cover popups too.
 fn apply_user_agent_override(host: &BrowserHost, user_agent: &str) {
-  let Ok(message_id) = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id() else {
-    log::warn!("could not set the webview user agent: no DevTools message id was available");
-    return;
-  };
+    let Ok(message_id) = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id()
+    else {
+        log::warn!("could not set the webview user agent: no DevTools message id was available");
+        return;
+    };
 
-  let message = serde_json::json!({
-    "id": message_id,
-    "method": "Emulation.setUserAgentOverride",
-    "params": { "userAgent": user_agent },
-  })
-  .to_string();
+    let message = serde_json::json!({
+      "id": message_id,
+      "method": "Emulation.setUserAgentOverride",
+      "params": { "userAgent": user_agent },
+    })
+    .to_string();
 
-  if host.send_dev_tools_message(Some(message.as_bytes())) != 1 {
-    log::warn!("failed to set the webview user agent through the DevTools protocol");
-  }
+    if host.send_dev_tools_message(Some(message.as_bytes())) != 1 {
+        log::warn!("failed to set the webview user agent through the DevTools protocol");
+    }
+}
+
+/// Overrides Chromium Blink's default canvas background through CDP.
+///
+/// Windowed CEF browsers clamp `BrowserSettings.background_color` with alpha 0 to an
+/// opaque default canvas (`#121212` under dark color-scheme, white under light). Sending
+/// `Emulation.setDefaultBackgroundColorOverride` sets `WebContents::SetPageBaseBackgroundColor`
+/// directly so transparent CSS regions composite with true alpha 0.
+pub(crate) fn apply_background_color_override(host: &BrowserHost, color: Option<Color>) {
+    let Ok(message_id) = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id()
+    else {
+        return;
+    };
+
+    let params = match color {
+        Some(Color(r, g, b, a)) => serde_json::json!({
+          "color": {
+            "r": r,
+            "g": g,
+            "b": b,
+            "a": f64::from(a) / 255.0,
+          }
+        }),
+        None => serde_json::json!({}),
+    };
+
+    let message = serde_json::json!({
+      "id": message_id,
+      "method": "Emulation.setDefaultBackgroundColorOverride",
+      "params": params,
+    })
+    .to_string();
+
+    let _ = host.send_dev_tools_message(Some(message.as_bytes()));
 }
 
 pub(crate) fn add_dev_tools_observer(
-  browser: &Browser,
-  handlers: Arc<Mutex<Vec<Arc<DevToolsProtocolHandler>>>>,
-  pending_initial_loads: PendingInitialLoads,
-  dialogs: crate::tauri_runtime::dialog::DialogState,
+    browser: &Browser,
+    handlers: Arc<Mutex<Vec<Arc<DevToolsProtocolHandler>>>>,
+    pending_initial_loads: PendingInitialLoads,
+    dialogs: crate::tauri_runtime::dialog::DialogState,
 ) -> Option<cef::Registration> {
-  browser.host().and_then(|host| {
-    let mut observer = TauriDevToolsProtocolObserver::new(handlers, pending_initial_loads, dialogs);
-    let registration = host.add_dev_tools_message_observer(Some(&mut observer))?;
-    if let Ok(id) = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id() {
-      let message = serde_json::json!({"id":id,"method":"Page.enable","params":{}}).to_string();
-      let _ = host.send_dev_tools_message(Some(message.as_bytes()));
-    }
-    Some(registration)
-  })
+    browser.host().and_then(|host| {
+        let mut observer =
+            TauriDevToolsProtocolObserver::new(handlers, pending_initial_loads, dialogs);
+        let registration = host.add_dev_tools_message_observer(Some(&mut observer))?;
+        if let Ok(id) = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id() {
+            let message =
+                serde_json::json!({"id":id,"method":"Page.enable","params":{}}).to_string();
+            let _ = host.send_dev_tools_message(Some(message.as_bytes()));
+        }
+        Some(registration)
+    })
 }
 
 fn devtools_initialization_script_source(
-  initialization_scripts: &[CefInitScript],
-  custom_protocol_scheme: &str,
-  custom_scheme_domain_names: &[String],
+    initialization_scripts: &[CefInitScript],
+    custom_protocol_scheme: &str,
+    custom_scheme_domain_names: &[String],
 ) -> Option<String> {
-  if initialization_scripts.is_empty() {
-    return None;
-  }
+    if initialization_scripts.is_empty() {
+        return None;
+    }
 
-  let custom_protocol = serde_json::to_string(&format!("{custom_protocol_scheme}:")).ok()?;
-  let custom_domains = serde_json::to_string(custom_scheme_domain_names).ok()?;
-  let mut source = format!(
-    r#"{{
+    let custom_protocol = serde_json::to_string(&format!("{custom_protocol_scheme}:")).ok()?;
+    let custom_domains = serde_json::to_string(custom_scheme_domain_names).ok()?;
+    let mut source = format!(
+        r#"{{
   const __TAURI_CEF_INIT_CUSTOM_PROTOCOL__ = {custom_protocol};
   const __TAURI_CEF_INIT_CUSTOM_DOMAINS__ = new Set({custom_domains});
   const __TAURI_CEF_INIT_IS_CUSTOM_PROTOCOL__ =
@@ -2097,61 +2157,61 @@ fn devtools_initialization_script_source(
     }}
   }})();
 "#
-  );
+    );
 
-  for init_script in initialization_scripts {
-    source.push_str("  if (!__TAURI_CEF_INIT_IS_CUSTOM_PROTOCOL__");
-    if init_script.for_main_frame_only {
-      source.push_str(" && __TAURI_CEF_INIT_IS_MAIN_FRAME__");
+    for init_script in initialization_scripts {
+        source.push_str("  if (!__TAURI_CEF_INIT_IS_CUSTOM_PROTOCOL__");
+        if init_script.for_main_frame_only {
+            source.push_str(" && __TAURI_CEF_INIT_IS_MAIN_FRAME__");
+        }
+        source.push_str(") {\n");
+        source.push_str(init_script.script.as_str());
+        source.push_str("\n  }\n");
     }
-    source.push_str(") {\n");
-    source.push_str(init_script.script.as_str());
-    source.push_str("\n  }\n");
-  }
 
-  source.push_str("}\n");
-  Some(source)
+    source.push_str("}\n");
+    Some(source)
 }
 
 fn register_initialization_scripts(
-  browser: &Browser,
-  initialization_scripts: &[CefInitScript],
-  custom_protocol_scheme: &str,
-  custom_scheme_domain_names: &[String],
-  initial_url: String,
-  pending_initial_loads: &PendingInitialLoads,
+    browser: &Browser,
+    initialization_scripts: &[CefInitScript],
+    custom_protocol_scheme: &str,
+    custom_scheme_domain_names: &[String],
+    initial_url: String,
+    pending_initial_loads: &PendingInitialLoads,
 ) -> std::result::Result<bool, crate::tauri_runtime::DevToolsMessageIdExhausted> {
-  let Some(source) = devtools_initialization_script_source(
-    initialization_scripts,
-    custom_protocol_scheme,
-    custom_scheme_domain_names,
-  ) else {
-    return Ok(false);
-  };
-  let Some(host) = browser.host() else {
-    return Ok(false);
-  };
+    let Some(source) = devtools_initialization_script_source(
+        initialization_scripts,
+        custom_protocol_scheme,
+        custom_scheme_domain_names,
+    ) else {
+        return Ok(false);
+    };
+    let Some(host) = browser.host() else {
+        return Ok(false);
+    };
 
-  let message_id = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id()?;
-  let message = serde_json::json!({
-    "id": message_id,
-    "method": "Page.addScriptToEvaluateOnNewDocument",
-    "params": {
-      "source": source,
+    let message_id = crate::tauri_runtime::devtools::allocate_runtime_devtools_message_id()?;
+    let message = serde_json::json!({
+      "id": message_id,
+      "method": "Page.addScriptToEvaluateOnNewDocument",
+      "params": {
+        "source": source,
+      }
+    })
+    .to_string();
+
+    pending_initial_loads
+        .lock()
+        .unwrap()
+        .insert(message_id, (browser.clone(), initial_url));
+    if host.send_dev_tools_message(Some(message.as_bytes())) == 1 {
+        Ok(true)
+    } else {
+        pending_initial_loads.lock().unwrap().remove(&message_id);
+        Ok(false)
     }
-  })
-  .to_string();
-
-  pending_initial_loads
-    .lock()
-    .unwrap()
-    .insert(message_id, (browser.clone(), initial_url));
-  if host.send_dev_tools_message(Some(message.as_bytes())) == 1 {
-    Ok(true)
-  } else {
-    pending_initial_loads.lock().unwrap().remove(&message_id);
-    Ok(false)
-  }
 }
 
 wrap_task! {
@@ -2168,8 +2228,8 @@ wrap_task! {
 }
 
 fn post_load_initial_url(browser: Browser, initial_url: String) {
-  let mut task = LoadInitialUrlTask::new(browser, initial_url);
-  cef::post_task(sys::cef_thread_id_t::TID_UI.into(), Some(&mut task));
+    let mut task = LoadInitialUrlTask::new(browser, initial_url);
+    cef::post_task(sys::cef_thread_id_t::TID_UI.into(), Some(&mut task));
 }
 
 // Browsers are created with an inert internal document so the BrowserHost exists
@@ -2181,66 +2241,66 @@ fn post_load_initial_url(browser: Browser, initial_url: String) {
 // The real load is posted as a CEF UI task instead of performed inline. This
 // keeps the browser creation/CDP setup stack from re-entering navigation.
 pub(crate) fn load_initial_url_after_registering_initialization_scripts(
-  browser: &Browser,
-  initialization_scripts: &[CefInitScript],
-  custom_protocol_scheme: &str,
-  custom_scheme_domain_names: &[String],
-  initial_url: &str,
-  pending_initial_loads: &PendingInitialLoads,
+    browser: &Browser,
+    initialization_scripts: &[CefInitScript],
+    custom_protocol_scheme: &str,
+    custom_scheme_domain_names: &[String],
+    initial_url: &str,
+    pending_initial_loads: &PendingInitialLoads,
 ) {
-  let browser_for_callback = browser.clone();
-  let initial_url = initial_url.to_string();
-  let is_waiting_for_initialization_scripts = register_initialization_scripts(
-    browser,
-    initialization_scripts,
-    custom_protocol_scheme,
-    custom_scheme_domain_names,
-    initial_url.clone(),
-    pending_initial_loads,
-  );
+    let browser_for_callback = browser.clone();
+    let initial_url = initial_url.to_string();
+    let is_waiting_for_initialization_scripts = register_initialization_scripts(
+        browser,
+        initialization_scripts,
+        custom_protocol_scheme,
+        custom_scheme_domain_names,
+        initial_url.clone(),
+        pending_initial_loads,
+    );
 
-  match is_waiting_for_initialization_scripts {
-    Ok(false) => post_load_initial_url(browser_for_callback, initial_url),
-    Ok(true) => {}
-    Err(error) => {
-      // Exhaustion cannot fall through to a navigation without the requested
-      // document-start scripts or reuse another operation's acknowledgment.
-      log::error!("CEF initialization failed: {error}");
-      if let Some(host) = browser.host() {
-        host.close_browser(1);
-      }
+    match is_waiting_for_initialization_scripts {
+        Ok(false) => post_load_initial_url(browser_for_callback, initial_url),
+        Ok(true) => {}
+        Err(error) => {
+            // Exhaustion cannot fall through to a navigation without the requested
+            // document-start scripts or reuse another operation's acknowledgment.
+            log::error!("CEF initialization failed: {error}");
+            if let Some(host) = browser.host() {
+                host.close_browser(1);
+            }
+        }
     }
-  }
 }
 
 fn load_initial_url(browser: &Browser, initial_url: &str) {
-  if let Some(frame) = browser.main_frame() {
-    frame.load_url(Some(&CefString::from(initial_url)));
-  }
+    if let Some(frame) = browser.main_frame() {
+        frame.load_url(Some(&CefString::from(initial_url)));
+    }
 }
 
 #[cfg(test)]
 mod tests {
-  use super::*;
+    use super::*;
 
-  #[test]
-  fn background_is_transparent_only_on_request() {
-    let mut attributes = WebviewAttributes::new(tauri_utils::config::WebviewUrl::default());
-    assert_eq!(
-      browser_settings_from_webview_attributes(&attributes).background_color,
-      0xFFFF_FFFF
-    );
+    #[test]
+    fn background_is_transparent_only_on_request() {
+        let mut attributes = WebviewAttributes::new(tauri_utils::config::WebviewUrl::default());
+        assert_eq!(
+            browser_settings_from_webview_attributes(&attributes).background_color,
+            0xFFFF_FFFF
+        );
 
-    attributes.transparent = true;
-    assert_eq!(
-      browser_settings_from_webview_attributes(&attributes).background_color,
-      0
-    );
+        attributes.transparent = true;
+        assert_eq!(
+            browser_settings_from_webview_attributes(&attributes).background_color,
+            0
+        );
 
-    attributes.background_color = Some(Color(1, 2, 3, 255));
-    assert_eq!(
-      browser_settings_from_webview_attributes(&attributes).background_color,
-      0xFF01_0203
-    );
-  }
+        attributes.background_color = Some(Color(1, 2, 3, 255));
+        assert_eq!(
+            browser_settings_from_webview_attributes(&attributes).background_color,
+            0xFF01_0203
+        );
+    }
 }

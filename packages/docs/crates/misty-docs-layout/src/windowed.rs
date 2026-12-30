@@ -466,7 +466,7 @@ fn measure_chunk(
         // built in chunks that the host scrolls through, and invalidating it on
         // a fold would re-measure the document. The suppression integer still
         // crosses this seam inside `MeasureResume`, so the seam is correct the
-        // day that refusal is lifted (`109` FOLD-003).
+        // day that refusal is lifted.
         &FoldSet::EMPTY,
         // A windowed body is PAGED by construction — this module builds its
         // plans with `LayoutView::Paged` and `misty-docs-wasm` refuses reflow
@@ -517,7 +517,7 @@ fn measure_chunk(
 ///
 /// Resuming rather than re-running is what keeps extending a long document
 /// linear in its length: a whole `paginate_measures` per chunk would be
-/// quadratic, which is the shape `docs/116` exists to stop introducing.
+/// quadratic, which is the shape the design exists to stop introducing.
 fn repaginate_tail(measures: &mut DocumentMeasures) {
     let resume_from = measures
         .checkpoints
@@ -648,7 +648,7 @@ pub struct WindowPolicy {
     pub lead_pages: usize,
 }
 
-/// The starting budget `docs/113` §4 Q3 names: 256 MiB of paint tier.
+/// The starting budget the design names: 256 MiB of paint tier.
 pub const DEFAULT_PAINT_BUDGET_BYTES: usize = 256 * 1024 * 1024;
 
 /// Pages built either side of the visible range by default.
@@ -834,7 +834,7 @@ pub fn window_of(
 /// Runs the driver's **page-local** post-passes over one window's pages, so a
 /// windowed page is a finished page and not a half-built one.
 ///
-/// `docs/113` §7's fourth unknown is that `paginate_from` reproduces the
+/// The fourth unknown is that `paginate_from` reproduces the
 /// *paginator's* output, not the driver's. Four of the driver's passes are
 /// page-local given the page's absolute number, and run here:
 ///

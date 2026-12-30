@@ -13,7 +13,7 @@ import {
   SearchablePicker,
 } from "@misty/ui";
 import { liveAgents } from "@/shared/lib/live_agents_port";
-import { disk } from "@/features/files";
+import { disk } from "@/features/file-access";
 import { folderName, messageOf } from "./folder_words";
 
 export function GiveFolderDialog({
@@ -56,8 +56,8 @@ export function GiveFolderDialog({
         <DialogHeader>
           <DialogTitle>{`Give an agent ${folderName(path)}`}</DialogTitle>
           <DialogDescription>
-            The agent can read and change everything in this folder, until you take it back in
-            Settings, Agents.
+            The agent can read and change everything in this folder, until you take it back in Hub,
+            Agents.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

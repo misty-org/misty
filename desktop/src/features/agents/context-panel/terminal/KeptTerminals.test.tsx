@@ -24,7 +24,6 @@ beforeEach(() => {
   useTerminalStore.setState({
     tabsByChat: { "chat-1": [{ id: "in-a-tab", folder: "/work/app" }] },
     activeByChat: {},
-    launchTabs: {},
   });
 });
 afterEach(cleanup);

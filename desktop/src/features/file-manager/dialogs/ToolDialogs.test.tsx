@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ArchiveItem, PutBackDoubt } from "@/features/files";
+import type { ArchiveItem, PutBackDoubt } from "@/features/file-access";
 import { answer, refuse, resetNative, sent } from "@/features/file-manager/tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({

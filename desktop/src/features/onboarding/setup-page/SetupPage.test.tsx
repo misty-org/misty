@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   installed: new Set<string>(),
   signedIn: new Map<string, boolean | null>(),
-  recentFolders: [] as { path: string; name: string }[],
 }));
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
@@ -26,8 +25,6 @@ vi.mock("@/shared/platform/native_invoke", () => ({
           signedIn: mocks.signedIn.get(engine) ?? null,
           detail: null,
         };
-      case "agent_recent_folders":
-        return mocks.recentFolders;
       case "agent_file_grant_create":
         return {
           id: "g1",
@@ -69,8 +66,7 @@ beforeEach(() => {
   resetCliStatusForTests();
   mocks.installed.clear();
   mocks.signedIn.clear();
-  mocks.recentFolders = [];
-  useSetupStore.setState({ welcomed: false, tabSidePending: false });
+  useSetupStore.setState({ welcomed: false });
   useSpacesStore.setState({ spaces: [{ id: "s1" }], snapshotReady: true, error: null } as never);
 });
 afterEach(() => {
@@ -139,9 +135,8 @@ it("ends with the phone step, which can go back to the agents", async () => {
   await waitFor(() => expect(button("Continue").disabled).toBe(false));
   fireEvent.click(button("Continue"));
   fireEvent.click(button("Done"));
-  await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/agents"));
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/build"));
   expect(useSetupStore.getState().welcomed).toBe(true);
-  expect(useSetupStore.getState().tabSidePending).toBe(true);
 });
 
 it("makes the first Space, then goes on to the agents", async () => {

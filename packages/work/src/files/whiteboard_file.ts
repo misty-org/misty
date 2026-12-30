@@ -2,5 +2,18 @@
 export const whiteboardText = (
   elements: readonly unknown[] = [],
   files: Record<string, unknown> = {},
+  flows?: readonly unknown[],
 ) =>
-  `${JSON.stringify({ type: "excalidraw", version: 2, source: "misty", elements, appState: {}, files }, null, 2)}\n`;
+  `${JSON.stringify(
+    {
+      type: "excalidraw",
+      version: 2,
+      source: "misty",
+      elements,
+      appState: {},
+      files,
+      ...(flows && flows.length ? { flows } : {}),
+    },
+    null,
+    2,
+  )}\n`;

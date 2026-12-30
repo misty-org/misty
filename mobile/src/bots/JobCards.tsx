@@ -38,7 +38,7 @@ export function JobCards({ bot, job, navigation }: Props & { job: BotJobRecord }
     <View className="-mx-4 gap-3">
       {agents.length ? <StartedAgents bot={bot} job={job} agents={agents} navigation={navigation} /> : null}
       {report?.change ? <ChangeCard job={job} change={report.change} navigation={navigation} /> : null}
-      {schedules.map((schedule) => <ScheduleCard key={schedule.automation_id} botId={bot.id} schedule={schedule} navigation={navigation} />)}
+      {schedules.map((schedule) => <ScheduleCard key={schedule.automation_id} computerId={bot.default_device_id ?? undefined} schedule={schedule} navigation={navigation} />)}
       {proposals.map((proposal) => <ProposedBot key={proposal.name} bot={bot} proposal={proposal} navigation={navigation} />)}
       {changes.map((change) => <ChangedItself key={change.card_version} change={change} />)}
       {report ? (
@@ -125,32 +125,20 @@ function StartedAgents({
   );
 }
 
-function ScheduleCard({ botId, schedule, navigation }: { botId: string; schedule: BotFactData["schedule"]; navigation: PagesNavigation }) {
-  const automations = useBots((state) => state.automations);
-  const loaded = useBots((state) => state.loaded);
-  const { setAutomationEnabled, trashAutomation } = useBots.getState();
-  const { doing, problem, run } = useDoing();
-  const saved = automations.find((item) => item.id === schedule.automation_id);
-  const next = saved?.next_run_at ?? schedule.next_run_at;
-  const when = whenText(saved?.cron_expr ?? schedule.cron_expr);
-  const line = loaded && !saved ? "Removed" : saved && !saved.enabled ? `${when}, paused` : next ? `${when}, next ${timeText(next)}` : when;
+function ScheduleCard({ computerId, schedule, navigation }: { computerId?: string; schedule: BotFactData["schedule"]; navigation: PagesNavigation }) {
+  const when = whenText(schedule.cron_expr);
+  const line = !schedule.enabled ? `${when}, paused` : schedule.next_run_at ? `${when}, next ${timeText(schedule.next_run_at)}` : when;
   return (
     <Left
       icon={CalendarClock}
-      title={saved?.name ?? schedule.name}
+      title={schedule.name}
       line={line}
       actions={
-        saved ? (
-          <>
-            {schedule.created ? <Button variant="quiet" label="Undo" busy={doing === "undo"} disabled={Boolean(doing)} onPress={() => void run("undo", () => trashAutomation(saved.id))} /> : null}
-            <Button label="Edit" onPress={() => navigation.navigate("BotAutomation", { botId, id: saved.id })} />
-            <Button label={saved.enabled ? "Pause" : "Resume"} busy={doing === "pause"} disabled={Boolean(doing)} onPress={() => void run("pause", () => setAutomationEnabled(saved.id, !saved.enabled))} />
-          </>
+        computerId ? (
+          <Button label="Open" onPress={() => navigation.navigate("Trigger", { computerId, workflowId: schedule.automation_id })} />
         ) : undefined
       }
-    >
-      {problem ? <Notice tone="error" message={problem} /> : null}
-    </Left>
+    />
   );
 }
 

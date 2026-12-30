@@ -24,7 +24,7 @@ impl CellFlags {
     /// The evaluator keeps that value — rather than replacing it with its own
     /// `#NAME?` — when the formula uses something this engine cannot compute
     /// (an unimplemented function, or text the parser could not read), which
-    /// is what Excel would show (`XL-FEAT-005`). Cleared the first time the
+    /// is what Excel would show. Cleared the first time the
     /// engine does compute the cell; never set on a cell a person typed, so a
     /// typed unknown function is `#NAME?` exactly as in Excel.
     pub const FILE_CACHED: u8 = 1 << 3;

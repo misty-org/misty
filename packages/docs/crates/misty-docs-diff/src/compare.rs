@@ -8,7 +8,7 @@
 //! attributes, which are the same names the JSON snapshot format and the wasm
 //! facade already use.
 //!
-//! This is deliberately *not* "diff by serialized JSON", which `docs/140` §19
+//! This is deliberately *not* "diff by serialized JSON", which the design
 //! rejects — that rejection is about aligning a document's **structure** by its
 //! serialization, where whitespace and ordering noise swamp the semantics. Here
 //! the structure is aligned semantically by [`crate::align`], and reflection is
@@ -16,10 +16,11 @@
 //! fields, one to one.
 //!
 //! The reason it must be reflection and not a hand-written list is the defect
-//! SKILL §5a describes: adding a field to a struct is a breaking change to every
-//! literal that constructs it, and a *silent* change to every hand-maintained
-//! list that reads it. A property added to `ParagraphProperties` is compared by
-//! this crate on the day it exists, without this crate being edited.
+//! the house rule describes: adding a field to a struct is a breaking change to
+//! every literal that constructs it, and a *silent* change to every
+//! hand-maintained list that reads it. A property added to `ParagraphProperties`
+//! is compared by this crate on the day it exists, without this crate being
+//! edited.
 //!
 //! # Definitions are checked for completeness by a guard, not by reflection
 //!

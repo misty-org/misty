@@ -968,7 +968,7 @@ pub fn import_package(
     //   * a digital signature (`_xmlsignatures/*` or a signature content type) —
     //     deliberately NOT preserved on the semantic path, because editing
     //     invalidates a signature. Retention is refused for a security reason
-    //     rather than merely declined, which is `35`'s `blocked` ("refused by
+    //     rather than merely declined, which is the `blocked` ("refused by
     //     security or resource policy; nothing is trusted or stored") rather than
     //     `not-retained` ("intentionally and reportably dropped"). Retention
     //     mode's byte floor still keeps the bytes verbatim, so it is `preserved`
@@ -1012,7 +1012,7 @@ pub fn import_package(
         });
     }
     // A chart part whose projection succeeded is enumerated by CONSTRUCT rather
-    // than as one line about a part: `docs/155` §6.2. A fully-projected chart is
+    // than as one line about a part: the design. A fully-projected chart is
     // `mapped` + `preserved`, which `35` says is never a finding, so it raises
     // nothing at all; a partly-projected one is `degraded` + `preserved` once per
     // construct the projection did not represent, each charged to the part and
@@ -1216,12 +1216,12 @@ fn build_retained_parts(
 ///
 /// A chart part whose projection captured everything produces **nothing**: `35`
 /// makes `mapped` unreachable in a report, and twenty rows that describe no
-/// additional loss are the HF-174 defect the `Reporter` doc comment warns about.
+/// additional loss are the defect the `Reporter` doc comment warns about.
 ///
 /// Every finding claims `preserved`, which is true for a reason worth stating: the
 /// part's bytes are in the opaque side-table with their own ledger record, and
 /// export copies them. So a construct this projection did not understand is still
-/// in the saved file — which is the whole of `docs/155` §6.1 and the thing a
+/// in the saved file — which is the whole of the design and the thing a
 /// convert-through-an-intermediate-model pipeline cannot say.
 fn chart_construct_dispositions(
     outcomes: &[crate::chart::ChartPartOutcome],
@@ -1456,7 +1456,7 @@ fn related_or_wellknown(package: &DocxPackage<'_>, suffix: &str, fallback: &str)
 ///
 /// One function for the main document and every running part, because the two
 /// used to be built differently — the main document's by this filter, the running
-/// parts' not at all — and that difference is `109` HF-266.
+/// parts' not at all — and that difference was a defect.
 fn embedded_relationships(
     relationships: &[misty_docs_ooxml::DocumentRelationship],
 ) -> std::collections::BTreeMap<String, EmbeddedRel> {
@@ -1731,7 +1731,7 @@ pub(crate) struct PartSources {
     pub images: Vec<MediaSource>,
     pub hyperlinks: std::collections::BTreeMap<String, String>,
     /// This part's embedded-object and alt-chunk relationships
-    /// (`embedded_relationships`). Empty before HF-266 for every running part,
+    /// (`embedded_relationships`). Empty earlier for every running part,
     /// which is how a header chart came to be dropped.
     pub embedded: std::collections::BTreeMap<String, EmbeddedRel>,
     /// `word/commentsExtended.xml` bytes (comments part only), when present.

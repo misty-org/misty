@@ -300,10 +300,6 @@ fn answer(id: &str, allow: bool) -> Result<(), String> {
     }
 }
 
-pub(in crate::browser) fn label(kind: &str) -> &'static str {
-    misty_page_runtime::consequence_label(kind)
-}
-
 #[cfg(test)]
 #[path = "action_confirm_tests.rs"]
 mod waiting_tests;

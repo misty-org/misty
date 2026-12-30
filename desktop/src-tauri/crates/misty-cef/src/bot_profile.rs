@@ -19,13 +19,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
-use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
-use ring::hkdf::{Salt, HKDF_SHA256};
+use ring::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
+use ring::hkdf::{HKDF_SHA256, Salt};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
 use crate::outside_cookies::{OutsideCookie, SameSite};
-use crate::profile::{ProfileRegistry, BOT_PREFIX, OPEN_WEB_PREFIX};
+use crate::profile::{BOT_PREFIX, OPEN_WEB_PREFIX, ProfileRegistry};
 
 /// Identifies which isolated browser profile a Bot tab runs in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,16 +56,6 @@ impl BotBrowserProfileKind {
                 ProfileRegistry::validate_id(&id)
             }
         }
-    }
-
-    /// Chrome extensions are strictly disabled for ALL Bot profiles.
-    pub fn allows_extensions(&self) -> bool {
-        false
-    }
-
-    /// Only `MySites` profiles persist encrypted cookies/storage between runs.
-    pub fn persists_state(&self) -> bool {
-        matches!(self, Self::MySites { .. })
     }
 }
 
@@ -328,7 +318,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bot_profiles_are_in_memory_and_disable_extensions() {
+    fn bot_profiles_are_in_memory() {
         let my_sites = BotBrowserProfileKind::MySites {
             bot_id: "study_bot".into(),
         };
@@ -342,10 +332,6 @@ mod tests {
         assert_eq!(ow_id, "private-openweb-run-42");
         assert!(crate::profile::in_memory(&my_id));
         assert!(crate::profile::in_memory(&ow_id));
-        assert!(!my_sites.allows_extensions());
-        assert!(!open_web.allows_extensions());
-        assert!(my_sites.persists_state());
-        assert!(!open_web.persists_state());
 
         let bad = BotBrowserProfileKind::MySites {
             bot_id: "../escape".into(),

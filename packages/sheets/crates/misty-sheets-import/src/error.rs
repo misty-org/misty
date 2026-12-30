@@ -19,7 +19,7 @@ pub enum ImportError {
     ///
     /// Counted across the **whole workbook**, not per part — see
     /// [`SpreadsheetLimits`](misty_sheets_ooxml::SpreadsheetLimits). Refused
-    /// rather than truncated: docs/21 requires failing closed, and a workbook
+    /// rather than truncated: the design requires failing closed, and a workbook
     /// admitted with some of its cells missing is a file that will be saved back
     /// over the original with the rest gone.
     OverBudget {
@@ -30,21 +30,21 @@ pub enum ImportError {
     },
     /// The caller asked for this import to stop, and it did.
     ///
-    /// Not a failure of the file. docs/07 and docs/21 both promise admission is
-    /// cancellable; until `SEC-012` nothing could ask, so a workbook inside
+    /// Not a failure of the file. The design promises admission is cancellable;
+    /// earlier nothing could ask, so a workbook inside
     /// every limit and merely enormous held the only thread a browser has.
     Cancelled,
 }
 
 /// Which document-scale budget an import ran past.
 ///
-/// One variant per registered code, because docs/20 allocates a code per
+/// One variant per registered code, because the design allocates a code per
 /// condition and an operator reading a log needs to know *which* limit a file
 /// met — "too big" is not something anybody can act on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Overrun {
-    /// Populated cells across every sheet. The code docs/20 reserved for this
-    /// before anything emitted it.
+    /// Populated cells across every sheet. The code the design reserved for
+    /// this before anything emitted it.
     PopulatedCells,
     /// Entries in the shared-string table.
     SharedStrings,

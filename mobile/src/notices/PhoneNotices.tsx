@@ -23,6 +23,20 @@ export function PhoneNotices() {
         } else if (place?.kind === "conversation") navigation.navigate("Conversation", { id: place.id });
         else if (place?.kind === "task") navigation.navigate("Task", { id: place.id, spaceId: place.spaceId });
         else if (place?.kind === "tasks") goHome(navigation, "tasks");
+        else if (place?.kind === "shared_workspace") {
+          if (place.chatId) {
+            navigation.navigate("SharedChat", {
+              spaceId: place.spaceId,
+              workspaceId: place.workspaceId,
+              id: place.chatId,
+            });
+          } else {
+            navigation.navigate("SharedWorkspace", {
+              spaceId: place.spaceId,
+              id: place.workspaceId,
+            });
+          }
+        } else if (place?.kind === "artifact") navigation.navigate("File", { id: place.artifactId });
         else if (place?.kind === "security") navigation.navigate("Sessions");
         else if (place) goHome(navigation, "bots");
       }),

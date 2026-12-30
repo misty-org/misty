@@ -26,6 +26,9 @@ class NoticesModule : Module() {
     /** The notification Misty was opened with. It is given only once. */
     Function("takeOpened") { appContext.currentActivity?.intent?.let(::take) }
 
+    /** Says how an answer went. Without a title it went well, and its notification goes away. */
+    AsyncFunction("answered") { id: String, title: String?, body: String?, shown: Boolean -> NoticeAnswerService.finish(context, id, title, body, shown) }
+
     AsyncFunction("clear") { code: String, space: String?, channel: String? -> ShownNotices.clear(context, code, space, channel) }
 
     Function("clearAll") { ShownNotices.clearAll(context) }

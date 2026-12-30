@@ -3,8 +3,6 @@ import { RotateCcw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   AgentLogo,
-  BOT_SPRITES,
-  BotIcon,
   Button,
   ChoiceGroup,
   Disclosure,
@@ -13,7 +11,6 @@ import {
   MenuCheckItem,
   MenuTrigger,
   OptionSelect,
-  Pressable,
   Progress,
   SettingsRow,
   SettingsSection,
@@ -40,9 +37,12 @@ import { removeBot, saveBotChange, type BotChange } from "./bot_cards";
 import { botsPath } from "./bot_chats";
 import { BotAuditLogPanel } from "./BotAuditLogPanel";
 import { BotExchangesPanel } from "./BotExchangesPanel";
+import { BotServicesSection, BotSkillsSection } from "./BotExtensionsSections";
 import { BotGroupChatView } from "./BotGroupChatView";
 import { BotSitesPanel } from "./BotSitesPanel";
 import { BotOwnComputer } from "./BotOwnComputer";
+import { BotMascotEditor } from "./BotMascotEditor";
+import { BotEventTriggersSection } from "./BotEventTriggersSection";
 import { Reach } from "./BotReach";
 import { SelfSavingText } from "./SelfSavingText";
 import { computerOf, computerPickerOptions, type Computers } from "./use_computers";
@@ -61,9 +61,6 @@ const modes: { value: BotPermissionMode; label: string }[] = [
   { value: "approved_ahead", label: "Approved only" },
   { value: "bypass", label: "Don’t ask" },
 ];
-
-const faceName = (id: string) =>
-  id.replace(/-/g, " ").replace(/^./, (letter) => letter.toUpperCase());
 
 const dailyTimes = [30, 60, 120, 240, 480, 1440];
 const dailyDollars = [0, 500, 1000, 2500, 5000];
@@ -127,21 +124,12 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
     <Section>
       <SettingsSection>
         <SettingsRow label="Face" stacked>
-          <div role="radiogroup" aria-label="Face" className="flex flex-wrap gap-1">
-            {BOT_SPRITES.map((sprite) => (
-              <Pressable
-                key={sprite.id}
-                role="radio"
-                aria-checked={bot.avatar === sprite.id}
-                aria-label={faceName(sprite.id)}
-                selected={bot.avatar === sprite.id}
-                className="rounded-lg p-1"
-                onClick={() => save({ avatar: sprite.id }, "Changed the face")}
-              >
-                <BotIcon state="idle" seed={bot.botId} variant={sprite.id} className="size-7" />
-              </Pressable>
-            ))}
-          </div>
+          <BotMascotEditor
+            botId={bot.botId}
+            botName={bot.name}
+            avatar={bot.avatar}
+            onSelect={(nextAvatar, note) => save({ avatar: nextAvatar }, note)}
+          />
         </SettingsRow>
         <SettingsRow label="Name">
           <SelfSavingText
@@ -167,6 +155,8 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
           />
         </SettingsRow>
       </SettingsSection>
+
+      <BotEventTriggersSection botId={bot.botId} botName={bot.name} />
 
       <SettingsSection title="Runs on">
         <SettingsRow label="Computer">
@@ -325,6 +315,9 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
         </SettingsRow>
       </SettingsSection>
 
+      <BotServicesSection bot={bot} />
+      <BotSkillsSection bot={bot} />
+
       <SettingsSection title="Each day">
         <SettingsRow label="Working time">
           <OptionSelect
@@ -389,8 +382,14 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
                     icon={RotateCcw}
                     onClick={() =>
                       save(
-                        // A card leaves this out when it is off, and what is left out would stay as it is now.
-                        { card: { ...version.card, own_computer: version.card.own_computer } },
+                        // A card leaves optional powers out when off, and what is left out would stay as it is now.
+                        {
+                          card: {
+                            ...version.card,
+                            own_computer: version.card.own_computer,
+                            allowed_mcp_servers: version.card.allowed_mcp_servers,
+                          },
+                        },
                         "Went back to that version",
                       )
                     }

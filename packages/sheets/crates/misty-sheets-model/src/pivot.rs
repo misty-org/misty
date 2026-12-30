@@ -133,14 +133,14 @@ pub enum PivotSort {
 /// it.
 ///
 /// These are OOXML's `dataField/@showDataAs` values (`ST_ShowDataAs`,
-/// `schemas/ooxml/sml.xsd:1515`), and all nine are here deliberately even
+/// `sml.xsd`), and all nine are here deliberately even
 /// though the first release honours five. A new externally-tagged variant is a
 /// break an old peer cannot read at all, so completing the set once
 /// — in the release that has working behaviour behind it — makes every later
 /// mode a *behaviour* change rather than a second protocol change.
 ///
 /// **Nothing on [`PivotValueField`] carries this yet.** The field that does
-/// arrives with `docs/85` §9 slice C, which is what pays the protocol bump;
+/// arrives in a later slice, which is what pays the protocol bump;
 /// the vocabulary is here because slice B — the exporter — cannot write
 /// `@showDataAs` without a type that names the tokens, and naming them
 /// anywhere else would mean naming them twice.
@@ -236,7 +236,7 @@ impl PivotBaseItem {
 
 /// The unit a [`PivotGroup`] buckets by.
 ///
-/// OOXML's `ST_GroupBy` (`schemas/ooxml/sml.xsd:805`). All eight are here for
+/// OOXML's `ST_GroupBy` (`sml.xsd`). All eight are here for
 /// the reason [`PivotShowAs`] carries all nine; the first release honours
 /// `Years`, `Quarters` and `Months`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -305,8 +305,7 @@ impl PivotGroupBy {
 /// January-first rather than alphabetical.
 ///
 /// As with [`PivotShowAs`], no field on [`PivotAxisField`] or
-/// [`PivotFilterField`] carries this yet; that arrives with `docs/85` §9 slice
-/// D.
+/// [`PivotFilterField`] carries this yet; that arrives in a later slice.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PivotGroup {
@@ -333,8 +332,7 @@ pub struct PivotGroup {
 /// when it is reopened, which is why it is the binding here — any other one
 /// would give a single file two answers.
 ///
-/// No field on [`PivotTable`] carries these yet; that arrives with `docs/85`
-/// §9 slice E.
+/// No field on [`PivotTable`] carries these yet; that arrives in a later slice.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PivotCalculatedField {

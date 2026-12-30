@@ -44,10 +44,10 @@ vi.mock("@/features/account", async () => ({
   hostTransport: () => ({ request: test.inventory }),
 }));
 vi.mock("@/features/devices/hub", () => ({ DeviceHubSection: () => <div>Simulator list</div> }));
-vi.mock("@/desktop/shell/DesktopLayout/MobilePairingSection", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/account/MobilePairingSection", () => ({
   MobilePairingSection: () => <div>Pairing codes</div>,
 }));
-vi.mock("@/desktop/shell/DesktopLayout/workbench/HostPicker", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/build-page/HostPicker", () => ({
   HostPickerDialog: () => null,
 }));
 vi.mock("@misty/work/host/host_requests", async (original) => ({

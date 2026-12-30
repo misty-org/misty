@@ -5,13 +5,13 @@ use std::time::{Duration, Instant};
 
 use base64::engine::general_purpose::STANDARD_NO_PAD;
 use base64::Engine as _;
-use serde_json::{json, Value};
 use misty_core::auth::ProofKey;
+use serde_json::{json, Value};
 
 use super::code::{said, text_of, Tokens, UNREADABLE};
 use super::owner_session::{read_json, Caller};
-use crate::host::realtime::{refreshed, Failure, Vault};
-use crate::host::remote_control::AGENT_CONTROL_KEY_SERVICE;
+use crate::host::remote::realtime::{refreshed, Failure, Vault};
+use crate::host::remote::remote_control::AGENT_CONTROL_KEY_SERVICE;
 
 const CURRENT: &str = "/me/device-confirmations/current";
 const LOOK_AGAIN: Duration = Duration::from_secs(3);
@@ -261,4 +261,4 @@ pub(super) fn strangers(
     found
 }
 
-pub(super) type Trust = Arc<crate::host::device_trust::DeviceTrust>;
+pub(super) type Trust = Arc<crate::host::remote::device_trust::DeviceTrust>;

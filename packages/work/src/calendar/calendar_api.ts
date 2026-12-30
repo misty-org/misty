@@ -80,24 +80,6 @@ export interface UpdateCalendarEventInput {
   revision: number;
 }
 
-export interface CalendarChangeItemInput {
-  op: "create" | "update" | "trash";
-  event_id?: string;
-  kind?: CalendarItemKind;
-  title?: string;
-  start_at?: string | null;
-  end_at?: string | null;
-  due_at?: string | null;
-  all_day?: boolean;
-  recurrence?: CalendarRecurrence;
-  linked_due_id?: string;
-  attached_page_id?: string;
-  estimated_minutes?: number;
-  note?: string;
-  moved_note?: string;
-  revision?: number;
-}
-
 export interface CalendarEventWriteResult {
   event: CalendarEventRecord;
   applied: boolean;
@@ -182,20 +164,9 @@ function unwrapEventWrite(value: unknown): CalendarEventWriteResult {
   };
 }
 
-function serializeChangeItem(item: CalendarChangeItemInput) {
-  const { event_id, recurrence, revision, ...rest } = item;
-  return {
-    ...rest,
-    ...(event_id !== undefined ? { id: event_id } : {}),
-    ...(recurrence !== undefined ? { recurrence_json: recurrence } : {}),
-    ...(revision !== undefined ? { expected_revision: revision } : {}),
-  };
-}
-
-const send = (method: string, body: unknown, headers?: Record<string, string>) => ({
+const send = (method: string, body: unknown) => ({
   method,
   body: JSON.stringify(body),
-  ...(headers ? { headers } : {}),
 });
 
 function buildQuery(params: Record<string, string | number | boolean | undefined> = {}): string {
@@ -311,23 +282,6 @@ export function createCalendarApi(request: ServerRequest) {
           send("POST", {}),
         ),
       ).event,
-
-    applyChange: (input: {
-      note?: string;
-      items: CalendarChangeItemInput[];
-      requestId?: string;
-    }): Promise<CalendarChangeRecord> =>
-      request<CalendarChangeRecord>(
-        `${basePath}/changes`,
-        send(
-          "POST",
-          {
-            items: input.items.map(serializeChangeItem),
-            ...(input.note !== undefined ? { note: input.note } : {}),
-          },
-          input.requestId ? { "Idempotency-Key": input.requestId } : undefined,
-        ),
-      ),
 
     listChanges: async (params?: {
       state?: CalendarChangeRecord["state"];

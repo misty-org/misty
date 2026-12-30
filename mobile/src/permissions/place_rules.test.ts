@@ -41,8 +41,8 @@ it("falls back to a page's open notebook when the page inherits its switch", () 
 
 it("summarizes stricter, unremembered, and default place rules clearly", () => {
   const place = { kind: "team" as const, id: "team_1", name: "Core", remember: true, can_change: true };
-  const openDoc = makeDoc("tasks", { places: [place] });
-  expect(placeRuleSummary(openDoc, place)).toBe("As the page");
+  const plainDoc = makeDoc("tasks", { places: [place] });
+  expect(placeRuleSummary(plainDoc, place)).toBe("As the page");
 
   const strictDoc = makeDoc("tasks", {
     places: [place],

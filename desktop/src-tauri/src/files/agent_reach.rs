@@ -182,7 +182,10 @@ impl Reach {
     ) -> Result<Option<PathBuf>, String> {
         let mut moved = Vec::new();
         for refusal in self.refusals.iter().filter(|held| held.closes(access)) {
-            let gone = matches!(misty_core::files::disk::agent_finds_folder(&refusal.root), Ok(None));
+            let gone = matches!(
+                misty_core::files::disk::agent_finds_folder(&refusal.root),
+                Ok(None)
+            );
             if refusal.root != path && inside(&refusal.root, path) && !gone {
                 return Ok(Some(refusal.root.clone()));
             }
@@ -192,7 +195,11 @@ impl Reach {
                 }
             }
         }
-        if moved.is_empty() || misty_core::files::disk::agent_finds_folder(path).ok().flatten() != Some(true)
+        if moved.is_empty()
+            || misty_core::files::disk::agent_finds_folder(path)
+                .ok()
+                .flatten()
+                != Some(true)
         {
             return Ok(None);
         }

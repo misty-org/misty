@@ -30,7 +30,8 @@ pub const MC: &[&str] = &["http://schemas.openxmlformats.org/markup-compatibilit
 
 /// Bounds on one part's timing and transition, on top of the XML bounds. Crossing one
 /// leaves the whole `p:timing` or `p:transition` unread, in the tree and in the report
-/// as `SLIDES-TMG-0001`. Each is far beyond a real deck: `docs/21` says what they cost.
+/// as `SLIDES-TMG-0001`. Each is far beyond a real deck: the design says what they
+/// cost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimingLimits {
     /// Time nodes nested in time nodes, `mc:AlternateContent` counting as one.
@@ -275,7 +276,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
 
     /// Every branch of an `mc:AlternateContent`, and the one the resolver chose. What
     /// is neither branch is reported and stays.
-    // spec-audit: mc:Choice/@Requires
     pub(crate) fn branches<T>(
         &mut self,
         el: &Elem,
@@ -320,7 +320,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_SlideTiming`.
-    // spec-audit: owner=timing
     fn timing(&mut self, el: &Elem) -> Read<SlideTiming> {
         self.r.finish(el);
         let mut timing = SlideTiming::default();
@@ -352,7 +351,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
 
     /// `p:CT_TimeNodeList`, under whichever element holds it. `depth` is how many time
     /// nodes hold this list.
-    // spec-audit: owner=tnLst,childTnLst,subTnLst
     fn nodes_of(&mut self, el: &Elem, depth: usize) -> Read<Vec<TimeNode>> {
         self.r.finish(el);
         let mut out = Vec::new();
@@ -425,7 +423,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTimeNodeParallel` and `p:CT_TLTimeNodeExclusive`.
-    // spec-audit: owner=par,excl
     fn container(&mut self, el: &Elem, depth: usize) -> Read<ContainerTimeNode> {
         self.r.finish(el);
         let mut node = ContainerTimeNode::default();
@@ -443,7 +440,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTimeNodeSequence`.
-    // spec-audit: owner=seq
     fn sequence(&mut self, el: &Elem, depth: usize) -> Read<SequenceTimeNode> {
         let mut e = el.clone();
         let mut node = SequenceTimeNode {
@@ -482,7 +478,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLCommonTimeNodeData`.
-    // spec-audit: owner=cTn
     fn common(&mut self, el: &Elem, depth: usize) -> Read<CommonTimeNode> {
         let mut e = el.clone();
         let r = &mut *self.r;
@@ -558,7 +553,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTimeConditionList`.
-    // spec-audit: owner=stCondLst,endCondLst,prevCondLst,nextCondLst
     fn conditions(&mut self, el: &Elem, what: &'static str) -> Read<Vec<TimeCondition>> {
         self.r.finish(el);
         let mut out = Vec::new();
@@ -576,7 +570,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTimeCondition`.
-    // spec-audit: owner=cond,endSync,tn,rtn
     fn condition(&mut self, el: &Elem) -> Read<TimeCondition> {
         let mut e = el.clone();
         let mut condition = TimeCondition {
@@ -641,7 +634,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLIterateData`.
-    // spec-audit: owner=iterate,tmAbs,tmPct
     fn iterate(&mut self, el: &Elem) -> Read<IterateData> {
         let mut e = el.clone();
         let mut data = IterateData {
@@ -670,7 +662,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTimeTargetElement`.
-    // spec-audit: owner=tgtEl,inkTgt
     fn target(&mut self, el: &Elem) -> Read<TimeTarget> {
         self.r.finish(el);
         let mut target = None;
@@ -707,7 +698,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `a:CT_EmbeddedWAVAudioFile`, wherever it is. Nothing reads the sound.
-    // spec-audit: owner=sndTgt,snd
     pub(crate) fn sound(&mut self, el: &Elem) -> Read<EmbeddedSound> {
         let mut e = el.clone();
         let rel_id = match e.name_of_ns(ns::REL, "embed").map(str::to_owned) {
@@ -733,7 +723,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLShapeTargetElement`.
-    // spec-audit: owner=spTgt,subSp
     fn shape_target(&mut self, el: &Elem) -> Read<ShapeTarget> {
         let mut e = el.clone();
         let mut target = ShapeTarget {
@@ -777,7 +766,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLOleChartTargetElement`.
-    // spec-audit: owner=oleChartEl
     fn ole_chart_target(&mut self, el: &Elem) -> Read<OleChartTarget> {
         let mut e = el.clone();
         let target = OleChartTarget {
@@ -792,7 +780,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTextTargetElement`.
-    // spec-audit: owner=txEl
     fn text_target(&mut self, el: &Elem) -> Read<TextTarget> {
         self.r.finish(el);
         let mut target = None;
@@ -818,7 +805,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_IndexRange`.
-    // spec-audit: owner=charRg,pRg
     fn index_range(&mut self, el: &Elem) -> Read<IndexRange> {
         let mut e = el.clone();
         let range = IndexRange {
@@ -831,7 +817,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `a:CT_AnimationElementChoice`.
-    // spec-audit: owner=graphicEl
     fn graphic_target(&mut self, el: &Elem) -> Read<AnimationElementChoice> {
         self.r.finish(el);
         let mut choice = None;
@@ -856,7 +841,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `a:CT_AnimationDgmElement`.
-    // spec-audit: owner=dgm
     fn dgm_element(&mut self, el: &Elem) -> Read<AnimationDiagramElement> {
         let mut e = el.clone();
         let element = AnimationDiagramElement {
@@ -869,7 +853,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `a:CT_AnimationChartElement`.
-    // spec-audit: owner=chart
     fn chart_element(&mut self, el: &Elem) -> Read<AnimationChartElement> {
         let mut e = el.clone();
         let element = AnimationChartElement {
@@ -885,7 +868,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLCommonBehaviorData`.
-    // spec-audit: owner=cBhvr
     fn behavior(&mut self, el: &Elem, depth: usize) -> Read<CommonBehavior> {
         let mut e = el.clone();
         let mut behavior = CommonBehavior {
@@ -929,7 +911,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLBehaviorAttributeNameList`.
-    // spec-audit: owner=attrNameLst
     fn attr_names(&mut self, el: &Elem) -> Read<Vec<String>> {
         self.r.finish(el);
         let mut out = Vec::new();
@@ -948,7 +929,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLAnimVariant`, under whichever element holds it.
-    // spec-audit: owner=to,val,progress,boolVal,intVal,fltVal,strVal,clrVal
     fn variant(&mut self, el: &Elem) -> Read<AnimVariant> {
         self.r.finish(el);
         let mut value = None;
@@ -995,7 +975,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLAnimateBehavior`.
-    // spec-audit: owner=anim
     fn anim(&mut self, el: &Elem, depth: usize) -> Read<AnimateBehavior> {
         let mut e = el.clone();
         let mut anim = AnimateBehavior {
@@ -1025,7 +1004,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTimeAnimateValueList`.
-    // spec-audit: owner=tavLst
     fn tav_lst(&mut self, el: &Elem) -> Read<Vec<TimeAnimateValue>> {
         self.r.finish(el);
         let mut out = Vec::new();
@@ -1040,7 +1018,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTimeAnimateValue`.
-    // spec-audit: owner=tav
     fn tav(&mut self, el: &Elem) -> Read<TimeAnimateValue> {
         let mut e = el.clone();
         let mut tav = TimeAnimateValue {
@@ -1060,7 +1037,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLAnimateColorBehavior`.
-    // spec-audit: owner=animClr
     fn anim_clr(&mut self, el: &Elem, depth: usize) -> Read<AnimateColorBehavior> {
         let mut e = el.clone();
         let mut anim = AnimateColorBehavior {
@@ -1089,7 +1065,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLByAnimateColorTransform`.
-    // spec-audit: owner=by
     fn by_color(&mut self, el: &Elem) -> Read<ByAnimateColor> {
         self.r.finish(el);
         let mut by = None;
@@ -1114,7 +1089,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLByRgbColorTransform`.
-    // spec-audit: owner=rgb
     fn by_rgb(&mut self, el: &Elem) -> Read<ByRgb> {
         let mut e = el.clone();
         let by = ByRgb {
@@ -1128,7 +1102,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLByHslColorTransform`.
-    // spec-audit: owner=hsl
     fn by_hsl(&mut self, el: &Elem) -> Read<ByHsl> {
         let mut e = el.clone();
         let by = ByHsl {
@@ -1142,7 +1115,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLAnimateEffectBehavior`.
-    // spec-audit: owner=animEffect
     fn anim_effect(&mut self, el: &Elem, depth: usize) -> Read<AnimateEffectBehavior> {
         let mut e = el.clone();
         let mut anim = AnimateEffectBehavior {
@@ -1170,7 +1142,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLPoint`.
-    // spec-audit: owner=by,from,to,rCtr
     fn point(&mut self, el: &Elem) -> Read<TimePoint> {
         let mut e = el.clone();
         let point = TimePoint {
@@ -1183,7 +1154,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLAnimateMotionBehavior`.
-    // spec-audit: owner=animMotion
     fn anim_motion(&mut self, el: &Elem, depth: usize) -> Read<AnimateMotionBehavior> {
         let mut e = el.clone();
         let mut anim = AnimateMotionBehavior {
@@ -1216,7 +1186,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLAnimateRotationBehavior`.
-    // spec-audit: owner=animRot
     fn anim_rot(&mut self, el: &Elem, depth: usize) -> Read<AnimateRotationBehavior> {
         let mut e = el.clone();
         let mut anim = AnimateRotationBehavior {
@@ -1246,7 +1215,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLAnimateScaleBehavior`.
-    // spec-audit: owner=animScale
     fn anim_scale(&mut self, el: &Elem, depth: usize) -> Read<AnimateScaleBehavior> {
         let mut e = el.clone();
         let mut anim = AnimateScaleBehavior {
@@ -1274,7 +1242,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLCommandBehavior`. The command is a string, and nothing runs it.
-    // spec-audit: owner=cmd
     fn cmd(&mut self, el: &Elem, depth: usize) -> Read<CommandBehavior> {
         let mut e = el.clone();
         let mut command = CommandBehavior {
@@ -1288,7 +1255,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLSetBehavior`.
-    // spec-audit: owner=set
     fn set(&mut self, el: &Elem, depth: usize) -> Read<SetBehavior> {
         self.r.finish(el);
         let mut set = SetBehavior::default();
@@ -1310,7 +1276,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLCommonMediaNodeData`.
-    // spec-audit: owner=cMediaNode
     fn media(&mut self, el: &Elem, depth: usize) -> Read<CommonMediaNode> {
         let mut e = el.clone();
         let mut media = CommonMediaNode {
@@ -1357,7 +1322,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLMediaNodeAudio`.
-    // spec-audit: owner=audio
     fn audio(&mut self, el: &Elem, depth: usize) -> Read<AudioNode> {
         let mut e = el.clone();
         let is_narration = self.r.attr(&mut e, "isNarration")?;
@@ -1369,7 +1333,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLMediaNodeVideo`.
-    // spec-audit: owner=video
     fn video(&mut self, el: &Elem, depth: usize) -> Read<VideoNode> {
         let mut e = el.clone();
         let full_scrn = self.r.attr(&mut e, "fullScrn")?;
@@ -1381,7 +1344,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_BuildList`.
-    // spec-audit: owner=bldLst
     fn builds(&mut self, el: &Elem) -> Read<Vec<BuildEntry>> {
         self.r.finish(el);
         let mut out = Vec::new();
@@ -1402,7 +1364,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:AG_TLBuild`.
-    // spec-audit: owner=bldP,bldDgm,bldOleChart,bldGraphic
     fn build_target(&mut self, e: &mut Elem) -> Read<BuildTarget> {
         Ok(BuildTarget {
             spid: self.r.required(e, "spid", |_: &u32| true)?,
@@ -1412,7 +1373,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLBuildParagraph`.
-    // spec-audit: owner=bldP
     fn build_paragraph(&mut self, el: &Elem) -> Read<BuildParagraph> {
         let mut e = el.clone();
         let mut build = BuildParagraph {
@@ -1437,7 +1397,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTemplateList`.
-    // spec-audit: owner=tmplLst
     fn templates(&mut self, el: &Elem) -> Read<Vec<BuildTemplate>> {
         self.r.finish(el);
         let mut out = Vec::new();
@@ -1452,7 +1411,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLTemplate`.
-    // spec-audit: owner=tmpl
     fn template(&mut self, el: &Elem) -> Read<BuildTemplate> {
         let mut e = el.clone();
         let mut template = BuildTemplate {
@@ -1474,7 +1432,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLBuildDiagram`.
-    // spec-audit: owner=bldDgm
     fn build_diagram(&mut self, el: &Elem) -> Read<BuildDiagram> {
         let mut e = el.clone();
         let build = BuildDiagram {
@@ -1487,7 +1444,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLOleBuildChart`.
-    // spec-audit: owner=bldOleChart
     fn build_ole_chart(&mut self, el: &Elem) -> Read<BuildOleChart> {
         let mut e = el.clone();
         let build = BuildOleChart {
@@ -1501,7 +1457,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `p:CT_TLGraphicalObjectBuild`.
-    // spec-audit: owner=bldGraphic
     fn build_graphic(&mut self, el: &Elem) -> Read<BuildGraphic> {
         let mut e = el.clone();
         let mut build = BuildGraphic {
@@ -1530,7 +1485,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `a:CT_AnimationGraphicalObjectBuildProperties`.
-    // spec-audit: owner=bldSub
     fn build_sub(&mut self, el: &Elem) -> Read<GraphicalObjectBuildProperties> {
         self.r.finish(el);
         let mut sub = None;
@@ -1565,7 +1519,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `a:CT_AnimationDgmBuildProperties`.
-    // spec-audit: owner=bldDgm
     fn dgm_build(&mut self, el: &Elem) -> Read<DiagramBuildProperties> {
         let mut e = el.clone();
         let build = DiagramBuildProperties {
@@ -1578,7 +1531,6 @@ impl<'a, 'r> MotionReader<'a, 'r> {
     }
 
     /// `a:CT_AnimationChartBuildProperties`.
-    // spec-audit: owner=bldChart
     fn chart_build(&mut self, el: &Elem) -> Read<ChartBuildProperties> {
         let mut e = el.clone();
         let build = ChartBuildProperties {

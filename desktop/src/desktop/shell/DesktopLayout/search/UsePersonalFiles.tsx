@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { disk, FileNameIcon, type FileEntry, type Places } from "@/features/files";
+import { disk, FileNameIcon, type FileEntry, type Places } from "@/features/file-access";
 import { parentOf, type FilesPlace } from "@/features/file-manager/model";
 import { showInFiles } from "@/features/file-manager/show_in_files";
 import { fieldScore } from "@/features/search";

@@ -40,17 +40,14 @@ same on every machine.
 | `noto/NotoNaskhArabic-Regular.ttf` | `NotoNaskhArabic-v2.021`, https://github.com/notofonts/arabic/releases/download/NotoNaskhArabic-v2.021/NotoNaskhArabic-v2.021.zip (zip SHA-256 `6c050ab9bd087d69b733c505a7576e60c528c2f33cd7b91005a5bd7da4514032`), `NotoNaskhArabic/unhinted/ttf/` | `c34fdbd98af4dbc45ca192a23d2eeb77032add83086f5fe32957d23b3f36b221` |
 | `noto/NotoNaskhArabic-Bold.ttf` | same | `380ac34b249d336e1a43c21053df440594e1e3db8f75fabd4d85b649ca1ea4c6` |
 
-Roboto and Caladea are licensed under the Apache License 2.0 — the same license
-as this repository. Each carries the Apache-2.0 license string in its `name`
+Roboto and Caladea are licensed under the Apache License 2.0. Each carries the Apache-2.0 license string in its `name`
 table (verified on import).
 
 Carlito, the **Liberation** families and **Noto Emoji** are licensed under the
 **SIL Open Font License 1.1** (each carries the OFL license record and URL, `name` ID 13/14,
 `scripts.sil.org/OFL` — verified on import). The OFL is a permissive license that
-governs only the font file, not this Apache-2.0 code, and carries **no** copyleft
-or relicensing effect. The fonts are embedded as `include_bytes!` asset bytes,
-not pulled in as a crate dependency, so `cargo-deny` does not scan them (no
-`deny.toml` allowlist change is required). The OFL obligations are met by shipping
+governs only the font file, not Misty's own code (AGPL-3.0-or-later), and doesn't
+relicense it. The fonts are embedded as `include_bytes!` asset bytes. The OFL obligations are met by shipping
 each license text unmodified alongside the fonts in
 [`LICENSES/OFL-1.1-Carlito.txt`](LICENSES/OFL-1.1-Carlito.txt) and
 [`LICENSES/OFL-1.1-Liberation.txt`](LICENSES/OFL-1.1-Liberation.txt) and

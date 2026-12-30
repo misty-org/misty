@@ -3,8 +3,8 @@ import { create } from "zustand";
 import type { OpenPage } from "@misty/work/runs/open_page";
 import type { FileItem } from "./model";
 import type { PaneAPI } from "./pane_context";
-import { placeName } from "./PlaceIcon";
-import { usePlacesStore } from "./use_files_places";
+import { placeName } from "./sidebar/PlaceIcon";
+import { usePlacesStore } from "./sidebar/use_files_places";
 
 const mostNamed = 50;
 

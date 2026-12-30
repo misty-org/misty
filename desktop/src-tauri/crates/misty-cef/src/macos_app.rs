@@ -1,80 +1,13 @@
-//! macOS AppKit integration for CEF:
-//! 1. Dynamically installs `CrAppProtocol` (`isHandlingSendEvent`) and
-//!    `CrAppControlProtocol` (`setHandlingSendEvent:`) on Tauri/winit's
-//!    `NSApplication` subclass so `cef::initialize()` succeeds on macOS.
-//! 2. Synchronizes CEF child `NSView` frames & visibility with Tauri's
-//!    top-left logical coordinates.
+//! macOS AppKit integration for CEF: synchronizes CEF child `NSView` frames & visibility
+//! with Tauri's top-left logical coordinates.
 
 #![cfg(target_os = "macos")]
 
 use crate::tab::TabBounds;
-use objc2::ffi::{class_addMethod, class_addProtocol, objc_getProtocol, object_getClass};
+use objc2::msg_send;
 use objc2::runtime::{AnyObject, Bool};
-use objc2::{msg_send, sel};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use std::ffi::{c_char, c_void, CStr};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Once;
-
-static HANDLING_SEND_EVENT: AtomicBool = AtomicBool::new(false);
-static INSTALL_ONCE: Once = Once::new();
-
-extern "C" fn is_handling_send_event(_this: *mut AnyObject, _cmd: *mut c_void) -> Bool {
-    Bool::new(HANDLING_SEND_EVENT.load(Ordering::SeqCst))
-}
-
-extern "C" fn set_handling_send_event(_this: *mut AnyObject, _cmd: *mut c_void, handling: Bool) {
-    HANDLING_SEND_EVENT.store(handling.as_bool(), Ordering::SeqCst);
-}
-
-/// Install `CrAppProtocol` / `CrAppControlProtocol` methods on the active
-/// `NSApplication` class so Chromium/CEF can initialize inside Tauri 2 on macOS.
-///
-/// Must be called on the macOS main thread before `cef::initialize()`.
-pub fn ensure_cr_app_protocol() {
-    INSTALL_ONCE.call_once(|| unsafe {
-        let Some(ns_app_cls) = objc2::runtime::AnyClass::get(c"NSApplication") else {
-            return;
-        };
-        let app: *mut AnyObject = msg_send![ns_app_cls, sharedApplication];
-        if app.is_null() {
-            return;
-        }
-        let cls = object_getClass(app.cast()).cast_mut();
-        if cls.is_null() {
-            return;
-        }
-
-        let getter_types = CStr::from_bytes_with_nul(b"B@:\0").unwrap();
-        let setter_types = CStr::from_bytes_with_nul(b"v@:B\0").unwrap();
-
-        let _ = class_addMethod(
-            cls,
-            sel!(isHandlingSendEvent),
-            std::mem::transmute::<
-                extern "C" fn(*mut AnyObject, *mut c_void) -> Bool,
-                unsafe extern "C-unwind" fn(),
-            >(is_handling_send_event),
-            getter_types.as_ptr() as *const c_char,
-        );
-        let _ = class_addMethod(
-            cls,
-            sel!(setHandlingSendEvent:),
-            std::mem::transmute::<
-                extern "C" fn(*mut AnyObject, *mut c_void, Bool),
-                unsafe extern "C-unwind" fn(),
-            >(set_handling_send_event),
-            setter_types.as_ptr() as *const c_char,
-        );
-
-        for proto_name in [c"CrAppProtocol", c"CrAppControlProtocol", c"CefAppProtocol"] {
-            let proto = objc_getProtocol(proto_name.as_ptr());
-            if !proto.is_null() {
-                let _ = class_addProtocol(cls, proto);
-            }
-        }
-    });
-}
+use std::ffi::c_void;
 
 /// Position and show/hide a CEF child `NSView` inside its parent Tauri `NSView`,
 /// converting Tauri's top-left logical coordinates into AppKit's bottom-left
@@ -131,88 +64,6 @@ pub fn position_child_ns_view(child_handle: *mut c_void, bounds: TabBounds, visi
         }
         let _: () = msg_send![child, setHidden: Bool::new(!fits)];
     }
-}
-
-type TimerCallback = extern "C" fn(*mut c_void, *mut c_void);
-
-#[link(name = "CoreFoundation", kind = "framework")]
-unsafe extern "C" {
-    static kCFRunLoopCommonModes: *const c_void;
-    fn CFRunLoopGetMain() -> *mut c_void;
-    fn CFRunLoopWakeUp(run_loop: *mut c_void);
-    fn CFAbsoluteTimeGetCurrent() -> f64;
-    fn CFRunLoopTimerCreate(
-        allocator: *const c_void,
-        fire_date: f64,
-        interval: f64,
-        flags: usize,
-        order: isize,
-        callout: TimerCallback,
-        context: *mut c_void,
-    ) -> *mut c_void;
-    fn CFRunLoopAddTimer(run_loop: *mut c_void, timer: *mut c_void, mode: *const c_void);
-    fn CFRunLoopTimerSetNextFireDate(timer: *mut c_void, fire_date: f64);
-}
-
-const FAR_FUTURE: f64 = 1.0e10;
-
-struct PumpWake {
-    run_loop: usize,
-    timer: usize,
-    next_fire: f64,
-}
-
-static PUMP_WAKE: std::sync::Mutex<PumpWake> = std::sync::Mutex::new(PumpWake {
-    run_loop: 0,
-    timer: 0,
-    next_fire: f64::INFINITY,
-});
-
-extern "C" fn wake_pump(_timer: *mut c_void, _info: *mut c_void) {
-    if let Ok(mut wake) = PUMP_WAKE.lock() {
-        wake.next_fire = f64::INFINITY;
-    }
-    if let Some(manager) = crate::CefBrowserManager::global() {
-        manager.pump_message_loop();
-    }
-}
-
-/// Wakes Chromium's external message pump promptly when CEF reports pending work,
-/// instead of waiting for the next 60 Hz timer tick (which stalls resize and input).
-pub fn schedule_pump_work(delay_ms: i64) {
-    const MAX_DELAY_SECS: f64 = 0.05;
-    const COALESCE_EPSILON: f64 = 0.00025;
-    let delay_secs = if delay_ms <= 0 {
-        0.0
-    } else {
-        (delay_ms as f64 / 1000.0).min(MAX_DELAY_SECS)
-    };
-    let fire_at = unsafe { CFAbsoluteTimeGetCurrent() } + delay_secs;
-    let Ok(mut wake) = PUMP_WAKE.lock() else {
-        return;
-    };
-    if wake.timer == 0 || wake.run_loop == 0 {
-        return;
-    }
-    if fire_at + COALESCE_EPSILON >= wake.next_fire {
-        return;
-    }
-    wake.next_fire = fire_at;
-    let timer = wake.timer as *mut c_void;
-    let run_loop = wake.run_loop as *mut c_void;
-    drop(wake);
-    unsafe {
-        CFRunLoopTimerSetNextFireDate(timer, fire_at);
-        CFRunLoopWakeUp(run_loop);
-    }
-}
-
-extern "C" fn pump(_timer: *mut c_void, _info: *mut c_void) {
-    if let Some(manager) = crate::CefBrowserManager::global() {
-        manager.pump_message_loop();
-    }
-    crate::chrome::return_to_misty_on_leave();
-    return_to_misty_from_embedded();
 }
 
 unsafe fn is_inside_view(view: *mut AnyObject, other: *mut AnyObject) -> bool {
@@ -310,45 +161,11 @@ unsafe fn misty_view(content: *mut AnyObject) -> Option<*mut AnyObject> {
     let embedded = crate::live::embedded_views_on_ui_thread();
     (0..count).find_map(|index| {
         let view: *mut AnyObject = unsafe { msg_send![subviews, objectAtIndex: index] };
-        let is_embedded = embedded.iter().any(|&handle| handle.cast::<AnyObject>() == view);
+        let is_embedded = embedded
+            .iter()
+            .any(|&handle| handle.cast::<AnyObject>() == view);
         (!is_embedded).then_some(view)
     })
-}
-
-/// Run Chromium's work from a timer on the main run loop. The timer lives as long as the
-/// app, and keeps pages moving while a menu is open or the window is being resized.
-pub fn start_pump_timer() {
-    static STARTED: Once = Once::new();
-    const INTERVAL: f64 = 1.0 / 60.0;
-    STARTED.call_once(|| unsafe {
-        let main_loop = CFRunLoopGetMain();
-        let now = CFAbsoluteTimeGetCurrent();
-        let timer = CFRunLoopTimerCreate(
-            std::ptr::null(),
-            now + INTERVAL,
-            INTERVAL,
-            0,
-            0,
-            pump,
-            std::ptr::null_mut(),
-        );
-        CFRunLoopAddTimer(main_loop, timer, kCFRunLoopCommonModes);
-        let wake_timer = CFRunLoopTimerCreate(
-            std::ptr::null(),
-            now + FAR_FUTURE,
-            FAR_FUTURE,
-            0,
-            0,
-            wake_pump,
-            std::ptr::null_mut(),
-        );
-        CFRunLoopAddTimer(main_loop, wake_timer, kCFRunLoopCommonModes);
-        if let Ok(mut wake) = PUMP_WAKE.lock() {
-            wake.run_loop = main_loop as usize;
-            wake.timer = wake_timer as usize;
-            wake.next_fire = f64::INFINITY;
-        }
-    });
 }
 
 /// Put a page above Misty's own view, or below it while a menu or dialog is

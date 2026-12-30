@@ -1,7 +1,10 @@
+import { markdownToRows, newPage } from "@misty/ui/page";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import { registerPendingArtifact } from "@/features/spaces/artifacts/artifact_handoff";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import type { Artifact, ArtifactDocType } from "@/features/spaces/artifacts/artifact_types";
+import { docTypeMeta } from "@/features/spaces/artifacts/doc_types";
+import { savePage } from "@/features/spaces/page/page_codec";
 import { roomKinds, type RoomKind } from "@/features/spaces/rooms/room_kinds";
 import { getBlankDocxBytes, getBlankPptxBytes, getBlankXlsxBytes } from "./library_warmup";
 
@@ -9,6 +12,7 @@ import { getBlankDocxBytes, getBlankPptxBytes, getBlankXlsxBytes } from "./libra
 export type NewKind = "notebook" | RoomKind;
 
 export const newKinds: readonly [RoomKind, string][] = [
+  ["page", "Page"],
   ["docs", "Doc"],
   ["sheets", "Sheet"],
   ["slides", "Slides"],
@@ -30,10 +34,20 @@ const blankOffice: Partial<Record<RoomKind, () => Promise<Uint8Array>>> = {
   slides: getBlankPptxBytes,
 };
 
-async function starter(kind: RoomKind): Promise<Blob> {
+async function starter(kind: RoomKind, title?: string, starterMarkdown?: string): Promise<Blob> {
   const info = roomKinds[kind];
   const blank = blankOffice[kind];
-  if (!blank) return new Blob([info.starter], { type: info.mime });
+  if (!blank) {
+    if (kind === "page" && starterMarkdown) {
+      const doc = newPage(title ?? "", await markdownToRows(starterMarkdown));
+      try {
+        return new Blob([savePage(doc)], { type: info.mime });
+      } finally {
+        doc.destroy();
+      }
+    }
+    return new Blob([info.starter], { type: info.mime });
+  }
   const raw = await blank();
   const copy = new Uint8Array(raw.byteLength);
   copy.set(raw);
@@ -43,23 +57,52 @@ async function starter(kind: RoomKind): Promise<Blob> {
 export interface NewPlace {
   /** The notebook it is made in. It follows who can see the notebook. */
   notebookId?: string;
+  /** Another document it is nested inside (multi-level nesting). */
+  parentArtifactId?: string;
+  /** Typed planning/review document kind. */
+  docType?: ArtifactDocType;
+  /** Linked Space task ID. */
+  taskId?: string;
+  /** Linked Build/workspace thread ID. */
+  threadId?: string;
+  /** Optional explicit initial title (without extension). */
+  title?: string;
   /** Loose, it is private unless made among what is shared. */
   shared?: boolean;
 }
 
-const placed = ({ notebookId, shared }: NewPlace) =>
-  notebookId ? { notebook_id: notebookId } : { shared: shared === true };
+const placed = ({ notebookId, parentArtifactId, docType, taskId, threadId, shared }: NewPlace) => ({
+  ...(parentArtifactId
+    ? { parent_artifact_id: parentArtifactId }
+    : notebookId
+      ? { notebook_id: notebookId }
+      : { shared: shared === true }),
+  ...(docType ? { doc_type: docType } : {}),
+  ...(taskId ? { task_id: taskId } : {}),
+  ...(threadId ? { thread_id: threadId } : {}),
+});
 
 export const extensionFor = (kind: NewKind) =>
   kind === "notebook" ? "notebook" : roomKinds[kind].extension;
 
+function resolvedTitle(kind: NewKind, place: NewPlace): string {
+  const explicit = place.title?.trim();
+  if (explicit) return explicit.replace(/[\\/]/g, " ").slice(0, 180);
+  if (place.docType) {
+    return docTypeMeta(place.docType)?.defaultTitle ?? untitled[kind];
+  }
+  return untitled[kind];
+}
+
 /** Makes it on the server. Nothing shows it until it is announced. */
 export async function makeLibraryItem(spaceId: string, kind: NewKind, place: NewPlace = {}) {
   const room = kind === "notebook" ? "page" : kind;
+  const title = resolvedTitle(kind, place);
+  const meta = place.docType ? docTypeMeta(place.docType) : null;
   return artifactsAPI.create(
     spaceId,
-    `${untitled[kind]}.${extensionFor(kind)}`,
-    await starter(room),
+    `${title}.${extensionFor(kind)}`,
+    await starter(room, title, meta?.starterMarkdown),
     {
       mime: roomKinds[room].mime,
       place: { ...placed(place), ...(kind === "notebook" ? { notebook: true } : {}) },
@@ -72,10 +115,11 @@ export function startLibraryItem(spaceId: string, kind: NewKind, place: NewPlace
   const room = kind === "notebook" ? "page" : kind;
   const id = `pending_${crypto.randomUUID()}`;
   const now = new Date().toISOString();
+  const title = resolvedTitle(kind, place);
   const placeholder: Artifact = {
     id,
     space_id: spaceId,
-    name: `${untitled[kind]}.${extensionFor(kind)}`,
+    name: `${title}.${extensionFor(kind)}`,
     mime: roomKinds[room].mime,
     size: 0,
     current_version: 1,

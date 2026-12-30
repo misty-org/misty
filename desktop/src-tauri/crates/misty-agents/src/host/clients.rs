@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use misty_core::protocol::{HostError, HostEvent, HostFrame, Reply};
 
-use crate::host::outbox::Outbox;
-use crate::host::peer::PeerClass;
+use crate::host::remote::peer::PeerClass;
+use crate::host::runs::outbox::Outbox;
 
 pub(crate) type EventSink = Arc<dyn Fn(HostEvent) + Send + Sync>;
 
@@ -174,7 +174,7 @@ mod tests {
 
     fn client(class: PeerClass) -> (Arc<Client>, Sink) {
         let sink = Sink::default();
-        let outbox = Outbox::start(sink.clone(), crate::host::outbox::OUTBOX_LIMIT).unwrap();
+        let outbox = Outbox::start(sink.clone(), crate::host::runs::outbox::OUTBOX_LIMIT).unwrap();
         (Arc::new(Client { outbox, class }), sink)
     }
 

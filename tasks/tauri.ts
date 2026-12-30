@@ -5,6 +5,7 @@ import { prepareTauriDevelopment } from "./dev_signing.ts";
 import { prepareDesktopWorkers } from "./worker_bundle.ts";
 import { withBotComputer } from "./bot_computer.ts";
 import { buildCefHelper } from "./cef_helper.ts";
+import { withCefBundle } from "./cef_bundle.ts";
 import { ensureCefForTauri } from "./cef_fetch.ts";
 import { windowsResources } from "./windows_conpty.ts";
 import { replaceOldBuilds } from "./replace_old_builds.ts";
@@ -51,7 +52,8 @@ try {
   try {
     // Signing in development needs the certificate that this finds first.
     const prepared = prepareTauriDevelopment(resources.args);
-    await run(await withBotComputer(prepared), "npm run tauri --");
+    const withBot = await withBotComputer(prepared);
+    await run(withCefBundle(withBot, cefDir), "npm run tauri --");
   } finally {
     resources.cleanup();
     clearInterval(timer);

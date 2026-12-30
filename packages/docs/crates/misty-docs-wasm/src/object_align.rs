@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Align and distribute floating objects (`docs/153`
-//! `object.align-objects`, `object.align-to-page-margin`, `object.distribute`).
+//! Align and distribute floating objects.
 //!
-//! Competitive standard first. ONLYOFFICE's Arrange ▸ Align
-//! (`web-apps/apps/documenteditor/main/app/view/Toolbar.js`, `mniAlignToPage`,
-//! `mniAlignToMargin`, `mniAlignObjects`, `mniDistribHor`, `mniDistribVert`) and
-//! Word's Arrange ▸ Align both offer six alignments, two distributions and a
+//! Word's Arrange ▸ Align offers six alignments, two distributions and a
 //! three-way target: the page, the margin, or the selected objects. Word's
 //! default with one object selected is the margin; with several, the selected
 //! objects. This module is that command.
@@ -120,7 +116,7 @@ impl Arrangement {
     }
 }
 
-/// What an alignment is relative to: ONLYOFFICE's and Word's three targets.
+/// What an alignment is relative to: Word's three targets.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Target {
     Page,
@@ -155,7 +151,7 @@ struct Placed {
 ///
 /// Distribution keeps the two outermost objects where they are (by their
 /// leading edges) and makes the GAPS between neighbours equal, which is what
-/// Word and ONLYOFFICE do; objects wider than the span they share get a
+/// Word does; objects wider than the span they share get a
 /// negative gap and overlap evenly rather than being refused.
 ///
 /// O(n log n) for the distribution's sort, O(n) otherwise.
@@ -209,7 +205,7 @@ fn arranged_origins(placed: &[(i64, i64, i64, i64)], how: Arrangement) -> Vec<(i
 
 #[wasm_bindgen]
 impl WasmDocument {
-    /// Word's and ONLYOFFICE's Arrange ▸ Align and Distribute, over the
+    /// Word's Arrange ▸ Align and Distribute, over the
     /// floating objects named by `nodes` (a JSON array of node ids), as ONE
     /// undoable action.
     ///

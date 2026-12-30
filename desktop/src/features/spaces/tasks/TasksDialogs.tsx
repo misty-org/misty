@@ -6,7 +6,6 @@ import { NewTaskDialog } from "./NewTaskDialog";
 import { TeamSettings } from "./TeamSettings";
 import { TaskCommandMenu } from "./TaskCommandMenu";
 import {
-  commandPlaces,
   cyclePlaces,
   everything,
   projectPlaces,
@@ -28,7 +27,6 @@ const jumps = {
   project: { title: "Open a project", of: projectPlaces },
   view: { title: "Open a view", of: viewPlaces },
   cycle: { title: "Open a cycle", of: cyclePlaces },
-  place: { title: "Go to", of: commandPlaces },
 };
 
 /** Finds a task, a project, a view or a team of the Space by its name. */

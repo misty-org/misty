@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isRetiredWebRoute, workspaceSurfaceFromRoute } from "./route_surface";
+import { workspaceSurfaceFromRoute } from "./route_surface";
 
-describe("Top-level Chats and Work routes", () => {
+describe("Top-level Chats routes", () => {
   it.each(["/chats", "/chats/dm_1"])("keeps %s in one chats tab", (route) => {
     expect(workspaceSurfaceFromRoute(route)).toMatchObject({
       surfaceId: "chats",
@@ -10,7 +10,6 @@ describe("Top-level Chats and Work routes", () => {
       instancePolicy: "single",
       route,
     });
-    expect(isRetiredWebRoute(route)).toBe(false);
   });
   it("opens /library as its own Library surface and labels Space social as Social", () => {
     expect(workspaceSurfaceFromRoute("/library")).toMatchObject({
@@ -27,13 +26,6 @@ describe("Top-level Chats and Work routes", () => {
       title: "Social",
     });
   });
-  it.each(["/home", "/home/friends", "/home/messages/dm_1", "/home/library", "/home/agents"])(
-    "treats legacy %s as retired",
-    (route) => {
-      expect(workspaceSurfaceFromRoute(route)).toBeNull();
-      expect(isRetiredWebRoute(route)).toBe(true);
-    },
-  );
 });
 
 describe("browser workspace deep links", () => {
@@ -44,15 +36,10 @@ describe("browser workspace deep links", () => {
     },
   );
   it.each(["/", "/new", "/browser/web-aaaaaaaa", "/apps/journal", "/discover"])(
-    "opens nothing for %s, which once opened a web page for the person",
+    "opens nothing for %s",
     (route) => {
       expect(workspaceSurfaceFromRoute(route)).toBeNull();
-      expect(isRetiredWebRoute(route)).toBe(true);
     },
-  );
-  it.each(["/agents", "/apps/agents", "/spaces/family/chat", "/settings", "/scheduled"])(
-    "doesn't take %s for a web page's route",
-    (route) => expect(isRetiredWebRoute(route)).toBe(false),
   );
   it("no longer opens the old /apps/files link as a tool", () => {
     expect(workspaceSurfaceFromRoute("/apps/files?path=%2FUsers%2Fada")).toBeNull();
@@ -66,29 +53,9 @@ describe("browser workspace deep links", () => {
       instancePolicy: "single",
     });
   });
-  it("opens Build for a saved Editor tab, a page that is gone", () => {
-    expect(workspaceSurfaceFromRoute("/editor?workspace=local-1")).toMatchObject({
-      surfaceId: "work",
-      instanceKey: "workbench",
-      instancePolicy: "single",
-      title: "Build",
-    });
-  });
-  it("keeps agent run links intact", () => {
-    expect(workspaceSurfaceFromRoute("/agents?run=task-1")).toMatchObject({
-      surfaceId: "agents",
-      route: "/agents?run=task-1",
-    });
-  });
 });
 
 it("restores Space tools as split-capable surfaces in the current global workspace", () => {
-  expect(workspaceSurfaceFromRoute("/spaces/family/agents")).toMatchObject({
-    surfaceId: "space",
-    groupKey: "space:family:agents",
-    title: "Agents",
-    route: "/spaces/family/agents",
-  });
   expect(workspaceSurfaceFromRoute("/spaces/family/tasks")).toMatchObject({
     surfaceId: "space",
     groupKey: "space:family:tasks",
@@ -100,27 +67,6 @@ it("restores Space tools as split-capable surfaces in the current global workspa
   expect(workspaceSurfaceFromRoute("/spaces")).toMatchObject({ surfaceId: "space" });
 });
 
-it("opens the retired Scheduled link as Agents", () => {
-  expect(workspaceSurfaceFromRoute("/scheduled?task=weekly")).toMatchObject({
-    surfaceId: "agents",
-    groupKey: "tool:agents",
-    route: "/agents",
-  });
-});
-
-it.each([
-  ["agent-tasks", "Tasks"],
-  ["skills", "Skills"],
-])("separates %s from Projects and preserves scope", (tool, title) => {
-  const route = "/spaces/team/" + tool;
-  expect(workspaceSurfaceFromRoute(route)).toMatchObject({
-    surfaceId: "space",
-    groupKey: "space:team:" + tool,
-    instanceKey: "team:" + tool,
-    title,
-    route,
-  });
-});
 it("supports top-level skills route", () => {
   expect(workspaceSurfaceFromRoute("/skills")).toMatchObject({
     groupKey: "app:skills",

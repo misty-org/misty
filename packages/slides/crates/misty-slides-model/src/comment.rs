@@ -1,4 +1,4 @@
-//! Comments as plain typed values (`docs/spec/COMMENT.md`): legacy `p:cmLst` and
+//! Comments as plain typed values: legacy `p:cmLst` and
 //! `p:cmAuthorLst`, modern `p188:cmLst` and `p188:authorLst`, with threads, mentions,
 //! reactions and tasks.
 //!
@@ -8,10 +8,10 @@
 //! What stays in the tree: every `extLst` entry not named here, and an anchor's moniker
 //! elements beyond what [`Moniker`] says of them.
 //!
-//! Evidence: `MS-PPTX` schemas in `schemas/ms-extensions`. What a mention looks like, and
+//! Evidence: the `MS-PPTX` schemas. What a mention looks like, and
 //! that a task's `assignedTo` names authors in the same list, is Inferred. `fixtures/real`
 //! holds author lists and no modern comment, so PowerPoint's use of tasks and reactions is
-//! Unverified until `PV-01`.
+//! Unverified.
 
 use crate::color::xml_enum;
 use crate::presentation::{Percentage, Point};
@@ -212,7 +212,7 @@ pub enum CommentAnchor {
 
 /// One element of a moniker list: its local name and attributes, in file order. Read for
 /// anyone asking what a comment points at; written back only by the tree, as `REVIEW` retains
-/// these (`docs/spec/REVIEW.md`).
+/// these.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Moniker {
     /// The element's local name, `sldMk` or `spMk` or another.

@@ -1,25 +1,80 @@
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
 use misty_core::files::fs;
-use serde::Serialize;
-use serde_json::Value;
 
 use crate::agents::shared_folders::plain_path;
 
-const MAX_SESSION_FILES: usize = 30;
-const MAX_LINES_PER_FILE: usize = 40;
-const MAX_FOLDERS: usize = 12;
-
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RecentFolder {
-    pub path: String,
-    pub name: String,
+/// Canonical local roots for Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`),
+/// strictly rooted in the signed-in OS user's home directory.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct CliSessionRoots {
+    pub claude_projects: Option<PathBuf>,
+    pub codex_sessions: Option<PathBuf>,
 }
 
-fn collect_jsonl(dir: &Path, depth: usize, out: &mut Vec<(SystemTime, PathBuf)>) {
+/// Authorizes read access to the user's own local Claude Code and Codex session folders
+/// and returns their canonical paths when present and safely contained inside the home folder.
+pub(crate) fn cli_session_roots() -> CliSessionRoots {
+    let Some(home) = dirs::home_dir() else {
+        return CliSessionRoots::default();
+    };
+    let claude_dir = home.join(".claude");
+    let codex_dir = home.join(".codex");
+    misty_core::files::allow_engine_config_folder(&claude_dir);
+    misty_core::files::allow_engine_config_file(&home, ".claude.json");
+    misty_core::files::allow_engine_config_folder(&codex_dir);
+
+    let home_real = fs::canonicalize(&home)
+        .map(|p| plain_path(&p))
+        .unwrap_or_else(|_| plain_path(&home));
+
+    let resolve_root = |dir: PathBuf| -> Option<PathBuf> {
+        let meta = fs::symlink_metadata(&dir).ok()?;
+        if meta.file_type().is_symlink() {
+            return None;
+        }
+        let real = fs::canonicalize(&dir).ok().map(|p| plain_path(&p))?;
+        if !real.starts_with(&home_real) || !fs::is_dir(&real) {
+            return None;
+        }
+        Some(real)
+    };
+
+    CliSessionRoots {
+        claude_projects: resolve_root(claude_dir.join("projects")),
+        codex_sessions: resolve_root(codex_dir.join("sessions")),
+    }
+}
+
+/// Walks a canonical session root and collects `.jsonl` files while strictly refusing any symlink
+/// or directory traversal that escapes `canonical_root`.
+pub(crate) fn collect_jsonl_under_root(
+    canonical_root: &Path,
+    max_depth: usize,
+    max_files: usize,
+    skip_sidechains: bool,
+) -> Vec<(SystemTime, PathBuf)> {
+    let mut files = Vec::new();
+    collect_jsonl_inner(
+        canonical_root,
+        canonical_root,
+        max_depth,
+        skip_sidechains,
+        &mut files,
+    );
+    files.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    files.truncate(max_files);
+    files
+}
+
+fn collect_jsonl_inner(
+    canonical_root: &Path,
+    dir: &Path,
+    depth: usize,
+    skip_sidechains: bool,
+    out: &mut Vec<(SystemTime, PathBuf)>,
+) {
     if depth == 0 {
         return;
     }
@@ -28,120 +83,91 @@ fn collect_jsonl(dir: &Path, depth: usize, out: &mut Vec<(SystemTime, PathBuf)>)
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        let Ok(meta) = entry.metadata() else {
+        let Ok(sym_meta) = fs::symlink_metadata(&path) else {
             continue;
         };
-        if meta.is_dir() {
-            collect_jsonl(&path, depth - 1, out);
-        } else if path.extension().and_then(|ext| ext.to_str()) == Some("jsonl") {
-            let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-            out.push((modified, path));
+        // Reject symlinks outright so crafted links inside CLI folders cannot escape the root.
+        if sym_meta.file_type().is_symlink() {
+            continue;
         }
-    }
-}
-
-fn cwd_from_jsonl(path: &Path) -> Option<String> {
-    let text = fs::read_to_string(path).ok()?;
-    for line in text.lines().take(MAX_LINES_PER_FILE) {
-        let Ok(value) = serde_json::from_str::<Value>(line) else {
-            continue;
-        };
-        if let Some(cwd) = value.get("cwd").and_then(Value::as_str) {
-            if !cwd.is_empty() {
-                return Some(cwd.to_owned());
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if sym_meta.is_dir() {
+            if skip_sidechains && name.eq_ignore_ascii_case("subagents") {
+                continue;
             }
-        }
-        if let Some(cwd) = value
-            .get("payload")
-            .and_then(|payload| payload.get("cwd"))
-            .and_then(Value::as_str)
+            let Ok(real_dir) = fs::canonicalize(&path).map(|p| plain_path(&p)) else {
+                continue;
+            };
+            if !real_dir.starts_with(canonical_root) {
+                continue;
+            }
+            collect_jsonl_inner(canonical_root, &real_dir, depth - 1, skip_sidechains, out);
+        } else if sym_meta.is_file()
+            && path.extension().and_then(|ext| ext.to_str()) == Some("jsonl")
         {
-            if !cwd.is_empty() {
-                return Some(cwd.to_owned());
+            if skip_sidechains && name.starts_with("agent-") {
+                continue;
+            }
+            let Ok(real_file) = fs::canonicalize(&path).map(|p| plain_path(&p)) else {
+                continue;
+            };
+            if !real_file.starts_with(canonical_root) {
+                continue;
+            }
+            let modified = sym_meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+            out.push((modified, real_file));
+        }
+    }
+}
+
+/// Resolves a caller-supplied relative `.jsonl` path strictly inside `canonical_root`,
+/// rejecting path traversal (`..`), absolute paths, control characters, and symlink escapes.
+pub(crate) fn resolve_contained_jsonl(
+    canonical_root: &Path,
+    relative_path: &str,
+) -> Result<PathBuf, String> {
+    let trimmed = relative_path.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 512
+        || trimmed.chars().any(char::is_control)
+        || trimmed.contains('\\')
+    {
+        return Err("Invalid session file path.".into());
+    }
+    let rel = Path::new(trimmed);
+    if rel.is_absolute() {
+        return Err("Session file path must be relative.".into());
+    }
+    let mut normalized = PathBuf::new();
+    for component in rel.components() {
+        match component {
+            Component::Normal(part) => normalized.push(part),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err("Session file path escapes its allowed folder.".into());
             }
         }
     }
-    None
-}
-
-fn scan_jsonl_root(root: &Path, depth: usize, candidates: &mut Vec<String>) {
-    let mut files = Vec::new();
-    collect_jsonl(root, depth, &mut files);
-    files.sort_by(|a, b| b.0.cmp(&a.0));
-    for (_, path) in files.into_iter().take(MAX_SESSION_FILES) {
-        if let Some(cwd) = cwd_from_jsonl(&path) {
-            candidates.push(cwd);
+    if normalized.extension().and_then(|ext| ext.to_str()) != Some("jsonl") {
+        return Err("Only .jsonl session transcripts can be imported.".into());
+    }
+    // Check every path segment along the way so no intermediate symlink can redirect outside root.
+    let mut cursor = canonical_root.to_path_buf();
+    for component in normalized.components() {
+        if let Component::Normal(part) = component {
+            cursor.push(part);
+            let meta = fs::symlink_metadata(&cursor)
+                .map_err(|_| "That session file is no longer available.".to_owned())?;
+            if meta.file_type().is_symlink() {
+                return Err("Symlinked session files are not allowed.".into());
+            }
         }
     }
-}
-
-fn scan_claude_json(path: &Path, candidates: &mut Vec<String>) {
-    let Ok(text) = fs::read_to_string(path) else {
-        return;
-    };
-    let Ok(value) = serde_json::from_str::<Value>(&text) else {
-        return;
-    };
-    let Some(projects) = value.get("projects").and_then(Value::as_object) else {
-        return;
-    };
-    for key in projects.keys() {
-        if !key.is_empty() {
-            candidates.push(key.clone());
-        }
+    let real = fs::canonicalize(&cursor)
+        .map(|p| plain_path(&p))
+        .map_err(|_| "That session file is no longer available.".to_owned())?;
+    if !real.starts_with(canonical_root) || !fs::is_file(&real) {
+        return Err("Session file path escapes its allowed folder.".into());
     }
-}
-
-fn discover_recent_folders() -> Vec<RecentFolder> {
-    let Some(home) = dirs::home_dir() else {
-        return Vec::new();
-    };
-    let claude_dir = home.join(".claude");
-    let codex_dir = home.join(".codex");
-    misty_core::files::allow_engine_config_folder(&claude_dir);
-    misty_core::files::allow_engine_config_file(&home, ".claude.json");
-    misty_core::files::allow_engine_config_folder(&codex_dir);
-
-    let mut candidates = Vec::new();
-    scan_jsonl_root(&claude_dir.join("projects"), 3, &mut candidates);
-    scan_jsonl_root(&codex_dir.join("sessions"), 4, &mut candidates);
-    scan_claude_json(&home.join(".claude.json"), &mut candidates);
-
-    let home_real = misty_core::files::looks::chosen_folder(&home)
-        .ok()
-        .map(|chosen| plain_path(&chosen.real));
-
-    let mut seen = HashSet::new();
-    let mut folders = Vec::new();
-    for raw in candidates {
-        let Ok(chosen) = misty_core::files::looks::chosen_folder(Path::new(&raw)) else {
-            continue;
-        };
-        if !chosen.is_folder {
-            continue;
-        }
-        let real = plain_path(&chosen.real);
-        if home_real.as_ref() == Some(&real) {
-            continue;
-        }
-        if !seen.insert(real.clone()) {
-            continue;
-        }
-        let path = real.to_string_lossy().into_owned();
-        let name = real
-            .file_name()
-            .map(|segment| segment.to_string_lossy().into_owned())
-            .unwrap_or_else(|| path.clone());
-        folders.push(RecentFolder { path, name });
-        if folders.len() >= MAX_FOLDERS {
-            break;
-        }
-    }
-    folders
-}
-
-#[tauri::command]
-pub async fn agent_recent_folders(webview: tauri::Webview) -> Result<Vec<RecentFolder>, String> {
-    crate::project::person_window(&webview)?;
-    crate::files::blocking(|| Ok(discover_recent_folders())).await
+    Ok(real)
 }

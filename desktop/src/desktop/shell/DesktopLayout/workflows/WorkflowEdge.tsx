@@ -35,10 +35,10 @@ export function WorkflowEdge(props: EdgeProps) {
       {props.selected && !locked ? (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan pointer-events-auto absolute"
-            style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
+            className="nodrag nopan pointer-events-auto absolute flex size-0 items-center justify-center"
+            style={{ transform: `translate(${x}px, ${y}px)` }}
           >
-            <Surface tone="card" edge="hairline" radius="md">
+            <Surface tone="card" edge="hairline" radius="md" className="shrink-0">
               <IconButton
                 size="sm"
                 label="Remove"

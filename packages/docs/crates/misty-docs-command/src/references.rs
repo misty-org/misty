@@ -123,8 +123,8 @@ pub fn paragraph_style_named(document: &Document, name: &str) -> Option<StyleId>
 // ---- Table of contents ------------------------------------------------------
 
 // Tables of contents and of figures live in their own file: the settings,
-// updates, removal and Add text took this one past the ~2,000-line budget
-// (SKILL §10). Re-exported, so every path stays `references::…`.
+// updates, removal and Add text took this one past the ~2,000-line budget.
+// Re-exported, so every path stays `references::…`.
 mod contents;
 pub use contents::*;
 
@@ -483,9 +483,9 @@ pub fn renumbered(
     }
 }
 
-/// Why a caption cannot attach to `target`, or `None` when it can. Word and
-/// ONLYOFFICE both refuse a caption in a header, footer or note.
-/// **O(document), one scan** (`surface_of`).
+/// Why a caption cannot attach to `target`, or `None` when it can. Word refuses
+/// a caption in a header, footer or note. **O(document), one scan**
+/// (`surface_of`).
 #[must_use]
 pub fn caption_target_refusal(document: &Document, target: NodeId) -> Option<&'static str> {
     match surface_of(document, target) {

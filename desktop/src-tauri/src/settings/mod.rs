@@ -1,7 +1,6 @@
 mod error;
 pub use error::Error;
 mod defaults;
-pub mod migration;
 pub mod profile_store;
 
 use rusqlite::OptionalExtension;

@@ -1,13 +1,33 @@
-import { Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Pencil, Trash2 } from "lucide-react";
 import { MenuItem, RenameItemDialog } from "@misty/ui";
 import type { StoredBotRecord } from "@/features/sessions";
 import { saveBotChange } from "./bot_cards";
 
 /** What a Bot offers wherever it is named: its row in the sidebar and its own header. */
-export function BotItems({ onRename, onDelete }: { onRename(): void; onDelete(): void }) {
+export function BotItems({
+  archived = false,
+  onRename,
+  onClone,
+  onArchive,
+  onDelete,
+}: {
+  archived?: boolean;
+  onRename(): void;
+  onClone?(): void;
+  onArchive?(): void;
+  onDelete(): void;
+}) {
   return (
     <>
       <MenuItem icon={Pencil} label="Rename" onSelect={onRename} />
+      {onClone ? <MenuItem icon={Copy} label="Duplicate" onSelect={onClone} /> : null}
+      {onArchive ? (
+        <MenuItem
+          icon={archived ? ArchiveRestore : Archive}
+          label={archived ? "Restore" : "Archive"}
+          onSelect={onArchive}
+        />
+      ) : null}
       <MenuItem icon={Trash2} label="Delete" danger onSelect={onDelete} />
     </>
   );

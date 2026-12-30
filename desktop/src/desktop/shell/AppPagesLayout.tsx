@@ -6,18 +6,17 @@ import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
 const appPageTitles = new Map<string, string>([
-  [routes.work, "Misty - Work"],
   [routes.tasks, "Misty - Tasks"],
   [routes.hub, "Misty - Hub"],
   [routes.chats, "Misty - Social"],
   [routes.browser, "Misty - Browser"],
   [routes.files, "Misty - Files"],
   [routes.bots, "Misty - Bots"],
+  [routes.office, "Misty - Office"],
   [routes.automations, "Misty - Automations"],
   [routes.calendar, "Misty - Calendar"],
   [routes.library, "Misty - Library"],
   [routes.spaces, "Misty - Spaces"],
-  [routes.agents, "Misty - Agents"],
   [routes.signIn, "Misty - Sign in"],
   [routes.register, "Misty - Register"],
   [routes.serverSetup, "Misty - Server"],

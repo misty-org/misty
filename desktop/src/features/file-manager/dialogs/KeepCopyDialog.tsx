@@ -18,7 +18,7 @@ import {
   RowGroupSection,
   RowGroupStack,
 } from "@misty/ui";
-import { sourcesAPI, type Source, type SyncRule } from "@/features/files";
+import { sourcesAPI, type Source, type SyncRule } from "@/features/file-access";
 import { countText, messageOf } from "@/features/file-manager/format";
 
 function lineOf(rule: SyncRule) {

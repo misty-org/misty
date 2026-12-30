@@ -159,7 +159,7 @@ fn render_is_deterministic() {
     );
 }
 
-/// Frozen-pane composition — the fidelity gap `docs/18` named.
+/// Frozen-pane composition — the fidelity gap the design named.
 ///
 /// The editor canvas has always split frozen panes; the PNG backend drew one
 /// unbroken window, so a pinned header scrolled off the top of an exported
@@ -426,7 +426,7 @@ mod frozen {
     }
 }
 
-/// Merged cells in the raster — the visible half of RND-03.
+/// Merged cells in the raster — the visible half of merging.
 ///
 /// Layout resolving a merge to one rectangle is not enough on its own: the
 /// renderer rules the grid from the geometry, so a merged block kept the
@@ -765,8 +765,8 @@ fn a_data_bar_is_painted_at_the_fraction_of_the_cell_the_value_earns() {
 ///
 /// `data_bar_style` hands a hex string across the WebAssembly boundary for the
 /// browser canvas to use, while this renderer parses its own. A typo in one of
-/// them gives two renderers two different blues — which is the whole failure
-/// `RND-08` is about, in the one place the export cannot prevent by
+/// them gives two renderers two different blues — which is the whole failure an
+/// earlier change is about, in the one place the export cannot prevent by
 /// construction.
 #[test]
 fn the_exported_default_bar_colour_is_the_one_drawn() {
@@ -1083,10 +1083,10 @@ mod images {
     /// **Without the decoders, a JPEG is still called a JPEG.**
     ///
     /// The build the WebAssembly bundle uses. Gating the decoders out is a size
-    /// decision and must not be a *reporting* decision: the first draft of
-    /// `RND-12` moved the format names inside the `raster` feature along with
-    /// the decoding, so this build called a JPEG "an unrecognised format" — a
-    /// no-silent-loss report that got quietly worse because a codec was not
+    /// decision and must not be a *reporting* decision: the first draft of an
+    /// earlier change moved the format names inside the `raster` feature along
+    /// with the decoding, so this build called a JPEG "an unrecognised format"
+    /// — a no-silent-loss report that got quietly worse because a codec was not
     /// compiled in. Caught by running both configurations, which is the only
     /// thing that can catch it.
     #[cfg(not(feature = "raster"))]
@@ -1241,10 +1241,10 @@ mod images {
 
 /// **A build says whether it can shape.**
 ///
-/// `docs/64` promises that a build without shaping "reports that it lacks it
+/// The design promises that a build without shaping "reports that it lacks it
 /// rather than silently producing wrong output", so that "a caller rendering a
 /// thumbnail can then decide, rather than discovering it from a customer".
-/// Nothing could be asked until `DOC-031` — the render surface exposed the
+/// Nothing could be asked — the render surface exposed the
 /// entry points, the data-bar style and its constants, and no way to put the
 /// question.
 ///
@@ -1263,8 +1263,8 @@ fn a_build_reports_whether_it_can_shape() {
 /// Charts reaching the raster.
 ///
 /// Every assertion here is a **colour at a named coordinate**, for the reason
-/// `RND-06` had to learn twice: "the PNG is not blank" passes against a
-/// mirrored plot, a plot with no scale, and a pie that goes round the wrong
+/// an earlier change had to learn twice: "the PNG is not blank" passes against
+/// a mirrored plot, a plot with no scale, and a pie that goes round the wrong
 /// way. Each fixture is built so that the wrong picture puts a different
 /// colour under at least one of these points.
 mod charts {
@@ -1400,7 +1400,7 @@ mod charts {
     /// with radius 84px. Each assertion is 46px diagonally from the centre —
     /// 65px out, inside the pie and well away from every slice edge.
     ///
-    /// This is the four-quadrant discipline `RND-06` used for pictures: a pie
+    /// This is the four-quadrant discipline used for pictures: a pie
     /// swept counter-clockwise swaps the two off-diagonal quadrants, one
     /// started at three o'clock rotates all four, and either passes a
     /// non-blank check.
@@ -1438,11 +1438,11 @@ mod charts {
 
     /// **A legend reaches the PNG, and takes its side out of the plot.**
     ///
-    /// `RND-11` shipped every chart kind but this: layout had no text advances,
-    /// so it could not size the legend box — and the plot is what is *left over*
-    /// from that box, so it gave the plot the whole frame and drew no legend at
-    /// all. Every chart with one rendered with a plot the width of the legend
-    /// too wide.
+    /// An earlier change shipped every chart kind but this: layout had no text
+    /// advances, so it could not size the legend box — and the plot is what is
+    /// *left over* from that box, so it gave the plot the whole frame and drew
+    /// no legend at all. Every chart with one rendered with a plot the width of
+    /// the legend too wide.
     ///
     /// Proved against the same chart with the legend off, so it cannot pass on
     /// the pie being any particular size — only on its being smaller with a
@@ -2124,7 +2124,7 @@ mod pdf_backend {
 
     /// **The page number reaches the paper, and it reaches the margin.**
     ///
-    /// The gap `IO-10` names first: `Pagination::header_twips` returned zero and
+    /// The gap this closes: `Pagination::header_twips` returned zero and
     /// nothing drew a `&P`, so a printed sheet had no page number at all. Both
     /// halves are asserted — that the text is there, and that it is *outside*
     /// the printable box, because a page number drawn over the first row is not
@@ -2234,11 +2234,11 @@ mod pdf_backend {
 
     /// **The PDF shapes what the PNG shapes.**
     ///
-    /// `IO-10`'s sharpest edge: the raster backend shaped with `harfrust` and
+    /// The sharpest edge: the raster backend shaped with `harfrust` and
     /// this one mapped character to glyph through `cmap`, one at a time. For a
     /// right-to-left script that is not a near miss — the word came out
     /// **backwards**, so the same sheet was correct in the PNG and wrong in the
-    /// PDF, which is what `RND-05` exists to forbid.
+    /// PDF, which is what must not happen.
     ///
     /// Asserted against the naive mapping rather than against fixed glyph ids,
     /// because the ids belong to whichever face is bundled and the

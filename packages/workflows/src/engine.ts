@@ -336,6 +336,8 @@ export class Run {
       ...this.host,
       report: (log) => this.host.report({ ...log, key: `${key}/${log.key}` }),
       answer: (at, question) => this.host.answer(`${key}/${at}`, question),
+      chat: (request) => this.host.chat({ ...request, key: `${key}/${request.key}` }),
+      bot: (request) => this.host.bot({ ...request, key: `${key}/${request.key}` }),
       until: (at, time) => this.host.until(`${key}/${at}`, time),
     };
     const prefix = `${key}/`;
@@ -351,6 +353,7 @@ export class Run {
       trigger: "workflow",
       journal,
       depth,
+      outside: this.request.outside,
     });
     const result = await run.start();
     if (result.status === "done") return result.output;

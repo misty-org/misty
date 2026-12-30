@@ -25,10 +25,10 @@ describe("workspaceAccountState per-account isolation", () => {
     const titles = () =>
       allLayoutViews(useWorkspaceStore.getState().layout).map((view) => view.title);
     useWorkspaceStore.getState().openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Code Editor",
-      route: "/agents?conversation=code",
+      route: "/build?conversation=code",
       forceNew: true,
     });
 
@@ -90,10 +90,10 @@ describe("workspace adoption across sign-in", () => {
     const titles = () =>
       allLayoutViews(useWorkspaceStore.getState().layout).map((view) => view.title);
     useWorkspaceStore.getState().openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Browsed signed out",
-      route: "/agents?conversation=signed-out",
+      route: "/build?conversation=signed-out",
       forceNew: true,
     });
     const live = liveWorkspace();

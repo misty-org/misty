@@ -61,12 +61,6 @@ pub fn attach(app: &AppHandle, manager: Arc<CefBrowserManager>) {
     if let Err(error) = manager.attach_to_runtime() {
         eprintln!("Web pages are unavailable: {error}");
     }
-    let services = manager.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Err(err) = services.cdp_proxy.start().await {
-            eprintln!("Misty CEF Scoped CDP proxy failed to start: {err}");
-        }
-    });
     app.manage(manager);
 }
 
@@ -114,6 +108,12 @@ pub fn previews_of(window: Option<&str>) -> Vec<String> {
 
 /// Ends every page a window opened, with the popups and small windows that came from them.
 pub fn close_window(app: &AppHandle, window: &str) {
+    if let Ok(mut map) = crate::browser::renderers().lock() {
+        if let Some(state) = map.get_mut(window) {
+            state.overlay = false;
+            state.transparent = false;
+        }
+    }
     let Ok(mut owners) = OWNERS.lock() else {
         return;
     };
@@ -193,7 +193,7 @@ pub async fn reconcile_tab(
     corners: [f64; 4],
 ) -> Result<bool, String> {
     if crate::browser::renderer(window).native == 0 {
-        let _ = crate::browser::remember_main_macos_webview(app, window);
+        let _ = crate::browser::remember_main_macos_webview(app, window).await;
     }
     let renderer = crate::browser::renderer(window);
     let (tx, rx) = tokio::sync::oneshot::channel();

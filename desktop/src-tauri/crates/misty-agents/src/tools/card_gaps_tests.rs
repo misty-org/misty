@@ -20,7 +20,6 @@ fn judge(
         card,
         target_bot_card: None,
         involved_teams: None,
-        automation_has_script: false,
         script_is_approved: false,
         document: None,
         tab_url,

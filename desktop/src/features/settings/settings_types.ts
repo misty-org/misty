@@ -30,7 +30,6 @@ export const settingsSections = [
   "display",
   "accessibility",
   "source-control",
-  "projects",
   "diffs",
   "worktrees",
   "files-access",

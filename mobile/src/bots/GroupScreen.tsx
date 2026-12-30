@@ -3,7 +3,7 @@ import { exchangeStates } from "@misty/work/bots/delegations";
 import { ActionSheet, afterSheet, Badge, ConfirmSheet, EmptyState, Icon, IconButton, KeyboardPage, MessageText, Notice, PageHeader, PaneLoading, PropertyChip, SuggestionRows, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Archive, Ellipsis, Pencil, User } from "lucide-react-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { askedFor, withMention } from "@/chats/mention";
 import { useDoing } from "@/model/asked";
@@ -37,59 +37,114 @@ export function GroupScreen({ route, navigation }: NativeStackScreenProps<Pages,
 
 const none: BotGroupMessageRecord[] = [];
 
-function Opened({ group, onBack }: { group: BotGroupRecord; onBack: () => void }) {
-  const messages = useBots((state) => state.groupMessages[group.id]) ?? none;
-  const all = useBots((state) => state.bots);
-  const bots = all.filter((bot) => group.bot_ids.includes(bot.id));
-  const nameOfBot = useBotName();
-  const [text, setText] = useState("");
-  // Left out, the Bot is the one the message names.
-  const [picked, setPicked] = useState<string>();
-  const [sheet, setSheet] = useState<"menu" | "edit" | "archive" | "target">();
-  const close = () => setSheet(undefined);
-  const { doing, problem, setProblem, run } = useDoing();
-  useOnScreen("bot_group", group.id);
-  const { problem: missing, loading, reload } = useLoaded(group.id, () => useBots.getState().loadGroupMessages(group.id));
+type ListedBot = ReturnType<typeof useBots.getState>["bots"][number];
 
+function GroupComposer({
+  groupId,
+  bots,
+  picked,
+  nameOfBot,
+  onOpenTarget,
+}: {
+  groupId: string;
+  bots: readonly ListedBot[];
+  picked: string | undefined;
+  nameOfBot: (id: string) => string;
+  onOpenTarget: () => void;
+}) {
+  const [text, setText] = useState("");
+  const { doing, problem, setProblem, run } = useDoing();
   // The longest name first, so "@Ada Two" isn't taken for Ada.
-  const named = [...bots].sort((a, b) => b.name.length - a.name.length).find((bot) => text.toLowerCase().includes(`@${bot.name.toLowerCase()}`));
+  const named = [...bots]
+    .sort((a, b) => b.name.length - a.name.length)
+    .find((bot) => text.toLowerCase().includes(`@${bot.name.toLowerCase()}`));
   const target = bots.find((bot) => bot.id === picked) ?? named;
   const part = askedFor(text);
-  const suggested = part === undefined || picked ? [] : bots.filter((bot) => bot.name.toLowerCase().includes(part.toLowerCase()));
+  const suggested =
+    part === undefined || picked
+      ? []
+      : bots.filter((bot) => bot.name.toLowerCase().includes(part.toLowerCase()));
   const send = () =>
     void run("send", async () => {
       const said = text.trim();
       if (!said) return;
-      await useBots.getState().sendGroupMessage(group.id, said, target?.id);
+      await useBots.getState().sendGroupMessage(groupId, said, target?.id);
       // What was typed while it went stays.
       setText((now) => (now.trim() === said ? "" : now));
     });
+  return (
+    <>
+      {problem ? (
+        <Notice
+          tone="error"
+          message={problem}
+          action={{ label: "OK", onPress: () => setProblem(undefined) }}
+          className="mx-3 mb-2"
+        />
+      ) : null}
+      <SuggestionRows
+        items={suggested.map((bot) => ({
+          id: bot.id,
+          mark: <BotFace bot={bot} size={22} />,
+          label: bot.name,
+        }))}
+        onPick={(id) => setText(withMention(text, nameOfBot(id)))}
+      />
+      <MessageBox
+        value={text}
+        onChangeText={setText}
+        prompt="Message the group"
+        held={Boolean(doing)}
+        onSend={send}
+        items={
+          <PropertyChip
+            label="Goes to"
+            value={picked && target ? target.name : named ? named.name : "Detect @Bot"}
+            empty={!target}
+            onPress={onOpenTarget}
+          />
+        }
+      />
+    </>
+  );
+}
+
+function Opened({ group, onBack }: { group: BotGroupRecord; onBack: () => void }) {
+  const messages = useBots((state) => state.groupMessages[group.id]) ?? none;
+  const reversedMessages = useMemo(() => messages.toReversed(), [messages]);
+  const all = useBots((state) => state.bots);
+  const bots = useMemo(
+    () => all.filter((bot) => group.bot_ids.includes(bot.id)),
+    [all, group.bot_ids],
+  );
+  const nameOfBot = useBotName();
+  // Left out, the Bot is the one the message names.
+  const [picked, setPicked] = useState<string>();
+  const [sheet, setSheet] = useState<"menu" | "edit" | "archive" | "target">();
+  const close = () => setSheet(undefined);
+  useOnScreen("bot_group", group.id);
+  const { problem: missing, loading, reload } = useLoaded(group.id, () => useBots.getState().loadGroupMessages(group.id));
 
   return (
     <>
       <PageHeader title={group.name} line={group.bot_ids.map(nameOfBot).join(", ")} onBack={onBack} actions={<IconButton label="More" icon={Ellipsis} onPress={() => setSheet("menu")} />} />
       <KeyboardPage
         foot={
-          <>
-            {problem ? <Notice tone="error" message={problem} action={{ label: "OK", onPress: () => setProblem(undefined) }} className="mx-3 mb-2" /> : null}
-            <SuggestionRows items={suggested.map((bot) => ({ id: bot.id, mark: <BotFace bot={bot} size={22} />, label: bot.name }))} onPick={(id) => setText(withMention(text, nameOfBot(id)))} />
-            <MessageBox
-              value={text}
-              onChangeText={setText}
-              prompt="Message the group"
-              held={Boolean(doing)}
-              onSend={send}
-              items={<PropertyChip label="Goes to" value={picked && target ? target.name : named ? named.name : "Detect @Bot"} empty={!target} onPress={() => setSheet("target")} />}
-            />
-          </>
+          <GroupComposer
+            groupId={group.id}
+            bots={bots}
+            picked={picked}
+            nameOfBot={nameOfBot}
+            onOpenTarget={() => setSheet("target")}
+          />
         }
       >
         {missing ? <Notice tone="error" message={missing} action={{ label: "Try again", onPress: reload }} className="mx-3 mb-2" /> : null}
-        {messages.length ? (
+        {reversedMessages.length ? (
           <FlatList
             inverted
             className="flex-1"
-            data={messages.toReversed()}
+            data={reversedMessages}
             keyExtractor={(message) => message.id}
             keyboardShouldPersistTaps="handled"
             contentContainerClassName="gap-4 px-4 py-3"

@@ -8,6 +8,3 @@ export interface ToolResult {
   structuredContent?: { [key: string]: unknown };
   isError?: boolean;
 }
-export function toolResult(structured: { [key: string]: unknown }): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(structured) }], structuredContent: structured };
-}

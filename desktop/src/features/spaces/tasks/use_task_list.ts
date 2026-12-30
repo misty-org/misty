@@ -10,17 +10,8 @@ import {
 } from "@misty/work/tasks/task_display";
 import type { SpaceTask, SpaceTeam, TaskChange, TaskWithin } from "@misty/work/tasks/task_types";
 import { noFilter } from "@misty/work/tasks/task_view";
-import {
-  lookConfig,
-  looks,
-  openTabs,
-  readLook,
-  takeOldViews,
-  useTaskLook,
-  type TaskLook,
-} from "./task_display";
+import { lookConfig, looks, openTabs, readLook, useTaskLook, type TaskLook } from "./task_display";
 import { inTeam, type TaskScope } from "./task_scope";
-import { tasksAPI } from "./tasks_api";
 import type { SpaceWork } from "./use_space_work";
 
 /** One way into the open list: one that comes with it, or a view someone saved for it. */
@@ -277,37 +268,4 @@ export function useTaskList({
       });
     },
   };
-}
-
-export type TaskListState = ReturnType<typeof useTaskList>;
-
-/** Saves the views this device kept before the server did, once, as the person's own. */
-export function useOldViews(work: SpaceWork, teams: readonly SpaceTeam[], ready: boolean) {
-  const { spaceId, viewsReady, placeView } = work;
-  const teamIds = teams.map((team) => team.id).join();
-  useEffect(() => {
-    if (!ready || !viewsReady) return;
-    const save = async () => {
-      const lists = ["all", ...teamIds.split(",")].map((id) => `${spaceId}:${id}`);
-      for (const place of ["all:all", ...lists]) {
-        const old = takeOldViews(place);
-        const teamId = place.endsWith(":all") ? undefined : place.slice(spaceId.length + 1);
-        try {
-          for (const { name, look } of old.views)
-            placeView(
-              await tasksAPI.createView(spaceId, {
-                name,
-                kind: "tasks",
-                shared: false,
-                config: lookConfig(look),
-                ...(teamId ? { team_id: teamId } : {}),
-              }),
-            );
-        } catch {
-          old.giveBack();
-        }
-      }
-    };
-    void save();
-  }, [ready, viewsReady, spaceId, teamIds, placeView]);
 }

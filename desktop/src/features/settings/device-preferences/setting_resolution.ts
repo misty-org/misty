@@ -19,36 +19,13 @@ const validValues = (values: PreferenceValues): PreferenceValues =>
       return d && validPreference(d, value);
     }),
   );
-export function migratePreferencesState(
+export function savedPreferencesState(
   saved: unknown,
   document: Record<string, unknown>,
 ): DevicePreferencesState {
-  if (!saved || typeof saved !== "object") return initialPreferencesState(document);
-  const state = saved as {
-    version?: number;
-    values?: PreferenceValues;
-    profile?: { values?: PreferenceValues } | null;
-    seed?: PreferenceValues;
-    outbox?: { set?: PreferenceValues; unset?: string[] }[];
-    selectedProfileId?: string | null;
-    profiles?: Record<string, { values?: PreferenceValues }>;
-    localValues?: PreferenceValues;
-    overrides?: Record<string, PreferenceValues>;
-  };
-  if (state.version === 3) return { version: 3, values: validValues(state.values ?? {}) };
-  const values: PreferenceValues = { ...initialPreferencesState(document).values };
-  if (state.version === 2) {
-    Object.assign(values, state.profile?.values ?? state.seed);
-    for (const edit of state.outbox ?? []) {
-      Object.assign(values, edit.set);
-      for (const id of edit.unset ?? []) delete values[id];
-    }
-    return { version: 3, values: validValues(values) };
-  }
-  const selected = state.selectedProfileId;
-  Object.assign(values, selected ? state.profiles?.[selected]?.values : state.localValues);
-  if (selected) Object.assign(values, state.overrides?.[selected]);
-  return { version: 3, values: validValues(values) };
+  const state = saved as Partial<DevicePreferencesState> | null | undefined;
+  if (state?.version !== 3) return initialPreferencesState(document);
+  return { version: 3, values: validValues(state.values ?? {}) };
 }
 export function effectiveValues(state: DevicePreferencesState): PreferenceValues {
   return { ...state.values };

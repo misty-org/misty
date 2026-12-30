@@ -82,63 +82,6 @@ fn recreates_folders_removed_since_the_last_launch() {
 }
 
 #[test]
-fn moves_data_and_sync_out_of_dot_local_with_everything_in_them() {
-    let base = temp("move");
-    let root = base.join(".misty");
-    fs::create_dir_all(root.join(".local/data/workspace-recovery/a")).unwrap();
-    fs::create_dir_all(root.join(".local/sync/a")).unwrap();
-    for file in ["misty.db", "misty.db-wal", "misty.db-shm"] {
-        fs::write(root.join(".local/data").join(file), file).unwrap();
-    }
-    fs::write(root.join(".local/sync/a/records.sqlite"), "records").unwrap();
-
-    crate::storage::keychain::move_out_of_dot_local(&root).unwrap();
-
-    for file in ["misty.db", "misty.db-wal", "misty.db-shm"] {
-        assert_eq!(
-            fs::read_to_string(root.join("data").join(file)).unwrap(),
-            file
-        );
-    }
-    assert!(root.join("data/workspace-recovery/a").is_dir());
-    assert_eq!(
-        fs::read_to_string(root.join("sync/a/records.sqlite")).unwrap(),
-        "records"
-    );
-    assert!(!root.join(".local").exists());
-    let _ = fs::remove_dir_all(base);
-}
-
-#[test]
-fn takes_the_place_of_an_empty_folder_but_never_one_in_use() {
-    let base = temp("move-conflict");
-    let root = base.join(".misty");
-    fs::create_dir_all(root.join(".local/data")).unwrap();
-    fs::create_dir_all(root.join(".local/sync")).unwrap();
-    fs::write(root.join(".local/data/misty.db"), "old").unwrap();
-    fs::write(root.join(".local/sync/records"), "old").unwrap();
-    fs::create_dir_all(root.join("data")).unwrap();
-    fs::write(root.join("data/misty.db"), "new").unwrap();
-    fs::create_dir_all(root.join("sync")).unwrap();
-
-    crate::storage::keychain::move_out_of_dot_local(&root).unwrap();
-
-    assert_eq!(
-        fs::read_to_string(root.join("data/misty.db")).unwrap(),
-        "new"
-    );
-    assert_eq!(
-        fs::read_to_string(root.join(".local/data/misty.db")).unwrap(),
-        "old"
-    );
-    assert_eq!(
-        fs::read_to_string(root.join("sync/records")).unwrap(),
-        "old"
-    );
-    let _ = fs::remove_dir_all(base);
-}
-
-#[test]
 fn an_upgrade_never_trashes_data_still_in_dot_local() {
     let base = temp("move-kept");
     let root = base.join(".misty");

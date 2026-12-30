@@ -114,8 +114,8 @@ pub struct CharacterFormatDelta {
     /// Set or clear the Latin language tag (`w:lang@w:val`, a BCP 47 tag such as
     /// `fr-FR`); absent preserves it. The East Asian and complex-script tags
     /// are left as they are, which is what Word's Set Proofing Language does to
-    /// a Latin selection (`docs/153` `text.language-of-selection`). Clearing
-    /// the Latin tag of a run that carries no other tag removes `w:lang`.
+    /// a Latin selection. Clearing the Latin tag of a run that carries no other
+    /// tag removes `w:lang`.
     #[serde(
         default,
         deserialize_with = "present",

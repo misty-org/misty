@@ -15,7 +15,7 @@ import {
   taskStatusName,
   type ButtonIcon,
 } from "@misty/ui";
-import { teamIcon } from "./TeamPicker";
+import { teamIcon } from "./TeamOptions";
 import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { dueState, dueWords, plainDay } from "@misty/work/tasks/task_dates";

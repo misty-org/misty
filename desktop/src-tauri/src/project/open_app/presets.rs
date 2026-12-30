@@ -25,6 +25,18 @@ pub(super) const PRESETS: &[Preset] = &[
         programs: &["cursor"],
     },
     Preset {
+        id: "windsurf",
+        mac_app: "Windsurf",
+        bundle_ids: &["com.exafunction.windsurf", "com.codeium.windsurf"],
+        programs: &["windsurf"],
+    },
+    Preset {
+        id: "vscodium",
+        mac_app: "VSCodium",
+        bundle_ids: &["com.vscodium", "VSCodium"],
+        programs: &["codium", "vscodium"],
+    },
+    Preset {
         id: "idea",
         mac_app: "IntelliJ IDEA",
         bundle_ids: &["com.jetbrains.intellij", "com.jetbrains.intellij.ce"],
@@ -156,6 +168,14 @@ pub(super) fn program_candidates(preset: &Preset) -> Vec<PathBuf> {
             "cursor" => &[
                 ("LOCALAPPDATA", "Programs\\Cursor\\Cursor.exe"),
                 ("PROGRAMFILES", "Cursor\\Cursor.exe"),
+            ],
+            "windsurf" => &[
+                ("LOCALAPPDATA", "Programs\\Windsurf\\Windsurf.exe"),
+                ("PROGRAMFILES", "Windsurf\\Windsurf.exe"),
+            ],
+            "vscodium" => &[
+                ("LOCALAPPDATA", "Programs\\VSCodium\\VSCodium.exe"),
+                ("PROGRAMFILES", "VSCodium\\VSCodium.exe"),
             ],
             _ => &[],
         };

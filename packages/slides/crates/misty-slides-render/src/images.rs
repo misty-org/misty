@@ -214,7 +214,7 @@ pub(crate) fn decode(
         return Err(UndrawnReason::NotSupplied);
     };
     if let Some(format) = foreign_format(bytes) {
-        // A metafile wrapping one bitmap is that bitmap (`FH-05`); any other EMF
+        // A metafile wrapping one bitmap is that bitmap; any other EMF
         // stays reported.
         if format == "emf"
             && let Some(bitmap) = crate::emf::lone_bitmap(bytes)

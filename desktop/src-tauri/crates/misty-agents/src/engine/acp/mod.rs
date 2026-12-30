@@ -7,13 +7,12 @@ pub mod grok;
 mod omp;
 pub mod rpc;
 pub mod translate;
-pub mod usage_reader;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
@@ -25,6 +24,7 @@ use crate::engine::adapter::{
     OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy, Selection, Snapshot, SteerError,
     SteerInput, TurnInput,
 };
+use crate::engine::approvals::may_steer_or_stop;
 use crate::engine::capabilities::{acp_mode_ids, Capabilities};
 use crate::engine::engine::{AcpFlavor, EngineKind};
 use crate::engine::gate::{GateVerdict, SharedGate};
@@ -32,6 +32,7 @@ use crate::engine::ids::{RequestId, TurnId};
 use crate::engine::modes::{self, ModeSupport, NativeMode};
 use crate::engine::output::{EngineOutput, McpReport, McpServerStatus, OutputSink};
 use crate::engine::transport::{CommandSpec, ProcessControl, Spawner, Stdin};
+use misty_core::clock::now_ms;
 
 use flavor::Flavor;
 use translate::{Effect, State, Stop};
@@ -42,14 +43,13 @@ pub const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(30);
 pub const SESSION_NEW_TIMEOUT: Duration = Duration::from_secs(120);
 pub const SESSION_LOAD_TIMEOUT: Duration = Duration::from_secs(60);
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
+pub const STEER_RPC_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
 
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
+pub fn needs_own_turn(text: &str) -> bool {
+    let text = text.trim_start();
+    text.starts_with('/') && !text.starts_with("//")
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -151,6 +151,10 @@ impl AcpAdapter {
             proc: tokio::sync::Mutex::new(None),
             waiters: Mutex::new(HashMap::new()),
             prompt: Mutex::new(None),
+            steer_lock: tokio::sync::Mutex::new(()),
+            steer_pause: Mutex::new(None),
+            steer_rpc_supported: Mutex::new(None),
+            steer_advertised: Mutex::new(false),
             next_id: AtomicU64::new(0),
             generation: AtomicU64::new(0),
             caps: Mutex::new(caps),
@@ -176,8 +180,8 @@ impl EngineAdapter for AcpAdapter {
         modes::support(self.kind, caps, sandboxed, &[])
     }
 
-    fn needs_own_turn(&self, _text: &str) -> bool {
-        false
+    fn needs_own_turn(&self, text: &str) -> bool {
+        needs_own_turn(text)
     }
 
     fn open_session<'a>(
@@ -206,6 +210,11 @@ struct Proc {
 
 type Waiter = oneshot::Sender<Result<Value, rpc::RpcError>>;
 
+pub(super) enum SteerPause {
+    Paused,
+    Stopped,
+}
+
 struct Shared {
     kind: EngineKind,
     flavor: Flavor,
@@ -221,6 +230,10 @@ struct Shared {
     proc: tokio::sync::Mutex<Option<Proc>>,
     waiters: Mutex<HashMap<String, Waiter>>,
     prompt: Mutex<Option<String>>,
+    steer_lock: tokio::sync::Mutex<()>,
+    steer_pause: Mutex<Option<oneshot::Sender<SteerPause>>>,
+    steer_rpc_supported: Mutex<Option<bool>>,
+    steer_advertised: Mutex<bool>,
     next_id: AtomicU64,
     generation: AtomicU64,
     caps: Mutex<Capabilities>,
@@ -231,6 +244,12 @@ struct Shared {
 }
 
 impl Shared {
+    pub(super) fn cancel_steer_pause(&self) {
+        if let Some(tx) = lock(&self.steer_pause).take() {
+            let _ = tx.send(SteerPause::Stopped);
+        }
+    }
+
     fn emit(&self, outputs: Vec<EngineOutput>) {
         let terminal = outputs
             .iter()
@@ -388,7 +407,9 @@ fn write_passes(shared: &Shared, params: &Value) -> bool {
     let policy = lock(&shared.launch).open.policy.clone();
     match support_of(shared, &policy).resolve(Some(policy.mode())) {
         modes::MistyMode::FullAccess => true,
-        modes::MistyMode::AcceptEdits | modes::MistyMode::Auto => params["path"]
+        // `MistyMode::Auto` routes file writes through `MistyGate` so `auto_judge::evaluate`,
+        // hardcoded guardrails, and plain-word rules always run.
+        modes::MistyMode::AcceptEdits => params["path"]
             .as_str()
             .is_some_and(|path| client_policy::confine(&shared.write_roots, path).is_ok()),
         _ => false,
@@ -451,8 +472,22 @@ async fn read_output(
                     }
                 };
                 if prompt.is_some() {
-                    let outputs = shared.state(|state| state.prompt_ended(result, now_ms()));
-                    shared.emit(outputs);
+                    let fatal_err =
+                        matches!(&result, Err(err) if err.code == 401 || err.code == 429);
+                    let paused_for_steer =
+                        !fatal_err && shared.state(|state| state.stop() == Some(Stop::Steer));
+                    if paused_for_steer {
+                        let outputs =
+                            shared.state(|state| state.pause_for_steer(&result, now_ms()));
+                        shared.emit(outputs);
+                        if let Some(tx) = lock(&shared.steer_pause).take() {
+                            let _ = tx.send(SteerPause::Paused);
+                        }
+                    } else {
+                        let outputs = shared.state(|state| state.prompt_ended(result, now_ms()));
+                        shared.emit(outputs);
+                        shared.cancel_steer_pause();
+                    }
                 } else if let Some(waiter) = lock(&shared.waiters).remove(&key) {
                     let _ = waiter.send(result);
                 }
@@ -485,6 +520,7 @@ async fn read_output(
     }
     lock(&shared.waiters).clear();
     lock(&shared.prompt).take();
+    shared.cancel_steer_pause();
     let outputs = shared.state(|state| state.process_ended(now_ms()));
     shared.emit(outputs);
 }
@@ -497,9 +533,16 @@ fn support_of(shared: &Shared, policy: &RuntimePolicy) -> ModeSupport {
 
 fn native_mode(shared: &Shared, policy: &RuntimePolicy) -> Option<NativeMode> {
     let support = support_of(shared, policy);
-    let mode = support.resolve(Some(policy.mode()));
+    let resolved = support.resolve(Some(policy.mode()));
+    // In Misty's Auto judge mode, keep the ACP CLI in its asking mode (`Supervised`) so it never
+    // enters an autonomous CLI mode that bypasses `MistyGate` and `auto_judge::evaluate`.
+    let mode_for_cli = if resolved == modes::MistyMode::Auto {
+        modes::MistyMode::Supervised
+    } else {
+        resolved
+    };
     let acp_modes = lock(&shared.acp_modes).clone();
-    modes::native(shared.kind, mode, &support, &acp_modes, &[])
+    modes::native(shared.kind, mode_for_cli, &support, &acp_modes, &[])
 }
 
 fn command_of(shared: &Shared, open: &OpenSession, native: Option<&NativeMode>) -> CommandSpec {
@@ -812,6 +855,9 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<String, AdapterError> {
         .map_err(|error| AdapterError::Transport(error.to_string()))?;
     let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
     shared.state(State::reset_process);
+    *lock(&shared.steer_rpc_supported) = None;
+    *lock(&shared.steer_advertised) = false;
+    shared.cancel_steer_pause();
     let reader = tokio::spawn(read_output(
         Arc::clone(shared),
         spawned.stdout,
@@ -884,6 +930,7 @@ async fn handshake(
         .await?;
     let agent = shared.flavor.agent(&initialized);
     lock(&shared.caps).apply_acp_initialize(&agent);
+    *lock(&shared.steer_advertised) = shared.flavor.advertises_steer(&agent);
     let mcp_report = mcp_report_for(open, &agent);
     let (session, result, loaded) = attach(shared, open, &agent).await?;
     {
@@ -922,6 +969,60 @@ fn prompt_blocks(input: &TurnInput) -> Vec<Value> {
     blocks
 }
 
+fn steer_blocks(shared: &Shared, input: &SteerInput) -> Result<Vec<Value>, SteerError> {
+    let accepts_images = lock(&shared.caps).tools.accepts_images;
+    if shared.kind == EngineKind::GEMINI {
+        let mut blocks = vec![json!({ "type": "text", "text": input.text })];
+        for attachment in &input.attachments {
+            let (Some(mime), Some(data)) = (attachment.mime.as_deref(), attachment.data.as_deref())
+            else {
+                continue;
+            };
+            if mime.starts_with("image/") {
+                blocks.push(json!({ "type": "image", "data": data, "mimeType": mime }));
+            }
+        }
+        gemini::prepare_steer_prompt(shared, &input.attachments, &mut blocks)
+            .map_err(|error| SteerError::Declined(error.to_string()))?;
+        return Ok(blocks);
+    }
+    let mut blocks = vec![json!({ "type": "text", "text": input.text })];
+    let mut file_notes = Vec::new();
+    for attachment in &input.attachments {
+        if accepts_images {
+            if let (Some(mime), Some(data)) =
+                (attachment.mime.as_deref(), attachment.data.as_deref())
+            {
+                if mime.starts_with("image/") {
+                    blocks.push(json!({ "type": "image", "data": data, "mimeType": mime }));
+                    continue;
+                }
+            }
+        }
+        let reference = attachment
+            .path
+            .as_deref()
+            .filter(|path| !path.trim().is_empty())
+            .unwrap_or(attachment.name.as_str())
+            .trim();
+        if !reference.is_empty() {
+            file_notes.push(reference.to_owned());
+        }
+    }
+    if !file_notes.is_empty() {
+        let listing = file_notes
+            .iter()
+            .map(|reference| format!("- {reference}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        blocks.push(json!({
+            "type": "text",
+            "text": format!("Attached files:\n{listing}"),
+        }));
+    }
+    Ok(blocks)
+}
+
 #[derive(Clone)]
 pub struct AcpSession {
     shared: Arc<Shared>,
@@ -942,11 +1043,8 @@ impl AcpSession {
         self.shared.state(|state| state.has_request(request))
     }
 
-    pub fn request_for_native(&self, native: &str) -> Option<RequestId> {
-        self.shared.state(|state| state.request_for_native(native))
-    }
-
-    pub fn live_capabilities(&self) -> Capabilities {
+    #[cfg(test)]
+    pub(crate) fn live_capabilities(&self) -> Capabilities {
         *lock(&self.shared.caps)
     }
 
@@ -1054,8 +1152,162 @@ impl EngineSession for AcpSession {
         })
     }
 
-    fn steer(&mut self, _input: SteerInput) -> BoxFuture<'_, Result<(), SteerError>> {
-        Box::pin(async { Err(SteerError::Unsupported) })
+    fn steer(&mut self, input: SteerInput) -> BoxFuture<'_, Result<(), SteerError>> {
+        Box::pin(async move {
+            let _guard = self.shared.steer_lock.lock().await;
+            let (open, sender, stop) = self.shared.state(|state| {
+                (
+                    state.turn_open().cloned(),
+                    state.turn_sender().map(str::to_owned),
+                    state.stop(),
+                )
+            });
+            if open.as_ref() != Some(&input.turn) || stop.is_some() {
+                return Err(SteerError::NotActive);
+            }
+            if !may_steer_or_stop(sender.as_deref().unwrap_or(""), &input.sender) {
+                return Err(SteerError::Declined(
+                    "Only the person who sent this turn can steer it.".into(),
+                ));
+            }
+            if needs_own_turn(&input.text) {
+                return Err(SteerError::Declined(
+                    "A command needs a turn of its own.".into(),
+                ));
+            }
+            let session = self
+                .shared
+                .proc
+                .lock()
+                .await
+                .as_ref()
+                .map(|proc| proc.session.clone())
+                .filter(|id| !id.is_empty())
+                .ok_or(SteerError::NotActive)?;
+            let blocks = steer_blocks(&self.shared, &input)?;
+
+            // Stage 1: try native ACP `session/steer` when advertised or supported by the flavor.
+            let try_native = {
+                let advertised = *lock(&self.shared.steer_advertised);
+                let cached = *lock(&self.shared.steer_rpc_supported);
+                let attachments_ok = input.attachments.is_empty()
+                    || lock(&self.shared.caps)
+                        .turns
+                        .active_steering_accepts_attachments;
+                (advertised || self.shared.flavor.prefers_native_steer_rpc())
+                    && cached != Some(false)
+                    && attachments_ok
+            };
+            if try_native {
+                let params = json!({
+                    "sessionId": session,
+                    "prompt": blocks,
+                    "messageId": input.client_message_id,
+                });
+                match self
+                    .shared
+                    .call("session/steer", params, STEER_RPC_TIMEOUT)
+                    .await
+                {
+                    Ok(_) => {
+                        *lock(&self.shared.steer_rpc_supported) = Some(true);
+                        let outputs = self.shared.state(|state| {
+                            state.steered(
+                                &input.text,
+                                &input.attachments,
+                                &input.sender,
+                                &input.client_message_id,
+                                now_ms(),
+                            )
+                        });
+                        self.shared.emit(outputs);
+                        return Ok(());
+                    }
+                    Err(AdapterError::SessionStopped) => return Err(SteerError::NotActive),
+                    Err(AdapterError::Protocol(_) | AdapterError::Transport(_)) => {
+                        *lock(&self.shared.steer_rpc_supported) = Some(false);
+                        let still_live = self.shared.state(|state| {
+                            state.turn_open() == Some(&input.turn) && state.stop().is_none()
+                        });
+                        if !still_live {
+                            return Err(SteerError::NotActive);
+                        }
+                    }
+                    Err(error) => return Err(SteerError::Declined(error.to_string())),
+                }
+            }
+
+            // Stage 2: graceful interrupt-and-continue on the same ACP session and active turn.
+            let (tx, rx) = oneshot::channel();
+            *lock(&self.shared.steer_pause) = Some(tx);
+            let armed = lock(&self.shared.prompt).is_some()
+                && self.shared.state(|state| {
+                    if state.turn_open() != Some(&input.turn) || state.stop().is_some() {
+                        return false;
+                    }
+                    state.set_stop(Stop::Steer);
+                    true
+                });
+            if !armed {
+                lock(&self.shared.steer_pause).take();
+                return Err(SteerError::NotActive);
+            }
+            send_cancel(&self.shared).await;
+            match tokio::time::timeout(self.shared.interrupt_timeout, rx).await {
+                Ok(Ok(SteerPause::Paused)) => {}
+                Ok(Ok(SteerPause::Stopped)) | Ok(Err(_)) => return Err(SteerError::NotActive),
+                Err(_) => {
+                    lock(&self.shared.steer_pause).take();
+                    self.shared.state(State::clear_steer_stop);
+                    return Err(SteerError::Declined(
+                        "The agent did not pause in time to take this steering message.".into(),
+                    ));
+                }
+            }
+
+            let still_open = self
+                .shared
+                .state(|state| state.turn_open() == Some(&input.turn) && state.stop().is_none());
+            if !still_open {
+                return Err(SteerError::NotActive);
+            }
+            let active_session = self
+                .shared
+                .proc
+                .lock()
+                .await
+                .as_ref()
+                .map(|proc| proc.session.clone())
+                .filter(|id| !id.is_empty())
+                .ok_or(SteerError::NotActive)?;
+
+            let id = self.shared.next_id();
+            *lock(&self.shared.prompt) = Some(id.to_string());
+            let params = json!({ "sessionId": active_session, "prompt": blocks });
+            if let Err(error) = self
+                .shared
+                .write_line(rpc::request(id, "session/prompt", params))
+                .await
+            {
+                lock(&self.shared.prompt).take();
+                let outputs = self
+                    .shared
+                    .state(|state| state.failed_to_start(&error, now_ms()));
+                self.shared.emit(outputs);
+                return Err(SteerError::NotActive);
+            }
+            let outputs = self.shared.state(|state| {
+                state.steered(
+                    &input.text,
+                    &input.attachments,
+                    &input.sender,
+                    &input.client_message_id,
+                    now_ms(),
+                )
+            });
+            self.shared.emit(outputs);
+            Ok(())
+        })
     }
 
     fn interrupt(&mut self, turn: TurnId) -> BoxFuture<'_, Result<(), InterruptError>> {
@@ -1066,6 +1318,7 @@ impl EngineSession for AcpSession {
             let mut ended = self.shared.ended.subscribe();
             ended.borrow_and_update();
             self.shared.state(|state| state.set_stop(Stop::Interrupt));
+            self.shared.cancel_steer_pause();
             if lock(&self.shared.prompt).is_none() {
                 return Ok(());
             }
@@ -1086,6 +1339,7 @@ impl EngineSession for AcpSession {
     fn force_stop(&mut self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
             self.shared.state(|state| state.set_stop(Stop::Force));
+            self.shared.cancel_steer_pause();
             let control = self
                 .shared
                 .proc
@@ -1275,3 +1529,7 @@ impl EngineSession for AcpSession {
 #[cfg(test)]
 #[path = "consent_tests.rs"]
 mod consent_tests;
+
+#[cfg(test)]
+#[path = "steer_tests.rs"]
+mod steer_tests;

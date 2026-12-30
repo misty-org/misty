@@ -2,16 +2,8 @@ import type { HostStreamHandlers } from "./host_connection";
 import type {
   HostEnvironmentSummary,
   HostProviderStatus,
-  ApprovalDecisionValue,
-  HostBotRunSetup,
-  HostBotStateResponse,
-  HostDurableBotDelegation,
-  HostDurableBotSchedule,
-  HostScheduledRun,
   RequestAnswer,
   HostChangesResult,
-  HostFolderListResult,
-  HostFolderReadResult,
   HostStatusResult,
   HostStreamEvent,
   HostStreamHandle,
@@ -143,46 +135,12 @@ export function hostEnvironmentApply(
   return hostTransport().request(hostId, "environment.apply", { toml });
 }
 
-export interface HostRemoteTurnStartParams {
-  session: string;
-  /** The Bot this turn is for. Its session is one of the Bot's conversations. */
-  bot_id?: string;
-  run_id: string;
-  request_id?: string;
-  provider: string;
-  prompt: string;
-  model?: string;
-  location?: string;
-  instructions?: string;
-  approval_policy?: string;
-  effort?: string;
-  client_message_id?: string;
-}
-
-export interface HostRemoteTurnAck {
-  accepted: boolean;
-  session: string;
-  run_id: string;
-  request_id?: string;
-  outcome?: string;
-  message?: string;
-  raw?: string;
-}
-
 export type LegacyRequestAnswer = {
   kind: "allow" | "deny";
   note?: string;
 };
 
 export type RemoteTurnAnswerInput = RequestAnswer | LegacyRequestAnswer;
-
-export function generateTurnRequestId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  let out = "req_";
-  for (const byte of bytes) out += byte.toString(16).padStart(2, "0");
-  return out;
-}
 
 export function normalizeRequestAnswer(input: RemoteTurnAnswerInput): RequestAnswer {
   if (input.kind === "allow") {
@@ -196,46 +154,6 @@ export function normalizeRequestAnswer(input: RemoteTurnAnswerInput): RequestAns
     };
   }
   return input as RequestAnswer;
-}
-
-export async function hostRemoteTurnStart(
-  hostId: string,
-  params: HostRemoteTurnStartParams,
-): Promise<HostRemoteTurnAck> {
-  const requestId =
-    params.request_id?.trim() || params.client_message_id?.trim() || generateTurnRequestId();
-  const payload: Record<string, unknown> = {
-    session: params.session,
-    ...(params.bot_id ? { bot_id: params.bot_id } : {}),
-    run_id: params.run_id,
-    request_id: requestId,
-    provider: params.provider,
-    prompt: params.prompt,
-    ...(params.model !== undefined ? { model: params.model } : {}),
-    ...(params.effort !== undefined ? { effort: params.effort } : {}),
-    ...(params.location !== undefined ? { location: params.location } : {}),
-    ...(params.instructions !== undefined ? { instructions: params.instructions } : {}),
-    ...(params.approval_policy !== undefined ? { approval_policy: params.approval_policy } : {}),
-    client_message_id: params.client_message_id?.trim() || requestId,
-  };
-  const res = await hostTransport().request<
-    Partial<HostRemoteTurnAck> & { ok?: boolean; outcome?: unknown; raw?: string }
-  >(hostId, "remote.turn.start", payload);
-  const outcome =
-    res.outcome === undefined
-      ? undefined
-      : typeof res.outcome === "string"
-        ? res.outcome
-        : JSON.stringify(res.outcome);
-  return {
-    accepted: res.accepted ?? Boolean(res.ok),
-    session: res.session ?? params.session,
-    run_id: res.run_id ?? params.run_id,
-    request_id: res.request_id ?? requestId,
-    ...(outcome !== undefined ? { outcome } : {}),
-    ...(res.message !== undefined ? { message: res.message } : {}),
-    ...(res.raw !== undefined ? { raw: res.raw } : {}),
-  };
 }
 
 export function hostRemoteTurnAnswer(
@@ -268,157 +186,6 @@ export function hostStopTurn(
   return hostTransport().request<unknown>(hostId, "turn.stop", params);
 }
 
-export function hostListFolder(hostId: string, path: string): Promise<HostFolderListResult> {
-  return hostTransport().request<HostFolderListResult>(hostId, "folder.list", { path });
-}
-
-export function hostReadFile(hostId: string, path: string): Promise<HostFolderReadResult> {
-  return hostTransport().request<HostFolderReadResult>(hostId, "folder.read", { path });
-}
-
 export function hostGetChanges(hostId: string, path: string): Promise<HostChangesResult> {
   return hostTransport().request<HostChangesResult>(hostId, "changes.get", { path });
-}
-
-// --- Authoritative durable Bot controller RPCs (executed on dedicated Bot host C) ---
-
-export function hostBotStateGet(hostId: string, botId?: string): Promise<HostBotStateResponse> {
-  return hostTransport().request<HostBotStateResponse>(
-    hostId,
-    "bot.state.get",
-    botId ? { bot_id: botId } : {},
-  );
-}
-
-export function hostBotDelegationDispatch(
-  hostId: string,
-  params: {
-    delegation_id?: string;
-    bot_id: string;
-    parent_request_id: string;
-    child_request_id: string;
-    run_id?: string;
-    target_device_id: string;
-    target_device_name?: string;
-    target_workspace_id: string;
-    target_workspace_name: string;
-    target_session_id: string;
-    provider: string;
-    model?: string;
-    location?: string;
-    prompt: string;
-    target_online?: boolean;
-    target_revoked?: boolean;
-  },
-): Promise<{ delegation: HostDurableBotDelegation; idempotent_replay: boolean }> {
-  return hostTransport().request<{
-    delegation: HostDurableBotDelegation;
-    idempotent_replay: boolean;
-  }>(hostId, "bot.delegation.dispatch", params);
-}
-
-export function hostBotDelegationEvent(
-  hostId: string,
-  params: {
-    delegation_id: string;
-    kind: string;
-    payload?: Record<string, unknown>;
-  },
-): Promise<{ delegation: HostDurableBotDelegation }> {
-  return hostTransport().request<{ delegation: HostDurableBotDelegation }>(
-    hostId,
-    "bot.delegation.event",
-    params,
-  );
-}
-
-export function hostBotDelegationAnswer(
-  hostId: string,
-  params: {
-    delegation_id: string;
-    request_id: string;
-    decision: ApprovalDecisionValue;
-    note?: string;
-  },
-): Promise<{ ok: boolean; delegation: HostDurableBotDelegation }> {
-  return hostTransport().request<{ ok: boolean; delegation: HostDurableBotDelegation }>(
-    hostId,
-    "bot.delegation.answer",
-    params,
-  );
-}
-
-export function hostBotDelegationCancel(
-  hostId: string,
-  delegationId: string,
-): Promise<{ ok: boolean; delegation: HostDurableBotDelegation }> {
-  return hostTransport().request<{ ok: boolean; delegation: HostDurableBotDelegation }>(
-    hostId,
-    "bot.delegation.cancel",
-    { delegation_id: delegationId },
-  );
-}
-
-export function hostBotScheduleUpsert(
-  hostId: string,
-  params: {
-    id?: string;
-    bot_id: string;
-    name: string;
-    prompt: string;
-    cron: string;
-    timezone?: string;
-    retry_limit?: number;
-    missed_run_policy?: "skip" | "run_once" | "catch_up";
-    enabled?: boolean;
-    setup?: HostBotRunSetup;
-  },
-): Promise<{ schedule: HostDurableBotSchedule }> {
-  return hostTransport().request<{ schedule: HostDurableBotSchedule }>(
-    hostId,
-    "bot.schedule.upsert",
-    params,
-  );
-}
-
-export function hostBotScheduleSetEnabled(
-  hostId: string,
-  scheduleId: string,
-  enabled: boolean,
-): Promise<{ schedule: HostDurableBotSchedule }> {
-  return hostTransport().request<{ schedule: HostDurableBotSchedule }>(
-    hostId,
-    "bot.schedule.set_enabled",
-    { schedule_id: scheduleId, enabled },
-  );
-}
-
-export function hostBotScheduleDelete(
-  hostId: string,
-  scheduleId: string,
-): Promise<{ deleted: boolean }> {
-  return hostTransport().request<{ deleted: boolean }>(hostId, "bot.schedule.delete", {
-    schedule_id: scheduleId,
-  });
-}
-
-export function hostBotScheduleRun(
-  hostId: string,
-  scheduleId: string,
-): Promise<{ run: HostScheduledRun }> {
-  return hostTransport().request<{ run: HostScheduledRun }>(hostId, "bot.schedule.run", {
-    schedule_id: scheduleId,
-  });
-}
-
-/** Says where a Bot works on its own computer, which is the only place that keeps it. */
-export function hostBotFolderSet(
-  hostId: string,
-  session: string,
-  folder: string | null,
-): Promise<{ folder: string | null }> {
-  return hostTransport().request<{ folder: string | null }>(hostId, "bot.folder.set", {
-    session,
-    folder,
-  });
 }

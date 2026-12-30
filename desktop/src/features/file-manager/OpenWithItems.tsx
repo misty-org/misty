@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { MenuItem, MenuSeparator, PaneLoading } from "@misty/ui";
-import { disk, type AppChoice } from "@/features/files";
+import { disk, type AppChoice } from "@/features/file-access";
 
 export function DiskOpenWithItems({ path, onOpen }: { path: string; onOpen(app: string): void }) {
   const [apps, setApps] = useState<AppChoice[] | null>(null);

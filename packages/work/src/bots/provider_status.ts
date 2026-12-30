@@ -1,4 +1,4 @@
-import { engineName } from "../engines/engine_names";
+import { ENGINE_NAMES, engineName } from "../engines/engine_names";
 import type { HostProviderStatus } from "../host/host_types";
 
 /**
@@ -6,8 +6,8 @@ import type { HostProviderStatus } from "../host/host_types";
  * the Bot's computer refuses any other.
  */
 export const BOT_PROVIDERS = [
-  { id: "claude", name: "Claude Code" },
-  { id: "codex", name: "Codex" },
+  { id: "claude", name: ENGINE_NAMES.claude },
+  { id: "codex", name: ENGINE_NAMES.codex },
 ] as const;
 
 export const providerName = (id: string): string =>

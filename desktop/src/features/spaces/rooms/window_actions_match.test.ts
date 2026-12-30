@@ -5,6 +5,7 @@ import { openRouteEvent } from "@/shared/lib/open_route";
 const mocks = vi.hoisted(() => ({
   views: [] as Array<{ id: string; title: string; route: string }>,
   openSettings: vi.fn(),
+  build: vi.fn(() => ({ content: [{ type: "text" as const, text: "{}" }] })),
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async (command: string) =>
@@ -77,7 +78,7 @@ function inputsOf(spec: (typeof actions)[number]): Record<string, unknown>[] {
   ];
 }
 
-const handlers = createWindowActionHandlers(createAppControlHost());
+const handlers = createWindowActionHandlers(createAppControlHost(), () => mocks.build);
 const call = (action: string, input: Record<string, unknown>) => {
   const [domain, name] = action.split(".") as [string, string];
   return createMistyToolRouter().call(

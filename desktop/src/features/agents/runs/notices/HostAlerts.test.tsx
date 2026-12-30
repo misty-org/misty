@@ -13,6 +13,20 @@ const host = vi.hoisted(() => ({
   settings: {} as Record<string, boolean>,
   listeners: [] as (() => void)[],
   connected: [] as (() => void)[],
+  opened: undefined as ((event: { payload: { route?: string } }) => void) | undefined,
+  navigated: [] as string[],
+}));
+
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => (route: string) => host.navigated.push(route),
+}));
+vi.mock("@tauri-apps/api/webview", () => ({
+  getCurrentWebview: () => ({
+    listen: async (_event: string, handler: typeof host.opened) => {
+      host.opened = handler;
+      return () => undefined;
+    },
+  }),
 }));
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -51,7 +65,16 @@ vi.mock("@/features/agents/personal/agent_account", () => ({ useAgentAccountId: 
 
 import { HostAlerts } from "./HostAlerts";
 
-const defaults = { sounds: true, notices: true, agentFinished: true, agentNeedsInput: true };
+const defaults = {
+  sounds: true,
+  notices: true,
+  agentFinished: true,
+  agentNeedsInput: true,
+  notifyNeedsAction: true,
+  notifyFailure: true,
+  notifyDone: true,
+  notifyInfo: true,
+};
 
 afterEach(() => {
   cleanup();
@@ -94,4 +117,13 @@ it("tells a host that Misty attaches to again what was chosen while Misty was cl
   ]);
   for (const connected of host.connected) connected();
   expect(host.calls).toHaveLength(4);
+});
+
+it("opens only Misty's own pages from a notice", () => {
+  render(<HostAlerts />);
+  host.opened!({ payload: { route: "/spaces/s1/chat" } });
+  host.opened!({ payload: { route: "//evil.test" } });
+  host.opened!({ payload: { route: "https://evil.test" } });
+  host.opened!({ payload: {} });
+  expect(host.navigated).toEqual(["/spaces/s1/chat"]);
 });

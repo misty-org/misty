@@ -67,6 +67,7 @@ pub(crate) fn adopt(
         parked: false,
         warm: false,
     });
+    changed();
 }
 
 pub(crate) fn folder_of(run_id: &str) -> Option<PathBuf> {
@@ -82,6 +83,38 @@ pub(crate) fn wants(body: &Value) -> bool {
 
 pub(crate) fn is_live(run_id: &str) -> bool {
     live().get(run_id).is_some_and(|run| !run.parked)
+}
+
+/// Whether an agent is working, in its turn or on what it left running after it.
+pub(crate) fn any_working() -> bool {
+    live().values().any(|run| !run.warm)
+}
+
+/// Says that a run started, paused or ended. Never called with the runs locked.
+fn changed() {
+    if let Some(app) = APP.get() {
+        crate::agents::keep_awake::runs_changed(app);
+    }
+}
+
+pub(crate) fn has_live_turn(account: &str, conversation: &str) -> bool {
+    if conversation.is_empty() {
+        return false;
+    }
+    let active_in_runs = live()
+        .values()
+        .any(|run| !run.parked && run.account == account && run.conversation == conversation);
+    active_in_runs || super::live_runs::has_live_turn(account, conversation)
+}
+
+/// Whether a turn works in this conversation that isn't one of those named with `prefix`.
+pub(crate) fn has_other_live_turn(account: &str, conversation: &str, prefix: &str) -> bool {
+    live().iter().any(|(run_id, run)| {
+        !run.parked
+            && !run_id.starts_with(prefix)
+            && run.account == account
+            && run.conversation == conversation
+    })
 }
 
 fn stopped(run_id: &str) {
@@ -318,7 +351,11 @@ async fn launch(
     } else {
         None
     };
-    let fresh = body["engine"]["fresh"].as_bool() == Some(true);
+    let fresh = body["engine"]["fresh"].as_bool() == Some(true)
+        || body.get("fresh").and_then(Value::as_bool) == Some(true);
+    if fresh && !conversation.is_empty() {
+        super::live_runs::close_conversation(&facts.account, &conversation);
+    }
     let resumed_session = body["engine"]["session_id"]
         .as_str()
         .filter(|id| !id.is_empty() && body["resumed_from"].is_string())
@@ -340,7 +377,7 @@ async fn launch(
     } else {
         None
     };
-    let (folder, session) = {
+    let (folder, session, resume_override, rollback_before_turn) = {
         let checkout = checkout.clone();
         let (db, account, conversation, engine, run) = (
             db.clone(),
@@ -363,15 +400,32 @@ async fn launch(
                 None => super::chat_folder::for_run(&db, &account, &conversation, "", &run)?,
             };
             let folder_text = folder.to_string_lossy().into_owned();
-            let session = if fresh {
+            let (session, resume_override, rollback_before_turn) = if fresh {
                 let _ = store::forget_session(&db, &account, &conversation);
-                None
+                super::thread_turns::clear_pending_resume(&db, &conversation);
+                (None, None, None)
             } else if resumed_session.is_some() {
-                resumed_session
+                (resumed_session, None, None)
+            } else if let Some(pending) = super::thread_turns::peek_pending_resume(
+                &db,
+                &account,
+                &conversation,
+                &engine,
+                &folder_text,
+            ) {
+                (
+                    Some(pending.session.session_id.clone()),
+                    Some(pending.session),
+                    pending.rollback_before_turn,
+                )
             } else {
-                store::session(&db, &account, &conversation, &engine, &folder_text)
+                (
+                    store::session(&db, &account, &conversation, &engine, &folder_text),
+                    None,
+                    None,
+                )
             };
-            Ok((folder, session))
+            Ok((folder, session, resume_override, rollback_before_turn))
         })
         .await
         .map_err(|error| error.to_string())??
@@ -403,7 +457,9 @@ async fn launch(
         && !facts.is_bot
         && !typed.trim_start().starts_with('/');
     let memory = if starts_with_memory {
-        super::memory_tools::start(app, &facts, typed).await
+        // Memory is looked up by the person's own words, never by what Buddy read on their screen.
+        let asked = body["said"].as_str().unwrap_or(typed);
+        super::memory_tools::start(app, &facts, asked).await
     } else {
         None
     };
@@ -415,7 +471,10 @@ async fn launch(
         .filter(|notes| misty_agents::engine::memory_folder::make(notes).is_ok());
     let prompt = match &notes {
         Some(notes) if starts_with_memory => {
-            format!("{}\n\n{prompt}", misty_agents::engine::memory_folder::start(notes))
+            format!(
+                "{}\n\n{prompt}",
+                misty_agents::engine::memory_folder::start(notes)
+            )
         }
         _ => prompt,
     };
@@ -442,8 +501,50 @@ async fn launch(
         }
         None => prompt,
     };
+    let requested_extension_ids: Option<Vec<String>> = body
+        .get("enabled_extension_ids")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned)
+                .collect()
+        });
+    let enabled_hub_skills = if !facts.is_bot {
+        super::extension_repos::resolve_enabled_skills(
+            &db,
+            &facts.account,
+            &engine,
+            requested_extension_ids.as_deref(),
+        )
+    } else {
+        Vec::new()
+    };
+    let prompt =
+        match super::extension_repos::format_invoked_skills_prompt(&enabled_hub_skills, typed) {
+            Some(active) => format!("{active}\n\n{prompt}"),
+            None => prompt,
+        };
+    let hub_skills_note =
+        super::extension_repos::format_skills_system_note(&enabled_hub_skills, &engine);
+    let hub_skills_key = (!enabled_hub_skills.is_empty()).then(|| {
+        let joined: Vec<&str> = enabled_hub_skills.iter().map(|s| s.id.as_str()).collect();
+        format!(
+            "skills:{}",
+            blake3::hash(joined.join("\n").as_bytes()).to_hex()
+        )
+    });
     let system = system_text([
         instructions(&body, !super::chat_folder::is_scratch(&db, &folder)),
+        crate::agents::model_guide::load_merged_guide_for_folder(
+            &db,
+            &facts.account,
+            Some(&folder),
+        ),
+        hub_skills_note,
         if fresh {
             history_note(&body["history_turns"])
         } else {
@@ -465,6 +566,7 @@ async fn launch(
             warm: false,
         },
     );
+    changed();
     let kind = super::live_runs::kind_of(&engine);
     bridge::open(&run_id, kind.is_some());
     super::agent_host::begin(&run_id);
@@ -472,6 +574,30 @@ async fn launch(
         super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder).await;
     }
     let mut mcp_servers = super::agent_host::mcp_servers_for(&run_id).await;
+    if !facts.is_bot {
+        let repo_mcps = super::extension_repos::resolve_enabled_repo_mcps(
+            &db,
+            &facts.account,
+            &engine,
+            requested_extension_ids.as_deref(),
+        );
+        if !repo_mcps.is_empty() {
+            let map = mcp_servers
+                .get_or_insert_with(|| Value::Object(serde_json::Map::new()))
+                .as_object_mut();
+            if let Some(map) = map {
+                for (name, server) in repo_mcps {
+                    if name != "misty" && !map.contains_key(&name) {
+                        map.insert(name, server);
+                    }
+                }
+            }
+        }
+    }
+    if !facts.is_bot {
+        super::mcp_manage::apply_run_mcp_config(&db, &facts.account, &engine, &mut mcp_servers)
+            .await;
+    }
     super::skills_secrets::resolve_servers_secrets(&mut mcp_servers).await;
     if let Some(checkout) = checkout.as_ref() {
         if checkout.verify().is_err() {
@@ -483,6 +609,7 @@ async fn launch(
         .into_iter()
         .filter(|flag| body[*flag].as_bool() == Some(true))
         .map(str::to_string)
+        .chain(hub_skills_key)
         .collect();
     let key = key
         .into_iter()
@@ -500,6 +627,8 @@ async fn launch(
         folder: folder_text,
         notes,
         session,
+        resume_override,
+        rollback_before_turn,
         prompt,
         images: images
             .iter()
@@ -507,7 +636,9 @@ async fn launch(
             .collect(),
         model: pick("model"),
         effort: pick("effort"),
-        profile_id: pick("profile_id"),
+        profile_id: pick("profile_id").or_else(|| {
+            super::account_profiles::chat_profile(&facts.account, &conversation_text, &engine)
+        }),
         permission: permission.to_string(),
         sandboxed: engine_impl.folder_sandbox(),
         mcp_servers,

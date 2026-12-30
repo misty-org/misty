@@ -1,7 +1,7 @@
 // Copyright The opendoc Authors
 // SPDX-License-Identifier: Apache-2.0
 
-//! A shape's outer shadow reaches the pixels (`docs/153` `object.shape-shadow`).
+//! A shape's outer shadow reaches the pixels.
 //!
 //! Model → layout → display list → tiny-skia, read back as pixels: the page
 //! beside a shape, where only its shadow can land, is darkened when the shape

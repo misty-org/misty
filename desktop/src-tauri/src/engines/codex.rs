@@ -1,9 +1,6 @@
 use super::{command_for_binary, BuiltCommand, Engine, SendRequest};
 use serde_json::Value;
 
-#[path = "codex_fork.rs"]
-pub(crate) mod fork;
-
 pub struct CodexEngine;
 
 fn toml_string(value: &str) -> String {
@@ -348,6 +345,14 @@ impl Engine for CodexEngine {
     fn host_command(&self, req: &SendRequest, bin: &str) -> Result<BuiltCommand, String> {
         let mut cmd = command_for_binary(bin);
         apply_misty_mcp(&mut cmd, req);
+        if let Some(app) = super::runs::app() {
+            let db = tauri::Manager::state::<crate::app::runtime::MistyRuntime>(&app)
+                .environment
+                .store();
+            for override_arg in super::mcp_manage::codex_disabled_mcp_tool_args(&db) {
+                cmd.arg("-c").arg(override_arg);
+            }
+        }
         cmd.arg("-c");
         cmd.arg("features.skill_mcp_dependency_install=false");
         cmd.arg("-c");

@@ -1271,12 +1271,10 @@ pub(crate) fn geometry_content(
             .and_then(|preset| preset.program().evaluate(width, height, shape.adjustments))
     };
     // A token this build does not know, or a geometry with no answer at this box,
-    // paints its bounding rectangle. ONLYOFFICE paints NOTHING here
-    // (`Geometry.draw` early-returns on an invalid geometry); we deliberately
-    // differ, because silently erasing an object is a larger change than showing
-    // a box where it is, and Word does not erase them either (`docs/119` §6
-    // "Rejected"). With the standard's table loaded, only a token outside
-    // `ST_ShapeType` reaches this.
+    // paints its bounding rectangle. It is never left unpainted, because silently
+    // erasing an object is a larger change than showing a box where it is, and
+    // Word does not erase them either. With the standard's table loaded, only a
+    // token outside `ST_ShapeType` reaches this.
     let Some(resolved) = resolved else {
         return rectangle();
     };
@@ -1905,13 +1903,12 @@ impl GroupMapper {
 ///   so the coordinate is a fraction of the box (`x / width_emu`) and the path
 ///   rescales with the shape;
 /// - **zero** (absent, per ECMA-376 §20.1.9.15) means the coordinate is an
-///   absolute EMU offset from the box's top-left and does NOT rescale. This is
-///   the same rule ONLYOFFICE applies in `Path.recalculate`.
+///   absolute EMU offset from the box's top-left and does NOT rescale.
 ///
 /// The path is closed only if it authored an `a:close`; an open path stays open,
 /// which is what Word's own VML fallback writes for these shapes.
 /// A shape's effective fill and outline: its own where it declares them, otherwise
-/// the theme style its `wps:style` names (`156` §6 row 0.2).
+/// the theme style its `wps:style` names.
 ///
 /// Resolution happens HERE, at layout, and not at import, so the model keeps saying
 /// what the file said: the shape has no `spPr` fill, it has a style reference. Baking

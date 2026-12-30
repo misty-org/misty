@@ -33,26 +33,28 @@ impl Parent {
 
     /// Ends this process at once when Misty is gone, whatever Chromium is doing.
     fn follow(self) {
-        std::thread::spawn(move || loop {
-            // SAFETY: as above, with one live struct to write the event into.
-            unsafe {
-                if libc::getppid() != self.pid {
-                    libc::_exit(0);
-                }
-                let mut event: libc::kevent = std::mem::zeroed();
-                if self.queue < 0
-                    || libc::kevent(
-                        self.queue,
-                        std::ptr::null(),
-                        0,
-                        &mut event,
-                        1,
-                        std::ptr::null(),
-                    ) != 1
-                {
-                    std::thread::sleep(std::time::Duration::from_secs(1));
-                } else if event.flags & libc::EV_ERROR == 0 {
-                    libc::_exit(0);
+        std::thread::spawn(move || {
+            loop {
+                // SAFETY: as above, with one live struct to write the event into.
+                unsafe {
+                    if libc::getppid() != self.pid {
+                        libc::_exit(0);
+                    }
+                    let mut event: libc::kevent = std::mem::zeroed();
+                    if self.queue < 0
+                        || libc::kevent(
+                            self.queue,
+                            std::ptr::null(),
+                            0,
+                            &mut event,
+                            1,
+                            std::ptr::null(),
+                        ) != 1
+                    {
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                    } else if event.flags & libc::EV_ERROR == 0 {
+                        libc::_exit(0);
+                    }
                 }
             }
         });

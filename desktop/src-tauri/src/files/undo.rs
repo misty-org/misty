@@ -486,11 +486,17 @@ mod tests {
         );
         assert!(step(&window, true).is_err());
         assert_eq!(state_of(&window).undo.as_deref(), Some("Undo Rename"));
-        assert_eq!(misty_core::files::fs::read(&from).expect("read"), b"someone else");
+        assert_eq!(
+            misty_core::files::fs::read(&from).expect("read"),
+            b"someone else"
+        );
         assert_eq!(misty_core::files::fs::read(&to).expect("read"), b"renamed");
         misty_core::files::fs::remove_file(&from).expect("remove");
         assert!(step(&window, true).is_ok());
-        assert_eq!(misty_core::files::fs::read(&from).expect("read"), b"renamed");
+        assert_eq!(
+            misty_core::files::fs::read(&from).expect("read"),
+            b"renamed"
+        );
         assert_eq!(state_of(&window).redo.as_deref(), Some("Redo Rename"));
     }
 }

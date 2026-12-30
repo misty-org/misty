@@ -12,8 +12,8 @@ use std::borrow::Cow;
 pub const MARKUP_COMPATIBILITY: &str =
     "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
-/// `(Strict, Transitional)` for every namespace that differs. The vendored schemas
-/// in `schemas/ooxml-strict` and `schemas/ooxml` hold this table to account.
+/// `(Strict, Transitional)` for every namespace that differs. Taken from the
+/// Strict and Transitional OOXML schemas, which are not in this repository.
 pub const STRICT_TO_TRANSITIONAL: &[(&str, &str)] = &[
     (
         "http://purl.oclc.org/ooxml/presentationml/main",

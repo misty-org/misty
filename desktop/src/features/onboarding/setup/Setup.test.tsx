@@ -3,19 +3,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { settleDeviceSettings } from "@/tests/fake_device_settings";
 import { useSetupStore } from "@/features/account/setup/use_setup_store";
 
-const mocks = vi.hoisted(() => ({ native: false, setLayout: vi.fn() }));
 const db = await vi.hoisted(async () =>
   (await import("@/tests/fake_device_settings")).fakeDeviceSettings(),
 );
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: db.invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.native }));
-vi.mock("@/features/app-windows", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useWindowDockingLayout: () => ({ navigation: "right", tabs: "left" }),
-  useWorkspaceStore: (select: (state: unknown) => unknown) =>
-    select({ setWindowDockingLayout: mocks.setLayout }),
-}));
-
+vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => false }));
 async function restart() {
   vi.resetModules();
   const { useSetupStore: fresh } = await import("@/features/account/setup/use_setup_store");
@@ -25,23 +17,17 @@ async function restart() {
 
 beforeEach(async () => {
   await settleDeviceSettings();
-  useSetupStore.setState({ welcomed: false, tabSidePending: false });
+  useSetupStore.setState({ welcomed: false });
   localStorage.clear();
   db.reset();
-  mocks.native = false;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
 
-it("keeps asking for the tab side after a restart until it has been asked", async () => {
-  useSetupStore.getState().askTabSide();
+it("remembers after a restart that setup was finished", async () => {
+  useSetupStore.getState().finishWelcome();
   await settleDeviceSettings();
-  expect(db.read("first-run-setup")).toEqual({ welcomed: false, tabSidePending: true });
+  expect(db.read("first-run-setup")).toEqual({ welcomed: true });
   localStorage.clear();
-  const afterAsking = await restart();
-  expect(afterAsking.getState().tabSidePending).toBe(true);
-  afterAsking.getState().settleTabSide();
-  await settleDeviceSettings();
-  localStorage.clear();
-  expect((await restart()).getState().tabSidePending).toBe(false);
+  expect((await restart()).getState().welcomed).toBe(true);
 });

@@ -3,7 +3,7 @@
 // Runs in a script world of its own, so page scripts cannot see or patch it;
 // the DOM is shared. Roles follow WAI-ARIA in simplified form.
 ((P) => {
-    P.state ??= { documentId: "", refs: new Map(), ids: new WeakMap(), next: 1, semantic: null, readSemantic: null, document: null };
+    P.state ??= { documentId: "", refs: new Map(), ids: new WeakMap(), next: 1, document: null };
     const S = P.state;
     if (S.document && S.document !== document) {
         // A document swap (rare in one world) invalidates every ref.
@@ -11,7 +11,6 @@
         S.refs = new Map();
         S.ids = new WeakMap();
         S.next = 1;
-        S.semantic = null;
     }
     S.document = document;
     const clip = (value, limit) => {
@@ -273,23 +272,11 @@
         S.refs.set(id, { el, frames: P.frameChain(el), fp: P.fingerprint(el) });
         return id;
     };
-    P.semanticChanged = () => {
-        if (!S.readSemantic)
-            return false;
-        try {
-            return JSON.stringify(S.readSemantic()) !== S.semantic;
-        }
-        catch {
-            return true;
-        }
-    };
     const stale = (error) => ({ ok: false, errorCode: "browser_snapshot_stale", attempted: false, error });
     /** Resolves a ref to its live element, or explains why it is stale. */
     P.resolve = (documentId, ref) => {
         if (!S.documentId || documentId !== S.documentId)
             return stale("The page changed since its snapshot. Take a new snapshot.");
-        if (P.semanticChanged())
-            return stale("The account or reviewed content changed. Take a new snapshot before acting.");
         if (ref === undefined || ref === null || ref === "")
             return { ok: true, el: null };
         if (typeof ref !== "string" || !/^e\d{1,7}$/.test(ref))

@@ -1,11 +1,12 @@
-//! Preflight: every implemented `INV-*` of `docs/36`, run on the input and on the draft.
+//! Preflight: every implemented `INV-*` of the design, run on the input and on the
+//! draft.
 //!
 //! A rule either reads one package ([`state_rules`], [`written_part_rules`]), and is run
 //! on both, so what the save added is the difference; or it compares the two
 //! ([`change_rules`]). Violations are compared by rule, part and detail, and details hold
 //! ids and counts only. **A violation that arrived is reported and left alone**, including
-//! one a clone inherits from its source. Each rule's mark in a comment is the one `docs/36`
-//! gives it, and an Inferred or Unverified rule is on `PV-01`'s list.
+//! one a clone inherits from its source. Each rule's mark in a comment is the one the
+//! design gives it, and an Inferred or Unverified rule is on the list.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -1153,7 +1154,7 @@ fn content_type_rules(draft: &Draft<'_>, before: &View, after: &View, found: &mu
         }
     }
     // INV-CT-06 (Documented that unused is allowed; the macro exception Inferred, and
-    // not yet exercised: dropping VBA is T1N-06), INV-CT-09 (Inferred).
+    // not yet exercised: dropping VBA), INV-CT-09 (Inferred).
     for (ext, ct) in &before.types.defaults {
         if after
             .types

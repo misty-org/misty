@@ -7,6 +7,7 @@ import {
   type TerminalState,
 } from "./terminal_api";
 import { forgetTerminalState, receiveTerminalState } from "./terminal_live";
+import { forgetTerminalPorts, scanTerminalOutputForPorts } from "./terminal_ports";
 
 const MAX_BUFFER_CHARS = 200_000;
 
@@ -29,6 +30,7 @@ export function receiveTerminalOutput(chunks: TerminalOutputChunk[]): void {
       );
     }
     writers.get(id)?.forEach((write) => write(data, reset));
+    scanTerminalOutputForPorts(id, data);
   }
 }
 
@@ -41,6 +43,7 @@ export function onTerminalClosed(listener: (id: string) => void) {
 
 export function receiveTerminalClosed(id: string): void {
   for (const listener of closedListeners) listener(id);
+  forgetTerminalPorts(id);
   if (id.startsWith("mode-terminal-")) forgetTerminalState(id);
   if (!openSessions.has(id)) return;
   openSessions.delete(id);
@@ -84,6 +87,7 @@ export function clearTerminalSessionState(id: string): void {
   writers.delete(id);
   openSessions.delete(id);
   forgetTerminalState(id);
+  forgetTerminalPorts(id);
 }
 
 export function subscribeTerminalOutput(id: string, writer: Writer) {

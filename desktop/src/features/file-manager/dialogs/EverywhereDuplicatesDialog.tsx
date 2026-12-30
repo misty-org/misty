@@ -16,7 +16,12 @@ import {
   RowGroupSection,
   RowGroupStack,
 } from "@misty/ui";
-import { sourcesAPI, type DuplicateSet, type Source, type SourceCopy } from "@/features/files";
+import {
+  sourcesAPI,
+  type DuplicateSet,
+  type Source,
+  type SourceCopy,
+} from "@/features/file-access";
 import { countText, formatBytes, messageOf } from "@/features/file-manager/format";
 import { nameOf, parentOf } from "@/features/file-manager/model";
 import { trashWords } from "@/features/file-manager/trash_words";

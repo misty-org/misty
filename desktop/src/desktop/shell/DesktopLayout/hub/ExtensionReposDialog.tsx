@@ -14,14 +14,21 @@ import {
   PaneLoading,
   RowGroup,
   SettingsRow,
+  Switch,
   Text,
   notify,
 } from "@misty/ui";
 import { extensionCount } from "@misty/work/extensions/extension_items";
 import type { ScannedExtensionRepo } from "@misty/work/extensions/extension_requests";
 import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibility_prompt";
+import { fetchAndScanGitHubRepo, loadExtensionHubState } from "@/features/extensions/github_repos";
 import { errorText } from "@/shared/lib/format";
 import type { ExtensionHub } from "./extension_items";
+import {
+  queuePendingSkillChange,
+  readFollowedSkillRepos,
+  setFollowedSkillRepo,
+} from "./skill_store";
 
 const verdictBadge = {
   safe: <Badge tone="green">Safe</Badge>,
@@ -30,6 +37,20 @@ const verdictBadge = {
 };
 
 const shortCommit = (commit: string) => `commit ${commit.slice(0, 7)}`;
+
+function formatRepoSkillsSnapshot(
+  extensions:
+    readonly { kind: string; name: string; path?: string; content?: string }[] | undefined,
+  fallbackMeta: string,
+): string {
+  const skills = (extensions ?? [])
+    .filter((ext) => ext.kind === "skill" && ext.content)
+    .sort((a, b) => (a.path || a.name).localeCompare(b.path || b.name));
+  if (skills.length === 0) return fallbackMeta;
+  return skills
+    .map((skill) => `# === ${skill.path || skill.name} ===\n${skill.content!.trim()}`)
+    .join("\n\n");
+}
 
 export function ExtensionReposDialog({
   hub,
@@ -43,6 +64,66 @@ export function ExtensionReposDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ScannedExtensionRepo | null>(null);
+  const [followedMap, setFollowedMap] = useState(() => readFollowedSkillRepos());
+  const [checkingFollowed, setCheckingFollowed] = useState(false);
+
+  const toggleFollow = (repoUrl: string, commit: string, next: boolean) => {
+    setFollowedSkillRepo(repoUrl, next, commit);
+    setFollowedMap(readFollowedSkillRepos());
+    notify({
+      message: next
+        ? "Following repository updates. New commits will queue for approval."
+        : "Stopped following repository updates.",
+    });
+  };
+
+  const checkFollowedRepos = async () => {
+    const targets = repos.filter((r) => followedMap[r.url]?.followed);
+    if (targets.length === 0) {
+      notify({ message: "Turn on Follow for at least one repository first." });
+      return;
+    }
+    setCheckingFollowed(true);
+    let queued = 0;
+    try {
+      const hubState = await loadExtensionHubState().catch(() => null);
+      for (const repo of targets) {
+        const scanned = await hub.scanRepo(repo.url);
+        const prevCommit = followedMap[repo.url]?.lastCommit ?? repo.commit;
+        if (scanned.commit && scanned.commit !== prevCommit && scanned.verdict !== "blocked") {
+          const currentStored = hubState?.repos.find((r) => r.repoUrl === repo.url);
+          const fetchedFull = await fetchAndScanGitHubRepo(repo.url).catch(() => null);
+          const beforeFallback = `repo: ${repo.url}\ncommit: ${prevCommit}\nextensions: ${repo.extensions}`;
+          const afterFallback = `repo: ${repo.url}\ncommit: ${scanned.commit}\nextensions: ${scanned.extensions}\nformats: ${scanned.formats.join(", ")}`;
+          const beforeContent = formatRepoSkillsSnapshot(currentStored?.extensions, beforeFallback);
+          const afterContent = formatRepoSkillsSnapshot(fetchedFull?.extensions, afterFallback);
+          queuePendingSkillChange({
+            skillId: `repo-update:${repo.url}`,
+            skillName: scanned.name || repo.name,
+            source: "repo",
+            authorLabel: repo.name,
+            repoUrl: repo.url,
+            targetCommit: scanned.commit,
+            summary: `Repository updated from ${prevCommit.slice(0, 7)} to ${scanned.commit.slice(0, 7)} (${extensionCount(scanned.extensions)})`,
+            beforeContent,
+            afterContent,
+          });
+          queued += 1;
+        }
+      }
+      setFollowedMap(readFollowedSkillRepos());
+      notify({
+        message:
+          queued > 0
+            ? `Queued ${queued} repository update${queued === 1 ? "" : "s"} in Pending changes for approval.`
+            : "All followed skill repositories are already up to date.",
+      });
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setCheckingFollowed(false);
+    }
+  };
 
   const handleFetch = async (targetUrl: string) => {
     const trimmed = targetUrl.trim();
@@ -187,29 +268,57 @@ export function ExtensionReposDialog({
               its MCP servers and skills.
             </Text>
           ) : (
-            <RowGroup aria-label="Added repos">
-              {repos.map((repo) => (
-                <SettingsRow
-                  key={repo.url}
-                  label={repo.name}
-                  description={`${extensionCount(repo.extensions)}, ${shortCommit(repo.commit)}`}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <Text size="caption" tone="muted" wrap>
+                  Turn on Follow to track new commits and review updates before applying.
+                </Text>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={checkingFollowed || loading}
+                  onClick={() => void checkFollowedRepos()}
                 >
-                  <IconButton
-                    label={`Rescan ${repo.name}`}
-                    disabled={loading}
-                    onClick={() => void handleFetch(repo.url)}
-                  >
-                    <RefreshCw />
-                  </IconButton>
-                  <IconButton
-                    label={`Remove ${repo.name}`}
-                    onClick={() => hub.removeRepo(repo.url)}
-                  >
-                    <Trash2 />
-                  </IconButton>
-                </SettingsRow>
-              ))}
-            </RowGroup>
+                  Check followed
+                </Button>
+              </div>
+              <RowGroup aria-label="Added repos">
+                {repos.map((repo) => {
+                  const isFollowed = Boolean(followedMap[repo.url]?.followed);
+                  return (
+                    <SettingsRow
+                      key={repo.url}
+                      label={repo.name}
+                      description={`${extensionCount(repo.extensions)}, ${shortCommit(repo.commit)}${isFollowed ? ", following updates" : ""}`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Text size="caption" tone="muted">
+                          Follow
+                        </Text>
+                        <Switch
+                          aria-label={`Follow updates for ${repo.name}`}
+                          checked={isFollowed}
+                          onCheckedChange={(next) => toggleFollow(repo.url, repo.commit, next)}
+                        />
+                        <IconButton
+                          label={`Rescan ${repo.name}`}
+                          disabled={loading}
+                          onClick={() => void handleFetch(repo.url)}
+                        >
+                          <RefreshCw />
+                        </IconButton>
+                        <IconButton
+                          label={`Remove ${repo.name}`}
+                          onClick={() => hub.removeRepo(repo.url)}
+                        >
+                          <Trash2 />
+                        </IconButton>
+                      </div>
+                    </SettingsRow>
+                  );
+                })}
+              </RowGroup>
+            </div>
           )}
         </DialogBody>
         <DialogFooter>

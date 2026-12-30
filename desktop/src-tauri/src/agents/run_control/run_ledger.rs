@@ -5,6 +5,7 @@ use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use super::tool_policy::RunFacts;
 use super::windows::account_of_window;
+use misty_core::clock::now_ms;
 use misty_core::storage::store::Store;
 
 #[path = "run_usage.rs"]
@@ -13,14 +14,8 @@ pub(crate) use usage::{
     __cmd__agent_run_usage, __tauri_command_name_agent_run_usage, agent_run_usage,
 };
 
-const KEPT_DAYS: i64 = 90;
+const KEPT_DAYS: i64 = 365;
 const KEPT_FILES: usize = 50;
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or_default()
-}
 
 fn store<R: Runtime>(app: &AppHandle<R>) -> Store {
     app.state::<crate::app::runtime::MistyRuntime>()

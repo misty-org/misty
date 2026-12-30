@@ -15,7 +15,7 @@
 //! `spPr` states, since a slide chart sits on the slide rather than on a grid.
 //!
 //! Not drawn, and reported: 3D (drawn flat), radar, surface and bubble families,
-//! `cx:chartSpace` (2016+ charts), and, by name (`SKEL-04`), data labels, line
+//! `cx:chartSpace` (2016+ charts), and, by name, data labels, line
 //! and scatter markers, trendlines, error bars, drop, high-low and series lines,
 //! up-down bars, pie explosion and the data table.
 
@@ -1555,7 +1555,7 @@ fn shows(v: [Option<&c::Boolean>; 5]) -> bool {
     v.into_iter().any(on)
 }
 
-/// Whether a series' or a family's data labels show anything (`SKEL-04`).
+/// Whether a series' or a family's data labels show anything.
 fn labels_shown(d: Option<&c::DLbls>) -> bool {
     let Some(d) = d else { return false };
     if on(d.delete.as_deref()) {
@@ -1596,7 +1596,7 @@ struct SerParts<'a> {
 }
 
 /// Every part of a chart the renderer does not draw, named for the render
-/// report (`SKEL-04`, "nothing lost silently"), each name once per chart.
+/// report ("nothing lost silently"), each name once per chart.
 fn undrawn_parts(space: &c::ChartSpace) -> Vec<&'static str> {
     use c::PlotAreaCharts as P;
     let mut out: Vec<&'static str> = Vec::new();

@@ -35,7 +35,7 @@ type Target = NonNullable<ReturnType<typeof checkFixTarget>>;
 
 // Check names are repository-controlled. Omit paths, links, credentials and
 // oversized/opaque labels. No diff, PR title or body, environment or log data.
-function displayName(name: string, index: number) {
+export function sanitizeCheckName(name: string, index: number) {
   const text = name.trim();
   if (
     !text ||
@@ -50,7 +50,7 @@ function displayName(name: string, index: number) {
 export function buildFixBrokenChecksPrompt({ number, sha, broken }: Target) {
   const data = broken
     .slice(0, 32)
-    .map(({ name, status }, index) => ({ name: displayName(name, index), status }));
+    .map(({ name, status }, index) => ({ name: sanitizeCheckName(name, index), status }));
   return [
     "Investigate the failed checks for pull request #" + number + " at head " + sha + ".",
     "Use only the local checkout you already have permission to use. Verify the repository, pull request and exact head first. Stop and ask me if any are unavailable or have changed.",

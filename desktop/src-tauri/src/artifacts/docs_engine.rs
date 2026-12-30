@@ -23,30 +23,6 @@ pub(crate) async fn docs_close(session_id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) async fn docs_snapshot(session_id: String) -> Result<Value, String> {
-    off_main(move || docs::snapshot(session_id)).await
-}
-
-#[tauri::command]
-pub(crate) async fn docs_action(
-    session_id: String,
-    action: String,
-    payload: Option<Value>,
-) -> Result<Value, String> {
-    off_main(move || docs::action(session_id, action, payload)).await
-}
-
-#[tauri::command]
-pub(crate) async fn docs_undo(session_id: String) -> Result<Value, String> {
-    off_main(move || docs::undo(session_id)).await
-}
-
-#[tauri::command]
-pub(crate) async fn docs_redo(session_id: String) -> Result<Value, String> {
-    off_main(move || docs::redo(session_id)).await
-}
-
-#[tauri::command]
 pub(crate) async fn docs_export(
     session_id: String,
     format: String,

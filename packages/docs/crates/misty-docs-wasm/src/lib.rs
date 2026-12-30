@@ -2,17 +2,17 @@
 
 //! `misty-docs-wasm` — the `wasm-bindgen` façade the browser/webview viewer drives.
 //!
-//! This crate is a **bridge, not an engine** (doc 57 §1): it exposes the existing
+//! This crate is a **bridge, not an engine**: it exposes the existing
 //! Rust pipeline across the JS boundary. One handle, [`WasmDocument`], owns an
 //! imported document, its [`PaginatedLayout`], and the shaper whose font registry
 //! served that pagination — so rendering serves the exact faces layout shaped.
 //!
-//! P1G-001 surface (doc 57 §4.1–4.3): [`open`], [`WasmDocument::page_count`],
+//! The surface: [`open`], [`WasmDocument::page_count`],
 //! [`WasmDocument::page_size`], [`WasmDocument::render_page`]. The text layer,
 //! hit-testing, and editing methods (§4.4–4.6) land in later milestones.
 //!
 //! Units are twips on the model side and device pixels only at the raster
-//! boundary (doc 57 §3): `render_page(i, dpi)` rasterizes at `dpi`, where
+//! boundary: `render_page(i, dpi)` rasterizes at `dpi`, where
 //! `device_px = twip / 1440 * dpi`.
 
 use misty_docs_edit::ParagraphIndex;
@@ -35,7 +35,7 @@ use misty_docs_edit::{
 // still name the engine's type.
 #[cfg(test)]
 use misty_docs_edit::CommonField;
-// The transaction envelope and the ordered revision log (doc 147). Its
+// The transaction envelope and the ordered revision log. Its
 // own `use` line, where the pinned rustfmt sorts it, so a parallel branch adding
 // an import does not conflict here. `misty_docs_edit::apply` is deliberately NOT
 // imported any more: after this change the facade reaches the op set only
@@ -57,7 +57,7 @@ use misty_docs_io::{
 };
 use misty_docs_layout::block::BlockFragment;
 use misty_docs_layout::cascade::{StyleCascade, requested_font_family};
-// Formatting marks (`docs/153` "Show non-printing characters"): the paint-only
+// Formatting marks ("Show non-printing characters"): the paint-only
 // overlay `compose_page_with` appends after a page's content. Separate `use`
 // lines, where the pinned rustfmt sorts them, so a parallel lane adding an
 // import does not conflict here.
@@ -211,22 +211,20 @@ mod references;
 mod toc;
 
 // Own line (anti-conflict): table style options, text and tables, split,
-// cell shifts, nesting and text direction (`docs/153` table rows).
+// cell shifts, nesting and text direction.
 mod table_tools;
 
 // Own line (anti-conflict): Paste as picture, the clipboard laid out and
-// painted by the engine (`docs/153` `text.paste-as-picture`).
+// painted by the engine.
 mod picture_insert;
 
-// Own line (anti-conflict): Word's Edit Points on a shape (`docs/153`
-// `object.edit-points`).
+// Own line (anti-conflict): Word's Edit Points on a shape.
 mod shape_points;
 
 // Own line (anti-conflict): the Borders and Shading dialog, table text
-// wrapping and positioning, and Draw Table (`docs/153` table rows).
+// wrapping and positioning, and Draw Table.
 mod table_layout;
-// Own line (anti-conflict): shape effects — the outer shadow (`docs/153`
-// `object.shape-shadow`).
+// Own line (anti-conflict): shape effects — the outer shadow.
 mod object_effects;
 
 // What each copied paragraph IS (heading, list item, table cell), so the
@@ -254,14 +252,13 @@ mod compare_view;
 // it exists.
 mod quantity;
 
-// The password on the editing restriction: Word's verifier, written and checked
-// (`docs/153` `review.protection-password`, ADR-052 as amended).
+// The password on the editing restriction: Word's verifier, written and
+// checked.
 mod review_protection;
-// Review ▸ Display for review ▸ Original: a throwaway copy with every change rejected
-// (`docs/153` `review.display-mode-original`).
+// Review ▸ Display for review ▸ Original: a throwaway copy with every change
+// rejected.
 mod review_display;
-// Footnotes and endnotes: the options dialog, next/previous note, convert
-// (`docs/153` `page.note.settings`, `page.note.goto`, `page.note.convert`).
+// Footnotes and endnotes: the options dialog, next/previous note, convert.
 mod notes_settings;
 
 // Reading a shared snapshot: normalized JSON with its media.
@@ -273,11 +270,6 @@ mod snapshot_package;
 // write and the gate that decides when the write survives a save.
 mod chart;
 
-// A PDF-origin session: the lazily loaded PDF module imports,
-// this module opens its package, and the byte-preserving save calls back into
-// that module for the hayro half. No PDF reader is linked here.
-mod pdf_import;
-
 // Header and footer band commands: Link to Previous, Remove, page-number
 // positions. Its own module for the reason `objects`
 // gives; the lowerings are `misty_docs_command::sections`, shared with agents.
@@ -288,13 +280,13 @@ mod accessibility_check;
 mod content_controls;
 mod form_roles;
 
-// Regular-expression Find & Replace (`docs/153` shell.find-regex).
+// Regular-expression Find & Replace.
 mod find_text;
 
-// Print ▸ Selection: a throwaway copy holding only the selection (`docs/153` shell.print-selection).
+// Print ▸ Selection: a throwaway copy holding only the selection.
 mod print_selection;
 
-// Insert ▸ Text from file: another document merged at the caret (`docs/153` page.textFromFile).
+// Insert ▸ Text from file: another document merged at the caret.
 mod insert_file;
 
 // Edit the text in a picture: a scan's line boxes and the patch an edit erases the ink with.
@@ -323,11 +315,10 @@ fn viewer_limits() -> PackageLimits {
 
 /// The largest document the browser editor will admit, in top-level blocks.
 ///
-/// **Measured, through the browser, with the committed probe**
-/// `webapp/tests/e2e/viewer-ceiling-measurement.spec.mjs`
-/// (`MEASURE_VIEWER_CEILING=1 npx playwright test viewer-ceiling-measurement`;
-/// macOS arm64, headless Chromium, release wasm, the owner's own 32-byte line
-/// repeated). "wasm" is `WebAssembly.Memory.buffer.byteLength` after the open —
+/// **Measured, through the browser** (`MEASURE_VIEWER_CEILING=1 npx playwright
+/// test viewer-ceiling-measurement`; macOS arm64, headless Chromium, release
+/// wasm, the owner's own 32-byte line repeated). "wasm" is
+/// `WebAssembly.Memory.buffer.byteLength` after the open —
 /// linear memory never shrinks, so that reading *is* the high-water mark, and
 /// it is the number that decides whether a document opens at all. "last page"
 /// is whether the host can scroll to the final page and find ink on it:
@@ -352,7 +343,7 @@ fn viewer_limits() -> PackageLimits {
 /// **Windowing is what made these sizes hold at all.** At the same 262,14x
 /// block count the windowed path holds **592 MB against 1,222 MB** and opens no
 /// slower, which is why 1,303,306 paragraphs fit in 2.5 GB of a wasm32 address
-/// space instead of the 4.14 GiB `docs/113` §6.4 measured for the whole path,
+/// space instead of the 4.14 GiB the design measured for the whole path,
 /// which did not fit at all.
 ///
 /// **What moved the constant from 700,000 to 1,800,000 is the HOST, not the
@@ -375,7 +366,7 @@ fn viewer_limits() -> PackageLimits {
 /// this shape the host's own 64 MiB file cap binds first anyway, at ~2.1 M
 /// lines.
 ///
-/// Timing is the noisy half, as it was in `docs/113` §6.4: the same 1,800,000
+/// Timing is the noisy half, as it was in the design: the same 1,800,000
 /// open measured 47.2 s and 53.1 s, and 1,500,000 measured 99.7 s on a busier
 /// machine than the 2,000,000 row's 56.1 s, while each row's wasm figure
 /// reproduced to the megabyte. Opening is still linear in blocks and still
@@ -387,7 +378,7 @@ fn viewer_limits() -> PackageLimits {
 ///
 /// ## Every row above is time to COMPLETE, and that is the wrong question
 ///
-/// `docs/116`. The probe now also reports the longest single main-thread task,
+/// The probe now also reports the longest single main-thread task,
 /// because "it completed in 47 s" and "the tab was dead for 47 s" are the same
 /// number describing different things, and only the second one is what the
 /// reader experiences. Measured on the owner's file: **17,077 ms blocked, then
@@ -490,6 +481,10 @@ fn viewer_text_limits() -> PlainTextLimits {
 fn viewer_admission_error(bytes: &[u8]) -> Option<String> {
     if bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"{\\rt") {
         return None;
+    }
+    // One made only of text would otherwise open as plain text.
+    if bytes.starts_with(b"%PDF-") {
+        return Some("This is a PDF. It can be read, but not opened as a document.".to_owned());
     }
     let lines = bytes.iter().filter(|byte| **byte == b'\n').count() + 1;
     (lines > MAX_VIEWER_BLOCKS).then(|| too_many_blocks(lines))
@@ -642,17 +637,17 @@ pub struct WasmDocument {
     /// This used to be `(document.id() >> 64) ^ 0xED17…`, a constant every replica
     /// of one document computed identically — so two replicas minted identical ids
     /// for different nodes from the first edit, and a session had to refuse every
-    /// arrival that introduced one (`152` §4.4).
+    /// arrival that introduced one.
     edit_ids: IdGenerator,
     /// The document's own history, as an ordered append-only chain of committed
-    /// transactions (doc 147 §3.3). Every mutation — a keystroke, an
+    /// transactions. Every mutation — a keystroke, an
     /// undo, a redo — appends one commit and advances one revision.
     ///
     /// **Undo and redo are reads of this**, not a second store beside it. There
     /// used to be two flat `Vec` history stacks here and no revision chain at
-    /// all, which is how ADR-005 came to be honoured nowhere: the flat stacks
-    /// carried the inverses, the forward operations were thrown away, and
-    /// nothing could replay, rebase or transform them.
+    /// all, which is how the design came to be honoured nowhere: the flat
+    /// stacks carried the inverses, the forward operations were thrown away,
+    /// and nothing could replay, rebase or transform them.
     log: RevisionLog,
     /// Mints transaction identities for this session. Monotonic and never
     /// reused, including after Undo — the same rule `edit_ids` and
@@ -674,7 +669,7 @@ pub struct WasmDocument {
     editing_a_form_field: bool,
     /// Who fills which content control: a sidecar, not the document (`form_roles.rs`).
     form_roles: form_roles::FormRoles,
-    /// What **this participant** is allowed to do — `152` §10 Q4's host-signed grant,
+    /// What **this participant** is allowed to do — the host-signed grant,
     /// as the engine sees it after the host has verified the token.
     ///
     /// [`Capabilities::local`] until a host says otherwise, which is the standalone
@@ -697,7 +692,7 @@ pub struct WasmDocument {
     /// Deliberately NOT the same number as `log.head()`, which is the DOCUMENT
     /// revision: one transaction advances both, but a re-layout advances only
     /// this. Collapsing them would make a repaint look like an edit to anything
-    /// replaying the chain (doc 147 §3.3).
+    /// replaying the chain.
     revision: u32,
     /// Word, character and paragraph totals, kept incrementally across text
     /// edits so the status bar's per-keystroke read is `O(edit)`.
@@ -744,15 +739,14 @@ pub struct WasmDocument {
     /// is the one geometry reads, and it is idempotent by construction. Empty
     /// outside reflow.
     reflow_table_scroll: BTreeMap<NodeId, Twip>,
-    /// docs/108 phase 2. While `Some`, paragraph formatting applied through
+    /// While `Some`, paragraph formatting applied through
     /// `apply_paragraph_props_as` or `apply_indent_props` is recorded as a tracked
     /// `w:pPrChange`, dated with the inner value. The host scopes it to ONE command
     /// — set, run, clear — so it can never track an Editing-mode change or a review
     /// decision by being left on.
     paragraph_tracking: Option<Option<String>>,
-    /// Which non-printing characters the renderer paints — Word's ¶ button,
-    /// ONLYOFFICE's `mniHiddenChars` (set through
-    /// `set_formatting_marks`).
+    /// Which non-printing characters the renderer paints — Word's ¶ button (set
+    /// through `set_formatting_marks`).
     ///
     /// **A view, and a paint-only one.** It is handed to `compose_page_with`
     /// when a page is rasterized and reaches no function that measures, so
@@ -768,7 +762,7 @@ pub struct WasmDocument {
     /// a separate, saved tier that this is SEEDED from at open and never written
     /// back to by a viewer's own toggling. `NodeId`s are minted at import, so
     /// persisting a live fold set would restore one document's folds onto another
-    /// open's ids — which is why ADR-049's "lives beside `docReflow` in
+    /// open's ids — which is why the "lives beside `docReflow` in
     /// `prefs.mjs`" sentence is wrong and has been corrected there.
     ///
     /// Empty for a windowed body: `fold_refusal` says why, with a reason, rather
@@ -927,8 +921,8 @@ impl HistoryKind {
 
     /// Whether `label` names a conversion the editor made by itself as the user
     /// typed (AutoCorrect, AutoFormat). Undoing one gives back exactly what was
-    /// typed with the caret after it, ready to keep typing, as Word, Google Docs
-    /// and ONLYOFFICE do; it never selects the restored text, which the next
+    /// typed with the caret after it, ready to keep typing, as Word and Google
+    /// Docs do; it never selects the restored text, which the next
     /// keystroke would replace. O(1).
     fn is_automatic_label(label: &str) -> bool {
         label == Self::AutoCorrect.label() || label == Self::AutoFormat.label()
@@ -1055,8 +1049,8 @@ impl core::fmt::Debug for WasmDocument {
 ///
 /// Errors (bad ZIP, admission failure, import failure) throw a JS `Error`.
 ///
-// TODO(P1G-003+): surface the structured `SdkError` `code`/`severity` and the
-// import compatibility report on the thrown error, per doc 57 §5.5, so the host
+// TODO: surface the structured `SdkError` `code`/`severity` and the
+// import compatibility report on the thrown error, so the host
 // can show "opened with N unsupported constructs" instead of only a message.
 #[wasm_bindgen]
 pub fn open(bytes: &[u8]) -> Result<WasmDocument, JsValue> {
@@ -1067,7 +1061,7 @@ pub fn open(bytes: &[u8]) -> Result<WasmDocument, JsValue> {
 ///
 /// The About dialog needs a version to show, and a string typed into the HTML
 /// would be a number on a user-facing surface that no committed artifact backs
-/// — the failure mode `105` EV-002 exists for, where a page claimed 19
+/// — the failure mode an earlier change exists for, where a page claimed 19
 /// construct families against 26 in the data. `CARGO_PKG_VERSION` cannot drift
 /// from the manifest, because it IS the manifest.
 #[wasm_bindgen(js_name = engineVersion)]
@@ -1220,16 +1214,8 @@ impl WasmDocument {
             && !matches!(mode, ExportMode::ExactIfUnchanged)
             && self.revision != 0;
         let statistics = refresh.then(|| self.current_statistics());
-        // A PDF opened here and saved as PDF is `misty-docs-io`'s PDF-session save:
-        // before any edit the original file, byte for byte
-        // (MF-I4); edited, an incremental update when that is safe, through the
-        // PDF module's plan; otherwise the semantic writer, reported. Any other
-        // document saved as PDF is the semantic writer.
-        let pdf_session = self
-            .format_state
-            .source
-            .as_ref()
-            .is_some_and(|source| misty_docs_io::pdf_retained_original(source).is_some());
+        // PDF is written with this session's shaper, so the faces the host
+        // registered are the ones laid out and embedded.
         let artifact = if format.as_str() == formats::PDF {
             let request = ExportRequest {
                 document: &self.document,
@@ -1238,17 +1224,9 @@ impl WasmDocument {
                 source_unchanged: self.revision == 0,
                 mode,
             };
-            let semantic = |request: ExportRequest<'_>| {
-                PdfAdapter::default().export_with_shaper(request, &self.shaper)
-            };
-            if pdf_session {
-                pdf_import::with_planner(|planner| {
-                    misty_docs_io::export_pdf_session(request, planner, &semantic)
-                })
-            } else {
-                semantic(request)
-            }
-            .map_err(|error| format!("export {format}: {error}"))?
+            PdfAdapter::default()
+                .export_with_shaper(request, &self.shaper)
+                .map_err(|error| format!("export {format}: {error}"))?
         } else {
             let registry = builtin_registry_with_limits(viewer_limits(), viewer_text_limits());
 
@@ -1268,12 +1246,6 @@ impl WasmDocument {
                 let copy = person
                     .clone()
                     .map(|person| save_identity::with_person(document, person));
-                // A PDF-origin session saved as anything but PDF has no
-                // envelope that writer could use: a flowing PDF opens as a
-                // DOCX-shaped document, and offering the DOCX
-                // writer the PDF's envelope would only report a source it
-                // cannot read.
-                let source = source.filter(|source| source.format().as_str() != formats::PDF);
                 registry.export(
                     &format,
                     ExportRequest {
@@ -1312,7 +1284,7 @@ impl WasmDocument {
 
     /// The number of laid-out pages.
     ///
-    /// A windowed body takes it from the measure tier, which `docs/113` §6.4
+    /// A windowed body takes it from the measure tier, which the design
     /// measured as identical to `paginate_document`'s (29,621 pages on the
     /// owner's file) — reporting the resident window's length here would tell
     /// a host with 29,621 pages that it had five, and every page past the
@@ -1394,7 +1366,7 @@ impl WasmDocument {
     /// # Errors
     ///
     /// Throws for a document laid out one window at a time: the markup view is
-    /// a **second** whole-document layout, which is the peak `docs/113` §6.4
+    /// a **second** whole-document layout, which is the peak the design
     /// measured at 4.14 GiB on the owner's file. Silently leaving the preview
     /// off would be worse — the host's toggle would read "on" while nothing on
     /// screen had changed.
@@ -1411,7 +1383,7 @@ impl WasmDocument {
     }
 
     /// Chooses which non-printing characters `renderPage` paints — Word's ¶
-    /// button and its *Display* options, ONLYOFFICE's `mniHiddenChars`.
+    /// button and its *Display* options.
     ///
     /// `patch` is a JSON object. Every key is optional and an omitted key is
     /// **left as it was**, so the five individual toggles of Word's *Display*
@@ -1428,9 +1400,7 @@ impl WasmDocument {
     /// | `color` | `"#rrggbb"` / `"#rrggbbaa"`, or `null` to take **the line's own ink** |
     ///
     /// `color: null` is the default and should normally stay that way: it is what
-    /// keeps a mark visible on a dark page, and it is the ONLYOFFICE defect this
-    /// deliberately does not reproduce — they hard-code black for the tab and
-    /// break marks, so those vanish in their dark theme.
+    /// keeps a mark visible on a dark page, where hard-coded black would vanish.
     ///
     /// Returns the resulting state as JSON (the same shape
     /// [`formatting_marks`](Self::formatting_marks) returns), so a host can bind
@@ -1496,8 +1466,8 @@ impl WasmDocument {
     /// wider than the reading column keeps its widths and scrolls sideways,
     /// an image wider than it has been fitted to it,
     /// a page- or
-    /// margin-anchored drawing keeps its paper-relative position (`docs/151` §8
-    /// item 1 is still open), a footnote lands at a tile bottom rather than a page
+    /// margin-anchored drawing keeps its paper-relative position (the design is
+    /// still open), a footnote lands at a tile bottom rather than a page
     /// bottom, and a `PAGE`/`NUMPAGES` field prints a refusal because a tile index
     /// is not a page number. A document with none of these gets
     /// an empty list, which is the point: the old fixed list told every reader
@@ -1521,11 +1491,9 @@ impl WasmDocument {
     ///   twips is a quarter of an inch — and an inverted argument order, at the
     ///   seam rather than in a layout nobody can read;
     /// - a document laid out one page-window at a time. Reflow's defining promise
-    ///   is that the document stays EDITABLE in it, which is where we diverge from
-    ///   ONLYOFFICE's read-only reader mode — and a windowed body is already
+    ///   is that the document stays EDITABLE in it, and a windowed body is already
     ///   read-only (`apply_group` refuses every mutation on one). So reflow cannot
-    ///   keep its promise there, and `docs/151` §4.5 row 7's "make it a windowed
-    ///   variant" is answered as an honest refusal instead.
+    ///   keep its promise there, and it is refused honestly instead.
     #[wasm_bindgen(js_name = setLayoutView)]
     pub fn set_layout_view(
         &mut self,
@@ -1650,8 +1618,8 @@ impl WasmDocument {
     ///
     /// It is a getter rather than only an error because a host must be able to
     /// **show a disabled control with a reason** instead of a control that
-    /// looks live and then refuses — `SKILL.md` §10, "never a dead control".
-    /// The host does not read it yet; `docs/113` §8 records that as the work
+    /// looks live and then refuses — the house rule, "never a dead control".
+    /// The host does not read it yet; the design records that as the work
     /// this seam exists for, rather than leaving it to be discovered.
     #[wasm_bindgen(getter, js_name = editingUnavailableReason)]
     #[must_use]
@@ -1668,7 +1636,7 @@ impl WasmDocument {
     #[must_use]
     pub fn can_undo(&self) -> bool {
         // Derived: a backward walk of the revision chain, in which each undo
-        // commit cancels the edit before it (doc 147 §3.4). Bounded by the log's
+        // commit cancels the edit before it. Bounded by the log's
         // group bound, so O(1) in document size.
         self.log.undo_target().is_some()
     }
@@ -1770,12 +1738,12 @@ impl WasmDocument {
 
     // ---- Selection & copy ----------------------------------------
     //
-    // The interaction pipeline of doc 58: a page-local point resolves to a model
-    // anchor (`hitTest`); anchors form a `Selection` the frontend draws from
-    // engine geometry (`caretRect`/`selectionRects`) so the highlight matches the
-    // raster exactly; `copyText` is the first read-only action over a selection.
-    // All positions are `NodeId` (32-hex string) + node-relative UTF-8 byte
-    // offset — the layout anchor space (doc 58 §3).
+    // The interaction pipeline of the design: a page-local point resolves to a
+    // model anchor (`hitTest`); anchors form a `Selection` the frontend draws
+    // from engine geometry (`caretRect`/`selectionRects`) so the highlight
+    // matches the raster exactly; `copyText` is the first read-only action over a
+    // selection. All positions are `NodeId` (32-hex string) + node-relative UTF-8
+    // byte offset — the layout anchor space.
 
     /// Resolves a page-local point (twips) on 1-based `page` to the nearest caret
     /// anchor. Returns `undefined` if the page has no lines. `zone` is `"content"`
@@ -1885,13 +1853,10 @@ impl WasmDocument {
     /// The `a:hlinkClick` of the drawing under a page-local point, if it has
     /// one.
     ///
-    /// Outermost first. A group's own link wins over a linked child's, which is
-    /// what ONLYOFFICE does (`DrawingObjectsHandlers.handleGroup` asks the group
-    /// before iterating its children) and the only precedence verified against a
-    /// real implementation. The owner's Medical Incident Report Form puts the
-    /// same URL on every child of a group and none on the group, so both orders
-    /// agree there; this matters only for a document that disagrees with itself,
-    /// and then we behave like the editor people are coming from.
+    /// Outermost first. A group's own link wins over a linked child's, because
+    /// the group is what the reader sees as one object. When the same URL is on
+    /// every child of a group and none on the group, both orders agree; this
+    /// matters only for a document that disagrees with itself.
     fn drawing_link_at(
         &self,
         page: u32,
@@ -1953,8 +1918,8 @@ impl WasmDocument {
 
     /// The selectable object (drawing/image/text box) under a page-local point
     /// (twips) on 1-based `page`, or `undefined` if the point hits no object —
-    /// the object-selection counterpart of [`hit_test`](Self::hit_test) (docs/85
-    /// §3.1 `HitTarget::InlineObject`). The frontend calls this *before* text
+    /// the object-selection counterpart of [`hit_test`](Self::hit_test)
+    /// (`HitTarget::InlineObject`). The frontend calls this *before* text
     /// hit-testing: a hit selects the object as a unit (`Selection::Object`), a miss falls through to a text caret. Read-only; no mutation.
     ///
     /// Scope: inline images/text boxes in top-level body paragraphs
@@ -2390,8 +2355,7 @@ impl WasmDocument {
     /// Every selectable object in the document, in paint order, as JSON. Each
     /// entry carries the stable `{surface, root, subject, path}` reference,
     /// compatibility alias `node = subject`, `kind`, `page`, legacy `anchored`,
-    /// and the explicit structural capability bits consumed by the host
-    /// (docs/101 UXOBJ-001/002).
+    /// and the explicit structural capability bits consumed by the host.
     ///
     /// Floating objects are otherwise reachable only by pointing at them:
     /// `objectAt` needs a coordinate, so a keyboard user cannot select an image
@@ -2413,7 +2377,7 @@ impl WasmDocument {
 
     /// The placed rectangle of the object `node`, as `[page, xTwip, yTwip,
     /// wTwip, hTwip]` — the geometry the frontend paints the selection outline
-    /// from (docs/85 §3.3 `objectRect`). Empty if `node` is not a currently
+    /// from (`objectRect`). Empty if `node` is not a currently
     /// placed selectable object.
     #[wasm_bindgen(js_name = objectRect)]
     #[must_use]
@@ -2427,10 +2391,10 @@ impl WasmDocument {
     }
 
     /// The supported resize-handle centers of the selected object `node`, as a
-    /// flat `[page, cxTwip, cyTwip, kind]` per handle (docs/85 §3.3
-    /// `objectHandles`), in the order NW, N, NE, E, SE, S, SW, W (`kind` = that
+    /// flat `[page, cxTwip, cyTwip, kind]` per handle (`objectHandles`), in the
+    /// order NW, N, NE, E, SE, S, SW, W (`kind` = that
     /// index). Every resizable object — inline or floating — offers all eight,
-    /// which is what Word, Google Docs and ONLYOFFICE offer and what a user
+    /// which is what Word and Google Docs offer and what a user
     /// reaches for. The carrier decides what the COMMIT writes, not which grips
     /// exist: a float updates anchor and extent together, an inline updates its
     /// extent and keeps the flow origin the paragraph gave it (so a north or
@@ -2513,8 +2477,7 @@ impl WasmDocument {
     /// This is [`object_rect`](Self::object_rect) plus the one fact a host
     /// cannot derive from a rectangle. It exists because chrome for a rotated
     /// object needs BOTH: the frame says how big the object is in its own space
-    /// (which is what a resize drag computes in, exactly as ONLYOFFICE's
-    /// `hitToHandles` inverts the transform before hit-testing), and the angle
+    /// (which is what a resize drag computes in), and the angle
     /// says where that space sits on the page.
     ///
     /// The angle is in THOUSANDTHS of a degree rather than OOXML's 60000ths
@@ -2569,7 +2532,7 @@ impl WasmDocument {
     }
 
     /// Commits the final page-local rectangle of one handle drag as a single
-    /// exact-inverse history action (`UXOBJ-003`, doc 101 §7.3). Inline objects
+    /// exact-inverse history action. Inline objects
     /// replace extent only and therefore accept rectangles whose top-left did
     /// not move. Floating drawings/text boxes replace extent plus a canonical
     /// page-relative anchor. Eligible groups additionally scale their outer
@@ -2831,8 +2794,8 @@ impl WasmDocument {
     /// "the only shape a shape takes in this model", and a lone autoshape Word
     /// writes imports the same way. `resolve_object_boxes` therefore reports the
     /// LEAF as the subject and the GROUP as the root; the host reads
-    /// `subject != root` as "a child inside a group"
-    /// (`webapp/src/object_traversal.mjs`), so the pointer drag, the arrow nudge
+    /// `subject != root` as "a child inside a group" (misty-ui's
+    /// `docs/src/object_traversal.ts`), so the pointer drag, the arrow nudge
     /// and the Shift+arrow nudge all arrive at `moveGroupChildBy`.
     ///
     /// Moving the leaf's `a:xfrm` offset moves what is PAINTED and nothing else.
@@ -3099,7 +3062,7 @@ impl WasmDocument {
 
     /// Inserts a picture at the caret `(node, offset)`. The host supplies the
     /// decoded `bytes`, its natural size in EMU, and the `mime` (the engine owns
-    /// no image codec — see docs/85 §Q8). The bytes are registered as a media
+    /// no image codec). The bytes are registered as a media
     /// part and referenced by a fresh inline `Drawing`, inserted as one undoable
     /// action. Rejects an unsupported image type. `mime` is one of image/png,
     /// image/jpeg, image/gif, image/bmp, image/tiff, image/webp.
@@ -3138,7 +3101,7 @@ impl WasmDocument {
         // entry behind; redo re-inserted a drawing whose media entry it had never removed,
         // which happened to work; and a session would have fanned out a drawing pointing at
         // media no other replica had, which is a dangling reference and not a harmless
-        // orphan. `147`/ADR-005 say every mutation is an operation.
+        // orphan. The design says every mutation is an operation.
         //
         // The BYTES are not in the operation: they live in the host resource map keyed by
         // this part name, which is the same split import and export use — the model holds
@@ -3296,7 +3259,7 @@ impl WasmDocument {
             preset: None,
             adjustments: Vec::new(),
             // Insert-shape authors a preset, never a freeform: there is no
-            // Edit-Points gesture yet (docs/119 §6 "out of scope").
+            // Edit-Points gesture yet ("out of scope").
             path: None,
             // A line is a stroke, not a filled region; filling one would paint a
             // rectangle behind a hairline.
@@ -3379,10 +3342,10 @@ impl WasmDocument {
     /// placeholder. The node is inserted first so the projection is never
     /// momentarily anchored to nothing, and both land in one transaction, so one
     /// undo removes both. (`Document::validate` no longer *refuses* a projection
-    /// whose anchor is absent — `109` HF-257 made that state tolerated, because a
-    /// positional removal cannot carry the sidecar entry out with the node. The
-    /// order here is therefore hygiene rather than a requirement, and the
-    /// requirement it replaced is recorded in `validate_charts`.)
+    /// whose anchor is absent — an earlier change made that state tolerated,
+    /// because a positional removal cannot carry the sidecar entry out with the
+    /// node. The order here is therefore hygiene rather than a requirement, and
+    /// the requirement it replaced is recorded in `validate_charts`.)
     ///
     /// # Saving
     ///
@@ -3391,9 +3354,8 @@ impl WasmDocument {
     /// when the chart names a workbook the package contains, its own `_rels` —
     /// for a chart object whose part is not in the retained side table and whose
     /// projection is [`ChartCoverage::Complete`](misty_docs_model::v1::ChartCoverage::Complete), which is exactly the flag
-    /// `ChartCoverage::permits_regeneration` gates on. That closes `109` HF-256;
-    /// before it, saving an inserted chart emitted a relationship pointing at a
-    /// part the package did not contain.
+    /// `ChartCoverage::permits_regeneration` gates on. Before that, saving an inserted chart
+    /// emitted a relationship pointing at a part the package did not contain.
     ///
     /// Every family `chart_group_for_kind` admits is a family that writer can
     /// emit. The property is held by the writer's own `match` on
@@ -3668,7 +3630,7 @@ impl WasmDocument {
     }
 
     /// The plain text a selection covers — the first (read-only) action of the
-    /// interaction pipeline (doc 58 §4). Walks the model between the two anchors
+    /// interaction pipeline. Walks the model between the two anchors
     /// in document order, slicing each node's shaped text at the byte offsets and
     /// joining paragraphs with `\n`. Empty if either anchor is unknown.
     ///
@@ -3691,7 +3653,7 @@ impl WasmDocument {
     }
 
     /// The selection as a rich-run clipboard fragment, serialized as JSON (the
-    /// internal payload doc 67's "rich clipboard" row calls for): paragraph
+    /// internal payload the "rich clipboard" row calls for): paragraph
     /// breaks, run formatting (bold/italic/underline/strike/size/color/
     /// highlight/vertAlign/font), and hyperlink targets. Scoped to paragraph
     /// text — a `Table` block or any exotic inline (field, content control,
@@ -4379,7 +4341,7 @@ impl WasmDocument {
             .unwrap_or_else(TextMatch::none)
     }
 
-    // ---- Editing — the mutating side of the doc 58 pipeline ---------
+    // ---- Editing — the mutating side of the pipeline ---------
     //
     // Edits enter ONLY through these semantic methods (I1); JS never constructs an
     // `Operation`. Each applies a closed-set op on `v1::Document` (I2), records its
@@ -4629,10 +4591,9 @@ impl WasmDocument {
         .map_err(to_js)
     }
 
-    /// Word's Shape Outline ▸ Dashes and ▸ Arrows, and ONLYOFFICE's line type and
-    /// begin / end arrow styles: sets the dash pattern and the two line ends of
-    /// a shape's outline or a picture's border, as one undoable action that keeps
-    /// the colour and the weight.
+    /// Word's Shape Outline ▸ Dashes and ▸ Arrows: sets the dash pattern and the
+    /// two line ends of a shape's outline or a picture's border, as one undoable
+    /// action that keeps the colour and the weight.
     ///
     /// `dash` is a `DashStyle` token (`dot`, `dash`, `largeDash`, `dashDot`,
     /// `largeDashDot`, `largeDashDotDot`, `systemDash`, `systemDot`, …) or
@@ -4870,13 +4831,13 @@ impl WasmDocument {
     /// one-way door and the feature would be worse than not having it.
     ///
     /// **Who may do this: the local reader, and nobody else is checked.** There is
-    /// no participant grant yet (`152` §10 Q4), so any host that can open the
+    /// no participant grant yet, so any host that can open the
     /// document can lift its restriction — which is exactly what Word does with an
     /// **unpassworded** restriction. A password the file carries is kept and saved
-    /// but never asked for or verified: ADR-052 records that this is policy rather
-    /// than security, and verifying `w:hash`/`w:salt` would advertise a boundary
-    /// that does not exist (the legacy hash is removable by editing one XML
-    /// attribute). The value installed here carries NO verifier, so lifting or
+    /// but never asked for or verified: the design records that this is policy
+    /// rather than security, and verifying `w:hash`/`w:salt` would advertise a
+    /// boundary that does not exist (the legacy hash is removable by editing one
+    /// XML attribute). The value installed here carries NO verifier, so lifting or
     /// changing a passworded restriction removes the password — what Word leaves
     /// after its own Stop Protection — and Undo restores the old value, verifier
     /// and all. `documentProtection().password` lets the host say so first.
@@ -5048,7 +5009,7 @@ impl WasmDocument {
     /// Every **paragraph-spanning** complex field as `id\tinstruction`, in ascending
     /// id order.
     ///
-    /// The host-facing name for what `docs/128` calls a field range: a complex field
+    /// The host-facing name for what the design calls a field range: a complex field
     /// whose `w:fldChar` markers sit in different paragraphs, which is the only way a
     /// table of contents — one paragraph per entry — can be a field at all. A field
     /// that fits inside one paragraph is an inline field and does NOT appear here;
@@ -5265,7 +5226,7 @@ impl WasmDocument {
     /// The Tab key in body text: a real tab character (`InlineNode::Tab`, Word's
     /// `<w:tab/>`) replacing the selection, as one undoable action.
     ///
-    /// Word, Google Docs and ONLYOFFICE all type a tab here; the editor used to
+    /// Word and Google Docs both type a tab here; the editor used to
     /// indent the whole paragraph instead, wherever the caret was, so there was
     /// no keystroke at all that typed one. The host keeps Tab's structural
     /// meanings — next cell in a table, demote at the start of a list item,
@@ -5306,8 +5267,8 @@ impl WasmDocument {
     }
 
     /// Ctrl+Enter / Ctrl+Shift+Enter: an explicit **page** or **column** break at
-    /// the caret — the first two items of both Word's and ONLYOFFICE's Breaks menu
-    /// (`docs/130` 4.3). `kind` is `"page"` or `"column"`.
+    /// the caret — the first two items of Word's Breaks menu. `kind` is `"page"`
+    /// or `"column"`.
     ///
     /// **No new operation**, and no new layout code either. `w:br` is an inline
     /// node, so this is the `InsertInlineObject`/`RemoveInlineObject` pair
@@ -5315,7 +5276,7 @@ impl WasmDocument {
     /// paginated an *imported* page break: flow turns a trailing `BreakKind::Page`
     /// into `LineBreak::Page` with `page_break_after`, and the column paginator
     /// answers that with a new page and `LineBreak::Column` with the next column.
-    /// The gap `docs/130` found was authoring, not capability.
+    /// The gap the design found was authoring, not capability.
     ///
     /// Refuses, naming the container, where a forced break would be stored and then
     /// ignored — a table cell, a text box, a content control, a header or footer, a
@@ -5854,7 +5815,7 @@ impl WasmDocument {
 
     /// The last caret position of the BODY (Ctrl+End / select-all focus) — never
     /// a footer's, which is where the flat order's last paragraph lives and
-    /// where Ctrl+End used to put the caret (audit CRITIC-01).
+    /// where Ctrl+End used to put the caret.
     #[wasm_bindgen(js_name = lastPosition)]
     #[must_use]
     pub fn last_position(&self) -> Caret {
@@ -6615,11 +6576,9 @@ impl WasmDocument {
 
     /// Ticks or unticks the form checkbox at `node`, as one undoable action.
     ///
-    /// Both competitors agree on this interaction, so none of it is invented.
-    /// ONLYOFFICE's `CInlineLevelSdt.ToggleCheckBox` flips the
-    /// flag and then **rewrites the control's content** to the checked or
-    /// unchecked symbol — the glyph is content, not decoration — and Word does
-    /// the same on a click or on Space. So does this: the flag moves and the
+    /// A click or Space in Word flips the flag and then **rewrites the
+    /// control's content** to the checked or unchecked symbol — the glyph is
+    /// content, not decoration. So does this: the flag moves and the
     /// run inside the control is replaced with the glyph the document itself
     /// declared in `w14:checkedState` / `w14:uncheckedState`, keeping that
     /// run's formatting so a 16pt teal box stays 16pt and teal.
@@ -7452,9 +7411,9 @@ impl WasmDocument {
     /// single-line grid so it is visible. The caret lands in the first cell.
     ///
     /// From a paragraph directly in a table cell the table is NESTED in that
-    /// cell, sized to the cell, as Word and ONLYOFFICE nest it (`docs/153`
-    /// `table.nested`); from anywhere else it goes after the caret's top-level
-    /// body block, as it always has (`table_tools::table_insertion_point`).
+    /// cell, sized to the cell, as Word nests it; from anywhere else it goes
+    /// after the caret's top-level body block, as it always has
+    /// (`table_tools::table_insertion_point`).
     #[wasm_bindgen(js_name = insertTable)]
     pub fn insert_table(
         &mut self,
@@ -8473,7 +8432,7 @@ impl WasmDocument {
         // Every boundary is draggable, including one a merged cell crosses:
         // what moves is the line between two GRID columns, so the
         // cells that have a border there move it, and a merged cell over it keeps
-        // its total width (it spans both columns) — Google Docs' and ONLYOFFICE's
+        // its total width (it spans both columns) — Google Docs'
         // behaviour. This used to refuse the straddled boundary as ambiguous;
         // the grid makes it exact.
         let painted = self.painted_column_widths(table);
@@ -8588,8 +8547,8 @@ impl WasmDocument {
     /// more than the gesture covered.
     ///
     /// Complexity: O(document) to locate the table — the same cost every table
-    /// facade query already pays, and row TBL-15 is the one that fixes it for all
-    /// of them — then O(cells of the table) for the rectangle. Nothing here is
+    /// facade query already pays and that no single one of them can fix alone —
+    /// then O(cells of the table) for the rectangle. Nothing here is
     /// quadratic in the document and it adds no `find_paragraph` scan.
     #[wasm_bindgen(js_name = tableCellRange)]
     #[must_use]
@@ -8683,7 +8642,7 @@ impl WasmDocument {
     /// The engine already accepted an arbitrary rectangle: this calls
     /// `merge_regular_table_selection(original, r0, r1, c0, c1, …)` unchanged, with
     /// the rectangle the selection derives instead of one of the three degenerate
-    /// ones a mode string can name (row TBL-17). No new operation
+    /// ones a mode string can name. No new operation
     /// — a range is a selection, not an operation.
     ///
     /// # Errors
@@ -8721,7 +8680,7 @@ impl WasmDocument {
     /// Sets or clears the background shading of EVERY cell in the range
     /// `anchor_node`..`focus_node`, in one edit.
     ///
-    /// This is the payoff of the cell range and the fix for `docs/109` HF-219:
+    /// This is the payoff of the cell range and what it fixes:
     /// select two cells, shade them, and both shade. Passing the same node twice
     /// is a one-cell range, so this is a superset of
     /// [`setCellShading`](Self::set_cell_shading).
@@ -9025,7 +8984,7 @@ impl WasmDocument {
         // Under reflow the section describes paper this layout is not on, so
         // reading it here would report a 12,240-twip page with 1,440-twip margins
         // for a 6,120-twip tile — and the ruler would be wrong rather than absent.
-        // `docs/151` §6.4 hides the ruler in reflow because there are no page
+        // The design hides the ruler in reflow because there are no page
         // margins to drag; until the shell does, the honest answer is the tile's.
         if self.layout_view.is_reflow() {
             return Ok(RulerGeometry {
@@ -10251,10 +10210,10 @@ impl WasmDocument {
 
     /// All comments and threaded replies, in stable id order, as a typed JSON
     /// array of `ReviewCommentSummaryJson`. This is the typed, single-purpose
-    /// replacement for `reviewSummary`'s nested `comments` array (docs/81
-    /// REVIEW-GAP-022; docs/68 `listComments`); `reviewSummary` keeps working
-    /// unchanged for existing callers. Use [`comment_thread`](Self::comment_thread)
-    /// to fetch just one thread instead of filtering this list by hand.
+    /// replacement for `reviewSummary`'s nested `comments` array (`listComments`);
+    /// `reviewSummary` keeps working unchanged for existing callers. Use
+    /// [`comment_thread`](Self::comment_thread) to fetch just one thread instead of
+    /// filtering this list by hand.
     #[wasm_bindgen(js_name = listComments)]
     #[must_use]
     pub fn list_comments(&self) -> String {
@@ -10265,8 +10224,8 @@ impl WasmDocument {
     /// All tracked-change and formatting revisions, in document order, as a
     /// typed JSON array of `ReviewRevisionSummaryJson`. This is the typed,
     /// single-purpose replacement for `reviewSummary`'s nested `revisions`
-    /// array (docs/81 REVIEW-GAP-022; docs/68 `listRevisions`), using the exact
-    /// same final-with-markup anchor projection; `reviewSummary` keeps working
+    /// array (`listRevisions`), using the exact same final-with-markup anchor
+    /// projection; `reviewSummary` keeps working
     /// unchanged for existing callers.
     #[wasm_bindgen(js_name = listRevisions)]
     #[must_use]
@@ -10278,15 +10237,15 @@ impl WasmDocument {
     /// The comments that overlap one tracked-change/formatting revision —
     /// the typed data (a `ReviewCommentSummaryJson` array, the same shape
     /// [`comment_thread`](Self::comment_thread) returns) backing a review UI
-    /// that threads a comment card beneath the change it discusses (docs/81
-    /// REVIEW-GAP-012, "comment-to-revision overlap mapping"). A comment
+    /// that threads a comment card beneath the change it discusses
+    /// ("comment-to-revision overlap mapping"). A comment
     /// overlaps a revision when their resolved anchor ranges lie in the same
     /// paragraph and intersect in the shared final-with-markup byte space
     /// that both [`list_comments`](Self::list_comments) and
     /// [`list_revisions`](Self::list_revisions) already report. Ordered by
     /// stable comment id. Errs if `revision` is not a known revision id.
     ///
-    /// This is the read/overlap half of REVIEW-GAP-012 and changes no DOCX
+    /// This is the read/overlap half of comment overlap and changes no DOCX
     /// comment-ownership semantics: it invents no model link between a
     /// comment and a revision, it only reports where their existing anchor
     /// ranges coincide. Authoring a reply *to* a revision is `addComment`
@@ -10294,8 +10253,7 @@ impl WasmDocument {
     /// [`list_revisions`](Self::list_revisions)); the new comment then
     /// appears here. A pure deletion revision is zero-width in the
     /// final-with-markup projection, so it cannot itself carry a new
-    /// same-range comment anchor — that authoring case remains deferred
-    /// (docs/81 REVIEW-GAP-012).
+    /// same-range comment anchor — that authoring case remains deferred.
     #[wasm_bindgen(js_name = revisionThread)]
     pub fn revision_thread(&self, revision: &str) -> Result<String, JsValue> {
         self.revision_thread_inner(revision).map_err(to_js)
@@ -10304,10 +10262,10 @@ impl WasmDocument {
     /// Sets or updates the host-supplied review identity that `addComment`,
     /// `replyToComment`, and the `suggest*` tracked-change calls fall back to
     /// when their own `author`/`initials` arguments are omitted. This is the
-    /// explicit host identity seam described in docs/68 and docs/82: the
-    /// engine has no built-in concept of "current user," never reads DOM
-    /// state, and never invents an author — the host calls this once (or
-    /// again whenever its active user changes) instead.
+    /// explicit host identity seam: the engine has no built-in concept of
+    /// "current user," never reads DOM state, and never invents an author — the
+    /// host calls this once (or again whenever its active user changes)
+    /// instead.
     ///
     /// `name` is required and trimmed; passing an empty/whitespace-only name
     /// clears the active identity, after which authoring calls must supply an
@@ -10503,7 +10461,7 @@ impl WasmDocument {
     }
 
     /// Replaces the body text of a comment or reply as one undoable review
-    /// action (docs/81 REVIEW-GAP-011). Works on a thread root or any reply;
+    /// action. Works on a thread root or any reply;
     /// only the target's own body text changes — its threading
     /// (`para_id`/`parent_para_id`, so a reply stays a reply and export's
     /// `w14:paraId`/`w15:paraIdParent` join keys survive reopen), resolved
@@ -10517,7 +10475,7 @@ impl WasmDocument {
     }
 
     /// Deletes a single reply — and any nested replies beneath it — from a
-    /// comment thread as one undoable review action (docs/81 REVIEW-GAP-011),
+    /// comment thread as one undoable review action,
     /// leaving the thread root and every sibling reply intact. Errs if
     /// `reply` is unknown, or if it is a thread root (no `parent_para_id`):
     /// deleting a whole thread is [`delete_comment`](Self::delete_comment)'s
@@ -10810,7 +10768,7 @@ impl WasmDocument {
     /// Suggesting: marks `node`'s paragraph mark as a tracked deletion.
     ///
     /// The author's own pending break is removed outright instead — the paragraph
-    /// mark counterpart of docs/86 decision 2. A break another reviewer inserted is
+    /// mark counterpart of the design. A break another reviewer inserted is
     /// refused: the model holds one revision per mark, and replacing theirs would
     /// silently erase their suggestion. A mark already suggested for deletion moves
     /// the caret and changes nothing.
@@ -11991,10 +11949,7 @@ impl WasmDocument {
 
     // ---- Folding ---------------------------------
     //
-    // ONLYOFFICE has no folding at all — zero `collaps` hits across their
-    // 232-file Word engine, `CDocumentOutline` exposes no Collapse or Expand,
-    // and `w15:collapsed` is discarded structurally. So Word is the standard
-    // here and these four calls are the engine side of it.
+    // Word is the standard here and these four calls are the engine side of it.
     //
     // A fold is a VIEW, like `layout_view` and the review view: it issues no
     // `Operation`, writes nothing into the document, and advances the view epoch
@@ -12061,7 +12016,7 @@ impl WasmDocument {
     /// [`set_fold`](Self::set_fold) because that loop costs ONE re-layout per
     /// heading: a reader who collapsed two hundred headings would pay two
     /// hundred `O(document)` passes to get them back, which is the
-    /// lookup-in-a-loop shape `docs/116` names, one level up. This is one pass.
+    /// lookup-in-a-loop shape the design names, one level up. This is one pass.
     ///
     /// Ids that are not headings **any more**, or not in the document at all,
     /// are skipped rather than refused: the only caller is restoring a set this
@@ -12114,7 +12069,7 @@ impl WasmDocument {
     /// fold would invalidate that measure tier and re-measure the document. The
     /// resume seam already carries the suppression integer
     /// (`MeasureResume::suppress_above_level`), so this is a deliberate hold
-    /// rather than a missing mechanism (`109` FOLD-003).
+    /// rather than a missing mechanism.
     fn fold_refusal(&self) -> Option<String> {
         self.layout
             .is_windowed()
@@ -12158,8 +12113,8 @@ impl WasmDocument {
             .map_err(|error| format!("fold set must be a JSON array of node ids: {error}"))?;
         // ONE walk, collecting every heading, and the requested set is then
         // intersected with it. Asking `is_heading` per id would walk the
-        // document once per id — the lookup-by-id-inside-a-loop shape `SKILL.md`
-        // §8 forbids, and the exact defect that made `documentOutline`
+        // document once per id — the lookup-by-id-inside-a-loop shape the house
+        // rule forbids, and the exact defect that made `documentOutline`
         // quadratic.
         let wanted: BTreeSet<NodeId> = nodes.iter().filter_map(|id| id.parse().ok()).collect();
         let cascade = StyleCascade::new(self.document.definitions());
@@ -12424,7 +12379,7 @@ impl WasmDocument {
     ///
     /// [`Self::block_index_of`]'s answer as an identity rather than a position,
     /// and that difference is the point: an index is invalidated by anything that
-    /// filters the list it indexes into, and since ADR-049 the accessibility
+    /// filters the list it indexes into, and the accessibility
     /// projection omits the blocks inside a collapsed heading's range. The
     /// projection reports the owning block of every node it emits, so a host that
     /// has to find "the caret's table" among them matches an id instead of doing
@@ -12812,7 +12767,7 @@ impl WasmDocument {
     fn undo_inner(&mut self) -> Result<EditResult, String> {
         self.typing_history = None;
         // Read from the chain, not popped off a stack: the group Undo targets is
-        // derived by walking the log backwards (doc 147 §3.4), and its inverse is
+        // derived by walking the log backwards, and its inverse is
         // the concatenation of its commits' inverses, newest commit first.
         let (group, operations) = loop {
             let group = self
@@ -12842,7 +12797,7 @@ impl WasmDocument {
 
     /// The selection an Undo or Redo of `group` hands back.
     ///
-    /// Word, Google Docs and ONLYOFFICE re-select what an Undo restored; this
+    /// Word and Google Docs re-select what an Undo restored; this
     /// editor used to collapse the caret, and after a format undo it landed at
     /// the start of the paragraph (the formatting inverse is a whole-paragraph
     /// `SetInlines`, whose natural caret is offset 0). The span is derived from
@@ -13254,7 +13209,7 @@ impl WasmDocument {
             // The view epoch, and ONLY the view epoch. A mark is paint: the host
             // re-rasters the pages it is showing and nothing re-measures. Bumping
             // `log.head()` here would make a repaint look like an edit to
-            // anything replaying the chain (doc 147 §3.3), and calling a
+            // anything replaying the chain, and calling a
             // re-layout would be a defect however fast it felt — `ComposeOptions`
             // reaches no function that measures, so there is nothing to re-flow.
             self.revision += 1;
@@ -13907,7 +13862,7 @@ impl WasmDocument {
         // Coalescing is now a property of the transaction, not a rewrite of a
         // stack: the commit joins the newest undo group and contributes its own
         // inverse to it, so one Undo still takes the whole word while the log
-        // keeps every keystroke for OT (doc 147 §3.4).
+        // keeps every keystroke for OT.
         let coalesce = if self.merges_with_open_gesture(may_merge, session, start) {
             Coalesce::Continue
         } else {
@@ -14003,8 +13958,8 @@ impl WasmDocument {
     /// Applies `ops` as ONE transaction against the current revision, appends the
     /// resulting commit to the log, and returns the caret the last op rests at.
     ///
-    /// **This is the single boundary for model mutation**, and since doc
-    /// 147 it is also the single boundary for *history*: the transaction is what
+    /// **This is the single boundary for model mutation**, and it is also the
+    /// single boundary for *history*: the transaction is what
     /// allocates the revision, records the forward operations and their inverses,
     /// and decides the undo group. `every_document_mutation_is_a_transaction`
     /// fails the build if a second route appears, if the facade reaches
@@ -14029,21 +13984,17 @@ impl WasmDocument {
     /// `a_refused_operation_leaves_the_document_unchanged` asserts — that a
     /// refused op leaves the document unchanged. The envelope adds one revision
     /// bump, one `Vec` push and at most one mapping step per operation, all
-    /// `O(1)`, so the per-keystroke path stays clone-free and `O(edit)` per
-    /// `docs/107` §4 B1. It deliberately does NOT validate the whole model per
-    /// transaction the way `24`'s Phase-0 pipeline does; that is `O(document)`.
+    /// `O(1)`, so the per-keystroke path stays clone-free and `O(edit)` per the
+    /// design. It deliberately does NOT validate the whole model per
+    /// transaction the way the Phase-0 pipeline does; that is `O(document)`.
     /// Refuses an edit that `w:documentProtection w:edit="forms"` forbids.
     ///
     /// Word locks the body of a forms-protected document and lets only its form
-    /// fields accept input; the owner's loan agreement declares exactly that
-    /// (`w:edit="forms" w:enforcement="1"`) and we let the user type over the
-    /// whole contract.
+    /// fields accept input (`w:edit="forms" w:enforcement="1"`).
     ///
-    /// Enforced HERE, in the engine's one choke point, and not in the host:
-    /// ONLYOFFICE keeps the rule in its controller but leaves the actual
-    /// restriction to its UI layer, so an embedder driving their engine
-    /// directly gets no protection at all. A host that forgets is not a
-    /// document that unlocks.
+    /// Enforced HERE, in the engine's one choke point, and not in the host, so
+    /// an embedder driving the engine directly gets the same protection. A host
+    /// that forgets is not a document that unlocks.
     ///
     /// `w:enforcement="0"` means the setting is remembered but not applied,
     /// which is a real state Word round-trips — so the flag is checked, not
@@ -14051,7 +14002,7 @@ impl WasmDocument {
     fn refuse_if_protected(&self, ops: &[Operation]) -> Result<(), String> {
         // **The grant is the outer gate, and it is outside the form-field exemption too.**
         // A participant's access level is not a question about where their caret is: a
-        // read-only guest in a room may not fill in a form field either, and `152` §10 Q5 is
+        // read-only guest in a room may not fill in a form field either, and the design is
         // the record that a document that asks not to be edited and a participant who is not
         // allowed to edit it are two different questions with one enforcement point. So this
         // is above the `editing_a_form_field` early return, not below it — below it, a
@@ -14195,7 +14146,7 @@ impl WasmDocument {
         // The identity spaces are reserved HERE, once, from this replica's own generator, and
         // travel with the transaction. Everything downstream — `apply`, the log, an undo, a
         // remote replica replaying this step — works from them, which is what makes the same
-        // edit name the same nodes everywhere (doc 150 §9.3). `edit_ids` is still the one
+        // edit name the same nodes everywhere. `edit_ids` is still the one
         // allocator, so a reserved block can never meet a payload id.
         let transaction = Transaction::reserve(
             TransactionId::new(self.next_transaction),
@@ -14269,8 +14220,7 @@ impl WasmDocument {
     /// it applies, so those leave a dangling projection behind instead of
     /// refusing. That is a pre-existing defect of the imported-chart path, not
     /// one this lane introduces, and it needs the removal-footprint classifier
-    /// the transaction crate's `removed_by` already half is. Tracked as
-    /// `109` HF-257.
+    /// the transaction crate's `removed_by` already half is.
     ///
     /// # Complexity, stated rather than implied
     ///
@@ -14282,9 +14232,9 @@ impl WasmDocument {
     ///   named object that is not itself a chart — because a chart can be nested
     ///   inside the removed subtree (a chart in a text box in a group) and
     ///   nothing indexes node → surface yet. It is one walk rather than one per
-    ///   chart, so it is not the quadratic shape `SKILL` §8 forbids, and it is
-    ///   never on the keystroke path: the only operations that reach it are an
-    ///   object delete and the undo of an object insert. `109` HF-184's
+    ///   chart, so it is not the quadratic shape the house rule forbids, and it
+    ///   is never on the keystroke path: the only operations that reach it are
+    ///   an object delete and the undo of an object insert. The
     ///   id → paragraph index is what removes this term; this will use it.
     fn cascade_chart_projections(&self, ops: &[Operation]) -> Vec<Operation> {
         let charts = &self.document.definitions().charts;
@@ -14309,7 +14259,7 @@ impl WasmDocument {
         for op in ops {
             // The two operations that name the node they remove. Everything else is
             // the positional family recorded above; a wildcard rather than 60 explicit
-            // arms because the gap is the point, and closing it is HF-257's job.
+            // arms because the gap is the point, and closing it is the job.
             if let Operation::DeleteObject { object } | Operation::RemoveInlineObject { object } =
                 op
             {
@@ -14934,7 +14884,7 @@ impl WasmDocument {
         // `&mut self` call below, which is why the read is a separate pass.
         let selected = self.selected_properties(start, end);
         // The one paragraph lowering an agent's paragraph and list commands use
-        // too (`docs/181` §4.2 steps 2-3); the tracker is Suggesting's.
+        // too; the tracker is Suggesting's.
         let ops = misty_docs_command::paragraph::set_properties(
             leading,
             selected,
@@ -14988,7 +14938,7 @@ impl WasmDocument {
     /// Applies one cell-property change to every cell of a range in a SINGLE
     /// action, so the whole block is one undo entry rather than one per cell.
     ///
-    /// This is the mechanism behind `docs/109` HF-219: the cell-format commands
+    /// This is the mechanism behind that defect: the cell-format commands
     /// used to commit through the caret's node alone, so shading a selected row
     /// shaded exactly one cell.
     ///
@@ -15163,8 +15113,8 @@ impl WasmDocument {
         let object_nodes = self.object_nodes_by_paragraph();
         // Each object's anchor, group reference and frame, in ONE walk of the
         // document. These were three lookups by id per placed object, each a
-        // walk of the document, so a fixed-layout PDF (a thousand frames and
-        // shapes on a few dozen pages) spent a quarter of a second natively on
+        // walk of the document, so a thousand frames and shapes on a few dozen
+        // pages spent a quarter of a second natively on
         // every `objectRect`, and the editor asks for it on every keystroke
         // in a frame.
         let index = ObjectIndex::build(&self.document);
@@ -15261,7 +15211,7 @@ impl WasmDocument {
                     // paragraph's chart objects in document order. Without this the
                     // only selectable chart was one whose projection DID NOT draw —
                     // the placeholder case — so making charts paint had made them
-                    // unselectable (`SKILL` §9 rule 4, the other way round).
+                    // unselectable (the other way round).
                     for chart in &line.charts {
                         let rect = Rect::new(
                             Point::new(
@@ -15492,15 +15442,13 @@ impl WasmDocument {
         Ok((inst_id, install))
     }
 
-    /// `toggleList("numbered")`: Word's Numbering button, with list IDENTITY (`docs/142` §4.1 design D-1 — adjacency-based identity assignment).
+    /// `toggleList("numbered")`: Word's Numbering button, with list IDENTITY(adjacency-based identity assignment).
     ///
     /// The session used to memoise ONE numbered instance, and counters are keyed by
     /// `(instance, level)`, so every numbered list authored in a session was the same
     /// list: a second list three paragraphs below a three-item list started at 4. Word
-    /// and Google Docs treat a list as an object, and ONLYOFFICE joins the previous
-    /// paragraph's list only when it is compatible and mints a new one otherwise
-    /// (`sdkjs/word/Editor/Paragraph/Run/RunAutoCorrect.js:991`,
-    /// `private_GetSuitableNumPr`). The rule, for the selection's paragraphs:
+    /// and Google Docs treat a list as an object. The rule, for the selection's
+    /// paragraphs:
     ///
     /// 1. the first paragraph is already a numbered item → numbering is turned OFF
     ///    (any numbered list, imported or ours — Word's toggle);
@@ -15655,7 +15603,7 @@ impl WasmDocument {
     /// covered by the merged cell above it and is never visited, and a caret that
     /// somehow sits in one moves on from its merged cell. Stepping by cell index
     /// used to enter the hidden continuation, where the caret was invisible and
-    /// typing went into a cell nobody can see — Word, Docs and ONLYOFFICE all
+    /// typing went into a cell nobody can see — Word and Google Docs both
     /// visit a merged cell once.
     fn table_cell_anchor(
         &self,
@@ -16126,7 +16074,7 @@ struct LayoutViewJson {
 ///
 /// `deny_unknown_fields` is deliberate: a misspelled toggle must be a refusal the
 /// host can show, not a call that silently does nothing. A control that does
-/// nothing is the one thing `SKILL` §10 forbids outright.
+/// nothing is the one thing the house rule forbids outright.
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct FormattingMarksPatch {
@@ -16191,8 +16139,7 @@ fn formatting_marks_json(marks: FormattingMarks) -> String {
 /// Reads `#rrggbb` or `#rrggbbaa` into a paint colour.
 ///
 /// Refused rather than defaulted: a host that mistypes an override and silently
-/// gets black has shipped exactly the ONLYOFFICE dark-page defect this seam
-/// exists to avoid.
+/// gets black has shipped marks nobody can see on a dark page.
 fn parse_paint_color(text: &str) -> Result<PaintColor, String> {
     let digits = text
         .strip_prefix('#')
@@ -16751,7 +16698,7 @@ fn highlight_name(color: HighlightColor) -> String {
 
 /// Collects every text-bearing node (paragraphs, including those inside tables and
 /// block content controls) in document order, paired with its shaped plain text —
-/// the byte space hit-testing addresses (doc 58 §3).
+/// the byte space hit-testing addresses.
 /// Collects the paragraphs of any inline text boxes (including those inside
 /// hyperlink and field wrappers) so they are orderable like body paragraphs.
 /// Collects the paragraphs of text boxes inside a shape group, recursing into
@@ -16760,7 +16707,7 @@ fn highlight_name(color: HighlightColor) -> String {
 /// top-level inline group whose anchor/delete commands are valid; `path` is the
 /// bounded sequence of child indices to the exact placed subject. `leaf_count`
 /// decides whether initial selection may safely expose that leaf or must select
-/// the group as a unit (docs/101 UXOBJ-002).
+/// the group as a unit.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct GroupObjectRef {
     root: NodeId,
@@ -16774,7 +16721,7 @@ struct GroupObjectRef {
 ///
 /// O(blocks up to `node`). It is [`visit_group_refs_in_blocks`] stopped at the
 /// first match, so this lookup and [`ObjectIndex`]'s table agree by
-/// construction; never call it once per object in a loop (`SKILL` §8).
+/// construction; never call it once per object in a loop.
 fn body_group_object_ref(blocks: &[BlockNode], node: NodeId) -> Option<GroupObjectRef> {
     let mut found = None;
     visit_group_refs_in_blocks(blocks, &mut |id, reference| {
@@ -17061,11 +17008,10 @@ fn paragraph_holds_group_child(paragraph: &Paragraph, node: NodeId) -> bool {
 /// Rewriting the content is the whole of it: the glyph a reader sees is a
 /// normal run inside the control, not a decoration the renderer draws, so a
 /// flag that moved without the run moving would show a ticked box as unticked
-/// (`docs/118` §2 — ONLYOFFICE's `private_UpdateCheckBoxContent` does exactly
-/// this, and Word's file format is why both must).
-/// Every paragraph on every block surface. Written on the existing
-/// `surface_block_lists` walk so a new surface is taught to this and to text
-/// extraction at once, rather than only to whichever remembered.
+/// (Word's file format is why it must). Every paragraph on every block surface.
+/// Written on the existing `surface_block_lists` walk so a new surface is
+/// taught to this and to text extraction at once, rather than only to whichever
+/// remembered.
 fn visit_paragraphs_in(document: &Document, visit: &mut impl FnMut(&Paragraph)) {
     fn walk(blocks: &[BlockNode], visit: &mut impl FnMut(&Paragraph)) {
         for block in blocks {
@@ -17538,7 +17484,7 @@ fn note_carrier_visit() {}
 
 /// What `resolve_object_boxes` needs to know about each object's model carrier,
 /// gathered in ONE walk of the document instead of three lookups by id per
-/// placed object (`SKILL` §8: indexing, not a lookup-by-id inside a loop).
+/// placed object (indexing, not a lookup-by-id inside a loop).
 ///
 /// Each table is filled by the same visitor its single-object lookup stops
 /// early on (`visit_frames_in_blocks`, `visit_group_refs_in_blocks`,
@@ -17705,7 +17651,7 @@ fn chart_objects_in_inlines(inlines: &[InlineNode], out: &mut Vec<NodeId>) {
 /// the caller stops searching further surfaces.
 ///
 /// One walk, not a by-id lookup per chart: the alternative shape is the
-/// quadratic one `SKILL` §8 forbids.
+/// quadratic one the house rule forbids.
 fn chart_objects_under_in_blocks(
     blocks: &[BlockNode],
     object: NodeId,
@@ -17760,7 +17706,7 @@ fn chart_objects_under_in_inlines(
     false
 }
 
-/// The `ObjectKind` tag for an embedded object (docs/85 `ObjectKind`).
+/// The `ObjectKind` tag for an embedded object (`ObjectKind`).
 ///
 /// Enumerated rather than wildcarded: `Other(_)` is a relationship type this
 /// build does not recognise, and reporting it as a chart would put chart
@@ -18021,7 +17967,7 @@ fn is_private_use(c: char) -> bool {
 ///
 /// * a **form checkbox** contributes no text. Its content is the declared
 ///   `w14:checkedState`/`w14:uncheckedState` glyph — state rendered as content,
-///   the way Word and ONLYOFFICE both write it — and it is announced as an
+///   the way Word writes it — and it is announced as an
 ///   [`A11yBlockJson::Checkbox`] with a role and a state instead; and
 /// * **private-use code points are dropped**, because a screen reader reads
 ///   nothing for them (see [`is_private_use`]).
@@ -18117,7 +18063,7 @@ fn a11y_checkbox(
 ///
 /// Visible text OUTRANKS `w:alias`: WCAG 2.2 SC 2.5.3 (Label in Name) requires
 /// the accessible name to contain the text a sighted user sees, and an alias is
-/// never displayed. See `docs/120` §5 for the full precedence and why a
+/// never displayed. See the design for the full precedence and why a
 /// positional rule is bounded to one control.
 fn apply_visible_label(checkbox: &mut A11yCheckboxJson, label: &str) {
     let label = label.trim();
@@ -18258,7 +18204,7 @@ fn collect_text_box_a11y_text(inlines: &[InlineNode], out: &mut Vec<String>) {
 /// — "Medication Error", "Fall or Injury" — is in the NEXT cell of the same
 /// row, with no `w:alias` and no `w:tag` anywhere in the document. So the
 /// visible label has to be found positionally or not at all; the rule is
-/// stated, bounded and guarded in `docs/120` §5:
+/// stated, bounded and guarded in the design:
 ///
 /// 1. the control's OWN cell text, if it has any beyond the control;
 /// 2. else the nearest non-empty cell in the same row — to the right first,
@@ -18618,7 +18564,7 @@ fn join_a11y_parts(parts: &[String]) -> String {
 ///
 /// `name` is the control's accessible name as the DOCUMENT gives it, and is
 /// absent when the document gives none — the host then announces a generic
-/// name rather than an unnamed control. The precedence is in `docs/120` §5.
+/// name rather than an unnamed control. The precedence is in the design.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct A11yCheckboxJson {
@@ -18880,7 +18826,7 @@ thread_local! {
     /// invalidation and is safely shared by every document on the thread.
     static PROOF_FINGER: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Test-only meter: top-level body blocks `window_paragraphs` examined —
-    /// the quantity a doubling guard reads (`SKILL.md` §8).
+    /// the quantity a doubling guard reads.
     #[cfg(test)]
     static PROOF_BLOCKS_EXAMINED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// Test-only meter: paragraphs the statistics ledger counted.
@@ -19670,7 +19616,7 @@ struct ObjectBox {
     anchored: bool,
     /// Structural mutations supported by this root/subject pairing.
     /// The host must render from this payload instead of inferring from paint
-    /// kind or floating placement (docs/101 UXOBJ-001/006).
+    /// kind or floating placement.
     capabilities: ObjectCapabilities,
 }
 
@@ -19684,7 +19630,7 @@ struct ObjectCapabilities {
     /// Both halves matter: a top-level text box models none (so `setObjectRotation`
     /// refuses), and a group root models one that no pass applies, so a handle on
     /// either would be a control that changes the document and nothing the user
-    /// can see (`SKILL` §10, never a dead control).
+    /// can see (never a dead control).
     can_rotate: bool,
     /// One bit per handle in NW,N,NE,E,SE,S,SW,W order. `can_resize` is the
     /// compatibility summary; this mask is the exact carrier contract consumed
@@ -19748,8 +19694,8 @@ impl ObjectCapabilities {
     /// not list the kind. Three capabilities advertised as live, three commands
     /// that errored. `can_resize` meanwhile read `false` from a defaulted frame
     /// while `SetExtent` had an `EmbeddedObject` arm all along — so the one thing
-    /// that worked was the one thing hidden. `SKILL` §9 rule 4 and §10, in one
-    /// carrier.
+    /// that worked was the one thing hidden. Two house rules, in
+    /// one carrier.
     ///
     /// What is true: the extent is writable (resize), the node is removable
     /// (delete, paired with its projection — see `Operation::DeleteObject`), it
@@ -19901,15 +19847,15 @@ const OBJECT_CAPABILITY_NAMES: [&str; 11] = [
 ///
 /// # Why a `false` had to learn to explain itself
 ///
-/// `ObjectCapabilities` published its booleans and nothing else, and
-/// `webapp/src/main.js` gates on bare truthiness (`if (objectSelection.canMove)`),
+/// `ObjectCapabilities` published its booleans and nothing else, and misty-ui's
+/// `docs/src/main.ts` gates on bare truthiness (`if (objectSelection.canMove)`),
 /// so an unavailable capability produced a control that did nothing and said
-/// nothing. The live instance was the inline picture: `can_move` (free
-/// placement) is false for it, so **dragging an inline picture did nothing at
-/// all** — `SKILL` §10's dead control, and the same defect on every false bit of
-/// every carrier, which is why this is one function rather than a fix at the
-/// drag site. (That drag now moves the picture in the text — `can_move_in_text`,
-/// `docs/109` UX-OB-02 — and the explanation is for the objects it still cannot
+/// nothing. The live instance was the inline picture: `can_move` (free placement)
+/// is false for it, so **dragging an inline picture did nothing at all** — the
+/// dead control, and the same defect on every false bit of every carrier, which is
+/// why this is one function rather than a fix at the drag site. (That drag now
+/// moves the picture in the text — `can_move_in_text` — and the
+/// explanation is for the objects it still cannot
 /// move.)
 ///
 /// # Why the reason is derived rather than stored per bit
@@ -19994,10 +19940,8 @@ const MIN_OBJECT_EMU: i64 = 144 * EMU_PER_TWIP_I64;
 // `resize_object` rejects a rect whose top-left MOVED, and an eight-grip inline
 // drag commits as a pure `SetExtent` with the flow origin left where the
 // paragraph put it. So a north-west drag on an inline picture is representable —
-// the host previews it with the south-east corner pinned, exactly as Word and
-// ONLYOFFICE draw it, and commits size alone. ONLYOFFICE has no inline/floating
-// distinction here at all: `AscFormat.hitToHandles`
-// (`common/Drawings/Format/Shape.js`) returns 0..7 for every object.
+// the host previews it with the south-east corner pinned, exactly as Word draws
+// it, and commits size alone.
 //
 // A ROTATED or FLIPPED object gets the complete set too, and the reasoning that
 // used to withhold it — "the placed rect is the rotated bounding box, and
@@ -20011,11 +19955,10 @@ const MIN_OBJECT_EMU: i64 = 144 * EMU_PER_TWIP_I64;
 // The cost of the false premise was not a missing rotation handle but a
 // DISAPPEARING one: the moment an object was rotated, `can_resize` went false
 // and all eight grips plus the size chrome vanished until undo — on a document
-// that merely IMPORTED a rotated picture, with no way back. Word, Google Docs
-// and ONLYOFFICE all resize a rotated object; ONLYOFFICE's `hitToHandles`
-// (`common/Drawings/Format/Shape.js:193`) inverts the object's transform and
-// hit-tests the same 0..7 handles in the object's own space, which is what the
-// host now does with the angle this file publishes.
+// that merely IMPORTED a rotated picture, with no way back. Word and Google
+// Docs both resize a rotated object: the host inverts the object's transform
+// and hit-tests the same 0..7 handles in the object's own space, with the angle
+// this file publishes.
 const INLINE_RESIZE_HANDLES: u8 = u8::MAX;
 const FLOAT_RESIZE_HANDLES: u8 = u8::MAX;
 
@@ -20225,7 +20168,7 @@ fn group_content_bounds_with_mapper(
 ///
 /// Three facts travel together because they are read together and because a
 /// second walk for the angle would turn an existing O(objects x document) into
-/// two of them (`SKILL` §8, never a lookup-by-id inside a loop over ids).
+/// two of them (never a lookup-by-id inside a loop over ids).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 struct ObjectFrame {
     /// One bit per handle in NW,N,NE,E,SE,S,SW,W order; `0` = not resizable.
@@ -20251,7 +20194,7 @@ struct ObjectFrame {
 /// O(blocks up to `object`). It is [`visit_frames_in_blocks`] stopped at the
 /// first match, so this lookup and [`ObjectIndex`]'s one-walk table cannot
 /// give two answers to one question. Never call it once per object inside a
-/// loop over objects — build an [`ObjectIndex`] (`SKILL` §8).
+/// loop over objects — build an [`ObjectIndex`].
 fn object_frame_in_blocks(blocks: &[BlockNode], object: NodeId) -> Option<ObjectFrame> {
     let mut found = None;
     visit_frames_in_blocks(blocks, &mut |id, frame| {
@@ -20976,7 +20919,7 @@ impl ObjectHitPayload {
         "body".to_owned()
     }
 
-    /// The object kind: `"image"`, `"textbox"`, or `"shape"` (docs/85 `ObjectKind`).
+    /// The object kind: `"image"`, `"textbox"`, or `"shape"` (`ObjectKind`).
     #[wasm_bindgen(getter)]
     #[must_use]
     pub fn kind(&self) -> String {
@@ -21065,8 +21008,8 @@ impl ObjectHitPayload {
 
     /// Why each unavailable capability is unavailable, as a JSON object mapping
     /// the capability's own name to a marked refusal
-    /// (`refused: <sentence>\u{1f}<code>`) — the exact string
-    /// `webapp/src/edit_errors.mjs` already renders verbatim, so the host reads a
+    /// (`refused: <sentence>\u{1f}<code>`) — the exact string misty-ui's
+    /// `docs/src/edit_errors.ts` already renders verbatim, so the host reads a
     /// reason with `editRefusalMessage({ message: reasons.canMove })` and needs
     /// no catalogue of its own.
     ///
@@ -21079,7 +21022,7 @@ impl ObjectHitPayload {
     /// See `capability_refusals` for why a `false` had to learn to explain
     /// itself at all. (Plain code text, not a link: it is private, and a public
     /// doc comment that links to a private item fails the `cargo doc` gate —
-    /// `SKILL` §3's third trap.)
+    /// the third trap.)
     #[wasm_bindgen(getter, js_name = capabilityReasons)]
     #[must_use]
     pub fn capability_reasons(&self) -> String {
@@ -21113,7 +21056,7 @@ impl ObjectHitPayload {
     }
 }
 
-/// The model anchor a point resolved to (doc 58 §2 `TextCaret`/`Outside`): a
+/// The model anchor a point resolved to (`TextCaret`/`Outside`): a
 /// `NodeId` (32-hex string), a node-relative UTF-8 byte offset, and whether the
 /// point was inside content or snapped in from outside.
 #[wasm_bindgen]
@@ -21346,8 +21289,8 @@ impl CellRangeInfo {
     /// A refusal, split into the sentence a reader sees and the code a host
     /// routes.
     ///
-    /// [`reason`](Self::reason) is READ AND DISPLAYED directly
-    /// (`webapp/src/table_range.mjs` passes it to the status line), never thrown,
+    /// [`reason`](Self::reason) is READ AND DISPLAYED directly (misty-ui's
+    /// `docs/src/table_range.ts` passes it to the status line), never thrown,
     /// so it does not pass through `to_js` and must not carry the wire format's
     /// marker or its machine field. Splitting here is what keeps one refusal
     /// mechanism serving both a thrown error and a reported one.
@@ -21677,7 +21620,7 @@ impl TableInfo {
     }
 }
 
-/// A page box size in twips (doc 57 §4.2).
+/// A page box size in twips.
 #[wasm_bindgen(js_name = PageSize)]
 #[derive(Clone, Copy, Debug)]
 pub struct PageSize {
@@ -21702,8 +21645,8 @@ impl PageSize {
     }
 }
 
-/// A rasterized page: RGBA8888 premultiplied pixels plus their device dimensions
-/// (doc 57 §5.1). Blit with `new ImageData(rgba, widthPx, heightPx)`.
+/// A rasterized page: RGBA8888 premultiplied pixels plus their device
+/// dimensions. Blit with `new ImageData(rgba, widthPx, heightPx)`.
 #[wasm_bindgen]
 #[derive(Debug)]
 pub struct PageBitmap {
@@ -21842,9 +21785,7 @@ fn open_document_bounded(
 
 /// Turns a finished import into an editing session: the document's own faces,
 /// the block ceilings, the layout (whole or windowed), the id spaces and the
-/// saved folds. Shared by every open path, the synchronous registry import above
-/// and the staged PDF import (`pdf_import.rs`), so a document
-/// opened either way is the same session.
+/// saved folds.
 ///
 /// Complexity: O(document), once: the layout pass is the whole cost.
 fn session_from_import(
@@ -21880,11 +21821,11 @@ fn session_from_import(
     // entry point the native renderer uses, and the same one this has always
     // taken, so nothing about a document that already opened changes.
     //
-    // Above it, the whole-document layout is the 4.14 GiB peak `docs/113` §6.4
+    // Above it, the whole-document layout is the 4.14 GiB peak the design
     // measured on the owner's file, which does not fit a wasm32 address space.
     // Try the windowed path; a document a window cannot serve is refused with
-    // the reason rather than attempted and aborted.
-    // `w15:collapsed` is the document's SAVED default (ADR-049's cross-session
+    // the reason rather than attempted and aborted. `w15:collapsed` is the
+    // document's SAVED default (the cross-session
     // tier), so a file Word saved with a heading folded opens folded. Seeded
     // here, once, from a cheap pass over the top-level blocks that reads one
     // `Option<bool>` per paragraph and resolves no style cascade. Read BEFORE
@@ -21893,7 +21834,7 @@ fn session_from_import(
     //
     // A windowed body gets an empty set: its measure tier is built in chunks a
     // host scrolls through, and invalidating that on a fold would re-measure the
-    // document (`109` FOLD-003). The facade refuses a toggle there with a reason.
+    // document. The facade refuses a toggle there with a reason.
     let folds = if windowed {
         FoldSet::new()
     } else {
@@ -21929,7 +21870,7 @@ fn session_from_import(
     // whatever that space already holds, because a normalized JSON snapshot preserves node
     // ids verbatim: a reopened document carries the previous session's mints, and a counter
     // restarting at one would reissue them. One O(document) walk at open; nothing per
-    // keystroke (`107` §4 B1).
+    // keystroke.
     let mut edit_ids = IdGenerator::new(IdSpace::local(IdSpace::of_document(document.id())).get());
     edit_ids.reserve_through(document.highest_counter_in(IdSpace::new(edit_ids.namespace())));
     let revision_ids = RevisionIdAllocator::from_document(&document);
@@ -22805,7 +22746,7 @@ fn draggable_column_boundaries(table: &Table) -> Vec<u32> {
 /// that crosses the row, and a column selection is the caret cell's GRID
 /// columns, so it works on a merged table — where it used to return nothing at
 /// all, which is why "select column" was disabled the moment a table held one
-/// merge. Word and ONLYOFFICE both select every cell overlapping the column.
+/// merge. Word selects every cell overlapping the column.
 fn table_selection_anchors(
     table: &Table,
     row_index: usize,
@@ -23322,7 +23263,7 @@ const CHECKBOX_CHECKED_CROSS: &str = "\u{2612}"; // ☒ BALLOT BOX WITH X
 fn checklist_level(checked: bool, level: u8) -> NumberingLevel {
     // Render the checked state as `☒` (U+2612), not `☑` (U+2611): the ballot-box
     // family `☐`/`☒` is what `sample.docx` uses and what the covering symbol font
-    // is provisioned for (P1G-SHELL-THEME-002), so both states render rather than
+    // is provisioned for, so both states render rather than
     // the checked glyph falling back to `.notdef`. Detection still accepts `☑`.
     let glyph = if checked {
         CHECKBOX_CHECKED_CROSS
@@ -24993,10 +24934,10 @@ fn prev_word_boundary(text: &str, offset: usize) -> Option<usize> {
 /// An incremental pass **reports** the range, because it knows which pages it
 /// re-flowed and which it moved across untouched; comparing the two layouts
 /// instead is an `O(document)` deep comparison per keystroke, which is the cost
-/// `109` HF-182 is about. When the pass could not resume it hands the previous
-/// layout back and the comparison is still available; when it consumed the
-/// previous layout and then fell back (a body with paragraph-anchored floats),
-/// there is nothing to compare against and every page is repainted.
+/// an earlier change is about. When the pass could not resume it hands the
+/// previous layout back and the comparison is still available; when it consumed
+/// the previous layout and then fell back (a body with paragraph-anchored
+/// floats), there is nothing to compare against and every page is repainted.
 ///
 /// `O(reported pages)`, or `O(document)` on the comparison fallback.
 fn pages_to_repaint(update: &LayoutUpdate) -> Vec<u32> {
@@ -25189,8 +25130,7 @@ mod tests {
                 formats::DOCX,
                 formats::DOTX,
                 // Export-only for the same reason, and ordered here because the
-                // list is ascending by format id (`docs/153`
-                // `shell.export-html` and `shell.export-markdown`).
+                // list is ascending by format id.
                 formats::HTML,
                 formats::MARKDOWN,
                 formats::TEXT,
@@ -25249,7 +25189,7 @@ mod tests {
         );
     }
 
-    // ---- docs/104 HF-158: admission limits the browser can honour --------------
+    // ---- Admission limits the browser can honour --------------
 
     /// Text with `lines` paragraphs, the shape of the file that broke the editor.
     fn text_of_lines(lines: usize) -> Vec<u8> {
@@ -25297,7 +25237,7 @@ mod tests {
     /// The size here is one paragraph past the ceiling rather than the owner's
     /// 1,303,306, because that file is now **inside** the ceiling and opens (it
     /// is covered by `the_owners_file_shape_opens_through_the_windowed_path`).
-    /// The budget is 15 s rather than the original 2 s: `docs/105` records this
+    /// The budget is 15 s rather than the original 2 s: the design records this
     /// test as clock-bound and measured at 4.9 s under a full parallel sweep
     /// against 0.21 s alone, and the property it is defending — "did not import
     /// first" — is separated from that noise by more than an order of magnitude,
@@ -25359,9 +25299,9 @@ mod tests {
         assert!(doc.page_count() > 0);
     }
 
-    // ---- docs/113 §8: a viewer that holds a window, not every page ----------
+    // ---- A viewer that holds a window, not every page ----------
 
-    // ---- ADR-046 / docs/151: reflow is a view the host sets, never an edit ----
+    // ---- Reflow is a view the host sets, never an edit ----
 
     /// A reflow column and tile that a phone would plausibly ask for: a 390px
     /// viewport less its gutters, in twips (390px at 96dpi is 5,850 twips).
@@ -25372,10 +25312,9 @@ mod tests {
     /// A windowed body is REFUSED reflow, with the reason, rather than given a
     /// reflow it cannot keep the promise of.
     ///
-    /// Reflow's defining difference from ONLYOFFICE's reader mode is that the
-    /// document stays editable in it. A windowed body is already read-only — every
-    /// mutation is refused at `apply_group` — so that promise cannot hold there,
-    /// and `docs/151` §4.5 row 7's "make it a windowed variant" is answered as an
+    /// Reflow's defining promise is that the document stays editable in it. A
+    /// windowed body is already read-only — every mutation is refused at
+    /// `apply_group` — so that promise cannot hold there, and the answer is an
     /// honest refusal. A silent no-op would be the worst outcome: the host's toggle
     /// would read "Reflow: on" over an unchanged, still-panning page.
     #[test]
@@ -25607,7 +25546,7 @@ mod tests {
     }
 
     /// The host needs to be able to ASK, not only to be refused — a ribbon that
-    /// looks live and then says no is `SKILL.md` §10's dead control.
+    /// looks live and then says no is the dead control.
     #[test]
     fn a_windowed_document_says_editing_is_unavailable_before_it_is_asked() {
         let windowed = open_windowed(600);
@@ -25646,7 +25585,7 @@ mod tests {
     /// count is not exact, and converges on the real one as the host extends
     /// it.
     ///
-    /// This is `docs/116` §7's trade made observable at the seam a host uses.
+    /// This is the trade made observable at the seam a host uses.
     /// The failure it exists to catch is not "the count is wrong" — it is a
     /// prefix count presented as the document's, which is what every surface
     /// would do if `pageCountIsExact` did not exist or always answered true.
@@ -25785,7 +25724,7 @@ mod tests {
 
     /// The window moves when the host leaves it, and **only** then. A viewer
     /// that rebuilt on every `renderPage` would re-shape the same paragraphs
-    /// for every page of a scroll, which is the thrash `docs/113` §4 Q3 names.
+    /// for every page of a scroll, which is the thrash the design names.
     #[test]
     fn a_window_is_built_when_the_host_leaves_it_and_not_before() {
         let mut doc = open_windowed(600);
@@ -25924,7 +25863,7 @@ mod tests {
         );
     }
 
-    /// **The class guard for `docs/116`.** A read that answers a question about
+    /// **The class guard for the design.** A read that answers a question about
     /// the whole document must cost a number of whole-document scans that does
     /// not grow with the document.
     ///
@@ -26001,7 +25940,7 @@ mod tests {
                 two,
                 "{name} scanned the document {one} times at {SMALL} blocks and {two} times at \
                  {} — the cost grows with the document, which is the quadratic shape that hung \
-                 the Outline panel (`docs/116`)",
+                 the Outline panel",
                 SMALL * 2,
             );
         }
@@ -26017,9 +25956,9 @@ mod tests {
         assert_eq!(doc.block_index_of("not-a-node"), -1);
     }
 
-    // ---- docs/151 §6.3d: a wide table scrolls sideways in reflow --------------
+    // ---- A wide table scrolls sideways in reflow --------------
 
-    // ---- docs/108 phase 2: authoring paragraph-level suggestions ----
+    // ---- Authoring paragraph-level suggestions ----
 
     /// Four plain paragraphs, written and re-opened through the real package path,
     /// with a review identity set — the state a reviewer is in when Suggesting.
@@ -26058,7 +25997,7 @@ mod tests {
         d
     }
 
-    /// HF-130. Enter while Suggesting splits the paragraph and marks the LEADING
+    /// Enter while Suggesting splits the paragraph and marks the LEADING
     /// half's paragraph mark inserted, as Word does — the trailing half keeps the
     /// original mark. Rejecting it puts the paragraph back.
     #[test]
@@ -26110,7 +26049,7 @@ mod tests {
         assert_eq!(states[0].0, "AlphaBeta");
     }
 
-    /// docs/86 decision 2 for paragraph marks: deleting the author's own pending
+    /// For paragraph marks: deleting the author's own pending
     /// break removes it outright rather than stacking a deletion on an insertion.
     /// Another reviewer's break is refused instead of being overwritten.
     #[test]
@@ -26234,7 +26173,7 @@ mod tests {
         assert_eq!(states[0].0, "AlXta");
     }
 
-    /// HF-131. Paragraph formatting while tracking records a `w:pPrChange` holding
+    /// Paragraph formatting while tracking records a `w:pPrChange` holding
     /// the prior; rejecting restores it. A second change keeps the FIRST prior, so
     /// Reject returns the paragraph to where review started.
     #[test]
@@ -26344,7 +26283,7 @@ mod tests {
         assert!(revision_items(&d).is_empty());
     }
 
-    // ---- docs/108 phase 1: paragraph-level revisions from Word files ----------
+    // ---- Paragraph-level revisions from Word files ----------
 
     /// A document shaped the way Word writes paragraph-level suggestions, written by
     /// the real exporter and re-opened through the real importer:
@@ -26467,7 +26406,7 @@ mod tests {
             .collect()
     }
 
-    /// HF-156. A Word document whose only tracked changes are paragraph-level used
+    /// A Word document whose only tracked changes are paragraph-level used
     /// to list nothing: no cards, and Accept All said "no tracked revisions".
     #[test]
     fn paragraph_level_revisions_from_a_word_document_are_listed() {
@@ -26766,7 +26705,7 @@ mod tests {
         write_document(&document, &resources).expect("write the probe package")
     }
 
-    /// FID-L-01 at the viewer boundary: opening a document that embeds its own
+    /// At the viewer boundary: opening a document that embeds its own
     /// face de-obfuscates that face and serves it to the renderer, instead of
     /// paginating with a substitute.
     #[test]
@@ -27500,7 +27439,7 @@ mod tests {
         );
     }
 
-    /// REVIEW-GAP-012 overlap math (`review_ranges_overlap`): a positive-width
+    /// Overlap math (`review_ranges_overlap`): a positive-width
     /// revision uses half-open intersection (adjacency does not count); a
     /// zero-width revision (a deletion is zero-width in the final-with-markup
     /// projection) threads only when its point lies inside the comment range.
@@ -27602,7 +27541,7 @@ mod tests {
         );
     }
 
-    /// REVIEW-GAP-030: the effective-format query the toolbar drives
+    /// The effective-format query the toolbar drives
     /// (`selectionFormat`/`formatAt` → `effective_run_properties_in_range` →
     /// `run_properties_in_range`) must see a run wrapped in a pending tracked
     /// insertion, so the ribbon reflects suggested-text formatting.
@@ -28723,8 +28662,8 @@ mod tests {
     /// 2026-10-04: the importer that really drops a heading's identity is **RTF**
     /// — `outline_level`, `style_id` and `style_name` are each zero hits across
     /// `crates/misty-docs-rtf` and `misty-docs-io/src/rtf.rs` — so an imported
-    /// `.rtf` has an empty `documentOutline()` and nothing to fold. That is `109`
-    /// FOLD-005.
+    /// `.rtf` has an empty `documentOutline()` and nothing to fold. That is a
+    /// known defect.
     fn folded_report(fill: usize) -> WasmDocument {
         use misty_docs_model::v1::Definitions;
 
@@ -29095,7 +29034,7 @@ mod tests {
         assert_eq!(
             links[0].range,
             ModelRange::new(ModelPos::new(source_id, 0), ModelPos::new(source_id, 8)),
-            "a tab is one position in every space (`docs/109` HF-297), so the link covers \
+            "a tab is one position in every space, so the link covers \
              the page number to its last digit"
         );
         let rects = LayoutSnapshot::new(handle.layout.resident()).selection_rects(links[0].range);
@@ -29129,7 +29068,7 @@ mod tests {
     fn a_toc_row_whose_page_number_is_a_pageref_field_is_still_one_clickable_link() {
         use misty_docs_model::v1::{Field, FieldKind, Run};
 
-        // What a real table of contents actually holds after OO-001: the page
+        // What a real table of contents actually holds: the page
         // number is the cached result of a `PAGEREF` field INSIDE the row's
         // hyperlink, not a flattened run. The row must stay one link over the
         // same anchor range, or the caret and the click land somewhere other than
@@ -29152,7 +29091,7 @@ mod tests {
         assert_toc_row_is_clickable(&handle, source_id, target_id);
     }
 
-    // --- REVIEW-GAP-007 phase 2: typing inside a pending insertion --
+    // --- Typing inside a pending insertion --
 
     fn wn(counter: u64) -> NodeId {
         NodeId::from_parts(90, counter).unwrap()
@@ -29313,7 +29252,7 @@ mod tests {
         );
     }
 
-    // --- REVIEW-GAP-007 phase 2b: mixed delete Word semantics -------
+    // --- Phase 2b: mixed delete Word semantics -------
 
     fn paragraph_run_text(blocks: &[BlockNode]) -> String {
         let BlockNode::Paragraph(p) = &blocks[0] else {
@@ -30101,7 +30040,7 @@ mod tests {
     // above uses a fixture whose applicable variant HAS content, which is why none
     // of them saw it.
 
-    // ---- HF-045 — atomic edits and a truthful undo stack --------------------
+    // ---- Atomic edits and a truthful undo stack --------------------
     //
     // These are fault-injection guards, not happy-path coverage. Each one makes
     // a step of a multi-step mutation fail on purpose and then asserts the two
@@ -30162,9 +30101,9 @@ mod tests {
     }
 
     /// **Every document mutation is a transaction, and every history read is a
-    /// read of the log** — ADR-005, ADR-043, doc 147 §5.
+    /// read of the log**.
     ///
-    /// Fixing the class, not the instance (SKILL §10). A unification like this
+    /// Fixing the class, not the instance. A unification like this
     /// decays silently: the next edit path added is one direct
     /// `misty_docs_edit::apply` call away from bypassing the revision chain, and
     /// NOTHING USER-VISIBLE BREAKS when it does — the edit lands, undo still works
@@ -30173,7 +30112,7 @@ mod tests {
     /// history. So the rule is held by the build rather than by review.
     ///
     /// What this guard cannot see, stated because a guard's blind spots are part
-    /// of its contract (doc 147 §5):
+    /// of its contract:
     ///
     /// * It scans ONE crate's source. Another crate taking `&mut v1::Document` and
     ///   calling `misty_docs_edit::apply` is invisible here.
@@ -30187,8 +30126,8 @@ mod tests {
         let engine = source.as_str();
         let choke = choke_point_span(engine);
 
-        // 1. The facade may no longer reach the operation set at all. Before doc
-        //    147 this was "exactly one call site"; it is now ZERO, because the one
+        // 1. The facade may no longer reach the operation set at all. Earlier this
+        //    was "exactly one call site"; it is now ZERO, because the one
         //    call moved into the envelope, and an op applied outside a transaction
         //    is an edit with no revision, no inverse in the chain and nothing for
         //    OT to transform.
@@ -30260,7 +30199,7 @@ mod tests {
         //     by `defs.numbering.insert(..)` matches none of them — which is exactly how
         //     three of the original five were written. So the guard forbids
         //     `definitions_mut(` outright. Nothing in the facade needs it: every definition
-        //     change is an operation, and that is the whole of `147`/ADR-005 rather than a
+        //     change is an operation, and that is the whole of the rule rather than a
         //     list a reviewer has to keep current.
         const MUTABLE_DEFINITIONS: &str = "definitions_mut(";
         assert!(
@@ -30775,8 +30714,8 @@ mod tests {
                         // whole, and the census below counts kinds, not fields
                         // — so a defaulted `geometry` would satisfy the
                         // compiler while testing nothing about a field that
-                        // can be dropped (`105` CQ-003, SKILL §5a). A
-                        // non-default one is asserted on explicitly instead.
+                        // can be dropped. A non-default one is asserted on
+                        // explicitly instead.
                         geometry: ShapeGeometry::Ellipse,
                         preset: None,
                         adjustments: vec![ShapeAdjustment {
@@ -31248,7 +31187,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // Authored breaks — page, column, section (`docs/130` 4.3)
+    // Authored breaks — page, column, section
     // -----------------------------------------------------------------------
 
     /// The absolute page index `node` is laid out on, or `None`. Reads the real
@@ -31342,14 +31281,13 @@ mod tests {
             .collect()
     }
 
-    /// **A tab is one position on the review paths too** (the
-    /// family of HF-296). Typing and the caret already counted a `w:tab` as one
-    /// position, but `inline_anchor_len` — the length rule every Suggesting-mode
-    /// splice and comment marker uses — charged it ZERO, so after a tab every
-    /// suggestion and comment landed one position early per tab before it:
-    /// suggesting "X" between the tab and "b" of `a<TAB>b` produced `a<TAB>bX`.
-    /// Mutation: charge `InlineNode::Tab` zero again in `inline_anchor_len` and
-    /// this goes red on the saved order.
+    /// **A tab is one position on the review paths too**. Typing and the caret
+    /// already counted a `w:tab` as one position, but `inline_anchor_len` — the
+    /// length rule every Suggesting-mode splice and comment marker uses —
+    /// charged it ZERO, so after a tab every suggestion and comment landed one
+    /// position early per tab before it: suggesting "X" between the tab and "b"
+    /// of `a<TAB>b` produced `a<TAB>bX`. Mutation: charge `InlineNode::Tab` zero
+    /// again in `inline_anchor_len` and this goes red on the saved order.
     #[test]
     fn a_suggestion_and_a_comment_after_a_tab_land_where_the_caret_is() {
         let mut d = open_document(b"a\tb").expect("open");
@@ -32202,7 +32140,7 @@ mod tests {
     /// **Every unavailable capability says why — for every carrier the engine can
     /// publish, not for the one the fixture happened to produce.**
     ///
-    /// This is the class guard for `SKILL` §10's dead control. `ObjectCapabilities`
+    /// This is the class guard for the dead control. `ObjectCapabilities`
     /// publishes ten booleans and `main.js` gates on bare truthiness, so a `false`
     /// used to be able to say nothing: dragging an inline picture does nothing at
     /// all, because `can_move` is false and there is no inline-to-floating
@@ -32211,7 +32149,7 @@ mod tests {
     /// is a reason, and the reason is a marked refusal carrying a code.**
     ///
     /// Carriers are enumerated from the presets rather than sampled from a
-    /// document (`SKILL` §9 rule 3 — enumerate families, not successes), so a
+    /// document (enumerate families, not successes), so a
     /// sixth preset or an eleventh capability fails here instead of shipping a
     /// bit that cannot explain itself.
     #[test]
@@ -33078,21 +33016,21 @@ mod tests {
         );
     }
 
-    // ---- Replica-safe identity — doc 152 §4, ADR-047 ----------------------
+    // ---- Replica-safe identity ----------------------
     //
     // The editing path mints every identity through ONE allocator, `edit_ids`, so
     // the partition is one change at one place. These guards are about what two
     // replicas of one document produce, because that is the only place the defect
     // was ever visible: each replica on its own was always self-consistent.
 
-    // ---- HF-111: what a SUGGESTED keystroke costs ---------------------------
+    // ---- What a SUGGESTED keystroke costs ---------------------------
     //
-    // `107` §4 B1 says per-keystroke work is O(1) in document size, and names
-    // HF-111 as the one place that is "directly violated today". The ordinary
+    // The design says per-keystroke work is O(1) in document size, and names
+    // this as the one place that is "directly violated today". The ordinary
     // typing path already has two guards above; the suggesting path had none,
     // which is how the defect stayed open while the tracker described it.
 
-    // ---- Definitions are in the commit — doc 147, ADR-005 ------------------
+    // ---- Definitions are in the commit ------------------
     //
     // The choke-point guard above is a source scan, and a source scan cannot say
     // what undo DOES. These say it, through the public surface, because the defect

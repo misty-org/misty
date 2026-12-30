@@ -5,8 +5,8 @@
 //! that made Google build filter views: sorting or filtering a sheet somebody
 //! else is reading yanks the floor out from under them.
 //!
-//! [docs/71](../../../docs/71-FILTER-SHARING-AND-VIEWS.md) settles the policy.
-//! This module holds the half of it that is *not* document state.
+//! The design settles the policy. This module holds the half of it that is
+//! *not* document state.
 //!
 //! # Why this is not on `Sheet`
 //!

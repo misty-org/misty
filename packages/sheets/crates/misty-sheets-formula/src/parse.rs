@@ -108,7 +108,7 @@ pub const SINGLE: &str = "SINGLE";
 
 fn binary_op(token: &Token) -> Option<(BinaryOp, u8, u8)> {
     // (op, left binding power, recurse power). Every operator is left-associative,
-    // `^` included: Excel reads `2^3^2` as `(2^3)^2` = 64 (XL-FEAT-135).
+    // `^` included: Excel reads `2^3^2` as `(2^3)^2` = 64.
     Some(match token {
         Token::Eq => (BinaryOp::Equal, 5, 6),
         Token::Ne => (BinaryOp::NotEqual, 5, 6),
@@ -442,7 +442,7 @@ impl Parser {
             }
             // Both ends must be the same shape: two cells, two columns or two
             // rows. Excel refuses `A1:3` and `A:B2`, and a mixed range has no
-            // sensible meaning to evaluate (XL-FEAT-016).
+            // sensible meaning to evaluate.
             if (first.row_implicit, first.col_implicit)
                 != (second.row_implicit, second.col_implicit)
             {

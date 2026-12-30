@@ -96,39 +96,6 @@ pub fn origin(brief: &Value) -> Value {
     })
 }
 
-/// What a search found, one line each.
-pub fn render_hits(found: &Value) -> Option<String> {
-    let hits: Vec<String> = found["hits"]
-        .as_array()?
-        .iter()
-        .filter_map(|hit| {
-            let text = line(hit["line"].as_str()?, 600);
-            let kind = match hit["kind"].as_str()? {
-                "event" => "past",
-                "how_to" => "how-to",
-                _ => "fact",
-            };
-            let from = hit["owner_name"]
-                .as_str()
-                .map(|name| line(name, 60))
-                .filter(|name| !name.is_empty())
-                .map(|name| format!(", from {name}"))
-                .unwrap_or_default();
-            let look = if hit["needs_look"].as_bool() == Some(true) {
-                ", from outside, not checked"
-            } else {
-                ""
-            };
-            Some(format!(
-                "[{kind}, {}{from}{look}, {}] {text}",
-                day(hit),
-                line(hit["id"].as_str().unwrap_or(""), 64)
-            ))
-        })
-        .collect();
-    (!hits.is_empty()).then(|| hits.join("\n"))
-}
-
 /// Where one memory is read, by the start of the ID that a search gave.
 pub fn place(id: &str) -> Result<String, String> {
     let id = id.trim();
@@ -276,17 +243,5 @@ mod tests {
             render(&json!({ "counts": { "facts": 0, "events": 0, "how_tos": 0 } })),
             None
         );
-    }
-
-    #[test]
-    fn hits_name_teammates_and_what_the_web_said() {
-        let found = json!({ "hits": [
-            { "kind": "fact", "id": "fact_1", "line": "Acme launches on 12 January", "when": "2026-12-24T10:00:00Z", "owner_name": "Ana" },
-            { "kind": "fact", "id": "fact_2", "line": "Acme sells rockets", "when": "2026-12-24T10:00:00Z", "needs_look": true },
-        ] });
-        let text = render_hits(&found).unwrap();
-        assert!(text.contains("[fact, 2026-12-24, from Ana, fact_1] Acme launches on 12 January"));
-        assert!(text.contains("from outside, not checked"));
-        assert_eq!(render_hits(&json!({ "hits": [] })), None);
     }
 }

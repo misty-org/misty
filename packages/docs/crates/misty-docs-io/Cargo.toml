@@ -19,20 +19,15 @@ misty-docs-ooxml.workspace = true
 # The real-text PDF backend behind the export-only `application.pdf` adapter.
 misty-docs-pdf.workspace = true
 misty-docs-rtf.workspace = true
-# The CommonMark + GFM parser behind Markdown import (`docs/153`
-# `shell.import-markdown`). MIT; default features off, so neither its HTML
+# The CommonMark + GFM parser behind Markdown import. MIT; default features off, so neither its HTML
 # renderer nor its command-line `getopts` is linked: only the pull parser.
 pulldown-cmark = { version = "0.13.5", default-features = false }
-misty-docs-pdf-wire = { workspace = true, optional = true }
 
 [dev-dependencies]
 zip.workspace = true
 
 [features]
 default = []
-pdf-source = [
-    "dep:misty-docs-pdf-wire",
-]
 
 [lints]
 workspace = true

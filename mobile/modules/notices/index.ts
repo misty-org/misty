@@ -1,8 +1,12 @@
-import { PermissionsAndroid, Platform } from "react-native";
+import { AppRegistry, PermissionsAndroid, Platform } from "react-native";
 import { nativeModule } from "../native";
 
 type Native = {
   addListener(event: "open", heard: (notice: unknown) => void): { remove(): void };
+  addListener(event: "answer", heard: (answer: NoticeAnswer) => void): { remove(): void };
+  /** An iPhone's. Android starts a task of the app instead. */
+  takeAnswers?(): Promise<NoticeAnswer[]>;
+  answered(id: string, title: string | null, body: string | null, shown: boolean): Promise<void>;
   takeOpened(): unknown;
   clear(code: string, space: string | null, channel: string | null): Promise<void>;
   clearAll(): void;
@@ -13,6 +17,11 @@ type Native = {
   pushAddress(serverKey: string): Promise<{ endpoint: string; p256dh: string; auth: string } | null>;
   stopNotifying(): void;
 };
+
+/** What the person did on a notification itself. */
+export type NoticeAnswer = { id: string; action: string; notice: unknown; text?: string };
+/** Said on the lock screen. `shown` is what the agent asks, which can still be answered there. */
+export type NoticeSaid = { title: string; body: string; shown?: boolean };
 
 /** What the phone lets Misty's notifications do. It is changed in the phone's own settings. */
 export type NoticeAllowances = { count: boolean; sound: boolean };
@@ -27,6 +36,25 @@ export function onNoticeOpened(open: (notice: unknown) => void) {
   const first = native?.takeOpened();
   if (first) open(first);
   return () => heard?.remove();
+}
+
+/**
+ * Carries out what is done on a notification, also while Misty isn't open. What `carryOut` gives back is said on the
+ * lock screen; nothing means that it went well. It has to be set up as the app's code starts, before there is a page.
+ */
+export function onNoticeAnswered(carryOut: (answer: NoticeAnswer) => Promise<NoticeSaid | undefined>) {
+  const done = async (answer: NoticeAnswer) => {
+    const said = await carryOut(answer);
+    await native?.answered(answer.id, said?.title ?? null, said?.body ?? null, said?.shown ?? false);
+  };
+  if (Platform.OS === "android") {
+    AppRegistry.registerHeadlessTask("MistyNoticeAnswer", () => async (given: Omit<NoticeAnswer, "notice"> & { notice: string }) => done({ ...given, notice: JSON.parse(given.notice) as unknown }));
+    return;
+  }
+  // Missing in an app that was built before notifications could be answered.
+  if (!native || !("takeAnswers" in native)) return;
+  native.addListener("answer", (answer) => void done(answer));
+  void native.takeAnswers?.().then((given) => given.forEach((answer) => void done(answer)));
 }
 
 /** Takes a chat's notification off the lock screen. */

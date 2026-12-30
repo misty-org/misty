@@ -298,8 +298,6 @@ export const useCalendar = create<CalendarState>()(
         pagesById,
       }),
       version: 1,
-      // Kept rows from before had fields the server leaves out missing, so they are asked again.
-      migrate: () => ({}) as CalendarState,
     },
   ),
 );

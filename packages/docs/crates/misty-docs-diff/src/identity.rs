@@ -82,7 +82,7 @@ use crate::projection::{Projector, StoryKey, ValueHashes};
 /// which [`content_digest_hex`] writes into the string.
 ///
 /// Scheme 2 (2026-10-09) folds in `objectNames`, the drawing names and titles
-/// `Definitions` gained with `docs/109` HF-267; a scheme-1 digest of the same
+/// `Definitions` gained later; a scheme-1 digest of the same
 /// document is therefore a different string, never a false "unchanged".
 ///
 /// Scheme 3 (2026-10-09) folds in `formProtection`, each section's `w:formProt`,

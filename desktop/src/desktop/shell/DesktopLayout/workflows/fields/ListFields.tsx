@@ -1,7 +1,16 @@
 import { Plus, X } from "lucide-react";
-import type { ReactNode } from "react";
-import { Button, IconButton, Input, OptionSelect, Surface, Text } from "@misty/ui";
-import { newId } from "../workflow_graph";
+import { useEffect, type ReactNode } from "react";
+import {
+  Button,
+  IconButton,
+  Input,
+  OptionSelect,
+  SearchablePicker,
+  Surface,
+  Text,
+} from "@misty/ui";
+import { newId } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
+import { loadList, useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 import { ReferenceText } from "./ReferenceText";
 
 type Row = Record<string, unknown>;
@@ -128,6 +137,79 @@ export function InputsField(props: ListProps) {
           />
         </>
       )}
+    </Rows>
+  );
+}
+
+const folderRules = [
+  { value: "any", label: "Everything else" },
+  { value: "channel", label: "Channel or team" },
+  { value: "label", label: "Label" },
+  { value: "project", label: "Project" },
+  { value: "repository", label: "Repository" },
+];
+const folderHints: Record<string, string> = {
+  channel: "#dev, #ops",
+  label: "bug, crash",
+  project: "Website",
+  repository: "owner/name",
+};
+
+/** Which folder an agent works in, by where the work came from. */
+export function FoldersField(props: ListProps) {
+  const folders = useList("folders").items ?? [];
+  // A folder may have been opened in Build since the last time.
+  useEffect(() => void loadList("folders"), []);
+  return (
+    <Rows
+      {...props}
+      add="Add a folder"
+      make={() => ({ id: newId(), folder: "", when: "any", is: "" })}
+      title={(row, index) =>
+        folders.find(({ path }) => path === row.folder)?.name ??
+        (words(row.folder) || `Folder ${index + 1}`)
+      }
+    >
+      {(row, set) => {
+        const when = words(row.when) || "any";
+        const folder = words(row.folder);
+        return (
+          <>
+            <SearchablePicker
+              variant="field"
+              label="Folder"
+              placeholder="Choose a folder"
+              searchLabel="Search folders"
+              emptyLabel="Open a folder in Build first"
+              value={folder}
+              disabled={props.disabled}
+              options={[
+                ...folders.map(({ path, name }) => ({ value: path, label: name })),
+                ...(folder && !folders.some(({ path }) => path === folder)
+                  ? [{ value: folder, label: folder }]
+                  : []),
+              ]}
+              onPick={(path) => set({ folder: path })}
+            />
+            <OptionSelect
+              aria-label="Used for"
+              value={when}
+              options={folderRules}
+              disabled={props.disabled}
+              onValueChange={(next) => set({ when: next })}
+            />
+            {when === "any" ? null : (
+              <ReferenceText
+                aria-label="Which ones"
+                placeholder={folderHints[when]}
+                value={words(row.is)}
+                disabled={props.disabled}
+                onChange={(is) => set({ is })}
+              />
+            )}
+          </>
+        );
+      }}
     </Rows>
   );
 }

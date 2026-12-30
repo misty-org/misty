@@ -1,3 +1,8 @@
+export type ArtifactDocType =
+  "spec" | "ticket" | "story" | "review" | "walkthrough" | "brief" | "plan" | "canvas" | "html";
+
+export type ArtifactVersionActorKind = "you" | "agent" | "agents" | "external";
+
 export interface Artifact {
   id: string;
   space_id: string;
@@ -16,6 +21,14 @@ export interface Artifact {
   notebook?: boolean;
   /** The notebook it is in. */
   notebook_id?: string;
+  /** Arbitrary parent document this artifact nests under. */
+  parent_artifact_id?: string;
+  /** Typed planning/review document category. */
+  doc_type?: ArtifactDocType | "";
+  /** Space task this document belongs to. */
+  task_id?: string;
+  /** Build or workspace thread this document belongs to. */
+  thread_id?: string;
   /** The page it was put inside. It is in no list, and as private as that page. */
   page_id?: string;
   /** An emoji. */
@@ -32,6 +45,11 @@ export interface Artifact {
 export interface ArtifactPlace {
   /** "" takes it out of its notebook. */
   notebook_id?: string;
+  /** "" un-nests it from its parent document. */
+  parent_artifact_id?: string;
+  doc_type?: ArtifactDocType | "";
+  task_id?: string;
+  thread_id?: string;
   shared?: boolean;
   icon?: string;
   position?: number;
@@ -42,6 +60,11 @@ export interface ArtifactVersion {
   size: number;
   sha256: string;
   saved_by_user_id: string;
+  actor_bot_id?: string;
+  actor_run_id?: string;
+  actor_kind?: ArtifactVersionActorKind;
+  actor_agent_label?: string;
+  actor_conversation_id?: string;
   created_at: string;
 }
 

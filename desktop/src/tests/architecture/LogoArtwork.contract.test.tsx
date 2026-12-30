@@ -28,8 +28,16 @@ const allowed: Readonly<Record<string, string>> = {
   "desktop/src/features/agents/settings/FoldersSection.tsx":
     "Bots and workspaces by name, not agents",
   "desktop/src/features/agents/skills/SkillsPage.tsx": "only gathers the skills; it draws nothing",
-  "desktop/src/desktop/shell/DesktopLayout/workbench/workspaces/use_workspace_agent_launcher.ts":
-    "only the choices; WorkspaceChatTabs and WorkspaceAgentChat draw them with their logos",
+  "desktop/src/desktop/shell/DesktopLayout/build-page/workspaces/use_workspace_agent_launcher.ts":
+    "only the choices; the chats that offer them draw them with their logos",
+  "desktop/src/features/agents/routing/model_routing_store.ts":
+    "only the list; ModelRoutingTierGroup draws it with the logos",
+  "desktop/src/features/agents/routing/model_routing_probe.ts":
+    "only the answer; ModelRoutingTester draws it with the logo",
+  "desktop/src/features/agents/routing/ModelRoutingDialogs.tsx":
+    "only saves the name; ModelRoutingTierGroup draws it with the logo",
+  "desktop/src/features/agents/conversations/view/AgentMessage.tsx":
+    "only read out by screen readers; a reply shows no name",
 };
 
 describe("logo artwork", () => {

@@ -1,8 +1,3 @@
-import {
-  listReachableDevices,
-  type DevicePickerRequirements,
-  type ReachableDeviceOption,
-} from "@misty/work/devices/device_picker";
 import { trustedDevice } from "@misty/work/devices/device_rows";
 import type { DeviceCapabilities } from "@misty/work/devices/device_trust_types";
 import type { AccountDeviceRow } from "@/features/account/api/account_types";
@@ -21,11 +16,6 @@ export interface UnifiedDevice {
   revokedAt: string | null;
   capabilities?: DeviceCapabilities;
   lastSeenAt?: string;
-}
-
-export interface DeviceCompatibility {
-  runnable: boolean;
-  reason?: string;
 }
 
 const PHONE_PLATFORMS = new Set(["ios", "android", "iphone", "ipad", "mobile", "phone"]);
@@ -77,93 +67,4 @@ export function listUnifiedDevices(
   currentDeviceId: string | null,
 ): UnifiedDevice[] {
   return devices.map((device) => toUnifiedDevice(device, currentDeviceId));
-}
-
-/**
- * Lists ONLY reachable runnable computers (`host_online && remote_control`, or the current computer)
- * in their original order using `@misty/work/devices/device_picker`.
- * NEVER ranks computers and NEVER auto-picks one.
- */
-export function listReachableComputers(
-  devices: readonly AccountDeviceRow[],
-  requirements: DevicePickerRequirements = {},
-): ReachableDeviceOption[] {
-  const trusted = devices.map(trustedDevice);
-  return listReachableDevices(trusted, requirements);
-}
-
-/**
- * Returns ONLY reachable runnable computer devices (`host_online && remote_control`, or the
- * current desktop computer) in their original order, without ranking or auto-picking.
- */
-export function compatibleComputers(
-  devices: readonly AccountDeviceRow[],
-  currentDeviceId: string | null,
-  requirements: Omit<DevicePickerRequirements, "currentDesktopDeviceId"> = {},
-): UnifiedDevice[] {
-  const reachable = listReachableComputers(devices, {
-    ...requirements,
-    currentDesktopDeviceId: currentDeviceId,
-  });
-  const byId = new Map(devices.map((device) => [device.id, device]));
-  return reachable.flatMap((entry) => {
-    const raw = byId.get(entry.device.device_id);
-    return raw ? [toUnifiedDevice(raw, currentDeviceId)] : [];
-  });
-}
-
-/**
- * Single authoritative compatibility rule for running a Workspace agent or Bot
- * on a signed-in device. Offline, unconfirmed, revoked, or remote-control-off devices stay
- * read-only until the user explicitly chooses another computer (no silent fallback).
- */
-export function checkDeviceRunnable(
-  device: UnifiedDevice | undefined,
-  options?: {
-    engine?: string;
-    installedEngines?: readonly string[];
-  },
-): DeviceCompatibility {
-  if (!device) {
-    return {
-      runnable: false,
-      reason: "Device is offline or removed. Swap device to continue.",
-    };
-  }
-  if (device.revokedAt) {
-    return {
-      runnable: false,
-      reason: `"${device.name}" was removed. Swap device to continue.`,
-    };
-  }
-  if (!device.isComputer) {
-    return {
-      runnable: false,
-      reason: `"${device.name}" is a phone and cannot host agent runs.`,
-    };
-  }
-  if (!device.isCurrent && !device.hostOnline) {
-    return {
-      runnable: false,
-      reason: `"${device.name}" is offline (read-only). Swap device to continue.`,
-    };
-  }
-  if (!device.isCurrent && !device.remoteControl) {
-    return {
-      runnable: false,
-      reason: `Remote control is off on "${device.name}".`,
-    };
-  }
-  if (
-    options?.engine &&
-    options.installedEngines &&
-    options.installedEngines.length > 0 &&
-    !options.installedEngines.some((id) => id.toLowerCase() === options.engine!.toLowerCase())
-  ) {
-    return {
-      runnable: false,
-      reason: `"${options.engine}" is not installed on "${device.name}".`,
-    };
-  }
-  return { runnable: true };
 }

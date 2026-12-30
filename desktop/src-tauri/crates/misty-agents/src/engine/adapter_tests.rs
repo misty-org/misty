@@ -190,7 +190,7 @@ fn the_traits_are_object_safe_and_drive_a_session() {
             })
             .now_or_never()
             .unwrap(),
-        Err(SteerError::Unsupported)
+        Ok(())
     );
     assert_eq!(
         session.interrupt(turn.clone()).now_or_never().unwrap(),

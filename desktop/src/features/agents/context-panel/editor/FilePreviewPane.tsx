@@ -1,4 +1,4 @@
-import { EmbeddedUniversalPreview, fileUrl } from "@/features/files";
+import { EmbeddedUniversalPreview, fileUrl } from "@/features/file-access";
 
 export function FilePreviewPane({
   path,

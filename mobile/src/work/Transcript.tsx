@@ -1,21 +1,29 @@
+import { expandWorkflowSkillPrompt } from "@misty/work/composer/workflow_skills";
 import { detectChatDeviceMarkers } from "@misty/work/conversation/device_markers";
 import { withReplyQuote } from "@misty/work/conversation/reply_quote";
 import { engineName } from "@misty/work/engines/engine_names";
+import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
 import type { PlanAnswer, RequestAnswer } from "@misty/work/host/host_types";
 import type { QueuedMessage } from "@misty/work/host/queued_messages";
 import { planTitle } from "@misty/work/plans/plan_review";
+import { canShareBuildChat, formatViewerNames, type SharedBuildChatViewer } from "@misty/work/spaces/shared_build_chats";
 import { planWaiting, questionWaiting } from "@misty/work/turns/turn_view";
-import { afterSheet, Button, ComposerContext, EmptyState, IconButton, KeyboardPage, Notice, PageHeader, PaneLoading, Text, keyboardDismissMode } from "@misty/ui-native";
+import { afterSheet, BottomSheet, Button, ComposerContext, EmptyState, IconButton, KeyboardPage, Notice, OptionRow, PageHeader, PaneLoading, Text, keyboardDismissMode } from "@misty/ui-native";
 import { Ellipsis, FileDiff } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ScrollView, View, type TextInputInstance } from "react-native";
-import { useAgents } from "@/model/agent_store";
+import { useAgents, useAgentSettings } from "@/model/agent_store";
+import { currentSpaceId } from "@/model/chat_store";
 import { useDeviceTrust } from "@/model/device_trust_store";
 import { fileOfSent, useDraftFiles } from "@/model/draft_files";
 import { useOnScreen } from "@/model/on_screen";
+import { useSharedBuildChats } from "@/model/shared_build_chats_store";
+import { useTogether } from "@/model/shared_build_work";
 import { usePlace, useStore, type Message } from "@/model/store";
 import { readTurn } from "@/model/turn_reading";
 import type { Conversation } from "@/model/types";
+import { filesOfUnsent, removeUnsent, retryUnsent, textOfUnsent, useUnsentOf, type Unsent } from "@/model/unsent_store";
+import { SharedBuildHistory } from "@/shared/SharedBuildFoot";
 import type { PagesNavigation } from "@/shell/pages";
 import { KeptWorkspace } from "@/workspaces/KeptWorkspace";
 import { ApprovalAsk, QuestionAsk } from "./Asks";
@@ -24,7 +32,9 @@ import { WorkComposer } from "./composer/WorkComposer";
 import { ConversationMenu, type ConversationStep } from "./ConversationMenu";
 import { FindInConversation } from "./FindInConversation";
 import { ForceStop } from "./ForceStop";
+import { ForkConversationSheet } from "./ForkConversationSheet";
 import { Turn } from "./Turn";
+import { UnsentMessage } from "./UnsentMessage";
 import { useFollowing } from "./use_following";
 import { WaitingMessage } from "./WaitingMessage";
 
@@ -51,6 +61,18 @@ export type BotLook = {
   onFound: () => void;
 };
 
+/** Who can work in a chat and who can only read it. */
+function sharedWords(viewers: readonly SharedBuildChatViewer[]) {
+  const workers = viewers.filter((viewer) => viewer.level === "work");
+  const readers = viewers.filter((viewer) => viewer.level !== "work");
+  return [
+    workers.length ? `${formatViewerNames(workers)} can work here` : "",
+    readers.length ? `Shared view-only with ${formatViewerNames(readers)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** A conversation as it is read and written: its turns, what waits, and the message box. */
 export function Transcript({ conversation, navigation, ask: asks, bot }: { conversation: Conversation; navigation: PagesNavigation; /** What Misty itself has to ask, before anything else. */ ask?: ReactNode; bot?: BotLook }) {
   const { id, turns, queued } = conversation;
@@ -72,12 +94,30 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
   const [deciding, setDeciding] = useState(false);
   const [changing, setChanging] = useState(false);
   const [reassigningMessage, setReassigningMessage] = useState<QueuedMessage | null>(null);
+  const [forkTurn, setForkTurn] = useState<ConversationTurn | null>(null);
+  const [switchPrompt, setSwitchPrompt] = useState<string | null>(null);
+  const agentSettings = useAgentSettings(id, (!bot && computer?.id) || "", conversation.engine_id, id);
+  const canShare =
+    !bot &&
+    canShareBuildChat({
+      id: conversation.id,
+      workspaceId: conversation.workspace_id,
+      startedBy: conversation.started_by,
+      archived: Boolean(conversation.archived_at),
+    });
+  const shareState = useSharedBuildChats((state) => (canShare ? state.shareBySession[id] : undefined));
+  const { together } = useTogether(id, Boolean(shareState?.shared), false);
 
   useOnScreen("conversation", id);
   useEffect(() => void load(id), [id, load]);
+  useEffect(() => {
+    if (canShare) void useSharedBuildChats.getState().loadShare(id).catch(() => undefined);
+  }, [canShare, id]);
 
   const last = turns.at(-1);
-  const following = useFollowing(`${turns.length}:${last?.nextSeq ?? 0}:${queued.length}`);
+  // The server can have one already while its answer never came.
+  const unsent = useUnsentOf(id).filter((item) => !queued.some((message) => message.id === item.id));
+  const following = useFollowing(`${turns.length}:${last?.nextSeq ?? 0}:${queued.length}:${unsent.length}`);
   const reading = last && readTurn(last);
   const live = Boolean(reading?.live);
   const name = computer?.name ?? "Its computer";
@@ -99,8 +139,23 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
     }
   }, []);
 
+  const expandPrompt = useCallback(
+    (raw: string) =>
+      expandWorkflowSkillPrompt(raw, {
+        spaceId: workspace?.spaceId || currentSpaceId() || undefined,
+        branch: conversation.branch,
+      }),
+    [conversation.branch, workspace?.spaceId],
+  );
+
   const tellBot = bot?.send;
-  const again = useCallback((prompt: string) => void attempt(() => (tellBot ? tellBot({ text: prompt }) : send(id, { text: prompt }))), [attempt, id, send, tellBot]);
+  const again = useCallback(
+    (prompt: string) =>
+      void attempt(() =>
+        tellBot ? tellBot({ text: prompt }) : send(id, { text: expandPrompt(prompt) }),
+      ),
+    [attempt, expandPrompt, id, send, tellBot],
+  );
 
   const openFile = useCallback(
     (runId: string, path: string) => navigation.navigate("Diff", { conversationId: id, runId, path }),
@@ -122,7 +177,13 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
 
   const submit = async (message: Message) => {
     following.follow();
-    if (!changing || !review) return (await attempt(() => (bot ? bot.send(message) : send(id, message)))) ? id : undefined;
+    if (!changing || !review) {
+      return (await attempt(() =>
+        bot ? bot.send(message) : send(id, { ...message, text: expandPrompt(message.text) }),
+      ))
+        ? id
+        : undefined;
+    }
     const sent = await decide(review, { plan: "keep_planning", note: message.text });
     if (sent) setChanging(false);
     return sent ? id : undefined;
@@ -137,6 +198,15 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
       put(id, [...message.attachments.map(fileOfSent), ...(byDraft[id] ?? [])]);
       afterSheet(() => input.current?.focus());
     });
+
+  const editUnsent = (item: Unsent) => {
+    removeUnsent(item.id);
+    const { drafts, write } = useAgents.getState();
+    write(id, [textOfUnsent(item), drafts[id]].filter(Boolean).join("\n\n"));
+    const { byDraft, put } = useDraftFiles.getState();
+    put(id, [...filesOfUnsent(item).map(fileOfSent), ...(byDraft[id] ?? [])]);
+    afterSheet(() => input.current?.focus());
+  };
 
   const waiting = queued.filter((message) => message.state === "waiting").map((message) => message.id);
   const swap = (at: number, to: number) => {
@@ -285,9 +355,16 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
           </View>
         }
       >
-        {!conversation.loaded && (conversation.problem || !turns.length) ? (
+        {shareState?.shared ? (
+          <Notice
+            message={`${sharedWords(shareState.viewers)}${shareState.space_name ? ` in ${shareState.space_name}` : ""}`}
+            action={{ label: "Manage", onPress: () => setStep("share") }}
+            className="mx-3 mt-2"
+          />
+        ) : null}
+        {!conversation.loaded && !unsent.length && (conversation.problem || !turns.length) ? (
           <PaneLoading label="Loading the conversation" problem={conversation.problem} onRetry={() => void load(id)} />
-        ) : !turns.length && (bot || !queued.length) ? (
+        ) : !turns.length && !unsent.length && (bot || !queued.length) ? (
           <EmptyState title={bot?.name ?? "Nothing here yet"} line={bot?.intro} />
         ) : (
           <ScrollView
@@ -297,6 +374,7 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
             keyboardDismissMode={keyboardDismissMode}
             keyboardShouldPersistTaps="handled"
           >
+            <SharedBuildHistory together={together} />
             {turns.length > shown || conversation.earlier ? (
               <Button variant="quiet" label="Show earlier messages" className="self-center" busy={older} onPress={() => void showEarlier()} />
             ) : null}
@@ -309,7 +387,20 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
                   onFile={bot ? undefined : openFile}
                   paused={newest && asleep && live && !ask && !plan ? `Waiting for ${name} to come back` : undefined}
                   onRetry={newest && !live && !queued.length && !kept && !bot?.closed ? again : undefined}
+                  onSwitchModel={
+                    newest &&
+                    !live &&
+                    !queued.length &&
+                    !kept &&
+                    !bot &&
+                    !asleep &&
+                    conversation.engine_id !== "gemini" &&
+                    agentSettings.model.list.length > 1
+                      ? setSwitchPrompt
+                      : undefined
+                  }
                   onQuote={kept || bot?.closed ? undefined : quote}
+                  onFork={bot || kept ? undefined : () => setForkTurn(turn)}
                   onReview={bot || kept ? undefined : openChanges}
                   workspaceId={bot ? undefined : conversation.workspace_id}
                   plan={
@@ -348,6 +439,18 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
                 />
               );
             })}
+            {unsent.map((item) => (
+              <UnsentMessage
+                key={item.id}
+                item={item}
+                onAgain={() => {
+                  retryUnsent(item.id);
+                  void useStore.getState().sendKept(id);
+                }}
+                onEdit={bot?.closed ? undefined : () => editUnsent(item)}
+                onDelete={() => removeUnsent(item.id)}
+              />
+            ))}
           </ScrollView>
         )}
       </KeyboardPage>
@@ -371,6 +474,43 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
           void attempt(() => moveWaitingToDevice(id, target.id, deviceId));
         }}
       />
+      {!bot && !kept ? (
+        <ForkConversationSheet
+          open={Boolean(forkTurn)}
+          conversation={conversation}
+          atTurn={forkTurn}
+          onClose={() => setForkTurn(null)}
+          onForked={(forkedId) => navigation.navigate("Conversation", { id: forkedId })}
+        />
+      ) : null}
+      {!bot && !kept ? (
+        <BottomSheet
+          open={Boolean(switchPrompt)}
+          onClose={() => setSwitchPrompt(null)}
+          title="Switch model"
+        >
+          <View className="pb-2">
+            {agentSettings.model.list.map((item) => (
+              <OptionRow
+                key={item.id}
+                label={item.label}
+                line={item.detail ?? undefined}
+                selected={item.id === agentSettings.model.value}
+                onPress={() => {
+                  const promptToRetry = switchPrompt;
+                  setSwitchPrompt(null);
+                  if (!promptToRetry) return;
+                  agentSettings.pickModel(item.id);
+                  void attempt(async () => {
+                    await send(id, { text: expandPrompt(promptToRetry), model: item.id });
+                    useAgents.getState().settle(id, id, { model: item.id });
+                  });
+                }}
+              />
+            ))}
+          </View>
+        </BottomSheet>
+      ) : null}
     </>
   );
 }

@@ -125,6 +125,9 @@ export function isRaisingBotPowers(before: BotCardSpec | null, next: BotCardSpec
   const prevActions = new Set(before.approved_actions);
   if (next.approved_actions.some((action) => !prevActions.has(action))) return true;
 
+  const prevMcpServers = new Set(before.allowed_mcp_servers ?? []);
+  if ((next.allowed_mcp_servers ?? []).some((server) => !prevMcpServers.has(server))) return true;
+
   const prevSites = new Map(before.sites.map((site) => [site.origin.toLowerCase(), site]));
   for (const site of next.sites) {
     const old = prevSites.get(site.origin.toLowerCase());

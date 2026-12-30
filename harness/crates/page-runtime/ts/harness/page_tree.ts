@@ -380,10 +380,6 @@
     // A cross-origin frame numbers its refs from its own range, so one snapshot never
     // names two controls alike (frames.rs routes a ref to its frame by that range).
     if (args.refBase && S.next < args.refBase) S.next = args.refBase;
-    if (args.readSemantic) {
-      S.readSemantic = args.readSemantic;
-      try { S.semantic = JSON.stringify(args.readSemantic()); } catch { S.semantic = null; }
-    }
     let root = document;
     if (args.scopeRef) {
       const resolved = P.resolve(S.documentId, args.scopeRef);

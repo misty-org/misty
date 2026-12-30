@@ -6,8 +6,6 @@ import type { ApprovalPolicyMode } from "./host_types";
 /** The account event that says a conversation's waiting messages changed. Its ID is the conversation's. */
 export const queuedMessageTopic = "queued_message";
 
-export type QueuedMessageOp = "conversation.message" | "bot.message";
-
 /** A file that was sent to the server and waits there for the computer. */
 export interface QueuedAttachment {
   id: string;
@@ -142,13 +140,16 @@ export async function sendQueuedMessage(
 /** The job, and the run, a message to a Bot starts. */
 export const botRunId = (messageId: string) => `queued_${messageId}`;
 
-/** The most one attached file can hold. */
-export const largestAttachment = 10 * 1024 * 1024;
+/** The most one attached file can hold (64 MiB). */
+export const largestAttachment = 64 * 1024 * 1024;
+
+/** The most files one draft message can hold. */
+export const mostAttachmentsPerDraft = 16;
 
 /** Refuses a file that can't go with a message, and says why. */
 export function checkAttachment({ name, size }: { name: string; size: number }) {
   if (!size) throw new Error(`${name} is empty.`);
-  if (size > largestAttachment) throw new Error(`${name} is larger than 10 MB.`);
+  if (size > largestAttachment) throw new Error(`${name} is larger than 64 MiB.`);
 }
 
 /** Sends a file ahead of the message it goes with. `sha256` is what the message is signed with, in hex. */

@@ -104,9 +104,11 @@ export function CalendarSearch(props: {
       />
     ) : null;
 
-  if (error && !jumpRow) return <EmptyState inline explain title="Search didn't work" line={error} />;
+  if (error && !jumpRow)
+    return <EmptyState inline explain title="Search didn't work" line={error} />;
   if (!events && !jumpRow) return <PaneLoading label="Search" inline />;
-  if (!jumpRow && !found.length && !tasks.length) return <EmptyState inline title="Nothing found" />;
+  if (!jumpRow && !found.length && !tasks.length)
+    return <EmptyState inline title="Nothing found" />;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1">
       {jumpRow}

@@ -5,9 +5,10 @@
 //! a provider/model/instructions, and owns **one long-lived `AgentSessionId`** in
 //! `SessionRegistry` (`agent_sessions`).
 
+use misty_core::clock::now_ms;
+use misty_core::storage::store::Store;
 use rusqlite::params;
 use serde::{Deserialize, Deserializer, Serialize};
-use misty_core::storage::store::Store;
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;
@@ -52,13 +53,6 @@ pub struct BotRecord {
     pub created_at: i64,
     #[serde(default)]
     pub updated_at: i64,
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 fn validate_bot(bot: &BotRecord) -> Result<(), String> {
@@ -212,8 +206,8 @@ pub fn upsert_bot(store: &Store, mut bot: BotRecord) -> Result<BotRecord, String
         "INSERT INTO agent_sessions (
              session_id, account, workspace_id, checkout_id, active_device_id,
              owner_lease_epoch, agent_name, provider, model, status, status_detail,
-             linked_task_id, linked_space_id, archived, created_at, last_activity_at
-         ) VALUES (?1, ?2, ?3, 'bot', ?4, 1, ?5, ?6, ?7, 'idle', '', NULL, NULL, ?8, ?9, ?10)
+             linked_space_id, archived, created_at, last_activity_at
+         ) VALUES (?1, ?2, ?3, 'bot', ?4, 1, ?5, ?6, ?7, 'idle', '', NULL, ?8, ?9, ?10)
          ON CONFLICT(session_id) DO UPDATE SET
              active_device_id = excluded.active_device_id,
              agent_name = excluded.agent_name,

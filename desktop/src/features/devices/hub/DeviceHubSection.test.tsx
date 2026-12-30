@@ -31,6 +31,7 @@ vi.mock("@/features/app-windows", () => ({
   },
   useProfileWindowStore: { subscribe: () => () => {} },
 }));
+vi.mock("./SimulatorSettingsDrawer", () => ({ SimulatorExtraControlsBar: () => null }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.available }));
 
 const sim: SimulatorDevice = {

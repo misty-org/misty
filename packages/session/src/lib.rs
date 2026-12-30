@@ -11,7 +11,6 @@ mod device;
 mod keychain;
 mod keys;
 mod phone;
-mod retired;
 #[cfg(test)]
 mod tests;
 mod tokens;

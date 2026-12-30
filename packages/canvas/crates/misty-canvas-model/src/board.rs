@@ -2,8 +2,8 @@
 // Copyright 2026 CasualOffice
 
 //! Board rendering: a standalone SVG fitted to the content in the light palette (a port of the
-//! web `exportBoardSvg`, `web/packages/board/src/export.ts`, incl. bound and elbow arrows from
-//! `connectors.ts`), and a PNG rendered from it with `resvg` and an embedded font.
+//! web `exportBoardSvg`, misty-ui's `canvas/board/export.ts`, incl. bound and elbow arrows
+//! from `connectors.ts`), and a PNG rendered from it with `resvg` and an embedded font.
 //!
 //! Input is the logical JSON from [`crate::doc_to_json`] (`boards/<id>/{shapes, order}`).
 
@@ -154,7 +154,7 @@ struct Shape {
     icon_paths: Vec<String>,
     /// An icon added to the document (`doc:<id>`): its checked `data:` URL, else empty.
     icon_img: String,
-    /// BRD-22 style (web `style/style.ts`): stroke width 0..=12, `dashed` / `dotted`, opacity
+    /// Style (web `style/style.ts`): stroke width 0..=12, `dashed` / `dotted`, opacity
     /// 10..100 %, `serif` / `mono`, rotation in degrees, connector ends (`props.startArrow` /
     /// `props.endArrow`). Invalid values read as unset.
     sw: Option<f64>,
@@ -304,7 +304,7 @@ fn shape(id: &str, v: &Value) -> Shape {
     }
 }
 
-/* ---------------------------------------------------------- style (BRD-22) */
+/* ---------------------------------------------------------- style */
 
 /// Fonts for `font` (web `EXPORT_FONTS`).
 const SERIF: &str = "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif";
@@ -441,7 +441,7 @@ fn embedded_paths(v: &Value) -> Vec<String> {
     if out.len() == a.len() { out } else { vec![] }
 }
 
-/// The registry kind of an icon shape (`web/packages/board/src/icons.ts`).
+/// The registry kind of an icon shape (misty-ui's `canvas/board/icons.ts`).
 const ICON_KIND: &str = "icon:node";
 /// Icon labels: 13 px semibold, 17 px lines, below the box or 10 px to its right.
 const ICON_LABEL_SIZE: f64 = 13.0;
@@ -592,7 +592,7 @@ fn read_shapes(doc: &Value, board_id: &str) -> Vec<Shape> {
         if let Some(v) = shapes.get(sid).filter(|v| v.is_object()) {
             seen.insert(sid.to_string());
             let mut s = shape(sid, v);
-            // DGM-17: an icon added to this document, from the server-written `icons` root,
+            // An icon added to this document, from the server-written `icons` root,
             // checked again before it is drawn.
             if let Some(id) = s.icon.strip_prefix("doc:") {
                 s.icon_img = crate::doc_icons::data_url(&doc["icons"][id]).unwrap_or_default();
@@ -898,7 +898,7 @@ fn js_round(v: f64) -> f64 {
     (v + 0.5).floor()
 }
 
-/// ADR-047 point 3 (web `storedRoute`): an `avoid` connector (`route: "elbow"` +
+/// Point 3 (web `storedRoute`): an `avoid` connector (`route: "elbow"` +
 /// `routing: "avoid"`) draws its stored route while `pts` still starts at `a`, ends at `b` (where
 /// its plain elbow would) and every leg is axis-aligned; otherwise `None`, the plain elbow.
 fn stored_route(s: &Shape, a: Pt, b: Pt) -> Option<Vec<Pt>> {
@@ -1038,8 +1038,8 @@ fn with_resolved_arrows(shapes: &[Shape]) -> Vec<Shape> {
         .collect()
 }
 
-/// Ids of the `avoid` connectors the exporters draw with their stored route (ADR-047 point 3,
-/// [`stored_route`]); the draw.io export writes bends only for these.
+/// Ids of the `avoid` connectors the exporters draw with their stored route
+/// ([`stored_route`]); the draw.io export writes bends only for these.
 pub(crate) fn current_routes(doc: &Value, board_id: &str) -> std::collections::HashSet<String> {
     let raw = read_shapes(doc, board_id);
     let drawn = prepared(raw.clone());
@@ -1304,7 +1304,7 @@ fn safe_href(src: &str) -> bool {
 struct Ids {
     prefix: String,
     clip: u32,
-    /// Connector end markers beyond the shared one (BRD-22), in the order first used.
+    /// Connector end markers beyond the shared one, in the order first used.
     heads: Vec<(String, String)>,
 }
 
@@ -1322,7 +1322,7 @@ fn shape_svg(
         p::FG2
     };
     let tone = s.fill.as_deref().and_then(p::tone);
-    // BRD-22: `stroke` names the outline colour; `sw` and `dash` its width and pattern.
+    // `stroke` names the outline colour; `sw` and `dash` its width and pattern.
     let ink = style_ink(s);
     let (bg, line) = tone.unwrap_or((p::APP, stroke));
     let line = ink.unwrap_or(line);
@@ -1624,7 +1624,7 @@ fn export_bounds(resolved: &[Shape]) -> [f64; 4] {
     let Some(mut b) = content_bounds(resolved) else {
         return [0.0, 0.0, 320.0, 200.0];
     };
-    // A rotated shape (BRD-22) can reach past its box.
+    // A rotated shape can reach past its box.
     for s in resolved.iter().filter(|s| s.rot != 0.0) {
         let r = style_reach(s);
         b = [
@@ -1798,7 +1798,7 @@ mod tests {
 
     #[test]
     fn elbow_via_routes_through_waypoints_like_the_web() {
-        // Same cases as `web/packages/board/src/open.test.tsx`.
+        // Same cases as the web board's own test.
         assert_eq!(
             elbow_via(
                 &[[0.0, 0.0], [100.0, 50.0], [200.0, 0.0]],

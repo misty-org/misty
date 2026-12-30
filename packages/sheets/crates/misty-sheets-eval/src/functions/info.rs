@@ -1,7 +1,7 @@
 //! Logical operators and the information functions that report on a cell or
 //! the host rather than computing from it.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -59,7 +59,7 @@ pub(crate) fn eval_switch(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) -
 /// Excel equality for SWITCH: numeric when both numeric, else case-insensitive text.
 pub(crate) fn values_equal(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        // The same equality `=` uses (`XL-FEAT-011`).
+        // The same equality `=` uses.
         (Value::Number(x), Value::Number(y)) => crate::approx::approx_eq(*x, *y),
         _ => a
             .as_text()
@@ -197,7 +197,7 @@ pub(crate) fn eval_is_formula(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr
     };
     // The referenced cell's own sheet: `ISFORMULA(Sheet2!A1)` asks about
     // Sheet2, and reading the formula's sheet at the same address answered a
-    // different cell (`XL-FEAT-132`). A sheet that does not exist is `#REF!`.
+    // different cell. A sheet that does not exist is `#REF!`.
     let Some(target) = ev.resolve_sheet(&reference.sheet, sheet) else {
         return Value::Error(ErrorValue::Ref);
     };

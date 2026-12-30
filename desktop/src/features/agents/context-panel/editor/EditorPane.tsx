@@ -225,13 +225,7 @@ export function FileEditor({
   const dirty = !readOnly && draft !== savedText;
   const [line, setLine] = useState(1);
   const [column, setColumn] = useState(1);
-  const editorScope = useEditorScope(
-    path,
-    line,
-    dirty,
-    focused && isActiveTab && !!editorView && !readOnly && viewMode === "edit",
-    privateBuffer,
-  );
+  const editorScope = useEditorScope(privateBuffer);
   const save = useCallback(async () => {
     if (workspace) return workspace.onSave();
     setSaving(true);

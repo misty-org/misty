@@ -1,19 +1,13 @@
-import { beforeEach, expect, it, vi } from "vitest";
-
-const host = vi.hoisted(() => ({
-  hostBotFolderSet: vi.fn(async () => ({ folder: null })),
-}));
-vi.mock("../host/host_requests", () => host);
+import { expect, it, vi } from "vitest";
 
 import type { BotRecord } from "./bot_identity";
 import {
   listCardVersions,
   recordOfServerBot,
   restoreCardVersion,
-  saveBot,
+  saveServerBot,
   type ServerBot,
 } from "./bots_api";
-import { endBotSchedules, saveBotSchedule } from "./schedules";
 
 const bot: BotRecord = {
   botId: "b1",
@@ -32,10 +26,6 @@ const bot: BotRecord = {
   updatedAt: 1,
 };
 
-beforeEach(() => {
-  vi.clearAllMocks();
-});
-
 it("saves a signed Bot card with default_device_id and retries on 409 conflict", async () => {
   let revision = 1;
   const saves: Array<Record<string, unknown>> = [];
@@ -50,7 +40,7 @@ it("saves a signed Bot card with default_device_id and retries on 409 conflict",
     return body;
   });
 
-  await saveBot(request as never, bot, undefined, {
+  await saveServerBot(request as never, bot, {
     card_version: 3,
     card_signature: "sig_v3",
     signed_by_device_id: "dev_mac",
@@ -62,7 +52,6 @@ it("saves a signed Bot card with default_device_id and retries on 409 conflict",
   expect(saves[0]?.card_version).toBe(3);
   expect(saves[0]?.card_signature).toBe("sig_v3");
   expect(saves[0]?.signed_by_device_id).toBe("dev_mac");
-  expect(host.hostBotFolderSet).not.toHaveBeenCalled();
 });
 
 it("keeps local folder overrides on the device and maps default_device_id cleanly", async () => {
@@ -72,8 +61,7 @@ it("keeps local folder overrides on the device and maps default_device_id cleanl
     return { bots: [] };
   });
 
-  await saveBot(request as never, { ...bot, locationOverride: "/Users/me/shop" });
-  expect(host.hostBotFolderSet).toHaveBeenCalledWith("mini", "s1", "/Users/me/shop");
+  await saveServerBot(request as never, { ...bot, locationOverride: "/Users/me/shop" });
   expect(bodies.join()).not.toContain("/Users/me");
 
   const row = {
@@ -112,65 +100,5 @@ it("lists and restores signed Bot card versions via server endpoints", async () 
   expect(calls).toEqual([
     ["/me/bots/b1/card-versions", undefined],
     ["/me/bots/b1/card-versions/1/restore", "POST"],
-  ]);
-});
-
-it("saves and trashes Bot schedules through server-backed automations instead of dedicated host RPCs", async () => {
-  const calls: Array<[string, string | undefined, unknown]> = [];
-  const request = vi.fn(async (path: string, init?: { method?: string; body?: unknown }) => {
-    const parsed = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-    calls.push([path, init?.method, parsed]);
-    if (path.startsWith("/me/automations?bot_id=")) {
-      return {
-        automations: [
-          {
-            id: "auto_1",
-            bot_id: "b1",
-            device_id: "mini",
-            name: "Daily",
-            prompt: "Check",
-            cron_expr: "0 9 * * *",
-            timezone: "UTC",
-            enabled: true,
-            consecutive_failures: 0,
-            last_result: "",
-            created_at: "2026-12-20T00:00:00Z",
-            updated_at: "2026-12-20T00:00:00Z",
-          },
-        ],
-      };
-    }
-    return {
-      id: "auto_1",
-      bot_id: "b1",
-      device_id: "mini",
-      name: "Daily",
-      prompt: "Check",
-      cron_expr: "0 9 * * *",
-      timezone: "UTC",
-      enabled: true,
-      consecutive_failures: 0,
-      last_result: "",
-      created_at: "2026-12-20T00:00:00Z",
-      updated_at: "2026-12-20T00:00:00Z",
-    };
-  });
-
-  const saved = await saveBotSchedule(request as never, bot, {
-    name: "Daily",
-    prompt: "Check",
-    cron: "0 9 * * *",
-    timezone: "UTC",
-    retryLimit: 1,
-    missedRunPolicy: "run_once",
-    enabled: true,
-  });
-  expect(saved.id).toBe("auto_1");
-
-  await endBotSchedules(request as never, "b1");
-  expect(calls.map(([p, m]) => `${m ?? "GET"} ${p}`)).toEqual([
-    "POST /me/automations",
-    "GET /me/automations?bot_id=b1",
-    "POST /me/automations/auto_1/trash",
   ]);
 });

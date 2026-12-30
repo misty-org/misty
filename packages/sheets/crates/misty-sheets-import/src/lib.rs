@@ -149,7 +149,7 @@ const MAX_REPORT_PART_FEATURES: usize = 256;
 /// failure every one of these call sites has had an answer for since Phase 1A —
 /// some report it, some skip it as noise — and rerouting that through here would
 /// have changed behaviour nothing asked to change. What is new is the address
-/// that is perfectly well-formed and simply does not exist, and docs/34 is
+/// that is perfectly well-formed and simply does not exist, and the design is
 /// explicit that this is the one thing that may not happen quietly: `Omitted` +
 /// `NotRetained`, counted, named, per construct.
 fn note_out_of_grid<T>(report: &mut CompatibilityReport, feature: &str, parsed: &Parsed<T>) {
@@ -337,7 +337,7 @@ fn retain_unmodelled(
                 continue;
             }
             let target = resolve_part(&source, &rel.target);
-            // ONLYOFFICE's macros part: read into the model rather
+            // The macros part: read into the model rather
             // than retained, because the writer regenerates it from the model
             // and a retained copy beside it would be stale the moment a macro
             // is edited. Only when it parses — a part this reader cannot read
@@ -355,7 +355,7 @@ fn retain_unmodelled(
                         continue;
                     }
                     Err(_) => report.record(
-                        "macros (unreadable ONLYOFFICE macros part, kept as is)",
+                        "macros (unreadable macros part, kept as is)",
                         ModelOutcome::Omitted,
                         RetentionOutcome::Preserved,
                     ),
@@ -400,9 +400,8 @@ fn retain_unmodelled(
             // author and title were invisible to every host: the file carried
             // them, the writer handed the same bytes back, and nothing in
             // between could read one. `misty-sheets-ods` had parsed the
-            // equivalent `meta.xml` since `ODS-03`, so the two formats
-            // disagreed about whether a document knows its own name
-            // (`UX-META-01`).
+            // equivalent `meta.xml`, so the two formats
+            // disagreed about whether a document knows its own name.
             //
             // The bytes are still retained. A `core.xml` carries producer
             // extensions this model does not hold, and dropping them to keep
@@ -930,9 +929,9 @@ pub fn import_package_with(bytes: Vec<u8>, limits: OoxmlLimits) -> Result<Import
 
 /// The same, with a way to stop it.
 ///
-/// Admission is the longest thing this crate does and, until `SEC-012`, the
-/// only way out of it was for it to finish. docs/07 and docs/21 both promised
-/// otherwise. `cancel` is asked periodically — see
+/// Admission is the longest thing this crate does, and earlier the only way out
+/// of it was for it to finish. The design promised otherwise. `cancel` is asked
+/// periodically — see
 /// [`CANCEL_CHECK_INTERVAL`](misty_sheets_model::CANCEL_CHECK_INTERVAL) — and a
 /// cancelled import returns [`ImportError::Cancelled`] having built nothing,
 /// which is the same fail-closed rule the limits follow: a half-admitted
@@ -1072,7 +1071,7 @@ pub fn import_package_cancellable(
             })
             .cloned()
             .collect();
-        // `XL-FEAT-007`: sparklines, `x14` rules, slicer references. Not
+        // Sparklines, `x14` rules, slicer references. Not
         // modelled, so carried as text and written back as it came.
         if let Some(ext) = &worksheet.ext_lst {
             sheet.ext_lst = Some(ext.clone());
@@ -1164,7 +1163,7 @@ pub fn import_package_cancellable(
                         report.record("f", ModelOutcome::Mapped, RetentionOutcome::NotApplicable);
                     }
                     Err(_) => {
-                        // `XL-FEAT-006`. The text did not parse — an array
+                        // The text did not parse — an array
                         // constant, a 3-D or external reference, `A1#` — and
                         // this used to keep only the cached value, so the first
                         // edited save turned the formula into a constant. It is
@@ -1187,7 +1186,7 @@ pub fn import_package_cancellable(
                     // the master's own cell, is already what every follower
                     // needs: its references are offsets and the follower's own
                     // origin applies them. That is what `<f t="shared">` means
-                    // in the file, and since `PERF-11` it is what the model
+                    // in the file, and it is what the model
                     // means too — so a whole shared group lands on *one* tree.
                     let rebuilt = raw.shared_index.and_then(|si| shared_masters.get(&si)).map(
                         |(at, expr)| {
@@ -1238,7 +1237,7 @@ pub fn import_package_cancellable(
                 None => {}
             }
             // What the file computed, marked as such, so the evaluator can keep
-            // it for a formula it cannot compute itself (`XL-FEAT-005`).
+            // it for a formula it cannot compute itself.
             if cell.formula.is_some() && !cell.value.is_empty() {
                 cell.flags
                     .insert(misty_sheets_model::CellFlags::FILE_CACHED);
@@ -1281,7 +1280,7 @@ pub fn import_package_cancellable(
         // Row and column spans the reader clipped or dropped at the grid edge
         // (`read_col` / `read_row`). They are counted there and named here,
         // because the reader has no report to write to — but an axis that
-        // silently stopped existing is exactly the silence docs/34 forbids.
+        // silently stopped existing is exactly the silence the design forbids.
         for _ in 0..worksheet.out_of_grid_cols {
             report.record(
                 "col/outOfGrid",
@@ -1498,7 +1497,7 @@ pub fn import_package_cancellable(
                 // Every rule the model cannot represent is named here — an
                 // `iconSet`, an `expression`, a `timePeriod`, or a `cellIs`
                 // whose operand is a formula rather than a bare number. Dropping
-                // them in silence is the one thing docs/34 forbids.
+                // them in silence is the one thing the design forbids.
                 report.record(
                     cf_report_feature(raw.kind.as_str()),
                     ModelOutcome::Omitted,
@@ -1721,7 +1720,7 @@ pub fn import_package_cancellable(
     // nothing about the feature.
     let sheet_parts: Vec<String> = package.sheets().iter().map(|s| s.part.clone()).collect();
     retain_unmodelled(&mut package, &mut workbook, &sheet_parts, &mut report)?;
-    // `XL-FEAT-010`: a signed package. Kept as it came, and valid only for as
+    // A signed package. Kept as it came, and valid only for as
     // long as the bytes are the ones it signed — so it is recorded, for an
     // editor to warn before the first edit and for a save to name its removal.
     if workbook.is_signed() {
@@ -1791,8 +1790,7 @@ pub fn import_package_cancellable(
     // document's own, so a writer keeps them even when no cell refers to them
     // (an unreferenced `<si>` is the author's, and dropping it is data loss)
     // while anything interned from here on is this session's and may be
-    // reclaimed once nothing points at it. See `StringTable::preserve_all`
-    // and `FID-36`.
+    // reclaimed once nothing points at it. See `StringTable::preserve_all`.
     workbook.strings.preserve_all();
 
     workbook.validate()?;

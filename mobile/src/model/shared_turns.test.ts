@@ -57,3 +57,96 @@ it("names a chat after its first line", () => {
   expect(chatTitle("Fix the header\nand the footer")).toBe("Fix the header");
   expect(chatTitle(`${"word ".repeat(30)}`).length).toBeLessThanOrEqual(60);
 });
+
+it("does not misattribute locally answered questions when a teammate answer was not delivered", () => {
+  const makeSaved = (answers: Record<string, string> | null) => ({
+    run: { id: "run", owner_user_id: "ann", session_id: "chat", prompt: "Hi" },
+    events: [
+      {
+        run_id: "run",
+        seq: 1,
+        kind: "item",
+        timestamp: "2026-12-26T10:01:00Z",
+        payload: {
+          item: {
+            id: "item_1",
+            type: "input_request",
+            requestId: "req_1",
+            questions: [{ id: "q1", question: "Which port?" }],
+            answers,
+            status: answers ? "completed" : "waiting",
+          },
+        },
+      },
+    ],
+    nextSeq: 2,
+    status: "running",
+  });
+
+  const undelivered = turnOfShared(
+    turn("race", 1, {
+      state: "running",
+      turn: makeSaved({ q1: "8080" }) as unknown as SharedTurn["turn"],
+      question_answers: [
+        {
+          request_id: "req_1",
+          answered_by_user_id: "ben",
+          answered_by_name: "Ben",
+          answer: { q1: "3000" },
+          created_at: "2026-12-26T10:01:01Z",
+        },
+      ],
+    }),
+    "Ann",
+  );
+  expect(undelivered.events[0]?.payload.item).toMatchObject({
+    answers: { q1: "8080" },
+  });
+  expect((undelivered.events[0]?.payload.item as Record<string, unknown>).answeredByUserId).toBeUndefined();
+
+  const delivered = turnOfShared(
+    turn("delivered", 2, {
+      state: "running",
+      turn: makeSaved({ q1: "3000" }) as unknown as SharedTurn["turn"],
+      question_answers: [
+        {
+          request_id: "req_1",
+          answered_by_user_id: "ben",
+          answered_by_name: "Ben",
+          answer: { q1: "3000" },
+          delivered_at: "2026-12-26T10:01:02Z",
+          created_at: "2026-12-26T10:01:01Z",
+        },
+      ],
+    }),
+    "Ann",
+  );
+  expect(delivered.events[0]?.payload.item).toMatchObject({
+    answers: { q1: "3000" },
+    answeredByUserId: "ben",
+    answeredByName: "Ben",
+  });
+
+  const unanswered = turnOfShared(
+    turn("open", 3, {
+      state: "running",
+      turn: makeSaved(null) as unknown as SharedTurn["turn"],
+      question_answers: [
+        {
+          request_id: "req_1",
+          answered_by_user_id: "ben",
+          answered_by_name: "Ben",
+          answer: { q1: "3000" },
+          created_at: "2026-12-26T10:01:01Z",
+        },
+      ],
+    }),
+    "Ann",
+  );
+  expect(unanswered.events[0]?.payload.item).toMatchObject({
+    answers: { q1: "3000" },
+    status: "completed",
+    answeredByUserId: "ben",
+    answeredByName: "Ben",
+  });
+});

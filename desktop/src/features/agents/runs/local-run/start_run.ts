@@ -3,10 +3,8 @@ import { rememberRun } from "@/features/agents/local_run";
 import { spacesSnapshot } from "@/features/app-windows";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { withDeviceRunGrants } from "@/features/agents/runs/invocations/device_run_grants";
 import type { AiInvocationCreated } from "@misty/work/runs/invocation_types";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
-import { rememberArtifactRequest } from "./artifacts";
 import { buildRunBody } from "./run_body";
 import { conversationIdFor, followAddress, runIdFor } from "./run_identity";
 
@@ -25,11 +23,11 @@ function verifyDelegation(input: AiInvocationRequest) {
 
 export async function startLocalRun(input: AiInvocationRequest): Promise<AiInvocationCreated> {
   verifyDelegation(input);
-  const { account, runId, conversationId, deviceContexts, request, built } = await prepare(input);
+  const { account, runId, conversationId, request, built } = await prepare(input);
   verifyDelegation(request);
-  const { body, sources, requestedKind, permissionMode, collaborationMode } = built;
+  const { body, permissionMode, collaborationMode } = built;
   const remembered = { ...request, permissionMode, collaborationMode };
-  await rememberRun(runId, conversationId, remembered, deviceContexts, {
+  await rememberRun(runId, conversationId, remembered, {
     account,
     parentRunId: input.parentRunId,
     notebookKey: input.notebookKey,
@@ -41,16 +39,6 @@ export async function startLocalRun(input: AiInvocationRequest): Promise<AiInvoc
         }
       : {}),
   });
-  if (requestedKind || (input.selection && input.surfaceId.startsWith("notes")))
-    await rememberArtifactRequest({
-      runId,
-      account,
-      requestedKind,
-      surfaceId: input.surfaceId,
-      selection: input.selection,
-      context: input.context,
-      sources: sources.map((source) => source.citation),
-    }).catch(() => undefined);
   verifyDelegation(request);
   await invoke("agent_run_start", { runId, body });
   return {
@@ -76,17 +64,7 @@ async function prepare(input: AiInvocationRequest) {
   const conversationId = input.delegatedFrom
     ? ""
     : (input.conversationId ?? (await conversationIdFor(account, input.idempotencyKey)));
-  const deviceContexts = await withDeviceRunGrants(
-    input.deviceContexts,
-    input.agentId,
-    conversationId || runId,
-  );
-  const request: AiInvocationRequest = {
-    ...input,
-    deviceContexts,
-    conversationId,
-    spaceId,
-  };
+  const request: AiInvocationRequest = { ...input, conversationId, spaceId };
   const built = await buildRunBody(request, runId, conversationId);
-  return { account, runId, conversationId, deviceContexts, request, built };
+  return { account, runId, conversationId, request, built };
 }

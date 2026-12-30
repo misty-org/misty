@@ -6,6 +6,7 @@ import { tasksAPI } from "./tasks_api";
 import { WorkDraftDialog } from "./WorkDraftDialog";
 import { taskPrompt } from "@misty/work/tasks/task_prompt";
 import { TaskConversation } from "./TaskConversation";
+import { TaskDocumentsSection } from "./TaskDocumentsSection";
 import { TaskProperties } from "./TaskProperties";
 import { TaskFiles, TaskRelations, TaskSubtasks } from "./TaskSections";
 import { AddLinkDialog, TaskLinks } from "./TaskLinks";
@@ -136,6 +137,12 @@ export function TaskWork({
         </SidewaysScroll>
       ) : null}
       <div className="flex flex-col gap-3">
+        <TaskDocumentsSection
+          spaceId={spaceId}
+          taskId={current.id}
+          taskTitle={current.title}
+          editable={editable}
+        />
         {detail.subtasks.length || addingSubtask ? (
           <TaskSubtasks
             subtasks={detail.subtasks}

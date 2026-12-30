@@ -6,7 +6,8 @@
 //! One thread owns the index: its one writer and the manifest. Everything else sends it a message:
 //! the shared file event stream's bursts, Files' own changes (`note_*`) and a change of the disk
 //! grant (`grant_changed`). It walks the home folder only the first time, after a schema change,
-//! or when the system says events were lost; otherwise it resumes from the last event it took
+//! or when the system says events were lost (then at most once in `WALK_AGAIN_AFTER`, so a busy
+//! disk can't keep it walking); otherwise it resumes from the last event it took
 //! (kept in the manifest) and applies only what changed. Searches read the index on their own
 //! threads and never wait for it. The state goes out on `files://index` as an `IndexStatus`.
 use std::{
@@ -45,6 +46,8 @@ pub const EVENT: &str = "files://index";
 const MOST_RESULTS: usize = 500;
 const DEBOUNCE: Duration = Duration::from_millis(100);
 const MAX_DELAY: Duration = Duration::from_secs(1);
+/// The least time between two walks of the home folder in one run.
+const WALK_AGAIN_AFTER: Duration = Duration::from_secs(30 * 60);
 const SUPERSEDED: &str = "superseded";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -148,6 +151,15 @@ struct Actor {
     shared: Arc<Shared>,
     root: PathBuf,
     open: Option<Open>,
+    /// When the last walk of the home folder ended.
+    walked: Option<Instant>,
+    /// When to walk it again, after events were lost.
+    walk_at: Option<Instant>,
+}
+
+/// When a walk asked for `now` may start.
+fn next_walk(walked: Option<Instant>, now: Instant) -> Instant {
+    walked.map_or(now, |walked| now.max(walked + WALK_AGAIN_AFTER))
 }
 
 #[derive(Default)]
@@ -201,9 +213,23 @@ impl Actor {
     fn run(mut self, receiver: mpsc::Receiver<Message>) {
         let _priority = filter::BackgroundPriority::enter();
         self.grant();
-        while let Ok(first) = receiver.recv() {
+        loop {
+            // Nothing announces that a put-off walk is due, so only then does it wait for a time.
+            let first = match self.walk_at {
+                Some(due) => receiver.recv_timeout(due.saturating_duration_since(Instant::now())),
+                None => receiver
+                    .recv()
+                    .map_err(|_| mpsc::RecvTimeoutError::Disconnected),
+            };
             let mut batch = Batch::default();
-            batch.add(first);
+            match first {
+                Ok(first) => batch.add(first),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return,
+            }
+            if self.walk_at.is_some_and(|due| due <= Instant::now()) {
+                self.full_scan(fs_events::current_id());
+            }
             let started = Instant::now();
             while !batch.grant {
                 let left = MAX_DELAY.saturating_sub(started.elapsed());
@@ -245,10 +271,12 @@ impl Actor {
 
     fn stop(&mut self) {
         self.shared.following.store(false, Ordering::SeqCst);
-        if let Err(error) = fs_events::follow_index(None, None) {
+        if let Err(error) = fs_events::follow_index(None, None, None) {
             eprintln!("{error}");
         }
         self.open = None;
+        self.walked = None;
+        self.walk_at = None;
         self.shared.set_state(IndexState::Off);
     }
 
@@ -258,7 +286,7 @@ impl Actor {
         let home = CheckedDir::open_for_files(&asked_home, Access::Read)
             .map(|dir| dir.path().to_path_buf())
             .map_err(|error| format!("Files' search index can't read the home folder: {error}"))?;
-        let catalog = catalog::open(&self.root)?;
+        let mut catalog = catalog::open(&self.root)?;
         *self
             .shared
             .reader
@@ -274,11 +302,18 @@ impl Actor {
         } else {
             None
         };
+        if resume.is_some() {
+            // A walk drops these by itself.
+            let shared = self.shared.clone();
+            scan::forget_generated(&mut catalog, &home, &move || shared.published())?;
+        }
         let start_id = fs_events::current_id();
+        let filter = filter::ScanFilter::new(&home);
         self.shared.following.store(true, Ordering::SeqCst);
         fs_events::follow_index(
             Some(home.clone()),
             resume.or(progress.as_ref().map(|progress| progress.from)),
+            Some(Arc::new(move |path: &Path| filter.never_reads(path))),
         )?;
         self.open = Some(Open {
             catalog,
@@ -302,7 +337,34 @@ impl Actor {
         self.walk_home(start_id, None);
     }
 
+    /// Walks the home folder again after events were lost: now, or once the last walk is long
+    /// enough ago. Until then the index goes on taking changes, and quitting keeps the walk owed.
+    fn walk_again(&mut self) {
+        let now = Instant::now();
+        let due = next_walk(self.walked, now);
+        if due <= now {
+            self.full_scan(fs_events::current_id());
+            return;
+        }
+        if self.walk_at.is_some() {
+            return;
+        }
+        self.walk_at = Some(due);
+        let Some(open) = self.open.as_mut() else {
+            return;
+        };
+        open.resumable = false;
+        let _ = catalog::forget_event(&open.catalog.manifest);
+        if RESUMES {
+            let from = fs_events::current_id();
+            if let Err(error) = catalog::store_progress(&open.catalog.manifest, from, None) {
+                eprintln!("{error}");
+            }
+        }
+    }
+
     fn walk_home(&mut self, start_id: u64, after: Option<String>) {
+        self.walk_at = None;
         let shared = self.shared.clone();
         let publish = move || shared.published();
         let Some(open) = self.open.as_mut() else {
@@ -351,6 +413,7 @@ impl Actor {
                 }
             }
         }
+        self.walked = Some(Instant::now());
         self.publish();
         if files_allowed() {
             self.shared.set_state(IndexState::Ready);
@@ -376,15 +439,20 @@ impl Actor {
             .into_iter()
             .map(|path| Self::real(open, path))
             .collect();
-        let rescan: BTreeSet<PathBuf> = batch
+        let (whole, rescan): (BTreeSet<PathBuf>, BTreeSet<PathBuf>) = batch
             .rescan
             .into_iter()
             .map(|path| Self::real(open, path))
-            .collect();
-        if rescan.iter().any(|path| open.home.starts_with(path)) {
-            self.full_scan(fs_events::current_id());
-            return;
+            .partition(|path| open.home.starts_with(path));
+        if !whole.is_empty() {
+            self.walk_again();
+            if self.walk_at.is_none() {
+                return;
+            }
         }
+        let Some(open) = self.open.as_mut() else {
+            return;
+        };
         let shared = self.shared.clone();
         let publish = move || shared.published();
         match scan::apply(
@@ -451,6 +519,8 @@ fn shared(app: &AppHandle) -> Option<&'static Arc<Shared>> {
             shared: shared.clone(),
             root,
             open: None,
+            walked: None,
+            walk_at: None,
         };
         let spawned = std::thread::Builder::new()
             .name("misty-files-index".into())
@@ -674,6 +744,17 @@ mod tests {
         assert!(batch.changed.contains(&PathBuf::from("/home/new")));
         assert_eq!(batch.rescan.len(), 1);
         assert!(!batch.grant);
+    }
+
+    #[test]
+    fn a_second_walk_of_the_home_folder_waits_its_turn() {
+        let now = Instant::now();
+        assert_eq!(next_walk(None, now), now);
+        assert_eq!(next_walk(Some(now), now), now + WALK_AGAIN_AFTER);
+        assert_eq!(
+            next_walk(Some(now), now + WALK_AGAIN_AFTER * 2),
+            now + WALK_AGAIN_AFTER * 2
+        );
     }
 
     fn hit(path: &Path) -> query::Hit {

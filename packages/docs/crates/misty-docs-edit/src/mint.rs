@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! The identity space one operation mints in — doc 150 §9.3.
+//! The identity space one operation mints in.
 //!
 //! # The defect this closes
 //!
@@ -13,9 +13,9 @@
 //! applying the same operation therefore produced the same document with **different names
 //! for the same run**: replica A's tail was `(space-A, 7)` and replica B's was
 //! `(space-B, 3)`. Nothing broke at once, because no operation in the set addresses a run —
-//! but the deterministic snapshot (doc 25) was then not byte-identical across replicas,
+//! but the deterministic snapshot was then not byte-identical across replicas,
 //! which defeats *"a snapshot can be verified rather than trusted"* the moment
-//! collaboration is persisted, and it is the reason doc 152 §9 refused to freeze a byte
+//! collaboration is persisted, and it is the reason the design refused to freeze a byte
 //! codec while this was open.
 //!
 //! # The established pattern, named before the code
@@ -28,7 +28,7 @@
 //! operation, and the two compose: an id minted here is still in its author's `IdSpace`, so
 //! `WireOperation::localise`'s existing space check covers it unchanged.
 //!
-//! The rejected alternative is the one doc 150 §9.3 first reached for: have the operation
+//! The rejected alternative is the one first reached for: have the operation
 //! **enumerate** the ids it mints, as `SplitParagraph` enumerates `new_id`. It cannot work,
 //! and the reason is not effort. The *number* of ids an operation mints depends on the
 //! document it lands on — `ensure_run_boundary` mints one id, or none, according to whether

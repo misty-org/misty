@@ -57,7 +57,8 @@ impl Scratch {
         };
         let find = |want: &Want| {
             let path = want.real()?;
-            crate::files::disk::may_agent_open(&path, want.access).map_err(|why| failed(&path, &why))?;
+            crate::files::disk::may_agent_open(&path, want.access)
+                .map_err(|why| failed(&path, &why))?;
             between();
             Ok(path)
         };

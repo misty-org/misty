@@ -22,7 +22,24 @@ export const triggerWords: Record<RunTrigger, string> = {
   schedule: "Schedule",
   chat: "Chat",
   workflow: "Workflow",
+  github: "GitHub",
+  linear: "Linear",
+  slack: "Slack",
+  sentry: "Sentry",
+  finished: "Finished chat",
 };
+
+/** How a run stands. One that waits for an agent in a chat, or for a time, doesn't wait for the person. */
+export function runState(run: { status: RunStatus; asks?: number; chats?: readonly string[] }): {
+  words: string;
+  tone: ItemTone | undefined;
+} {
+  if (run.status === "waiting" && run.asks === 0)
+    return run.chats?.length
+      ? { words: "Working in a chat", tone: "blue" }
+      : { words: "Waiting", tone: undefined };
+  return { words: statusWords[run.status], tone: statusTones[run.status] };
+}
 
 export function tookText(from: number, to: number | null | undefined): string {
   if (!to) return "";

@@ -21,7 +21,6 @@ const fixture = vi.hoisted(() => ({
   topLevel: true,
   selector: true,
   rejectCheckout: false,
-  device: "local-device",
   session: 1,
 }));
 vi.mock("@tauri-apps/api/core", async () => {
@@ -43,8 +42,6 @@ vi.mock("@tauri-apps/api/core", async () => {
           { engine: "codex", enabled: fixture.codex },
         ];
       if (command === "direct_apps_list") return [];
-      if (command === "agents_device_snapshot")
-        return { device: { id: fixture.device, status: "online" } };
       return fakeInvoke(command, args);
     },
   };
@@ -62,7 +59,6 @@ vi.mock("@/features/agents/local_run", async () => ({
   blankConversationState: () => ({}),
   readConversationState: async () => ({}),
   collaborationOf: () => ({ mode: "act" }),
-  computerName: async () => "Mac",
 }));
 vi.mock("@/features/app-windows", () => ({
   currentProfile: () => ({ id: "local" }),
@@ -97,29 +93,21 @@ vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   publishLocalRunEvent: vi.fn(),
   watchAllRunEvents: () => vi.fn(),
 }));
-vi.mock("@/features/agents/runs/local-run/local_run_parts", () => ({}));
-vi.mock("@/features/agents/runs/local-run/artifacts", () => ({}));
-vi.mock("@/features/agents/runs/local-run/resolved_context", () => ({
-  resolveContext: async () => {
-    if (fixture.changed) fixture.active.clear();
-    return [];
-  },
-}));
-vi.mock("@/features/agents/runs/invocations/device_run_grants", () => ({
-  withDeviceRunGrants: async () => [],
-}));
 vi.mock("@/features/agents/conversations/composer/controls/engine_options", () => ({
   chatEffort: () => "",
 }));
-vi.mock("@/features/agents/conversations/composer/controls/composer_choices", () => ({
+vi.mock("@/features/agents/conversations/composer/controls/composer_choices", async (original) => ({
+  ...(await original<object>()),
   choicesForTurn: async () => ({}),
   takeBrowserAttachment: () => undefined,
 }));
 vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
-  localAttachmentsForRun: async () => [],
+  localAttachmentsForRun: async () => {
+    if (fixture.changed) fixture.active.clear();
+    return [];
+  },
 }));
 vi.mock("@/features/account/core", () => ({}));
-vi.mock("@/features/agents/tools/device_job", () => ({}));
 
 const call = (action: string, args: Record<string, unknown>, runId = "p") =>
   answerFor(
@@ -146,7 +134,6 @@ beforeEach(async () => {
   fixture.topLevel = true;
   fixture.selector = true;
   fixture.rejectCheckout = false;
-  fixture.device = "local-device";
   fixture.session = 1;
   await rememberRun(
     "p",
@@ -158,7 +145,6 @@ beforeEach(async () => {
       collaborationMode: "act",
       permissionMode: "supervised",
     } as AiInvocationRequest,
-    [],
     { account: "me", engineId: "claude", modelId: "sonnet" },
   );
   return startLocalRunWork();
@@ -201,7 +187,6 @@ it("sends independent Claude and Codex requests with the same authority through 
       trigger: "delegated",
       permission_mode: "supervised",
       collaboration_mode: "act",
-      device_contexts: [],
     });
     expect(body.hosted).toBeUndefined();
     expect(body).not.toHaveProperty("worker_repo");
@@ -247,7 +232,6 @@ const desktopParent = (extra: Partial<AiInvocationRequest> = {}) =>
     trigger: "message",
     executionMode: "user",
     prompt: "Check",
-    context: [],
     permissionMode: "supervised",
     collaborationMode: "act",
     engineId: "claude",
@@ -327,14 +311,10 @@ it("will not silently nest a top-level worktree on an older host", async () => {
   expect(fixture.launches).toBe(0);
 });
 
-it("refuses arbitrary paths, attached browsers and hosts missing checkout support", async () => {
+it("refuses arbitrary paths and hosts missing checkout support", async () => {
   const args = { spec: "Check code", worktree: "new-child" };
   expect(await call("worker-start", { ...args, worktree: "../other" })).toMatchObject({
     state: "failed",
-  });
-  expect(await call("worker-start", { ...args, browser: true })).toMatchObject({
-    state: "done",
-    result: { dispatch: { status: "failed" } },
   });
   fixture.checkout = false;
   expect(await call("worker-start", args)).toMatchObject({
@@ -427,7 +407,6 @@ it("does not treat preparation as startup, and recovers a late native confirmati
     "later",
     "conversation",
     { agentId: "ada", spaceId: "alpha", windowLabel: "chat" } as AiInvocationRequest,
-    [],
     { account: "me", engineId: "claude" },
   );
   fixture.followState = "completed";
@@ -451,7 +430,6 @@ it("does not recover a deterministic ID with a different recorded owner", async 
     id!,
     "",
     { agentId: "ada", spaceId: "alpha", windowLabel: "chat" } as AiInvocationRequest,
-    [],
     { account: "other", parentRunId: "p", engineId: "claude" },
   );
   expect(await call("request-show", { requestId: "fence" })).toMatchObject({
@@ -482,7 +460,6 @@ it("carries an explicit private repository and branch through the real local bri
     parent_run_id: "p",
     conversation_id: "",
     permission_mode: "supervised",
-    device_contexts: [],
     engine: expect.objectContaining({ id: "claude", fresh: true }),
   });
   expect(await loadRunEntry(worker!)).toMatchObject({

@@ -1,4 +1,4 @@
-import { disk } from "@/features/files";
+import { disk } from "@/features/file-access";
 import { trashedItem, type FileItem } from "@/features/file-manager/model";
 import type { FileSourceAdapter } from "./source_types";
 

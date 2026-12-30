@@ -246,30 +246,6 @@ async fn a_linked_folder_itself_is_never_trashed_from_here() {
 }
 
 #[tokio::test]
-async fn blame_requires_a_person_window_and_a_linked_file_in_the_same_account() {
-    let fixture = Fixture::new();
-    std::fs::write(fixture.folder.join("sample.txt"), "one\n").unwrap();
-    let lookup = |view, account: &str, path| {
-        blame::project_line_blame(fixture.app(), view, account.to_owned(), path, 1, true)
-    };
-    assert!(lookup(fixture.other(), ACCOUNT, fixture.at("sample.txt"))
-        .await
-        .is_err());
-    assert!(lookup(fixture.webview(), "other", fixture.at("sample.txt"))
-        .await
-        .is_err());
-    assert!(
-        lookup(fixture.webview(), ACCOUNT, fixture.at("../sample.txt"))
-            .await
-            .is_err()
-    );
-    assert!(lookup(fixture.webview(), ACCOUNT, fixture.at("sample.txt"))
-        .await
-        .unwrap()
-        .is_none());
-}
-
-#[tokio::test]
 async fn workspace_access_stays_inside_one_approved_worktree() {
     let fixture = Fixture::new();
     let base = fixture.at("feature");

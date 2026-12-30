@@ -1,7 +1,7 @@
 import { EmptyState, PaneLoading } from "@misty/ui";
 import { FilesBrowser } from "./FilesBrowser";
 import type { FilesPlace } from "./model";
-import { useDiskGrant } from "./use_disk_grant";
+import { useDiskGrant } from "./settings/use_disk_grant";
 
 export function FilesPage() {
   const { grant, asking, check, ask } = useDiskGrant();

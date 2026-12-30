@@ -2,6 +2,8 @@ import { worktreePrefix } from "@misty/work/workspaces/worktree_names";
 import { resolveSetting } from "./device-preferences/setting_resolution";
 import { useDevicePreferences } from "./device-preferences/store";
 
+export type AgentWorktreePolicy = "allow" | "ask" | "never";
+
 export function worktreeDefaults(value: unknown) {
   const settings = (value ?? {}) as Record<string, unknown>;
   return {

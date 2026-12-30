@@ -33,8 +33,6 @@ export const createProjectsAPI = (spaceRequest: SpaceRequest) => ({
     spaceRequest<void>(`${space(spaceId)}/projects/${encodeURIComponent(projectId)}`, {
       method: "DELETE",
     }),
-  reorderProjects: (spaceId: string, projectIds: string[]) =>
-    spaceRequest<void>(`${space(spaceId)}/project-order`, json("PUT", { project_ids: projectIds })),
   projectUpdates: (spaceId: string) =>
     spaceRequest<{ updates: ProjectUpdate[] }>(`${space(spaceId)}/project-updates`),
   writeProjectUpdate: (

@@ -1,5 +1,5 @@
 //! Every colour value and transform the checklist's `COLOR` area lists writes and reads back.
-//! Reads the rows from `docs/spec/checklist.tsv`, so a value added there is held here too.
+//! Reads the rows from the checklist, so a value added there is held here too.
 
 use misty_slides_export::color::set_color;
 use misty_slides_import::color::{Findings, read_color_choice};

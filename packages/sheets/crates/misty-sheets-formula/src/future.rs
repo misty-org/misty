@@ -10,7 +10,7 @@
 //! way available: it opens, it looks complete, and every cell using one of these
 //! functions reads `#NAME?`. The formula is not recoverable by the user, because
 //! nothing tells them what it used to say. This was Misty Sheets' behaviour until
-//! the oracle diff (P2-003) put a corpus of formulas through LibreOffice and
+//! the oracle diff put a corpus of formulas through LibreOffice and
 //! found nine of them coming back as `#NAME?` — none of which any test in this
 //! repository could have caught, because both sides of every round-trip test
 //! were this codebase.
@@ -220,12 +220,12 @@ pub fn is_future_function(name: &str) -> bool {
 }
 
 /// Future functions Excel also qualifies with the worksheet namespace:
-/// `_xlfn._xlws.FILTER`, `_xlfn._xlws.SORT` (XL-FEAT-129). With only `_xlfn.`
+/// `_xlfn._xlws.FILTER`, `_xlfn._xlws.SORT`. With only `_xlfn.`
 /// Excel reads them as `#NAME?`.
 const WORKSHEET_QUALIFIED: &[&str] = &["FILTER", "SORT"];
 
 /// Functions Excel writes **bare**, which earlier builds of this engine
-/// wrongly prefixed (XL-FEAT-129). Never written with a prefix now, but a
+/// wrongly prefixed. Never written with a prefix now, but a
 /// prefixed one in a file this engine saved before is still read as the
 /// function rather than as an unknown name.
 const ONCE_WRONGLY_PREFIXED: &[&str] = &[
@@ -259,7 +259,7 @@ pub fn qualify_future_functions(expr: &mut Expr) -> bool {
 /// back only on the names in [`FUTURE_FUNCTIONS`]. Stripping it from a function
 /// this engine does *not* implement therefore lost it for good:
 /// `_xlfn.CEILING.MATH(4.2)` was saved as `CEILING.MATH(4.2)`, which Excel
-/// itself reads as `#NAME?` (`XL-FEAT-005`). So the rule is symmetric with the
+/// itself reads as `#NAME?`. So the rule is symmetric with the
 /// writer's — strip exactly what will be re-added — and an unknown name keeps
 /// its prefixes, spelled the way Excel spells them, and is written back as the
 /// file had it.
@@ -484,7 +484,7 @@ mod tests {
         expr.to_string()
     }
 
-    /// Written exactly as Excel writes them (XL-FEAT-129). FILTER and SORT are
+    /// Written exactly as Excel writes them. FILTER and SORT are
     /// worksheet-qualified, `_xlfn._xlws.`; the four 2010 functions below are
     /// in Excel's own list *bare*, and a prefix on them is `#NAME?` in Excel.
     /// Checked against XlsxWriter's table of future functions, which writes
@@ -514,8 +514,9 @@ mod tests {
         }
     }
 
-    /// A file this engine saved before XL-FEAT-129 carries the wrong prefix on
-    /// those four; it must still read as the function, not as an unknown name.
+    /// A file this engine saved before an earlier change carries the wrong
+    /// prefix on those four; it must still read as the function, not as an
+    /// unknown name.
     #[test]
     fn a_wrongly_prefixed_file_from_an_older_build_still_reads() {
         assert_eq!(
@@ -626,7 +627,7 @@ mod tests {
 
     #[test]
     fn a_prefixed_function_we_do_not_implement_keeps_its_prefix() {
-        // XL-FEAT-005. The writer re-adds the prefix only for names in
+        // The writer re-adds the prefix only for names in
         // `FUTURE_FUNCTIONS`, so stripping it from anything else lost it for
         // good, and Excel then read the saved formula as `#NAME?`.
         assert_eq!(
@@ -638,7 +639,8 @@ mod tests {
             "_xlfn._xlws.NOTAREALFUNCTION(1)"
         );
         // And writing leaves it exactly as read. (`CEILING.MATH` was the
-        // example until XL-FEAT-012 implemented it; `FORECAST.ETS` is not.)
+        // example until an earlier change implemented it; `FORECAST.ETS` is
+        // not.)
         let mut expr = parse("_xlfn.FORECAST.ETS(4.2)").unwrap();
         strip_future_prefixes(&mut expr);
         qualify_future_functions(&mut expr);

@@ -9,6 +9,11 @@ export interface EngineSettings {
   [key: string]: unknown;
 }
 
+/** Changes the saved settings, and says why when that fails. */
+export type SaveEngineSettings = (
+  change: (settings: EngineSettings) => EngineSettings,
+) => Promise<string | null>;
+
 export const binKey = (engine: string) =>
   `${engine.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}Bin`;
 

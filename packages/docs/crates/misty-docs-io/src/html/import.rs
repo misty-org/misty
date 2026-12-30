@@ -3,10 +3,11 @@
 //!
 //! # The mapping is the paste path's
 //!
-//! Pasting HTML already maps it (`webapp/src/clipboard.mjs` `htmlToRuns` and
-//! `htmlToStructured`, then `pasteExternalStructured`): `<h1>`..`<h6>` take the
-//! Heading styles, `<ul>`/`<ol>` become real lists at their nesting level,
-//! `<table>` becomes a table, `<b>`/`<i>`/`<u>`/`<s>`/`<sup>`/`<sub>` and the
+//! Pasting HTML already maps it (misty-ui's `docs/src/clipboard.ts`
+//! `htmlToRuns` and `htmlToStructured`, then `pasteExternalStructured`):
+//! `<h1>`..`<h6>` take the Heading styles, `<ul>`/`<ol>` become real lists at
+//! their nesting level, `<table>` becomes a table,
+//! `<b>`/`<i>`/`<u>`/`<s>`/`<sup>`/`<sub>` and the
 //! same inline `style` declarations (`font-weight`, `font-style`,
 //! `text-decoration`) set run properties, `<a href>` becomes a link only for a
 //! safe scheme, and `<script>`, `<style>`, `<head>` and their kin are skipped.

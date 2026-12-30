@@ -1,4 +1,4 @@
-//! SmartArt as plain typed values (`docs/spec/DGM.md`): the five linked parts of one
+//! SmartArt as plain typed values: the five linked parts of one
 //! diagram, each typed in [`schema`].
 //!
 //! A diagram's `dsp:drawing` is the last layout PowerPoint made, and it is what is drawn.
@@ -124,7 +124,6 @@ pub enum DiagramRole {
 pub struct SetAside {
     /// The part, or the relationship id if it names no part.
     pub part: String,
-    /// `docs/20`.
     pub code: String,
 }
 

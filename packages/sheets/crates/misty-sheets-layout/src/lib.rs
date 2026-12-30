@@ -4,7 +4,7 @@
 //! Phase 1C, increment 1: the **cumulative offset index** ([`Axis`]) maps
 //! between line indices and twip positions; [`layout_viewport`] lays out only
 //! the visible window of a sheet — the basis for 60 fps on a million-cell grid
-//! (the `docs/30` performance targets). The invariant is that the viewport
+//! (the performance targets). The invariant is that the viewport
 //! output equals the full-layout output restricted to that window (gated by
 //! tests).
 //!
@@ -534,7 +534,7 @@ fn push_images(
 /// A chart's frame comes from the anchor **and** its EMU offsets, like a
 /// picture's — and unlike a picture's, it is never taken from an authored
 /// extent, because a chart has none: it redraws itself into whatever box it
-/// lands in, which is the difference `RND-13` turned on.
+/// lands in, which is the difference an earlier change turned on.
 fn push_charts(
     list: &mut DisplayList,
     workbook: &Workbook,

@@ -1,8 +1,20 @@
-import { Activity, Check, FileCode2, Laptop, Star, Trash2 } from "lucide-react";
+import {
+  Activity,
+  Check,
+  FileCode2,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  Star,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, MenuItem, PaneLoading, Text, notify } from "@misty/ui";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { DeviceEnvironmentDialog } from "./DeviceEnvironmentDialog";
+import { EnvironmentSyncDialog } from "./EnvironmentSyncPanel";
+import { AddComputerDialog } from "./AddComputerDialog";
+import { ManageHostDialog } from "./ManageHostDialog";
 import { RemoveDeviceDialog, type RemovableDeviceTarget } from "./RemoveDeviceDialog";
 import type { AccountDeviceRow } from "@/features/account/api/account_types";
 import {
@@ -35,13 +47,14 @@ export function ComputersSection({
   const loaded = useHostsStore((state) => state.loaded);
   const failed = useHostsStore((state) => !!state.error);
   const devices = useHostsStore((state) => state.devices);
-  const activeHostId = useHostsStore((state) => state.activeHostId);
-  const setActiveHost = useHostsStore((state) => state.setActiveHost);
   const load = useHostsStore((state) => state.load);
   const makeMain = useHostsStore((state) => state.makeMain);
   const accountId = useUserStore((state) => state.me?.id || state.accountId || "");
   const [inspecting, setInspecting] = useState<{ id: string; name: string } | null>(null);
   const [configuringEnv, setConfiguringEnv] = useState<{ id: string; name: string } | null>(null);
+  const [syncSettingsOpen, setSyncSettingsOpen] = useState(false);
+  const [addComputerOpen, setAddComputerOpen] = useState(false);
+  const [managingDevice, setManagingDevice] = useState<AccountDeviceRow | null>(null);
   const [removing, setRemoving] = useState<RemovableDeviceTarget | null>(null);
 
   useEffect(() => {
@@ -91,14 +104,14 @@ export function ComputersSection({
             <Row
               key={computer.id}
               label={computer.name || "Device"}
-              description={[
-                computer.main ? "Main device" : computer.platform,
-                activeHostId === computer.id ? "Active remote host" : null,
-              ]
-                .filter(Boolean)
-                .join(", ")}
+              description={computer.main ? "Main device" : computer.platform}
               menu={
                 <>
+                  <MenuItem
+                    icon={SlidersHorizontal}
+                    label="Manage computer & updates"
+                    onSelect={() => setManagingDevice(computer)}
+                  />
                   {reachable ? (
                     <MenuItem
                       icon={Activity}
@@ -115,19 +128,6 @@ export function ComputersSection({
                       onSelect={() =>
                         setConfiguringEnv({ id: computer.id, name: computer.name || "Device" })
                       }
-                    />
-                  ) : null}
-                  {reachable ? (
-                    <MenuItem
-                      icon={Laptop}
-                      label="Use as active remote host"
-                      disabled={activeHostId === computer.id}
-                      onSelect={() => {
-                        setActiveHost(computer.id);
-                        notify({
-                          message: `Using ${computer.name || "Device"} for remote actions`,
-                        });
-                      }}
                     />
                   ) : null}
                   <MenuItem
@@ -162,6 +162,27 @@ export function ComputersSection({
             </Row>
           );
         })}
+      <Row
+        label="Add a computer"
+        description="Step-by-step commands for macOS, Windows, headless Linux, or WSL with live connection detection."
+      >
+        <Button size="sm" variant="primary" icon={Plus} onClick={() => setAddComputerOpen(true)}>
+          Add a computer
+        </Button>
+      </Row>
+      <Row
+        label="Shared settings across computers"
+        description="Sync enabled skills, MCP service names, and policies across your computers without copying keys or sign-ins."
+      >
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={RefreshCw}
+          onClick={() => setSyncSettingsOpen(true)}
+        >
+          Sync settings
+        </Button>
+      </Row>
       <LiveHostDialog
         key={live?.id ?? ""}
         hostId={live?.id ?? null}
@@ -179,6 +200,19 @@ export function ComputersSection({
         accountId={accountId}
         onClose={() => setRemoving(null)}
         onRemoved={() => void load()}
+      />
+      <EnvironmentSyncDialog open={syncSettingsOpen} onClose={() => setSyncSettingsOpen(false)} />
+      <AddComputerDialog open={addComputerOpen} onClose={() => setAddComputerOpen(false)} />
+      <ManageHostDialog
+        device={managingDevice}
+        onClose={() => setManagingDevice(null)}
+        onRemove={(target) =>
+          setRemoving({
+            id: target.id,
+            name: target.name || "Device",
+            platform: target.platform,
+          })
+        }
       />
     </>
   );

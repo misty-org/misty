@@ -51,11 +51,18 @@ struct Session {
     last_output: Mutex<Option<Instant>>,
     ended: AtomicBool,
     remember: Option<(String, bool)>,
+    remember_profile: Option<(String, String, bool)>,
     asks: Asks,
 }
 
 impl Session {
     fn record(&self) {
+        if let Some((engine, profile_id, signed_in)) = &self.remember_profile {
+            let _ = crate::engines::account_profiles::record_profile_sign_in(
+                engine, profile_id, *signed_in, None,
+            );
+            return;
+        }
         if let Some((engine, signed_in)) = &self.remember {
             let _ = crate::config::engine_support::settings::set_signed_in_here(engine, *signed_in);
         }
@@ -237,6 +244,7 @@ pub async fn engine_cli_sign_in(
     engine: String,
     id: String,
     sign_out: Option<bool>,
+    profile_id: Option<String>,
     cols: u16,
     rows: u16,
 ) -> Result<SignInStarted, String> {
@@ -247,9 +255,40 @@ pub async fn engine_cli_sign_in(
     let sign_out = sign_out.unwrap_or(false);
     let program = super::engine_bin(&engine);
     let plan = sign_in_plan(&engine, sign_out)?;
-    let remember = remembers_sign_in(&engine).then(|| (engine.clone(), !sign_out));
+    let profile_id = profile_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let (extra_env, unset_env, remember, remember_profile) = match profile_id {
+        Some(pid) => {
+            let (set_env, unset_env) =
+                crate::engines::account_profiles::prepare_sign_in_env(&engine, &pid)?;
+            (
+                set_env,
+                unset_env,
+                None,
+                Some((engine.clone(), pid, !sign_out)),
+            )
+        }
+        None => (
+            Vec::new(),
+            Vec::new(),
+            remembers_sign_in(&engine).then(|| (engine.clone(), !sign_out)),
+            None,
+        ),
+    };
     spawn_session(
-        &app, &webview, &id, &engine, &program, &plan, remember, cols, rows,
+        &app,
+        &webview,
+        &id,
+        &engine,
+        &program,
+        &plan,
+        &extra_env,
+        &unset_env,
+        remember,
+        remember_profile,
+        cols,
+        rows,
     )?;
     let name = std::path::Path::new(&program)
         .file_name()
@@ -269,7 +308,10 @@ fn spawn_session(
     name: &str,
     program: &str,
     plan: &Plan,
+    extra_env: &[(String, String)],
+    unset_env: &[String],
     remember: Option<(String, bool)>,
+    remember_profile: Option<(String, String, bool)>,
     cols: u16,
     rows: u16,
 ) -> Result<(), String> {
@@ -309,6 +351,12 @@ fn spawn_session(
     for (key, value) in support::child_env() {
         command.env(key, value);
     }
+    for key in unset_env {
+        command.env_remove(key);
+    }
+    for (key, value) in extra_env {
+        command.env(key, value);
+    }
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
     let child = pair
@@ -334,6 +382,7 @@ fn spawn_session(
         last_output: Mutex::new(None),
         ended: AtomicBool::new(false),
         remember,
+        remember_profile,
         asks: plan.asks,
     });
     open().insert(id.to_string(), Arc::clone(&session));

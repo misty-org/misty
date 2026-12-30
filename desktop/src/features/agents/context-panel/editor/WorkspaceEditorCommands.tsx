@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { foldCode, unfoldCode, foldAll, unfoldAll } from "@codemirror/language";
 import { selectNextOccurrence, selectSelectionMatches } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
@@ -71,28 +71,38 @@ export function WorkspaceEditorCommands({
     navigation?.onCursor(point.line, point.column, "jump");
     revealPoint(view, point.anchor);
   };
+  const handleActionRef = useRef<
+    (
+      action: Parameters<Parameters<typeof installWorkspaceEditorActions>[1]>[0],
+      repeat: boolean,
+    ) => boolean
+  >(() => false);
+  handleActionRef.current = (action, repeat) => {
+    if (!view.dom.isConnected) return false;
+    if (action === "review-note") {
+      if (!review.open) return false;
+      if (!repeat) review.open();
+    } else if (action === "word-wrap") {
+      if (!repeat) onToggleWordWrap();
+    } else if (action === "preview") {
+      if (!onPreview) return false;
+      if (!repeat) onPreview();
+    } else if (action === "copy-context") {
+      if (!relative) return false;
+      if (!repeat) void copyEditorContext(view, relative, false);
+    } else {
+      if (!changed) return false;
+      if (!repeat) showChanges(action === "previous-change" ? "previous" : "next");
+    }
+    return true;
+  };
+  const overlayOpen = Boolean(changes || picker || review.dialog);
   useEffect(() => {
-    if (!focused || changes || picker || review.dialog) return;
-    return installWorkspaceEditorActions(view.contentDOM, (action, repeat) => {
-      if (!view.dom.isConnected) return false;
-      if (action === "review-note") {
-        if (!review.open) return false;
-        if (!repeat) review.open();
-      } else if (action === "word-wrap") {
-        if (!repeat) onToggleWordWrap();
-      } else if (action === "preview") {
-        if (!onPreview) return false;
-        if (!repeat) onPreview();
-      } else if (action === "copy-context") {
-        if (!relative) return false;
-        if (!repeat) void copyEditorContext(view, relative, false);
-      } else {
-        if (!changed) return false;
-        if (!repeat) showChanges(action === "previous-change" ? "previous" : "next");
-      }
-      return true;
-    });
-  });
+    if (!focused || overlayOpen) return;
+    return installWorkspaceEditorActions(view.contentDOM, (action, repeat) =>
+      handleActionRef.current(action, repeat),
+    );
+  }, [focused, overlayOpen, view]);
   const closeReview = () => {
     setChanges(undefined);
     focus();

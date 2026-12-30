@@ -3,6 +3,7 @@ import { useCachedResource } from "@/api/cache/cached_resource";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { useRunEvents } from "@/features/agents/activity/use_run_steps";
+import { threadFoldersPort } from "@/shared/lib/thread_folders_port";
 import type { FileContent } from "./files/files_api";
 
 export interface ChatFileChange {
@@ -53,12 +54,20 @@ export const chatActivityAPI = {
     conversationId: string,
     turn?: number,
     workingFile?: { account: string; runId: string; path: string; open: boolean },
-  ) =>
-    invoke<ChatChanges>("chat_changes", {
+  ) => {
+    const extraRoots =
+      threadFoldersPort
+        .maybe()
+        ?.getExtraFolders(conversationId)
+        .map((folder) => folder.checkoutPath)
+        .filter(Boolean) ?? [];
+    return invoke<ChatChanges>("chat_changes", {
       conversationId,
       turn: turn ?? null,
       ...(workingFile && { workingFile }),
-    }),
+      ...(extraRoots.length > 0 ? { extraRoots } : {}),
+    });
+  },
   revert: (conversationId: string, path: string, content: string) =>
     invoke<void>("chat_change_revert", { conversationId, path, content }),
   outputs: (conversationId: string) =>

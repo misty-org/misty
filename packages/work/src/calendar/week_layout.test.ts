@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEventRecord, CalendarSettingsRecord } from "./calendar_types";
 import {
-  buildPhoneDayPlan,
   buildWeekGrid,
   computeCalendarShortfalls,
   computeUsableFreeSlots,
@@ -258,11 +257,5 @@ describe("calendar week_layout", () => {
         reason: "Only 90 usable minutes available before this deadline.",
       },
     ]);
-
-    const dayPlan = buildPhoneDayPlan(events, utcSettings, "2026-12-21", "2026-12-21T08:00:00Z");
-    expect(dayPlan.dayKey).toBe("2026-12-21");
-    expect(dayPlan.dueItems.map((d) => d.id)).toEqual(["due_1"]);
-    expect(dayPlan.freeSlots).toHaveLength(2);
-    expect(dayPlan.shortfalls).toHaveLength(2);
   });
 });

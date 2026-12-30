@@ -1,11 +1,16 @@
 import { create } from "zustand";
 import { coreBlocks, type BlockForm, type ServiceInfo, type Workflow } from "@misty/workflows";
 import { errorText } from "@/shared/lib/format";
-import type { Editor } from "../workflow_editor";
-import { asWorkflow, tidy } from "../workflow_graph";
-import { withKept, workflowText } from "../workflow_files";
-import { askHost, serviceForm, type TableColumn } from "../workflow_host";
-import { loadList, useListStore } from "../workflow_lists";
+import type { Editor } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
+import { tidy } from "@/desktop/shell/DesktopLayout/workflows/tidy_workflow";
+import { asWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
+import { withKept, workflowText } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+import {
+  askHost,
+  serviceForm,
+  type TableColumn,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { loadList, useListStore } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 
 export interface Said {
   from: "person" | "agent";
@@ -48,7 +53,7 @@ Answer {"say": "<what you made, in one or two short sentences, and what they sti
 
 A block: {"id", "type", "name", "position": {"x","y"}, "values": {<field id>: value}, "enabled": true, "parentId": "<the loop it stands in>"}. IDs are short and unique. Names are unique and plain. Positions don't matter; they are tidied.
 A line: {"source": "<block id>", "sourceHandle", "target": "<block id>"}. sourceHandle is "source", or "error" for when the block fails, "condition-<condition id>", "route-<route id>", and for a loop or parallel "inside" (to its first block) and "after" (once it is done). Blocks in a loop have its ID as parentId and are joined only with each other and its "inside".
-Keep one start or schedule block. A text can use an earlier block's answer as <blockname.output>, where blockname is its name in lowercase with no spaces or signs. In a loop there is also <loop.index> and <loop.currentItem>, or <parallel.index> and <parallel.currentItem>. <variable.name> is a variable and {{NAME}} is a secret the person keeps in Misty.
+Keep one block that starts it: "start" when the person runs it or talks to it, "schedule" for set times, and a block whose type ends in "_trigger" for something that happens in GitHub, Linear, Slack, Sentry or a finished chat of Misty's. In its "people" field put only names the person gave you, and never anyone else, because those people may then start it. For work on code use a build_chat block, with "folders" rows {"id","folder":"<path of one of the person's folders>","when":"any|channel|label|project|repository","is":"<names with commas, not for any>"}. Its answer goes back to the Slack thread or Linear issue that started it without another block. Leave its "mode" at "ask" unless the person says otherwise. To ask one of the person's Bots on this computer to do something in its chat, use a "bot" block with "bot" (its ID or name) and "prompt" (instructions). A text can use an earlier block's answer as <blockname.output>, where blockname is its name in lowercase with no spaces or signs. In a loop there is also <loop.index> and <loop.currentItem>, or <parallel.index> and <parallel.currentItem>. <variable.name> is a variable and {{NAME}} is a secret the person keeps in Misty.
 Rows in lists have an "id" of their own: inputs {"id","name","type":"text|number|boolean|json|list","description","value"}, conditions {"id","check"} where check is JavaScript and the last one is empty for everything else, routes {"id","title","text"}, metrics {"id","name","description","min","max"}, messages {"role":"system|user|assistant","content"}, assignments {"id","name","value"}, tables {"id", <column>: value}, and in a service's table {"id","cells":{<column>: value}}. A schedule is {"cron","timezone"}, in the person's own timezone unless they say another. An agent's tools are {"id","kind":"service","service","operation","values"} or {"id","kind":"workflow","workflow"} or {"id","kind":"code","name","description","schema","code"}.
 Never write a key, password or token into a field. Leave accounts out; the person picks those. Prefer an agent block with a service as a tool only when the agent has to decide; otherwise use the service's own block.
 
@@ -66,14 +71,16 @@ interface Answer {
 
 /** What the person has that a workflow can use. Only names, never what is in them. */
 async function surroundings(id: string): Promise<string> {
-  const names = ["tables", "bases", "secrets", "overview"] as const;
+  const names = ["tables", "bases", "secrets", "overview", "folders", "bots"] as const;
   await Promise.all(names.map((name) => loadList(name)));
-  const { tables, bases, secrets, overview } = useListStore.getState().lists;
+  const { tables, bases, secrets, overview, folders, bots } = useListStore.getState().lists;
   return `What the person has: ${JSON.stringify({
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     tables: tables?.map((table) => ({ id: table.id, name: table.name, columns: table.columns })),
     knowledgeBases: bases?.map((base) => ({ id: base.id, name: base.name })),
     secrets,
+    folders,
+    bots,
     otherWorkflows: overview?.workflows
       .filter((each) => each.id !== id)
       .map((each) => ({ id: each.id, name: each.name, live: each.live })),
@@ -94,16 +101,17 @@ async function makeTables(wanted: NonNullable<Answer["tables"]>) {
 
 /** The agent may say a table or knowledge base by its name. The blocks keep its ID. */
 function withIds(made: Workflow): Workflow {
-  const { tables, bases } = useListStore.getState().lists;
+  const { tables, bases, bots } = useListStore.getState().lists;
   const idOf = (list: readonly { id: string; name: string }[] | undefined, value: unknown) =>
     list?.find(({ name }) => name.toLowerCase() === String(value).trim().toLowerCase())?.id ??
     value;
   const blocks = Object.entries(made.blocks).map(([id, block]) => {
-    const { table, knowledge } = block.values;
+    const { table, knowledge, bot } = block.values;
     const values = {
       ...block.values,
       ...(typeof table === "string" ? { table: idOf(tables, table) } : {}),
       ...(typeof knowledge === "string" ? { knowledge: idOf(bases, knowledge) } : {}),
+      ...(typeof bot === "string" ? { bot: idOf(bots, bot) } : {}),
     };
     return [id, { ...block, values }] as const;
   });

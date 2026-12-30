@@ -1,4 +1,4 @@
-import type { EngineId } from "./engines";
+import type { ConfigurableEngineId } from "./engines";
 
 export interface ProviderPreset {
   name: string;
@@ -128,7 +128,7 @@ export function authJsonAPIKey(authJson: string): string {
   return "";
 }
 
-export const PRESETS: Partial<Record<EngineId, ProviderPreset[]>> = {
+export const PRESETS: Partial<Record<ConfigurableEngineId, ProviderPreset[]>> = {
   claude: [
     {
       name: "API Route",
@@ -281,6 +281,12 @@ export const PRESETS: Partial<Record<EngineId, ProviderPreset[]>> = {
       },
     },
     {
+      name: "Hugging Face",
+      mark: "huggingface-color",
+      baseUrl: "https://router.huggingface.co",
+      model: "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+    },
+    {
       name: "Requesty",
       baseUrl: "https://router.requesty.ai",
       model: "anthropic/claude-sonnet-4-5",
@@ -372,7 +378,46 @@ export const PRESETS: Partial<Record<EngineId, ProviderPreset[]>> = {
       model: "",
       wireAPI: "chat",
     },
+    {
+      name: "Hugging Face",
+      mark: "huggingface-color",
+      baseUrl: "https://router.huggingface.co/v1",
+      model: "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+      wireAPI: "chat",
+    },
     { name: "Requesty", baseUrl: "https://router.requesty.ai/v1", model: "", wireAPI: "chat" },
+  ],
+  openrouter: [
+    {
+      name: "OpenRouter",
+      mark: "openrouter-color",
+      baseUrl: "https://openrouter.ai/api/v1",
+      model: "anthropic/claude-sonnet-4.5",
+    },
+  ],
+  huggingface: [
+    {
+      name: "Hugging Face Inference",
+      mark: "huggingface-color",
+      baseUrl: "https://router.huggingface.co/v1",
+      model: "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+    },
+  ],
+  amp: [
+    {
+      name: "Amp",
+      mark: "amp-color",
+      baseUrl: "https://ampcode.com",
+      model: "default",
+    },
+  ],
+  reasonix: [
+    {
+      name: "Reasonix",
+      mark: "reasonix",
+      baseUrl: "https://api.deepseek.com/v1",
+      model: "deepseek-reasoner",
+    },
   ],
 };
 

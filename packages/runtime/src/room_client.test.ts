@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as Y from "yjs";
 import type { MistyError } from "./errors.js";
 import { memoryServer } from "./memory_server.fixture.js";
 import { openRoomClient } from "./room_client.js";
@@ -95,48 +94,6 @@ describe("the room client", () => {
     await client.synced;
     expect(server.opens[0]!.request.fresh).toBeUndefined();
     expect(server.opens[1]!.request.fresh).toBe(true);
-    client.close();
-  });
-
-  it("lists a room's history over option messages", async () => {
-    const server = memoryServer({
-      onText: (peer, message) => {
-        if (message.option !== "history") return;
-        if (message.type === "list")
-          peer.sendText({
-            option: "history",
-            type: "list",
-            request: message.request,
-            versions: [{ id: "v1", at: "2026-11-23T10:00:00Z", size: 12, by: "ana" }],
-          });
-        if (message.type === "read") {
-          const doc = new Y.Doc();
-          doc.getText("t").insert(0, "then");
-          peer.sendText({
-            option: "history",
-            type: "read",
-            request: message.request,
-            version: message.version,
-            update: btoa(String.fromCharCode(...Y.encodeStateAsUpdate(doc))),
-          });
-        }
-        if (message.type === "restore")
-          peer.sendText({ option: "history", type: "error", request: message.request, code: "read_only" });
-      },
-    });
-    const client = openRoomClient({ transport: server.transport, space: "sp_1", key: "deck", options: { history: true } });
-    await client.synced;
-    await expect(client.history.list()).resolves.toEqual([{ id: "v1", at: "2026-11-23T10:00:00Z", size: 12, by: "ana" }]);
-    expect((await client.history.read("v1")).getText("t").toString()).toBe("then");
-    await expect(client.history.restore("v1")).rejects.toMatchObject({ code: "permission_denied" });
-    client.close();
-  });
-
-  it("says a room without history keeps none", async () => {
-    const server = memoryServer();
-    const client = openRoomClient({ transport: server.transport, space: "sp_1", key: "deck" });
-    await client.synced;
-    await expect(client.history.list()).rejects.toMatchObject({ code: "unsupported" });
     client.close();
   });
 

@@ -175,12 +175,10 @@ it("defers while focus is outside the active chat, IME, dictation, terminal, edi
   expect(panel().parked).toBe(true);
 });
 
-it("parks the open panel with the Toolkit toggle and retains its tabs", () => {
+it("parks the open panel with its own Close and retains its tabs", () => {
   render(<Frame />);
   act(() => panel().togglePanel());
-  const toggle = screen.getByRole("button", { name: "Toolkit" });
-  expect(toggle.getAttribute("aria-pressed")).toBe("true");
-  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole("button", { name: "Close Toolkit" }));
   expect(panel()).toMatchObject({ parked: true, panes: ["files"] });
-  expect(screen.queryByRole("button", { name: "Toolkit" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Close Toolkit" })).toBeNull();
 });

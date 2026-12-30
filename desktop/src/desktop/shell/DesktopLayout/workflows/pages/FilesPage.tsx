@@ -11,11 +11,17 @@ import {
   RenameItemDialog,
   useConfirmDelete,
 } from "@misty/ui";
-import { atText } from "../run_words";
-import { download } from "../workflow_files";
-import { addFile, askHost, attempt, type StoredFile } from "../workflow_host";
-import { useList } from "../workflow_lists";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
+import { download } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+import {
+  addFile,
+  askHost,
+  attempt,
+  type StoredFile,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 import { Listing, matching, Name, Quiet, sizeText } from "./Listing";
+import { DataTabs } from "./PlaceTabs";
 
 interface Read {
   content?: string;
@@ -39,6 +45,7 @@ export function FilesPage() {
     <>
       <Listing
         title="Files"
+        tabs={<DataTabs at="files" />}
         items={matching(items, search)}
         problem={problem}
         reload={reload}

@@ -30,7 +30,10 @@ impl ThumbnailCache {
     }
 
     pub(crate) fn touched(&self, kept: &Path) {
-        if let Ok(file) = misty_core::files::fs::OpenOptions::new().write(true).open(kept) {
+        if let Ok(file) = misty_core::files::fs::OpenOptions::new()
+            .write(true)
+            .open(kept)
+        {
             let _ = file.set_modified(SystemTime::now());
         }
     }

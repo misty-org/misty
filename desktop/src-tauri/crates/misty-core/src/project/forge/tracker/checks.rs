@@ -1,5 +1,5 @@
 // The renderer can select a check and a job, never a CLI argument or endpoint.
-mod logs;
+pub(in crate::project::forge) mod logs;
 
 use super::*;
 use crate::project::forge::Caller;

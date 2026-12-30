@@ -4,7 +4,7 @@ import type { FileItem, FilesPlace } from "./model";
 import type { PaneAPI, ShownOrder } from "./pane_context";
 import { createBrowserStore } from "./store/browser_store";
 import { refreshUnwatched } from "./store/listing_cache";
-import { refreshPlaces } from "./use_files_places";
+import { refreshPlaces } from "./sidebar/use_files_places";
 import { refreshUndo, runOperation } from "./use_operations";
 
 /** One browser of files, which outlives its view: an operation it started goes on while another tab shows. */

@@ -78,8 +78,8 @@ pub(super) fn verify_run(servers: Option<&serde_json::Value>) -> Result<(), Stri
 
 pub(crate) async fn preflight(bin: &str, workspace: &Path) -> Result<(), String> {
     let program = super::support::settings::validate_bin_override(bin)?;
-    let workspace =
-        misty_core::files::fs::canonicalize(workspace).map_err(|_| "The Gemini workspace is unavailable.")?;
+    let workspace = misty_core::files::fs::canonicalize(workspace)
+        .map_err(|_| "The Gemini workspace is unavailable.")?;
     if Path::new(bin).starts_with(&workspace) || program.starts_with(&workspace) {
         return Err("Install Gemini CLI outside this workspace.".into());
     }

@@ -61,29 +61,6 @@ async fn only_a_profile_window_reaches_agent_chats() {
         .map(|_| ()),
     );
     refused(
-        agent_chats_messages_page(
-            main.clone(),
-            fixture.state(),
-            "a".into(),
-            "c".into(),
-            None,
-            10,
-        )
-        .await
-        .map(|_| ()),
-    );
-    refused(
-        agent_chats_messages_upsert(
-            main.clone(),
-            fixture.state(),
-            "a".into(),
-            "c".into(),
-            vec![],
-            vec![],
-        )
-        .await,
-    );
-    refused(
         agent_chats_swap(
             main.clone(),
             fixture.state(),
@@ -217,78 +194,37 @@ async fn a_profile_window_keeps_and_swaps_chat_documents() {
 }
 
 #[tokio::test]
-async fn deleting_a_conversation_takes_its_messages_with_it() {
+async fn deleting_a_conversation_works_whatever_its_id() {
     let fixture = Fixture::new();
     let window = fixture.webview("window-2");
-    agent_chats_put(
-        window.clone(),
-        fixture.state(),
-        "acct".into(),
-        "conversation".into(),
-        "chat-1".into(),
-        r#"{"id":"chat-1"}"#.into(),
-    )
-    .await
-    .unwrap();
-    agent_chats_messages_upsert(
-        window.clone(),
-        fixture.state(),
-        "acct".into(),
-        "chat-1".into(),
-        vec![r#"{"id":"m1","role":"user","text":"hi"}"#.into()],
-        vec![],
-    )
-    .await
-    .unwrap();
-    let page = agent_chats_messages_page(
-        window.clone(),
-        fixture.state(),
-        "acct".into(),
-        "chat-1".into(),
-        None,
-        10,
-    )
-    .await
-    .unwrap();
-    assert_eq!(page.messages.len(), 1);
-    assert!(!page.has_older);
-    let listed = agent_chats_list(
-        window.clone(),
-        fixture.state(),
-        "acct".into(),
-        "conversation".into(),
-    )
-    .await
-    .unwrap();
-    let conversation: serde_json::Value = serde_json::from_str(&listed[0]).unwrap();
-    assert_eq!(conversation["messages"][0]["id"], "m1");
-    agent_chats_delete(
-        window.clone(),
-        fixture.state(),
-        "acct".into(),
-        "conversation".into(),
-        "chat-1".into(),
-    )
-    .await
-    .unwrap();
-    let page = agent_chats_messages_page(
-        window.clone(),
-        fixture.state(),
-        "acct".into(),
-        "chat-1".into(),
-        None,
-        10,
-    )
-    .await
-    .unwrap();
-    assert!(page.messages.is_empty());
-    agent_chats_delete(
+    for id in ["chat-1", "not a folder name!"] {
+        agent_chats_put(
+            window.clone(),
+            fixture.state(),
+            "acct".into(),
+            "conversation".into(),
+            id.into(),
+            "{}".into(),
+        )
+        .await
+        .unwrap();
+        agent_chats_delete(
+            window.clone(),
+            fixture.state(),
+            "acct".into(),
+            "conversation".into(),
+            id.into(),
+        )
+        .await
+        .unwrap();
+    }
+    assert!(agent_chats_list(
         window,
         fixture.state(),
         "acct".into(),
-        "conversation".into(),
-        "not a folder name!".into(),
+        "conversation".into()
     )
     .await
-    .unwrap();
+    .unwrap()
+    .is_empty());
 }

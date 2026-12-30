@@ -331,8 +331,7 @@ fn key_at(workbook: &Workbook, sheet: &Sheet, at: CellRef) -> PKey {
 /// An item's **identity**: the text a stored page-filter selection and a
 /// `GETPIVOTDATA` criterion are compared against.
 ///
-/// Deliberately format-blind, and deliberately unchanged by
-/// [`docs/85`](../../../docs/85-PIVOT-DERIVED-FIELDS-AND-GROUPING.md) §10.
+/// Deliberately format-blind, and deliberately unchanged.
 /// `PivotFilterField::selected` is *persisted*, so a snapshot written before a
 /// field's number format existed still names its items this way; re-rendering
 /// the identity would stop those selections matching, silently and only for
@@ -432,9 +431,9 @@ impl<'a> Display<'a> {
 ///   the items that survive it. That is why this reads the column rather than
 ///   the records `read_records` keeps, even though keeping it would be free.
 /// - **Bounded**, so it does not add a full column scan per field to every
-///   refresh at the capacity target [30](../../../docs/30-PERFORMANCE-AND-CAPACITY-TARGETS.md)
-///   sets. Stopping at the first *formatted* cell would scan the whole column
-///   whenever there is none, which is the ordinary case for a text field.
+///   refresh at the capacity target the design sets. Stopping at the first *formatted* cell
+///   would scan the whole column whenever there is none, which is the ordinary case for a text
+///   field.
 ///
 /// The cost is a column whose first record is unformatted and whose rest are
 /// dates, which reads as it did before. A field's format is a property of the

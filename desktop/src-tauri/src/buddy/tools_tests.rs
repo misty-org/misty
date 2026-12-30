@@ -37,8 +37,9 @@ fn every_tool_says_whether_it_only_reads() {
 
 #[test]
 fn a_point_is_required_only_where_one_must_be_given() {
-    let schema =
-        |action| misty_agents::tools::input_schema(misty_agents::tools::lookup("computer", action).unwrap());
+    let schema = |action| {
+        misty_agents::tools::input_schema(misty_agents::tools::lookup("computer", action).unwrap())
+    };
     assert_eq!(schema("mouse_move")["required"], json!(["x", "y"]));
     assert_eq!(schema("left_click")["required"], json!([]));
     assert_eq!(
@@ -99,7 +100,9 @@ fn every_tool_reads_what_its_schema_asks_for() {
 
 #[test]
 fn a_sequence_reads_every_step_its_schema_names() {
-    let schema = misty_agents::tools::input_schema(misty_agents::tools::lookup("computer", "sequence").unwrap());
+    let schema = misty_agents::tools::input_schema(
+        misty_agents::tools::lookup("computer", "sequence").unwrap(),
+    );
     let step = &schema["properties"]["actions"]["items"]["properties"];
     for kind in step["type"]["enum"].as_array().unwrap() {
         let mut whole: serde_json::Map<String, Value> = step

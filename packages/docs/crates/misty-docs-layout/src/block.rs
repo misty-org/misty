@@ -1,8 +1,8 @@
 //! Block-level fragments produced by the block/flow engine.
 //!
-//! The flow engine ("our PTS", `43-…` §6) turns the document's `BlockNode`s into
-//! a galley of [`BlockFragment`]s in flow order and in device-independent units,
-//! *before* pagination. The paginator (`43-…` §7) then slices the galley into
+//! The flow engine ("our PTS") turns the document's `BlockNode`s
+//! into a galley of [`BlockFragment`]s in flow order and in device-independent
+//! units, *before* pagination. The paginator then slices the galley into
 //! pages. Fragments are the unit of both dirty-tracking (re-flow) and placement.
 
 use misty_docs_model::NodeId;
@@ -56,7 +56,7 @@ impl BorderPattern {
 }
 
 /// A resolved, drawable border edge — the winner of OOXML border-conflict
-/// resolution (`docs/38-…#tables`, ECMA-376 §17.4.66). Color is straight-alpha
+/// resolution (ECMA-376 §17.4.66). Color is straight-alpha
 /// sRGB (packed to avoid a `display` dependency here); width is in twips.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 pub struct ResolvedEdge {
@@ -259,7 +259,7 @@ impl CellBorders {
 /// A cell's resolved content margins (`w:tcMar` ⊕ `w:tblCellMar` ⊕ Word's
 /// defaults), in twips — the inset from each cell edge to its content box. Content
 /// is flowed at `width − start − end` and offset by `start`/`top`; the top+bottom
-/// margins also count toward the row's content height (`docs/38-…#tables`).
+/// margins also count toward the row's content height.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 pub struct CellContentMargins {
     /// Top inset.
@@ -289,7 +289,7 @@ impl CellContentMargins {
 /// band (`w:pBdr`, mirroring Word's `BaseLineOffset += Brd.Top.Space +
 /// Brd.Top.Size`), and cell borders were simply missed — every bordered row was
 /// short by its borders' thickness, and the error accumulated down the page. It
-/// is the whole of backlog row FID-L-21 on `table-merges` (−55 twips over three
+/// is the whole of the drift on `table-merges` (−55 twips over three
 /// rows of `double w:sz="2"`, i.e. 4 collapsed edges × 15) and part of it on
 /// `rich` and `table-list`.
 ///
@@ -650,9 +650,7 @@ impl CellFragment {
     /// `w:vAlign` applies ACROSS the cell for turned text: the slack is the
     /// content width less the stacked lines, and `top` keeps the first line on
     /// the edge the text's own top faces (the right edge for `tbRl`, the left
-    /// for `btLr`). That is ONLYOFFICE's reading
-    /// (`sdkjs/word/Editor/Table/TableRecalculate.js:3475-3495`, `CellHeight` is
-    /// taken from the cell's x extent for a vertical cell).
+    /// for `btLr`).
     ///
     /// Composition, hit-testing and the caret all read this one answer. O(blocks)
     /// for the stacked height.
@@ -687,7 +685,7 @@ impl CellFragment {
     /// its horizontal borders occupy** (twips) — the vertical space the cell
     /// demands of its row.
     ///
-    /// The border term is the fix for backlog row FID-L-21: a border occupies
+    /// The border term is the fix for that drift: a border occupies
     /// space, the engine already pays for a paragraph border's band, and cell
     /// borders were not counted at all, so every bordered row came out short by
     /// its borders' thickness and the error accumulated down the page. See
@@ -747,7 +745,7 @@ impl CellFragment {
 }
 
 /// A paragraph's page-break behavior, resolved from `ParagraphProperties`
-/// (`docs/42-…` §2.5, CSS-Break-3 mapped from DOCX). All-false = no constraints.
+/// (CSS-Break-3 mapped from DOCX). All-false = no constraints.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 pub struct BreakControl {
     /// Force this paragraph to start a new page (`w:pageBreakBefore`).

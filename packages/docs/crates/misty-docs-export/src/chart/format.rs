@@ -5,8 +5,8 @@
 //!
 //! A child of `chart` so it shares the part writer's private vocabulary
 //! (`Carry`, `Drops`, the value and colour writers) without widening it; split
-//! out to keep `chart.rs` under the repository's file-size ceiling (`SKILL`
-//! §10). Every writer here states its ECMA-376 sequence beside it, for the
+//! out to keep `chart.rs` under the repository's file-size ceiling. Every
+//! writer here states its ECMA-376 sequence beside it, for the
 //! same reason the parent does.
 //!
 //! Complexity: O(the elements written), once per regenerated chart.

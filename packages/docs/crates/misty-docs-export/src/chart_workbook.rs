@@ -12,7 +12,7 @@
 //! authored here and handed to a Word user arrives with charts that look live
 //! and are not. And a chart whose cache was edited while its workbook was not
 //! shows one set of numbers on the page and another the moment Word opens the
-//! data: precisely the silent inconsistency `docs/155` §5.3 forbids.
+//! data: precisely the silent inconsistency the design forbids.
 //!
 //! So every chart the exporter REGENERATES gets a workbook holding exactly its
 //! cache, and its series name ranges in that workbook with `c:f` formulas —
@@ -24,7 +24,7 @@
 //! Not a spreadsheet engine and not the misty-sheets side of the line: no formulas
 //! inside the sheet, no styles beyond the one Excel requires, no evaluation. It
 //! is a serializer for a rectangular array of strings and numbers, written in the
-//! same shape `docs/155` §5.3 already agreed to.
+//! same shape the design already agreed to.
 //!
 //! # When it declines
 //!

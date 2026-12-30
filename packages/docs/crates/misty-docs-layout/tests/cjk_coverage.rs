@@ -1,17 +1,17 @@
 //! CJK renders because a face *covers the code point*, not because a family
 //! name matched — proved against the face's own `cmap`.
 //!
-//! `109` HF-176 measured 9,576 CJK characters across two corpus documents, 53%
-//! of each document's text, rendering as boxes on the browser build. The engine
-//! has the whole seam for this (`font_registry`: a host registers bytes, the
-//! shaper resolves uncovered scalars into them, the renderer rasterizes them)
-//! and the browser host has had the coverage-driven fetch for as long. What was
-//! missing was any guard that CJK actually comes out the other side, so nothing
-//! would have noticed the day it stopped. The only CJK render test in the tree
-//! (`misty-docs-render`'s `cjk_renders_real_ink_with_system_fonts`) is native,
-//! depends on an installed OS face, and **returns early when none is found** —
-//! so on a headless runner, and on the browser path this row is about, it
-//! asserts nothing at all.
+//! An earlier change measured 9,576 CJK characters across two corpus documents,
+//! 53% of each document's text, rendering as boxes on the browser build. The
+//! engine has the whole seam for this (`font_registry`: a host registers bytes,
+//! the shaper resolves uncovered scalars into them, the renderer rasterizes
+//! them) and the browser host has had the coverage-driven fetch for as long.
+//! What was missing was any guard that CJK actually comes out the other side,
+//! so nothing would have noticed the day it stopped. The only CJK render test
+//! in the tree (`misty-docs-render`'s `cjk_renders_real_ink_with_system_fonts`)
+//! is native, depends on an installed OS face, and **returns early when none is
+//! found** — so on a headless runner, and on the browser path this row is
+//! about, it asserts nothing at all.
 //!
 //! These guards run on `ParleyShaper::without_system_fonts()` — the
 //! deterministic shaper that is byte-for-byte what a browser has, with no OS
@@ -94,7 +94,7 @@ fn shape(shaper: &ParleyShaper, text: &str) -> Vec<(FontId, Glyph)> {
 
 /// The precondition, stated explicitly rather than assumed: with nothing
 /// registered, the deterministic browser-path shaper cannot draw CJK and *says
-/// so*. This is the HF-176 defect, reproduced.
+/// so*. This is the defect, reproduced.
 ///
 /// Both halves matter. If this test ever goes green on the first assertion the
 /// bundle has gained a CJK face and the provisioning design has changed; if it
@@ -107,7 +107,7 @@ fn cjk_is_tofu_and_reported_when_no_face_is_registered() {
         let glyphs = shape(&shaper, text);
         assert!(
             glyphs.iter().any(|(_, glyph)| glyph.id == 0),
-            "{script}: the premise of HF-176 is that the bundle cannot draw {text:?}; \
+            "{script}: the premise of this test is that the bundle cannot draw {text:?}; \
              if this fails, a CJK face has entered the bundle and the provisioning \
              decision (browser fetches CJK over the network) needs re-reading",
         );

@@ -17,7 +17,7 @@ vi.mock("@/features/settings", async () => {
     settingsString: values.stringSetting,
   };
 });
-vi.mock("@/features/files", () => ({ configureLinkPreviews: host.previews }));
+vi.mock("@/features/file-access", () => ({ configureLinkPreviews: host.previews }));
 vi.mock("@/shell", () => ({ configureStartupPreference: host.startup }));
 
 await import("./settings_effects");

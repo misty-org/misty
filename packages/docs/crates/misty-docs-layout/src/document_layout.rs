@@ -113,10 +113,8 @@ const DEFAULT_BAND_DISTANCE: Twip = Twip(720);
 /// rarely crosses one) and **small relative to a canvas limit**
 /// ([`crate::compose::compose_page`] rasterises one page into one surface, and a
 /// browser canvas maxes out near 32,767px in either axis — which is why "one tall
-/// page" was rejected). ONLYOFFICE's reader mode instead keeps the *original*
-/// page height, so their reflow still breaks where the paper chose; ours is
-/// chosen for the reader. `docs/151` §4.4 and §8 item 3 record this as a decision
-/// with a stated basis rather than a constant with no source.
+/// page" was rejected). Keeping the *original* page height instead would make the
+/// reflow break where the paper chose; this one is chosen for the reader.
 pub const DEFAULT_TILE_HEIGHT: Twip = Twip(15_840);
 
 /// The narrowest reflow column that is still a reading column — 1in. Below this
@@ -143,7 +141,7 @@ const MAX_TILE_HEIGHT: Twip = Twip(47_520);
 /// looking at "Page 7 of 34" in a reflowed document is being told something false
 /// about a document that has no pages in this view. The engine has no paginated
 /// value to substitute — it is not laying the document out on paper — so it
-/// refuses with a token that cannot be mistaken for a count. `docs/151` §6.5
+/// refuses with a token that cannot be mistaken for a count. The design
 /// makes the host responsible for the better answer (carrying over the value from
 /// the last `Paged` layout when it has one); this is the floor beneath it, and it
 /// is here rather than left to the host because the host cannot un-print a number
@@ -159,7 +157,7 @@ const REFLOW_FIELD_REFUSAL: &str = "—";
 /// similar visual result today by issuing a section-geometry mutation, and must
 /// not be used for this: it would pollute undo, dirty autosave, and persist a
 /// 390px-wide "page" into the user's DOCX. That is the silent-data-loss class the
-/// engineering priority order forbids, and it is the whole of ADR-046.
+/// engineering priority order forbids, and it is the whole of the design.
 ///
 /// [`LayoutView::Paged`] is the [`Default`], and every entry point that does not
 /// name a view delegates with it, so paged output is byte-for-byte what it was
@@ -173,7 +171,7 @@ pub enum LayoutView {
     #[default]
     Paged,
     /// Lay the body out at `content_width` and cut the result into fixed-height
-    /// tiles — Google's Pageless, ONLYOFFICE's reader mode, but still editable.
+    /// tiles — Google's Pageless — still editable.
     ///
     /// Construct one with [`LayoutView::reflow`], which refuses geometry that is
     /// not a reading column instead of laying out something unusable.
@@ -371,8 +369,7 @@ impl LayoutView {
             out.push(
                 "A drawing anchored to the page or to the margin keeps its paper-relative \
                  position, because a reflow tile has no page edges for it to be relative to; it \
-                 can therefore sit away from the text it belongs with (docs/151 section 8 item 1, \
-                 still open)."
+                 can therefore sit away from the text it belongs with."
                     .to_owned(),
             );
         }
@@ -387,7 +384,7 @@ impl LayoutView {
         if found.page_field {
             out.push(
                 "A PAGE or NUMPAGES field prints a refusal token rather than a number, because a \
-                 tile index is not a page number (docs/151 section 6.5)."
+                 tile index is not a page number."
                     .to_owned(),
             );
         }
@@ -407,7 +404,7 @@ impl LayoutView {
 /// `section` is the caller's own section id, so `Page::section` still resolves to
 /// a real boundary for every consumer that looks one up, and the per-section plan
 /// lookup keeps working. The **vertical** metrics are NOT the section's, which is
-/// where this deviates from what `docs/151` §4.5 row 1 originally specified — and
+/// where this deviates from what the design originally specified — and
 /// the deviation is the point: a tile's top and bottom edges are not page edges,
 /// so a section top margin would paint a one-inch white band across the middle of
 /// a paragraph every 11 inches of scroll. A tile is exactly `tile_height` tall
@@ -450,7 +447,7 @@ fn reflow_page_config(section: SectionId, view: LayoutView) -> Option<PageConfig
 /// than by teaching each paginator about the view is what keeps this **one
 /// mechanism**: three paginators read a fragment's break control (the
 /// single-column one, the column one, and the footnote one) and all three are
-/// covered without a line changing in any of them. `docs/151` §4.5 row 2 asked
+/// covered without a line changing in any of them. The design asked
 /// for edits to `columns.rs` and `paginate.rs`; they are not needed, and the
 /// driver-side version is strictly more "one mechanism" than the specified one.
 ///
@@ -1011,8 +1008,8 @@ pub(crate) fn blocks_with_endnotes<'a>(
 ) -> Cow<'a, [BlockNode]> {
     // Borrowed in the overwhelmingly common case. This used to be an
     // unconditional `blocks.to_vec()`, which cloned the ENTIRE body on every
-    // layout pass — 1.3 GB of transient copy for the 1.3M-paragraph file
-    // `docs/111` is about, on a document with no endnotes at all.
+    // layout pass — 1.3 GB of transient copy for the 1.3M-paragraph file the
+    // design is about, on a document with no endnotes at all.
     if endnotes.is_empty() {
         return Cow::Borrowed(blocks);
     }
@@ -1087,13 +1084,12 @@ fn section_break_points<'a>(
 ///
 /// This is where three of reflow's four suspensions happen, and they happen here
 /// — in the **driver**, as it builds the runs — rather than inside the paginators
-/// (`docs/151` §4.5 row 2 asked for `columns.rs` and `paginate.rs` edits; none is
+/// (the design asked for `columns.rs` and `paginate.rs` edits; none is
 /// needed):
 ///
 /// - `w:cols` is forced to one column, by constructing the single-column layout
 ///   the section-less body already uses. A phone cannot show two newspaper
-///   columns of a reflowed measure, and ONLYOFFICE's reader view zeroes the
-///   column spacing for the same reason;
+///   columns of a reflowed measure;
 /// - the section's start type stops forcing a page: `starts_new_page: false` and
 ///   `start_parity: None` make every section after the first continue in the same
 ///   tile band, so a `nextPage`/`oddPage` section break does not leave a visible
@@ -1311,9 +1307,7 @@ pub fn paginate_document_in(
 /// `folds` is the set of collapsed heading [`NodeId`]s
 /// this viewer is looking at. The blocks of each collapsed subtree contribute no
 /// fragments and no height, so pagination closes up and **the page count falls**
-/// — reflow, not blanking, which is Word's behaviour and the one thing
-/// ONLYOFFICE's architecture could not reproduce (their pagination loop has no
-/// visibility filter at the block tier at all).
+/// — reflow, not blanking, which is Word's behaviour.
 ///
 /// Folding filters **content, never document structure**: a hidden block still
 /// closes its section, so the geometry and running content of the visible pages
@@ -1482,13 +1476,14 @@ pub struct LayoutUpdate {
 /// [`paginate_document_view_cached`] handed the layout the LAST build produced, so
 /// it can reuse that layout's pages as well as the galley's fragments.
 ///
-/// This is the editor's entry point, and the whole of `109` HF-182. Re-deriving
-/// the galley and re-paginating it from page one is `O(document)` per keystroke,
-/// which `docs/107` §4 B1 forbids: measured on a plain-prose body, one keystroke
-/// cost 1.0 ms at 240 paragraphs, 1.9 ms at 480 and 3.9 ms at 960 — exactly
-/// linear. With `previous` supplied and a [`DirtySet::complete`] damage set, the
-/// work is bounded to the edit: the unchanged blocks' fragments move across, and
-/// the pages above the edit and below the stabilization point move across too.
+/// This is the editor's entry point, and the whole of that cost.
+/// Re-deriving the galley and re-paginating it from page one is `O(document)`
+/// per keystroke, which the design forbids: measured on a plain-prose body, one
+/// keystroke cost 1.0 ms at 240 paragraphs, 1.9 ms at 480 and 3.9 ms at 960 —
+/// exactly linear. With `previous` supplied and a [`DirtySet::complete`] damage
+/// set, the work is bounded to the edit: the unchanged blocks' fragments move
+/// across, and the pages above the edit and below the stabilization point move
+/// across too.
 ///
 /// `previous` is taken by value because its pages are **moved** into the result.
 /// Cloning them would be `O(document)` in deep copies, which is the cost being
@@ -1578,7 +1573,7 @@ pub fn paginate_document_after_edit_in(
 /// a gesture and is allowed to; and a galley built with a heading collapsed is
 /// never served after it is expanded. Bypassing the cache while folded — the
 /// other available answer — would make every keystroke re-shape the body, which
-/// breaches the per-interaction budget in `docs/107` §4.
+/// breaches the per-interaction budget in the design.
 #[must_use]
 #[allow(clippy::too_many_arguments)]
 pub fn paginate_document_after_edit_folded(
@@ -2146,7 +2141,7 @@ fn paragraph_float_exclusions(
         })
         .collect();
     // Top-level body tables, so a page-relative float's exclusion can descend
-    // into their cells' paragraphs (P1F-FLOAT-SQUARE-2) without also reaching
+    // into their cells' paragraphs without also reaching
     // note-body or running-content tables, which share the same placed-fragment
     // list but are not real body-order content (mirroring `body_order` above).
     let body_table_ids: BTreeSet<NodeId> = document
@@ -3220,7 +3215,7 @@ mod cross_paragraph_float_tests {
         (document, table_id, cell_paragraph)
     }
 
-    /// P1F-FLOAT-SQUARE-2: a page/margin-relative float's exclusion zone now
+    /// A page/margin-relative float's exclusion zone now
     /// reaches a paragraph nested inside a table cell, not just top-level body
     /// paragraphs.
     #[test]

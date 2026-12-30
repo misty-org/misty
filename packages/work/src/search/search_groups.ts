@@ -4,6 +4,7 @@ import type { FoundHit, SearchKind } from "./search_types";
 const weights: Record<string, number> = {
   Actions: 3,
   Open: 1.5,
+  "Pinned commands": 1.4,
   "Go to": 1.3,
   Chats: 1.2,
   Agents: 1.1,
@@ -41,8 +42,12 @@ export function rankHits<Hit extends FoundHit>(
   const shown = [...best.values()].filter(fits);
   const score = (hit: Hit) => {
     const use = uses[hit.id];
-    if (!words)
-      return Math.max(Date.parse(hit.updatedAt ?? "") || 0, use?.last ?? 0) + (use?.count ?? 0);
+    if (!words) {
+      const recency =
+        Math.max(Date.parse(hit.updatedAt ?? "") || 0, use?.last ?? 0) + (use?.count ?? 0);
+      if (hit.group === "Pinned commands") return 1e15 + recency + (hit.match || 0);
+      return recency;
+    }
     return rank({
       match: hit.match,
       weight: (weights[hit.group] ?? 1) * (here && hit.kind === here ? 1.3 : 1),
@@ -72,7 +77,11 @@ export function grouped<Hit extends FoundHit>(
     const heading =
       typed && index === 0 && kind === "all"
         ? "Top hit"
-        : !typed && hit.group !== "Actions" && kind !== "commands" && hit.kind !== "workspaces"
+        : !typed &&
+            hit.group !== "Actions" &&
+            hit.group !== "Pinned commands" &&
+            kind !== "commands" &&
+            hit.kind !== "workspaces"
           ? "Recents"
           : hit.group;
     const list = groups.get(heading) ?? [];

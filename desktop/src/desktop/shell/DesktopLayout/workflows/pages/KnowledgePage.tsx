@@ -8,11 +8,12 @@ import {
   RenameItemDialog,
   useConfirmDelete,
 } from "@misty/ui";
-import { atText } from "../run_words";
-import { askHost, type KnowledgeBase } from "../workflow_host";
-import { useList } from "../workflow_lists";
-import { openPlace } from "../workflow_paths";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
+import { askHost, type KnowledgeBase } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
 import { Listing, matching, Name, Quiet } from "./Listing";
+import { DataTabs } from "./PlaceTabs";
 
 /** What agents and workflows can look things up in. */
 export function KnowledgePage() {
@@ -25,6 +26,7 @@ export function KnowledgePage() {
     <>
       <Listing
         title="Knowledge bases"
+        tabs={<DataTabs at="knowledge" />}
         items={matching(items, search)}
         problem={problem}
         reload={reload}

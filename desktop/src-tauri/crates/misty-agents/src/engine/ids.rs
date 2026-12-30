@@ -58,10 +58,6 @@ impl NativeRef {
             Self::Strong(id) | Self::Weak(id) => id,
         }
     }
-
-    pub fn is_strong(&self) -> bool {
-        matches!(self, Self::Strong(_))
-    }
 }
 
 const MAX_PLAIN_NATIVE: usize = 96;

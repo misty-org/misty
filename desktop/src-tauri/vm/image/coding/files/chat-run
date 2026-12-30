@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs one command in the chat's room:  chat-run FOLDER PROGRAM [WORDS...]
+# It shares the room's network and files with the chat's other commands, but its processes are its own: when it is
+# stopped, the kernel ends everything it started.
+read -r room < /run/misty/room || exit 126
+exec nsenter --target "$room" --mount --net --ipc --pid -- \
+  setpriv --pdeathsig KILL -- \
+  unshare --mount --pid --fork --kill-child=KILL --mount-proc /usr/local/lib/misty/chat-room "$@"

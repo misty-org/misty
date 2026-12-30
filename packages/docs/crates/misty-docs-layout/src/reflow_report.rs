@@ -6,7 +6,7 @@
 //! footnotes was told about footnote placement and a document with no `PAGE`
 //! field about page numbers, and the one approximation that actually loses
 //! something a reader can see — content wider than the measure — was not in it
-//! at all (and R-1 for the omission).
+//! at all.
 //!
 //! So the report is derived. One walk answers four yes/no questions and stops as
 //! soon as all four are answered, which is the shape a report of this kind
@@ -43,7 +43,7 @@ pub(crate) struct Survey {
     /// than the measure, and has therefore been fitted to it.
     pub(crate) over_wide_content: bool,
     /// A drawing anchored to the page or to a margin, whose paper-relative
-    /// position a tile cannot honour (`docs/151` §8 item 1).
+    /// position a tile cannot honour.
     pub(crate) page_anchored_drawing: bool,
     /// A footnote or endnote reference, whose note body lands at a tile boundary
     /// rather than a page bottom.

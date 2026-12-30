@@ -15,16 +15,6 @@ export interface DeviceRevocationRecord {
   revoked_at: string;
 }
 
-export interface CreateDeviceConfirmationInput {
-  target_device_id: string;
-  target_name: string;
-  target_platform: DevicePlatform;
-  user_present_jkt: string;
-  user_present_jwk: Record<string, unknown>;
-  background_jkt?: string;
-  background_jwk?: Record<string, unknown>;
-}
-
 export interface ConfirmDeviceInput {
   short_code?: string;
   signed_note: string;
@@ -91,13 +81,6 @@ export function createDeviceTrustApi(request: ServerRequest) {
       return res.confirmations ?? [];
     },
 
-    createConfirmation: async (
-      input: CreateDeviceConfirmationInput,
-    ): Promise<DeviceConfirmationRequest> =>
-      unwrapConfirmation(
-        await request<ConfirmationEnvelope>("/me/devices/confirmations", send("POST", input)),
-      ),
-
     confirmDevice: async (
       confirmationId: string,
       input: ConfirmDeviceInput,
@@ -116,13 +99,6 @@ export function createDeviceTrustApi(request: ServerRequest) {
           send("POST", {}),
         ),
       ),
-
-    listRevocations: async (): Promise<DeviceRevocationRecord[]> => {
-      const res = await request<{ revocations?: DeviceRevocationRecord[] }>(
-        "/me/devices/revocations",
-      );
-      return res.revocations ?? [];
-    },
 
     revokeDevice: (
       deviceId: string,
@@ -182,5 +158,3 @@ export function createDeviceTrustApi(request: ServerRequest) {
       ),
   };
 }
-
-export type DeviceTrustApi = ReturnType<typeof createDeviceTrustApi>;

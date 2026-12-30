@@ -49,8 +49,8 @@ use misty_sheets_model::{CellFlags, CellRef, CellValue, ErrorValue, Workbook};
 /// over the reference graph), and identical input yields identical cached values.
 /// What one recalculation may cost when the caller sets no budget of its own.
 ///
-/// docs/21 calls this a *time* budget. It is measured in **work**, and that is
-/// a decision rather than an approximation:
+/// The design calls this a *time* budget. It is measured in **work**, and that
+/// is a decision rather than an approximation:
 ///
 /// - `Instant::now` **panics** on `wasm32-unknown-unknown`, so the engine
 ///   cannot read a clock on the target that needs this most.
@@ -99,9 +99,9 @@ pub enum Recalculated {
 
 /// Recompute every formula cell, with a way to stop it.
 ///
-/// docs/07 and docs/21 both promise full recalculation is "bounded *and*
-/// cancellable"; nothing could stop one until `SEC-012`. `cancel` is asked
-/// periodically while the formulas are evaluated — see
+/// The design promises full recalculation is "bounded *and* cancellable";
+/// nothing could stop one. `cancel` is asked periodically while the formulas
+/// are evaluated — see
 /// [`CANCEL_CHECK_INTERVAL`](misty_sheets_model::CANCEL_CHECK_INTERVAL).
 ///
 /// Unlike an import, a cancelled recalculation **keeps what it computed**.
@@ -487,7 +487,7 @@ fn clear_spill_children(workbook: &mut Workbook) {
 /// Returns whether this result spilled into neighbouring cells.
 fn write_result(workbook: &mut Workbook, sheet_index: usize, at: CellRef, value: Value) -> bool {
     // A value the file cached for a formula this engine cannot compute is kept
-    // exactly as it is (`XL-FEAT-005`); one it can compute is now the engine's
+    // exactly as it is; one it can compute is now the engine's
     // own, and stops being marked as the file's.
     if let Some(existing) = workbook
         .sheets
@@ -583,11 +583,10 @@ fn write_result(workbook: &mut Workbook, sheet_index: usize, at: CellRef, value:
 /// written into `workbook`.
 /// Recalculation that can keep its precedent graph between edits.
 ///
-/// Step two of [66](../../../docs/66-INCREMENTAL-RECALC-GRAPH.md), and it is
-/// **all plumbing on purpose**. It rebuilds the graph on every call, exactly as
-/// the free function does, so nothing about the answer or the cost changes yet.
-/// What changes is ownership: there is now somewhere for a kept graph to live,
-/// and a host that will hold it.
+/// Step two of the design, and it is **all plumbing on purpose**. It rebuilds
+/// the graph on every call, exactly as the free function does, so nothing about
+/// the answer or the cost changes yet. What changes is ownership: there is now
+/// somewhere for a kept graph to live, and a host that will hold it.
 ///
 /// Separated from step three deliberately. Moving where state lives and changing
 /// when it is invalidated are two changes, and the second is the one where a

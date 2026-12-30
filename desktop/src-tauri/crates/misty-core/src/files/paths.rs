@@ -148,8 +148,12 @@ pub fn misty_data_root() -> Option<PathBuf> {
     resolve_desktop_home_dir()
 }
 
+pub fn misty_root_in(data_root: &Path) -> PathBuf {
+    crate::protocol::paths::misty_root_from_env_value(data_root)
+}
+
 pub fn misty_root_dir() -> Option<PathBuf> {
-    misty_data_root().map(|root| root.join(".misty"))
+    crate::protocol::paths::misty_root()
 }
 
 pub fn misty_shared_dir(entry: &str) -> Option<PathBuf> {
@@ -161,13 +165,28 @@ pub fn misty_home_dir() -> Option<PathBuf> {
 }
 
 pub fn misty_home_in(data_root: &Path) -> PathBuf {
-    data_root.join(".misty").join(profile().relative())
+    misty_root_in(data_root).join(profile().relative())
 }
 
 fn resolve_desktop_home_dir() -> Option<PathBuf> {
-    env::var_os("MISTY_DATA_ROOT")
-        .or_else(|| env::var_os("HOME"))
-        .or_else(|| env::var_os("USERPROFILE"))
+    if let Some(env_root) = env::var_os("MISTY_DATA_ROOT") {
+        let trimmed = env_root.to_string_lossy();
+        let trimmed = trimmed.trim();
+        if !trimmed.is_empty() {
+            let path = PathBuf::from(trimmed);
+            if path.file_name().is_some_and(|name| name == ".misty") {
+                if let Some(parent) = path.parent() {
+                    if !parent.as_os_str().is_empty() {
+                        return Some(parent.to_path_buf());
+                    }
+                }
+            }
+            return Some(path);
+        }
+    }
+    env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .or_else(|| env::var_os("USERPROFILE").filter(|v| !v.is_empty()))
         .map(PathBuf::from)
 }
 

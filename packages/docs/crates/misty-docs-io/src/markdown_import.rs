@@ -3,11 +3,8 @@
 //!
 //! # Why this exists
 //!
-//! `docs/153` `shell.import-markdown`: ONLYOFFICE opens Markdown (its
-//! `apps/documenteditor/main/app/view/FileMenuPanels.js` lists `MD` among the
-//! formats it converts on open), and a person handed a README expects a
-//! document, not a text file full of hashes. The writer beside this module has
-//! existed since `shell.export-markdown`; this is the reader.
+//! A person handed a README expects a document, not a text file full of hashes.
+//! The writer is the module beside this one; this is the reader.
 //!
 //! # What maps to what
 //!

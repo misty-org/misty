@@ -64,6 +64,7 @@ export function beforeBundle(env: NodeJS.ProcessEnv, folder = workers, build = b
         dllPath,
         targetDir: join(tauriTarget, "windows-cef-stage"),
         exeName: "misty-desktop-bootstrap.exe",
+        dllName: "misty-desktop.dll",
       });
     }
   }

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use rusqlite::params;
 use misty_core::storage::store::Store;
+use rusqlite::params;
 use tauri::State;
 
 use super::commands::{blocking, person_window};
@@ -46,7 +46,8 @@ fn make(folder: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = misty_core::files::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700));
+        let _ =
+            misty_core::files::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700));
     }
     Ok(())
 }

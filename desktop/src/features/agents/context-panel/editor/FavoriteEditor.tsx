@@ -1,6 +1,7 @@
 // Scope the preference to this profile, recheck the approved local Git checkout and ask before opening.
-import { useLayoutEffect, useRef, useState } from "react";
-import { FavoriteEditorDialog } from "@misty/ui";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { SquareArrowOutUpRight } from "lucide-react";
+import { FavoriteEditorDialog, MenuItem, MenuSubmenu, notify } from "@misty/ui";
 import {
   isAPISessionTransitioning,
   isAPISignedOut,
@@ -15,15 +16,87 @@ import { invoke } from "@/native/invoke";
 
 // Keep the fixed host preset identifiers. No custom programs, user paths,
 // terminal commands, URL launchers or remote editor connections.
-const presets = [
-  { value: "cursor", label: "Cursor" },
+export const EDITOR_PRESETS = [
   { value: "vscode", label: "Visual Studio Code" },
+  { value: "cursor", label: "Cursor" },
+  { value: "windsurf", label: "Windsurf" },
   { value: "zed", label: "Zed" },
+  { value: "vscodium", label: "VSCodium" },
   { value: "idea", label: "IntelliJ IDEA" },
   { value: "webstorm", label: "WebStorm" },
   { value: "sublime", label: "Sublime Text" },
   { value: "xcode", label: "Xcode" },
-];
+] as const;
+
+const presets = [...EDITOR_PRESETS];
+
+let cachedInstalledEditors: Promise<typeof presets> | null = null;
+
+export function listInstalledEditors(): Promise<typeof presets> {
+  if (!hasTauriInternals()) return Promise.resolve([]);
+  if (!cachedInstalledEditors) {
+    cachedInstalledEditors = Promise.all(presets.map((editor) => installed(editor.value))).then(
+      (flags) => presets.filter((_, idx) => flags[idx]),
+    );
+  }
+  return cachedInstalledEditors;
+}
+
+export function useInstalledEditors() {
+  const [editors, setEditors] = useState<typeof presets>([]);
+  useEffect(() => {
+    let active = true;
+    void listInstalledEditors().then((list) => {
+      if (active) setEditors(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return editors;
+}
+
+export function openPathInEditor(account: string, path: string, target: string) {
+  return invoke<void>("project_open_in", { account, path, target });
+}
+
+export function OpenInEditorSubmenu({
+  account,
+  path,
+  disabled,
+}: {
+  account?: string;
+  path: string;
+  disabled?: boolean;
+}) {
+  const editors = useInstalledEditors();
+  const effectiveAccount = account || agentAccountId();
+  if (!hasTauriInternals() || !effectiveAccount || !path) return null;
+  return (
+    <MenuSubmenu icon={SquareArrowOutUpRight} label="Open in editor">
+      {editors.length === 0 ? (
+        <MenuItem label="No supported editors detected" disabled />
+      ) : (
+        editors.map((editor) => (
+          <MenuItem
+            key={editor.value}
+            label={editor.label}
+            disabled={disabled}
+            onSelect={() => {
+              void openPathInEditor(effectiveAccount, path, editor.value).catch((cause) =>
+                notify({
+                  tone: "error",
+                  message:
+                    cause instanceof Error ? cause.message : `Couldn't open in ${editor.label}.`,
+                }),
+              );
+            }}
+          />
+        ))
+      )}
+    </MenuSubmenu>
+  );
+}
 function installed(target: string) {
   return invoke<{ installed: boolean }>("project_program_icon", { target }).then(
     (value) => value?.installed === true,
@@ -91,8 +164,7 @@ export function useFavoriteEditor({
     };
   }, [scope, account, space]);
   function begin() {
-    if (!scope || active.current || !current() || !hasTauriInternals())
-      return false;
+    if (!scope || active.current || !current() || !hasTauriInternals()) return false;
     const generation = readAPISessionGeneration();
     const profile = currentProfile().id;
     const windowId = currentWindowId();

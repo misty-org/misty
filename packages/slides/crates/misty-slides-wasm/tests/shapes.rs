@@ -1,4 +1,4 @@
-//! PowerPoint's shape experience (`SHAPE-01`): every preset of the Shapes gallery inserts
+//! PowerPoint's shape experience: every preset of the Shapes gallery inserts
 //! and saves a deck that opens again and passes the SDK validator (F4); a dragged
 //! adjust handle saves its `a:avLst` and reads back to the same handle; Shape Fill,
 //! Outline and Styles save and undo.

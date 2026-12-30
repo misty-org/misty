@@ -1,28 +1,41 @@
 import { useServerConversations } from "@/features/sessions";
-import { workspacePath } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
-import { currentWorkScope } from "@/desktop/shell/DesktopLayout/workbench/workspaces/work_draft";
-import { showWorkspaceSession } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_session_view";
+import type { TerminalAgentId } from "@/features/agents";
+import {
+  buildThreadPath,
+  updateBuildThread,
+} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import { currentWorkScope } from "@/desktop/shell/DesktopLayout/build-page/workspaces/work_draft";
+import { workspaceThread } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_thread";
 
-/** Puts an agent's chat in front of its workspace in Work, and hands back where that is. */
-export function showAgentChat(chat: {
+interface AgentChat {
   workspaceId: string;
   sessionId: string;
   title: string;
   engine: string;
-}): string {
-  showWorkspaceSession(currentWorkScope(), chat.workspaceId, {
-    target: chat.sessionId,
-    title: chat.title || "Agent",
-    provider: chat.engine || undefined,
-  });
-  return workspacePath(null, chat.workspaceId);
 }
 
-/** The same for a chat only its id is known of. */
+function chatRoute(chat: AgentChat): string | undefined {
+  const scope = currentWorkScope();
+  const thread = workspaceThread(scope, chat.workspaceId, {
+    id: chat.sessionId,
+    title: chat.title,
+    engine: chat.engine,
+  });
+  if (!thread) return undefined;
+  if (chat.engine && thread.engine !== chat.engine)
+    updateBuildThread(scope, thread.id, { engine: chat.engine as TerminalAgentId }, false);
+  return buildThreadPath(thread.id);
+}
+
+/** Where an agent's chat is: a thread in Build. */
+export const showAgentChat = (chat: AgentChat): string =>
+  chatRoute(chat) ?? buildThreadPath(chat.sessionId);
+
+/** The same for a chat only its id is known of, when it can be opened here. */
 export function showChatOf(sessionId: string): string | undefined {
   const row = useServerConversations.getState().byId[sessionId];
   if (!row?.workspace_id) return undefined;
-  return showAgentChat({
+  return chatRoute({
     workspaceId: row.workspace_id,
     sessionId,
     title: row.title,

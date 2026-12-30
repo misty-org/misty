@@ -559,7 +559,8 @@ fn quick_look(opened: &Opened, size: u32) -> Option<(Vec<u8>, &'static str)> {
     let path = opened.named.as_path();
     match opened.body {
         Body::Disk(_) => {
-            let (folder, name) = super::files_gate::parent(path, misty_core::files::Access::Read).ok()?;
+            let (folder, name) =
+                super::files_gate::parent(path, misty_core::files::Access::Read).ok()?;
             if !folder.metadata(&name).ok()?.is_file() {
                 return None;
             }
@@ -593,7 +594,8 @@ fn thumbnail(opened: &mut Opened, size: u32) -> Option<(Vec<u8>, &'static str)> 
         if !matches!(opened.body, Body::Disk(_)) {
             return None;
         }
-        let (folder, name) = super::files_gate::parent(path, misty_core::files::Access::Read).ok()?;
+        let (folder, name) =
+            super::files_gate::parent(path, misty_core::files::Access::Read).ok()?;
         if !folder.metadata(&name).ok()?.is_file() {
             return None;
         }

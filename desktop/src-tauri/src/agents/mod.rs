@@ -1,24 +1,26 @@
 use misty_core::files::fs;
+pub mod chat_role_change;
 pub mod chats;
+pub mod comm_events;
 pub mod commands;
 pub mod file_grants;
 pub mod lent_changes;
+pub mod misty_command;
+pub mod model_guide;
 pub mod recent_folders;
+pub mod session_import;
 pub mod shared_folders;
-pub mod task_scopes;
-pub(crate) mod working_files;
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use chrono::Utc;
 use rusqlite::{Connection, OptionalExtension};
-use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::app::error::{APIError, APIResult};
 pub(crate) use chats::storage::device_id;
-use chats::storage::{device_snapshot_sync, scoped_file_path_sync};
+use chats::storage::device_snapshot_sync;
 use misty_core::storage::environment::AppEnvironmentService;
 use misty_core::storage::store::Store;
 
@@ -29,23 +31,6 @@ pub(crate) fn canonical(path: impl AsRef<Path>) -> std::io::Result<PathBuf> {
 #[derive(Clone)]
 pub struct AgentService {
     pub(crate) database_path: PathBuf,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ListScopedFilesRequest {
-    pub scope_id: String,
-    #[serde(default)]
-    pub relative_path: String,
-}
-
-const SCOPED_LISTING_LIMIT: usize = 500;
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PrepareScopedAgentDocumentRequest {
-    pub scope_id: String,
-    pub relative_path: String,
 }
 
 impl AgentService {
@@ -109,20 +94,11 @@ impl AgentService {
             rows.collect()
         })();
         for folder in folders.unwrap_or_default() {
-            misty_core::files::allow_shared_folder(Path::new(&folder), misty_core::files::Access::Read);
+            misty_core::files::allow_shared_folder(
+                Path::new(&folder),
+                misty_core::files::Access::Read,
+            );
         }
-    }
-
-    pub async fn folder_root(&self, scope_id: String) -> APIResult<PathBuf> {
-        run_db(self.database_path.clone(), move |connection| {
-            let root: String = connection.query_row(
-                "SELECT local_path FROM local_agent_scopes WHERE id=?1",
-                [&scope_id],
-                |row| row.get(0),
-            )?;
-            canonical(root).map_err(io_error)
-        })
-        .await
     }
 
     pub async fn revoke_folder_scope(&self, scope_id: String) -> APIResult<()> {
@@ -143,86 +119,6 @@ impl AgentService {
         }
         Ok(())
     }
-
-    pub async fn list_scoped_files(&self, request: ListScopedFilesRequest) -> APIResult<Value> {
-        run_db(self.database_path.clone(), move |connection| {
-            let root: String = connection.query_row(
-                "SELECT local_path FROM local_agent_scopes WHERE id=?1",
-                [&request.scope_id],
-                |row| row.get(0),
-            )?;
-            let root = canonical(root).map_err(io_error)?;
-            let relative = request.relative_path.trim().trim_matches('/');
-            let relative_path = Path::new(relative);
-            if relative_path.is_absolute()
-                || relative_path.components().any(|part| {
-                    matches!(
-                        part,
-                        Component::ParentDir | Component::RootDir | Component::Prefix(_)
-                    )
-                })
-            {
-                return Err(validation_error("Folder path is outside its device scope."));
-            }
-            let directory = canonical(root.join(relative_path)).map_err(io_error)?;
-            if !directory.starts_with(&root) || !fs::is_dir(&directory) {
-                return Err(validation_error("Folder path is outside its device scope."));
-            }
-            let mut entries = Vec::new();
-            let mut truncated = false;
-            for entry in fs::read_dir(&directory).map_err(io_error)? {
-                let entry = entry.map_err(io_error)?;
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if name.starts_with('.') {
-                    continue;
-                }
-                if entries.len() >= SCOPED_LISTING_LIMIT {
-                    truncated = true;
-                    break;
-                }
-                let metadata = entry.metadata().map_err(io_error)?;
-                let path = if relative.is_empty() {
-                    name.clone()
-                } else {
-                    format!("{relative}/{name}")
-                };
-                let modified = metadata
-                    .modified()
-                    .ok()
-                    .map(|time| chrono::DateTime::<Utc>::from(time).to_rfc3339());
-                entries.push(json!({
-                    "name": name,
-                    "relativePath": path,
-                    "directory": metadata.is_dir(),
-                    "size": if metadata.is_dir() { Value::Null } else { json!(metadata.len()) },
-                    "modifiedAt": modified,
-                }));
-            }
-            entries.sort_by(|a, b| {
-                (
-                    !a["directory"].as_bool().unwrap_or(false),
-                    a["name"].as_str().unwrap_or(""),
-                )
-                    .cmp(&(
-                        !b["directory"].as_bool().unwrap_or(false),
-                        b["name"].as_str().unwrap_or(""),
-                    ))
-            });
-            Ok(json!({ "path": relative, "entries": entries, "truncated": truncated }))
-        })
-        .await
-    }
-
-    pub async fn scoped_document_path(
-        &self,
-        request: PrepareScopedAgentDocumentRequest,
-    ) -> APIResult<PathBuf> {
-        let target = run_db(self.database_path.clone(), move |connection| {
-            scoped_file_path_sync(connection, &request.scope_id, &request.relative_path)
-        })
-        .await?;
-        Ok(target)
-    }
 }
 
 pub(crate) async fn run_db<T, F>(path: PathBuf, operation: F) -> APIResult<T>
@@ -241,22 +137,12 @@ where
     .map_err(|error| APIError::Message(format!("Device scope worker failed: {error}")))?
 }
 
-pub(crate) fn io_error(error: std::io::Error) -> rusqlite::Error {
-    rusqlite::Error::ToSqlConversionFailure(Box::new(error))
-}
-
-pub(crate) fn validation_error(message: &str) -> rusqlite::Error {
-    rusqlite::Error::InvalidParameterName(message.to_owned())
-}
-
 pub mod connected_apps;
 pub mod keep_awake;
 pub mod live_pages_memory;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_screen;
 pub mod run_control;
-pub mod screen_context;
-pub mod shell;
 #[cfg(test)]
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 mod tests;

@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { channelsAPI } from "./api";
-import type { EngineId } from "./engines";
+import type { ConfigurableEngineId } from "./engines";
 import {
   DEFAULT_CODEX_AUTH_JSON,
   OFFICIAL_BASE_URL,
@@ -51,7 +51,7 @@ const EMPTY_FORM: ProviderFormValue = {
 
 const EMPTY_SLOTS: Record<ClaudeModelSlot, string> = { fable: "", sonnet: "", opus: "", haiku: "" };
 
-function initialForm(engine: EngineId, initial?: ProviderFormValue): ProviderFormValue {
+function initialForm(engine: ConfigurableEngineId, initial?: ProviderFormValue): ProviderFormValue {
   const base: ProviderFormValue = { ...EMPTY_FORM, ...initial };
   if (engine === "claude") {
     if (base.settingsJson.trim()) return base;
@@ -114,7 +114,7 @@ export function useProviderForm({
   channelId,
   onSubmit,
 }: {
-  engine: EngineId;
+  engine: ConfigurableEngineId;
   initial?: ProviderFormValue;
   channelId?: string;
   onSubmit: (value: ProviderFormValue) => void;

@@ -1,4 +1,4 @@
-//! CJK through the raster backend (`XL-FEAT-140`). One test, because the slice
+//! CJK through the raster backend. One test, because the slice
 //! registry is process-wide and the point is the before and the after.
 
 use misty_sheets_layout::{Align, DisplayList, GridGeometry, PaintItem, Rect};

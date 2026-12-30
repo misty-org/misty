@@ -50,7 +50,7 @@ export function RunChat({
           <EmptyState title={`Write to ${name}`} />
         )}
         <RunQuestions run={run} />
-        {busy && run?.status !== "waiting" ? (
+        {busy && !(run?.status === "waiting" && run.asks) ? (
           <span role="status" className="flex items-center gap-2">
             <StateMark kind="working" />
             <Text size="meta" tone="muted">

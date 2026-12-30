@@ -34,11 +34,6 @@ function listenOnce() {
   });
 }
 
-export async function endProposalRun(runId: string, event: AiInvocationEvent): Promise<void> {
-  if (!hasTauriInternals()) return deliver(runId, event);
-  await invoke("agent_run_end_proposal", { runId, event });
-}
-
 export function publishLocalRunEvent(runId: string, event: AiInvocationEvent): void {
   deliver(runId, event);
   if (!hasTauriInternals()) return;

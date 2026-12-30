@@ -15,29 +15,22 @@ import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/open_route";
 describe("Misty deep links", () => {
   it("opens Maintenance for legacy Storage links without performing maintenance", () => {
     const opened = vi.fn();
-    window.addEventListener(openSettingsEvent, opened);
+    window.addEventListener(openRouteEvent, opened);
     try {
-      for (const target of [
-        "storage?remove=1",
-        "storage",
-        "maintenance",
-        "diagnostics",
-        "projects",
-      ]) {
+      for (const target of ["storage?remove=1", "storage", "maintenance", "diagnostics"]) {
         routeForMistyDeepLink(
           "misty://settings/" + target,
           isDeepLinkRouteAllowed,
           resolveAuthDeepLinkRoute,
         );
       }
-      expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
-        { section: "maintenance", focus: "Workspace storage" },
-        { section: "maintenance" },
-        { section: "diagnostics" },
-        { section: "projects" },
+      expect(opened.mock.calls.map(([event]) => event.detail.route)).toEqual([
+        "/hub?part=health&at=maintenance&row=Workspace+storage",
+        "/hub?part=health&at=maintenance",
+        "/hub?part=health&at=diagnostics",
       ]);
     } finally {
-      window.removeEventListener(openSettingsEvent, opened);
+      window.removeEventListener(openRouteEvent, opened);
     }
   });
 
@@ -161,7 +154,7 @@ describe("Misty deep links", () => {
 
   it("allows top-level Misty page deep links", () => {
     for (const page of [
-      "/work",
+      "/build",
       "/tasks",
       "/chats",
       "/library",

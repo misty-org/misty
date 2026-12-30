@@ -1,10 +1,17 @@
 import { invoke } from "@/native/invoke";
 import type {
   McpConfigEntry,
+  McpDeleteRequest,
   McpErrorCode,
+  McpInspectResult,
   McpInventory,
+  McpManagedListResponse,
+  McpManagedServer,
   McpProbePlan,
   McpProbeResult,
+  McpSaveRequest,
+  McpSetToolEnabledRequest,
+  McpToolsListResult,
 } from "./types";
 
 export class McpHubError extends Error {
@@ -72,4 +79,24 @@ export const mcpAPI = {
     call<McpProbeResult>("engine_mcp_probe", {
       request: { entryId: entry.id, workspace, planFingerprint },
     }),
+  managedList: (): Promise<McpManagedListResponse> =>
+    call<McpManagedListResponse>("engine_mcp_managed_list", {}),
+  inspect: (entryId: string, workspace: string | null): Promise<McpInspectResult> =>
+    call<McpInspectResult>("engine_mcp_inspect", { entryId, workspace }),
+  save: (request: McpSaveRequest): Promise<McpManagedServer | null> =>
+    call<McpManagedServer | null>("engine_mcp_save", { request }),
+  deleteServer: (request: McpDeleteRequest): Promise<void> =>
+    call<void>("engine_mcp_delete", { request }),
+  setManagedEnabled: (id: string, enabled: boolean): Promise<void> =>
+    call<void>("engine_mcp_set_managed_enabled", { id, enabled }),
+  toolsList: (
+    entryId: string,
+    workspace: string | null,
+    planFingerprint?: string,
+  ): Promise<McpToolsListResult> =>
+    call<McpToolsListResult>("engine_mcp_tools_list", {
+      request: { entryId, workspace, planFingerprint },
+    }),
+  setToolEnabled: (request: McpSetToolEnabledRequest): Promise<string[]> =>
+    call<string[]>("engine_mcp_set_tool_enabled", { request }),
 };

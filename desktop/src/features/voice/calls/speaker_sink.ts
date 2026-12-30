@@ -1,4 +1,4 @@
-import { useSavedSpeaker } from "./call_devices";
+import { useSavedSpeaker } from "@/shared/lib/audio_devices";
 
 type SinkContext = AudioContext & { setSinkId?: (id: string) => Promise<void> };
 type SinkElement = HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };

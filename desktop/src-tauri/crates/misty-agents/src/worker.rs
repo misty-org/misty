@@ -12,14 +12,16 @@ pub fn run() -> i32 {
         eprintln!("misty-agents: the worker can't be confined here: {error}");
         return 1;
     }
-    misty_core::protocol::worker::serve(io::stdin(), output, |service, priority, reader, writer| {
-        take_priority(priority);
-        match service {
-            Service::ReadPage => read_page(reader, writer),
-            Service::ReadDocument => read_document(reader, writer),
-            Service::Command => {}
-        }
-    });
+    misty_core::protocol::worker::serve(
+        io::stdin(),
+        output,
+        |service, priority, reader, writer| {
+            take_priority(priority);
+            match service {
+                Service::ReadDocument => read_document(reader, writer),
+            }
+        },
+    );
     0
 }
 
@@ -35,17 +37,6 @@ fn answer(mut writer: ChannelWriter, bytes: &[u8]) {
     }
 }
 
-fn read_page(mut reader: ChannelReader, writer: ChannelWriter) {
-    let Some(input) = take_all(&mut reader, misty_agents::documents::page::protocol::MAX_INPUT_BYTES) else {
-        return;
-    };
-    #[cfg(debug_assertions)]
-    if let Some(reply) = misty_agents::documents::read::probe::run(&input) {
-        return answer(writer, reply.as_bytes());
-    }
-    answer(writer, &misty_agents::documents::read::read_page(&input));
-}
-
 fn read_document(mut reader: ChannelReader, writer: ChannelWriter) {
     let Some(input) = take_all(&mut reader, 4 + MOST_DOCUMENT_REQUEST + MOST_DOCUMENT_BYTES) else {
         return;
@@ -57,9 +48,10 @@ fn read_document(mut reader: ChannelReader, writer: ChannelWriter) {
     else {
         return;
     };
-    if let Some(json) =
-        misty_agents::documents::read::read_document_json(&input[4..4 + length], &input[4 + length..])
-    {
+    if let Some(json) = misty_agents::documents::read::read_document_json(
+        &input[4..4 + length],
+        &input[4 + length..],
+    ) {
         answer(writer, &json);
     }
 }

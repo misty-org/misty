@@ -17,7 +17,7 @@ mod environment;
 mod external_message_pump;
 mod frame;
 pub use dialog::{
-  NativeDialogKind, NativeDialogObservation, NativeDialogSnapshot, NativeDialogToken,
+    NativeDialogKind, NativeDialogObservation, NativeDialogSnapshot, NativeDialogToken,
 };
 pub use environment::DebugEnvironment;
 mod frame_navigation;
@@ -44,14 +44,14 @@ mod window_builder;
 mod window_handle;
 
 pub use cef::sys::CEF_API_VERSION_LAST;
-#[cfg(target_os = "macos")]
-pub use platform::macos::setup_application as prepare_macos_application;
-pub use runtime::*;
-pub use tauri_ext::*;
 /// Marks the application entry point so non-browser CEF processes (renderer, GPU, ...) are handled.
 pub use cef_impl::client::process::set_default_client_factory;
 pub use external_message_pump::set_post_pump_hook;
+#[cfg(target_os = "macos")]
+pub use platform::macos::setup_application as prepare_macos_application;
+pub use runtime::*;
 pub use sandbox::set_windows_sandbox_info;
+pub use tauri_ext::*;
 pub use tauri_macros::cef_entry_point;
 pub use tauri_runtime::webview::InitializationScript;
 pub use webview::*;

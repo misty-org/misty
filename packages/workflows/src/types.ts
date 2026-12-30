@@ -69,8 +69,10 @@ export type FieldType =
   | "knowledge"
   | "file"
   | "agent"
+  | "bot"
   | "model"
   | "rows"
+  | "folders"
   | "note";
 
 export interface Condition {
@@ -161,7 +163,16 @@ export interface ServiceInfo {
   expires?: boolean;
 }
 
-export type RunTrigger = "manual" | "schedule" | "chat" | "workflow";
+export type RunTrigger =
+  | "manual"
+  | "schedule"
+  | "chat"
+  | "workflow"
+  | "github"
+  | "linear"
+  | "slack"
+  | "sentry"
+  | "finished";
 export type RunStatus = "running" | "waiting" | "done" | "failed" | "cancelled";
 
 /** One block that ran. `key` tells its turns in a loop apart. */
@@ -191,6 +202,17 @@ export interface RunRequest {
   /** Stop once this block has run. */
   until?: string;
   depth?: number;
+  /** It started with words other people wrote. An agent's tool that changes something then asks the person first. */
+  outside?: boolean;
+}
+
+/** Which folder a chat works in, by where the work came from. */
+export interface FolderRule {
+  id: string;
+  folder: string;
+  when: "any" | "channel" | "label" | "project" | "repository";
+  /** The names that fit, with commas between them. Not used by `any`. */
+  is?: string;
 }
 
 export interface RunResult {

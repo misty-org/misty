@@ -2,9 +2,9 @@
 //! of it. The rows are the ones `agent_authorize` writes for every change an agent makes.
 use std::path::Path;
 
+use misty_core::storage::store::Store;
 use rusqlite::params;
 use serde::Serialize;
-use misty_core::storage::store::Store;
 use tauri::{AppHandle, State};
 
 use super::files_gate;

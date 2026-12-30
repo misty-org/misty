@@ -4,7 +4,10 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import { commands, reads, workerActions, type Command } from "./contract";
 
-const native = resolve(process.cwd(), "desktop/src-tauri/crates/misty-agents/src/tools/orchestration.json");
+const native = resolve(
+  process.cwd(),
+  "desktop/src-tauri/crates/misty-agents/src/tools/orchestration.json",
+);
 const nameOf = (option: (typeof commands.options)[number]) =>
   option.shape.action.value as Command["action"];
 
@@ -14,7 +17,7 @@ const selectionRules = {
     required: ["worktree", "baseBranch"],
     properties: { worktree: { const: "new-top-level" } },
   },
-  baseBranch: { required: ["worktree"], properties: { browser: { const: false } } },
+  baseBranch: { required: ["worktree"] },
 };
 
 it("is written down for the native side, with every value it allows", async () => {

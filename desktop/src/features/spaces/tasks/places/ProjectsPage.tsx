@@ -48,7 +48,11 @@ export function ProjectsPage({
           lead={lead}
           menu={view ? <ViewMenuItems s={s} view={view} /> : undefined}
         >
-          <Button variant="quiet" icon={Plus} onClick={() => s.setMakingProject(startOfProject(s))}>
+          <Button
+            variant="primary"
+            icon={Plus}
+            onClick={() => s.setMakingProject(startOfProject(s))}
+          >
             New project
           </Button>
         </TasksHeader>,

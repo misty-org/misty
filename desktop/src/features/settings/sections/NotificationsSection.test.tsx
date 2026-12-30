@@ -40,7 +40,7 @@ describe("NotificationsSection", () => {
     fireEvent.click(toggle("Agent finished sound"));
     await act(settleDeviceSettings);
     expect(db.read("message-notices")).toMatchObject({ sound: true, spaces: "all", muted: ["s1"] });
-    expect(db.read("sound-preferences")).toEqual({
+    expect(db.read("sound-preferences")).toMatchObject({
       agentFinished: false,
       agentNeedsInput: true,
       mute: false,

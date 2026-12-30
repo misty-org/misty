@@ -1,6 +1,6 @@
 //! Dates and times on the deterministic 1900 serial system.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -220,7 +220,7 @@ pub(crate) fn eval_edate(
     Value::Number(out as f64)
 }
 
-// --- M6-2 built-ins --------------------------------------------------------
+// --- Built-ins --------------------------------------------------------
 
 /// `TIME(h, m, s)` — a fraction of a day.
 ///
@@ -636,7 +636,7 @@ pub(crate) fn eval_coupon(
 
 /// `DATEVALUE` / `TIMEVALUE` — text to a serial.
 ///
-/// The text is read by typed entry's own reader (`XL-FEAT-019`), so whatever
+/// The text is read by typed entry's own reader, so whatever
 /// typing into a cell takes as a date — `12/31/2026`, `Dec 31, 2026`,
 /// `31-Dec-2026`, ISO — DATEVALUE takes too. That reader is en-US, the
 /// product's only locale: `03/04/2024` is 4 March, as it is when typed. This

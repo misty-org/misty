@@ -1,16 +1,16 @@
 //! Native child view positioning for embedded CEF Alloy views (agent/Bot panes & previews)
 //! on Windows (`HWND`) and Linux (`X11` Window). macOS uses `macos_app.rs`.
 
-use crate::tab::TabBounds;
 use crate::NativeWindowHandle;
+use crate::tab::TabBounds;
 
 #[cfg(windows)]
 pub fn position_child_view(child: NativeWindowHandle, bounds: TabBounds, visible: bool) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetParent, SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE,
-        SW_SHOWNOACTIVATE,
+        GetParent, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+        ShowWindow,
     };
 
     if child.0.is_null() {

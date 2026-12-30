@@ -2,15 +2,14 @@
 
 //! The story contract: every caret position belongs to exactly one STORY — the
 //! body, one header, one footer, one note body or one text box — and nothing
-//! the keyboard does moves the caret, a selection or an edit out of it
-//! (audit CRITIC-01).
+//! the keyboard does moves the caret, a selection or an edit out of it.
 //!
 //! The flat paragraph order (`ordered_paragraphs`) appends every header,
 //! footer and note body after the body, and the order of two stories in it is
 //! arbitrary. Every "the first / last / next paragraph" read of that list
 //! therefore leaks: Ctrl+End took the LAST paragraph of the whole list, which
 //! is a footer, and typing then edited the footer of every page with no header
-//! mode, no dim and no message. Word, Google Docs and ONLYOFFICE all send
+//! mode, no dim and no message. Word and Google Docs both send
 //! Ctrl+End to the end of the main body; a header or footer is entered only
 //! deliberately (double-click, Insert ▸ Header).
 //!
@@ -34,10 +33,9 @@ pub(crate) const BODY_STORY: usize = 0;
 
 impl WasmDocument {
     /// Where the caret lands after a whole-block paste at body block
-    /// `block_index` (audit CRITIC-03): at the END of what
-    /// was pasted, as in Word, Docs and ONLYOFFICE. It used to land at the
-    /// START of the first pasted block, so the next keystrokes went in front of
-    /// everything just pasted.
+    /// `block_index`: at the END of what was pasted, as in Word and Google
+    /// Docs. It used to land at the START of the first pasted block, so the
+    /// next keystrokes went in front of everything just pasted.
     ///
     /// A paste that ends in a paragraph puts the caret at that paragraph's end.
     /// One that ends in a table puts it in the paragraph AFTER the table: the

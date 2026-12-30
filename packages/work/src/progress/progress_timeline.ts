@@ -158,8 +158,6 @@ export function stepSubject(step: ProgressTool): ToolSubject {
   return { text: words.subject || (typeof summary === "string" ? summary : "") };
 }
 
-export const stepTarget = (step: ProgressTool): string => stepSubject(step).text;
-
 /** A step in the engine's own words: what it says a command or a sub-agent is for, or its title for a call that names nothing. */
 export function stepSaid(step: ProgressTool): string {
   const args = stepArgs(step);

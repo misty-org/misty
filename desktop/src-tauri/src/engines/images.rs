@@ -20,7 +20,8 @@ fn store_image_bytes(bytes: &[u8], ext: &str) -> Result<String, String> {
         return Err("pasted image exceeds 8MB".to_string());
     }
     let dir = pasted_images_dir();
-    misty_core::files::fs::create_dir_all(&dir).map_err(|e| format!("create pasted image dir: {e}"))?;
+    misty_core::files::fs::create_dir_all(&dir)
+        .map_err(|e| format!("create pasted image dir: {e}"))?;
     let path = dir.join(format!("paste-{}.{}", uuid::Uuid::new_v4(), ext));
     misty_core::files::fs::write(&path, bytes).map_err(|e| format!("write pasted image: {e}"))?;
     Ok(path.to_string_lossy().to_string())

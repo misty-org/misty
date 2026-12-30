@@ -33,7 +33,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { type ReactNode, type RefObject } from "react";
-import { usePlacesStore } from "./use_files_places";
+import { usePlacesStore } from "./sidebar/use_files_places";
 import {
   ActionBar,
   CollectionFilterMenu,
@@ -56,7 +56,7 @@ import {
   type PathFieldSegment,
 } from "@misty/ui";
 import { ShortcutText } from "@/features/shortcuts";
-import { FilesSearch, type SearchSuggest } from "./FilesSearch";
+import { FilesSearch, type SearchSuggest } from "./search/FilesSearch";
 import {
   dateOptions,
   filtering,
@@ -65,11 +65,11 @@ import {
   sizeOptions,
   whereOptions,
   type FilesFilters,
-} from "./search_filters";
+} from "./search/search_filters";
 import { keys } from "./key_labels";
-import type { FilesSort, FilesView } from "./files_choices";
+import type { FilesSort, FilesView } from "./settings/files_choices";
 
-export type { FilesView } from "./files_choices";
+export type { FilesView } from "./settings/files_choices";
 
 const views: { value: FilesView; label: string; icon: LucideIcon }[] = [
   { value: "grid", label: "Grid view", icon: LayoutGrid },
@@ -273,7 +273,7 @@ export function FilesActionBar(props: FilesActionBarProps) {
       menu: <NewRows create={create} />,
       render: (mode) => (
         <DropdownMenu>
-          <MenuTrigger label="New" icon={Plus} iconOnly={mode === "icon"} />
+          <MenuTrigger variant="primary" label="New" icon={Plus} iconOnly={mode === "icon"} />
           <DropdownMenuContent align="start" width="sm">
             <NewRows create={create} />
           </DropdownMenuContent>

@@ -8,8 +8,8 @@
 //! A comment travels inside [`Operation::UpdateReviewState`], whose `comments` field replaces
 //! the **whole** map, and the relay holds no document, so the relay cannot tell a new
 //! comment from an old one and cannot check an author field. A replica that *refused* a forged
-//! author would be one ordered revision short of everybody else, which is the divergence
-//! `docs/169` records for `IdCollision`. So nothing is refused. The relay attaches the author it
+//! author would be one ordered revision short of everybody else, which is the divergence the
+//! design records for `IdCollision`. So nothing is refused. The relay attaches the author it
 //! verified to the arrival (`Arrival.author`), and every replica runs [`conform`], a
 //! deterministic function of the document **before** the operation, the operation and that
 //! stamp. Same ordered input, same output, so convergence is kept; a forged author never
@@ -29,7 +29,7 @@
 //!    initials). This is the case a forger reaches, and the case a paste reaches: a pasted
 //!    tracked change is minted fresh by the paster, so **it takes the paster's name**. That
 //!    differs from Word, where a pasted tracked change keeps its original author; it is the
-//!    owner's decision until `152` §10 Q2's subtree walk exists.
+//!    owner's decision until the subtree walk exists.
 //! 3. **Restored** — not held, and minted in some *other* space: it is an undo or redo putting
 //!    back a mark somebody else made, and it keeps the author it carries. Without this rule an
 //!    undo of "accept" would hand the restored suggestion to whoever pressed undo.

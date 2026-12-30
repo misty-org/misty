@@ -99,7 +99,7 @@ fn carry_out(order: Order) -> Result<Value, String> {
     let computer = Computer {
         home,
         channel: order.channel,
-        open_vault: Box::new(crate::host::realtime::open_vault),
+        open_vault: Box::new(crate::host::remote::realtime::open_vault),
     };
     let paths = computer.paths(&order.session)?;
     match order.action {

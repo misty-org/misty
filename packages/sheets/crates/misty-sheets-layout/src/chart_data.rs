@@ -2,14 +2,14 @@
 //!
 //! A [`ChartSeries`](misty_sheets_model::ChartSeries) does not carry numbers: it
 //! carries `Sheet1!$A$2:$A$9`, a *formula string*. Something has to turn that
-//! into the points a plot is drawn from, and until `RND-11` that something was
+//! into the points a plot is drawn from, and earlier that something was
 //! `ref_cells` / `ref_text` / `ref_numbers` inside `misty-sheets-wasm` — a
 //! **host** crate. The browser canvas could therefore draw a chart and the
 //! headless renderer could not, because the render path cannot depend on the
 //! host and must not.
 //!
-//! That is the shape `RND-05` had, and it is fixed the same way: the logic was
-//! never missing, it was in the wrong crate. It lives here now, where layout
+//! That is the shape an earlier change had, and it is fixed the same way: the logic
+//! was never missing, it was in the wrong crate. It lives here now, where layout
 //! can reach it and the WebAssembly bindings still can, so the canvas and the
 //! PNG cannot resolve a range differently — `session_chart_items` calls this rather
 //! than owning a second copy.
@@ -56,18 +56,17 @@ use crate::display_text;
 ///
 /// The number is chosen to sit far above any chart and far below the grid. A
 /// 400-pixel plot has 400 distinguishable positions, so 65,536 is 160 times
-/// more resolution than a screen can carry; and
-/// [30](../../../docs/30-PERFORMANCE-AND-CAPACITY-TARGETS.md) budgets a million
+/// more resolution than a screen can carry; and the design budgets a million
 /// cells for a whole workbook, of which one series of 65,536 is already 6.5%.
 /// A chart that reaches it is not a chart being drawn small, it is a reference
 /// that names a region nobody plotted on purpose.
 ///
 /// Points past it are **dropped, and said so** —
 /// [`ResolvedSeries::truncated`](crate::chart::ResolvedSeries::truncated)
-/// carries the count and the legend marks the series, on the same rule
-/// `CHT-08` applied to a broken reference. Silently drawing the first 65,536
-/// of a million would be the picture lying about its own data, which is the
-/// thing this file exists to avoid.
+/// carries the count and the legend marks the series, on the same rule an
+/// earlier change applied to a broken reference. Silently drawing the first
+/// 65,536 of a million would be the picture lying about its own data, which is
+/// the thing this file exists to avoid.
 pub const MAX_SERIES_POINTS: usize = 65_536;
 
 /// A rectangular strip of cells a chart reference names, after bounding.

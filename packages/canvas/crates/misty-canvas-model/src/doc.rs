@@ -59,18 +59,18 @@ pub fn doc_to_json(doc: &Doc) -> Value {
         "boards": map_json(&txn, txn.get_map(roots::BOARDS)),
         "comments": map_json(&txn, txn.get_map(roots::COMMENTS)),
     });
-    // docs/21 tier 0: optional, written only once someone has opened the file.
+    // Optional, written only once someone has opened the file.
     let people = map_json(&txn, txn.get_map(roots::PEOPLE));
     if people.as_object().is_some_and(|p| !p.is_empty()) {
         out["people"] = people;
     }
-    // BSDK-02: SDK block data, only when there is some.
-    // SHEET-03: Spreadsheet blocks, only when there are some.
+    // SDK block data, only when there is some.
+    // Spreadsheet blocks, only when there are some.
     let sheets = map_json(&txn, txn.get_map(roots::SHEETS));
     if sheets.as_object().is_some_and(|s| !s.is_empty()) {
         out["sheets"] = sheets;
     }
-    // DGM-17: icons people added (server-written), only when there are some.
+    // Icons people added (server-written), only when there are some.
     let icons = map_json(&txn, txn.get_map(roots::ICONS));
     if icons.as_object().is_some_and(|i| !i.is_empty()) {
         out["icons"] = icons;

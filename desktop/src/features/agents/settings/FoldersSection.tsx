@@ -4,7 +4,7 @@ import { Button, ErrorState, PaneLoading, useNotice } from "@misty/ui";
 import { refreshWatchedCachedResources, useCachedResource } from "@/api/cache/cached_resource";
 import { GiveFolderDialog } from "@/features/agents/grants/GiveFolderDialog";
 import { folderName, messageOf } from "@/features/agents/grants/folder_words";
-import { disk, type FolderAccess, type FolderAllowed } from "@/features/files";
+import { disk, type FolderAccess, type FolderAllowed } from "@/features/file-access";
 import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@/features/settings";
 import { DropdownControl } from "@/features/settings/SettingsControls";
 import { pickPaths } from "@/shared/lib/file_pick";

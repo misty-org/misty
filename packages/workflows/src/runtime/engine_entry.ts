@@ -56,6 +56,8 @@ Object.assign(globalThis, {
       workflow: (id) => ask<Workflow>("workflow", { id }),
       store: (action, input) => ask("store", { action, input }),
       answer: (key, question) => ask("answer", { key, question }),
+      chat: (request) => ask("chat", request),
+      bot: (request) => ask("bot", request),
       until: (key, time) => ask("until", { key, time }),
       report: (log) => tell("report", hide(log)),
     };

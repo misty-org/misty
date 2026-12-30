@@ -3,7 +3,7 @@
 use misty_slides_import::slide::SlideLimits;
 use misty_slides_ooxml::OoxmlLimits;
 
-// --- T1D-03 ---------------------------------------------------------------------------
+// --- Slides ---------------------------------------------------------------------------
 
 /// The default cannot be crossed: a package with that many parts is refused on open. If
 /// these two ever change places, `max_parts` needs a fixture of its own.

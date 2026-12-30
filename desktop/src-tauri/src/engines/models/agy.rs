@@ -1,4 +1,4 @@
-use super::{run_probe, EngineModel};
+use super::{run_probe_for, EngineModel};
 
 const MANIFEST_AGY_MODELS: &[(&str, &str)] = &[
     ("gemini-4-carbon", "Gemini 4 Carbon"),
@@ -10,7 +10,7 @@ const MANIFEST_AGY_MODELS: &[(&str, &str)] = &[
 ];
 
 pub(super) async fn agy_catalog(bin: &str) -> super::EngineCatalog {
-    if let Ok(stdout) = run_probe(bin, &["models"], "models").await {
+    if let Ok(stdout) = run_probe_for("agy", bin, &["models"], "models").await {
         let models = parse_agy_models_tsv(&stdout);
         if !models.is_empty() {
             return super::EngineCatalog::authoritative(models);

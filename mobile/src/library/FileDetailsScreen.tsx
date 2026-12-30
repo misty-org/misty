@@ -101,7 +101,8 @@ function Details({ file }: { file: LibraryFile }) {
 function Activity({ file }: { file: LibraryFile }) {
   const navigation = useNavigation<PagesNavigation>();
   const people = useChats((state) => state.people);
-  const { restore, removeVersion } = useLibrary();
+  const restore = useLibrary((state) => state.restore);
+  const removeVersion = useLibrary((state) => state.removeVersion);
   const { canWrite, canDelete } = useLibraryRights(file.spaceId);
   const { doing, problem, setProblem, run } = useDoing();
   const [picked, setPicked] = useState<FileVersion>();

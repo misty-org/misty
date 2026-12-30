@@ -1,11 +1,17 @@
-import { useState } from "react";
-import { ChoiceGroup, Input, PaneLoading } from "@misty/ui";
+import { useMemo, useState } from "react";
+import { ChoiceGroup, InlineLink, Input, PaneLoading } from "@misty/ui";
 import {
   DesktopSettingsRow as Row,
+  openSettings,
   useDevicePreferences,
   useSettingsStore,
 } from "@/features/settings";
-import { SwitchControl } from "@/features/settings/SettingsControls";
+import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
+import {
+  AUTO_WAIT_CAP_OPTIONS,
+  setMaxWaitMs,
+  useModelRoutingConfig,
+} from "@/features/agents/routing";
 
 import { resolveNestedWorkerMaxDepth } from "@/features/agents/runs/local-run/worker_limits";
 
@@ -13,6 +19,7 @@ const depth = { key: "nested_worker_max_depth", label: "Nested worker depth" };
 const depths = ["1", "2", "3", "4"].map((value) => ({ value, label: value }));
 
 const resume = { key: "resume_after_limit", label: "Send again once a usage limit resets" };
+const maxWait = { key: "max_resume_wait_ms", label: "Maximum wait for limit reset" };
 const tokens = { key: "turn_token_cap", label: "Stop a turn past this many tokens", most: 1e8 };
 const cost = {
   key: "turn_cost_cap_usd",
@@ -67,6 +74,15 @@ function CapField(props: {
 export function TurnLimitsSection() {
   const store = useSettingsStore();
   const ready = useDevicePreferences((state) => state.ready);
+  const { config: routingConfig } = useModelRoutingConfig();
+  const waitCapOptions = useMemo(
+    () =>
+      AUTO_WAIT_CAP_OPTIONS.map((option) => ({
+        value: String(option.ms),
+        label: option.label,
+      })),
+    [],
+  );
   if (!store.settings)
     return (
       <Row label={resume.label}>
@@ -84,12 +100,38 @@ export function TurnLimitsSection() {
     <>
       <Row
         label={resume.label}
-        description="For runs outside a thread. A thread's turn says when the limit resets."
+        description={
+          <>
+            Waits for a usage limit to reset and continues the turn automatically on this computer,
+            both in threads and in background runs (up to 7 days). Configure fallback steps in{" "}
+            <InlineLink onClick={() => openSettings("agents-behavior", "Model routing")}>
+              Model routing
+            </InlineLink>
+            .
+          </>
+        }
       >
         <SwitchControl
           checked={section?.[resume.key] === true}
           disabled={disabled}
           onChange={(next) => save(resume.key, next)}
+        />
+      </Row>
+      <Row
+        label={maxWait.label}
+        description="Longest time a rate-limited thread waits automatically before notifying you instead (up to 7 days)."
+      >
+        <DropdownControl
+          value={String(routingConfig.maxWaitMs)}
+          label={maxWait.label}
+          options={waitCapOptions}
+          disabled={disabled}
+          onValueChange={(value) => {
+            const ms = Number(value);
+            if (!Number.isFinite(ms) || ms <= 0) return;
+            setMaxWaitMs(ms);
+            void save(maxWait.key, ms);
+          }}
         />
       </Row>
       <Row

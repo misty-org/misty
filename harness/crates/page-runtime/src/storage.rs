@@ -64,7 +64,7 @@ pub async fn storage(host: &impl PageHost, input: &Value) -> Result<Value, Strin
                     args[field] = input[field].clone();
                 }
             }
-            host.call(None, "storage", args, false).await
+            host.call(None, "storage", args).await
         }
         _ => Ok(rejected(
             "browser_storage_invalid",

@@ -1,11 +1,8 @@
-use serde_json::json;
-
 use super::client::answer_in;
 use super::commands::app_key;
 use super::commands::test_plain_page;
 use super::oauth::{challenge_of, test_callback_answer, test_callback_code};
 use super::store::{unique_app, Connection};
-use super::tools::{is_direct, slug_of, tool_of};
 
 #[test]
 fn apps_are_named_after_their_domain() {
@@ -78,24 +75,6 @@ fn answers_are_read_from_json_or_an_event_stream() {
                   event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"tools\":[]}}\n\n";
     assert!(answer_in(stream, "text/event-stream", 3).unwrap()["result"]["tools"].is_array());
     assert!(answer_in(stream, "text/event-stream", 4).is_none());
-}
-
-#[test]
-fn tools_get_upper_snake_case_slugs() {
-    assert_eq!(
-        slug_of("notion", "notion-search"),
-        "MCP_NOTION_NOTION_SEARCH"
-    );
-    assert!(is_direct("MCP_NOTION_NOTION_SEARCH"));
-    assert!(!is_direct("GMAIL_SEND_EMAIL"));
-    let tool = tool_of(
-        "linear",
-        &json!({ "name": "list_issues", "description": "Lists issues",
-            "inputSchema": { "type": "object" }, "annotations": { "readOnlyHint": true } }),
-    )
-    .unwrap();
-    assert_eq!(tool.slug, "MCP_LINEAR_LIST_ISSUES");
-    assert!(tool.read_only && !tool.destructive);
 }
 
 #[test]

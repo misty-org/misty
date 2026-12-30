@@ -369,9 +369,10 @@ fn run_behind(
     let child = command
         .spawn()
         .map_err(|e| format!("Failed to start locked command `{program}`: {e}"))?;
-    let ran = crate::files::sandbox::captured::wait(child, config.timeout_secs, stopped, talk, || {
-        marks.end_all()
-    })?;
+    let ran =
+        crate::files::sandbox::captured::wait(child, config.timeout_secs, stopped, talk, || {
+            marks.end_all()
+        })?;
     let cannot_run_here_reason = (!ran.timed_out)
         .then(|| detect_runtime_cannot_run_here(&ran.stderr, ran.exit_code))
         .flatten();

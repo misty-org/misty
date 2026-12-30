@@ -1779,7 +1779,7 @@ fn an_external_relationship_survives_with_its_target_mode() {
     assert_eq!(rel.target, "file:///other.xlsx");
     assert!(rel.external, "the target is a URI, not a path in the zip");
     // Nothing left the system, so nothing is reported as having left it — the
-    // Omitted + NotRetained pair docs/34 says is the only silent-loss shape.
+    // Omitted + NotRetained pair the design says is the only silent-loss shape.
     assert!(
         imported.report.entries().is_empty(),
         "{:?}",
@@ -2039,7 +2039,7 @@ fn a_minted_relationship_id_steps_aside_for_a_retained_one() {
     assert_eq!(back.retained_refs, wb.retained_refs);
 }
 
-/// FID-21 on a worksheet's `.rels`, where the same collision is far easier to
+/// On a worksheet's `.rels`, where the same collision is far easier to
 /// reach: `sheet_rels` mints a bare `rId1`/`rId2`/`rId3` for the parts behind a
 /// note, and any retained relationship the sheet carried in — a linked OLE
 /// object, a picture's drawing — is appended verbatim beside them.
@@ -3571,7 +3571,7 @@ fn a_root_part_that_claims_rid1_does_not_collide_with_the_workbook() {
 /// SpreadsheetML's `_xlfn.` prefix, which the writer must add and the reader
 /// must take off again.
 ///
-/// Found by the oracle diff (P2-003): a corpus put through LibreOffice came
+/// Found by the oracle diff: a corpus put through LibreOffice came
 /// back with `#NAME?` for `CONCAT`, `TEXTJOIN`, `SWITCH`, `IFNA` and `UNICHAR`,
 /// because the format requires a function it postdates to be written prefixed
 /// and this writer emitted the bare name. No test here could have caught it —
@@ -3739,7 +3739,8 @@ fn a_retained_chart_part_is_re_emitted_with_its_shifted_series() {
         ChartKind::Column,
     );
     chart.part = Some("xl/charts/chart1.xml".into());
-    // What FID-26 already leaves in the model after inserting two rows at row 2.
+    // What an earlier change already leaves in the model after inserting two
+    // rows at row 2.
     chart.series.push(ChartSeries {
         name: "Amount".into(),
         categories: Some("S!$A$4:$A$13".into()),
@@ -3818,7 +3819,7 @@ fn an_unshifted_retained_chart_part_is_written_back_unchanged() {
 
 /// An imported chart's *frame* lives in the retained drawing, where nothing
 /// names the chart — the link is the anchor's `r:id`. So a shifted frame never
-/// reached the file even after FID-27 fixed the series.
+/// reached the file even after that fixed the series.
 ///
 /// The offsets below are non-zero so that surviving unchanged means something:
 /// a row insert moves a frame by whole rows, and where it sits *within* a row
@@ -4075,12 +4076,12 @@ fn a_created_pivot_is_written_as_a_pivot_and_reads_back() {
 }
 
 // ---------------------------------------------------------------------------
-// `docs/85` §9 row **B** — the exporter says what the model means.
+// Row **B** — the exporter says what the model means.
 //
 // The cache is written `saveData="0" refreshOnLoad="1"`, so **Excel rebuilds
 // the whole report from the definition when the file is opened**. A feature the
 // definition does not state is therefore a feature the reopened file does not
-// have — it comes back as raw sums under our caption, which is `PIV-05`'s P0
+// have — it comes back as raw sums under our caption, which is the P0
 // written from the writing end.
 //
 // The model has nowhere to hold Show Values As, grouping or a calculated field
@@ -4228,8 +4229,8 @@ fn an_undived_measure_is_written_exactly_as_it_was_before_the_derived_half_exist
 
 /// **`<pivotTableDefinition>` carries the `@dataCaption` the schema requires.**
 ///
-/// `use="required"` (`schemas/ooxml/sml.xsd:1096`), and every pivot this module
-/// has written since `PIV-02` omitted it — so the part did not validate. Found
+/// `use="required"` (`sml.xsd`), and every pivot this module
+/// has written omitted it — so the part did not validate. Found
 /// by running one of the written parts through `xmllint` against the vendored
 /// schema, which nothing had done: LibreOffice reads the part happily either
 /// way, so the tolerant oracle this repository has could not see it.
@@ -4257,7 +4258,7 @@ fn a_pivot_table_definition_carries_the_data_caption_the_schema_makes_required()
 /// This is the P0 the row exists to prevent. `refreshOnLoad="1"` means Excel
 /// recomputes the report on open; a `<dataField>` with no `@showDataAs` is a
 /// plain sum, so the reopened file shows raw sums under a caption reading
-/// `% of Grand Total` — `PIV-05` again, from the writing end.
+/// `% of Grand Total` — the same defect again, from the writing end.
 ///
 /// `@baseItem` moves to `1048832`, "no item chosen": the schema's default
 /// (`sml.xsd:1279`) and what a real `showDataAs="percentOfTotal"` carries — see
@@ -4347,7 +4348,7 @@ fn a_base_relative_mode_carries_its_base_field_and_item() {
 
 /// **A base field that is not a source column is not written.**
 ///
-/// `@baseField` is a *cache* field index and `docs/85` §8 makes the model's
+/// `@baseField` is a *cache* field index and the design makes the model's
 /// `base_field` a `source_column`, which `structural.rs` renumbers with the
 /// sheet. One past the source columns names a calculated
 /// or a group field, which is not a thing a measure can be relative to; writing
@@ -4512,7 +4513,7 @@ fn a_numeric_group_carries_its_bounds_and_a_dated_one_carries_its_interval_only(
 /// computed; without `databaseField="0"` it looks for a source column of that
 /// name and does not find one. The measure's `fld` points past the source
 /// columns at it, which is OOXML's single index space and exactly the collision
-/// `docs/85` §5.3 refuses to reintroduce into the *model* — the translation
+/// the design refuses to reintroduce into the *model* — the translation
 /// lives here and nowhere else.
 ///
 /// The written `@subtotal` is `sum` whatever the model's aggregate says, because
@@ -4796,7 +4797,7 @@ fn a_package_carrying_all_three_derivations_is_still_read_back_as_a_pivot() {
     assert_eq!(read[0].name, "Sales");
     // `Amount` is cache field 2 and is the only measure the importer keeps: the
     // `% of Grand Total` one is dropped as a `shown_as` loss and `Bonus` as a
-    // `calculated_fields` loss, which is `PIV-05`'s honest accounting and what
+    // `calculated_fields` loss, which is the honest accounting and what
     // slice F removes.
     assert_eq!(read[0].values.len(), 1, "{:?}", read[0].values);
     assert_eq!(read[0].values[0].aggregate, PivotAggregate::Sum);
@@ -4897,7 +4898,7 @@ fn an_expression_conditional_format_survives_a_round_trip() {
     );
 }
 
-// --- CHT-05: an edit must not convert a chart into a different chart --------
+// --- An edit must not convert a chart into a different chart --------
 //
 // The measured defect: the writer spelled `<c:grouping val="clustered"/>` as a
 // literal for every bar and column chart, so a stacked chart that had been
@@ -4994,11 +4995,11 @@ xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
     /// **A stacked-to-clustered edit keeps the formatting the model cannot
     /// describe**.
     ///
-    /// `CHT-05` fixed what detaching *loses*: the model carries grouping now, so
-    /// a rebuild no longer converts a stacked chart to a clustered one. It did
-    /// not stop the detach, and a rebuilt part still drops every element the
-    /// model has no field for — which in a chart anybody has formatted is most
-    /// of the file.
+    /// An earlier change fixed what detaching *loses*: the model carries
+    /// grouping now, so a rebuild no longer converts a stacked chart to a
+    /// clustered one. It did not stop the detach, and a rebuilt part still drops
+    /// every element the model has no field for — which in a chart anybody has
+    /// formatted is most of the file.
     ///
     /// The marker here is a gradient fill on the plot area. Nothing in
     /// `ChartView` can hold it, so it survives only if the retained part is
@@ -5368,7 +5369,7 @@ fn a_measure_carries_its_number_format_into_the_package() {
 }
 
 /// A defined name's comment and scope survive a save and a reopen — the
-/// Comment and Scope boxes of Excel's New Name (`XL-UX-022`). The comment used
+/// Comment and Scope boxes of Excel's New Name. The comment used
 /// to be dropped on import, so a file whose names carried notes lost them on
 /// the first save.
 #[test]
@@ -5450,7 +5451,7 @@ fn defined_name_attributes(
 }
 
 /// **A hidden name stays hidden through a save, and so does every other
-/// attribute ECMA-376 §18.2.5 gives `<definedName>`** (`XL-FEAT-124`).
+/// attribute ECMA-376 §18.2.5 gives `<definedName>`**.
 ///
 /// The importer read `name`, `localSheetId` and `comment` and nothing else, so
 /// `hidden="1"` — add-in plumbing, `_xlnm._FilterDatabase`, a macro's private
@@ -5508,14 +5509,14 @@ fn every_defined_name_attribute_survives_import_and_export() {
 }
 
 // ---------------------------------------------------------------------------
-// `MACRO-02`: macros saved in the workbook, the way ONLYOFFICE saves them.
+// Macros saved in the workbook, in its macros part.
 
-/// `xl/jsaProject.bin` as ONLYOFFICE writes it: UTF-8 JSON, reached from the
-/// workbook by a `http://schemas.onlyoffice.com/jsaProject` relationship, the
-/// `.bin` extension declared by a `<Default>` (core `BinaryReaderS.cpp`).
+/// `xl/jsaProject.bin` as another editor writes it: UTF-8 JSON, reached from
+/// the workbook by a `jsaProject` relationship, the `.bin` extension declared
+/// by a `<Default>`.
 const JSA: &str = r#"{"macrosArray":[{"guid":"a1","name":"Fill","autostart":true,"value":"(function()\n{\n\tApi.GetActiveSheet().GetRange(\"B2\").SetValue(42);\n})();"},{"guid":"a2","name":"Tidy","autostart":false,"value":"// tidy"}],"current":0,"customFunctions":{"macrosArray":[{"guid":"f1","name":"Function 1","value":"Api.AddCustomFunction(function TWICE(x){return 2*x;});"}]}}"#;
 
-fn onlyoffice_package(jsa: &[u8]) -> Vec<u8> {
+fn macros_package(jsa: &[u8]) -> Vec<u8> {
     const CT: &[u8] = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="bin" ContentType="application/octet-stream"/></Types>"#;
     const RELS: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId9" Type="http://schemas.onlyoffice.com/jsaProject" Target="jsaProject.bin"/></Relationships>"#;
     zip_parts(&[
@@ -5537,12 +5538,12 @@ fn has_part(package: &[u8], part: &str) -> bool {
         .is_ok()
 }
 
-/// ONLYOFFICE's macros part is read into the model — not merely retained — and
-/// an edited save writes it back where ONLYOFFICE looks for it, so a workbook
-/// moves between the two programs with its macros.
+/// The macros part is read into the model — not merely retained — and an edited
+/// save writes it back in the same place, so a workbook keeps its macros
+/// between programs that read the part.
 #[test]
-fn onlyoffice_macros_round_trip_through_xlsx() {
-    let imported = import_package(onlyoffice_package(JSA.as_bytes()))
+fn macros_round_trip_through_xlsx() {
+    let imported = import_package(macros_package(JSA.as_bytes()))
         .unwrap()
         .workbook;
     let lib = &imported.macros;
@@ -5583,7 +5584,7 @@ fn onlyoffice_macros_round_trip_through_xlsx() {
         ct.contains("PartName=\"/xl/jsaProject.bin\""),
         "the part is declared, or Excel calls the package damaged: {ct}"
     );
-    // ONLYOFFICE reads the part as JSON in its own key names.
+    // The part is JSON in the format's own key names.
     let part = xml_of(&written, "xl/jsaProject.bin");
     for key in [
         "\"macrosArray\"",
@@ -5660,7 +5661,7 @@ fn macros_round_trip_through_xlsm_beside_a_vba_project() {
 /// retained byte for byte, like any part nothing here models.
 #[test]
 fn an_unreadable_macros_part_is_retained_verbatim() {
-    let wb = import_package(onlyoffice_package(b"{not json"))
+    let wb = import_package(macros_package(b"{not json"))
         .unwrap()
         .workbook;
     assert!(wb.macros.is_empty());
@@ -5691,7 +5692,7 @@ fn an_unreadable_macros_part_is_retained_verbatim() {
 }
 
 // ---------------------------------------------------------------------------
-// The formula grammar rows (XL-FEAT-014..017): what Excel writes into `<f>`
+// The formula grammar rows: what Excel writes into `<f>`
 // must import as a real expression — not `Expr::Raw` — and must be written
 // back in the spelling Excel reads.
 // ---------------------------------------------------------------------------
@@ -5781,7 +5782,7 @@ fn whole_row_references_round_trip_through_xlsx() {
 }
 
 /// Excel writes an array constant into `<f>` exactly as it is typed (en-US
-/// separators), and reads it back the same way (XL-FEAT-014).
+/// separators), and reads it back the same way.
 #[test]
 fn array_constants_round_trip_through_xlsx() {
     for text in [
@@ -5795,7 +5796,7 @@ fn array_constants_round_trip_through_xlsx() {
 }
 
 /// A 3-D reference is written as Excel writes it: one quoted pair when either
-/// sheet name needs quoting (XL-FEAT-017).
+/// sheet name needs quoting.
 #[test]
 fn three_d_references_round_trip_through_xlsx() {
     for text in [
@@ -5807,8 +5808,8 @@ fn three_d_references_round_trip_through_xlsx() {
     }
 }
 
-/// Excel stores `A1#` as `_xlfn.ANCHORARRAY(A1)` and `@x` as `_xlfn.SINGLE(x)`
-/// (XL-FEAT-015). Both read as the operators and are written back as the calls.
+/// Excel stores `A1#` as `_xlfn.ANCHORARRAY(A1)` and `@x` as `_xlfn.SINGLE(x)`.
+/// Both read as the operators and are written back as the calls.
 #[test]
 fn spill_and_intersection_operators_round_trip_through_xlsx() {
     for (file, shown) in [
@@ -5886,7 +5887,7 @@ fn active_tab_follows_the_selected_sheet() {
 fn a_note_is_written_with_excel_s_author_line() {
     // Excel shows a note's author because the note's *text* starts with it: a
     // bold "Name:" run, then the body on the next line. Writing the body alone
-    // gave every note made here a nameless box in Excel (XL-UX-039). The line
+    // gave every note made here a nameless box in Excel. The line
     // is lifted back out on import, so the model's text stays the body.
     use misty_sheets_model::{CellComment, CellRef};
     let mut workbook = import_package(sample_xlsx()).unwrap().workbook;

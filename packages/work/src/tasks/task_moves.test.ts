@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landing, nudge, reschedule, shiftDates, taskSpan, undoing } from "./task_moves";
+import { landing, nudge, reschedule, taskSpan, undoing } from "./task_moves";
 import type { SpaceTask } from "./task_types";
 
 const task = (id: string, more: Partial<SpaceTask> = {}) =>
@@ -60,9 +60,7 @@ describe("undoing", () => {
   });
 });
 
-it("moves both dates, and gives a one-day task no start", () => {
-  const both = task("a", { start_on: "2026-12-30", due_on: "2027-01-02" });
-  expect(shiftDates(both, 3)).toEqual({ start_on: "2027-01-02", due_on: "2027-01-05" });
+it("gives a one-day task no start", () => {
   const one = task("b", { due_on: "2026-12-30" });
   expect(reschedule(one, "2026-12-31", "2026-12-31")).toEqual({ due_on: "2026-12-31" });
   expect(reschedule(one, "2026-12-31", "2027-01-01")).toEqual({

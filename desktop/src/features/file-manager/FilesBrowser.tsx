@@ -1,12 +1,14 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useStore } from "zustand";
 import { Dialog, DialogBody, DialogContent, DialogTitle, PaneLoading, Portal } from "@misty/ui";
-import { disk } from "@/features/files";
+import { disk } from "@/features/file-access";
+import { useReportPageTravel } from "@/features/app-windows";
 import { createPane } from "./create_pane";
 import { FilesDialogsHost, type FilesDialogs } from "./dialogs/UseFilesDialogs";
 import { fail } from "./file_actions";
 import { FilesFrame } from "./FilesFrame";
-import { FinderDrop } from "./FinderDrop";
+import { FinderDrop } from "./transfers/FinderDrop";
 import { PaneSidebar } from "./FilesPaneParts";
 import { FilesSides } from "./FilesSides";
 import type { FilesPlace } from "./model";
@@ -15,11 +17,11 @@ import { PaneContext } from "./pane_context";
 import { BrowserStoreContext } from "./store/browser_store";
 import { useSavedTabs } from "./store/saved_tabs";
 import { activeTab, createTabsStore, TabsContext, useTabs } from "./store/tabs_store";
-import { TransfersView } from "./TransfersView";
+import { TransfersView } from "./transfers/TransfersView";
 import { useFilesCommands } from "./use_files_commands";
-import { useLoadPlaces } from "./use_files_places";
-import { useKeptTabs } from "./use_kept_tabs";
-import { useTabShortcuts } from "./use_tab_shortcuts";
+import { useLoadPlaces } from "./sidebar/use_files_places";
+import { useKeptTabs } from "./tabs/use_kept_tabs";
+import { useTabShortcuts } from "./tabs/use_tab_shortcuts";
 
 const COLUMN = "[data-slot='column-browser-column'][data-active]";
 
@@ -31,6 +33,11 @@ function Browser({ onDialogs }: { onDialogs(dialogs: FilesDialogs | null): void 
   const focus = useTabs((state) => state.focus);
   useLoadPlaces();
   useFollowOpenPane(pane);
+  useReportPageTravel({
+    canBack: useStore(pane.store, (state) => state.at > 0),
+    canForward: useStore(pane.store, (state) => state.at < state.history.length - 1),
+    go: (delta) => (delta < 0 ? pane.store.getState().back() : pane.store.getState().forward()),
+  });
 
   const latest = useRef(pane);
   latest.current = pane;

@@ -54,6 +54,14 @@ pub enum AcpFlavor {
     MistralVibe,
     #[serde(rename = "qoder")]
     Qoder,
+    #[serde(rename = "amp")]
+    Amp,
+    #[serde(rename = "reasonix")]
+    Reasonix,
+    #[serde(rename = "openrouter")]
+    OpenRouter,
+    #[serde(rename = "huggingface")]
+    HuggingFace,
 }
 
 impl AcpFlavor {
@@ -92,6 +100,10 @@ impl AcpFlavor {
             Self::CommandCode => "command-code",
             Self::MistralVibe => "vibe-acp",
             Self::Qoder => "qodercli",
+            Self::Amp => "amp",
+            Self::Reasonix => "reasonix",
+            Self::OpenRouter => "opencode",
+            Self::HuggingFace => "opencode",
         }
     }
 
@@ -132,6 +144,10 @@ impl AcpFlavor {
             Self::CommandCode => &["acp"],
             Self::MistralVibe => &[],
             Self::Qoder => &["--acp"],
+            Self::Amp => &["--execute", "--stream-json"],
+            Self::Reasonix => &["acp"],
+            Self::OpenRouter => &["acp"],
+            Self::HuggingFace => &["acp"],
         }
     }
 }
@@ -177,9 +193,13 @@ impl EngineKind {
     pub const COMMAND_CODE: Self = Self::Acp(AcpFlavor::CommandCode);
     pub const MISTRAL_VIBE: Self = Self::Acp(AcpFlavor::MistralVibe);
     pub const QODER: Self = Self::Acp(AcpFlavor::Qoder);
+    pub const AMP: Self = Self::Acp(AcpFlavor::Amp);
+    pub const REASONIX: Self = Self::Acp(AcpFlavor::Reasonix);
+    pub const OPENROUTER: Self = Self::Acp(AcpFlavor::OpenRouter);
+    pub const HUGGINGFACE: Self = Self::Acp(AcpFlavor::HuggingFace);
     pub const ACP: Self = Self::Acp(AcpFlavor::Generic);
 
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 39] = [
         Self::Claude,
         Self::Codex,
         Self::GROK,
@@ -214,6 +234,10 @@ impl EngineKind {
         Self::COMMAND_CODE,
         Self::MISTRAL_VIBE,
         Self::QODER,
+        Self::AMP,
+        Self::REASONIX,
+        Self::OPENROUTER,
+        Self::HUGGINGFACE,
         Self::ACP,
     ];
 
@@ -253,6 +277,10 @@ impl EngineKind {
             Self::Acp(AcpFlavor::CommandCode) => "command-code",
             Self::Acp(AcpFlavor::MistralVibe) => "mistral-vibe",
             Self::Acp(AcpFlavor::Qoder) => "qoder",
+            Self::Acp(AcpFlavor::Amp) => "amp",
+            Self::Acp(AcpFlavor::Reasonix) => "reasonix",
+            Self::Acp(AcpFlavor::OpenRouter) => "openrouter",
+            Self::Acp(AcpFlavor::HuggingFace) => "huggingface",
             Self::Acp(AcpFlavor::Generic) => "acp",
         }
     }
@@ -293,6 +321,10 @@ impl EngineKind {
             Self::Acp(AcpFlavor::CommandCode) => "Command Code",
             Self::Acp(AcpFlavor::MistralVibe) => "Mistral Vibe",
             Self::Acp(AcpFlavor::Qoder) => "Qoder CLI",
+            Self::Acp(AcpFlavor::Amp) => "Amp",
+            Self::Acp(AcpFlavor::Reasonix) => "Reasonix",
+            Self::Acp(AcpFlavor::OpenRouter) => "OpenRouter",
+            Self::Acp(AcpFlavor::HuggingFace) => "Hugging Face",
             Self::Acp(AcpFlavor::Generic) => "ACP",
         }
     }
@@ -364,6 +396,10 @@ impl EngineKind {
             "command-code" => Some(Self::COMMAND_CODE),
             "mistral-vibe" => Some(Self::MISTRAL_VIBE),
             "qoder" => Some(Self::QODER),
+            "amp" => Some(Self::AMP),
+            "reasonix" => Some(Self::REASONIX),
+            "openrouter" => Some(Self::OPENROUTER),
+            "huggingface" => Some(Self::HUGGINGFACE),
             "acp" => Some(Self::ACP),
             _ => None,
         }
@@ -393,10 +429,6 @@ impl EngineKind {
             Self::MINIMAX_CODE => Some("edits files in its folder"),
             _ => None,
         }
-    }
-
-    pub fn is_acp(self) -> bool {
-        matches!(self, Self::Acp(_))
     }
 }
 

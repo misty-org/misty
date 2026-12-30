@@ -1,7 +1,6 @@
 //! CEF Network Lock for Bots (Milestones 8 & 14).
 //!
-//! Enforced directly inside `MistyResourceRequestHandler::on_before_resource_load`
-//! and `ScopedCdpProxy`:
+//! Enforced directly inside `MistyResourceRequestHandler::on_before_resource_load`:
 //! 1. Permanently enforces `NetworkGuard` (banks, payment processors, private
 //!    CIDRs, metadata hosts, and live DNS-rebinding IP checks).
 //! 2. Always blocks form-POST / non-GET page or frame navigations (submit
@@ -33,7 +32,7 @@ use crate::bot_network_rules::{canonical_link_key, domain_matches};
 pub use crate::bot_network_rules::{
     detect_auth_required, detect_dangerous_action_url, is_verified_query_only_graphql,
 };
-use crate::network_guard::{normalize_domain, BlockDecision, NetworkGuard};
+use crate::network_guard::{BlockDecision, NetworkGuard, normalize_domain};
 
 /// Default open-web search engines permitted in `OpenWeb` mode before following seen links.
 pub const DEFAULT_SEARCH_ENGINE_HOSTS: &[&str] = &[
@@ -571,16 +570,6 @@ impl BotNetworkLockRegistry {
         if host(from).is_some_and(|from| host(to) == Some(from)) {
             self.record_seen_link(tab_id, to);
         }
-    }
-
-    pub fn evaluate_tab_request(
-        &self,
-        tab_id: &str,
-        guard: &NetworkGuard,
-        req: &BotRequestContext,
-    ) -> Option<BotNetworkDecision> {
-        let policy = self.get_policy(tab_id)?;
-        Some(policy.evaluate(guard, req))
     }
 
     pub fn record_auth_check(

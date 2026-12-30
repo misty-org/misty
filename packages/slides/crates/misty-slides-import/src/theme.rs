@@ -100,7 +100,6 @@ fn read_theme(
     rels: Option<&[Relationship]>,
     limits: &OoxmlLimits,
 ) -> Result<Imported<Theme>, ThemeImportError> {
-    // spec-audit: a:<theme>
     let root = expect_root(tree, "theme")?;
     let mut findings = Findings::with_limits(limits);
     let mut value = Reader {
@@ -181,7 +180,6 @@ pub fn read_style_matrix_ref(
 }
 
 /// Read `EG_ThemeableFontStyles` from its holder.
-// spec-audit: owner=tcTxStyle
 pub fn read_themeable_font(
     tree: &XmlTree,
     holder: ElementId,
@@ -276,7 +274,6 @@ impl Reader<'_> {
         uris
     }
 
-    // spec-audit: owner=theme
     fn theme(&mut self, root: ElementId) -> Theme {
         let mut theme = Theme::default();
         self.strangers(root, &["name"]);
@@ -310,7 +307,6 @@ impl Reader<'_> {
         theme
     }
 
-    // spec-audit: owner=themeFamily
     fn theme_family(&mut self, ext_list: ElementId) -> Option<ThemeFamily> {
         for ext in self.children(ext_list) {
             for inner in self.children(ext) {
@@ -328,7 +324,6 @@ impl Reader<'_> {
         None
     }
 
-    // spec-audit: owner=themeElements
     fn base_styles(&mut self, el: ElementId) -> BaseStyles {
         let mut out = BaseStyles::default();
         self.strangers(el, &[]);
@@ -353,7 +348,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=clrScheme
     fn color_scheme(&mut self, el: ElementId) -> ColorScheme {
         let mut out = ColorScheme::default();
         self.strangers(el, &["name"]);
@@ -388,21 +382,8 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=clrMap,overrideClrMapping
     fn color_map(&mut self, el: ElementId) -> ColorMap {
         // The slots come from the model's names.
-        // spec-audit: a:CT_ColorMapping/@bg1
-        // spec-audit: a:CT_ColorMapping/@tx1
-        // spec-audit: a:CT_ColorMapping/@bg2
-        // spec-audit: a:CT_ColorMapping/@tx2
-        // spec-audit: a:CT_ColorMapping/@accent1
-        // spec-audit: a:CT_ColorMapping/@accent2
-        // spec-audit: a:CT_ColorMapping/@accent3
-        // spec-audit: a:CT_ColorMapping/@accent4
-        // spec-audit: a:CT_ColorMapping/@accent5
-        // spec-audit: a:CT_ColorMapping/@accent6
-        // spec-audit: a:CT_ColorMapping/@hlink
-        // spec-audit: a:CT_ColorMapping/@folHlink
         let mut out = ColorMap::default();
         if !self.readable(el) {
             return out;
@@ -429,7 +410,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=fontScheme
     fn font_scheme(&mut self, el: ElementId) -> FontScheme {
         let mut out = FontScheme::default();
         self.strangers(el, &["name"]);
@@ -447,7 +427,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=majorFont,minorFont,font
     fn font_collection(&mut self, el: ElementId) -> FontCollection {
         let mut out = FontCollection::default();
         self.strangers(el, &[]);
@@ -477,7 +456,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=latin,ea,cs
     fn text_font(&mut self, el: ElementId) -> TextFont {
         let mut out = TextFont::default();
         self.strangers(el, &["typeface", "panose", "pitchFamily", "charset"]);
@@ -508,7 +486,6 @@ impl Reader<'_> {
         parsed
     }
 
-    // spec-audit: owner=fmtScheme
     fn format_scheme(&mut self, el: ElementId) -> FormatScheme {
         let mut out = FormatScheme::default();
         self.strangers(el, &["name"]);
@@ -525,7 +502,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=objectDefaults
     fn object_defaults(&mut self, el: ElementId) -> ObjectDefaults {
         let mut out = ObjectDefaults::default();
         self.strangers(el, &[]);
@@ -541,7 +517,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=spDef,lnDef,txDef
     fn shape_definition(&mut self, el: ElementId) -> ShapeDefinition {
         let mut out = ShapeDefinition::default();
         self.strangers(el, &[]);
@@ -557,7 +532,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=style
     fn shape_style(&mut self, el: ElementId) -> ShapeStyle {
         let mut out = ShapeStyle::default();
         self.strangers(el, &[]);
@@ -573,7 +547,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=lnRef,fillRef,effectRef
     fn matrix_ref(&mut self, el: ElementId) -> StyleMatrixRef {
         let mut out = StyleMatrixRef::default();
         self.strangers(el, &["idx"]);
@@ -590,7 +563,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=fontRef
     fn font_ref(&mut self, el: ElementId) -> FontRef {
         let mut out = FontRef::default();
         self.strangers(el, &["idx"]);
@@ -607,7 +579,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=extraClrSchemeLst
     fn extra_schemes(&mut self, el: ElementId) -> Vec<ExtraColorScheme> {
         let mut out = Vec::new();
         self.strangers(el, &[]);
@@ -636,7 +607,6 @@ impl Reader<'_> {
         out
     }
 
-    // spec-audit: owner=custClrLst
     fn custom_colors(&mut self, el: ElementId) -> Vec<CustomColor> {
         let mut out = Vec::new();
         self.strangers(el, &[]);
@@ -770,7 +740,6 @@ fn at_least_three(r: &mut PropertyReader<'_>, list: &Elem, len: usize) {
     }
 }
 
-// spec-audit: owner=fillStyleLst,bgFillStyleLst
 fn fill_list(
     r: &mut PropertyReader<'_>,
     rels: &[Relationship],
@@ -793,7 +762,6 @@ fn fill_list(
     Ok(out)
 }
 
-// spec-audit: owner=lnStyleLst
 fn line_list(
     r: &mut PropertyReader<'_>,
     rels: &[Relationship],
@@ -816,7 +784,6 @@ fn line_list(
     Ok(out)
 }
 
-// spec-audit: owner=effectStyleLst
 fn effect_list(
     r: &mut PropertyReader<'_>,
     rels: &[Relationship],
@@ -907,7 +874,6 @@ fn object_defaults(
 }
 
 /// An object default's `a:spPr`, by Tier 1E's reader.
-// spec-audit: owner=spPr
 fn definition_properties(
     r: &mut PropertyReader<'_>,
     rels: &[Relationship],

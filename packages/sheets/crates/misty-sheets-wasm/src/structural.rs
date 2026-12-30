@@ -1,7 +1,7 @@
 //! Operations that move cells: inserting and deleting bands, merging,
 //! shifting, sorting and de-duplicating.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -255,7 +255,7 @@ pub fn session_delete_columns(sheet: usize, at: u32, count: u32) -> Result<(), J
 pub fn session_move_columns(sheet: usize, at: u32, count: u32, before: u32) -> Result<(), JsError> {
     // Both ends are written: the band leaves its columns and arrives in
     // others, and everything between them is renumbered. Guarding only the band
-    // would let a drag rewrite locked cells it landed on — the `SEC-006` shape,
+    // would let a drag rewrite locked cells it landed on — the shape,
     // where a guard existed but measured less than the edit did.
     let last = at.saturating_add(count.max(1) - 1);
     guard_protected(sheet, 0, at.min(before), 0, last.max(before))?;
@@ -429,12 +429,12 @@ pub fn session_sort_range_multi(
         // *indices*, rebuilt only by `commit_filter` and on load; a sort that
         // moved data underneath them would leave them naming whichever row had
         // arrived at the old index — so a filter keeping `West` would go on
-        // hiding row 2 while `East` sat in plain sight one row up
-        // (`DATA-SORT-01`). Leaving the hidden rows where they are means no
-        // derived state has to be recomputed at all: nothing hidden moves, and
-        // nothing visible lands on a hidden index. It also makes undo correct by
-        // construction, because the inverse of a permutation of the visible rows
-        // is a permutation of the same rows.
+        // hiding row 2 while `East` sat in plain sight one row up. Leaving the
+        // hidden rows where they are means no derived state has to be recomputed
+        // at all: nothing hidden moves, and nothing visible lands on a hidden
+        // index. It also makes undo correct by construction, because the inverse
+        // of a permutation of the visible rows is a permutation of the same
+        // rows.
         let (movable, _pinned): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|r| !r.hidden);
         // The destinations, ascending: exactly the rows that were visible, so a
         // sorted row can only ever land on one of them.
@@ -690,7 +690,7 @@ mod move_tests {
         // **And the values were recalculated.** The kept precedent graph is
         // keyed by address and a move renumbers every one of them, so anything
         // short of a full invalidation leaves the sheet showing pre-move
-        // numbers — `CALC-01`'s defect one level down from the tab drag it was
+        // numbers — the defect one level down from the tab drag it was
         // found on. Two ways to see it, because they fail differently: the sum
         // covers a different set of columns now, and a *later* edit has to
         // still reach its dependent through a graph the move rebuilt.

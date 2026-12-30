@@ -7,12 +7,12 @@
 //! `w:pageBreakBefore` forces a page, and `w:keepNext` groups a
 //! paragraph with the next block so a heading is never orphaned at a page foot.
 //! Line-level splitting of a tall paragraph (+ widow/orphan), tables across
-//! pages, and footnotes are the following slices (`43-…` §7).
+//! pages, and footnotes are the following slices.
 //!
-//! Following the LayoutNG discipline (`42-…` §1.4) the output [`PaginatedLayout`]
-//! is immutable; each [`Page`] records the model range it spans, which is the key
-//! that makes incremental re-pagination (the stabilization halt) and per-page
-//! incremental rendering possible (`43-…` §3.4).
+//! Following the LayoutNG discipline the output [`PaginatedLayout`] is immutable;
+//! each [`Page`] records the model range it spans, which is the key that makes
+//! incremental re-pagination (the stabilization halt) and per-page incremental
+//! rendering possible.
 
 use std::collections::HashMap;
 
@@ -25,7 +25,7 @@ use misty_docs_model::v1::NumberFormat;
 use crate::block::{BlockFragment, BoxMetrics, BreakControl, CellFragment, ParagraphDecor};
 use crate::flow::shape_field_run;
 // Separate `use` lines (anti-conflict, and the measure tier is a distinct
-// concern from the block/flow types above): the two-tier galley of `docs/113`.
+// concern from the block/flow types above): the two-tier galley of the design.
 use crate::measure::FragmentMeasure;
 use crate::measure::MeasureLayout;
 use crate::measure::Paginable;
@@ -230,8 +230,8 @@ pub(crate) fn keep_group_height<F: Paginable>(group: &[F]) -> i32 {
 /// boundary** — the lines that fit stay, the rest carry to the next page — unless
 /// it is `keep_lines` (moved whole) or part of a `keep_next` group (kept
 /// together). Forced breaks (`pageBreakBefore`) and widow/orphan control are
-/// honored (`docs/42-…` §2.5, `43-…` §7). A block taller than a whole page
-/// overflows rather than looping, so pagination always terminates.
+/// honored. A block taller than a whole page overflows rather than looping, so
+/// pagination always terminates.
 #[must_use]
 pub fn paginate(fragments: &[BlockFragment], config: &PageConfig) -> PaginatedLayout {
     paginate_with_checkpoints(fragments, config, 0).0
@@ -285,7 +285,7 @@ pub fn paginate_measures(
 /// galley index `base` onward.
 ///
 /// The measure-tier counterpart of [`paginate_from_based`], and it exists for
-/// the same reason: a document measured in chunks (`docs/116` §7 — measure a
+/// the same reason: a document measured in chunks (measure a
 /// prefix at open, extend in the background) must not re-paginate from page one
 /// on every extension, which would make extending a long document quadratic in
 /// its length. It resumes at the last checkpoint instead, so each extension
@@ -687,7 +687,7 @@ fn common_suffix_len(prev: &[BlockFragment], new: &[BlockFragment]) -> u32 {
 
 /// Precomputed lookup that lets the paginator **halt** as soon as a re-flowed
 /// page boundary re-lands on a previous page's boundary within the unchanged
-/// tail — the *stabilization halt* (`docs/43-…` §3.4).
+/// tail — the *stabilization halt*.
 ///
 /// The key is `(index_from_end, line)`. Two paginations that reach the same flow
 /// position — the same distance from the end of the galley and the same
@@ -787,8 +787,7 @@ pub struct Checkpoint {
     pub table_headers: Vec<u32>,
 }
 
-/// How many pages apart resumable checkpoints are placed by default
-/// (`docs/113` §4 Q2 starting value).
+/// How many pages apart resumable checkpoints are placed by default.
 pub const DEFAULT_CHECKPOINT_INTERVAL: usize = 64;
 
 /// Mutable pagination state, walked fragment by fragment.
@@ -796,8 +795,8 @@ pub const DEFAULT_CHECKPOINT_INTERVAL: usize = 64;
 /// Generic over the galley tier ([`Paginable`]). The same walk drives the
 /// **paint** tier ([`BlockFragment`] → [`Page`]) and the **measure** tier
 /// ([`FragmentMeasure`] → [`PageOutline`](crate::measure::PageOutline)), so the
-/// two cannot disagree about where a page ends — which is the property
-/// `docs/113` §5 requires and the `measure_equals_full_*` tests assert.
+/// two cannot disagree about where a page ends — which is the property the
+/// design requires and the `measure_equals_full_*` tests assert.
 struct Paginator<'a, F: Paginable> {
     config: &'a PageConfig,
     /// The galley being walked. Held so a checkpoint can name a table's header
@@ -1071,7 +1070,7 @@ impl<'a, F: Paginable> Paginator<'a, F> {
     ///   such resume diverges, only that the group the walk re-forms is not the
     ///   one the full pass split, and refusing the boundary costs at most a
     ///   checkpoint. Reasoning case by case about when it would happen to agree
-    ///   is exactly the kind of subtlety `docs/113` §5 says not to rely on.
+    ///   is exactly the kind of subtlety the design says not to rely on.
     /// - **Real downstream content.** A boundary at the end of the galley names
     ///   nothing to resume.
     fn is_resumable_boundary(&self) -> bool {
@@ -1731,7 +1730,7 @@ pub(crate) fn resolve_fields_labeled(
 /// document: `total` is the document's real page count, which `NUMPAGES` must
 /// print.
 ///
-/// `docs/113` §7's fourth unknown, answered: a windowed layout cannot take the
+/// The fourth unknown, answered: a windowed layout cannot take the
 /// page count from its own `pages.len()`, and the measure tier is exactly what
 /// supplies the right one.
 pub(crate) fn resolve_fields_labeled_with_total(

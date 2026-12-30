@@ -24,6 +24,9 @@ pub struct HotkeyConfig {
     pub buddy_shortcut: String,
     /// Preset or custom descriptor for voice-typing into any focused field (`"right_option"`, `"right_alt"`, `"off"`).
     pub dictation_shortcut: String,
+    /// System-wide chord to raise and focus Misty's main window (`"off"`, `"cmd+option+shift"`, `"ctrl+alt+shift"`, `"cmd+ctrl"`).
+    #[serde(default)]
+    pub show_app_shortcut: String,
     /// Whether global hooks are active.
     pub enabled: bool,
 }
@@ -41,6 +44,7 @@ impl Default for HotkeyConfig {
             } else {
                 "right_alt".into()
             },
+            show_app_shortcut: "off".into(),
             enabled: true,
         }
     }
@@ -59,6 +63,8 @@ pub enum HotkeyAction {
     DictationStart,
     /// Dictation hotkey released → transcribe & paste at cursor.
     DictationStop,
+    /// Global show-app chord pressed → bring Misty's main window to front.
+    ShowApp,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -100,6 +106,22 @@ impl ModifierSnapshot {
             _ => self.right_alt && !self.ctrl && !self.shift && !self.cmd,
         }
     }
+
+    pub fn matches_show_app(&self, spec: &str) -> bool {
+        let s = spec.trim().to_ascii_lowercase();
+        match s.as_str() {
+            "cmd+option+shift" | "meta+alt+shift" | "super+alt+shift" => {
+                self.cmd && self.alt && self.shift && !self.ctrl
+            }
+            "ctrl+alt+shift" | "ctrl+option+shift" => {
+                self.ctrl && self.alt && self.shift && !self.cmd
+            }
+            "cmd+ctrl" | "meta+ctrl" | "super+ctrl" => {
+                self.cmd && self.ctrl && !self.alt && !self.shift
+            }
+            _ => false,
+        }
+    }
 }
 
 /// Pure, deterministic state machine for hold-to-talk + double-tap lock + dictation key.
@@ -111,6 +133,7 @@ pub struct HotkeyStateMachine {
     buddy_aborted: bool,
     dictation_active: bool,
     dictation_pressed_at: Option<Instant>,
+    show_app_active: bool,
 }
 
 impl Default for HotkeyStateMachine {
@@ -129,6 +152,7 @@ impl HotkeyStateMachine {
             buddy_aborted: false,
             dictation_active: false,
             dictation_pressed_at: None,
+            show_app_active: false,
         }
     }
 
@@ -139,19 +163,37 @@ impl HotkeyStateMachine {
         now: Instant,
     ) -> Vec<HotkeyAction> {
         let mut out = Vec::new();
-        if !config.enabled {
+
+        if mods.other_key_pressed {
+            if config.enabled {
+                if self.buddy_active && !self.buddy_holding {
+                    self.buddy_aborted = true;
+                }
+                if self.dictation_active {
+                    self.dictation_active = false;
+                    self.dictation_pressed_at = None;
+                    out.push(HotkeyAction::DictationStop);
+                }
+            }
             return out;
         }
 
-        if mods.other_key_pressed {
-            if self.buddy_active && !self.buddy_holding {
-                self.buddy_aborted = true;
-            }
-            if self.dictation_active {
-                self.dictation_active = false;
-                self.dictation_pressed_at = None;
-                out.push(HotkeyAction::DictationStop);
-            }
+        // --- Global show-app chord (evaluated independently of Buddy's enabled toggle) ---
+        let show_now = mods.matches_show_app(&config.show_app_shortcut);
+        if show_now && !self.show_app_active {
+            self.show_app_active = true;
+            out.push(HotkeyAction::ShowApp);
+        } else if !show_now {
+            self.show_app_active = false;
+        }
+
+        if !config.enabled {
+            self.buddy_active = false;
+            self.buddy_holding = false;
+            self.buddy_aborted = false;
+            self.buddy_pressed_at = None;
+            self.dictation_active = false;
+            self.dictation_pressed_at = None;
             return out;
         }
 
@@ -293,6 +335,9 @@ fn dispatch_actions(actions: Vec<HotkeyAction>) {
                 }
                 HotkeyAction::DictationStop => {
                     let _ = super::global_dictation::stop_and_paste(&handle).await;
+                }
+                HotkeyAction::ShowApp => {
+                    let _ = crate::app::tray::show_main_window(&handle);
                 }
             }
         });
@@ -483,6 +528,7 @@ mod tests {
         let cfg = HotkeyConfig {
             buddy_shortcut: "ctrl+option".into(),
             dictation_shortcut: "right_option".into(),
+            show_app_shortcut: "off".into(),
             enabled: true,
         };
         let t0 = Instant::now();
@@ -513,6 +559,7 @@ mod tests {
         let cfg = HotkeyConfig {
             buddy_shortcut: "ctrl+option".into(),
             dictation_shortcut: "off".into(),
+            show_app_shortcut: "off".into(),
             enabled: true,
         };
         let t0 = Instant::now();
@@ -565,6 +612,7 @@ mod tests {
         let cfg = HotkeyConfig {
             buddy_shortcut: "ctrl+option".into(),
             dictation_shortcut: "off".into(),
+            show_app_shortcut: "off".into(),
             enabled: true,
         };
         let t0 = Instant::now();
@@ -590,5 +638,41 @@ mod tests {
                 t0 + Duration::from_millis(320)
             )
             .is_empty());
+    }
+
+    #[test]
+    fn show_app_shortcut_works_when_buddy_hotkeys_are_disabled() {
+        let mut sm = HotkeyStateMachine::new();
+        let cfg = HotkeyConfig {
+            buddy_shortcut: "ctrl+option".into(),
+            dictation_shortcut: "right_option".into(),
+            show_app_shortcut: "cmd+option+shift".into(),
+            enabled: false,
+        };
+        let t0 = Instant::now();
+        let show = ModifierSnapshot {
+            cmd: true,
+            alt: true,
+            shift: true,
+            ..Default::default()
+        };
+        assert_eq!(sm.update(show, &cfg, t0), vec![HotkeyAction::ShowApp]);
+        // Releasing and pressing Buddy/dictation while Buddy is disabled emits nothing.
+        assert!(sm
+            .update(
+                ModifierSnapshot::default(),
+                &cfg,
+                t0 + Duration::from_millis(50)
+            )
+            .is_empty());
+        let buddy = ModifierSnapshot {
+            ctrl: true,
+            alt: true,
+            ..Default::default()
+        };
+        assert!(sm
+            .update(buddy, &cfg, t0 + Duration::from_millis(100))
+            .is_empty());
+        assert!(sm.tick(&cfg, t0 + Duration::from_millis(400)).is_empty());
     }
 }

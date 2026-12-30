@@ -28,12 +28,10 @@ vi.mock("@/setup/AppErrorBoundary", () => ({
 vi.mock("@/desktop/shell/DesktopApp", () => ({ App: () => <p>Misty is here</p> }));
 
 describe("starting the desktop app", () => {
-  it("sets the app up, drops retired storage and draws the app once the server is chosen", async () => {
+  it("sets the app up and draws the app once the server is chosen", async () => {
     const root = document.createElement("div");
     root.id = "root";
     document.body.append(root);
-    localStorage.setItem("misty-password-pending", "1");
-    localStorage.setItem("misty-keep", "1");
     const { startup } = await import("./Desktop");
     await act(async () => {
       await startup;
@@ -41,8 +39,6 @@ describe("starting the desktop app", () => {
     expect(host.calls).toEqual(
       expect.arrayContaining(["links", "agents", "theme", "storage", "server"]),
     );
-    expect(localStorage.getItem("misty-password-pending")).toBeNull();
-    expect(localStorage.getItem("misty-keep")).toBe("1");
     expect(root.textContent).toBe("Misty is here");
   });
 });

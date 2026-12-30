@@ -588,7 +588,7 @@ fn compute_depth(input: &J, depth: u8) -> J {
     json!({"fields": fout, "rows": rout})
 }
 
-/// The formula editor's check (prototype 1c): `{fields, id?, formula}` → `{ok, type, error?,
+/// The formula editor's check: `{fields, id?, formula}` → `{ok, type, error?,
 /// normalized}`. The candidate replaces field `id`'s formula (or is a new field), so cycles
 /// through it show as `#CYCLE` while typing.
 pub fn check_json(input: &J) -> J {

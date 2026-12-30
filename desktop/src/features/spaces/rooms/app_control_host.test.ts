@@ -133,7 +133,7 @@ describe("app control host security and navigation", () => {
       "dark",
     );
     await expect(host.updateSettings?.({ "app.zoom": "big" })).rejects.toThrow(
-      /"big" is not a value of app\.zoom.*a number from 0\.5 to 2/,
+      /"big" is not a value of app\.zoom.*a number from 0\.5 to 3\.3/,
     );
     expect(workspaceMocks.writeDevicePreference).toHaveBeenCalledTimes(1);
 
@@ -241,10 +241,16 @@ describe("app control host security and navigation", () => {
     expect(open).toHaveBeenCalledWith("mode-terminal-1", "http://localhost:5173");
   });
 
-  it("lazily initializes only window domains (app, preview, theme) and degrades cleanly on router failure", () => {
+  it("lazily initializes only window domains (app, build, preview, theme) and degrades cleanly on router failure", () => {
     const router = loadWindowToolRouter();
     expect(router).not.toBeNull();
-    expect(router?.tools().map((t) => t.name)).toEqual(["help", "app", "preview", "theme"]);
+    expect(router?.tools().map((t) => t.name)).toEqual([
+      "help",
+      "app",
+      "build",
+      "preview",
+      "theme",
+    ]);
 
     const handlers = createWindowActionHandlers(createAppControlHost());
     expect(Object.keys(handlers).sort()).toEqual([
@@ -253,6 +259,11 @@ describe("app control host security and navigation", () => {
       "app.settings_get",
       "app.settings_update",
       "app.ui_state",
+      "build.add_folder",
+      "build.create_thread",
+      "build.list_folders",
+      "build.list_threads",
+      "build.open_thread",
       "preview.list",
       "preview.open",
       "theme.get",

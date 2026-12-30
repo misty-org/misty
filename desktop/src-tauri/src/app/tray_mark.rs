@@ -51,9 +51,12 @@ const STROKES: [Stroke; 10] = [
 ];
 
 const STROKE_WIDTH: f32 = 36.0;
-const VIEW_ORIGIN: f32 = 36.0;
-const VIEW_SIZE: f32 = 440.0;
-const PIXELS: u32 = 36;
+// tray-icon 0.27+ caps macOS menu bar icons at 22pt (NSStatusBar.system.thickness) rather than
+// resizing to 18pt, so render at 44x44px (@2x Retina for 22x22pt) with padding that keeps the
+// mark at ~17pt visual height and ~1.47pt stroke weight (matching standard macOS menu bar icons).
+const VIEW_ORIGIN: f32 = -14.0;
+const VIEW_SIZE: f32 = 540.0;
+const PIXELS: u32 = 44;
 
 fn distance_to_segment(p: Point, a: Point, b: Point) -> f32 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);

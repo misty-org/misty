@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use misty_core::files::fs;
-use rusqlite::{params, OptionalExtension};
 use misty_core::storage::store::Store;
+use rusqlite::{params, OptionalExtension};
 
 use super::clones::{self, Checked};
 use super::git::Git;

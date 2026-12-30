@@ -1,4 +1,4 @@
-//! Geometry as plain typed values (`docs/spec/GEOM.md`): `prstGeom`, `custGeom`,
+//! Geometry as plain typed values: `prstGeom`, `custGeom`,
 //! `prstTxWarp`, and their guides, handles, sites and paths.
 //!
 //! Custom geometry keeps its coordinates and formulas as the file wrote them, since

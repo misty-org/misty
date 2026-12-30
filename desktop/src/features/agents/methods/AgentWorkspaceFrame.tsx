@@ -1,4 +1,4 @@
-import { useContext, useId, useMemo, useRef, type ReactNode } from "react";
+import { useId, useMemo, useRef, type ReactNode } from "react";
 import { readAPISessionGeneration } from "@/api/client/session";
 import { TaskParentContext } from "@/features/agents/conversations/view/open_helper";
 import { ChatId, ChatMessages } from "@/features/agents/conversations/state/chat_messages";
@@ -22,11 +22,11 @@ import {
   useHelperPane,
 } from "@/features/agents/context-panel/ChatTools";
 import { ChatSidePanel, ChatSidePanelHeader } from "@/features/agents/context-panel/ChatSidePanel";
-import { DockedChatContext } from "./DockedChats";
-import { ChatActivity } from "@/features/agents/context-panel/ChatActivity";
+import { ChatActivity, ChatActivityHeader } from "@/features/agents/context-panel/ChatActivity";
+import { OverviewReadsProvider } from "@/features/agents/context-panel/OverviewReads";
 import { ChatDialogs } from "@/features/agents/context-panel/ChatDialogs";
 import { TurnReviewOwner } from "@/features/agents/turns/turn_review_context";
-import { FramedPage, Portal, type FramedPageColumn } from "@misty/ui";
+import { FramedPage, type FramedPageColumn } from "@misty/ui";
 
 const noMessages: readonly GlobalAiMessage[] = [];
 
@@ -38,7 +38,6 @@ export function AgentWorkspaceFrame({
   channelName,
   workingFolder,
   header,
-  overview,
   activityContent,
   tools = true,
   reviewOwner,
@@ -52,7 +51,6 @@ export function AgentWorkspaceFrame({
   channelName?: string;
   workingFolder?: string;
   header?: ReactNode;
-  overview?: ReactNode;
   /** Optional custom Activity panel body (e.g. for Bots without Workspace/Git rows). */
   activityContent?: ReactNode;
   tools?: boolean;
@@ -71,21 +69,16 @@ export function AgentWorkspaceFrame({
     agent.id,
     conversationId,
   ]);
-  // Sharing its page with other chats, the page draws one bar and one side column for them all.
-  // Only the chat that has the focus fills them, answers the tools' shortcuts and opens their
-  // dialogs.
-  const docked = useContext(DockedChatContext);
-  const owns = tools && (!docked || docked.focused);
   const taskParent = useMemo(
     () => ({ scope, conversationId, transcript }),
     [scope, conversationId],
   );
-  useChatToolShortcuts(frameRef, owns);
-  useBrowserPaneSync(conversationId, owns);
-  useHelperPane(conversationId, owns, scope);
-  const sideShown = useSidePanel(sidePanelShown) && owns;
+  useChatToolShortcuts(frameRef, tools);
+  useBrowserPaneSync(conversationId, tools);
+  useHelperPane(conversationId, tools, scope);
+  const sideShown = useSidePanel(sidePanelShown) && tools;
   const widened = useSidePanel(sidePanelWidened);
-  const activity = useSidePanel((state) => state.activity) && owns;
+  const activity = useSidePanel((state) => state.activity) && tools;
   const column: FramedPageColumn | null = activity
     ? {
         id: "activity",
@@ -94,10 +87,13 @@ export function AgentWorkspaceFrame({
         minWidth: ACTIVITY_MIN_WIDTH,
         maxWidth: ACTIVITY_MAX_WIDTH,
         narrow: "cover",
+        header: (
+          <ChatActivityHeader conversationId={conversationId} live={Boolean(activityContent)} />
+        ),
+        headerLine: false,
         onClose: () => useSidePanel.getState().closeActivity(),
         content: activityContent ?? (
           <ChatActivity
-            overview={overview}
             channelName={channelName}
             channelId={channelId}
             workingFolder={workingFolder}
@@ -124,6 +120,10 @@ export function AgentWorkspaceFrame({
           ),
         }
       : null;
+  const reviewOwnerValue = useMemo(
+    () => (tools && reviewOwner ? { ...reviewOwner, conversationId } : undefined),
+    [conversationId, reviewOwner, tools],
+  );
   return (
     <ChatMessages.Provider value={messages}>
       <ChatId.Provider value={conversationId}>
@@ -131,40 +131,29 @@ export function AgentWorkspaceFrame({
           ref={frameRef}
           className="agent-studio @container/agent-studio flex h-full min-h-0 min-w-0 flex-1 flex-row"
         >
-          <FramedPage
-            autoSaveId="agent-chat"
-            workMinWidth={CHAT_MIN_WIDTH}
-            toolbar={docked || (sideShown && !activity) ? undefined : header}
-            header={!docked && sideShown && !activity ? header : undefined}
-            end={docked ? null : column}
-          >
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <div
-                ref={transcript}
-                className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-              >
-                <TurnReviewOwner.Provider
-                  value={tools && reviewOwner ? { ...reviewOwner, conversationId } : undefined}
+          <OverviewReadsProvider>
+            <FramedPage
+              autoSaveId="agent-chat"
+              workMinWidth={CHAT_MIN_WIDTH}
+              header={header}
+              headerLine={false}
+              end={column}
+            >
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <div
+                  ref={transcript}
+                  className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                 >
-                  <TaskParentContext.Provider value={taskParent}>
-                    {children}
-                  </TaskParentContext.Provider>
-                </TurnReviewOwner.Provider>
+                  <TurnReviewOwner.Provider value={reviewOwnerValue}>
+                    <TaskParentContext.Provider value={taskParent}>
+                      {children}
+                    </TaskParentContext.Provider>
+                  </TurnReviewOwner.Provider>
+                </div>
               </div>
-            </div>
-          </FramedPage>
-          {owns ? <ChatDialogs conversationId={conversationId} agent={agent} /> : null}
-          {docked?.focused && docked.head && header ? (
-            <Portal container={docked.head}>{header}</Portal>
-          ) : null}
-          {docked && column ? (
-            <>
-              {docked.bar && column.header ? (
-                <Portal container={docked.bar}>{column.header}</Portal>
-              ) : null}
-              {docked.body ? <Portal container={docked.body}>{column.content}</Portal> : null}
-            </>
-          ) : null}
+            </FramedPage>
+          </OverviewReadsProvider>
+          {tools ? <ChatDialogs conversationId={conversationId} agent={agent} /> : null}
         </div>
       </ChatId.Provider>
     </ChatMessages.Provider>

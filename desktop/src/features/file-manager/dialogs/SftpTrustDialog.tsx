@@ -9,7 +9,7 @@ import {
   AlertDialogTitle,
   Text,
 } from "@misty/ui";
-import type { SftpServerKey } from "@/features/files";
+import type { SftpServerKey } from "@/features/file-access";
 
 export function SftpTrustDialog({
   server,

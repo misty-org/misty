@@ -233,7 +233,7 @@ fn color_ref(
         // the editor's `catch` prints a friendly "could not open".
         //
         // A value that is not hex at all is kept verbatim rather than rejected
-        // — docs/34 says preserve what we do not model — and every consumer
+        // — the design says preserve what we do not model — and every consumer
         // that turns a colour into output validates it there.
         let hex = s.len() == s.chars().count() && s.chars().all(|c| c.is_ascii_hexdigit());
         let rgb = if hex && s.len() == 8 {

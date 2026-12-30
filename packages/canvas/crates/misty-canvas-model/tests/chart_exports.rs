@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! SHEET-06 (frame 4h): a linked chart block exports as a table of the values it draws
+//! A linked chart block exports as a table of the values it draws
 //! (Markdown, HTML, Word), from a sheet range or a database grouped by a field.
 
 use std::io::Read;

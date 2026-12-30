@@ -159,8 +159,8 @@ impl<'a> Evaluator<'a> {
             {
                 return value_from_cell(&cell.value, &self.workbook.strings);
             }
-            // The file's own answer for a formula this engine cannot compute
-            // (`XL-FEAT-005`). Here as well as at the write, so a formula
+            // The file's own answer for a formula this engine cannot compute.
+            // Here as well as at the write, so a formula
             // reading this cell reads that answer too.
             if crate::keeps_file_value(self.workbook, cell) {
                 return value_from_cell(&cell.value, &self.workbook.strings);
@@ -171,8 +171,8 @@ impl<'a> Evaluator<'a> {
                     self.current = Some((sheet_index, at));
                     let value = match expr {
                         // The formula's own last step is a sum or a difference:
-                        // the one place Excel snaps a near-zero result to zero
-                        // (`XL-FEAT-011`). `=1*(0.5-0.4-0.1)` keeps its residue
+                        // the one place Excel snaps a near-zero result to zero.
+                        // `=1*(0.5-0.4-0.1)` keeps its residue
                         // in Excel too, so this is not done at every `+`.
                         Expr::Binary {
                             op: op @ (BinaryOp::Add | BinaryOp::Subtract),
@@ -310,7 +310,7 @@ impl<'a> Evaluator<'a> {
     /// Evaluate an expression **as though it were the formula of the cell at
     /// `at`** — the same tree, read from a different address.
     ///
-    /// Since `PERF-11` a stored tree holds offsets from its holding cell, so
+    /// A stored tree holds offsets from its holding cell, so
     /// this is not a convenience for `ROW()`/`COLUMN()`: moving the origin *is*
     /// the reference shift. It is what lets one parsed conditional-format
     /// formula serve every cell of its range, exactly as one shared formula
@@ -339,7 +339,7 @@ impl<'a> Evaluator<'a> {
             // A structured reference names a range, and in an array context a
             // range is its cells: `ROUND(Sales[Amount],0)` lifts and
             // `Sales[Amount]*2` doubles each one, as they do over `B2:B9`.
-            // Both were `#VALUE!` (`XL-FEAT-137`).
+            // Both were `#VALUE!`.
             Expr::StructuredRef { table, spec } => {
                 // A single cell (`[@Col]`) stays the cell's value, exactly as in
                 // a scalar context.
@@ -361,7 +361,7 @@ impl<'a> Evaluator<'a> {
             }
             // A defined name is its formula, read in the same context the name
             // is. Reading it in scalar context made a name for `$B$1:$B$9`
-            // `#VALUE!` everywhere — `SUM(myRange)` included (`XL-FEAT-137`).
+            // `#VALUE!` everywhere — `SUM(myRange)` included.
             Expr::Name(name) => self.eval_name_in(sheet_index, name, true),
             _ => self.eval_expr_inner(sheet_index, expr),
         }
@@ -433,7 +433,7 @@ impl<'a> Evaluator<'a> {
                 self.eval_binary(sheet_index, *op, left, right, false)
             }
             Expr::Function { name, args } if name == "LET" => self.eval_let(sheet_index, args),
-            // `A1#` and `@x` (XL-FEAT-015), stored as these two calls because
+            // `A1#` and `@x`, stored as these two calls because
             // that is how the file stores them.
             Expr::Function { name, args } if name == misty_sheets_formula::parse::ANCHORARRAY => {
                 self.eval_anchor_array(sheet_index, args)
@@ -622,9 +622,9 @@ impl<'a> Evaluator<'a> {
         // `@name` for a name that refers to a range intersects that range, read
         // on the name's own sheet — as `@` over the range written out does.
         // Falling through would read the name as an array and take its corner:
-        // the range's top-left cell, a wrong number with no error
-        // (`XL-FEAT-137`). A name for another name is followed, a bounded
-        // number of hops so a cycle of names cannot recurse forever.
+        // the range's top-left cell, a wrong number with no error. A name for
+        // another name is followed, a bounded number of hops so a cycle of
+        // names cannot recurse forever.
         if let Expr::Name(_) = arg {
             let (mut scope, mut expr) = (sheet_index, arg.clone());
             for _ in 0..16 {
@@ -761,8 +761,8 @@ impl<'a> Evaluator<'a> {
     /// The cell whose formula is being evaluated, as an origin.
     ///
     /// `current` has tracked this since `ROW()` and `COLUMN()` needed it — a
-    /// formula's own address, saved and restored around each one. Since
-    /// `PERF-11` it is also what its references measure from, so the two
+    /// formula's own address, saved and restored around each one. It is also
+    /// what its references measure from, so the two
     /// notions of "where this formula lives" are one value that cannot
     /// disagree with itself.
     ///
@@ -1003,7 +1003,7 @@ impl<'a> Evaluator<'a> {
     /// [`Self::eval_binary`]'s are: `--(A1:A5>2)` is how a column of flags is
     /// turned into ones and zeros for `SUMPRODUCT`, and `SUM(-A1:A5)` is the
     /// negated column. Collapsing to the corner first answered one element (or
-    /// `#VALUE!` for a bare range) — a plausible wrong number (`XL-FEAT-004`).
+    /// `#VALUE!` for a bare range) — a plausible wrong number.
     /// A scalar context still collapses the result, in `eval_expr`.
     fn eval_unary(&mut self, sheet_index: usize, op: UnaryOp, operand: &Expr) -> Value {
         let apply = |value: &Value| -> Value {
@@ -1214,7 +1214,7 @@ fn accepts_3d(name: &str) -> bool {
 ///
 /// `snap` compensates a sum or difference that cancels to within the last
 /// bits of its operands to exactly zero, which Excel does for the final
-/// operation of a formula (`XL-FEAT-011`, [`crate::approx::snapped_add`]).
+/// operation of a formula ([`crate::approx::snapped_add`]).
 fn arithmetic(op: BinaryOp, lv: &Value, rv: &Value, snap: bool) -> Value {
     let a = match lv.as_number() {
         Ok(n) => n,
@@ -1268,7 +1268,7 @@ fn type_rank(v: &Value) -> u8 {
 
 /// Compare two values by Excel's rules. `None` when they are not comparable.
 ///
-/// The rules, and why each is here, are in `docs/70-COMPARISON-SEMANTICS.md`.
+/// The rules, and why each is here, are in the design.
 /// In short: type before value, text case-insensitively, and no coercion
 /// across types — a number and a piece of text that looks like one are
 /// different values.
@@ -1306,13 +1306,13 @@ fn compare_values(lv: &Value, rv: &Value) -> Option<std::cmp::Ordering> {
 
     match type_rank(&l).cmp(&type_rank(&r)) {
         Ordering::Equal => match (&l, &r) {
-            // Equal to 15 significant digits, as Excel compares
-            // (`XL-FEAT-011`): `=0.1+0.2=0.3` is TRUE.
+            // Equal to 15 significant digits, as Excel compares: `=0.1+0.2=0.3`
+            // is TRUE.
             (Value::Number(a), Value::Number(b)) => crate::approx::approx_cmp(*a, *b),
             // Case-insensitive, which is Excel's rule and already what
             // `loose_cmp` and the criteria matcher do. ASCII folding, not
-            // locale collation — named as a limit in docs/70 rather than left
-            // to be discovered.
+            // locale collation — named as a limit in the design rather than
+            // left to be discovered.
             (Value::Text(a), Value::Text(b)) => Some(a.to_uppercase().cmp(&b.to_uppercase())),
             (Value::Bool(a), Value::Bool(b)) => Some(a.cmp(b)),
             _ => Some(Ordering::Equal),

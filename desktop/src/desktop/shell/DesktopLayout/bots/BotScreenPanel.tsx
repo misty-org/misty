@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Hand, Lock, MonitorOff } from "lucide-react";
 import { Button, ChoiceGroup, EmptyState, Text, notify } from "@misty/ui";
-import { useLocalPageGeometry } from "@/features/agents";
+import { localPageKey, useLocalPageGeometry } from "@/features/agents";
+import { useBrowserRuntimeStore } from "@/features/app-windows";
+import { usePresentedPageHost } from "@/features/browser";
 import type { StoredBotRecord } from "@/features/sessions";
 import {
   captureBotWatchFrame,
@@ -16,8 +18,19 @@ import type { BotComputer } from "./use_computers";
 /** The real page, for the owner to click and type in. */
 function LivePage({ tabId }: { tabId: string }) {
   const host = useRef<HTMLDivElement>(null);
+  const pageKey = localPageKey(tabId);
+  const presented = useBrowserRuntimeStore((state) => Boolean(state.presented[pageKey]));
+  usePresentedPageHost(pageKey, presented);
   useLocalPageGeometry(host, tabId);
-  return <div ref={host} data-browser-page-host="" className="min-h-0 min-w-0 flex-1" />;
+  return (
+    <div
+      ref={host}
+      data-browser-page-host=""
+      data-browser-page-awaiting={!presented ? "" : undefined}
+      data-browser-page-presented={presented ? "" : undefined}
+      className="min-h-0 min-w-0 flex-1"
+    />
+  );
 }
 
 type ScreenProps = { bot: StoredBotRecord; computer: BotComputer; signInTab: string };

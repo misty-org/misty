@@ -57,7 +57,9 @@ pub async fn space_folders_linked(
         let folders = store::folders_of(&db, &account)?;
         Ok(folders
             .into_iter()
-            .filter(|folder| misty_core::files::fs::metadata(folder).is_ok_and(|found| found.is_dir()))
+            .filter(|folder| {
+                misty_core::files::fs::metadata(folder).is_ok_and(|found| found.is_dir())
+            })
             .map(|folder| folder.to_string_lossy().into_owned())
             .collect())
     })
@@ -179,7 +181,7 @@ pub async fn space_folder_grant(
     app.dialog()
         .message(format!(
             "Agents you start in \u{201c}{}\u{201d} will be able to read and change its files. \
-             You can remove it in Settings, under Agents.",
+             You can remove it in Hub, under Agents.",
             folder.display()
         ))
         .title("Allow folder")

@@ -1,4 +1,3 @@
-import type { DirectSpaceClients } from "../api_client.js";
 import type { ToolResult } from "../standard.js";
 import {
   requireCatalogAction,
@@ -54,7 +53,6 @@ export type WindowActionHandler = (
 ) => Promise<ToolResult> | ToolResult;
 
 export interface MistyToolContext extends BaseToolContext {
-  clients?: DirectSpaceClients;
   native?: Partial<Record<NativeDomainName, NativeDomainHandler>>;
   app?: AppControlHost;
   windowHandlers?: Record<WindowAction, WindowActionHandler>;

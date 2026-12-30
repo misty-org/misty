@@ -84,7 +84,14 @@ export function ApprovalAsk({ item, onAnswer, unreachable }: AskProps & { item: 
 }
 
 /** What the agent asks, one question at a time, with an answer of the person's own where it takes one. */
-export function QuestionAsk({ item, onAnswer, unreachable, engine }: AskProps & { item: ItemOf<"input_request">; engine: string }) {
+export function QuestionAsk({
+  item,
+  onAnswer,
+  unreachable,
+  engine,
+  allowSkip = true,
+  hint,
+}: AskProps & { item: ItemOf<"input_request">; engine: string; allowSkip?: boolean; hint?: string }) {
   const { questions } = item;
   const [choices, setChoices] = useState<ReadonlyMap<string, QuestionChoice>>(new Map());
   const [at, setAt] = useState(0);
@@ -98,11 +105,14 @@ export function QuestionAsk({ item, onAnswer, unreachable, engine }: AskProps & 
   return (
     <QuestionPanel
       title={question.question}
+      line={hint}
       aside={questions.length > 1 ? `${at + 1} of ${questions.length}` : (question.header ?? undefined)}
       error={error ?? unreachable}
       actions={
         <>
-          <Button size="lg" variant="quiet" label="Skip" disabled={off} className="mr-auto" onPress={() => void send(skippedAnswer(engine), Warning)} />
+          {allowSkip ? (
+            <Button size="lg" variant="quiet" label="Skip" disabled={off} className="mr-auto" onPress={() => void send(skippedAnswer(engine), Warning)} />
+          ) : null}
           {at > 0 ? <Button size="lg" variant="quiet" label="Back" disabled={off} onPress={() => setAt(at - 1)} /> : null}
           {last ? (
             <Button

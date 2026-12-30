@@ -2,6 +2,7 @@ use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::clock::now_ms_u64 as now_ms;
 use crate::storage::tabs::{document::ViewRecord, sealed::OldKey, Error, Result};
 
 const SCHEMA: &str = "
@@ -25,12 +26,6 @@ pub struct LocalStore {
 }
 
 const DELETES_KEPT_MS: u64 = 90 * 24 * 60 * 60 * 1000;
-
-fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as u64)
-}
 
 /// Saves the records an older version sealed as plain ones, once.
 fn unseal(

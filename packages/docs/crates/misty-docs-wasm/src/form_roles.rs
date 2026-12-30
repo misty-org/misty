@@ -1,23 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Form roles: who fills which content control (`docs/153` `shell.form-roles`).
+//! Form roles: who fills which content control.
 //!
 //! # Where the roles live, and why not in the file
 //!
-//! ONLYOFFICE assigns each form field to a role ("Anyone", "Employee",
-//! "Manager"…) and, while a person fills as one role, offers only that role's
-//! fields (sdkjs `word/Editor/StructuredDocumentTags/FormsManager.js:246-259`,
-//! `IsAllRequiredFormsFilled` skipping a field whose `GetFormRole()` is not the
-//! current role). It stores the assignment in its own OFORM format — a field
-//! master pointing at a user master (`SdtBase.js:262-294`) — not in anything
-//! WordprocessingML defines.
+//! Each form field can be assigned to a role ("Anyone", "Employee", "Manager"…)
+//! and, while a person fills as one role, only that role's fields are offered.
 //!
 //! **OOXML has no place for a role.** ECMA-376's `w:sdtPr`, and the `w14`, `w15`
 //! and `w16` extensions to it, carry an alias, a tag, a lock, a placeholder, a
 //! data binding, a colour and an appearance, and nothing about who may fill the
 //! control. Writing a role into `w:tag` would take the author's own tag from
 //! them; inventing an `misty-docs:` element would be markup Word drops on its next
-//! save. So the roles are kept where ADR-030 I4 keeps derived and product data:
+//! save. So the roles are kept where the design keeps derived and product data:
 //! in a **sidecar beside the document**, never in the `v1` model.
 //!
 //! The sidecar is keyed by each control's `w:id` (`SdtProperties::control_id`)
@@ -38,8 +33,7 @@
 //! document is editable everywhere anyway. While the document is
 //! forms-protected and a reader fills **as** a role, a control assigned to a
 //! different role refuses input at the engine's choke point, exactly as a locked
-//! control does. A control assigned to no role is anyone's, which is
-//! ONLYOFFICE's default role.
+//! control does. A control assigned to no role is anyone's.
 
 use std::collections::BTreeMap;
 
@@ -48,8 +42,8 @@ use wasm_bindgen::prelude::*;
 
 use crate::{WasmDocument, to_js};
 
-/// The most roles a form may define. ONLYOFFICE's roles manager has no fixed
-/// ceiling; a bound keeps a hostile sidecar from growing without one.
+/// The most roles a form may define. A bound keeps a hostile sidecar from
+/// growing without one.
 pub const MAX_ROLES: usize = 64;
 /// The longest role name, in characters.
 pub const MAX_ROLE_NAME: usize = 64;

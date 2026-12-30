@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ClipboardCheck,
   FileDown,
   FileUp,
   History,
   Info,
+  ListChecks,
   MessageSquare,
   MoveHorizontal,
+  Replace,
   Search,
 } from "lucide-react";
-import { useLocation } from "react-router-dom";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import {
@@ -29,30 +31,40 @@ import {
   PageComments,
   PageEditor,
   PageHistory,
-  pageFromState,
   putBack,
   useOpenThreads,
   type PageApi,
+  type PageCommentMentionEvent,
+  type PageCommentThread,
   type PageVersion,
 } from "@misty/ui/page";
 import { useAuth } from "@/features/account";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { useArtifactReviewDraft } from "@/features/spaces/artifacts/ArtifactReviewActions";
+import { ArtifactVersionDiffDialog } from "@/features/spaces/artifacts/ArtifactVersionDiffDialog";
+import type { Artifact, ArtifactVersion } from "@/features/spaces/artifacts/artifact_types";
+import { useReviewDraftController } from "@/features/spaces/code-review/ReviewDraftButtons";
+import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflow_skills";
+import { requestOpenRoute } from "@/shared/lib/open_route";
+import {
+  SendCommentToAgentDialog,
+  artifactCommentsAPI,
+  type AgentCommentPayload,
+} from "@/features/spaces/comments";
 import { useLibrary } from "@/features/spaces/library/LibraryProvider";
 import { toggleWidePage, useWidePage } from "@/features/spaces/library/library_memory";
 import { titleOf } from "@/features/spaces/library/library_shelf";
-import { OfficePresenceOverlay } from "@/features/spaces/rooms/OfficePresenceOverlay";
 import { RoomFrame, roomTitle, useRoomPanel, type RoomSide } from "@/features/spaces/rooms/RoomBar";
 import { useRoomPresence } from "@/features/spaces/rooms/room_presence";
 import { useJsonRoom } from "@/features/spaces/rooms/use_json_room";
 import { personColor } from "@/shared/lib/person_tone";
-import { blocksOf, reconcileNotebook } from "./notebook_blocks";
 import { pageExportPort } from "./page_api";
 import { pageCodec, pageMeta } from "./page_codec";
 import type { PageExportFormat } from "./page_export";
 import { pageHistory } from "./page_history";
 import { importInto } from "./page_import";
-import { fateOf } from "./page_missing";
 import { usePageTitle } from "./page_title";
+import { useBlockFromAddress, useLooking, useNotebookBlocks } from "./page_view_hooks";
 import { PageUnder } from "./PageUnder";
 import { usePageHost } from "./PageHost";
 
@@ -90,65 +102,6 @@ export function PageView({ artifact, onRename }: PageViewProps) {
   );
 }
 
-/** A link to a block opens the page at it. */
-function useBlockFromAddress(api: PageApi | null) {
-  const { hash, key } = useLocation();
-  const block = new URLSearchParams(hash.replace(/^#/, "")).get("block");
-  useEffect(() => {
-    if (!api || !block || block.length > 128) return;
-    const frame = requestAnimationFrame(() => {
-      if (!api.showBlock(block)) notify({ message: "That part of the page is gone." });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [api, block, key]);
-}
-
-/** Keeps the blocks on a notebook's own page in step with the pages in it. */
-function useNotebookBlocks(doc: Y.Doc, notebook: Artifact, editable: boolean) {
-  const { spaceId, shelf, loaded } = useLibrary();
-  const active = notebook.notebook === true && editable && loaded;
-  useEffect(() => {
-    if (!active) return;
-    let live = true;
-    const open = shelf
-      .pagesIn(notebook.id)
-      .filter((page) => page.shared && !page.id.startsWith("pending_"))
-      .map((page) => page.id);
-    const left = (id: string) => {
-      const page = shelf.find(id);
-      return page ? page.notebook_id !== notebook.id || !page.shared : false;
-    };
-    reconcileNotebook(doc, open, left);
-    for (const id of blocksOf(doc)) {
-      if (shelf.find(id)) continue;
-      // Deleted, or private to someone else. In Trash it keeps its place until it is restored.
-      void fateOf(spaceId, id).then((fate) => {
-        if (live && fate === null)
-          reconcileNotebook(doc, open, (gone) => gone === id || left(gone));
-      });
-    }
-    return () => {
-      live = false;
-    };
-  }, [active, doc, notebook.id, shelf, spaceId]);
-}
-
-interface Looking {
-  version: PageVersion;
-  state: Uint8Array;
-  doc: Y.Doc;
-}
-
-function useLooking() {
-  const [looking, setLooking] = useState<Looking | null>(null);
-  const look = useCallback((version: PageVersion | null, state?: Uint8Array) => {
-    setLooking(version && state ? { version, state, doc: pageFromState(state) } : null);
-  }, []);
-  const old = looking?.doc;
-  useEffect(() => () => old?.destroy(), [old]);
-  return [looking, look] as const;
-}
-
 function OpenPage({
   artifact,
   doc,
@@ -164,6 +117,12 @@ function OpenPage({
   const [api, setApi] = useState<PageApi | null>(null);
   const [panel, setPanel] = useRoomPanel();
   const [looking, look] = useLooking();
+  const [sendingComment, setSendingComment] = useState<AgentCommentPayload | null>(null);
+  const [diffRequest, setDiffRequest] = useState<{
+    target: number;
+    base?: number;
+    versions: ArtifactVersion[];
+  } | null>(null);
   const comments = useOpenThreads(doc);
   const wide = useWidePage(artifact.id);
   const host = usePageHost({ artifact, doc, me, editable });
@@ -189,6 +148,58 @@ function OpenPage({
   }, [panel, look]);
 
   const toggle = (next: "comments" | "history") => setPanel(panel === next ? null : next);
+  const pageTitle = String(pageMeta(doc).get("title") ?? "").trim() || roomTitle(artifact.name);
+  const readPassage = useCallback(() => {
+    const editor = api?.editor;
+    if (editor && !editor.isDestroyed) {
+      const { from, to, empty } = editor.state.selection;
+      if (!empty) {
+        const selected = editor.state.doc.textBetween(from, to, "\n\n").trim();
+        if (selected) return { excerpt: selected, selectionOnly: true };
+      }
+    }
+    const domSelected =
+      typeof window !== "undefined" ? window.getSelection()?.toString().trim() : "";
+    if (domSelected) return { excerpt: domSelected, selectionOnly: true };
+    if (editor && !editor.isDestroyed) {
+      const fullText = editor.state.doc
+        .textBetween(0, editor.state.doc.content.size, "\n\n")
+        .trim();
+      if (fullText) return { excerpt: fullText, selectionOnly: false };
+    }
+    return { excerpt: "", selectionOnly: false };
+  }, [api]);
+  const artifactDraft = useArtifactReviewDraft({
+    artifact,
+    title: pageTitle,
+    kind: artifact.notebook ? "notebook" : "page",
+    readPassage,
+  });
+  const workflowDraft = useReviewDraftController({ spaceId: artifact.space_id });
+  const runPlanToTickets = useCallback(() => {
+    const prompt = WORKFLOW_SKILL_MAP["plan-to-tickets"]!.buildPrompt(pageTitle, {
+      spaceId: artifact.space_id,
+      artifactId: artifact.id,
+      artifactTitle: pageTitle,
+    });
+    workflowDraft.start({
+      mode: "send",
+      title: `Split "${pageTitle}" into tickets`,
+      prompt,
+    });
+  }, [artifact.id, artifact.space_id, pageTitle, workflowDraft]);
+  const runDocumentReview = useCallback(() => {
+    const prompt = WORKFLOW_SKILL_MAP.review!.buildPrompt(pageTitle, {
+      spaceId: artifact.space_id,
+      artifactId: artifact.id,
+      artifactTitle: pageTitle,
+    });
+    workflowDraft.start({
+      mode: "send",
+      title: `Review "${pageTitle}"`,
+      prompt,
+    });
+  }, [artifact.id, artifact.space_id, pageTitle, workflowDraft]);
   const exporter = pageExportPort.maybe();
   const exportAs = (format: PageExportFormat) => {
     const title = String(pageMeta(doc).get("title") ?? "").trim() || roomTitle(artifact.name);
@@ -201,13 +212,89 @@ function OpenPage({
     );
   };
 
+  const handlePageCommentMention = useCallback(
+    (event: PageCommentMentionEvent) => {
+      if (!event.mentions.length || artifact.id.startsWith("pending_")) return;
+      void artifactCommentsAPI
+        .notifyPageMentions(artifact.space_id, artifact.id, {
+          thread_id: event.threadId,
+          reply_id: `msg_${Date.now().toString(36)}`,
+          body: event.text,
+          quote: event.quote,
+          mentions: event.mentions,
+        })
+        .catch(() => undefined);
+    },
+    [artifact.id, artifact.space_id],
+  );
+
+  const handleSendPageCommentToAgent = useCallback(
+    (thread: PageCommentThread) => {
+      setSendingComment({
+        spaceId: artifact.space_id,
+        artifactId: artifact.id,
+        artifactTitle: pageTitle,
+        artifactType: "page",
+        threadId: thread.id,
+        status: thread.resolved ? "resolved" : "open",
+        anchor: thread.quote ? { kind: "text", quote: thread.quote } : { kind: "general" },
+        messages: thread.messages.map((msg) => ({
+          author: nameOf(msg.user) || msg.name,
+          body: msg.text,
+          createdAt: msg.at ? new Date(msg.at).toISOString() : undefined,
+        })),
+      });
+    },
+    [artifact.id, artifact.space_id, nameOf, pageTitle],
+  );
+
+  const handleOpenVersionChat = useCallback((conversationId: string, botId?: string) => {
+    if (botId) {
+      requestOpenRoute(`/bots?bot=${encodeURIComponent(botId)}`);
+      return;
+    }
+    if (conversationId) {
+      requestOpenRoute(`/build?thread=${encodeURIComponent(conversationId)}`);
+    }
+  }, []);
+
+  const handleCompareVersion = useCallback(
+    async (version: PageVersion, parentVersion?: PageVersion) => {
+      try {
+        const list = await artifactsAPI.versions(artifact.space_id, artifact.id);
+        setDiffRequest({
+          target: Number(version.id),
+          base: parentVersion ? Number(parentVersion.id) : undefined,
+          versions: list,
+        });
+      } catch (cause) {
+        notify({
+          message:
+            cause instanceof Error && cause.message
+              ? cause.message
+              : "Could not load versions to compare.",
+          tone: "error",
+        });
+      }
+    },
+    [artifact.id, artifact.space_id],
+  );
+
   const side: RoomSide | null =
     panel === "comments" && api
       ? {
           id: "comments",
           name: "Comments",
           icon: MessageSquare,
-          content: <PageComments editor={api.editor} doc={doc} user={me} />,
+          content: (
+            <PageComments
+              editor={api.editor}
+              doc={doc}
+              user={me}
+              onSendToAgent={handleSendPageCommentToAgent}
+              onMention={handlePageCommentMention}
+            />
+          ),
         }
       : panel === "history"
         ? {
@@ -221,6 +308,8 @@ function OpenPage({
                 editable={editable}
                 looking={looking?.version ?? null}
                 onLook={look}
+                onOpenChat={handleOpenVersionChat}
+                onCompare={(ver, parent) => void handleCompareVersion(ver, parent)}
               />
             ),
           }
@@ -236,30 +325,48 @@ function OpenPage({
       side={side}
       onCloseSide={() => setPanel(null)}
       tools={
-        comments ? (
-          <Button
-            variant="quiet"
-            icon={MessageSquare}
-            aria-label={`Comments, ${comments} open`}
-            aria-pressed={panel === "comments"}
-            onClick={() => toggle("comments")}
-          >
-            {String(comments)}
-          </Button>
-        ) : (
-          <IconButton
-            label="Comments"
-            aria-pressed={panel === "comments"}
-            onClick={() => toggle("comments")}
-          >
-            <MessageSquare />
-          </IconButton>
-        )
+        <>
+          {artifactDraft.tools}
+          {comments ? (
+            <Button
+              variant="quiet"
+              icon={MessageSquare}
+              aria-label={`Comments, ${comments} open`}
+              aria-pressed={panel === "comments"}
+              onClick={() => toggle("comments")}
+            >
+              {String(comments)}
+            </Button>
+          ) : (
+            <IconButton
+              label="Comments"
+              aria-pressed={panel === "comments"}
+              onClick={() => toggle("comments")}
+            >
+              <MessageSquare />
+            </IconButton>
+          )}
+        </>
       }
       menu={() => (
         <>
+          {artifactDraft.menuItems ? (
+            <>
+              <MenuSeparator />
+              {artifactDraft.menuItems}
+              <MenuItem icon={ListChecks} label="Split into tickets" onSelect={runPlanToTickets} />
+              <MenuItem
+                icon={ClipboardCheck}
+                label="Review document (save Review)"
+                onSelect={runDocumentReview}
+              />
+            </>
+          ) : null}
           <MenuSeparator />
           <MenuItem icon={Search} label="Find on this page" onSelect={() => api?.find()} />
+          {editable ? (
+            <MenuItem icon={Replace} label="Find and replace" onSelect={() => api?.find(true)} />
+          ) : null}
           <MenuCheckItem
             icon={MoveHorizontal}
             label="Full width"
@@ -287,7 +394,6 @@ function OpenPage({
       )}
     >
       <div className="relative flex size-full min-h-0 flex-col overflow-hidden">
-        <OfficePresenceOverlay spaceId={artifact.space_id} artifactId={artifact.id} peers={[]} />
         {looking ? (
           <>
             <Surface tone="card" className="flex items-center gap-2 px-4 py-2">
@@ -343,10 +449,29 @@ function OpenPage({
               wide={wide}
               onReady={setApi}
               onThread={() => setPanel("comments")}
+              onSendToAgent={artifactDraft.canDraft ? () => artifactDraft.send() : undefined}
             />
           </div>
         )}
       </div>
+      {artifactDraft.dialog}
+      {workflowDraft.dialog}
+      {diffRequest ? (
+        <ArtifactVersionDiffDialog
+          open
+          artifact={artifact}
+          versions={diffRequest.versions}
+          initialTargetVersion={diffRequest.target}
+          initialBaseVersion={diffRequest.base}
+          onClose={() => setDiffRequest(null)}
+        />
+      ) : null}
+      {sendingComment ? (
+        <SendCommentToAgentDialog
+          payload={sendingComment}
+          onClose={() => setSendingComment(null)}
+        />
+      ) : null}
     </RoomFrame>
   );
 }

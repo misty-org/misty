@@ -83,7 +83,7 @@ function readScope(stored: unknown): TaskScope | undefined {
     : undefined;
 }
 
-/** The place last open in each Space. */
+/** The place last open in each Space, and in each tab of one. */
 const lastPlaces = createUiMemory<TaskScope>({ scope: "tasks-place", normalize: readScope });
 
 /** The team the last task was made in, by Space. */
@@ -92,9 +92,17 @@ export const lastMadeIn = createUiMemory<string>({
   normalize: (stored) => (typeof stored === "string" ? stored : undefined),
 });
 
-export const firstScope = (spaceId: string): TaskScope =>
+const tabPlace = (spaceId: string, tabId: string) => `${tabId}:${spaceId}`;
+
+/** Where a page opens: where its tab was, or the last place of the Space in a new one. */
+export const firstScope = (spaceId: string, tabId?: string | null): TaskScope =>
+  (tabId ? lastPlaces.get(tabPlace(spaceId, tabId)) : undefined) ??
   lastPlaces.get(spaceId) ?? { kind: "mine" };
 
 export function rememberScope(spaceId: string, scope: TaskScope) {
   if (scope.kind !== "settings") lastPlaces.set(spaceId, () => scope);
+}
+
+export function rememberTabScope(spaceId: string, tabId: string | null, scope: TaskScope) {
+  if (tabId && scope.kind !== "settings") lastPlaces.set(tabPlace(spaceId, tabId), () => scope);
 }

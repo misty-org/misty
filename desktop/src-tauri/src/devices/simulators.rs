@@ -413,6 +413,7 @@ pub async fn devices_simulator_action(
     transport_id: Option<u32>,
 ) -> Result<String, String> {
     let value = checked_action_value(&platform, &device_id, &action, value)?;
+    super::simulators_extra::touch_simulator_activity(&device_id);
     if let Some(transport) = transport_id {
         if platform != "android_emulator" {
             return Err("Select a local Android emulator.".into());

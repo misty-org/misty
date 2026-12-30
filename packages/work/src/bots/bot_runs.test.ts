@@ -1,18 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { HostStreamEvent } from "../host/host_types";
 import { helpersOf } from "../turns/turn_items";
-import { botRunEvent, withEvent, withRun, type BotThreadState } from "./bot_runs";
+import { withEvent, withSentRun, type BotThreadState } from "./bot_runs";
 import { buildStructuredTranscript } from "./structured_transcript";
 
-const output = (data: Record<string, unknown>) =>
-  ({
-    event: "engine.output",
-    session: "thread",
-    output: {
-      type: "item_upserted",
-      data: { threadId: "thread", turnId: "run", ordinal: 0, ...data },
-    },
-  }) as unknown as HostStreamEvent;
+const output = (data: Record<string, unknown>) => ({
+  threadId: "thread",
+  turnId: "run",
+  ordinal: 0,
+  ...data,
+});
 
 const helper = (status: string, result?: string) =>
   output({
@@ -27,12 +23,12 @@ const helper = (status: string, result?: string) =>
 
 describe("agents a Bot starts", () => {
   it("shows each one with its latest state and its own steps", () => {
-    let thread: BotThreadState = withRun(
+    let thread: BotThreadState = withSentRun(
       { botId: "bot", runs: [], activeRunId: null },
       { id: "run", owner_user_id: "me", session_id: "thread", prompt: "Fix the shop" },
       "request",
     );
-    for (const event of [
+    for (const item of [
       helper("running"),
       output({
         id: "helper:1:step",
@@ -45,9 +41,7 @@ describe("agents a Bot starts", () => {
       }),
       helper("completed", "The card check is fixed."),
     ]) {
-      const mapped = botRunEvent(event, "thread", "run", "me");
-      expect(mapped?.kind).toBe("item");
-      thread = withEvent(thread, "run", mapped!.kind, mapped!.payload);
+      thread = withEvent(thread, "run", "item", { item });
     }
 
     const [entry] = thread.runs;

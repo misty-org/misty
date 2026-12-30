@@ -1,7 +1,7 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use serde_json::{json, Value};
 use misty_core::storage::store::Store;
+use serde_json::{json, Value};
 
 use super::chats::{installed_folder, said_in, Said};
 use super::*;
@@ -799,18 +799,17 @@ fn only_the_agents_own_notes_of_this_workspace_can_be_changed() {
 
 #[test]
 fn every_other_agent_keeps_markdown_files_in_a_folder_of_its_own() {
-    let home = Home::new();
     let folder = Path::new("/Users/ana/shop");
     assert_eq!(workspace::kept_by_misty("claude", folder), None);
     assert_eq!(workspace::kept_by_misty("../codex", folder), None);
     let own = workspace::kept_by_misty("codex", folder).unwrap();
-    assert!(own.ends_with(".misty/memory/-Users-ana-shop/codex"));
+    let project = crate::engine::memory_folder::root().join("-Users-ana-shop");
+    assert_eq!(own, project.join("codex"));
 
-    home.write(
-        ".misty/memory/-Users-ana-shop/codex/tests.md",
-        "Run them first",
-    );
-    home.write(".misty/memory/-Users-ana-shop/grok/other.md", "Not Codex's");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::create_dir_all(project.join("grok")).unwrap();
+    std::fs::write(own.join("tests.md"), "Run them first").unwrap();
+    std::fs::write(project.join("grok/other.md"), "Not Codex's").unwrap();
     let found = workspace::workspace_notes("codex", folder);
     assert_eq!(found.notes.len(), 1);
     assert!(found.notes[0].saved && found.notes[0].editable);

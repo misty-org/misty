@@ -105,6 +105,7 @@ pub(super) fn refuse_sign_in(shared: &Shared, generation: u64) {
         let _ = waiter.send(Err(rpc::RpcError::new(401, SIGN_IN)));
     }
     if lock(&shared.prompt).take().is_some() {
+        shared.cancel_steer_pause();
         let result = Err(rpc::RpcError::new(401, SIGN_IN));
         shared.emit(shared.state(|state| state.prompt_ended(result, now_ms())));
     }
@@ -289,6 +290,33 @@ pub(super) fn prepare_prompt(
         ));
     }
     // Keep instructions inside this session, without changing project files.
+    let launch = lock(&shared.launch);
+    if let Some(system) = launch
+        .open
+        .system
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+    {
+        blocks.insert(
+            0,
+            json!({ "type": "text", "text": format!("{system}\n\n") }),
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn prepare_steer_prompt(
+    shared: &Shared,
+    attachments: &[crate::engine::items::Attachment],
+    blocks: &mut Vec<Value>,
+) -> Result<(), AdapterError> {
+    if !attachments.is_empty()
+        && (!lock(&shared.caps).tools.accepts_images || blocks.len() != attachments.len() + 1)
+    {
+        return Err(refused(
+            "This Gemini CLI session cannot accept these attachments.",
+        ));
+    }
     let launch = lock(&shared.launch);
     if let Some(system) = launch
         .open

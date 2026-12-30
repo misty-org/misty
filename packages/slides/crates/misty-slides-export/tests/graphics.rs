@@ -1,9 +1,9 @@
 //! Tier 1K, against decks: SmartArt, equations and ink read, written and held.
 //!
-//! The row walk reads `docs/spec/checklist.tsv`, so a row added to DGM, MATH or INK must
+//! The row walk reads the checklist, so a row added to DGM, MATH or INK must
 //! be read and written here or be named. Each deck's parts go through a forced rewrite: the
 //! part is emptied and written again from the model alone, since an unedited save proves
-//! nothing about the writer (`WR-01`).
+//! nothing about the writer.
 
 use std::collections::BTreeMap;
 
@@ -102,8 +102,8 @@ fn a_bare_equation_reads_and_writes() {
     assert!(String::from_utf8(t.to_bytes()).unwrap().contains("a14:m"));
 }
 
-/// `docs/20` carries each code a part can be set aside under, by name: the walks above see
-/// what the deck's parts do, and this keeps the two lists in one place.
+/// The design carries each code a part can be set aside under, by name: the walks above
+/// see what the deck's parts do, and this keeps the two lists in one place.
 #[test]
 fn every_bound_has_its_code() {
     let mut by: BTreeMap<&str, &str> = BTreeMap::new();

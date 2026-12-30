@@ -1,4 +1,4 @@
-//! Step 4 of `docs/113` §6: the flow engine emits the measure tier **directly**,
+//! Step 4 of the design: the flow engine emits the measure tier **directly**,
 //! so the shaped galley never becomes resident.
 //!
 //! Step 2 split the measure tier out of a finished galley
@@ -29,7 +29,7 @@
 //! collapse (the one retroactive mutation), a table (many fragments from one
 //! block), a nested content control (a recursive flow sharing one sink), a
 //! drop-cap pair (two blocks consumed in one iteration), and an `altChunk`.
-//! `docs/113` §6.1 records why that matters: four of step 2's guards first
+//! The design records why that matters: four of step 2's guards first
 //! passed under mutation because the corpus did not exercise what they
 //! asserted.
 

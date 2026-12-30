@@ -249,7 +249,7 @@ fn an_anchored_drawing_composes_at_its_resolved_page_rect() {
 }
 
 /// EMU → twip rounding is reachable from a real anchored drawing, not only from the
-/// converter's own unit tests (`156` §6 row 0.6).
+/// converter's own unit tests.
 ///
 /// Every other fixture in this file uses "nice inch" EMU values — 914400, 1828800 —
 /// which are exact multiples of 635 and so quantise identically under any rounding
@@ -315,7 +315,7 @@ fn a_non_integral_emu_anchor_rounds_rather_than_truncates() {
 
 /// A group with `a:xfrm@rot` turns its children, which it did not before: the
 /// rotation was modelled and round-tripped but never applied, so a rotated Word
-/// group painted unrotated (`156` §6 row 0.5).
+/// group painted unrotated.
 ///
 /// The child's rect stays axis-aligned and MOVES to where the rotation sends its
 /// centre, while the orientation rides the `ShapeTransform` the painter already
@@ -2131,11 +2131,11 @@ fn angular_presets_reach_exact_polygon_display_primitives() {
     );
 }
 
-// --- Custom shape geometry (`a:custGeom`) — docs/119, `109` FID-G-01 --------
+// --- Custom shape geometry (`a:custGeom`) --------
 
 /// A custom path resolves to a polyline inside the shape's box, and the two
 /// A shape with no `spPr` fill resolves its appearance from the theme style its
-/// `wps:style` names (`156` §6 row 0.2).
+/// `wps:style` names.
 ///
 /// Word's Shape Styles gallery writes exactly this shape: no explicit fill or
 /// outline, just `a:fillRef`/`a:lnRef` into the theme's format scheme with the colour
@@ -2275,7 +2275,7 @@ fn a_shape_with_no_explicit_fill_resolves_its_theme_style() {
 }
 
 /// An adjustment guide that COMPUTES its value is honoured, not passed over for the
-/// preset default (`109` FID-G-02 / FID-L-04 groundwork).
+/// preset default.
 ///
 /// `a:avLst` guides are usually literals, so before the formula evaluator existed
 /// layout matched on a `val ` prefix and fell back to the documented default for
@@ -2975,7 +2975,7 @@ fn a_retained_preset_token_draws_from_the_standards_table() {
     );
 
     // A token outside `ST_ShapeType` has no definition, and keeps painting the
-    // bounding rectangle rather than nothing (docs/119 §6 "Rejected").
+    // bounding rectangle rather than nothing ("Rejected").
     assert!(matches!(
         outline("notAShapeType", Vec::new()),
         AnchorContent::Rectangle { .. }
@@ -3876,7 +3876,7 @@ fn an_authored_wrap_text_decides_the_side_the_text_keeps() {
     }
 }
 
-/// The stepped contour FID-L-12's guards wrap to, in Word's 21,600 space over a
+/// The stepped contour the guards wrap to, in Word's 21,600 space over a
 /// `WRAP_FLOAT_WIDTH` × `WRAP_FLOAT_HEIGHT` (1,500 × 1,800 twip) float: nothing
 /// for the first 100 twips, the full width down to 600, then only the leading
 /// third (500 twips) to the bottom. The empty top is what makes the FIRST line

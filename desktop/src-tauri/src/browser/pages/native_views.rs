@@ -2,7 +2,7 @@ use crate::browser::*;
 use misty_cef::cef::{ImplBrowser, ImplBrowserHost};
 use misty_cef::WebviewCefExt;
 
-pub(in crate::browser) fn remember_main_macos_webview(
+pub(in crate::browser) async fn remember_main_macos_webview(
     app: &AppHandle,
     window_label: &str,
 ) -> Result<(), String> {
@@ -12,6 +12,7 @@ pub(in crate::browser) fn remember_main_macos_webview(
     let current = renderer(window_label);
     if current.native == 0 {
         let renderer_label = window_label.to_owned();
+        let (tx, rx) = tokio::sync::oneshot::channel();
         main_webview
             .with_cef_webview(move |cef_webview| {
                 let handle = cef_webview
@@ -26,8 +27,10 @@ pub(in crate::browser) fn remember_main_macos_webview(
                     #[cfg(target_os = "macos")]
                     misty_cef::macos_app::remember_shell_view(handle as *mut std::ffi::c_void);
                 }
+                let _ = tx.send(());
             })
             .map_err(|error| error.to_string())?;
+        let _ = rx.await;
     }
     if !current.transparent {
         if let Err(error) =

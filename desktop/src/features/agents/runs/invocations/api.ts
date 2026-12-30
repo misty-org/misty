@@ -1,24 +1,16 @@
-import { localRunActivity } from "@/features/agents/local_run";
 import { invoke } from "@/native/invoke";
 import type {
-  AgentNotebook,
   AgentSubagent,
-  AiArtifact,
   AiCitation,
   AiInvocationCreated,
   AiProgressItem,
 } from "@misty/work/runs/invocation_types";
 import type { AiInvocationRequest } from "./invocation_request";
-import type { MistyActivityEntry } from "@misty/work/conversation/activity";
 
 export * from "./ai_settings_types";
 export { subscribeToAiInvocation } from "./invocation_subscription";
 import { changeAgentSettings, readAgentSettings } from "./local_ai_settings";
-import {
-  completeLocalArtifact,
-  decideLocalArtifact,
-} from "@/features/agents/runs/local-run/artifacts";
-import { localRunProgress, localRunState } from "@/features/agents/runs/local-run/run_state";
+import { localRunProgress } from "@/features/agents/runs/local-run/run_state";
 import { startLocalRun } from "@/features/agents/runs/local-run/start_run";
 
 export const aiSurfaceAPI = {
@@ -30,12 +22,6 @@ export const aiSurfaceAPI = {
     changeAgentSettings({ app_actions_ask: appActionsAsk }),
   updateKeepAwake: (keepAwake: boolean) =>
     changeAgentSettings({ keep_awake_for_agents: keepAwake }),
-  activity: async (
-    _spaceId: string,
-    agentId?: string,
-  ): Promise<{ entries: MistyActivityEntry[] }> => ({
-    entries: await localRunActivity(agentId),
-  }),
   createInvocation: (input: AiInvocationRequest): Promise<AiInvocationCreated> =>
     startLocalRun(input),
   invocationProgress: (
@@ -43,10 +29,8 @@ export const aiSurfaceAPI = {
   ): Promise<{
     items: AiProgressItem[];
     citations?: AiCitation[];
-    notebook?: AgentNotebook;
     subagents?: AgentSubagent[];
   }> => localRunProgress(invocationId),
-  invocationState: (invocationId: string) => localRunState(invocationId),
   cancelInvocation: async (invocationId: string) => {
     await invoke("agent_run_cancel", { runId: invocationId });
     const { cancelSubAgentsOf } = await import("@/features/agents/tools/delegation_tools");
@@ -57,14 +41,4 @@ export const aiSurfaceAPI = {
     invoke<boolean>("agent_run_pause", { runId: invocationId, paused: true }),
   resumeInvocation: (invocationId: string) =>
     invoke<boolean>("agent_run_pause", { runId: invocationId, paused: false }),
-  decideArtifact: (
-    artifactId: string,
-    decision: "accept" | "reject" | "refine",
-    _idempotencyKey: string,
-    _operations?: unknown,
-    _refinement?: string,
-  ): Promise<{ artifact: AiArtifact; applyMode?: "server" | "client"; result?: unknown }> =>
-    decideLocalArtifact(artifactId, decision),
-  completeArtifact: (artifactId: string, state: "applied" | "failed", error?: string) =>
-    completeLocalArtifact(artifactId, state, error),
 };

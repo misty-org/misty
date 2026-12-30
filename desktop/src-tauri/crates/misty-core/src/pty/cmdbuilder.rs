@@ -11,10 +11,6 @@ use std::path::Path;
 /// Used to deal with Windows having case-insensitive environment variables.
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 struct EnvEntry {
-    /// Whether or not this environment variable came from the base environment,
-    /// as opposed to having been explicitly set by the caller.
-    is_from_base_env: bool,
-
     /// For case-insensitive platforms, the environment variable key in its preferred casing.
     preferred_key: OsString,
 
@@ -137,7 +133,6 @@ fn get_base_env() -> BTreeMap<OsString, EnvEntry> {
             (
                 EnvEntry::map_key(key.clone()),
                 EnvEntry {
-                    is_from_base_env: true,
                     preferred_key: key,
                     value,
                 },
@@ -153,7 +148,6 @@ fn get_base_env() -> BTreeMap<OsString, EnvEntry> {
             env.insert(
                 EnvEntry::map_key("SHELL".into()),
                 EnvEntry {
-                    is_from_base_env: true,
                     preferred_key: "SHELL".into(),
                     value: get_shell().into(),
                 },
@@ -179,7 +173,6 @@ fn get_base_env() -> BTreeMap<OsString, EnvEntry> {
                         env.insert(
                             EnvEntry::map_key(name.clone().into()),
                             EnvEntry {
-                                is_from_base_env: true,
                                 preferred_key: name.into(),
                                 value,
                             },
@@ -213,7 +206,6 @@ fn get_base_env() -> BTreeMap<OsString, EnvEntry> {
                         env.insert(
                             EnvEntry::map_key(name.clone().into()),
                             EnvEntry {
-                                is_from_base_env: true,
                                 preferred_key: name.into(),
                                 value,
                             },
@@ -238,7 +230,6 @@ pub struct CommandBuilder {
     cwd: Option<OsString>,
     #[cfg(unix)]
     pub(crate) umask: Option<libc::mode_t>,
-    controlling_tty: bool,
 }
 
 impl CommandBuilder {
@@ -253,7 +244,6 @@ impl CommandBuilder {
             cwd: None,
             #[cfg(unix)]
             umask: None,
-            controlling_tty: true,
         }
     }
 
@@ -267,46 +257,16 @@ impl CommandBuilder {
             cwd: None,
             #[cfg(unix)]
             umask: None,
-            controlling_tty: true,
         }
     }
 
-    /// Set whether we should set the pty as the controlling terminal.
-    /// The default is true, which is usually what you want, but you
-    /// may need to set this to false if you are crossing container
-    /// boundaries (eg: flatpak) to workaround issues like:
-    /// <https://github.com/flatpak/flatpak/issues/3697>
-    /// <https://github.com/flatpak/flatpak/issues/3285>
-    pub fn set_controlling_tty(&mut self, controlling_tty: bool) {
-        self.controlling_tty = controlling_tty;
-    }
-
-    pub fn get_controlling_tty(&self) -> bool {
-        self.controlling_tty
-    }
-
-    /// Create a new builder instance that will run some idea of a default
-    /// program.  Such a builder will panic if `arg` is called on it.
-    pub fn new_default_prog() -> Self {
-        Self {
-            args: vec![],
-            #[cfg(windows)]
-            raw_args: Vec::new(),
-            envs: get_base_env(),
-            cwd: None,
-            #[cfg(unix)]
-            umask: None,
-            controlling_tty: true,
-        }
-    }
-
-    /// Returns true if this builder was created via `new_default_prog`
+    /// Returns true if this builder has no program, so it runs the person's own shell.
     pub fn is_default_prog(&self) -> bool {
         self.args.is_empty()
     }
 
     /// Append an argument to the current command line.
-    /// Will panic if called on a builder created via `new_default_prog`.
+    /// Will panic if called on a builder without a program.
     pub fn arg<S: AsRef<OsStr>>(&mut self, arg: S) {
         if self.is_default_prog() {
             panic!("attempted to add args to a default_prog builder");
@@ -334,14 +294,6 @@ impl CommandBuilder {
         self.raw_args.push(arg.as_ref().to_owned());
     }
 
-    pub fn get_argv(&self) -> &Vec<OsString> {
-        &self.args
-    }
-
-    pub fn get_argv_mut(&mut self) -> &mut Vec<OsString> {
-        &mut self.args
-    }
-
     /// Override the value of an environmental variable
     pub fn env<K, V>(&mut self, key: K, value: V)
     where
@@ -353,7 +305,6 @@ impl CommandBuilder {
         self.envs.insert(
             EnvEntry::map_key(key.clone()),
             EnvEntry {
-                is_from_base_env: false,
                 preferred_key: key,
                 value: value,
             },
@@ -379,7 +330,6 @@ impl CommandBuilder {
         let key = key.as_ref().into();
         self.envs.get(&EnvEntry::map_key(key)).map(
             |EnvEntry {
-                 is_from_base_env: _,
                  preferred_key: _,
                  value,
              }| value.as_os_str(),
@@ -391,62 +341,6 @@ impl CommandBuilder {
         D: AsRef<OsStr>,
     {
         self.cwd = Some(dir.as_ref().to_owned());
-    }
-
-    pub fn clear_cwd(&mut self) {
-        self.cwd.take();
-    }
-
-    pub fn get_cwd(&self) -> Option<&OsString> {
-        self.cwd.as_ref()
-    }
-
-    /// Iterate over the configured environment. Only includes environment
-    /// variables set by the caller via `env`, not variables set in the base
-    /// environment.
-    pub fn iter_extra_env_as_str(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.envs.values().filter_map(
-            |EnvEntry {
-                 is_from_base_env,
-                 preferred_key,
-                 value,
-             }| {
-                if *is_from_base_env {
-                    None
-                } else {
-                    let key = preferred_key.to_str()?;
-                    let value = value.to_str()?;
-                    Some((key, value))
-                }
-            },
-        )
-    }
-
-    pub fn iter_full_env_as_str(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.envs.values().filter_map(
-            |EnvEntry {
-                 preferred_key,
-                 value,
-                 ..
-             }| {
-                let key = preferred_key.to_str()?;
-                let value = value.to_str()?;
-                Some((key, value))
-            },
-        )
-    }
-
-    /// Return the configured command and arguments as a single string,
-    /// quoted per the unix shell conventions.
-    pub fn as_unix_command_line(&self) -> anyhow::Result<String> {
-        let mut strs = vec![];
-        for arg in &self.args {
-            let s = arg
-                .to_str()
-                .ok_or_else(|| anyhow::anyhow!("argument cannot be represented as utf8"))?;
-            strs.push(s);
-        }
-        Ok(shell_words::join(strs))
     }
 }
 
@@ -576,7 +470,6 @@ impl CommandBuilder {
         cmd.env("SHELL", shell);
         cmd.envs(self.envs.values().map(
             |EnvEntry {
-                 is_from_base_env: _,
                  preferred_key,
                  value,
              }| (preferred_key.as_os_str(), value.as_os_str()),
@@ -687,7 +580,6 @@ impl CommandBuilder {
         let mut block = vec![];
 
         for EnvEntry {
-            is_from_base_env: _,
             preferred_key,
             value,
         } in self.envs.values()
@@ -883,41 +775,24 @@ mod tests {
     #[test]
     fn test_env() {
         let mut cmd = CommandBuilder::new("dummy");
-        assert!(cmd.get_env("CARGO_PKG_NAME") == Some(OsStr::new("misty-pty")));
+        assert!(cmd.get_env("CARGO_PKG_NAME") == Some(OsStr::new(env!("CARGO_PKG_NAME"))));
 
         cmd.env("foo key", "foo value");
         cmd.env("bar key", "bar value");
 
-        let iterated_envs = cmd.iter_extra_env_as_str().collect::<Vec<_>>();
-        println!("iterated_envs: {:?}", iterated_envs);
-        assert!(iterated_envs == vec![("bar key", "bar value"), ("foo key", "foo value")]);
+        assert!(cmd.get_env("foo key") == Some(OsStr::new("foo value")));
+        assert!(cmd.get_env("bar key") == Some(OsStr::new("bar value")));
 
         {
             let mut cmd = cmd.clone();
             cmd.env_remove("foo key");
-
-            let iterated_envs = cmd.iter_extra_env_as_str().collect::<Vec<_>>();
-            println!("iterated_envs: {:?}", iterated_envs);
-            assert!(iterated_envs == vec![("bar key", "bar value")]);
+            assert!(cmd.get_env("foo key").is_none());
+            assert!(cmd.get_env("bar key") == Some(OsStr::new("bar value")));
         }
 
-        {
-            let mut cmd = cmd.clone();
-            cmd.env_remove("bar key");
-
-            let iterated_envs = cmd.iter_extra_env_as_str().collect::<Vec<_>>();
-            println!("iterated_envs: {:?}", iterated_envs);
-            assert!(iterated_envs == vec![("foo key", "foo value")]);
-        }
-
-        {
-            let mut cmd = cmd.clone();
-            cmd.env_clear();
-
-            let iterated_envs = cmd.iter_extra_env_as_str().collect::<Vec<_>>();
-            println!("iterated_envs: {:?}", iterated_envs);
-            assert!(iterated_envs.is_empty());
-        }
+        cmd.env_clear();
+        assert!(cmd.get_env("foo key").is_none());
+        assert!(cmd.get_env("bar key").is_none());
     }
 
     #[cfg(windows)]

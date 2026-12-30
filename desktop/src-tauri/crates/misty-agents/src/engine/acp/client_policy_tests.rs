@@ -213,38 +213,13 @@ fn a_read_whose_paths_hide_under_other_keys_never_passes_unchecked() {
 }
 
 #[test]
-fn git_push_and_push_hook_prompts_always_ask_in_auto_mode() {
+fn auto_mode_asks_for_edits() {
     let (_dir, root) = folder();
     let roots = vec![root.clone()];
-
-    assert!(is_git_push_command("git push origin main"));
-    assert!(is_git_push_command("git -C repo push --force"));
-    assert!(is_git_push_command("npm test && git push --no-verify"));
-    assert!(!is_git_push_command("git status"));
-    assert!(!is_git_push_command("echo 'git push'"));
-
-    assert!(is_git_push_hook_prompt(
-        "pre-push hook failed, bypass with --no-verify?"
-    ));
-    assert!(!is_git_push_hook_prompt("cargo test passed"));
-
-    let safe_cmd = json!({ "kind": "execute", "rawInput": { "command": "cargo test" } });
+    let edit_inside =
+        json!({ "kind": "edit", "locations": [{ "path": root.join("a.txt").to_string_lossy() }] });
     assert_eq!(
-        verdict_for_mode(&safe_cmd, &roots, crate::engine::modes::MistyMode::Auto),
-        GateVerdict::Allow
-    );
-    assert_eq!(
-        verdict_for_mode(&safe_cmd, &roots, crate::engine::modes::MistyMode::AcceptEdits),
+        verdict_by_mode(&edit_inside, &roots, crate::engine::modes::MistyMode::Auto),
         GateVerdict::Ask
-    );
-
-    let push_cmd = json!({ "kind": "execute", "rawInput": { "command": "git push origin HEAD" } });
-    assert_eq!(
-        verdict_for_mode(&push_cmd, &roots, crate::engine::modes::MistyMode::Auto),
-        GateVerdict::Ask
-    );
-    assert_eq!(
-        verdict_for_mode(&push_cmd, &roots, crate::engine::modes::MistyMode::FullAccess),
-        GateVerdict::Allow
     );
 }

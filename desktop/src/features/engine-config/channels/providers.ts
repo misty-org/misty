@@ -1,5 +1,5 @@
 import type { ChannelView, EngineChannels } from "./api";
-import type { EngineId } from "./engines";
+import type { ConfigurableEngineId } from "./engines";
 
 export const PSEUDO_LOCAL = "__local_settings_json__";
 export const PSEUDO_DISABLED = "__disabled__";
@@ -15,12 +15,16 @@ function channelEnv(raw: unknown): Record<string, unknown> {
   return { ...flat, ...nested };
 }
 
-const ENV_MODEL_KEY: Partial<Record<EngineId, string>> = {
+const ENV_MODEL_KEY: Partial<Record<ConfigurableEngineId, string>> = {
   claude: "ANTHROPIC_MODEL",
   grok: "GROK_MODEL",
+  openrouter: "OPENROUTER_MODEL",
+  huggingface: "HF_MODEL",
+  amp: "AMP_MODEL",
+  reasonix: "REASONIX_MODEL",
 };
 
-function providerModel(engine: EngineId, raw: unknown): string {
+function providerModel(engine: ConfigurableEngineId, raw: unknown): string {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const flat = asString(o.model).trim();
   if (flat) return flat;
@@ -29,13 +33,20 @@ function providerModel(engine: EngineId, raw: unknown): string {
   return asString(channelEnv(raw)[key]).trim();
 }
 
-const ENV_CONVENTION_KEYS: Partial<Record<EngineId, string[]>> = {
+const ENV_CONVENTION_KEYS: Partial<Record<ConfigurableEngineId, string[]>> = {
   claude: ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL"],
   grok: ["GROK_BASE_URL", "GROK_API_KEY", "GROK_MODEL"],
   codex: ["OPENAI_BASE_URL", "OPENAI_API_KEY"],
+  openrouter: ["OPENROUTER_BASE_URL", "OPENROUTER_API_KEY", "OPENROUTER_MODEL"],
+  huggingface: ["HF_BASE_URL", "HF_TOKEN", "HF_MODEL"],
+  amp: ["AMP_BASE_URL", "AMP_API_KEY", "AMP_MODEL"],
+  reasonix: ["REASONIX_BASE_URL", "REASONIX_API_KEY", "REASONIX_MODEL"],
 };
 
-export function stripConventionEnv(engine: EngineId, raw: unknown): Record<string, unknown> {
+export function stripConventionEnv(
+  engine: ConfigurableEngineId,
+  raw: unknown,
+): Record<string, unknown> {
   const keys = ENV_CONVENTION_KEYS[engine];
   const o = raw && typeof raw === "object" ? { ...(raw as Record<string, unknown>) } : {};
   if (!keys) return o;
@@ -101,7 +112,7 @@ export interface ProviderEntry {
 }
 
 export function providerEntries(
-  engine: EngineId,
+  engine: ConfigurableEngineId,
   section: Pick<EngineChannels, "channels"> | undefined,
 ): ProviderEntry[] {
   if (!section) return [];
@@ -119,7 +130,7 @@ export function providerEntries(
   });
 }
 
-function channelBaseUrl(engine: EngineId, raw: unknown): string {
+function channelBaseUrl(engine: ConfigurableEngineId, raw: unknown): string {
   const keys = ENV_CONVENTION_KEYS[engine];
   const env = channelEnv(raw);
   if (keys?.[0]) {

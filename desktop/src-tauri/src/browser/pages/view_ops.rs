@@ -6,6 +6,13 @@ mod navigation;
 pub use navigation::*;
 mod page_text;
 pub use page_text::*;
+mod picker;
+pub(in crate::browser) use picker::cancel_picker_tab;
+pub use picker::{
+    __cmd__browser_picker_cancel, __cmd__browser_picker_pick,
+    __tauri_command_name_browser_picker_cancel, __tauri_command_name_browser_picker_pick,
+    browser_picker_cancel, browser_picker_pick, PickerPickResponse, PickerRequest,
+};
 
 mod visibility;
 pub use visibility::*;
@@ -25,7 +32,7 @@ pub async fn browser_webview_reconcile(
     };
     let presentation = request
         .presentation
-        .filter(|_| misty_cef::previews::is(&request.id));
+        .filter(|_| misty_cef::previews::is(&request.id) || request.id.starts_with("page-"));
     let (bounds, scale) = presentation.map_or((bounds, 1.0), |shown| shown.fit(bounds));
     let id = request.id.clone();
     if !crate::browser::bot_pages::may_show(&id, caller.window().label()) {

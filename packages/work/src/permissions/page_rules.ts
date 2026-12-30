@@ -9,15 +9,6 @@ export type OwnPage = "my_work" | "bots" | "calendar" | "memory" | "hub" | "sett
 export type RulePage = SpacePage | OwnPage;
 
 export const spacePages: readonly SpacePage[] = ["social", "tasks", "library", "work"];
-export const ownPages: readonly OwnPage[] = [
-  "my_work",
-  "bots",
-  "calendar",
-  "memory",
-  "hub",
-  "settings",
-];
-
 /** The parts of a rule one channel, team, page or shared workspace can make stricter. */
 export interface PlaceRules {
   read?: Choice;
@@ -194,9 +185,6 @@ export const isSpacePage = (page: string): page is SpacePage =>
   (spacePages as readonly string[]).includes(page);
 
 const rank = (choice: Choice) => choices.indexOf(choice);
-export const stricter = (...all: (Choice | undefined)[]): Choice =>
-  all.reduce<Choice>((most, one) => (one && rank(one) > rank(most) ? one : most), "yes");
-
 const choiceOf = (value: unknown, otherwise: Choice): Choice =>
   choices.find((choice) => choice === value) ?? otherwise;
 

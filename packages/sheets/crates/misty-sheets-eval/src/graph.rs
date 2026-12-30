@@ -4,10 +4,9 @@
 //! This is what makes [`crate::recalculate_incremental`] touch only a changed
 //! cell's transitive dependents instead of the whole workbook. The graph is
 //! The graph is **kept across edits** by [`crate::Recalculator`] — step three of
-//! [66](../../../docs/66-INCREMENTAL-RECALC-GRAPH.md). A value edit leaves it
-//! alone, a formula edit repoints one node, and the reference-shifting edits
-//! drop it. Callers without a `Recalculator` still get a per-pass rebuild, which
-//! is slower and cannot go stale.
+//! the design. A value edit leaves it alone, a formula edit repoints one node,
+//! and the reference-shifting edits drop it. Callers without a `Recalculator`
+//! still get a per-pass rebuild, which is slower and cannot go stale.
 //!
 //! Correctness is pinned from both ends: a differential test asserting an
 //! incremental pass equals a full recalculation, and — because a kept graph
@@ -82,11 +81,11 @@ impl RangeEdge {
 /// resolved here), which keeps the result correct if not maximally minimal.
 /// Which formulas read what, for one workbook.
 ///
-/// Step one of [66](../../../docs/66-INCREMENTAL-RECALC-GRAPH.md): the same
-/// three collections `dirty_set` has always built per pass, given a name and a
-/// constructor so that a later step can **keep** one instead of rebuilding it on
-/// every edit. Nothing yet keeps one — this is a refactor, and the measurement
-/// it exists to fix is unchanged until step three.
+/// Step one of the design: the same three collections `dirty_set` has always
+/// built per pass, given a name and a constructor so that a later step can
+/// **keep** one instead of rebuilding it on every edit. Nothing yet keeps one —
+/// this is a refactor, and the measurement it exists to fix is unchanged until
+/// step three.
 ///
 /// Extracted rather than rewritten on purpose. The propagation below is the part
 /// where being wrong is silent, so the change that introduces the type must not
@@ -659,7 +658,7 @@ mod precedents_tests {
 
     /// **The index answers exactly what the scan it replaced answered.**
     ///
-    /// `PERF-06` replaced `O(dirty x ranges)` — every popped cell tested
+    /// The range index replaced `O(dirty x ranges)` — every popped cell tested
     /// against every range — with row-band buckets. Getting that wrong is
     /// *silent*: a missed bucket means a formula is not marked dirty, so it
     /// keeps a stale value and nothing errors. No existing test would catch it,
@@ -673,7 +672,7 @@ mod precedents_tests {
     /// this one's.
     #[test]
     fn the_band_index_agrees_with_the_scan_it_replaced() {
-        /// `dirty_from`, with the pre-`PERF-06` linear scan in place of the
+        /// `dirty_from`, with the earlier linear scan in place of the
         /// index — the oracle.
         ///
         /// A twin of the real propagation rather than a lookup helper, because

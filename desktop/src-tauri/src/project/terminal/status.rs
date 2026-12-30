@@ -1,5 +1,5 @@
-//! Read-only status items. Process lists, terminal text, paths and URL credentials
-//! never cross the webview boundary here.
+//! Host status and per-process CPU/memory breakdown for Misty's agents, shells, and VMs.
+//! Never exposes raw secret arguments or URL credentials.
 use super::{linked_path, person_window, tracked, ModeOwner};
 use misty_core::protocol::{ClientMessage, Reply};
 use serde::Serialize;
@@ -74,6 +74,180 @@ pub async fn project_host_resources<R: tauri::Runtime>(
     })
     .await
     .map_err(|_| "Resource usage is unavailable.".to_string())?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessUsageItem {
+    pub pid: u32,
+    pub parent_pid: Option<u32>,
+    pub name: String,
+    pub kind: &'static str,
+    pub cpu_percent: f32,
+    pub memory_bytes: u64,
+    pub stoppable: bool,
+}
+
+fn classify_process(name_lower: &str) -> &'static str {
+    if matches!(
+        name_lower,
+        "claude"
+            | "codex"
+            | "gemini"
+            | "opencode"
+            | "cursor-agent"
+            | "amp"
+            | "goose"
+            | "pi"
+            | "kimi"
+    ) || name_lower.contains("claude")
+        || name_lower.contains("codex")
+        || name_lower.contains("gemini")
+    {
+        "agent"
+    } else if name_lower.contains("msb")
+        || name_lower.contains("misty-vm")
+        || name_lower.contains("qemu")
+    {
+        "vm"
+    } else if name_lower.contains("misty") {
+        "misty"
+    } else if matches!(
+        name_lower,
+        "zsh"
+            | "bash"
+            | "fish"
+            | "sh"
+            | "pwsh"
+            | "powershell"
+            | "cmd.exe"
+            | "node"
+            | "bun"
+            | "deno"
+            | "python"
+            | "python3"
+            | "cargo"
+            | "rustc"
+            | "go"
+            | "vite"
+            | "esbuild"
+            | "tsc"
+            | "ruby"
+            | "java"
+    ) {
+        "shell"
+    } else {
+        "other"
+    }
+}
+
+#[tauri::command]
+pub async fn project_host_processes<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+) -> Result<Vec<ProcessUsageItem>, String> {
+    person_window(&webview)?;
+    tokio::task::spawn_blocking(|| {
+        let mut system = sysinfo::System::new();
+        let kind = sysinfo::ProcessRefreshKind::nothing()
+            .with_cpu()
+            .with_memory();
+        system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, kind);
+        std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+        system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, kind);
+
+        let self_pid = std::process::id();
+        let mut items: Vec<ProcessUsageItem> = system
+            .processes()
+            .iter()
+            .filter_map(|(pid, proc_info)| {
+                let raw_pid = pid.as_u32();
+                if raw_pid <= 1 {
+                    return None;
+                }
+                let name = proc_info.name().to_string_lossy().trim().to_owned();
+                if name.is_empty() {
+                    return None;
+                }
+                let lower = name.to_ascii_lowercase();
+                let cat = classify_process(&lower);
+                let cpu = proc_info.cpu_usage();
+                let mem = proc_info.memory();
+                // Always include Misty/agent/shell/vm processes, plus top active other processes.
+                if cat == "other" && cpu < 1.0 && mem < 64 * 1024 * 1024 {
+                    return None;
+                }
+                Some(ProcessUsageItem {
+                    pid: raw_pid,
+                    parent_pid: proc_info.parent().map(|p| p.as_u32()),
+                    name,
+                    kind: cat,
+                    cpu_percent: if cpu.is_finite() { cpu.max(0.0) } else { 0.0 },
+                    memory_bytes: mem,
+                    stoppable: raw_pid != self_pid && cat != "misty",
+                })
+            })
+            .collect();
+
+        items.sort_by(|a, b| {
+            b.cpu_percent
+                .partial_cmp(&a.cpu_percent)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| b.memory_bytes.cmp(&a.memory_bytes))
+        });
+        items.truncate(120);
+        Ok(items)
+    })
+    .await
+    .map_err(|_| "Process usage is unavailable.".to_string())?
+}
+
+#[tauri::command]
+pub async fn project_host_process_stop<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    pid: u32,
+    force: Option<bool>,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    if pid <= 1 || pid == std::process::id() {
+        return Err("Refused to stop system or Misty core process.".into());
+    }
+    let force_kill = force.unwrap_or(false);
+    tokio::task::spawn_blocking(move || {
+        #[cfg(unix)]
+        {
+            let sig = if force_kill { "-KILL" } else { "-TERM" };
+            let out = std::process::Command::new("kill")
+                .args([sig, &pid.to_string()])
+                .output()
+                .map_err(|e| format!("Couldn't signal process {pid}: {e}"))?;
+            if !out.status.success() {
+                let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+                return Err(if stderr.is_empty() {
+                    format!("Couldn't stop process {pid}.")
+                } else {
+                    stderr
+                });
+            }
+            Ok(())
+        }
+        #[cfg(windows)]
+        {
+            let mut cmd = std::process::Command::new("taskkill");
+            cmd.args(["/PID", &pid.to_string(), "/T"]);
+            if force_kill {
+                cmd.arg("/F");
+            }
+            let out = cmd
+                .output()
+                .map_err(|e| format!("Couldn't stop process {pid}: {e}"))?;
+            if !out.status.success() {
+                return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
+            }
+            Ok(())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // Accept only a loopback origin printed by a development server. Never retain

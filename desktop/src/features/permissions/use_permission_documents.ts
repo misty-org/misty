@@ -19,10 +19,8 @@ import { onRealtimeOpen } from "@/api/realtime/realtime_extras";
 import { useAuth } from "@/features/account";
 import { signDeviceRecordWithBiometrics } from "@/shared/lib/agent_control_port";
 import { errorText } from "@/shared/lib/format";
+import { spacePermissionsEvent } from "@/shared/lib/space_permissions_event";
 import { permissionsAPI } from "./permissions_api";
-
-/** Dispatched when a Space's permission documents change in realtime. */
-export const spacePermissionsEvent = "misty:space-permissions";
 
 /** Signs the owner's own rules here, so any of their computers can tell that they wrote them. */
 async function saveMine(accountId: string, before: PermissionDocument, rules: PageRules) {

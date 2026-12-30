@@ -1,7 +1,10 @@
 import { numberSetting, stringSetting } from "@/features/settings/settings_values";
 import type { BrowserBounds, BrowserTheme } from "@/features/app-windows";
 
-const viewportPresets = [
+export const VIEWPORT_MIN_EDGE = 240;
+export const VIEWPORT_MAX_EDGE = 3840;
+
+export const viewportPresets = [
   { id: "laptop", label: "Laptop", width: 1366, height: 768 },
   { id: "desktop", label: "Desktop", width: 1920, height: 1080 },
   { id: "iphone-se", label: "iPhone SE", width: 375, height: 667 },
@@ -22,6 +25,26 @@ const viewportPresets = [
   { id: "nest-hub", label: "Nest Hub", width: 1024, height: 600 },
   { id: "nest-hub-max", label: "Nest Hub Max", width: 1280, height: 800 },
 ] as const;
+
+export const viewportScaleOptions = [50, 75, 90, 100, 125, 150, 200] as const;
+
+export const clampViewportEdge = (value: number) =>
+  Math.max(VIEWPORT_MIN_EDGE, Math.min(VIEWPORT_MAX_EDGE, Math.round(value)));
+
+export const viewportPresetById = (id?: string) =>
+  viewportPresets.find((preset) => preset.id === id);
+
+export const viewportPresetForDimensions = (width: number, height: number) =>
+  viewportPresets.find(
+    (preset) =>
+      (preset.width === width && preset.height === height) ||
+      (preset.width === height && preset.height === width),
+  );
+
+export type PagePresentation = NonNullable<BrowserBounds["presentation"]> & {
+  scale?: number;
+};
+
 export const viewportOptions = [
   { value: "fill", label: "Fit pane" },
   ...viewportPresets.map(({ id, label, width, height }) => ({

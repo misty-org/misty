@@ -1,42 +1,31 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async (_command: string, _args?: unknown) => undefined),
-  keepAwake: true,
+  save: vi.fn(async (value: boolean) => ({ settings: { keep_awake_for_agents: value } })),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceAPI: {
-    settings: async () => ({ settings: { keep_awake_for_agents: mocks.keepAwake } }),
-  },
+  aiSurfaceAPI: { updateKeepAwake: mocks.save },
 }));
-import { holdAwake, releaseAwake, setKeepAwakeForAgents } from "./keep_awake";
+import { changeAwakeMode } from "./keep_awake";
 
-const holds = () =>
-  mocks.invoke.mock.calls
-    .filter(([command]) => command === "power_keep_awake")
-    .map(([, args]) => (args as { hold: boolean }).hold);
+beforeEach(() => vi.clearAllMocks());
 
-beforeEach(() => mocks.invoke.mockClear());
-
-it("holds the computer awake while any agent work remains, and only once", async () => {
-  await holdAwake("local");
-  await holdAwake("hosted:a");
-  await releaseAwake("local");
-  expect(holds()).toEqual([true]);
-  await releaseAwake("hosted:a");
-  expect(holds()).toEqual([true, false]);
+it("saves the setting before the native side looks again", async () => {
+  await changeAwakeMode("off");
+  expect(mocks.save).toHaveBeenCalledWith(false);
+  expect(mocks.invoke.mock.calls).toEqual([
+    ["power_keep_awake", {}],
+    ["power_keep_awake", { manual: "stop" }],
+  ]);
+  expect(mocks.save.mock.invocationCallOrder[0]!).toBeLessThan(
+    mocks.invoke.mock.invocationCallOrder[0]!,
+  );
 });
 
-it("follows the account setting, at once when it changes", async () => {
-  await setKeepAwakeForAgents(false);
-  await holdAwake("local");
-  expect(holds()).toEqual([]);
-  await setKeepAwakeForAgents(true);
-  expect(holds()).toEqual([true]);
-  await setKeepAwakeForAgents(false);
-  expect(holds()).toEqual([true, false]);
-  await releaseAwake("local");
-  await setKeepAwakeForAgents(true);
-  expect(holds()).toEqual([true, false]);
+it("leaves the setting alone for a timed hold", async () => {
+  await changeAwakeMode("hour");
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(mocks.invoke).toHaveBeenCalledWith("power_keep_awake", { manual: "hour" });
 });

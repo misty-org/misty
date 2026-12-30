@@ -292,12 +292,6 @@ export function checklistOf(description: string) {
   return { done: items.filter((item) => /\[(x|X)\]/.test(item)).length, total: items.length };
 }
 
-export function toggleValue(values: string[], value: string, on: boolean) {
-  return on
-    ? [...values.filter((item) => item !== value), value]
-    : values.filter((item) => item !== value);
-}
-
 /** Puts what is narrowed to in its fact's place, or takes it away when nothing is picked. */
 export function setSubject(filter: TaskFilter, next: SubjectFilter): TaskFilter {
   const holds = Boolean(next.values.length || next.condition);

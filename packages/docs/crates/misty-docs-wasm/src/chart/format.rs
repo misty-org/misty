@@ -2,18 +2,16 @@
 //! series' colour, line, number format, trendline and error bars, and the
 //! combination charts and secondary axes a per-series chart type makes.
 //!
-//! # The interaction, from the competitive standard
+//! # The interaction
 //!
 //! Word's *Format Chart Area ▸ Text Options* and Home-tab font controls on a
 //! selected chart element; *Format Data Series* (fill and line, dash type,
 //! width, "Plot Series On ▸ Secondary Axis"); *Chart Elements ▸ Trendline /
 //! Error Bars / Axis Titles*; *Change Chart Type ▸ Combo*, which gives every
-//! series its own type and a secondary-axis box. ONLYOFFICE's chart Advanced
-//! Settings carries the same controls (`ChartSettingsDlg.js`: per-series type
-//! and secondary axis in the Combo tab, axis titles and number formats in the
-//! axis tabs). Every control here is one of those, and every one rides the
-//! same single write (`setChartData`'s optional `format`), so a formatting
-//! change is one undo step through the same choke point as a data edit.
+//! series its own type and a secondary-axis box. Every control here is one of
+//! those, and every one rides the same single write (`setChartData`'s optional
+//! `format`), so a formatting change is one undo step through the same choke
+//! point as a data edit.
 //!
 //! # Shadows: the model wins once a reader edits
 //!

@@ -2,6 +2,7 @@
 //! computer. Misty never sees or sends that sign-in.
 
 mod bitbucket;
+pub mod branch;
 mod call;
 mod caller;
 mod commands;
@@ -9,9 +10,11 @@ mod patch;
 mod provider_data;
 pub mod review;
 mod setup;
+pub mod test_changes;
 pub mod threads;
 pub mod tracker;
 mod types;
+pub mod watch;
 
 use bitbucket::{fetch_bitbucket_issues_rest, fetch_bitbucket_prs_rest};
 pub(crate) use call::call;

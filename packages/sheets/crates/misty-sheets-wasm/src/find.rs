@@ -1,4 +1,4 @@
-//! Find and Replace — the one search every surface uses (XL-UX-024/025).
+//! Find and Replace — the one search every surface uses.
 //!
 //! Excel's Find and Replace dialog reads one query against one set of options:
 //! where to look (the sheet, the selection, or the workbook), in what order

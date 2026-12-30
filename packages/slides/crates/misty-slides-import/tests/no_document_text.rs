@@ -1,11 +1,11 @@
-//! No document text in any import error or finding, as `SEC-015` for the
+//! No document text in any import error or finding, as in the
 //! layers below.
 //!
 //! A marker is planted wherever a part can hold text of its own: element, attribute
-//! and prefix names, values, text and targets. Then every code in `docs/20` for this
-//! crate is produced, and neither the message nor the debug form of what comes back
-//! may hold the marker. The codes themselves are checked, so a code that stops being
-//! produced fails here rather than passing unseen.
+//! and prefix names, values, text and targets. Then every code in the design for
+//! this crate is produced, and neither the message nor the debug form of what comes
+//! back may hold the marker. The codes themselves are checked, so a code that stops
+//! being produced fails here rather than passing unseen.
 
 use misty_slides_import::presentation::import_presentation;
 use misty_slides_import::properties::{Findings, ImportLimits};

@@ -26,7 +26,7 @@ use misty_docs_layout::compose::compose_page;
 use misty_docs_layout::compose::compose_page_with;
 use misty_docs_layout::document_layout::paginate_document;
 use misty_docs_layout::formatting_marks::FormattingMarks;
-// Separate `use` lines (anti-conflict): the measure tier of `docs/113`.
+// Separate `use` lines (anti-conflict): the measure tier of the design.
 use misty_docs_layout::document_layout::document_page_config;
 use misty_docs_layout::flow::build_galley_for_blocks;
 use misty_docs_layout::measure::PageOutline;
@@ -573,7 +573,7 @@ fn geometry_of_fixtures_matches_the_golden_snapshot() {
     });
     assert_eq!(
         actual, expected,
-        "geometry drifted from the golden (docs/94 H1). If intended, re-bless with \
+        "geometry drifted from the golden. If intended, re-bless with \
          REBLESS_GEOMETRY=1 and review the diff."
     );
 }

@@ -121,7 +121,7 @@ export function ViewsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) 
       label="Views"
       toolbar={[
         <TasksHeader key="header" s={s} lead={lead}>
-          <Button variant="quiet" icon={Plus} onClick={start}>
+          <Button variant="primary" icon={Plus} onClick={start}>
             New view
           </Button>
         </TasksHeader>,

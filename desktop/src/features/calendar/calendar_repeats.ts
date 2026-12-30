@@ -28,6 +28,15 @@ export function isFirstRepeat(item: CalendarEventRecord, day: DayString, timezon
   return day <= fieldsOf(item, timezone).day;
 }
 
+/** What of a repeating item can become its own: from its first repeat on is all of it. */
+export function splitScopesOf(
+  item: CalendarEventRecord,
+  day: DayString,
+  timezone: string,
+): SplitScope[] {
+  return isFirstRepeat(item, day, timezone) ? ["one"] : ["one", "following"];
+}
+
 function withSkips(rule: CalendarRecurrence, days: readonly string[]): CalendarRecurrence {
   const { skip: _, ...rest } = rule;
   return days.length ? { ...rest, skip: [...days] } : rest;

@@ -11,14 +11,9 @@ vi.mock("@misty/work/calls/call_store", async () => {
 });
 
 import { RailAudioControls } from "@misty/ui";
-import { useSavedInputDevice } from "@/features/voice/input_device";
+import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audio_devices";
 import { CallAudioControls } from "./CallAudioControls";
-import {
-  savedCallDevice,
-  useSavedCallAudio,
-  useSavedNoiseReduction,
-  useSavedSpeaker,
-} from "./call_devices";
+import { savedCallDevice, useSavedCallAudio, useSavedNoiseReduction } from "./call_devices";
 import { provideCalls, type CallHome } from "@misty/work/calls/call_home";
 import { useCallStore } from "@misty/work/calls/call_store";
 

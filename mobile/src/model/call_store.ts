@@ -32,7 +32,7 @@ const saved = <T>(name: string, value: T): SavedSetting<T> =>
   );
 
 const presence = createVoicePresence(sendLive);
-export const { useVoicePresence, watchVoicePresence, clearVoicePresence, resetVoicePresence } = presence;
+export const { useVoicePresence, watchVoicePresence, resetVoicePresence } = presence;
 
 function handleVoiceMessage(message: Record<string, unknown>) {
   if (message.type === "voice.full") {

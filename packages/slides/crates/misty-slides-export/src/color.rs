@@ -31,7 +31,7 @@ pub enum ExportError {
 }
 
 impl ExportError {
-    /// The stable diagnostic code, in `docs/20`.
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {
             Self::InvalidValue(_) => "SLIDES-CLE-0001",
@@ -134,7 +134,6 @@ impl AttrValue {
     }
 }
 
-// spec-audit: owner=scrgbClr,srgbClr,hslClr,sysClr,schemeClr,prstClr
 fn value_attributes(value: &ColorValue) -> Vec<(&'static str, Option<AttrValue>)> {
     use AttrValue::{Hex, Int, Percent, Token};
     match *value {
@@ -163,7 +162,6 @@ fn value_attributes(value: &ColorValue) -> Vec<(&'static str, Option<AttrValue>)
 ///
 /// Changing the colour's kind replaces the colour element, so whatever unknown
 /// attributes it had go with it: the edit named that node.
-// spec-audit: owner=scrgbClr,srgbClr,hslClr,sysClr,schemeClr,prstClr
 pub fn set_color(
     tree: &mut XmlTree,
     holder: ElementId,

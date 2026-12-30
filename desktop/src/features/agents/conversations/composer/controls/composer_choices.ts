@@ -5,6 +5,18 @@ import { changeDocument, readDocument } from "@/features/agents/tools/run-state/
 export interface ComposerChoices {
   model: string;
   effort: string;
+  profileId?: string;
+  profileByEngine?: Record<string, string>;
+}
+
+export function profileIdForEngine(
+  choices: ComposerChoices | undefined,
+  engine: string | undefined,
+): string | undefined {
+  if (!choices || !engine) return undefined;
+  const fromMap = choices.profileByEngine?.[engine]?.trim();
+  if (fromMap) return fromMap;
+  return undefined;
 }
 
 const blank = (): ComposerChoices => ({ model: "", effort: "" });
@@ -110,6 +122,8 @@ export async function choicesForTurn(
   ).catch(() => null);
   if (saved) return { ...blank(), ...saved };
   const draft = store.draft;
-  if (draft.model || draft.effort) store.choose(account, conversationId, draft);
+  if (draft.model || draft.effort || draft.profileId || draft.profileByEngine) {
+    store.choose(account, conversationId, draft);
+  }
   return draft;
 }

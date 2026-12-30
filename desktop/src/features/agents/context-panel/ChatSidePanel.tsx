@@ -1,5 +1,5 @@
 import { browserAvailable } from "@/shared/platform/os";
-import { Maximize2, Minimize2, Wrench, Plus } from "lucide-react";
+import { Maximize2, Minimize2, Plus } from "lucide-react";
 import { useContext, useState } from "react";
 import { useShortcutLabel } from "@/features/shortcuts";
 import { registerPanelMenu } from "./use_panel_shortcuts";
@@ -37,6 +37,7 @@ import { useTerminalLive } from "./terminal/terminal_live";
 import { KeptTerminals, terminalWorkers } from "./terminal/KeptTerminals";
 import { useChangeTotals, useChatChanges } from "./chat_activity_api";
 import { chatToolInfo, paneOrder } from "./chat_tools";
+import { CoveringPanelClose } from "./CoveringPanelClose";
 import { useToolShortcuts } from "./ChatTools";
 import {
   sidePanelTabs,
@@ -48,9 +49,11 @@ import {
 import { WorkspaceToolsContext } from "./workspace_tools";
 
 const ChangesPane = lazyTool(() => import("./panes/ChangesPane"));
+const BuildPullRequestsPane = lazyTool(() => import("./panes/BuildPullRequestsPane"));
 const BrowserPane = lazyTool(() => import("./panes/BrowserPane"));
 const FilesPane = lazyTool(() => import("./panes/FilesPane"));
 const TerminalPane = lazyTool(() => import("./panes/TerminalPane"));
+const PortsPane = lazyTool(() => import("./panes/PortsPane"));
 const TasksPane = lazyTool(() => import("./panes/TasksPane"));
 
 const TERMINAL_TAB = "terminal:";
@@ -70,7 +73,7 @@ function usePaneAvailable() {
   return (pane: ChatPane) => {
     if (pane === "browser" && !browserAvailable()) return false;
     if (tools[pane]) return true;
-    return pane !== "simulator";
+    return pane !== "simulator" && pane !== "machine" && pane !== "swarm";
   };
 }
 
@@ -194,6 +197,13 @@ function OpenPane(props: {
             conversationId={props.conversationId}
           />
         );
+      case "prs":
+        return (
+          <BuildPullRequestsPane
+            key={`${props.conversationId}:${props.tabId}`}
+            conversationId={props.conversationId}
+          />
+        );
       case "browser":
         return <BrowserPane conversationId={props.conversationId} />;
       case "files":
@@ -207,9 +217,13 @@ function OpenPane(props: {
         );
       case "terminal":
         return <TerminalPane conversationId={props.conversationId} />;
+      case "ports":
+        return <PortsPane conversationId={props.conversationId} />;
       case "tasks":
         return <TasksPane key={props.tabId} conversationId={props.conversationId} />;
       case "simulator":
+      case "machine":
+      case "swarm":
         return null;
     }
   })();
@@ -335,6 +349,7 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
   const hide = useShortcutLabel("rightPanel.toggle");
   return (
     <FramedBar
+      className="pl-(--ui-bar-inset)"
       start={
         <TabStrip
           inline
@@ -427,14 +442,11 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
           {widened ? <Minimize2 /> : <Maximize2 />}
         </IconButton>
       ) : null}
-      <IconButton
-        label="Toolkit"
-        aria-pressed={true}
+      <CoveringPanelClose
+        name="Toolkit"
         shortcut={hide || undefined}
-        onClick={() => panel.togglePanel()}
-      >
-        <Wrench />
-      </IconButton>
+        onClose={() => panel.togglePanel()}
+      />
     </FramedBar>
   );
 }

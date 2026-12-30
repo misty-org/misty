@@ -9,7 +9,7 @@
 //!
 //! | Rule | Evidence |
 //! | --- | --- |
-//! | A line's height is the face's `usWinAscent` plus `usWinDescent` at its largest run, times the line spacing percentage; points replace it | **Inferred**: PowerPoint's single spacing matches Windows' line metrics; to be measured against `DEC-17`'s PDFs |
+//! | A line's height is the face's `usWinAscent` plus `usWinDescent` at its largest run, times the line spacing percentage; points replace it | **Inferred**: PowerPoint's single spacing matches Windows' line metrics; to be measured against the PDFs |
 //! | Extra height from spacing goes above the baseline | **Inferred** |
 //! | `spcBef` and `spcAft` as a percentage are of the first line's single height | **Inferred**: ECMA-376 21.1.2.2.11 says "of the text size" without saying which |
 //! | `spcBef` of the first paragraph and `spcAft` of the last apply only with `spcFirstLastPara` | ECMA-376 21.1.2.1.1 |
@@ -24,7 +24,7 @@
 //! | A highlight fills each glyph run's advance, from the face's ascent above the baseline to its descent below, behind every glyph of the body | ECMA-376 21.1.2.3.4 names `highlight`; the extent is **Inferred** from how PowerPoint draws, not measured |
 //!
 //! Not yet here: tabs, columns, vertical and rotated text, autofit's scale,
-//! kinsoku, bidi reordering across runs. Each is a row in `docs/14`.
+//! kinsoku, bidi reordering across runs. Each is a row in the design.
 
 use skrifa::raw::TableProvider;
 use skrifa::{FontRef, MetadataProvider, instance::LocationRef, prelude::Size};

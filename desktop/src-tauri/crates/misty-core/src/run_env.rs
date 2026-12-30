@@ -30,6 +30,14 @@ fn is_blocked_inherited_env(key: &str) -> bool {
         || key.starts_with("SENTRY_")
 }
 
+/// What a variable of Misty's own surroundings holds, trimmed, unless that is nothing.
+pub fn non_empty_env(name: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
 fn text(value: &OsString) -> Option<String> {
     value.to_str().map(str::to_owned)
 }

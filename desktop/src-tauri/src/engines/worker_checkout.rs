@@ -51,9 +51,6 @@ fn permitted(id: &str, parent: &Value, child: &Value) -> bool {
         && child["permission_mode"] == "supervised"
         && child["collaboration_mode"] == "act"
         && engine_modes::of_request(child).is_some_and(|mode| mode.kind == ModeKind::Asks)
-        && !child["device_contexts"]
-            .as_array()
-            .is_some_and(|list| !list.is_empty())
         && ["resumed_from", "browser", "buddy"]
             .iter()
             .all(|key| child[*key].is_null())
@@ -165,7 +162,6 @@ mod tests {
             ("parent_run_id", json!("unknown")),
             ("conversation_id", json!("chat")),
             ("permission_mode", json!("full-access")),
-            ("device_contexts", json!([{}])),
         ] {
             let mut invalid = child.clone();
             invalid[key] = value;

@@ -1,6 +1,6 @@
 //! Table of contents — generating one, and the two updates Word offers.
 //!
-//! Word and ONLYOFFICE both split updating a table of contents exactly one way:
+//! Word splits updating a table of contents exactly one way:
 //! **update page numbers only**, which keeps the entries and re-reads the
 //! pagination, and **update the entire table**, which rebuilds the entries from
 //! the heading outline. The lowering of all three gestures is
@@ -137,7 +137,7 @@ impl WasmDocument {
 impl WasmDocument {
     /// Updates a table of contents. `mode` is `"pageNumbers"` (re-read the
     /// pagination, keep the entries) or `"entire"` (rebuild the entries from the
-    /// heading outline) — the split Word and ONLYOFFICE both offer.
+    /// heading outline) — the split Word offers.
     ///
     /// `id` is the 32-hex field-range id from
     /// [`fieldRangeSpans`](Self::field_range_spans); passing an empty string
@@ -380,7 +380,7 @@ impl WasmDocument {
 
     /// Marks every paragraph the selection `start..end` touches at contents
     /// level `level` (1..=9) without restyling it, or — with `-1` — as "Do not
-    /// show in table of contents" (ONLYOFFICE's References ▸ Add text). One
+    /// show in table of contents" (Word's References ▸ Add Text). One
     /// undoable action. **O(document)** for the walks that find them.
     ///
     /// # Errors

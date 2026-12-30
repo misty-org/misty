@@ -1,5 +1,6 @@
 use std::sync::{Mutex, OnceLock};
 
+pub(crate) use misty_core::clock::now_ms;
 use tauri::{AppHandle, Manager};
 
 static SHARED: OnceLock<Mutex<rusqlite::Connection>> = OnceLock::new();
@@ -32,11 +33,4 @@ pub fn with<T>(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     work(&mut connection)
-}
-
-pub(crate) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
 }

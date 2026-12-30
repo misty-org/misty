@@ -24,9 +24,9 @@
 //!   that fires on healthy documents is one every caller learns to ignore, and
 //!   an ignored report is worse than none.
 //! - **The disposition pair is chosen per finding, never per mode.** Each call
-//!   site states what happened to that construct, and only the nine pairs doc 35
-//!   admits can be expressed at all ([`Disposition`]) — an illegal pair is
-//!   unrepresentable rather than validated after the fact.
+//!   site states what happened to that construct, and only the nine pairs the
+//!   design admits can be expressed at all ([`Disposition`]) — an illegal pair
+//!   is unrepresentable rather than validated after the fact.
 
 use std::collections::BTreeMap;
 
@@ -212,7 +212,7 @@ impl Reporter {
 mod tests {
     use super::*;
 
-    // The guard that every `Disposition` projects onto exactly one of doc 35's
+    // The guard that every `Disposition` projects onto exactly one of the
     // nine legal pairs lives with the definition, in `misty-docs-import`'s
     // `report` module: the enum has one home, so its contract test has one home.
 

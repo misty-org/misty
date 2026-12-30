@@ -1,11 +1,12 @@
 import { Fragment, useState, type ReactNode } from "react";
 import {
-  FoldChevron,
   NavBranch,
   SplitHandle,
   SplitPane,
   SplitPanes,
   NavList,
+  NavRowEnd,
+  NavRowFold,
   NavRowLabel,
   NavRowCount,
   OverflowFadeText,
@@ -15,7 +16,7 @@ import {
   RowTools,
   Text,
   cn,
-  useTouch,
+  usePointerDrag,
   type WorkbenchRow,
   type WorkbenchSection,
 } from "@misty/ui";
@@ -62,8 +63,13 @@ export function WorkRowItem({
   nested?: boolean;
   fold?: WorkbenchRow["foldable"];
 }) {
-  const touch = useTouch();
   const [menuOpen, setMenuOpen] = useState(false);
+  const drag = usePointerDrag({
+    id: row.id,
+    label: row.title,
+    scope: "sidebar-chat",
+    carries: row.route ? { "workspace-place": row.route } : undefined,
+  });
 
   if (row.content) {
     return <div data-workbench-row="">{row.content}</div>;
@@ -76,13 +82,15 @@ export function WorkRowItem({
       hover="row"
       tone="chrome"
       selected={hasActiveFill}
-      className={cn("group/nav-row", nested && "ms-4.5")}
+      className={cn("group/nav-row", nested && "ms-6.5")}
       data-workbench-row=""
     >
       <Pressable
         type="button"
         aria-current={row.current ? "page" : undefined}
-        className="flex min-w-0 flex-1 items-center gap-(--ui-row-gap) self-stretch text-left text-control after:absolute after:inset-0 after:rounded-md after:content-['']"
+        className="flex min-w-0 items-center gap-(--ui-row-gap) self-stretch text-left text-control after:absolute after:inset-0 after:rounded-md after:content-['']"
+        data-reorder-handle={row.route ? "" : undefined}
+        onPointerDown={row.route ? drag : undefined}
         onClick={row.onOpen}
         aria-description={row.count !== undefined ? String(row.count) : undefined}
         aria-label={row.detail ? `${row.title}, ${row.detail}` : row.title}
@@ -103,9 +111,10 @@ export function WorkRowItem({
         )}
         <StatusMark dot={row.statusDot} />
       </Pressable>
-      {row.trailingBadge}
+      {fold && <NavRowFold name={row.title} open={fold.open} onToggle={fold.onToggle} />}
+      <NavRowEnd>{row.trailingBadge}</NavRowEnd>
       {row.actions ? (
-        <div className={cn("relative flex shrink-0 items-center justify-end", !touch && "w-6")}>
+        <div className="relative flex w-6 shrink-0 items-center justify-end">
           <RowTools reveal={menuOpen ? "always" : "hover"}>
             <RowActions
               label={`${row.title} actions`}
@@ -118,28 +127,15 @@ export function WorkRowItem({
           </RowTools>
         </div>
       ) : null}
-      {fold && (
-        <Pressable
-          wash="text"
-          aria-label={(fold.open ? "Collapse " : "Expand ") + row.title}
-          aria-expanded={fold.open}
-          onClick={fold.onToggle}
-          className="relative flex size-6 shrink-0 items-center justify-center rounded text-cream-muted hover:text-cream focus-visible:text-cream"
-        >
-          <FoldChevron open={fold.open} />
-        </Pressable>
-      )}
     </RowItem>
   );
 }
 
 function WorkSidebarSection({
   section,
-  count,
   checklist,
 }: {
   section: WorkbenchSection;
-  count?: number;
   checklist?: ReactNode;
 }) {
   const groups = groupRows(section.rows);
@@ -150,21 +146,26 @@ function WorkSidebarSection({
       data-sidebar-section={section.id}
       className="flex h-full min-h-0 flex-col gap-0.5"
     >
-      <div className="group/section flex h-(--ui-heading-height) shrink-0 items-center justify-between gap-1 px-(--ui-row-inset)">
+      <div
+        data-sidebar-section-header=""
+        className="group/section flex h-(--ui-heading-height) shrink-0 items-center justify-between gap-1 px-(--ui-row-inset)"
+      >
         <Text
           as="h2"
           bare
-          aria-label={`${section.title} ${count ?? groups.length}`}
+          aria-label={
+            section.counted === false ? section.title : `${section.title} ${groups.length}`
+          }
           size="caption"
           tone="muted"
           weight="medium"
           className="flex min-w-0 items-center gap-1.5 opacity-70"
         >
           <OverflowFadeText>{section.title}</OverflowFadeText>
-          <NavRowCount count={count ?? groups.length} />
+          {section.counted === false ? null : <NavRowCount count={groups.length} />}
         </Text>
         {section.tools ? (
-          <div className="flex items-center gap-0.5 opacity-70">
+          <div className="flex items-center opacity-70">
             <RowTools reveal="always">{section.tools}</RowTools>
           </div>
         ) : null}
@@ -215,81 +216,36 @@ function toggleSection(collapsed: readonly string[], id: string): string[] {
   return collapsed.includes(id) ? collapsed.filter((value) => value !== id) : [...collapsed, id];
 }
 
-export type WorkSidebarSectionId = "workspaces" | "activity" | "bots";
+type WorkSidebarSectionId = "workspaces" | "activity" | "bots";
 
-export const DEFAULT_WORK_SIDEBAR_ORDER: readonly WorkSidebarSectionId[] = [
+const DEFAULT_WORK_SIDEBAR_ORDER: readonly WorkSidebarSectionId[] = [
   "workspaces",
   "activity",
   "bots",
 ];
 
-const SIDEBAR_ORDER_KEY = "misty.work.sidebar-order.v1";
-
-export function loadWorkSidebarOrder(): WorkSidebarSectionId[] {
-  if (typeof window === "undefined") return [...DEFAULT_WORK_SIDEBAR_ORDER];
-  try {
-    const raw = window.localStorage.getItem(SIDEBAR_ORDER_KEY);
-    if (!raw) return [...DEFAULT_WORK_SIDEBAR_ORDER];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [...DEFAULT_WORK_SIDEBAR_ORDER];
-    const valid: WorkSidebarSectionId[] = [];
-    for (const item of parsed) {
-      if (
-        (item === "workspaces" || item === "activity" || item === "bots") &&
-        !valid.includes(item)
-      ) {
-        valid.push(item);
-      }
-    }
-    for (const fallback of DEFAULT_WORK_SIDEBAR_ORDER) {
-      if (!valid.includes(fallback)) valid.push(fallback);
-    }
-    return valid;
-  } catch {
-    return [...DEFAULT_WORK_SIDEBAR_ORDER];
-  }
-}
-
-export function saveWorkSidebarOrder(order: readonly WorkSidebarSectionId[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SIDEBAR_ORDER_KEY, JSON.stringify(order));
-  } catch {
-    // Ignore storage quota errors in private contexts.
-  }
-}
-
 export function WorkSidebarList({
   workspaces,
   activity,
   bots,
-  activityCount,
   checklist,
 }: {
   workspaces?: WorkbenchSection;
   activity?: WorkbenchSection;
   bots?: WorkbenchSection;
-  activityCount?: number;
   checklist?: ReactNode;
 }) {
-  const touch = useTouch();
-  // Touch rows are taller, so leave room for the three Activity groups.
-  const sizes = touch
-    ? { workspaces: 35, activity: 47, bots: 18 }
-    : { workspaces: 46, activity: 27, bots: 27 };
+  const sizes = { workspaces: 46, activity: 27, bots: 27 };
 
   const visibleIds = DEFAULT_WORK_SIDEBAR_ORDER.filter((id) => {
     if (id === "activity") return Boolean(activity);
     if (id === "bots") return Boolean(bots);
     return Boolean(workspaces);
   });
-  const sectionMap: Record<WorkSidebarSectionId, { section: WorkbenchSection; count?: number }> = {
-    workspaces: { section: workspaces ?? { id: "workspaces", title: "Workspaces", rows: [] } },
-    activity: {
-      section: activity ?? { id: "activity", title: "Activity", rows: [] },
-      count: activityCount,
-    },
-    bots: { section: bots ?? { id: "bots", title: "Bots", rows: [] } },
+  const sectionMap: Record<WorkSidebarSectionId, WorkbenchSection> = {
+    workspaces: workspaces ?? { id: "workspaces", title: "Workspaces", rows: [] },
+    activity: activity ?? { id: "activity", title: "Activity", rows: [] },
+    bots: bots ?? { id: "bots", title: "Bots", rows: [] },
   };
   const autoSaveId =
     visibleIds.length === 3
@@ -305,9 +261,9 @@ export function WorkSidebarList({
     >
       <SplitPanes direction="vertical" autoSaveId={autoSaveId}>
         {visibleIds.map((id, index) => {
-          const entry = sectionMap[id];
+          const section = sectionMap[id];
           const nextId = visibleIds[index + 1];
-          const nextTitle = nextId ? sectionMap[nextId].section.title : "";
+          const nextTitle = nextId ? sectionMap[nextId].title : "";
           const defaultSize =
             visibleIds.length === 3
               ? sizes[id]
@@ -324,15 +280,14 @@ export function WorkSidebarList({
                 className={cn(index > 0 && "pt-2", index < visibleIds.length - 1 && "pb-2")}
               >
                 <WorkSidebarSection
-                  section={entry.section}
-                  count={entry.count}
+                  section={section}
                   checklist={id === "workspaces" ? checklist : undefined}
                 />
               </SplitPane>
               {nextId ? (
                 <SplitHandle
                   direction="vertical"
-                  label={`Resize ${entry.section.title} and ${nextTitle}`}
+                  label={`Resize ${section.title} and ${nextTitle}`}
                   seam
                 />
               ) : null}

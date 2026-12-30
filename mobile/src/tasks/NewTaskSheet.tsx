@@ -18,14 +18,21 @@ import { useWriting } from "./writing/use_writing";
 import { PeopleToMention, WritingBar } from "./writing/WritingBar";
 
 /** Writes a new task. It starts where the list is: in the open team, and as the open view and its filter hold it. */
-export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /** What it starts with, such as the column it was added under. */ start?: Partial<TaskDraft>; onClose: () => void }) {
+export function NewTaskSheet(props: { open: boolean; /** What it starts with, such as the column it was added under. */ start?: Partial<TaskDraft>; onClose: () => void }) {
+  if (!props.open) return null;
+  return <OpenNewTaskSheet {...props} />;
+}
+
+function OpenNewTaskSheet({ open, start: from, onClose }: { open: boolean; start?: Partial<TaskDraft>; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const { scope, view, filter } = useTaskView();
   const labels = useTasks((state) => state.labels);
   const records = useSpaces((state) => state.records);
   const teams = useSpaceTeams().filter(isActive);
   const projects = useTasks((state) => state.projects);
-  const { ready: read, problem: unread, load } = useTasks();
+  const read = useTasks((state) => state.ready);
+  const unread = useTasks((state) => state.problem);
+  const load = useTasks((state) => state.load);
   const [field, setField] = useState<TaskField>();
   const [templating, setTemplating] = useState(false);
   const [templateId, setTemplateId] = useState<string>();

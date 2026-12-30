@@ -278,17 +278,6 @@ export function taskIsOpen(task: Pick<SpaceTask, "status">): boolean {
   return task.status !== "done" && task.status !== "canceled";
 }
 
-export interface TaskFeedItem {
-  id: string;
-  kind: string;
-  task: TaskSummary;
-  actor_user_id?: string;
-  actor_github?: string;
-  data?: Record<string, unknown>;
-  body?: string;
-  created_at: string;
-}
-
 export type TeamRole = "admin" | "member";
 
 export interface TeamMember {

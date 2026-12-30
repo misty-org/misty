@@ -6,7 +6,7 @@ pub mod translate;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde::de::DeserializeOwned;
@@ -29,6 +29,7 @@ use crate::engine::ids::{RequestId, TurnId};
 use crate::engine::modes::{self, ModeSupport};
 use crate::engine::output::{EngineOutput, OutputSink};
 use crate::engine::transport::{ProcessControl, Spawner, Stdin};
+use misty_core::clock::now_ms;
 
 use lifecycle::{ensure_process, send_turn, shut, snapshot_of};
 use protocol as wire;
@@ -42,13 +43,6 @@ pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
 pub type Skills = Arc<dyn Fn(&str) -> Vec<(String, String)> + Send + Sync>;
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
-}
 
 pub fn needs_own_turn(text: &str) -> bool {
     let text = text.trim_start();
@@ -82,6 +76,7 @@ pub struct CodexAdapter {
     observer: Option<Observer>,
     skills: Option<Skills>,
     thread_config: Value,
+    pending_rollback_before_turn: Option<String>,
     interrupt_timeout: Duration,
     client_version: String,
     bot_lockdown: Option<BotLockdownConfig>,
@@ -95,6 +90,7 @@ impl CodexAdapter {
             observer: None,
             skills: None,
             thread_config: Value::Null,
+            pending_rollback_before_turn: None,
             interrupt_timeout: INTERRUPT_TIMEOUT,
             client_version: env!("CARGO_PKG_VERSION").to_owned(),
             bot_lockdown: None,
@@ -116,7 +112,16 @@ impl CodexAdapter {
         self
     }
 
-    pub fn with_thread_config(mut self, config: Value) -> Self {
+    pub fn with_thread_config(mut self, mut config: Value) -> Self {
+        if let Some(obj) = config.as_object_mut() {
+            if let Some(before) = obj
+                .remove("misty_rollback_before_turn")
+                .and_then(|value| value.as_str().map(str::to_owned))
+                .filter(|value| !value.is_empty())
+            {
+                self.pending_rollback_before_turn = Some(before);
+            }
+        }
         self.thread_config = config;
         self
     }
@@ -127,9 +132,15 @@ impl CodexAdapter {
     }
 
     pub fn open(&self, input: OpenSession, out: OutputSink) -> CodexSession {
+        let pending_fork = input
+            .resume
+            .as_ref()
+            .filter(|native| native.fork && !native.session_id.is_empty())
+            .cloned();
         let native = input
             .resume
             .as_ref()
+            .filter(|native| !native.fork && !native.session_id.is_empty())
             .map(|native| native.session_id.clone());
         let plan = args::native_mode(&input.policy).plan;
         let shared = Arc::new(Shared {
@@ -147,6 +158,8 @@ impl CodexAdapter {
                 open: input,
                 relaunch: false,
                 opened_sandbox: None,
+                pending_fork,
+                pending_rollback_before_turn: self.pending_rollback_before_turn.clone(),
             }),
             proc: tokio::sync::Mutex::new(None),
             waiters: Mutex::new(HashMap::new()),
@@ -192,6 +205,8 @@ pub(super) struct Launch {
     pub(super) open: OpenSession,
     pub(super) relaunch: bool,
     pub(super) opened_sandbox: Option<String>,
+    pub(super) pending_fork: Option<NativeSession>,
+    pub(super) pending_rollback_before_turn: Option<String>,
 }
 
 pub(super) struct Proc {
@@ -489,6 +504,248 @@ impl CodexSession {
         self.shared.call(method, params, Some(CALL_TIMEOUT)).await
     }
 
+    pub fn cached_goal(&self) -> Option<wire::ThreadGoal> {
+        self.shared.state(|state| state.goal())
+    }
+
+    pub fn subagent_thread_id(&self, subagent_id: &str) -> Option<String> {
+        self.shared
+            .state(|state| state.child_thread_for(subagent_id).map(str::to_owned))
+    }
+
+    pub fn all_subagent_threads(&self) -> HashMap<String, String> {
+        self.shared.state(|state| state.child_threads())
+    }
+
+    pub async fn goal_get(&self, refresh: bool) -> Result<Option<wire::ThreadGoal>, String> {
+        if !refresh {
+            if let Some(cached) = self.cached_goal() {
+                return Ok(Some(cached));
+            }
+        }
+        let Some(thread_id) = self.native_session() else {
+            return Ok(self.cached_goal());
+        };
+        if !self.running().await {
+            return Ok(self.cached_goal());
+        }
+        let params = wire::ThreadGoalGetParams { thread_id };
+        match self
+            .shared
+            .call(
+                wire::client_request::THREAD_GOAL_GET,
+                to_value(&params),
+                Some(CALL_TIMEOUT),
+            )
+            .await
+        {
+            Ok(response) => {
+                let goal = translate::parse_goal_value(&response, now_ms());
+                self.shared.state(|state| state.set_goal(goal.clone()));
+                Ok(goal)
+            }
+            Err(CallError::Refused { code: -32601, .. }) => Ok(self.cached_goal()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    pub async fn goal_set(
+        &self,
+        objective: String,
+        token_budget: Option<u64>,
+        status: Option<wire::CodexGoalStatus>,
+    ) -> Result<wire::ThreadGoal, String> {
+        let trimmed = objective.trim().to_owned();
+        if trimmed.is_empty() {
+            return Err("Enter a goal before saving.".into());
+        }
+        let Some(thread_id) = self.native_session() else {
+            return Err("no_session: Codex hasn't opened a thread for this chat yet.".into());
+        };
+        ensure_process(&self.shared).await?;
+        let existing = self.cached_goal();
+        let effective_budget =
+            token_budget.or_else(|| existing.as_ref().and_then(|g| g.token_budget));
+        let params = wire::ThreadGoalSetParams {
+            thread_id,
+            objective: Some(trimmed.clone()),
+            status,
+            token_budget: effective_budget,
+        };
+        match self
+            .shared
+            .call(
+                wire::client_request::THREAD_GOAL_SET,
+                to_value(&params),
+                Some(CALL_TIMEOUT),
+            )
+            .await
+        {
+            Ok(response) => {
+                let now = now_ms();
+                let goal = translate::parse_goal_value(&response, now).unwrap_or_else(|| {
+                    let prev = existing.unwrap_or_default();
+                    wire::ThreadGoal {
+                        objective: trimmed,
+                        status: status.unwrap_or(if prev.objective.is_empty() {
+                            wire::CodexGoalStatus::Active
+                        } else {
+                            prev.status
+                        }),
+                        token_budget: effective_budget,
+                        tokens_used: prev.tokens_used,
+                        time_used_seconds: prev.time_used_seconds,
+                        updated_at: now / 1000,
+                    }
+                });
+                self.shared
+                    .state(|state| state.set_goal(Some(goal.clone())));
+                Ok(goal)
+            }
+            Err(CallError::Refused {
+                code: -32601,
+                message,
+            }) => Err(format!("method_not_found: {message}")),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    pub async fn goal_pause(&self) -> Result<wire::ThreadGoal, String> {
+        let existing = match self.cached_goal() {
+            Some(goal) => goal,
+            None => self
+                .goal_get(true)
+                .await?
+                .ok_or_else(|| "no_goal: No goal is set for this conversation.".to_owned())?,
+        };
+        self.goal_set(
+            existing.objective,
+            existing.token_budget,
+            Some(wire::CodexGoalStatus::Paused),
+        )
+        .await
+    }
+
+    pub async fn goal_resume(&self) -> Result<wire::ThreadGoal, String> {
+        let existing = match self.cached_goal() {
+            Some(goal) => goal,
+            None => self
+                .goal_get(true)
+                .await?
+                .ok_or_else(|| "no_goal: No goal is set for this conversation.".to_owned())?,
+        };
+        if existing.status == wire::CodexGoalStatus::Complete {
+            return Err("This goal is already complete.".into());
+        }
+        self.goal_set(
+            existing.objective,
+            existing.token_budget,
+            Some(wire::CodexGoalStatus::Active),
+        )
+        .await
+    }
+
+    pub async fn goal_clear(&self) -> Result<(), String> {
+        let Some(thread_id) = self.native_session() else {
+            self.shared.state(|state| state.set_goal(None));
+            return Ok(());
+        };
+        if !self.running().await {
+            self.shared.state(|state| state.set_goal(None));
+            return Ok(());
+        }
+        let params = wire::ThreadGoalClearParams { thread_id };
+        match self
+            .shared
+            .call(
+                wire::client_request::THREAD_GOAL_CLEAR,
+                to_value(&params),
+                Some(CALL_TIMEOUT),
+            )
+            .await
+        {
+            Ok(_) | Err(CallError::Refused { code: -32601, .. }) => {
+                self.shared.state(|state| state.set_goal(None));
+                Ok(())
+            }
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    pub async fn list_background_terminals(&self) -> Vec<Value> {
+        let Some(thread_id) = self.native_session() else {
+            return Vec::new();
+        };
+        if !self.running().await {
+            return Vec::new();
+        }
+        let params = wire::ThreadBackgroundTerminalsListParams { thread_id };
+        let Ok(response) = self
+            .shared
+            .call(
+                wire::client_request::THREAD_BACKGROUND_TERMINALS_LIST,
+                to_value(&params),
+                Some(Duration::from_secs(5)),
+            )
+            .await
+        else {
+            return Vec::new();
+        };
+        response
+            .get("terminals")
+            .or_else(|| response.get("items"))
+            .or_else(|| response.get("processes"))
+            .and_then(Value::as_array)
+            .cloned()
+            .or_else(|| response.as_array().cloned())
+            .unwrap_or_default()
+    }
+
+    pub async fn terminate_background_terminal(&self, terminal_id: &str) -> Result<(), String> {
+        let Some(thread_id) = self.native_session() else {
+            return Err("Codex isn't running for this chat.".into());
+        };
+        if !self.running().await {
+            return Err("Codex isn't running for this chat.".into());
+        }
+        let params = wire::ThreadBackgroundTerminalsTerminateParams {
+            thread_id,
+            terminal_id: Some(terminal_id.to_owned()),
+            process_id: Some(terminal_id.to_owned()),
+        };
+        self.shared
+            .call(
+                wire::client_request::THREAD_BACKGROUND_TERMINALS_TERMINATE,
+                to_value(&params),
+                Some(CALL_TIMEOUT),
+            )
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    pub async fn clean_background_terminals(&self) -> Result<(), String> {
+        let Some(thread_id) = self.native_session() else {
+            return Ok(());
+        };
+        if !self.running().await {
+            return Ok(());
+        }
+        let params = wire::ThreadBackgroundTerminalsCleanParams { thread_id };
+        match self
+            .shared
+            .call(
+                wire::client_request::THREAD_BACKGROUND_TERMINALS_CLEAN,
+                to_value(&params),
+                Some(CALL_TIMEOUT),
+            )
+            .await
+        {
+            Ok(_) | Err(CallError::Refused { code: -32601, .. }) => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
     pub async fn answer_by(
         &self,
         request: RequestId,
@@ -783,13 +1040,13 @@ impl EngineSession for CodexSession {
                 .map_err(AdapterError::Transport)?;
             let params = {
                 let launch = lock(&self.shared.launch);
-                wire::ThreadForkParams {
-                    cwd: Some(launch.open.folder.to_string_lossy().into_owned()),
-                    exclude_turns: Some(true),
-                    last_turn_id: input.native_turn.clone(),
-                    thread_id: thread,
-                    ..Default::default()
-                }
+                args::thread_fork(
+                    &launch.open,
+                    &self.shared.thread_config,
+                    &thread,
+                    input.native_turn.clone(),
+                    input.target_folder.clone(),
+                )
             };
             let forked = self
                 .shared

@@ -42,7 +42,7 @@ static HASHED: RwLock<Vec<(&'static [u8], String)>> = RwLock::new(Vec::new());
 
 /// Whether two faces are one: the same address, or the same bytes. A `const`
 /// family's `include_bytes!` may be copied per codegen unit, so address alone
-/// can miss a bundled face (`CI-16`). Lengths differ between faces, so the
+/// can miss a bundled face. Lengths differ between faces, so the
 /// byte compare runs only for the face itself.
 fn same_face(a: &[u8], b: &[u8]) -> bool {
     core::ptr::eq(a, b) || a == b
@@ -160,7 +160,7 @@ pub fn glyph_outline(face: &[u8], id: u32, size: f32, out: &mut Vec<OutlineOp>) 
     };
     // Drawn in font units and scaled here: a slide asks for sizes in EMU, a 44 pt
     // em being 558,800, and a CFF outline scaled that far overflows skrifa's 16.16
-    // fixed point and comes out upside down (FH-01).
+    // fixed point and comes out upside down.
     let upem = font
         .head()
         .map_or(1000.0, |h| f32::from(h.units_per_em().max(16)));

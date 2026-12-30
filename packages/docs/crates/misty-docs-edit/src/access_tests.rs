@@ -3,7 +3,7 @@
 //! Guards for a participant's access level.
 //!
 //! Every one of these **creates the condition** rather than inheriting it: a guard that passes
-//! because the fixture happened to be read-only tells you nothing (`SKILL` §4). The mutations
+//! because the fixture happened to be read-only tells you nothing. The mutations
 //! that drove each of them red are recorded in the commit message.
 
 use super::*;
@@ -141,7 +141,7 @@ fn document_holding_a_suggestion() -> Document {
 /// Run 31 keeps its id, which is not cosmetic — the projections compare inlines by full
 /// equality, `NodeId` included, so an accept that re-minted the run would not be recognised as
 /// an accept at all. `protection`'s own guards assert that sensitivity and that
-/// `is_tracked_only` has shared it since ADR-052.
+/// `is_tracked_only` has shared it.
 fn accept_the_suggestion() -> Operation {
     review(vec![run(11, "abcdefgh"), run(31, "!")])
 }
@@ -174,11 +174,11 @@ fn untracked_typing_in_the_review_vehicle() -> Operation {
 
 #[test]
 fn a_room_s_guest_cannot_lift_a_restriction_and_a_local_reader_still_can() {
-    // The defect `152` §10 Q5 recorded and ADR-059 named: "anyone who can open a document can
+    // The defect the design recorded and the design named: "anyone who can open a document can
     // lift its restriction, which is correct for an unpassworded Word restriction and wrong for
     // a room". BOTH halves are asserted, because fixing one by breaking the other is the easy
-    // mistake — a local reader must keep the authority ADR-052 gave them, or `readOnly` becomes
-    // a one-way door again.
+    // mistake — a local reader must keep the authority the design gave them, or `readOnly`
+    // becomes a one-way door again.
     let document = document(Some(DocumentProtectionEdit::ReadOnly));
     for op in [lift(), impose(DocumentProtectionEdit::Comments)] {
         // The standalone mode, unchanged: no session, no grant, the reader holds the bytes.
@@ -289,7 +289,7 @@ fn a_read_only_participant_is_refused_on_an_unprotected_document() {
 
 #[test]
 fn comment_suggest_and_type_travel_as_one_operation_and_are_told_apart_exactly() {
-    // ADR-052's hard part, now as an ACCESS question. All three of these are
+    // The hard part, now as an ACCESS question. All three of these are
     // `UpdateReviewState`, so a rule that looked at the variant would have to allow or forbid
     // all three; the projections decide it exactly, with no heuristic.
     let document = document(None);
@@ -546,7 +546,7 @@ fn the_relay_s_document_free_answer_never_refuses_what_a_replica_allows() {
 
 #[test]
 fn a_batch_is_judged_on_its_worst_operation() {
-    // ADR-052's batch rule, for the access authority too: otherwise a permitted comment carries
+    // The batch rule, for the access authority too: otherwise a permitted comment carries
     // an edit in behind it. Asserted in both orders, because a check that stopped at the first
     // answer would pass one of them.
     let document = document(None);
@@ -604,7 +604,7 @@ fn a_capability_a_peer_does_not_understand_is_not_granted() {
 #[test]
 fn the_document_s_policy_and_the_participant_s_grant_are_enforced_independently() {
     // The two authorities, crossed. Four cells and four different answers: the whole reason
-    // `152` §10 Q5 says they must not be collapsed into one.
+    // the design says they must not be collapsed into one.
     let unprotected = document(None);
     let protected = document(Some(DocumentProtectionEdit::ReadOnly));
     let ops = [typing()];

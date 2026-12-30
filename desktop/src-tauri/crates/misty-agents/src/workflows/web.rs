@@ -10,8 +10,83 @@ use serde_json::{json, Value};
 
 const MOST_BYTES: usize = 25 * 1024 * 1024;
 const MOST_REDIRECTS: usize = 5;
+const MIN_SECRET_MATCH_LEN: usize = 6;
 
-async fn addresses(url: &url::Url) -> Result<(String, Vec<SocketAddr>), String> {
+#[derive(Clone)]
+pub(crate) struct SecretDomainRule {
+    pub name: String,
+    pub value: String,
+    pub allowed_domains: Vec<String>,
+}
+
+pub(crate) fn host_matches_allowed_domains(host: &str, allowed_domains: &[String]) -> bool {
+    if allowed_domains.is_empty() {
+        return true;
+    }
+    let clean_host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    for raw in allowed_domains {
+        let pattern = raw
+            .trim()
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .split('/')
+            .next()
+            .unwrap_or("")
+            .split(':')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('.')
+            .to_ascii_lowercase();
+        if pattern.is_empty() {
+            continue;
+        }
+        if let Some(suffix) = pattern.strip_prefix("*.") {
+            if !suffix.is_empty()
+                && clean_host.len() > suffix.len()
+                && clean_host.ends_with(suffix)
+                && clean_host.as_bytes()[clean_host.len() - suffix.len() - 1] == b'.'
+            {
+                return true;
+            }
+        } else if clean_host == pattern {
+            return true;
+        }
+    }
+    false
+}
+
+fn check_secret_domains(
+    host: &str,
+    url: &url::Url,
+    headers: &HeaderMap,
+    body: Option<&[u8]>,
+    rules: &[SecretDomainRule],
+) -> Result<(), String> {
+    for rule in rules {
+        if rule.allowed_domains.is_empty() || rule.value.len() < MIN_SECRET_MATCH_LEN {
+            continue;
+        }
+        let needle = rule.value.as_bytes();
+        let in_url = url.as_str().contains(&rule.value);
+        let in_headers = headers
+            .values()
+            .any(|v| v.as_bytes().windows(needle.len()).any(|w| w == needle));
+        let in_body = body.is_some_and(|b| b.windows(needle.len()).any(|w| w == needle));
+        if (in_url || in_headers || in_body)
+            && !host_matches_allowed_domains(host, &rule.allowed_domains)
+        {
+            return Err(format!(
+                "Secret {} is restricted to {} and cannot be sent to {host}.",
+                rule.name,
+                rule.allowed_domains.join(", ")
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Looks a name up and refuses the ones that lead to this computer or its network.
+pub(crate) async fn addresses(url: &url::Url) -> Result<(String, Vec<SocketAddr>), String> {
     let host = url
         .host_str()
         .ok_or("That address has no host.")?
@@ -38,7 +113,7 @@ async fn addresses(url: &url::Url) -> Result<(String, Vec<SocketAddr>), String> 
     Ok((host, found))
 }
 
-pub(crate) async fn send(asked: Value) -> Result<Value, String> {
+pub(crate) async fn send(asked: Value, secret_rules: &[SecretDomainRule]) -> Result<Value, String> {
     let mut url = url::Url::parse(asked["url"].as_str().unwrap_or_default())
         .map_err(|_| "That isn't a web address.".to_owned())?;
     let mut method =
@@ -68,6 +143,7 @@ pub(crate) async fn send(asked: Value) -> Result<Value, String> {
                 return Err("Workflows only reach web addresses.".to_owned());
             }
             let (host, found) = addresses(&url).await?;
+            check_secret_domains(&host, &url, &headers, body.as_deref(), secret_rules)?;
             // It connects to the addresses that were checked, so the name can't lead elsewhere in between.
             let client = reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())

@@ -17,7 +17,6 @@ pub(crate) fn effect_token(effect: &TransitionEffect) -> Option<&'static str> {
 }
 
 /// `p:CT_SlideTransition`.
-// spec-audit: owner=transition
 pub(crate) fn transition_node(t: &SlideTransition) -> Node {
     p_node("transition")
         .lex("spd", t.spd.as_ref())
@@ -28,27 +27,22 @@ pub(crate) fn transition_node(t: &SlideTransition) -> Node {
         .opt(t.snd_ac.as_ref().map(sound_action_node))
 }
 
-// spec-audit: owner=blinds,checker,comb,randomBar
 fn orientation(name: &'static str, t: &OrientationTransition) -> Node {
     p_node(name).lex("dir", t.dir.as_ref())
 }
 
-// spec-audit: owner=doors,window
 fn p14_orientation(name: &'static str, t: &OrientationTransition) -> Node {
     Node::new(Space::P14, name).lex("dir", t.dir.as_ref())
 }
 
-// spec-audit: owner=cover,pull
 fn eight(name: &'static str, t: &EightDirectionTransition) -> Node {
     p_node(name).lex("dir", t.dir.as_ref())
 }
 
-// spec-audit: owner=cut,fade
 fn black(name: &'static str, t: &OptionalBlackTransition) -> Node {
     p_node(name).lex("thruBlk", t.thru_blk.as_ref())
 }
 
-// spec-audit: owner=push,wipe
 fn side(name: &'static str, t: &SideDirectionTransition) -> Node {
     p_node(name).lex("dir", t.dir.as_ref())
 }
@@ -61,7 +55,6 @@ fn left_right(name: &'static str, t: &LeftRightDirectionTransition) -> Node {
     Node::new(Space::P14, name).lex("dir", t.dir.as_ref())
 }
 
-// spec-audit: owner=transition
 fn effect_node(effect: &TransitionEffect) -> Node {
     use TransitionEffect as E;
     match effect {
@@ -124,12 +117,10 @@ fn effect_node(effect: &TransitionEffect) -> Node {
             .lex("prst", t.prst.as_ref())
             .lex("invX", t.inv_x.as_ref())
             .lex("invY", t.inv_y.as_ref()),
-        // spec-audit: x:powerpoint/2015/09/main:<morph>
         E::Morph(t) => Node::new(Space::P159, "morph").lex("option", t.option.as_ref()),
     }
 }
 
-// spec-audit: owner=sndAc,transition,stSnd,endSnd
 fn sound_action_node(action: &TransitionSoundAction) -> Node {
     let holder = p_node("sndAc");
     match action {
@@ -139,7 +130,6 @@ fn sound_action_node(action: &TransitionSoundAction) -> Node {
     }
 }
 
-// spec-audit: owner=stSnd,sndAc
 fn start_sound_node(start: &TransitionStartSound) -> Node {
     p_node("stSnd")
         .lex("loop", start.looping.as_ref())

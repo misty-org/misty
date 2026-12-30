@@ -1,0 +1,21 @@
+{
+  "name": "@misty-org/cli",
+  "version": "0.1.0",
+  "description": "Misty host and user CLI for headless Linux servers, WSL, worktrees, and phone pairing",
+  "type": "module",
+  "bin": {
+    "misty": "./bin/misty.mjs",
+    "misty-host": "./bin/misty.mjs"
+  },
+  "files": [
+    "bin/"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/misty-org/misty.git"
+  },
+  "homepage": "https://mistysys.com"
+}

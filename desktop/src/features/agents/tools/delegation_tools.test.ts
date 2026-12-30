@@ -26,11 +26,6 @@ vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   publishLocalRunEvent: (_run: string, event: (typeof run.published)[number]) =>
     run.published.push(event),
 }));
-vi.mock("./device_job", () => ({
-  buildDeviceJob: () => ({}),
-  settleDeviceJob: async () => ({ ok: false }),
-  deviceJobMs: 1000,
-}));
 
 import { delegatedPrompt, launchDelegation } from "./delegation_tools";
 import { LocalToolRejected } from "./host";
@@ -57,7 +52,6 @@ beforeEach(async () => {
     "parent",
     "chat",
     { agentId: "agent", permissionMode: "auto" } as AiInvocationRequest,
-    [],
     { account: "me" },
   );
 });
@@ -94,7 +88,6 @@ it("starts children under the parent and shows them", async () => {
     agentId: "agent",
     permissionMode: "auto",
     idempotencyKey: "delegate:parent:call:0",
-    deviceContexts: [],
   });
   expect(run.published[run.published.length - 1]).toMatchObject({
     type: "delegation.updated",
@@ -114,7 +107,7 @@ it("a retried call doesn't start its children again", async () => {
 });
 
 it("a legacy sub-agent without native approval can't start its own", async () => {
-  await rememberRun("parent", "chat", { agentId: "agent" } as AiInvocationRequest, [], {
+  await rememberRun("parent", "chat", { agentId: "agent" } as AiInvocationRequest, {
     account: "me",
     parentRunId: "root",
   });

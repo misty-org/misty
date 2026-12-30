@@ -19,11 +19,11 @@ import {
   filesToSend,
   useChatFiles,
   wordsFor,
-} from "@/desktop/shell/DesktopLayout/workbench/workspaces/chat_files";
-import { registerNewChat } from "@/desktop/shell/DesktopLayout/workbench/workspaces/new_chat";
-import { ThreadComposer } from "@/desktop/shell/DesktopLayout/workbench/workspaces/ThreadComposer";
-import { useSessionDraft } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_session_draft";
-import { stageWorkspacePrompt } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_session_view";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chat_files";
+import { registerNewChat } from "@/desktop/shell/DesktopLayout/build-page/workspaces/new_chat";
+import { ThreadComposer } from "@/desktop/shell/DesktopLayout/build-page/workspaces/ThreadComposer";
+import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
+import { stageWorkspacePrompt } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_session_view";
 import { PageNote } from "./PageNote";
 import { agentsPageName, pageWorkspaceId, type AgentsPage } from "./page_workspace";
 

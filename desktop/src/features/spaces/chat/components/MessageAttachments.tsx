@@ -3,7 +3,7 @@ import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { Button, Surface } from "@misty/ui";
 import { Paperclip } from "lucide-react";
 import { requestOpenRoute } from "@/shared/lib/open_route";
-import { FileNameIcon } from "@/features/files";
+import { FileNameIcon } from "@/features/file-access";
 import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifacts_route";
 import { useSpaceArtifacts } from "@/features/spaces/artifacts/use_space_artifacts";
 

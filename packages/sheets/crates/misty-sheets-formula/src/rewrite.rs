@@ -1,6 +1,6 @@
 //! AST rewrites over references.
 //!
-//! Since `PERF-11` these are the rewrites relative storage does *not* do for
+//! These are the rewrites relative storage does *not* do for
 //! free: moving a formula while keeping its targets ([`restore_at`]) and
 //! following a renamed sheet ([`rename_sheet_references`]) or a renamed defined
 //! name ([`rename_name_references`]). Copy and fill need
@@ -20,7 +20,7 @@ use crate::stored::{Origin, StoredRef};
 ///   destination already shifts it. The old `shift_references` did that by
 ///   hand; doing both would shift twice.
 /// - **A move needs this one.** A moved formula must go on naming the cells it
-///   named — `UX-CUT-03`, a cut travels verbatim — and so must a formula
+///   named — a cut travels verbatim — and so must a formula
 ///   carried by a row insertion, which is the same operation wearing a
 ///   different name.
 ///

@@ -5,9 +5,6 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::project::git::{Git, Repo, CLONE};
-use crate::project::git_ops::{git_working_diff, DIFF_FLAGS};
-use crate::project::git_review::{git_review, GitReview};
-use crate::project::path::check_git_ref_arg;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,38 +37,6 @@ pub fn git_origin(root: &Path) -> Result<GitOrigin, String> {
         url,
         default_branch,
     })
-}
-
-/// A branch's own work against `base`, or the uncommitted changes when it has none yet.
-pub fn git_compare(root: &Path, base: Option<&str>) -> Result<GitReview, String> {
-    let review = git_review(root, "base", base).or_else(|why| {
-        // Branches with no commit in common can still be compared as they are.
-        let repo = Repo::read(root)?;
-        let label = check_git_ref_arg(base.unwrap_or("main"), "branch name")?;
-        repo.run()
-            .arg("diff")
-            .args(DIFF_FLAGS)
-            .args([&format!("{label}..HEAD"), "--"])
-            .run()
-            .map(|out| GitReview {
-                base: label.clone(),
-                label,
-                patch: out.raw(),
-            })
-            .map_err(|_| why)
-    })?;
-    if review.patch.trim().is_empty() {
-        if let Ok(patch) = git_working_diff(root, "all") {
-            if !patch.trim().is_empty() {
-                return Ok(GitReview {
-                    label: "working tree".into(),
-                    patch,
-                    ..review
-                });
-            }
-        }
-    }
-    Ok(review)
 }
 
 fn folder_name(url: &str) -> String {
@@ -142,22 +107,5 @@ mod tests {
         assert_eq!(git_remote_url(source.path()), None);
         assert_eq!(folder_name("git@host:team/app.git"), "app");
         assert_eq!(folder_name("https://host/.."), "repository");
-    }
-
-    #[test]
-    fn compares_a_branch_and_falls_back_to_what_is_not_committed() {
-        let repo = TestRepo::new();
-        std::fs::write(repo.path().join("file.txt"), "edited\n").unwrap();
-        assert_eq!(
-            git_compare(repo.path(), Some("main")).unwrap().label,
-            "working tree"
-        );
-        repo.git(&["checkout", "-q", "--orphan", "alone"]);
-        repo.git(&["add", "-A"]);
-        repo.git(&["commit", "-q", "-m", "alone"]);
-        let review = git_compare(repo.path(), Some("main")).unwrap();
-        assert_eq!(review.label, "main");
-        assert!(review.patch.contains("+edited"));
-        assert!(git_compare(repo.path(), Some("nowhere")).is_err());
     }
 }

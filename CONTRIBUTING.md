@@ -1,6 +1,7 @@
 # Contributing to Misty
 
 Thanks for helping build Misty. This guide covers local setup, project layout, UI and ACL rules, and PR verification.
+Coding agents read [AGENTS.md](AGENTS.md), which also has the product rules.
 
 ## Picking something to work on
 
@@ -14,14 +15,15 @@ Thanks for helping build Misty. This guide covers local setup, project layout, U
 | `desktop/src/` | React + TypeScript frontend organized by feature under `desktop/src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
 | `packages/runtime/` | The private `@misty/runtime` package: live rooms, and the tools agents call in a Space. A root install links it. |
 | `packages/work/` | The private `@misty/work` package: how agent turns, steps, plans and Bot runs are read. The desktop and phone apps share it, so it uses nothing only one of them has. |
-| `packages/{docs,sheets,slides,canvas}/` | Native Rust/WASM office document engines. |
+| `packages/{docs,sheets,slides,canvas}/` | Native Rust/WASM office document engines. See [packages/README.md](packages/README.md). |
 | `packages/browser-harness/` | A typed client for Chromium's debugging protocol. Agents don't use it yet. |
-| `desktop/src-tauri/` | Tauri 3 app, native commands, permissions (`desktop/src-tauri/permissions/`), and the agents host (`crates/misty-agents`). |
+| `desktop/src-tauri/` | Tauri 3 app, native commands, permissions (`desktop/src-tauri/permissions/`), and the agents host (`crates/misty-agents`). See its [README](desktop/src-tauri/README.md). |
 | `mobile/` | The phone app, in React Native with Expo. It has its own lockfile; see its [README](mobile/README.md). |
 | `harness/` | The page runtime agents use in the Chromium browser, and its tests. |
 | `tasks/` | Dev runner (`npm run tauri`) and Node tests for injected browser scripts. |
 | `.githooks/` | Public-history audit script (`check_public_history.py`). |
-| `docs/` | The system map and the generated UI rules (`npm run design:rules`). |
+| `docs/` | The system map, the [design system](docs/design/DESIGN.md) with the generated UI rules (`npm run design:rules`), the [security architecture](docs/security.md) and the [terminal API](docs/terminal-api.md). |
+| `packaging/` | Installers for Homebrew, Scoop, npm, Linux and WSL. |
 
 ## Prerequisites
 

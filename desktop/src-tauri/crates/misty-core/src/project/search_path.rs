@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 /// Every folder programs are looked for in, as a `PATH`.
-pub(crate) fn search_path() -> OsString {
+pub fn search_path() -> OsString {
     let usual = crate::run_env::usual_path();
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
     // Where `go install` and `pip install --user` put programs.

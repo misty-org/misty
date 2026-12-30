@@ -6,6 +6,8 @@ export interface AgentTool {
   name: string;
   description: string;
   schema: unknown;
+  /** It only looks something up. */
+  reads?: boolean;
   run(input: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -160,6 +162,8 @@ export async function runAgent(
   messages: readonly Message[],
   tools: readonly AgentTool[],
   format: unknown,
+  /** Asks the person before a tool changes something. It throws when they say no. */
+  allow?: (tool: AgentTool, input: Record<string, unknown>) => Promise<void>,
 ): Promise<{
   content: string;
   value?: Record<string, unknown>;
@@ -229,6 +233,7 @@ export async function runAgent(
     let failed = false;
     try {
       if (!tool) throw new Error(`There is no tool named ${said.tool}.`);
+      if (!tool.reads) await allow?.(tool, input);
       result = await tool.run(input);
     } catch (error) {
       failed = true;

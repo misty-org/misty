@@ -30,7 +30,7 @@ export interface SpaceChatMessageActionsOptions {
   roles?: readonly { id: string; name: string }[];
   /** Told about each message once the server has it. */
   afterSend?: (message: SpaceMessage) => void;
-  draft: SpaceChatDraft;
+  draft?: SpaceChatDraft;
   editing: MessageEditingState;
   setGroupMessages: Dispatch<SetStateAction<SpaceMessage[]>>;
   setGroupChatError: (message: string) => void;
@@ -65,10 +65,10 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
     if (conversationId) setGroupChatError(error instanceof Error ? error.message : fallback);
   };
   const sending = useRef(new Set<string>());
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent, activeDraft: SpaceChatDraft | undefined = draft) => {
     event.preventDefault();
-    if (draft.isEmpty) return;
-    const value = draft.text.trim();
+    if (!activeDraft || activeDraft.isEmpty) return;
+    const value = activeDraft.text.trim();
     const content = buildMessageSpans(value, members, options.agents, options.roles);
     const clientNonce = createClientNonce();
     const optimisticMessage: SpaceMessage = {
@@ -82,13 +82,13 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
       sender_name: options.currentUser?.name || "You",
       sender_kind: "person",
       content,
-      artifacts: [...draft.selectedArtifacts],
-      attachments: [...draft.pendingAttachments],
+      artifacts: [...activeDraft.selectedArtifacts],
+      attachments: [...activeDraft.pendingAttachments],
       reactions: [],
-      reply_to_message_id: draft.replyToMessageId || undefined,
+      reply_to_message_id: activeDraft.replyToMessageId || undefined,
       created_at: new Date().toISOString(),
     };
-    draft.reset();
+    activeDraft.reset();
     await deliver(optimisticMessage, value);
   };
   const deliver = async (message: SpaceMessage, value: string) => {

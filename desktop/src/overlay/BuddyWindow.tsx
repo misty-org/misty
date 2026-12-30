@@ -36,13 +36,10 @@ const DEFAULT_SNAPSHOT: BuddySnapshot = {
   error: "",
   activeTool: null,
   companionMood: "idle",
-  lastRoute: null,
-  lastLatencyMs: null,
-  timings: null,
-  lastClocks: null,
-  recentClocks: [],
   pendingConfirmation: null,
   engineId: "codex",
+  chat: { account: "", id: "", engine: "" },
+  turns: [],
   availableEngines: [{ id: "codex", name: "Codex", installed: true }],
   mode: "background",
   driveConsent: false,
@@ -254,6 +251,7 @@ function BuddyApp() {
             .catch(() => undefined);
         }}
         shortcutLabel={shortcutLabel}
+        buddyName={snapshot.name || undefined}
       />
     </div>
   );

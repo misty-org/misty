@@ -1,14 +1,14 @@
-//! Sections, zoom objects and classification marks as plain typed values
-//! (`docs/spec/EXT.md`): `p14:sectionLst`, `pslz:sldZm`, `psez:sectionZm`, `psuz:summaryZm`,
-//! `p184:classification`, `acs:classification`, and the sensitivity labels of `ENT-04`.
+//! Sections, zoom objects and classification marks as plain typed values: `p14:sectionLst`,
+//! `pslz:sldZm`, `psez:sectionZm`, `psuz:summaryZm`, `p184:classification`,
+//! `acs:classification`, and the sensitivity labels of `ENT-04`.
 //!
 //! Each field is what the file said, or `None`. Nothing here says how a zoom shows or
 //! plays: that is Phase 8. A zoom's fallback stays in the tree, and is reported here only by
 //! what it is, as it is what other readers draw (`INV-FB-05`).
 //!
-//! Evidence: `MS-PPTX` schemas in `schemas/ms-extensions`; `INV-SL-*` in `docs/36`. That each
-//! slide is in exactly one section is Inferred (`INV-SL-05`). Sensitivity labels are Inferred
-//! from Microsoft's public description of them, with no deck here holding one.
+//! Evidence: the `MS-PPTX` schemas; `INV-SL-*`. That
+//! each slide is in exactly one section is Inferred (`INV-SL-05`). Sensitivity labels are
+//! Inferred from Microsoft's public description of them, with no deck here holding one.
 
 use crate::color::xml_enum;
 
@@ -26,8 +26,6 @@ pub struct Section {
     pub name: Option<String>,
     /// `@id`.
     pub id: Option<String>,
-    // spec-audit: x:powerpoint/2010/main:CT_SectionSlideIdList/sldId
-    // spec-audit: x:powerpoint/2010/main:CT_SectionSlideIdListEntry/@id
     /// `sldIdLst`. `None` if the section has none, which the schema does not allow and a
     /// file can do.
     pub sld_id_lst: Option<Vec<u32>>,

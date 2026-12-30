@@ -15,10 +15,12 @@ const marks = {
 } as const;
 
 /** What a run waits on the person for. Read again whenever it starts or stops waiting. */
-export function useQuestions(run: Pick<Run, "id" | "status"> | null): Question[] {
+export function useQuestions(run: Pick<Run, "id" | "status" | "asks"> | null): Question[] {
   const [questions, setQuestions] = useState<Question[]>([]);
   const id = run?.id;
   const waiting = run?.status === "waiting";
+  // One more can come while it waits already.
+  const asks = run?.asks ?? 0;
   useEffect(() => {
     if (!id || !waiting) {
       setQuestions([]);
@@ -31,7 +33,7 @@ export function useQuestions(run: Pick<Run, "id" | "status"> | null): Question[]
     return () => {
       live = false;
     };
-  }, [id, waiting]);
+  }, [id, waiting, asks]);
   return questions;
 }
 
@@ -84,7 +86,7 @@ export function StepDetails({ step }: { step: BlockLog }) {
 }
 
 /** The approvals a run waits for. */
-export function RunQuestions({ run }: { run: Pick<Run, "id" | "status"> | null }) {
+export function RunQuestions({ run }: { run: Pick<Run, "id" | "status" | "asks"> | null }) {
   const questions = useQuestions(run);
   if (!run) return null;
   return questions.map((question) => (

@@ -1,4 +1,4 @@
-//! What a picture holds beyond its `a:CT_Blip` (`docs/spec/PIC.md`).
+//! What a picture holds beyond its `a:CT_Blip`.
 //!
 //! A reference here is a relationship id and nothing else. Nothing is decoded,
 //! fetched, parsed or placed: an SVG is the opaque target of [`SvgBlip`], and a URL in

@@ -43,7 +43,7 @@ export function SignInDialog({
   if (!request) return null;
   return (
     <SignInTerminal
-      key={`${request.engine}:${request.provider ?? ""}:${request.signOut ? "out" : "in"}`}
+      key={`${request.engine}:${request.provider ?? ""}:${request.profileId ?? ""}:${request.signOut ? "out" : "in"}`}
       request={request}
       onClose={onClose}
       onFinished={onFinished}
@@ -114,8 +114,9 @@ function SignInTerminal({
   const [codeSent, setCodeSent] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const name = engineName(request.engine);
+  const label = request.profileName ? `${name} (${request.profileName})` : name;
   const signOut = Boolean(request.signOut);
-  const title = signOut ? `Sign out of ${name}` : `Sign in to ${name}`;
+  const title = signOut ? `Sign out of ${label}` : `Sign in to ${label}`;
   const running = ended === null && startError === null;
   const takesCode = started?.asks === "code" && running;
 
@@ -133,11 +134,17 @@ function SignInTerminal({
 
   let line: string | null;
   if (startError !== null) line = startError;
-  else if (ended !== null) line = endingLine(ended, name, signOut);
+  else if (ended !== null) line = endingLine(ended, label, signOut);
   else if (!started) line = null;
   else if (codeSent)
-    line = `Signing you in to ${name}. If nothing happens, Show details has what it says.`;
-  else line = signInSteps(started, request.engine, signOut);
+    line = `Signing you in to ${label}. If nothing happens, Show details has what it says.`;
+  else {
+    const baseStep = signInSteps(started, request.engine, signOut);
+    line =
+      request.profileId && !signOut
+        ? `${baseStep} This signs in only to the "${request.profileName ?? "selected"}" profile and leaves your default account untouched.`
+        : baseStep;
+  }
 
   const retry = () => {
     setStarted(null);

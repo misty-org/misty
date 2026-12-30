@@ -251,7 +251,7 @@ pub fn create_running_content(
 // `w:headerReference` of some type shows the nearest earlier section's.
 // So re-linking is one `SetSectionRunningRef { None }`, and
 // unlinking has to give the section a body of its own — a faithful deep copy of
-// the one it was showing, with fresh ids, which is what `docs/129` §2 found
+// the one it was showing, with fresh ids, which is what the design found
 // missing and #645 built as `misty_docs_edit::clone`. Every lowering
 // here names a section by ordinal and a variant by kind; the editor resolves both
 // from the page in view, an agent from `get_outline`.
@@ -284,8 +284,7 @@ pub fn effective_reference(
 /// Whether section `ordinal`'s `kind` variant of `region` is linked to the
 /// previous section: it declares no reference of its own. The first section has
 /// no previous section, so it is never linked, and `None` says so — the state in
-/// which ONLYOFFICE disables the control (`controller/HeaderFooterTab.js:247`,
-/// keyed on its core returning `null` rather than `false`). O(sections).
+/// which a host disables the control. O(sections).
 #[must_use]
 pub fn is_linked_to_previous(
     document: &Document,
@@ -402,8 +401,8 @@ pub struct RunningLink {
 }
 
 /// Links section `ordinal`'s `kind` variant of `region` to the previous
-/// section's, or unlinks it, as one step (Word's and ONLYOFFICE's "Link to
-/// previous", per band and per variant — `docs/85` §8d Q7).
+/// section's, or unlinks it, as one step (Word's "Link to Previous", per band
+/// and per variant).
 ///
 /// * **Unlink** (`linked: false`): the section gets its own body, a deep copy
 ///   of the one it was showing with every id re-minted, so the
@@ -510,24 +509,21 @@ pub fn blocks_are_blank(blocks: &[BlockNode]) -> bool {
 }
 
 /// Removes the header or footer section `ordinal` shows for `kind` — Word's
-/// Header ▸ Remove Header, ONLYOFFICE's `RemoveHdrFtr`
-/// (`sdkjs/word/Editor/Document.js:7352`).
+/// Header ▸ Remove Header.
 ///
 /// The band disappears from THIS section's pages and from every later section
 /// that links to it, and from no other page:
 ///
 /// * when no earlier section shows a `kind` band, removing the reference is
 ///   enough — nothing inherits through — so it is one `SetSectionRunningRef
-///   { None }` (ONLYOFFICE's first-section case, `SectPr::RemoveHeader`);
+///   { None }`;
 /// * otherwise removing the reference would make the section inherit the
 ///   earlier band, which is not "removed", so the section is pointed at a new
 ///   EMPTY body instead — the only way OOXML can say "this section has no
 ///   header" while an earlier one has.
 ///
-/// Where this differs from ONLYOFFICE: for a later section it empties the body
-/// in place (`UpdateContentToDefaults`), which also empties every EARLIER
-/// section linked to the same body — the `docs/104` T-01 cross-section mutation.
-/// Here an inherited band is never written through.
+/// Emptying the body in place would also empty every EARLIER section linked to
+/// the same body, so an inherited band is never written through.
 ///
 /// O(sections).
 ///
@@ -578,7 +574,7 @@ pub fn remove_running_content(
     ])
 }
 
-/// Where a page number goes across the band: Word's and ONLYOFFICE's left,
+/// Where a page number goes across the band: Word's left,
 /// centre and right presets. Left and right are the paragraph's START and END,
 /// so a right-to-left section mirrors them, as Word does.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -614,19 +610,17 @@ impl PageNumberAlign {
 
 /// Puts a `PAGE` field in section `ordinal`'s `kind` header or footer, aligned
 /// left, centre or right, as one step — the six position presets of Word's
-/// Page Number gallery and ONLYOFFICE's Insert ▸ Page Number
-/// (`Document_AddPageNum`, `sdkjs/word/Editor/Document.js:11440`).
+/// Page Number gallery.
 ///
 /// * No band yet: one is created holding the aligned number, and the section's
-///   variant is pointed at it (ONLYOFFICE's `Create_SectionHdrFtr`).
+///   variant is pointed at it.
 /// * A blank band (the empty paragraph "Edit header" leaves): the number goes in
 ///   that paragraph.
 /// * A band with content: the number gets a paragraph of its own — above the
 ///   content in a header, below it in a footer — carrying the neighbouring
 ///   paragraph's style, so the content stays.
 ///
-/// Where this differs from both references, deliberately: Word's building block
-/// and ONLYOFFICE's `SetHdrFtrPageNum` (`DocumentContent.js:1961`) CLEAR the
+/// Where this differs from Word, deliberately: Word's building block CLEARS the
 /// band first, keeping only a watermark, so a logo or a title in the header is
 /// thrown away by a click that asked for a page number. That is silent data loss
 /// (`AGENTS.md`), so the content is kept and the number is added beside it.

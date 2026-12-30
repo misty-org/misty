@@ -30,7 +30,7 @@ use misty_docs_model::v1::{
     BlockNode, Definitions, Document, EmbeddedFace, EmbeddedFontSet, FontDescriptor, FontSig,
     InlineNode, Paragraph, ParagraphProperties, Run, RunProperties,
 };
-// Own line (anti-conflict): `docs/182` G-1 font programs.
+// Font programs.
 use misty_docs_model::v1::{EmbeddedFontProgram, FontProgramFormat, FontProgramStyle};
 
 /// A family name no entry in `font_substitution`'s table knows, and with no
@@ -235,13 +235,13 @@ fn a_document_without_embedded_fonts_is_unaffected() {
     assert!(shaper.registry().snapshot().is_empty());
 }
 
-// --- Font programs from a non-DOCX source (`docs/182` gap G-1) -------------
+// --- Font programs from a non-DOCX source -------------
 
 const PROGRAM_REGULAR: &str = "pdf/fonts/F1.ttf";
 const PROGRAM_BOLD: &str = "pdf/fonts/F2.ttf";
 
-/// A document with NO `fontTable.xml` entry for `FAMILY` — a PDF import has
-/// none — whose only source for the family is its font programs.
+/// A document with NO `fontTable.xml` entry for `FAMILY` — one made from
+/// a PDF has none — whose only source for the family is its font programs.
 fn program_document(programs: Vec<EmbeddedFontProgram>) -> Document {
     Document::new(
         node(1),

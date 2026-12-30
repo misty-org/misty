@@ -3,9 +3,9 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use misty_core::files::fs;
 use misty_cef::downloads::{DownloadManager, DownloadRecord};
 use misty_cef::CefBrowserManager;
+use misty_core::files::fs;
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
@@ -87,7 +87,7 @@ pub(super) async fn text(app: &AppHandle, step: &Step) -> Result<Value, String> 
 /// What a page says, or one part of it with the links in it.
 pub(in crate::browser) async fn text_of(view: &AgentPage, selector: &str) -> Result<Value, String> {
     if selector.is_empty() {
-        let found = call(view, "markdown", json!({ "maxChars": MOST_TEXT }), false).await?;
+        let found = call(view, "markdown", json!({ "maxChars": MOST_TEXT })).await?;
         return Ok(json!({
             "text": found["markdown"].as_str().unwrap_or(""),
             "truncated": found["truncated"] == true,
@@ -125,7 +125,6 @@ pub(in crate::browser) async fn tree_of(view: &AgentPage) -> Result<Value, Strin
         view,
         "snapshot",
         json!({ "candidateId": uuid::Uuid::new_v4().to_string(), "maxChars": MOST_TREE, "maxRefs": 800 }),
-        false,
     )
     .await?;
     if found["ok"] != true {
@@ -158,7 +157,6 @@ pub(in crate::browser) async fn matches_of(view: &AgentPage, query: &str) -> Res
         view,
         "find",
         json!({ "candidateId": uuid::Uuid::new_v4().to_string(), "query": query, "limit": 12 }),
-        false,
     )
     .await?;
     if found["ok"] != true {

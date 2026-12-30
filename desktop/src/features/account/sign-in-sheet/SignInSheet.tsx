@@ -48,7 +48,7 @@ export function SignInSheet() {
   useEffect(() => {
     if (!reason || isSetupReason(reason)) return;
     close();
-    const from = isAuthPath(location.pathname) ? routes.agents : location.pathname;
+    const from = isAuthPath(location.pathname) ? routes.build : location.pathname;
     if (reason === "expired")
       navigate(routes.signIn, {
         state: { from, addingAccount: true, reauthenticateEmail: initialEmail },
@@ -82,7 +82,7 @@ export function SignInSheet() {
     close();
     if (leaving) {
       const welcomed = useSetupStore.getState().welcomed;
-      navigate(welcomed ? routes.agents : routes.setup, { replace: true });
+      navigate(welcomed ? routes.build : routes.setup, { replace: true });
     }
   };
   const signedIn = () => {

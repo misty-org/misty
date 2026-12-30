@@ -22,7 +22,7 @@ vi.mock("@misty/ui", async (original) => ({
   useNotice: ui.useNotice,
   notify: ui.notify,
 }));
-vi.mock("@/features/files", () => ({
+vi.mock("@/features/file-access", () => ({
   LinkPreviews: () => null,
   FileNameIcon: () => null,
 }));

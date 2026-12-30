@@ -19,7 +19,7 @@ import {
   Text,
   spaceIcons,
 } from "@misty/ui";
-import type { MistyPickerSource } from "@/features/files";
+import type { MistyPickerSource } from "@/features/file-access";
 import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/space_chat";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceChatDraft } from "./use_space_chat_draft";

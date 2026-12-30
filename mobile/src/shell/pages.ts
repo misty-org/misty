@@ -1,5 +1,6 @@
 import type { RulePage } from "@misty/work/permissions/page_rules";
 import type { IssueStateFilter } from "@misty/work/git/issue_list";
+import type { ProofPicture } from "@misty/work/build/proof";
 import type { DiffSource, PullRequestFilter } from "@misty/work/git/repository_requests";
 import type { StartedOnIssue } from "@misty/work/git/tracker_requests";
 import type { TrackerStatus } from "@misty/work/git/tracker_references";
@@ -17,8 +18,7 @@ export type Pages = {
   NewBot: undefined;
   /** Everything one Bot was talked to about. Each is a conversation. */
   /** One side of a Bot. */
-  BotPart: { id: string; part: "sites" | "automations" | "exchanges" | "audit" };
-  BotAutomation: { botId: string; id: string };
+  BotPart: { id: string; part: "sites" | "exchanges" | "audit" };
   /** A job of a Bot, with its report. */
   BotJob: { botId: string; id: string };
   /** One file a Bot's job changed. */
@@ -30,10 +30,38 @@ export type Pages = {
   Overview: { id: string };
   /** What a conversation's helpers do beside the agent itself. */
   BackgroundTasks: { id: string };
+  /** What shows that a chat's work is right. */
+  ChatProof: { conversationId: string };
+  ProofCheck: { conversationId: string; checkId: string };
+  ProofPicture: { conversationId: string; picture: ProofPicture };
+  /** The pull request a chat works on. */
+  ChatPull: { conversationId: string };
+  /** What a chat waits for, repeats and works towards by itself. */
+  ByItself: { conversationId: string };
+  /** The small computer a chat has for itself. */
+  ChatMachine: { conversationId: string };
+  /** What starts chats by itself on a computer, and what waits for the person there. */
+  Triggers: { computerId?: string } | undefined;
+  NewTrigger: { computerId: string };
+  /** `why` is what a new one still needs before it can be turned on. */
+  Trigger: { computerId: string; workflowId: string; why?: string };
+  /** A question a workflow's run waits with. */
+  RunQuestion: { computerId: string; run: string; key: string };
+  /** An answer to Slack or Linear that waits for the person. */
+  ReplyDraft: { computerId: string; id: string };
+  /** Chats on a computer that share one job. */
+  Swarms: { computerId?: string } | undefined;
+  Swarm: { computerId: string; swarmId: string };
+  /** One chat of a swarm. The one that plans is `coordinator`. */
+  SwarmPart: { computerId: string; swarmId: string; part: string };
+  /** Live computer floors, agent message pairs, and replay timeline. */
+  AgentActivityMap: undefined;
   /** A workspace several people of a Space work in. */
   SharedWorkspace: { spaceId: string; id: string };
   /** Without `id`, a new chat. */
   SharedChat: { spaceId: string; workspaceId: string; id?: string };
+  /** A Build chat shared view-only with this user. */
+  SharedBuildChat: { sessionId: string };
   /** The open Space's workspaces, on every computer. */
   Workspaces: undefined;
   /** `problem` is what went wrong while it was made. */
@@ -173,7 +201,7 @@ export type Pages = {
   SignIn: undefined;
   SecondFactor: undefined;
   ForgotPassword: { email?: string } | undefined;
-  ComputerSignIn: undefined;
+  ComputerSignIn: { mode?: "scan" | "code" } | undefined;
   /** Waits for another device of the account to confirm this phone. */
   ConfirmPhone: undefined;
   Server: undefined;

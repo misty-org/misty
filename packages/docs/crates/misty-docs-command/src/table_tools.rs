@@ -3,10 +3,7 @@
 //! Table tools beyond row and column structure, as lowerings the editor and
 //! agents share: the six table style options
 //! (`w:tblLook`), converting text to a table and a table to text, splitting a
-//! table, inserting and deleting cells with a shift, and cell text direction
-//! (`docs/153` `table.banded-rows-columns`, `table.text-to-table`,
-//! `table.table-to-text`, `table.split-table`, `table.insert-cells`,
-//! `table.delete-cells`, `table.cell-text-direction`).
+//! table, inserting and deleting cells with a shift, and cell text direction.
 //!
 //! Every function is pure: it reads a table (or a run of paragraphs) and
 //! returns operations. None of them introduces an operation: each is an
@@ -19,12 +16,12 @@
 //! | Gesture | Rule |
 //! | --- | --- |
 //! | Style options | One `w:tblLook` bit per toggle. "Banded rows/columns" are stored inverted (`w:noHBand`/`w:noVBand`), as the file format stores them. |
-//! | Text to table | Word's and ONLYOFFICE's dialog (`TextToTableDialog.js:392-406`): separate at paragraphs, tabs, commas, semicolons or a typed character; a column count no smaller than the widest row; fixed widths, autofit to contents, or autofit to window. Each source paragraph's formatting goes with its text, and the runs keep theirs. |
-//! | Table to text | `TableToTextDialog.js:164-203`: one paragraph per row with the cells joined by the separator, or every cell's paragraphs in order for "paragraph marks"; nested tables are converted too only when asked, and stay tables otherwise. |
-//! | Split table | Word's Split Table and ONLYOFFICE's table break (`sdkjs/word/Editor/Shortcuts.js:188`, Ctrl+Shift+Enter): the caret's row starts a second table after an empty paragraph. In the first row Word inserts the paragraph above the table instead, and so does this. |
+//! | Text to table | Word's dialog: separate at paragraphs, tabs, commas, semicolons or a typed character; a column count no smaller than the widest row; fixed widths, autofit to contents, or autofit to window. Each source paragraph's formatting goes with its text, and the runs keep theirs. |
+//! | Table to text | Word's dialog: one paragraph per row with the cells joined by the separator, or every cell's paragraphs in order for "paragraph marks"; nested tables are converted too only when asked, and stay tables otherwise. |
+//! | Split table | Word's Split Table (Ctrl+Shift+Enter): the caret's row starts a second table after an empty paragraph. In the first row Word inserts the paragraph above the table instead, and so does this. |
 //! | Insert cells | Word's dialog. Shift right: the new cells push the rest of each row right, past the table's right edge, which the file format writes as a wider grid and `w:gridAfter` on the rows that did not grow. Shift down: the cells below move down one row per inserted row, and rows are added at the bottom to hold them. |
 //! | Delete cells | Word's dialog. Shift left: the row closes up and ends short (`w:gridAfter`); a row left with no cells is deleted. Shift up: the cells below move up and the bottom of each column is left empty, as Word leaves it. |
-//! | Text direction | `w:textDirection` on every cell of the range: horizontal (cleared), rotate down (`tbRl`), rotate up (`btLr`) — the three ONLYOFFICE offers on the cell menu. |
+//! | Text direction | `w:textDirection` on every cell of the range: horizontal (cleared), rotate down (`tbRl`), rotate up (`btLr`) — the three Word's Text Direction cycles through. |
 //!
 //! Inserting and deleting cells with a shift refuses a table with merged
 //! cells, by name: moving content through a merge would tear it, and Word's own
@@ -64,9 +61,7 @@ fn empty_paragraph(ids: MintId<'_>) -> Result<Paragraph, String> {
 
 // ---- Style options (`w:tblLook`) ---------------------------------------------
 
-/// One of the six table style options Word's Table Design tab and
-/// ONLYOFFICE's table settings (`DE.Views.TableSettings.textBanded` and its
-/// five siblings) offer.
+/// One of the six table style options Word's Table Design tab offers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LookOption {
     /// Header row: the style's first-row formatting (`w:firstRow`).
@@ -337,8 +332,7 @@ impl Separator {
     /// `other`), with `other` taking the first character of `character`.
     ///
     /// # Errors
-    /// An unknown name, or `other` with no character — ONLYOFFICE's own
-    /// "You must type a character for the custom separator".
+    /// An unknown name, or `other` with no character to separate at.
     pub fn parse(name: &str, character: &str) -> Result<Self, String> {
         match name {
             "paragraph" => Ok(Self::Paragraph),
@@ -373,7 +367,7 @@ impl Separator {
     }
 }
 
-/// How a converted table's columns are sized — ONLYOFFICE's and Word's three
+/// How a converted table's columns are sized — Word's three
 /// autofit choices.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Autofit {
@@ -788,10 +782,10 @@ pub fn table_to_text(
 
 /// Splits table `table` (block `index` of `container`) so row `row` starts a
 /// second table, with an empty paragraph between them; in the first row, an
-/// empty paragraph is inserted above the table instead (Word's and
-/// ONLYOFFICE's behaviour). Rows keep their ids, so the caret stays where it
-/// is; the second table takes the first one's grid and properties, and a
-/// vertical merge the split runs through is closed on both sides.
+/// empty paragraph is inserted above the table instead (Word's behaviour). Rows
+/// keep their ids, so the caret stays where it is; the second table takes the
+/// first one's grid and properties, and a vertical merge the split runs through
+/// is closed on both sides.
 ///
 /// Returns the operations and the paragraph between the tables (where the
 /// caret goes for the first-row case). O(cells of the table).

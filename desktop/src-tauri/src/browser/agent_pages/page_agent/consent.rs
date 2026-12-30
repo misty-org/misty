@@ -17,33 +17,21 @@ pub(crate) fn answer_consent_after_load(view: AgentPage) {
 }
 
 pub(super) async fn dismiss_popup(view: &AgentPage) -> Option<String> {
-    let result = call(view, "dismissPopup", json!({}), false).await.ok()?;
+    let result = call(view, "dismissPopup", json!({})).await.ok()?;
     let label = result["dismissed"]
         .as_str()
         .filter(|label| !label.is_empty())?
         .to_owned();
-    let _ = call(
-        view,
-        "settle",
-        json!({"quietMs": 300, "maxMs": 1500}),
-        false,
-    )
-    .await;
+    let _ = call(view, "settle", json!({"quietMs": 300, "maxMs": 1500})).await;
     Some(label)
 }
 
 pub(super) async fn decline_consent(view: &AgentPage) -> Option<String> {
-    let result = call(view, "declineConsent", json!({}), false).await.ok()?;
+    let result = call(view, "declineConsent", json!({})).await.ok()?;
     let label = result["declined"]
         .as_str()
         .filter(|label| !label.is_empty())?
         .to_owned();
-    let _ = call(
-        view,
-        "settle",
-        json!({"quietMs": 300, "maxMs": 1500}),
-        false,
-    )
-    .await;
+    let _ = call(view, "settle", json!({"quietMs": 300, "maxMs": 1500})).await;
     Some(label)
 }

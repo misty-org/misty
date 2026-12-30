@@ -14,9 +14,9 @@ use misty_core::project::shared_workspace::suggest::{self, Suggestion};
 use misty_core::project::shared_workspace::{turn_session, Place, SharedWorkspace};
 use misty_core::protocol::messages::HostError;
 use misty_core::protocol::{AuthState, ClientMessage, HostProviderStatus, Reply};
+use misty_core::storage::store::Store;
 use serde::Serialize;
 use serde_json::{json, Value};
-use misty_core::storage::store::Store;
 use tauri::{Emitter as _, State};
 use tokio::sync::watch;
 
@@ -477,7 +477,8 @@ fn matching_open_turn(
     account: &str,
 ) -> Option<misty_core::protocol::EngineInfo> {
     sessions.into_iter().find(|open| {
-        open.session == session && misty_agents::engine::approvals::same_owner(&open.account, account)
+        open.session == session
+            && misty_agents::engine::approvals::same_owner(&open.account, account)
     })
 }
 

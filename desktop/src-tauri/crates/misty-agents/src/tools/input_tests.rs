@@ -82,13 +82,13 @@ fn a_wrong_input_says_what_is_wrong_with_it() {
     );
     let item = json!({ "items": [{ "op": "create", "startAt": "2026-03-09T14:00:00Z" }] });
     says("calendar.change", item, "'items[0]' has no 'startAt'");
-    let four: Vec<_> = (0..4)
+    let seven: Vec<_> = (0..7)
         .map(|n| json!({ "agent": "a", "title": n.to_string(), "task": "x" }))
         .collect();
     says(
         "agents.start",
-        json!({ "tasks": four }),
-        "'tasks' takes 3 at most",
+        json!({ "tasks": seven }),
+        "'tasks' takes 6 at most",
     );
 }
 

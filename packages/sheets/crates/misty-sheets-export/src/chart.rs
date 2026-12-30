@@ -388,11 +388,11 @@ fn anchor_rel_ids(block: &str) -> Vec<String> {
 /// rather than guessing.
 /// Rewrite a retained chart part's `<c:grouping val="…"/>` in place.
 ///
-/// `CHT-05` fixed what detaching *loses* — the model carries grouping
+/// An earlier change fixed what detaching *loses* — the model carries grouping
 /// now, so rebuilding no longer discards it. It did not stop the detach, and a
 /// rebuilt part still drops every formatting element the model has no field
 /// for, which in a real chart is most of them. Editing the value where it sits
-/// is the stronger form, and the one `docs/84` §7 D asks for.
+/// is the stronger form, and the one the design D asks for.
 ///
 /// **Only the attribute's own characters change.** The element is found, its
 /// `val="…"` span located, and the new token written between the quotes; every

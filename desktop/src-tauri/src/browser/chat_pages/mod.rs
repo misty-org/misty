@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use misty_cef::profile::AGENT_CHAT_PREFIX;
 use misty_agents::tools::BrowserHostAction;
+use misty_cef::profile::AGENT_CHAT_PREFIX;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tauri::AppHandle;
@@ -19,6 +19,7 @@ use url::Url;
 
 use super::bot_browser::validate_id;
 use super::bot_pages::{act, open::web_address, read, sign_in, FOLLOWS_CLICK};
+use crate::agents::run_control::browser_log::{self, LogEntryIn};
 use crate::agents::run_control::take_over;
 use crate::agents::run_control::windows::emit_to_own;
 use crate::browser::agent_pages::page::AgentPage;
@@ -29,6 +30,8 @@ mod open;
 /// What a chat's pages do, for the strip of tabs beside the chat.
 const CHANGED: &str = "misty://agent-chat-page";
 const TAB_PREFIX: &str = "chat-page-";
+/// How wide the browser log's picture of a page is.
+const LOGGED_WIDTH: f64 = 800.0;
 const CLOSED: &str = "That page isn't open anymore. Open it again.";
 
 /// One step the agent of a chat asks for.
@@ -88,7 +91,8 @@ pub(crate) async fn run(app: &AppHandle, mut step: Step) -> Result<Value, String
     let action = BrowserHostAction::named(&step.action)
         .ok_or_else(|| format!("Misty's browser can't do “{}”.", step.action))?;
     let acting = Acting::on(app, &step);
-    let mut answer = match action {
+    let started = Instant::now();
+    let outcome = match action {
         BrowserHostAction::Open => open::open(app, &step).await,
         BrowserHostAction::Search => open::search(app, &step).await,
         BrowserHostAction::Close => close(app, &step),
@@ -104,7 +108,9 @@ pub(crate) async fn run(app: &AppHandle, mut step: Step) -> Result<Value, String
         BrowserHostAction::SignIn => {
             Err("Only a Bot asks its owner to sign in to a website.".to_owned())
         }
-    }?;
+    };
+    log(app, &step, action, &outcome, started).await;
+    let mut answer = outcome?;
     drop(acting);
     // The person may have taken the page while the step ran. What it saw stays with them then.
     refuse_while_taken(&step)?;
@@ -112,6 +118,70 @@ pub(crate) async fn run(app: &AppHandle, mut step: Step) -> Result<Value, String
         answer["note"] = json!(take_over::HANDED_BACK);
     }
     Ok(answer)
+}
+
+/// Puts a step in the run's browser log. A page that asks for a sign-in, or that the person took, isn't pictured.
+async fn log(
+    app: &AppHandle,
+    step: &Step,
+    action: BrowserHostAction,
+    outcome: &Result<Value, String>,
+    started: Instant,
+) {
+    if matches!(action, BrowserHostAction::DownloadsList) {
+        return;
+    }
+    let answer = outcome.as_ref().unwrap_or(&Value::Null);
+    let said = |field: &str| answer[field].as_str().unwrap_or("").to_owned();
+    let tab = Some(said("tabId"))
+        .filter(|tab| !tab.is_empty())
+        .unwrap_or_else(|| step.text("tabId").to_owned());
+    let page = pages().get(&tab).filter(|page| step.owns(page)).cloned();
+    let opens = matches!(action, BrowserHostAction::Open | BrowserHostAction::Search);
+    let asked = ["url", "query", "label", "selector"]
+        .into_iter()
+        .map(|name| step.text(name))
+        .find(|text| !text.is_empty())
+        .unwrap_or("");
+    let entry = LogEntryIn {
+        run_id: step.run_id.clone(),
+        scope_id: tab,
+        operation: format!("browser.{}", action.as_action_str()),
+        target: Some(said("clicked"))
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| asked.to_owned()),
+        url: said("url"),
+        title: said("title"),
+        verdict: if opens && outcome.is_ok() {
+            "navigated"
+        } else {
+            ""
+        }
+        .to_owned(),
+        state: if outcome.is_ok() {
+            "completed"
+        } else {
+            "failed"
+        }
+        .to_owned(),
+        error: outcome.as_ref().err().cloned().unwrap_or_default(),
+        duration_ms: i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX),
+        ..LogEntryIn::default()
+    };
+    let shown = outcome.is_ok() && answer["needsSignIn"] != true && answer["loading"] != true;
+    let view = page.map(|page| page.view).filter(|_| shown);
+    let (from, run) = (app.clone(), step.run_id.clone());
+    browser_log::note(app, step.account.clone(), entry, async move {
+        if take_over::refusal(&run, "browser.visual").is_some() {
+            return None;
+        }
+        let view = AgentPage::open(&from, &view?).ok()?;
+        let picture = view.picture(Some(LOGGED_WIDTH)).await.ok()?;
+        // It may have moved on to a sign-in meanwhile.
+        let asks = sign_in::asks(&view, &view.url().ok()?).await.ok()?;
+        (!asks).then_some(picture)
+    })
+    .await;
 }
 
 fn refuse_while_taken(step: &Step) -> Result<(), String> {

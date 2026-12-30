@@ -1,4 +1,4 @@
-//! Read audio and video references (`docs/spec/MEDIA.md`), and list a deck's media.
+//! Read audio and video references, and list a deck's media.
 //!
 //! A reference is a relationship id, checked against the part's relationships and no
 //! further. An external target is reported as `SLIDES-MED-0001` and never followed;

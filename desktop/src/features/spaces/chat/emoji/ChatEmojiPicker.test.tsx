@@ -36,8 +36,7 @@ afterEach(cleanup);
 
 describe("the chat's emoji picker", () => {
   it("lists every category once the emoji have loaded", async () => {
-    render(<ChatEmojiPicker onSelect={vi.fn()} />);
-    expect(current().sections).toEqual([]);
+    render(<ChatEmojiPicker open onSelect={vi.fn()} />);
     await waitFor(() => expect(current().sections.length).toBe(8));
     expect(current().sections.map((section) => section.title)).toEqual(
       Object.values(emojiCategoryLabels),
@@ -48,18 +47,18 @@ describe("the chat's emoji picker", () => {
   it("puts the emoji used lately first, as they stood when the picker opened", async () => {
     useFrequentEmoji.getState().set(["👍", "not an emoji"]);
     const { rerender } = render(<ChatEmojiPicker open={false} onSelect={vi.fn()} />);
+    expect(current().sections).toEqual([]);
+    rerender(<ChatEmojiPicker open onSelect={vi.fn()} />);
     await waitFor(() => expect(current().sections[0]?.title).toBe("Used lately"));
     expect(current().sections[0]!.emojis.map((choice) => choice.emoji)).toEqual(["👍"]);
     expect(current().sections[0]!.emojis[0]!.name).not.toContain("_");
-
-    rerender(<ChatEmojiPicker open onSelect={vi.fn()} />);
     act(() => useFrequentEmoji.getState().set(["😄", "👍"]));
     expect(current().sections[0]!.emojis.map((choice) => choice.emoji)).toEqual(["👍"]);
   });
 
   it("remembers a picked emoji and hands it to the chat", async () => {
     const onSelect = vi.fn();
-    render(<ChatEmojiPicker onSelect={onSelect} />);
+    render(<ChatEmojiPicker open onSelect={onSelect} />);
     await waitFor(() => expect(current().sections.length).toBe(8));
     act(() => current().onPick("🎉", false));
     expect(onSelect).toHaveBeenCalledWith("🎉");
@@ -67,8 +66,7 @@ describe("the chat's emoji picker", () => {
   });
 
   it("finds emoji by name and draws them in the chosen skin tone", async () => {
-    render(<ChatEmojiPicker onSelect={vi.fn()} />);
-    expect(current().search("thumbs")).toEqual([]);
+    render(<ChatEmojiPicker open onSelect={vi.fn()} />);
     await waitFor(() => expect(current().sections.length).toBe(8));
     const found = current().search("thumbs_up");
     expect(found[0]!.emoji).toBe("👍");

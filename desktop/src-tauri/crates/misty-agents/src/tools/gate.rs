@@ -7,7 +7,9 @@ use crate::tools::catalog::{
     lookup, valid_desktop_pages, writable_setting_allowlist, ActionCallers, ActionSafety,
     ActionSpec, FixedLimit, ResultAudience,
 };
-use crate::tools::documents::{carries, need_of, DocumentDecision, Page, ReadSource, RuleValue, Verdict};
+use crate::tools::documents::{
+    carries, need_of, DocumentDecision, Page, ReadSource, RuleValue, Verdict,
+};
 use crate::tools::input::check_input;
 use crate::tools::team_limits::{check_team_limits, TeamLimit};
 
@@ -121,6 +123,9 @@ pub struct BotCardScope {
     pub has_signed_in_sites: bool,
     pub can_modify_spaces: bool,
     pub default_branches: Vec<String>,
+    /// MCP service identifiers explicitly authorized for this Bot on its signed card.
+    #[serde(default)]
+    pub allowed_mcp_servers: Vec<String>,
     /// Whether the Bot has a small computer of its own, where its commands run and which it sees the screen of.
     #[serde(default)]
     pub own_computer: bool,
@@ -132,6 +137,10 @@ impl BotCardScope {
         (self.has_command_line && !sender.has_command_line)
             || (self.has_signed_in_sites && !sender.has_signed_in_sites)
             || (self.can_modify_spaces && !sender.can_modify_spaces)
+            || self
+                .allowed_mcp_servers
+                .iter()
+                .any(|srv| !sender.allowed_mcp_servers.contains(srv))
             // Its commands run on the owner's computer, and those of the one that asks don't.
             || (self.has_command_line && !self.own_computer && sender.own_computer)
     }
@@ -150,7 +159,6 @@ pub struct GateInput<'a> {
     /// The teams behind the tasks and the project the input names by id. Only the server knows them, so the host
     /// looks them up first. None when it didn't.
     pub involved_teams: Option<&'a [String]>,
-    pub automation_has_script: bool,
     pub script_is_approved: bool,
     /// What the permissions documents say. None for a tool without one, or when nobody could be asked.
     pub document: Option<&'a DocumentDecision>,
@@ -353,21 +361,21 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
             spec.full_name()
         ));
     }
-    if input.domain == "automations"
-        && input.action == "save"
-        && input.automation_has_script
-        && !input.script_is_approved
-    {
-        reasons.push("Automation scripts require your approval on creation and after every change, even in bypass mode.".into());
-    }
-    if input.domain == "agents"
-        && input.action == "start"
-        && input.caller != CallerKind::OrdinaryChat
-        && input.card.own_computer
-    {
+    if input.domain == "agents" && input.action == "start" && input.card.own_computer {
         reasons.push(
-            "The agents would work on your computer itself, not in the Bot's own one.".into(),
+            if input.caller == CallerKind::OrdinaryChat {
+                "The agents would work on your computer itself, not in this chat's own one."
+            } else {
+                "The agents would work on your computer itself, not in the Bot's own one."
+            }
+            .into(),
         );
+    }
+    if leaves_the_chats_computer(input) && safety != ActionSafety::Read {
+        reasons.push(format!(
+            "{} works outside this chat's own computer, so it asks every time.",
+            spec.full_name()
+        ));
     }
     if input.taint.from_outside {
         reasons.extend(check_after_outside_text(input).map(str::to_owned));
@@ -408,6 +416,27 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
     }
 }
 
+fn is_chat_on_own_computer(input: &GateInput<'_>) -> bool {
+    input.caller == CallerKind::OrdinaryChat && input.card.own_computer
+}
+
+/// What a chat with a computer of its own does on the owner's one, or sends out with the owner's sign-ins. Others may
+/// be writing in that chat, so its owner decides each one, also when the chat may do everything inside.
+fn leaves_the_chats_computer(input: &GateInput<'_>) -> bool {
+    is_chat_on_own_computer(input)
+        && matches!(
+            (input.domain, input.action),
+            (
+                "forge" | "secrets" | "device" | "ports" | "terminals" | "account" | "automations",
+                _
+            ) | ("bots", "delegate" | "propose" | "update_permissions")
+                | ("agents", "message" | "send_message" | "stop")
+                | ("app", "settings_update")
+                | ("build", "add_folder")
+                | ("preview", "open")
+        )
+}
+
 /// Words someone else wrote may have asked for this, so starting something with more power waits for the owner.
 fn check_after_outside_text(input: &GateInput<'_>) -> Option<&'static str> {
     match (input.domain, input.action) {
@@ -421,7 +450,7 @@ fn check_after_outside_text(input: &GateInput<'_>) -> Option<&'static str> {
         ("agents", "start") => {
             Some("After reading outside text, starting an agent requires your approval.")
         }
-        ("automations", "save" | "set_enabled" | "restore" | "run_now") => {
+        ("automations", "save" | "set_enabled" | "run_now") => {
             Some("After reading outside text, work that runs by itself later requires your approval.")
         }
         ("bots", "update_self") => {
@@ -453,10 +482,28 @@ fn check_domain_hard_limits(input: &GateInput<'_>) -> Option<GateDecision> {
         return Some(GateDecision::deny("Only a Bot can change itself."));
     }
 
-    // Without a computer of its own a Bot has no screen to use. It never gets the owner's.
-    if input.domain == "screen" && !input.card.own_computer {
+    // These run the repository's scripts or start agents on the owner's computer, which a chat with its own never does.
+    if is_chat_on_own_computer(input)
+        && matches!(
+            (input.domain, input.action),
+            ("worktree", "create" | "settle" | "remove")
+                | ("orchestration", "dispatch" | "worker-start")
+                | ("build", "create_thread")
+        )
+    {
         return Some(GateDecision::deny(
-            "This Bot has no computer of its own. Its owner can turn one on in the Bot's settings.",
+            "This chat works in a computer of its own, and this would run on its owner's. Use machine_run, or ask the owner to do it.",
+        ));
+    }
+
+    // Without a computer of its own a Bot or a chat has no screen to use. It never gets the owner's.
+    if matches!(input.domain, "screen" | "machine") && !input.card.own_computer {
+        return Some(GateDecision::deny(
+            if input.caller == CallerKind::OrdinaryChat {
+                "This chat has no computer of its own. Its owner can choose one under Where it runs."
+            } else {
+                "This Bot has no computer of its own. Its owner can turn one on in the Bot's settings."
+            },
         ));
     }
 

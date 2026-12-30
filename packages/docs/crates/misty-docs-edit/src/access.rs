@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! A **participant's** access level, enforced at the operation — `107` 6.7, `152` §10 Q4/Q5.
+//! A **participant's** access level, enforced at the operation — `107` 6.7, the design/Q5.
 //!
 //! # The two authorities, which are not the same question
 //!
 //! [`protection`](crate::protection) answers *what the document asks of everyone*:
-//! `w:documentProtection` is a property of the file, it travels with the file, and ADR-052
-//! records that it is **policy and not security** — a local reader holds the bytes and may
-//! lift it, which is exactly what Word does with an unpassworded restriction.
+//! `w:documentProtection` is a property of the file, it travels with the file, and the
+//! design records that it is **policy and not security** — a local reader holds the bytes
+//! and may lift it, which is exactly what Word does with an unpassworded restriction.
 //!
 //! This module answers *what this participant may do*, which is a different authority with a
 //! different source. A document that says "do not edit me" and a participant who is not
-//! allowed to edit it are two separate facts, and `152` §10 Q5 is the record that collapsing
+//! allowed to edit it are two separate facts, and the design is the record that collapsing
 //! them is wrong. The distinction has a concrete consequence: a room's read-only guest must
 //! **not** be able to lift a restriction, while a standalone reader must still be able to,
 //! and `protection::exempt_from_protection` is the one place that tells them apart.
@@ -26,17 +26,17 @@
 //! A **least-privilege capability grant**: the host signs a short-lived token binding a
 //! subject to a document and a capability set, the boundary verifies it, and the engine
 //! enforces the capabilities it got back. That is OAuth2/JWT's audience-subject-scope-expiry,
-//! WOPI's access token, ONLYOFFICE's JWT and Fluid's permission-bound container — four
-//! independent precedents for the same shape, which `143` §10 had already written down as
+//! WOPI's access token and Fluid's permission-bound container — three
+//! independent precedents for the same shape, which the design had already written down as
 //! five enforcement layers. Nothing here is new; what is new is that the layer this repository
 //! owns now exists.
 //!
 //! # What travels, and what does not
 //!
-//! **[`Capabilities`] never travels from a client.** `152`'s presence rule applies with equal
-//! force here: the relay hands a participant its capabilities in
-//! `ServerMessage::Welcome`, and a client has nowhere to state its own. A capability a client
-//! could assert is a capability a client can forge, and `143` §10 says plainly that the
+//! **[`Capabilities`] never travels from a client.** The presence rule applies with equal
+//! force here: the relay hands a participant its capabilities in `ServerMessage::Welcome`,
+//! and a client has nowhere to state its own. A capability a client could assert is a
+//! capability a client can forge, and the design says plainly that the
 //! provider does not trust a client-supplied role label. The *token* travels (opaque bytes);
 //! the *claims* only ever come out of verification.
 //!
@@ -50,24 +50,24 @@
 //! that call it hold different information and must not have two rules:
 //!
 //! - **With a document** — every honest replica, at the facade's choke point. The `comment`
-//!   and `suggest` classes are decided by ADR-052's projection equality, exactly and with no
+//!   and `suggest` classes are decided by the projection equality, exactly and with no
 //!   heuristic.
-//! - **Without one** — the relay. ADR-047 makes it hold no document, so it can only judge what
-//!   an operation's *variant* admits. That answer is **strictly weaker** and never refuses
-//!   something a replica would allow, which
+//! - **Without one** — the relay. The design makes it hold no document, so it can only judge
+//!   what an operation's *variant* admits. That answer is **strictly weaker** and never
+//!   refuses something a replica would allow, which
 //!   `the_relay_s_document_free_answer_never_refuses_what_a_replica_allows` pins.
 //!
 //! So the line the relay can hold against a **modified client** is write versus no-write, plus
 //! "that was definitely not a comment". The finer classes are enforced by every replica and
 //! reflected by the chrome; against an adversary who rewrote their own client they are policy,
-//! in exactly the sense ADR-052 uses the word. Saying so is the point: a boundary claimed and
-//! not held is worse than one that was never claimed.
+//! in exactly the sense the design uses the word. Saying so is the point: a boundary claimed
+//! and not held is worse than one that was never claimed.
 //!
 //! # Complexity
 //!
 //! O(the inlines the operations name) with a document — it reuses
 //! [`protection`](crate::protection)'s projections and adds no walk of its own. O(operations)
-//! without one. This runs on the keystroke path, so it may not walk the document (`107` §4 B1).
+//! without one. This runs on the keystroke path, so it may not walk the document.
 
 use misty_docs_model::v1::Document;
 use serde::{Deserialize, Serialize};
@@ -86,7 +86,7 @@ use crate::protection::{is_comment_only, is_review_only, is_tracked_only};
 /// # Reading the room is not a capability
 ///
 /// Everyone admitted to a room may read it — admission *is* the view right, and a separate
-/// `view` flag would be a flag nothing could ever be false for. `143` §10's `view` class is
+/// `view` flag would be a flag nothing could ever be false for. The `view` class is
 /// therefore the floor rather than a bit.
 ///
 /// # Why named `bool` fields and not a bitmask
@@ -100,13 +100,13 @@ use crate::protection::{is_comment_only, is_review_only, is_tracked_only};
 ///
 /// # What is deliberately not here
 ///
-/// `143` §10 also lists `history.read`, `history.restore` and `share.admin`. The first two are
+/// The design also lists `history.read`, `history.restore` and `share.admin`. The first two are
 /// not here, and — unlike `review` and `share.admin`, which are both fields now — that is a
 /// **decision** rather than a deferral, because neither has anything in the closed operation set
 /// to check:
 ///
 /// - **`history.read`** is a read. Admission to a room *is* the view right — see above — and
-///   version listing and diffing (`140`) are reads of storage rather than operations, so the
+///   version listing and diffing are reads of storage rather than operations, so the
 ///   check belongs where the storage call is, not in a vocabulary about mutations.
 /// - **`history.restore`** arrives as **ordinary operations**: a restore is a transaction of
 ///   edits, and `Origin` has `Edit`, `Undo` and `Redo` and no `Restore`. Separating it would
@@ -151,7 +151,7 @@ pub struct Capabilities {
 }
 
 impl Capabilities {
-    /// A participant who may read and nothing else — `143` §10's `view` role.
+    /// A participant who may read and nothing else — the `view` role.
     #[must_use]
     pub const fn viewer() -> Self {
         Self {
@@ -179,7 +179,7 @@ impl Capabilities {
         Self::commenter().with_suggest()
     }
 
-    /// Read, comment, and decide other people's tracked changes — `143` §10's `review`.
+    /// Read, comment, and decide other people's tracked changes — the `review`.
     ///
     /// **Not** a superset of [`Capabilities::suggester`], and that asymmetry is the role: a
     /// reviewer resolves suggestions and does not author them, which is exactly what
@@ -188,9 +188,9 @@ impl Capabilities {
     /// right handed over silently, because a preset that grants more than its name says is how
     /// this capability spent its first increment.
     ///
-    /// Commenting is included because `143` §10 defines the class as "accept/reject suggestions
-    /// **and moderate comments**", and because resolving a suggestion without being able to
-    /// answer the comment thread attached to it is not a reviewable document.
+    /// Commenting is included because the design defines the class as "accept/reject
+    /// suggestions **and moderate comments**", and because resolving a suggestion without being
+    /// able to answer the comment thread attached to it is not a reviewable document.
     #[must_use]
     pub const fn reviewer() -> Self {
         Self::commenter().with_review()
@@ -233,11 +233,11 @@ impl Capabilities {
     /// The authority a reader has over a document on their own machine: all of it.
     ///
     /// **This is the standalone mode, and it is the same value as [`Capabilities::owner`] on
-    /// purpose.** `152` §2a: a standalone document needs no server and never will, so there is
-    /// no grant, nobody to issue one, and the local reader is the only authority — which is
-    /// what Word does with an unpassworded restriction and what ADR-052 already decided. It is
-    /// a *separate named constructor* rather than a use of `owner()` so that every call site
-    /// that means "there is no session here" says so, and a search for the standalone
+    /// purpose.** The design: a standalone document needs no server and never will, so there
+    /// is no grant, nobody to issue one, and the local reader is the only authority — which is
+    /// what Word does with an unpassworded restriction and what the design already decided. It
+    /// is a *separate named constructor* rather than a use of `owner()` so that every call
+    /// site that means "there is no session here" says so, and a search for the standalone
     /// assumption finds them all.
     #[must_use]
     pub const fn local() -> Self {
@@ -318,7 +318,7 @@ impl Capabilities {
 
     /// Whether this participant may change **other participants'** access in the room.
     ///
-    /// `143` §10's `share.admin`, which this module's own notes recorded as deliberately absent
+    /// The `share.admin`, which this module's own notes recorded as deliberately absent
     /// because "a room's policy is an `Access` value handed to the relay at construction and no
     /// message changes it, so there is no operation and no wire frame for a capability bit to
     /// gate. A bit here would gate nothing." **That is now false, and the sentence it rested on
@@ -327,7 +327,7 @@ impl Capabilities {
     /// participant's live grant inside one room, and [`refuse_access_change`] is the check that
     /// gates it.
     ///
-    /// What has **not** changed is the other half of `143` §10's sentence: the room's *policy* —
+    /// What has **not** changed is the other half of the sentence: the room's *policy* —
     /// which grant a given person gets when they present a token — is still host-side only. This
     /// capability authorises redistributing rights the host has already issued, never minting
     /// one the host did not; [`refuse_access_change`] enforces that as the ceiling rule.
@@ -496,7 +496,7 @@ pub const fn admitted_by(op: &Operation) -> Capabilities {
 /// holds no document; the answer is then the weaker variant-level one and the module docs say
 /// what that does and does not hold.
 ///
-/// Judged **whole, on its worst operation**, like ADR-052's batch rule and for the same
+/// Judged **whole, on its worst operation**, like the batch rule and for the same
 /// reason: otherwise a permitted comment carries an edit in behind it.
 ///
 /// # Errors
@@ -507,7 +507,7 @@ pub const fn admitted_by(op: &Operation) -> Capabilities {
 /// # Complexity
 ///
 /// O(the inlines the operations name) with a document; O(`ops`) without one. No walk of its
-/// own — `107` §4 B1.
+/// own — the design.
 pub fn refuse_if_not_permitted(
     document: Option<&Document>,
     ops: &[Operation],
@@ -542,7 +542,7 @@ pub fn refuse_if_not_permitted(
             // refusing here would refuse a legitimate commenter's comment.
             continue;
         };
-        // ADR-052's exact projections, reused rather than re-derived. A tracked proposal is
+        // The exact projections, reused rather than re-derived. A tracked proposal is
         // judged first because Word's tracked-changes level is a superset of its comments
         // level, so a suggester's comment satisfies `is_tracked_only` too. `review` is a
         // *disjoint* class rather than a rung on the same ladder — a reviewer resolves what it

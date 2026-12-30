@@ -1,8 +1,8 @@
+use misty_cef::InitializationScript;
 use tauri::{
     ipc::Invoke, plugin::Plugin, webview::PageLoadPayload, AppHandle, RunEvent, Runtime, Webview,
     Window,
 };
-use misty_cef::InitializationScript;
 use url::Url;
 
 pub(crate) struct ShellScriptPlugin<P>(pub P);
@@ -24,7 +24,7 @@ impl<R: Runtime, P: Plugin<R>> Plugin<R> for ShellScriptPlugin<P> {
         self.0.initialization_script().map(|mut script| {
             script.script = format!(
                 r#"(() => {{
-  if (window !== window.top || !/^space-/.test(window.__TAURI_INTERNALS__?.metadata?.currentWebview?.label ?? '')) return;
+  if (window !== window.top || !/^window-/.test(window.__TAURI_INTERNALS__?.metadata?.currentWebview?.label ?? '')) return;
   {}
 }})();"#,
                 script.script
@@ -84,11 +84,7 @@ mod tests {
             let notification =
                 ShellScriptPlugin(tauri_plugin_notification::init::<tauri::DynRuntime>());
             assert_eq!(notification.name(), "notification");
-            scripts["notification"] = notification
-                .initialization_script()
-                .unwrap()
-                .script
-                .into();
+            scripts["notification"] = notification.initialization_script().unwrap().script.into();
         }
         let mut child = Command::new("node")
             .arg(concat!(

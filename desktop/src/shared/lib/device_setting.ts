@@ -96,6 +96,13 @@ export function createDeviceSetting<T>(options: {
   let saving = 0;
   let reloadAfterSave = false;
   let lastCommit: Promise<unknown> = Promise.resolve();
+  // A document can be large, so the one on screen is written out as text only once.
+  let written: { value: T; json: string } | undefined;
+  const jsonOf = (value: T) => {
+    if (!written || !Object.is(written.value, value))
+      written = { value, json: JSON.stringify(value) };
+    return written.json;
+  };
 
   const store = create<DeviceSetting<T>>((set, get) => ({
     value: normalize(cached !== undefined ? cached : seedValue()),
@@ -134,8 +141,13 @@ export function createDeviceSetting<T>(options: {
     set(next) {
       const change = (current: T) =>
         typeof next === "function" ? (next as (current: T) => T)(current) : next;
-      const shown = change(get().value);
+      const before = get().value;
+      const shown = change(before);
+      if (Object.is(shown, before)) return;
+      const beforeJson = jsonOf(before);
       const shownJson = JSON.stringify(shown);
+      if (shownJson === beforeJson) return;
+      written = { value: shown, json: shownJson };
       const mine = ++changes;
       saving += 1;
       writeWebStorage(cacheKey, shownJson);

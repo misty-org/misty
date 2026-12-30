@@ -15,7 +15,7 @@ misty-sheets-model = { path = "../misty-sheets-model" }
 misty-sheets-layout = { path = "../misty-sheets-layout" }
 # Downward edge, for the same reason: typed entry's reader (`entry`), so that
 # `VALUE("1,234")` and `="12/31/2026"+0` read text exactly as typing it into a
-# cell does (`XL-FEAT-019`). `-io` depends only on the model and layout, both
+# cell does. `-io` depends only on the model and layout, both
 # already beneath this crate, so this adds nothing to the build graph.
 misty-sheets-io = { path = "../misty-sheets-io" }
 

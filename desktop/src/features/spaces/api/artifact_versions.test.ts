@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 describe("an artifact's versions", () => {
-  it("lists, restores, removes and clears versions", async () => {
+  it("lists, restores and removes versions", async () => {
     mocks.device.mockResolvedValue({ id: "dev-1", name: "Ana's Mac" });
     mocks.spaceRequest.mockResolvedValueOnce({ versions: [{ version: 2 }, { version: 1 }] });
     await expect(artifactsAPI.versions(SPACE, "art/1")).resolves.toEqual([
@@ -46,7 +46,6 @@ describe("an artifact's versions", () => {
     ]);
     await artifactsAPI.restoreVersion(SPACE, "art/1", 1);
     await artifactsAPI.removeVersion(SPACE, "art/1", 2);
-    await artifactsAPI.clearHistory(SPACE, "art/1");
     await artifactsAPI.rename(SPACE, "art/1", "Plan.md");
     await artifactsAPI.remove(SPACE, "art/1");
     expect(sent().map(({ path, method, body }) => ({ path, method, body }))).toEqual([
@@ -57,7 +56,6 @@ describe("an artifact's versions", () => {
         body: undefined,
       },
       { path: "/spaces/space-1/artifacts/art%2F1/versions/2", method: "DELETE", body: undefined },
-      { path: "/spaces/space-1/artifacts/art%2F1/versions/clear", method: "POST", body: undefined },
       { path: "/spaces/space-1/artifacts/art%2F1", method: "DELETE", body: undefined },
     ]);
     const headers = sent()[0]!.headers;

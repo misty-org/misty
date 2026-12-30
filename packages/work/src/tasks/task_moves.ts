@@ -1,4 +1,4 @@
-import { addDays, dayDate, dayString } from "@misty/ui/tasks";
+import { addDays, dayString } from "@misty/ui/tasks";
 import { plainDay } from "./task_dates";
 import type { SpaceTask, TaskChange } from "./task_types";
 import { manualSort, sortTasks } from "./task_view";
@@ -83,15 +83,6 @@ export function undoing(
     back.after = own[own.findIndex((item) => item.id === task.id) - 1]?.id ?? "";
   }
   return back;
-}
-
-/** Every date a task has, so many days on. */
-export function shiftDates(task: SpaceTask, days: number): TaskChange {
-  const shift = (day: string) => dayString(addDays(dayDate(day), days));
-  return {
-    ...(task.start_on ? { start_on: shift(task.start_on) } : {}),
-    ...(task.due_on ? { due_on: shift(task.due_on) } : {}),
-  };
 }
 
 /** A task's new days. One that had no start and takes a single day still has none. */

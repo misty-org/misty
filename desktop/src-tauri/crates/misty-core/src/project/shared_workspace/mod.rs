@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
+pub(crate) use crate::clock::now_ms_u64 as now_ms;
 use crate::project::git_address::{checked_branch, checked_url, repository_name};
 
 pub mod checkout;
@@ -220,14 +221,6 @@ pub fn save_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     serde_json::to_writer(&mut file, value).map_err(|error| failed(&error))?;
     file.persist(path).map_err(|error| failed(&error))?;
     Ok(())
-}
-
-pub(crate) fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
 }
 
 #[cfg(test)]

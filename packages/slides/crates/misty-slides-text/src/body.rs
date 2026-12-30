@@ -15,7 +15,7 @@
 //! | `algn` | `l` | ECMA-376 21.1.2.2.7 |
 //! | `lnSpc` | 100% | **Inferred**: single spacing |
 //! | Run colour | black | **Inferred**: what is left when no level and no `fontRef` says |
-//! | A symbol font's bullet character | its Unicode look-alike, else `•` | **Inferred**: Wingdings and Symbol are not shipped (`DEC-16`) |
+//! | A symbol font's bullet character | its Unicode look-alike, else `•` | **Inferred**: Wingdings and Symbol are not shipped |
 //!
 //! Autofit is not applied yet: a body is laid out at its stated sizes.
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Word's Edit Points (`docs/153` `object.edit-points`).
+//! Word's Edit Points.
 //!
 //! Right-click a shape ▸ Edit Points turns it into a freeform whose vertices can
 //! be dragged. Word does this by converting the preset into its own custom

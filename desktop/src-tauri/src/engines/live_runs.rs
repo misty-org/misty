@@ -7,25 +7,30 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
+use futures_util::future::BoxFuture;
 use misty_agents::engine::adapter::{
-    NativeSession, PlanDecision, RequestAnswer, RuntimePolicy, Selection, TurnInput,
+    NativeSession, PlanDecision, RequestAnswer, Selection, TurnInput,
 };
 use misty_agents::engine::approvals::ApprovalDecision;
 use misty_agents::engine::engine::AcpFlavor;
 use misty_agents::engine::gate::{Gate, GateAsk, GateVerdict};
-use misty_agents::engine::hosted::{Call, HostedSpec};
+use misty_agents::engine::hosted::HostedSpec;
 use misty_agents::engine::items::{Attachment, InputIntent, ItemBody, ItemStatus, PlanReviewState};
 use misty_agents::engine::modes::MistyMode;
 use misty_agents::engine::output::{EngineOutput, TerminalOutcome};
 use misty_agents::engine::turn_runner::SendOutcome;
 use misty_agents::engine::{EngineKind, RequestId, ThreadId, TurnId};
-use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 
 use crate::agents::run_control::tool_policy::RunFacts;
+use misty_core::clock::now_ms;
 
 use super::item_projection::{Payload, Projector};
 use super::{acp_core, bridge, claude_core, codex_core, plan_review, support};
+
+#[path = "live_runs_gate.rs"]
+mod gate;
+use gate::*;
 
 struct Inner {
     chat_run: Option<String>,
@@ -62,10 +67,6 @@ fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-fn now_ms() -> i64 {
-    plan_review::now_ms()
-}
-
 /// The engine a run names, when Misty has an adapter for it.
 pub(crate) fn kind_of(engine: &str) -> Option<EngineKind> {
     EngineKind::from_id(engine).filter(|kind| *kind != EngineKind::ACP)
@@ -80,6 +81,7 @@ pub(super) fn mode_of(launch: &str) -> MistyMode {
     match launch {
         "bypass" => MistyMode::FullAccess,
         "plan" => MistyMode::Plan,
+        "auto_judge" => MistyMode::Auto,
         "auto" => MistyMode::AcceptEdits,
         _ => MistyMode::Supervised,
     }
@@ -131,6 +133,14 @@ impl Live {
                             .collect(),
                         report.tools.clone(),
                     );
+                }
+            }
+            EngineOutput::TurnUpdated(record) => {
+                let native_turn = record.native.turn_id.as_deref();
+                let native_message = record.native.message_ids.last().map(String::as_str);
+                if native_turn.is_some() || native_message.is_some() {
+                    let run_id = inner.chat_run.as_deref().unwrap_or(record.turn_id.as_str());
+                    super::thread_turns::note_native(run_id, native_turn, native_message);
                 }
             }
             EngineOutput::ItemUpserted(item) => match &item.body {
@@ -198,7 +208,10 @@ impl Live {
     fn note_waiting(&self, before: usize, after: usize) {
         #[cfg(not(test))]
         if (before == 0) != (after == 0) {
-            crate::host::note_run(&self.engine_run, misty_core::protocol::RunNote::Waiting(after > 0));
+            crate::host::note_run(
+                &self.engine_run,
+                misty_core::protocol::RunNote::Waiting(after > 0),
+            );
         }
     }
 
@@ -309,6 +322,8 @@ impl Live {
         self.fingerprint == fingerprint
             && self.hosted.open_turn().is_none()
             && !self.holds_codex_plan(&held(&self.inner))
+            && launch.resume_override.is_none()
+            && launch.rollback_before_turn.is_none()
             // Claude Code takes a turn's cost limit only when it starts.
             && !(launch.kind == EngineKind::Claude && launch.runner.caps.turn_cost_usd.is_some())
     }
@@ -376,44 +391,21 @@ pub(crate) fn close_idle() {
     }
 }
 
-struct MistyGate {
-    live: Arc<OnceLock<Weak<Live>>>,
-}
-
-impl Gate for MistyGate {
-    fn decide(&self, ask: GateAsk) -> BoxFuture<'static, GateVerdict> {
-        let live = self.live.get().and_then(Weak::upgrade);
-        Box::pin(async move {
-            let Some(live) = live else {
-                return GateVerdict::Deny("This run has ended.".into());
-            };
-            let chat = held(&live.inner).chat_run.clone().unwrap_or_default();
-            let Some(body) = super::runs::request_of(&chat) else {
-                return GateVerdict::Deny("This run has ended.".into());
-            };
-            let facts = RunFacts::of_request(&chat, &body);
-            let folder = std::path::Path::new(&live.folder);
-            let answers = super::folder_answers::now(&chat, folder, &live.roots);
-            let (reach, roots) = match answers {
-                Ok(answers) => answers,
-                Err(error) => return GateVerdict::Deny(error),
-            };
-            let (kind, touches) = match live.kind {
-                EngineKind::Claude => claude_core::touches(&ask),
-                EngineKind::Codex => codex_core::touches(&ask),
-                EngineKind::Acp(_) => acp_core::touches(&ask),
-            };
-            if let Some(why) = super::folder_answers::refusal(&reach, kind, &touches, folder) {
-                return GateVerdict::Deny(why);
-            }
-            match live.kind {
-                EngineKind::Claude => claude_core::decide(&ask, &facts, &chat),
-                EngineKind::Codex => {
-                    codex_core::verdict(facts.mode_kind(), facts.planning, &ask, &roots)
-                }
-                EngineKind::Acp(_) => acp_core::verdict(&ask, &roots, facts.planning),
-            }
+pub(crate) fn close_conversation(account: &str, conversation: &str) {
+    if conversation.is_empty() {
+        return;
+    }
+    let lives: Vec<Arc<Live>> = held(&LIVE)
+        .values()
+        .filter(|live| {
+            live.account == account
+                && live.conversation == conversation
+                && live.hosted.open_turn().is_none()
         })
+        .cloned()
+        .collect();
+    for live in lives {
+        close(live);
     }
 }
 
@@ -447,6 +439,8 @@ pub(crate) struct Launch {
     /// Where the agent keeps its own notes for the project.
     pub(crate) notes: Option<PathBuf>,
     pub(crate) session: Option<String>,
+    pub(crate) resume_override: Option<NativeSession>,
+    pub(crate) rollback_before_turn: Option<String>,
     pub(crate) prompt: String,
     pub(crate) images: Vec<String>,
     pub(crate) model: Option<String>,
@@ -556,6 +550,8 @@ fn fingerprint(launch: &Launch, prepared: &Prepared) -> String {
         "model": prepared.req.model,
         "effort": prepared.req.effort,
         "profile": launch.profile_id,
+        "cliManage": super::cli_manage::fingerprint_fragment(launch.kind.id()),
+        "autoPolicy": control::auto_policy_fingerprint(&launch.account),
         "tier": prepared.req.service_tier,
         "dirs": prepared.req.additional_dirs,
         "closed": prepared.req.closed_folders.iter().map(|(root, access)| {
@@ -691,20 +687,27 @@ fn hosted_spec(launch: &Launch, prepared: &Prepared) -> HostedSpec {
         extra_dirs: prepared.extra_dirs.clone(),
         binary: prepared.bin.clone(),
         env: super::hosted::run_env(&prepared.env, super::resolve::cli_search_path()),
-        resume: prepared
-            .req
-            .session_id
-            .clone()
-            .map(|session_id| NativeSession {
-                session_id,
-                ..NativeSession::default()
-            }),
+        resume: launch.resume_override.clone().or_else(|| {
+            prepared
+                .req
+                .session_id
+                .clone()
+                .map(|session_id| NativeSession {
+                    session_id,
+                    ..NativeSession::default()
+                })
+        }),
         selection: Selection::new(
             prepared.req.model.clone(),
             prepared.req.effort.clone(),
             None,
         ),
-        policy: RuntimePolicy::of(mode_of(&launch.permission), launch.sandboxed),
+        policy: control::policy_for_launch(
+            launch.kind,
+            &launch.permission,
+            launch.sandboxed,
+            &launch.account,
+        ),
         mcp: Value::Null,
         system: None,
         budget_usd: None,
@@ -738,7 +741,13 @@ async fn open_live(
     let folder = PathBuf::from(&launch.folder);
     let mut roots = vec![folder.clone()];
     roots.extend(prepared.extra_dirs.iter().cloned());
-    let spec = hosted_spec(launch, &prepared);
+    let mut spec = hosted_spec(launch, &prepared);
+    super::cli_manage::apply_launch_overrides(
+        launch.kind.id(),
+        launch.profile_id.as_deref(),
+        &mut spec.args,
+        &mut spec.env,
+    )?;
     support::mcp::register_run(&launch.run_id, &launch.folder);
     let opened = super::hosted::open(
         super::hosted::Open {
@@ -937,22 +946,6 @@ pub(crate) async fn answer_approval(
         .await
 }
 
-pub(crate) async fn context_usage(account: &str, conversation: &str) -> Option<Value> {
-    let live = held(&LIVE)
-        .values()
-        .find(|live| {
-            live.kind == EngineKind::Claude
-                && live.account == account
-                && live.conversation == conversation
-        })
-        .cloned()?;
-    live.hosted
-        .call(Call::ContextUsage)
-        .await
-        .ok()
-        .filter(|usage| !usage.is_null())
-}
-
 pub(crate) async fn steer(
     run_id: &str,
     text: String,
@@ -974,6 +967,10 @@ pub(crate) async fn steer(
         Err(error) => Err(error.to_string()),
     })
 }
+
+#[path = "live_runs_control.rs"]
+mod control;
+pub(crate) use control::{context_usage, fork, has_live_turn, native_session_of, rollback};
 
 #[cfg(test)]
 #[path = "live_runs_tests.rs"]

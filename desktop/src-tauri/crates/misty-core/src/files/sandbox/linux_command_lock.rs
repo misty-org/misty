@@ -454,9 +454,10 @@ fn run_dialing(
             return Err(why);
         }
     };
-    let ran = crate::files::sandbox::captured::wait(child, config.timeout_secs, stopped, talk, || {
-        handed_over.as_mut().is_none_or(HandOver::end_all)
-    })?;
+    let ran =
+        crate::files::sandbox::captured::wait(child, config.timeout_secs, stopped, talk, || {
+            handed_over.as_mut().is_none_or(HandOver::end_all)
+        })?;
     let cannot_run_here_reason = (!ran.timed_out)
         .then(|| detect_runtime_cannot_run_here(&ran.stderr, ran.exit_code))
         .flatten();

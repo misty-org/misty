@@ -19,7 +19,6 @@ export interface AgentSession {
   workspaceId: string;
   workspaceName: string;
   checkoutId: string;
-  checkoutLabel?: string;
   activeDeviceId: string;
   activeDeviceName?: string;
   ownerLeaseEpoch: number;
@@ -28,7 +27,6 @@ export interface AgentSession {
   model: string;
   status: UnifiedSessionStatus;
   statusDetail: string;
-  linkedTaskId?: string | null;
   linkedSpaceId?: string | null;
   linkedTaskKey?: string | null;
   archived: boolean;
@@ -36,16 +34,6 @@ export interface AgentSession {
   lastActivityAt: number;
   bindings: RuntimeBinding[];
 }
-
-export interface RawLiveTerminalSession {
-  id: string;
-  agent?: string | null;
-  state?: string | null;
-  title?: string | null;
-}
-
-/** Whether an agent works in a terminal, rather than only a shell. */
-export const runsAgent = ({ agent }: { agent?: string | null }) => Boolean(agent?.trim());
 
 /**
  * A terminal the person opened, so an agent in it is one they started there and never has a chat. An
@@ -88,16 +76,4 @@ export function classifySessionStatus(rawState?: string | null): UnifiedSessionS
     return "working";
   }
   return "idle";
-}
-
-export function inferBindingKind(id: string): RuntimeBindingKind {
-  if (
-    id.startsWith("bridge-") ||
-    id.startsWith("paired:") ||
-    id.startsWith("cloud:") ||
-    id.startsWith("mode-terminal-")
-  ) {
-    return "terminal_pty";
-  }
-  return "agent_engine";
 }

@@ -5,7 +5,7 @@ vi.mock("@/shared/platform/native_invoke", () => ({
 }));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
 
-import { useSavedSpeaker } from "./call_devices";
+import { useSavedSpeaker } from "@/shared/lib/audio_devices";
 import { speakerSink } from "./speaker_sink";
 
 const proto = HTMLMediaElement.prototype as unknown as Record<string, unknown>;

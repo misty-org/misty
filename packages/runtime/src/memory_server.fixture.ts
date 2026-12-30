@@ -14,7 +14,6 @@ export interface MemoryRoom {
 
 export interface MemoryServerOptions {
   admit?(peer: MemoryPeer): number | void;
-  onText?(peer: MemoryPeer, message: Record<string, unknown>, room: MemoryRoom): void;
   opened?(peer: MemoryPeer): Partial<RoomOpened>;
   afterOpen?(peer: MemoryPeer, room: MemoryRoom): void;
 }
@@ -100,7 +99,6 @@ export function memoryServer(options: MemoryServerOptions = {}) {
           applyAwarenessUpdate(room.awareness, decoding.readVarUint8Array(decoder), peer);
         }
       });
-      peer.onText((message) => options.onText?.(peer, message, room));
       options.afterOpen?.(peer, room);
     },
   );

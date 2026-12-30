@@ -1,4 +1,5 @@
 import { routes } from "@/shell";
+import { openWhatsNewTourDialog, WhatsNewTourDialog } from "@/features/updater/WhatsNewTourDialog";
 import { mistyPublicPage } from "@/shared/platform/misty_public_url";
 import { Button, HeroPage, InlineLink, MistyMark } from "@misty/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -20,53 +21,59 @@ export function WelcomePage() {
   const createAccount = () => navigate(routes.register, { state: location.state });
 
   return (
-    <HeroPage
-      onBack={
-        addingAccount
-          ? () => navigate(routeState?.from ?? routes.agents, { replace: true })
-          : undefined
-      }
-      mark={<MistyMark size={72} />}
-      title="Welcome to Misty"
-      tagline="Build together with AI."
-      crew={crew}
-      actions={
-        addingAccount ? (
-          <>
-            <Button variant="primary" size="lg" onClick={signIn}>
-              Sign in
-            </Button>
-            <Button size="lg" onClick={createAccount}>
-              Create account
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button variant="primary" size="lg" onClick={createAccount}>
-              Get started
-            </Button>
-            <Button size="lg" onClick={signIn}>
-              Sign in
-            </Button>
-            <Button variant="quiet" size="lg" onClick={() => navigate(routes.serverSetup)}>
-              Use my own server
-            </Button>
-          </>
-        )
-      }
-      legal={
-        legalLinks.length ? (
-          <>
-            By continuing you agree to our{" "}
-            {legalLinks.map(({ label, href }, index) => (
-              <span key={label}>
-                {index > 0 ? " and " : null}
-                <InlineLink onClick={() => void openUrl(href)}>{label}</InlineLink>
-              </span>
-            ))}
-          </>
-        ) : null
-      }
-    />
+    <>
+      <HeroPage
+        onBack={
+          addingAccount
+            ? () => navigate(routeState?.from ?? routes.build, { replace: true })
+            : undefined
+        }
+        mark={<MistyMark size={72} />}
+        title="Welcome to Misty"
+        tagline="Build together with AI."
+        crew={crew}
+        actions={
+          addingAccount ? (
+            <>
+              <Button variant="primary" size="lg" onClick={signIn}>
+                Sign in
+              </Button>
+              <Button size="lg" onClick={createAccount}>
+                Create account
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="primary" size="lg" onClick={createAccount}>
+                Get started
+              </Button>
+              <Button size="lg" onClick={signIn}>
+                Sign in
+              </Button>
+              <Button variant="quiet" size="lg" onClick={() => navigate(routes.serverSetup)}>
+                Use my own server
+              </Button>
+              <Button variant="quiet" size="lg" onClick={openWhatsNewTourDialog}>
+                What’s new tour
+              </Button>
+            </>
+          )
+        }
+        legal={
+          legalLinks.length ? (
+            <>
+              By continuing you agree to our{" "}
+              {legalLinks.map(({ label, href }, index) => (
+                <span key={label}>
+                  {index > 0 ? " and " : null}
+                  <InlineLink onClick={() => void openUrl(href)}>{label}</InlineLink>
+                </span>
+              ))}
+            </>
+          ) : null
+        }
+      />
+      <WhatsNewTourDialog />
+    </>
   );
 }

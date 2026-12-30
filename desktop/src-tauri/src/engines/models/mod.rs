@@ -87,6 +87,25 @@ use serde::Serialize;
 const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
 pub(super) async fn run_probe(bin: &str, args: &[&str], probe: &str) -> Result<String, String> {
+    run_probe_with_timeout(bin, args, probe, PROBE_TIMEOUT).await
+}
+
+pub(super) async fn run_probe_for(
+    engine: &str,
+    bin: &str,
+    args: &[&str],
+    probe: &str,
+) -> Result<String, String> {
+    let limit = crate::engines::cli_manage::model_list_timeout(engine);
+    run_probe_with_timeout(bin, args, probe, limit).await
+}
+
+async fn run_probe_with_timeout(
+    bin: &str,
+    args: &[&str],
+    probe: &str,
+    limit: std::time::Duration,
+) -> Result<String, String> {
     let mut cmd = super::command_for_binary(bin);
     for arg in args {
         cmd.arg(arg);
@@ -94,9 +113,9 @@ pub(super) async fn run_probe(bin: &str, args: &[&str], probe: &str) -> Result<S
     cmd.kill_on_drop(true);
     #[cfg(windows)]
     super::hide_console(&mut cmd);
-    let output = tokio::time::timeout(PROBE_TIMEOUT, cmd.output())
+    let output = tokio::time::timeout(limit, cmd.output())
         .await
-        .map_err(|_| format!("{bin} {probe} timed out"))?
+        .map_err(|_| format!("{bin} {probe} timed out after {} s", limit.as_secs()))?
         .map_err(|e| format!("failed to run {bin}: {e}"))?;
     if !output.status.success() {
         return Err(format!("{bin} {probe} exited with {}", output.status));
@@ -208,6 +227,37 @@ fn default_models_for(engine: &str) -> Vec<EngineModel> {
             entry("default", "Default", "muse"),
             entry("claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
         ],
+        "amp" => vec![
+            entry("default", "Default", "amp"),
+            entry("smart", "Smart", "amp"),
+            entry("rush", "Rush", "amp"),
+        ],
+        "reasonix" => vec![
+            entry("default", "Default", "reasonix"),
+            entry("deepseek-reasoner", "DeepSeek Reasoner", "deepseek"),
+            entry("deepseek-chat", "DeepSeek Chat", "deepseek"),
+        ],
+        "openrouter" => vec![
+            entry("default", "Default", "openrouter"),
+            entry(
+                "anthropic/claude-sonnet-4.5",
+                "Claude Sonnet 4.5",
+                "openrouter",
+            ),
+            entry("anthropic/claude-opus-4.5", "Claude Opus 4.5", "openrouter"),
+            entry("openai/gpt-5", "GPT-5", "openrouter"),
+            entry("google/gemini-2.5-pro", "Gemini 2.5 Pro", "openrouter"),
+        ],
+        "huggingface" => vec![
+            entry("default", "Default", "huggingface"),
+            entry(
+                "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+                "Qwen3 Coder 480B",
+                "huggingface",
+            ),
+            entry("deepseek-ai/DeepSeek-R1", "DeepSeek R1", "huggingface"),
+            entry("deepseek-ai/DeepSeek-V3", "DeepSeek V3", "huggingface"),
+        ],
         // They list their models only inside a chat, so this one keeps the agent's own choice.
         _ => vec![entry("default", "Default", engine)],
     }
@@ -246,12 +296,12 @@ async fn acp_engine_catalog(engine: &str) -> EngineCatalog {
     let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
     let bin = super::engine_bin(&settings, engine);
     let probe_args: &[&str] = match engine {
-        "opencode" | "cursor" | "kiro" => &["models"],
+        "opencode" | "openrouter" | "huggingface" | "cursor" | "kiro" => &["models"],
         "pi" => &["--list-models"],
         _ => &[],
     };
     if !probe_args.is_empty() {
-        if let Ok(output) = run_probe(&bin, probe_args, "models").await {
+        if let Ok(output) = run_probe_for(engine, &bin, probe_args, "models").await {
             let parsed = parse_line_models(engine, &output);
             if !parsed.is_empty() {
                 return EngineCatalog::authoritative(parsed);

@@ -1,7 +1,5 @@
 import { lazyTool } from "@misty/ui";
 import { accountResets } from "@/features/account";
-import { withMobileAttachment } from "@/shared/platform/MobileSurface";
-import { spacesGateway } from "@/features/agents";
 import { soundPreviewPort } from "@/features/settings/sound_previews";
 import {
   endCallsForAccountReset,
@@ -10,17 +8,10 @@ import {
   useCallSpeaking,
 } from "@/features/voice";
 import {
-  artifactGateway,
   voiceActivity,
   voiceChannelPage,
   resetSpacesAccountState,
-  spaceRequest,
   nativeEditorsPort,
-  spacesAPI,
-  spaceChatPath,
-  useSpacesStore,
-  useProjectRepositoryStore,
-  useAgentPaceStore,
 } from "@/features/spaces";
 import { loadPageRoutes } from "@/features/spaces/page_setup";
 import { lazyPart } from "@/shared/lib/LazyPart";
@@ -50,14 +41,12 @@ const VoiceChannelPage = lazyPart(() =>
       default: m.WhiteboardRoute,
     }));
   nativeEditorsPort.provide({
-    Docs: withMobileAttachment(lazyTool(loadDocs), { title: "Document" }),
-    Slides: withMobileAttachment(lazyTool(loadSlides), { title: "Slides" }),
-    Sheets: withMobileAttachment(lazyTool(loadSheets), { title: "Sheet" }),
-    Page: withMobileAttachment(lazyTool(loadPage), { ownsMobileChrome: true }),
-    File: withMobileAttachment(lazyTool(loadFile), { ownsMobileChrome: true }),
-    Whiteboard: withMobileAttachment(lazyTool(loadWhiteboard), {
-      ownsMobileChrome: true,
-    }),
+    Docs: lazyTool(loadDocs),
+    Slides: lazyTool(loadSlides),
+    Sheets: lazyTool(loadSheets),
+    Page: lazyTool(loadPage),
+    File: lazyTool(loadFile),
+    Whiteboard: lazyTool(loadWhiteboard),
     async preload(section: string) {
       if (section === "docs") await loadDocs();
       else if (section === "slides") await loadSlides();
@@ -78,18 +67,3 @@ soundPreviewPort.provide(previewSound);
 
 voiceActivity.provide({ useActiveVoiceChannel, useCallSpeaking });
 voiceChannelPage.provide(VoiceChannelPage);
-
-spacesGateway.provide({
-  ...artifactGateway,
-  spaceRequest,
-  conversations: spacesAPI.conversations,
-  personalProjectFolder({ account, profile, spaceId }, projectId) {
-    const links = useProjectRepositoryStore.getState();
-    if (!links.owns(account, spaceId, profile) || !Object.hasOwn(links.byProjectId, projectId))
-      return;
-    return { folder: links.byProjectId[projectId], generation: links.generation };
-  },
-  chatPath: spaceChatPath,
-  store: useSpacesStore,
-  pace: useAgentPaceStore,
-});

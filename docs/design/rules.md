@@ -16,6 +16,7 @@ baseline only shrinks. Write code that never trips one, rather than code that wa
 - `manual-menu-chevron`: use MenuTrigger; it owns the chevron
 - `popup-animation-off`: popups keep the shared open/close motion
 - `popup-surface-override`: popup surfaces are fixed; set width, height, or alignment only
+- `popup-cut-sentence`: a sentence in a popup wraps: Text with wrap, or PopoverText
 - `icon-only-button`: use IconButton (label, icon as children, size sm or md) for icon-only buttons
 - `button-restyle`: pick a Button or IconButton variant and size; use Pressable for surfaces
 - `field-restyle`: a field, select, search box or chip keeps the shared control frame: set its width or layout only, never its height or corners (Input variant compact is the 24px field)
@@ -51,6 +52,7 @@ baseline only shrinks. Write code that never trips one, rather than code that wa
 - `stretched-button`: a button never stretches across what holds it: drop w-full, flex-1, grow and max-w-full, and put a page's or a form's buttons in a ButtonStack. Only a button that stands as a row or a tile fills its place, with fill, and never a primary or danger one
 - `stretched-field`: a field stops at the shared limit: drop max-w-none and max-w-full, and never set --ui-button-max, --ui-field-max or --ui-form-max in a feature. A title over its description, or a search over a pane's list, fills its place with wide; a dialog of short fields takes size sm
 - `small-icon-button`: IconButton size sm is only for an inline closer (Close, Remove, Clear, Dismiss) in a row or tab; controls in a toolbar, rail or composer are md, so a row shares one height. A row's own buttons go in RowTools, which makes them sm itself
+- `message-hover-reveal`: give the message its MessageTools; its MessageBar shows them only on hover
 - `row-hover-reveal`: put a row's buttons in RowTools (reveal="hover", or "cover" to keep the name's width) and its ⋯ in RowActions: they show with the row and take its 24px size
 - `raw-color-class`: features don't pick colors: compose shared components, and for text use Text tone=default|muted|bright|danger
 - `raw-type-size`: use a type role, never Tailwind's sizes: Text size=micro|caption|meta|control|body|page|title|display (meta for a muted line, control for a row's label)

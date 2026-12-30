@@ -218,19 +218,18 @@ function publishPrograms(
       }
       if (suffix) checkWindowsImage(staged, bundle);
       if (linux) checkLinuxImage(staged, bundle);
-      if (development) {
-        // Avoid replacing a current Cargo output (or a live host's inode)
-        // merely because the renderer reloaded.
-        if (
-          current &&
-          current.size === lstatSync(staged).size &&
-          (suffix
-            ? readFileSync(destination).equals(readFileSync(staged))
-            : (current.mode & 0o111) !== 0 &&
-              spawnSync("/usr/bin/cmp", ["-s", destination, staged]).status === 0)
-        )
-          return;
-      }
+      // Avoid replacing a current output (or a live host's inode) when the
+      // bytes are unchanged; rewriting target/workers/misty-agents-* bumps its
+      // mtime and forces tauri-build to recompile and relink misty-desktop.
+      if (
+        current &&
+        current.size === lstatSync(staged).size &&
+        (suffix
+          ? readFileSync(destination).equals(readFileSync(staged))
+          : (current.mode & 0o111) !== 0 &&
+            spawnSync("/usr/bin/cmp", ["-s", destination, staged]).status === 0)
+      )
+        return;
       const before = revision(destination);
       const backup = join(staging, name + ".previous");
       if (before)
@@ -292,8 +291,11 @@ export function buildAgentsProgram(args: string[], standalone = false) {
   for (const [program, root, command] of [
     ["misty-agents", tauri, cargoArgs],
   ] as const) {
+    // Isolate dev builds of misty-agents in target/agents so crates with
+    // crate-type = ["cdylib", "rlib"] (which Cargo writes unhashed into deps/)
+    // never ping-pong clobber misty-desktop's builds on every dev restart.
+    const targetDir = release ? join(root, "target") : join(root, "target", "agents");
     const built = targets.map((target) => {
-      const targetDir = join(root, "target");
       const build = workerBuild(target, command(target, release, explicitTarget), env, workers);
       execFileSync("cargo", build.args, {
         stdio: "inherit",
@@ -321,8 +323,14 @@ export function buildAgentsProgram(args: string[], standalone = false) {
       )
         return;
       const host = outputs["misty-agents"][index];
+      const desktopDir = join(
+        tauri,
+        "target",
+        ...(explicitTarget ? [target] : []),
+        release ? "release" : "debug",
+      );
       publishPrograms(
-        dirname(host),
+        desktopDir,
         target,
         { "misty-agents": [host] },
         true,

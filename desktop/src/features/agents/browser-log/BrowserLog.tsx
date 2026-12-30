@@ -12,7 +12,6 @@ import {
 import { offsetLabel } from "@/features/agents/activity/step_sentences";
 import { browserLogAPI, type BrowserLogRow } from "./browser_log_api";
 import { actionIcon, actionSentence, siteOf, verdictWords } from "./browser_log_sentences";
-import { BROWSER_LOG_EVENT } from "./record_browser_log";
 
 const PLAY_EVERY_MS = 1200;
 const SETTLE_MS = 300;
@@ -55,10 +54,10 @@ function useLogRows(runId: string): BrowserLogRow[] | null {
       window.clearTimeout(timer);
       timer = window.setTimeout(read, SETTLE_MS);
     };
-    window.addEventListener(BROWSER_LOG_EVENT, logged);
+    const stop = browserLogAPI.watch(logged);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener(BROWSER_LOG_EVENT, logged);
+      stop();
     };
   }, [read]);
   return rows;

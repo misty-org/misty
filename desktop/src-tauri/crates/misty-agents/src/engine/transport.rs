@@ -22,7 +22,8 @@ impl CommandSpec {
         self
     }
 
-    pub fn args_text(&self) -> Vec<String> {
+    #[cfg(test)]
+    pub(crate) fn args_text(&self) -> Vec<String> {
         self.args
             .iter()
             .map(|arg| arg.to_string_lossy().into_owned())

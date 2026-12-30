@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { EmptyState, ErrorState, ListRow, RowGroupSection, SearchField } from "@misty/ui";
 import { coreBlocks, type BlockGroup } from "@misty/workflows";
-import { BlockIcon, ServiceIcon } from "../BlockIcon";
-import { blockDrag } from "../WorkflowCanvas";
-import { useEditor, useEditorState } from "../workflow_editor";
-import { addAfter } from "../workflow_graph";
-import { useList } from "../workflow_lists";
+import { BlockIcon, ServiceIcon } from "@/desktop/shell/DesktopLayout/workflows/BlockIcon";
+import { blockDrag } from "@/desktop/shell/DesktopLayout/workflows/WorkflowCanvas";
+import { useEditor, useEditorState } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
+import { addAfter } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 
 const titles: Record<BlockGroup, string> = {
   triggers: "Triggers",

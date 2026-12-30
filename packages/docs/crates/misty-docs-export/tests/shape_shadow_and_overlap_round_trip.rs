@@ -1,5 +1,5 @@
 //! A shape's outer shadow and a float's "Allow overlap" round-trip through
-//! DOCX (`docs/153` `object.shape-shadow`, `object.advanced-layout-options`).
+//! DOCX.
 //!
 //! Bytes in → model → bytes out → model, from Word-shaped markup: Word's
 //! "Offset: Bottom Right" shadow preset on a floating text box whose anchor

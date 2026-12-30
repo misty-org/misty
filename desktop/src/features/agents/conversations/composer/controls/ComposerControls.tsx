@@ -1,9 +1,17 @@
-import { registerComposerControl } from "@/features/agents/conversations/composer/use_composer_controls_shortcuts";
 import { registerModelShortcuts } from "@/features/shortcuts";
-import { ClipboardList, Shield, ShieldCheck, ShieldOff, Zap, type LucideIcon } from "lucide-react";
+import {
+  ClipboardList,
+  Scale,
+  Shield,
+  ShieldCheck,
+  ShieldOff,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   AgentLogo,
+  Badge,
   DropdownMenu,
   DropdownMenuContent,
   MenuCheckItem,
@@ -30,6 +38,13 @@ import {
 import { engineModels } from "@/features/agents/engines/engines_api";
 import { useComposerChoices, useModelEfforts, type ComposerChoices } from "./composer_choices";
 import { chatEffort } from "./engine_options";
+export {
+  ProfilePickerControl,
+  profilePickerItem,
+  useChatAccountProfile,
+  useEngineAccountProfiles,
+  type ProfilePickerProps,
+} from "./ProfilePickerControl";
 
 type Picker = {
   id: string;
@@ -71,10 +86,6 @@ function ComposerMenu({ input, mode }: { input: Picker; mode: ActionBarMode }) {
     setOpen(next);
     if (next) input.onOpen?.();
   };
-  const trigger = (node: HTMLButtonElement | null) => {
-    if (!node || input.disabled) return;
-    return registerComposerControl(node, { open: () => toggle(true) });
-  };
   return (
     <DropdownMenu open={open} onOpenChange={toggle}>
       {mode === "icon" ? (
@@ -84,7 +95,6 @@ function ComposerMenu({ input, mode }: { input: Picker; mode: ActionBarMode }) {
           icon={icon}
           disabled={input.disabled}
           className={input.triggerClassName}
-          ref={trigger}
           data-composer-control={input.id}
         />
       ) : (
@@ -95,7 +105,6 @@ function ComposerMenu({ input, mode }: { input: Picker; mode: ActionBarMode }) {
           chevron={input.chevron ?? false}
           disabled={input.disabled}
           className={`max-w-full [&_[data-platform-mark=apple]]:-translate-y-px${input.triggerClassName ? ` ${input.triggerClassName}` : ""}`}
-          ref={trigger}
           data-composer-control={input.id}
         />
       )}
@@ -109,11 +118,13 @@ function ComposerMenu({ input, mode }: { input: Picker; mode: ActionBarMode }) {
 const modeIcons: Record<EngineModeKind, LucideIcon> = {
   asks: Shield,
   edits: ShieldCheck,
+  auto: Scale,
   plans: ClipboardList,
   no_asking: ShieldOff,
 };
 
 const modeTriggerTones: Partial<Record<EngineModeKind, string>> = {
+  auto: "text-tone-violet hover:text-tone-violet data-[state=open]:text-tone-violet",
   plans: "text-tone-blue hover:text-tone-blue data-[state=open]:text-tone-blue",
   no_asking: "text-tone-amber hover:text-tone-amber data-[state=open]:text-tone-amber",
 };
@@ -140,6 +151,7 @@ export function engineModeItem(props: {
             icon={modeIcons[mode.kind]}
             value={mode.id}
             label={mode.label}
+            state={mode.experimental ? <Badge variant="secondary">Experimental</Badge> : undefined}
           />
         ))}
       </MenuRadioGroup>
@@ -180,8 +192,6 @@ export function modelEffortItem(props: {
   speed?: ModelPickerSpeed;
   models?: EngineModel[];
   choices: ComposerChoices;
-  selectedModels?: string[];
-  onModelsChange?(models: string[]): void;
   disabled?: boolean;
 }): ActionBarItem | null {
   const engine = props.engine;
@@ -204,29 +214,9 @@ export function modelEffortItem(props: {
     if (model && level) useModelEfforts.getState().remember(engine, model, level);
   };
   const pick = (model: string, level: string) => {
-    props.onModelsChange?.([]);
     choose({ model, effort: level });
     remember(model, level);
   };
-  const toggleModel = (model: string) => {
-    if (!model || model === "default") return pick(model, effortFor(model));
-    const selected = props.selectedModels?.length
-      ? props.selectedModels
-      : value && value !== "default"
-        ? [value]
-        : [];
-    const next = selected.includes(model)
-      ? selected.filter((id) => id !== model)
-      : [...selected, model];
-    if (next.length > 1) props.onModelsChange?.(next);
-    else {
-      const remaining = next[0] ?? value;
-      pick(remaining, effortFor(remaining));
-    }
-  };
-  const summary = props.selectedModels?.length
-    ? `${props.selectedModels.length} models`
-    : undefined;
   const setEffort = (level: string) => {
     choose({ effort: level });
     remember(value, level);
@@ -276,7 +266,7 @@ export function modelEffortItem(props: {
   return {
     id: "model",
     icon,
-    label: summary ?? (effort ? `${shown}, ${effortLabel(effort, current)}` : shown),
+    label: effort ? `${shown}, ${effortLabel(effort, current)}` : shown,
     priority: 6,
     shrink: true,
     place: "end",
@@ -285,16 +275,13 @@ export function modelEffortItem(props: {
     render: (mode: ActionBarMode) => (
       <ModelPicker
         registerShortcuts={registerModelShortcuts}
-        registerControls={registerComposerControl}
         label="Model"
         icon={icon}
         models={models}
         value={value}
-        shown={summary ?? shown}
-        selectedModels={summary ? props.selectedModels : undefined}
-        onToggleModel={props.onModelsChange ? toggleModel : undefined}
+        shown={shown}
         effort={effort}
-        efforts={summary ? [] : efforts}
+        efforts={efforts}
         effortFor={effortFor}
         effortLabel={(level) => effortLabel(level, current)}
         effortNote={(level) => effortNote(level, current)}

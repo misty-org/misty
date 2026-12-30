@@ -2,6 +2,7 @@ import { spaceCan } from "@misty/work/spaces/space_rights";
 import { afterSheet, BottomSheet, Button, Icon, OptionRow } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
 import { CirclePlus, Settings2, UserPlus } from "lucide-react-native";
+import { useShallow } from "zustand/react/shallow";
 import { useState } from "react";
 import { View } from "react-native";
 import { unreadIn, useChats } from "@/model/chat_store";
@@ -17,7 +18,14 @@ import { SpaceFace } from "./SpaceFace";
 /** The one place the open Space is switched, with what the person was asked to join. */
 export function SpaceSwitcher({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
-  const { spaces, spaceId, chats, openSpace } = useChats();
+  const { spaces, spaceId, chats, openSpace } = useChats(
+    useShallow((state) => ({
+      spaces: state.spaces,
+      spaceId: state.spaceId,
+      chats: state.chats,
+      openSpace: state.openSpace,
+    })),
+  );
   const records = useSpaces((state) => state.records);
   const mutedSpaces = useNotices((state) => state.mutedSpaces);
   const [sheet, setSheet] = useState<"new" | "invite">();

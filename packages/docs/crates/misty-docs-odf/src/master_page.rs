@@ -1,6 +1,6 @@
 //! Bounded import of ODT master-page header/footer content into schema-v1.
 //!
-//! Since HF-210 this walk has two jobs. It LOCATES each region (its byte range,
+//! This walk has two jobs. It LOCATES each region (its byte range,
 //! `HeaderFooterRegion::source`), which `package.rs` hands to the body's own
 //! pipeline (`content::import_region_flow`), so a header's formatting, tables,
 //! pictures and links arrive as the body's would; and it is the bounded FALLBACK
@@ -16,8 +16,8 @@
 //! explicit spaces (`text:s`), tabs (`text:tab`), line breaks
 //! (`text:line-break`), entity and character references (`&amp;`, `&#x41;`) and
 //! the four field elements this crate's writer emits into a page region
-//! (`text:page-number`, `text:page-count`, `text:date`, `text:time` — `docs/109`
-//! HF-210: a LibreOffice footer's page number used to be dropped on the way
+//! (`text:page-number`, `text:page-count`, `text:date`, `text:time`: a
+//! LibreOffice footer's page number used to be dropped on the way
 //! in, so the round trip the writer made faithful in #650 was asymmetric). A
 //! hyperlink keeps its text and reports its lost target. Run/paragraph
 //! formatting, headings, lists, tables, notes, drawings, first-page regions, and
@@ -254,7 +254,8 @@ pub(crate) fn parse_master_page(
             }
             // Markup that carries no header/footer content. Listed rather than
             // left to a wildcard, so the next event kind quick-xml adds is a
-            // compile error here instead of a fifth silent `_ => {}` (HF-196 and HF-209 were all that shape).
+            // compile error here instead of a fifth silent `_ => {}` (earlier defects were all that
+            // shape).
             Event::Comment(_) | Event::Decl(_) | Event::PI(_) => {}
         }
         buffer.clear();
@@ -701,7 +702,7 @@ mod tests {
         assert!(parse_master_page(xml, OdfImportLimits::default()).is_err());
     }
 
-    /// HF-209. Mutation: restore the wildcard in place of the `GeneralRef` arm —
+    /// Mutation: restore the wildcard in place of the `GeneralRef` arm —
     /// the header then reads `abcd` (the character reference is an event too)
     /// and the assertion fails.
     #[test]
@@ -714,7 +715,7 @@ mod tests {
         );
     }
 
-    /// HF-210. LibreOffice writes the page number WITH its cached display; the
+    /// LibreOffice writes the page number WITH its cached display; the
     /// field is taken, the cached "7" is not, and the text around it is kept.
     /// Mutation: drop the `page-number` arm — the element falls to the
     /// unsupported branch and the field is missing.

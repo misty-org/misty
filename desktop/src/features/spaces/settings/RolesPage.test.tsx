@@ -195,9 +195,13 @@ describe("roles and channel access in SpaceSettings", () => {
     );
   });
 
-  it("moves a role up from the sidebar", () => {
+  it("reorders a role from the sidebar with Alt+Shift+ArrowUp", () => {
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Move Helpers up" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: /Helpers/ }), {
+      key: "ArrowUp",
+      altKey: true,
+      shiftKey: true,
+    });
     expect(api.reorderRoles).toHaveBeenCalledWith("s1", ["helpers", "mods"]);
   });
 

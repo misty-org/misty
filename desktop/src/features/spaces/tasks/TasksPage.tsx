@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Navigation, PanelLeft } from "lucide-react";
-import { EmptyState, FramedPage, IconButton, useTouch } from "@misty/ui";
+import { PanelLeft } from "lucide-react";
+import { EmptyState, FramedPage, IconButton } from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { useUnfocusedKeys } from "@/shared/hooks/use_unfocused_keys";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import type { SpaceTeam } from "@misty/work/tasks/task_types";
-import { projectRepositoryPort } from "./project_ports";
-import type { StartRepositoryWorkspace } from "./ProjectRepositoryViews";
+import { projectRepositoryPort } from "@/features/spaces/code-review/project_ports";
+import type { StartRepositoryWorkspace } from "@/features/spaces/code-review/ProjectRepositoryViews";
 import { taskViews, type WorkspaceFor } from "./TaskViewSetup";
 import { TasksDialogs } from "./TasksDialogs";
+import { trailOf } from "./TasksHeader";
 import { TasksPlace } from "./TasksPlace";
 import { TasksSidebar, TasksSidebarBar } from "./TasksSidebar";
 import { taskPageKeys } from "./task_page_keys";
@@ -16,12 +18,14 @@ import { useTaskPageActions } from "./use_task_page_actions";
 import { useTaskPageGroups } from "./use_task_page_groups";
 import { useTasksDestination } from "./use_tasks_destination";
 import { useTasksPageState } from "./use_tasks_page_state";
+import { useTasksTravel } from "./use_tasks_travel";
 
 export interface TasksPageProps {
   /** The Space whose tasks these are. */
   space: Space;
   initialSearch?: string;
-  onExternalIssues?(): void;
+  /** Opens a checkout's changes and commits in Build. */
+  onOpenInBuild?(checkout: string): void;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
   workspaceFor?: WorkspaceFor;
 }
@@ -32,7 +36,7 @@ const missing = (error: unknown) => (error as { status?: number } | null)?.statu
 export function TasksPage({
   space,
   initialSearch,
-  onExternalIssues,
+  onOpenInBuild,
   startRepositoryWorkspace,
   workspaceFor,
 }: TasksPageProps) {
@@ -42,18 +46,15 @@ export function TasksPage({
   const { keys, onUnfocusedKey } = taskPageKeys(s, g, a);
   useUnfocusedKeys(s.root, onUnfocusedKey);
   useTasksDestination(s);
-  const touch = useTouch();
+  useTasksTravel(s);
+  useWorkspaceViewTitleSafe(undefined, s.pageTask?.title ?? trailOf(s).at(-1)?.label ?? "Tasks");
   const folded = tasksSidebar.useFolded();
   const [linking, setLinking] = useState<SpaceTeam | null>(null);
   const views = taskViews(s, a, workspaceFor);
   const hasRepositories = Boolean(projectRepositoryPort.maybe());
 
   // The sidebar is away, so the bar on top brings it back.
-  const lead = touch ? (
-    <IconButton label="Go to" onClick={() => s.setJumping("place")}>
-      <Navigation />
-    </IconButton>
-  ) : folded ? (
+  const lead = folded ? (
     <IconButton label="Show sidebar" shortcut="[" onClick={tasksSidebar.toggle}>
       <PanelLeft />
     </IconButton>
@@ -70,7 +71,7 @@ export function TasksPage({
   const page = (
     <div
       className="contents"
-      onMouseMove={touch ? undefined : onMouseMove}
+      onMouseMove={onMouseMove}
       onMouseLeave={() => {
         s.hovered.current = null;
       }}
@@ -91,8 +92,7 @@ export function TasksPage({
           a={a}
           views={views}
           lead={lead}
-          touch={touch}
-          onExternalIssues={onExternalIssues}
+          onOpenInBuild={onOpenInBuild}
           startRepositoryWorkspace={startRepositoryWorkspace}
           onLink={setLinking}
         />
@@ -101,33 +101,29 @@ export function TasksPage({
   );
   return (
     <div ref={s.root} className="contents" {...keys}>
-      {touch ? (
-        page
-      ) : (
-        <FramedPage
-          autoSaveId="tasks-places"
-          start={{
-            id: "places",
-            label: "Resize the sidebar",
-            width: 240,
-            minWidth: 204,
-            maxWidth: 340,
-            keep: true,
-            collapsed: folded,
-            headerLine: false,
-            header: <TasksSidebarBar s={s} />,
-            content: (
-              <TasksSidebar
-                s={s}
-                a={a}
-                reviews={hasRepositories && s.teams.some((team) => team.repository_url)}
-              />
-            ),
-          }}
-        >
-          {page}
-        </FramedPage>
-      )}
+      <FramedPage
+        autoSaveId="tasks-places"
+        start={{
+          id: "places",
+          label: "Resize the sidebar",
+          width: 240,
+          minWidth: 204,
+          maxWidth: 340,
+          keep: true,
+          collapsed: folded,
+          headerLine: false,
+          header: <TasksSidebarBar s={s} />,
+          content: (
+            <TasksSidebar
+              s={s}
+              a={a}
+              reviews={hasRepositories && s.teams.some((team) => team.repository_url)}
+            />
+          ),
+        }}
+      >
+        {page}
+      </FramedPage>
       <TasksDialogs
         s={s}
         a={a}

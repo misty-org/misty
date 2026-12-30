@@ -1336,7 +1336,7 @@ fn end_of(points: &[(f64, f64)]) -> Option<((f64, f64), (f64, f64))> {
 
 /// The least line width a line end is sized from, in EMU: 2 pt. PowerPoint sizes
 /// its arrowheads from the line's width, but a thin line's head stays a readable
-/// arrow rather than shrinking with it (`SHAPE-02`; observed, not measured).
+/// arrow rather than shrinking with it (observed, not measured).
 const END_BASE_MIN: f64 = 25_400.0;
 
 /// Size of a line end in line widths, as PowerPoint draws `sm`, `med` and `lg`.

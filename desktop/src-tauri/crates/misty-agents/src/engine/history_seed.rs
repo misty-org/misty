@@ -2,8 +2,7 @@
 //!
 //! Seeds a fresh engine session on another computer with the last six saved server turns and one
 //! line for each earlier one, in at most 16,000 characters, redacting hidden thinking, huge outputs, and secrets,
-//! inheriting `private` taint, carrying `parent_turn_id` and `device_id` metadata,
-//! and offering an older-turn lookup helper that imports taint labels when opened.
+//! inheriting `private` taint, and carrying `parent_turn_id` and `device_id` metadata.
 
 use serde::{Deserialize, Serialize};
 
@@ -55,25 +54,6 @@ pub struct HistorySeed {
     pub taint_sources: Vec<String>,
     pub latest_turn_id: Option<String>,
     pub latest_device_id: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TurnLookupResult {
-    pub turn_id: String,
-    pub device_id: String,
-    pub parent_turn_id: String,
-    pub started_at: String,
-    pub text: String,
-    pub taint_private: bool,
-    pub taint_outside: bool,
-    pub taint_sources: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BranchConflict {
-    pub expected_parent_turn_id: String,
-    pub conflicting_turn_ids: Vec<String>,
-    pub device_ids: Vec<String>,
 }
 
 fn sanitize_and_clip(text: &str, max_chars: usize) -> String {
@@ -243,47 +223,6 @@ pub fn build_history_seed(turns: &[SavedTurn], max_chars: usize) -> HistorySeed 
     }
 }
 
-/// Looks up an older saved turn by ID, redacting hidden thinking and secrets,
-/// and returning its taint labels so the caller imports them into the active run.
-pub fn lookup_older_turn(turns: &[SavedTurn], turn_id: &str) -> Option<TurnLookupResult> {
-    let turn = turns.iter().find(|t| t.id == turn_id)?;
-    Some(TurnLookupResult {
-        turn_id: turn.id.clone(),
-        device_id: turn.device_id.clone(),
-        parent_turn_id: turn.parent_turn_id.clone(),
-        started_at: turn.started_at.clone(),
-        text: render_turn(turn),
-        taint_private: true,
-        taint_outside: turn.taint_outside,
-        taint_sources: turn.taint_sources.clone(),
-    })
-}
-
-/// Detects an offline branch split when two or more saved turns claim the same `parent_turn_id`.
-pub fn detect_branch_conflict(turns: &[SavedTurn], parent_turn_id: &str) -> Option<BranchConflict> {
-    if parent_turn_id.trim().is_empty() {
-        return None;
-    }
-    let children: Vec<&SavedTurn> = turns
-        .iter()
-        .filter(|t| t.parent_turn_id == parent_turn_id)
-        .collect();
-    if children.len() < 2 {
-        return None;
-    }
-    let mut device_ids = Vec::new();
-    for child in &children {
-        if !child.device_id.is_empty() && !device_ids.contains(&child.device_id) {
-            device_ids.push(child.device_id.clone());
-        }
-    }
-    Some(BranchConflict {
-        expected_parent_turn_id: parent_turn_id.to_owned(),
-        conflicting_turn_ids: children.iter().map(|t| t.id.clone()).collect(),
-        device_ids,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,7 +274,7 @@ mod tests {
     }
 
     #[test]
-    fn respects_budget_and_older_turn_lookup_imports_taint() {
+    fn respects_budget_and_counts_the_older_turns() {
         let mut turns = Vec::new();
         for i in 0..10 {
             let mut t = sample_turn(
@@ -350,10 +289,6 @@ mod tests {
                 &format!("Reply {i} {}", "b".repeat(300)),
             );
             t.raw_outputs.clear();
-            if i == 0 {
-                t.taint_outside = true;
-                t.taint_sources = vec!["external:page".into()];
-            }
             turns.push(t);
         }
         let seed = build_history_seed(&turns, 2_000);
@@ -361,12 +296,6 @@ mod tests {
         assert!(!seed.included_turn_ids.contains(&"turn_0".to_owned()));
         assert!(seed.included_turn_ids.contains(&"turn_9".to_owned()));
         assert!(seed.context_text.chars().count() <= 2_000);
-
-        let looked = lookup_older_turn(&turns, "turn_0").unwrap();
-        assert!(looked.taint_private);
-        assert!(looked.taint_outside);
-        assert_eq!(looked.taint_sources, vec!["external:page"]);
-        assert!(!looked.text.contains("SECRET CHAIN OF THOUGHT"));
     }
 
     #[test]
@@ -400,18 +329,5 @@ mod tests {
         assert_eq!(seed.included_turn_ids.len(), SEED_TURNS);
         assert!(seed.context_text.contains("- Question 33\n"));
         assert!(seed.context_text.contains("- Question 0\n"));
-    }
-
-    #[test]
-    fn detects_offline_branch_splits_from_shared_parent_turn_id() {
-        let turns = vec![
-            sample_turn("t1", "", "dev_a", "start", "ok"),
-            sample_turn("t2a", "t1", "dev_a", "branch A", "ok A"),
-            sample_turn("t2b", "t1", "dev_b", "branch B", "ok B"),
-        ];
-        let conflict = detect_branch_conflict(&turns, "t1").unwrap();
-        assert_eq!(conflict.conflicting_turn_ids, vec!["t2a", "t2b"]);
-        assert_eq!(conflict.device_ids, vec!["dev_a", "dev_b"]);
-        assert!(detect_branch_conflict(&turns, "t2a").is_none());
     }
 }

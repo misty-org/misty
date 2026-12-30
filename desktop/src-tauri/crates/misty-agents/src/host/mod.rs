@@ -1,95 +1,20 @@
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "decides which folders are open from their real paths and the owner's own settings"
-)]
-mod agent_models;
-mod agent_runs;
 pub mod api;
-mod app_calls;
+pub mod bots;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
-    reason = "automations persists offline automation edits in the host's session folder"
+    reason = "looks after chats' own checkouts, their computers and proof files in Misty's folder"
 )]
-pub mod automations;
-mod bot_asks;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "bot_card verifies signed Bot cards and updates SQLite watermarks in the host's data store"
-)]
-pub mod bot_card;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "bot_change inspects and pushes isolated per-job clean copies under the host's session directory"
-)]
-mod bot_change;
-pub mod bot_exchanges;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "finds out where a chat's own folders really are, to compare them with the one it asked for"
-)]
-mod bot_helpers;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "bot_jobs creates and sweeps isolated per-job scratch folders under the host's session directory"
-)]
-pub mod bot_jobs;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "bot_machine keeps the Bots' own computers in Misty's folder and finds the programs that came with Misty"
-)]
-mod bot_machine;
-mod bot_powers;
-mod bot_proof;
-mod bot_screen;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "bot_turns keeps pending Bot turns inside the host's own session folder"
-)]
-mod bot_turns;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "bot_worker persists durable delegation and legacy folder state in the host's session folder"
-)]
-mod bot_worker;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "asks whether a chat's folder is still there"
-)]
-mod chat_turns;
+pub(crate) mod build;
+pub(crate) mod cli_tools;
 mod clients;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "code_work prepares isolated local git clones and runs locked commands inside per-job scratch directories"
-)]
-pub mod code_work;
 mod computer;
-mod cron;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "device_trust stores sealed device trust state and SQLite revocation blocklist in the host's session folder"
-)]
-pub mod device_trust;
-mod engines;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "environment.toml lives in ~/.misty/environment.toml on the host"
 )]
 pub mod environment;
-mod forge_cli;
-mod git;
 #[cfg(unix)]
 #[allow(
     clippy::disallowed_methods,
@@ -97,78 +22,12 @@ mod git;
     reason = "a handoff moves the host's own files and sockets in its session folder"
 )]
 mod handoff_flow;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "copies between the folders of one job, in the host's own session folder"
-)]
-mod job_copy;
-mod job_lease;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "the run journal lives in the host's own session folder (runs/<run>)"
-)]
-mod journal;
-mod mcp_call;
-mod mcp_proxy;
-#[cfg_attr(
-    test,
-    allow(
-        clippy::disallowed_methods,
-        clippy::disallowed_types,
-        reason = "tests build their fixtures in their own temporary folders"
-    )
-)]
-pub mod mcp_server;
-mod memory_brief;
+pub mod mcp;
+pub mod memory;
 mod notify;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "finds out where a run's own folders really are; what is in them opens through the files gate"
-)]
-mod open_files;
-mod outbox;
-#[allow(
-    clippy::disallowed_methods,
-    reason = "the host resolves its own program and the folder Misty's programs run from"
-)]
-mod peer;
-pub(crate) mod permission_docs;
-mod processes;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "tests build their fixtures in their own temporary folders"
-)]
-mod project_bridge;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "project_folders canonicalizes and checks the owner's configured authorized roots"
-)]
-mod project_folders;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "provider_probe inspects local CLI installation and read-only auth state on the host"
-)]
-pub mod provider_probe;
-mod realtime;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "remote control keeps its audit log and pinned keys in the host's own session folder and reads authorized agent folders"
-)]
-mod remote_control;
-mod run_family;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "a run's PATH shim and the runs it lists are the host's own files in its session folder"
-)]
-mod runs;
+pub mod projects;
+pub mod remote;
+pub mod runs;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
@@ -181,30 +40,14 @@ mod server;
     reason = "settings persists host settings.json in the host's own session folder"
 )]
 mod settings;
-pub mod shells;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "the owner's commands keep this computer's record and allowed folders in ~/.misty"
 )]
 mod sign_in;
-#[cfg_attr(
-    test,
-    allow(
-        clippy::disallowed_methods,
-        clippy::disallowed_types,
-        reason = "tests build their fixtures in their own temporary folders"
-    )
-)]
-mod ssh_projects;
 pub(crate) mod terminal;
 mod terminals;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "wakes persists durable wake events, family stops, and parent links in the host's SQLite store"
-)]
-pub mod wakes;
 
 #[cfg(test)]
 mod stand_in_app;
@@ -224,14 +67,6 @@ fn isolate_tests() {
     reason = "tests build their fixtures in their own temporary folders"
 )]
 mod tests;
-
-#[cfg(test)]
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "proving job tests build practice git repos and check real OS command lock containment"
-)]
-mod proving_jobs_tests;
 
 use std::ffi::OsString;
 
@@ -338,6 +173,9 @@ pub fn run(args: &[OsString]) -> i32 {
             return USAGE_ERROR;
         }
     };
+    if args.first().is_some_and(|mode| mode == "chats") {
+        return cli_tools::chats::run(&args[1..]);
+    }
     match sign_in::ssh::read(&args) {
         Some(Ok(order)) => return sign_in::ssh::run(order),
         Some(Err(error)) => {
@@ -464,7 +302,7 @@ fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
     #[cfg(target_os = "macos")]
     let _ = crate::host::terminal::platform::prepare_server_process(carried.is_some());
     crate::host::terminal::session::set_active(paths.clone());
-    let policy = match peer::PeerPolicy::for_this_program() {
+    let policy = match crate::host::remote::peer::PeerPolicy::for_this_program() {
         Ok(policy) => policy,
         Err(error) => {
             eprintln!("misty-agents host: {error}");

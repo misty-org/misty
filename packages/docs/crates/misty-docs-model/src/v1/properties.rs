@@ -130,7 +130,7 @@ static NO_PARAGRAPH_BORDERS: ParagraphBorders = ParagraphBorders {
 /// paragraph in a document has none.
 ///
 /// `ParagraphBorders` is 288 bytes and was held by value on every paragraph's
-/// properties; `docs/111` measured that as the single largest item in a
+/// properties; the design measured that as the single largest item in a
 /// paragraph's 1,565-byte model cost. Absent borders now cost one null pointer
 /// (8 bytes on a 64-bit host) and a bordered paragraph pays one small
 /// allocation.
@@ -704,8 +704,8 @@ impl FontProgramStyle {
 /// thousands.
 pub const MAX_FONT_PROGRAMS: usize = 4096;
 
-/// A font program a document carries that did NOT come from a DOCX `.odttf`
-/// (gap G-1): a PDF's embedded `FontFile2`/`FontFile3`, or any
+/// A font program a document carries that did NOT come from a DOCX `.odttf`: a
+/// PDF's embedded `FontFile2`/`FontFile3`, or any
 /// other source that hands over plain (unobfuscated) TrueType, OpenType or CFF
 /// bytes and the family and style they serve.
 ///
@@ -957,7 +957,7 @@ pub struct FormatScheme {
 /// `GroupShape`. The reason is practical, not semantic — this IS authored content and
 /// would sit naturally on the shape — but `GroupShape` has 23 literal construction
 /// sites across six crates, and adding a field to it is a breaking change to every
-/// one with nothing for a merge to conflict on (`SKILL` §5a shape 1). The `charts`
+/// one with nothing for a merge to conflict on. The `charts`
 /// side table took the same route for the same reason.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -989,7 +989,7 @@ pub const MAX_OBJECT_NAME_BYTES: usize = 1024;
 /// A side table keyed by the object's node id, for the reason [`ShapeStyleRef`]
 /// gives: the drawing types are constructed by literal across six crates, and a
 /// new field on each is a breaking change to every literal with nothing for a
-/// merge to conflict on (`SKILL` §5a shape 1).
+/// merge to conflict on.
 ///
 /// The cost of the side table is the one it always has: an object duplicated by
 /// an edit gets a new id and starts unnamed, and Word then names it on save the
@@ -1288,7 +1288,7 @@ impl ObjectName {
     ///
     /// The writer names an object that has no modelled name with the `GENERIC_*`
     /// name for its kind, so that name IS the model's empty state, written out —
-    /// `docs/35`'s no-op rule, the same reason an absent `@wrapText` is not
+    /// the no-op rule, the same reason an absent `@wrapText` is not
     /// normalized to `bothSides`. Keeping it would make a document with no names
     /// grow one on every save and stop being a fixed point of write → reopen;
     /// dropping it loses nothing, because the writer puts the same string back.
@@ -1675,8 +1675,8 @@ pub struct ParagraphProperties {
     /// **This is the saved document DEFAULT, not a viewer's live fold state.** The
     /// split is Google's and it is the only model that can honour a Word file: an
     /// editor changes the default for everyone, while a reader's own folding is
-    /// per-viewer and is never written back into the file. ADR-049 decides this;
-    /// `docs/157` records the evidence. The per-viewer half lives in the shell, not
+    /// per-viewer and is never written back into the file. The design decides this;
+    /// the design records the evidence. The per-viewer half lives in the shell, not
     /// here.
     ///
     /// **It is never an access control.** Whatever this says, the content is in the

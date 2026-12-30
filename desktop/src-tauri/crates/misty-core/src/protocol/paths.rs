@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
@@ -55,11 +55,68 @@ pub fn channel(release: bool, dev_kind: &str) -> String {
     }
 }
 
-pub fn misty_root() -> Option<PathBuf> {
-    std::env::var_os("MISTY_DATA_ROOT")
-        .or_else(|| std::env::var_os("HOME"))
-        .or_else(|| std::env::var_os("USERPROFILE"))
+pub fn default_misty_root() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()))
         .map(|home| PathBuf::from(home).join(".misty"))
+}
+
+/// Normalizes a `MISTY_DATA_ROOT` directory value into the `.misty` root folder:
+/// if the path already ends with `.misty`, use it directly; otherwise append `.misty`.
+pub fn misty_root_from_env_value(raw: &Path) -> PathBuf {
+    if raw.file_name().is_some_and(|name| name == ".misty") {
+        raw.to_path_buf()
+    } else {
+        raw.join(".misty")
+    }
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads Misty's own data_root.json pointer before any folder grant exists"
+)]
+fn read_data_root_pointer(default_root: &Path) -> Option<PathBuf> {
+    let pointer = default_root.join("data_root.json");
+    let raw = std::fs::read_to_string(&pointer).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let active = val["active_path"].as_str()?.trim();
+    if active.is_empty() || active.contains('\0') || active.chars().any(char::is_control) {
+        return None;
+    }
+    let candidate = PathBuf::from(active);
+    if !candidate.is_absolute()
+        || candidate
+            .components()
+            .any(|part| matches!(part, Component::ParentDir))
+    {
+        return None;
+    }
+    let canon = std::fs::canonicalize(&candidate).ok()?;
+    if !canon.is_dir() {
+        return None;
+    }
+    let default_canon =
+        std::fs::canonicalize(default_root).unwrap_or_else(|_| default_root.to_path_buf());
+    if canon == default_canon || canon.starts_with(&default_canon) {
+        return None;
+    }
+    Some(canon)
+}
+
+pub fn misty_root() -> Option<PathBuf> {
+    if let Some(env_root) = std::env::var_os("MISTY_DATA_ROOT") {
+        let trimmed = env_root.to_string_lossy();
+        let trimmed = trimmed.trim();
+        if !trimmed.is_empty() {
+            return Some(misty_root_from_env_value(Path::new(trimmed)));
+        }
+    }
+    let default_root = default_misty_root()?;
+    if let Some(active) = read_data_root_pointer(&default_root) {
+        return Some(active);
+    }
+    Some(default_root)
 }
 
 pub fn host_root(misty_root: &Path, channel: &str) -> PathBuf {

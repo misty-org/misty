@@ -6,7 +6,7 @@
 //!
 //! # Why this file exists
 //!
-//! `docs/161` is the implementation record and `160` the measurement it rests on
+//! The design is the implementation record and `160` the measurement it rests on
 //! (`160` lands separately). `160` measured import loss over the owner's
 //! twenty-document corpus and
 //! the largest *real* finding was this one: five of nineteen documents lost a
@@ -401,7 +401,7 @@ fn a_themed_border_reaches_the_model_on_both_the_body_and_styles_paths() {
 /// Both are pre-existing and documented, and neither loses anything:
 ///
 /// - **Physical to logical edges.** The model normalizes `w:left`/`w:right` onto
-///   `w:start`/`w:end` and the writer emits the logical names. `docs/161` §1.4 lists
+///   `w:start`/`w:end` and the writer emits the logical names. The design lists
 ///   this as the same spelling class as `w:ind@w:left`, and it is already an
 ///   exception in the element-coverage gate.
 /// - **Mapped slot spellings.** `ST_ThemeColor` gives the same four slots two

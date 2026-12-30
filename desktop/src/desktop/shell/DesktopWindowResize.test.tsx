@@ -14,7 +14,7 @@ vi.mock("@/shared/platform/os", () => ({
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => native }));
 
-import { useDesktopWindowChrome } from "./DesktopLayout/use_desktop_window_chrome";
+import { useDesktopWindowChrome } from "./DesktopLayout/window/use_desktop_window_chrome";
 
 beforeEach(() => {
   vi.useFakeTimers();

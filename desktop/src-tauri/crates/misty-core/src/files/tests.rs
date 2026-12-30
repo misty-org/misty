@@ -227,11 +227,7 @@ fn grants_for(reach: Reach) -> &'static [&'static str] {
         | Reach::OwnTemp
         | Reach::AutostartEntry
         | Reach::HostnameFile
-        | Reach::RecordedDownload
-        | Reach::BenchmarkKeys
         | Reach::EngineConfig
-        | Reach::EditorConfig
-        | Reach::BundledResources
         | Reach::WebsiteData
         | Reach::TestFixtures => &[],
     }
@@ -251,14 +247,11 @@ fn the_list_matches_grants_toml() {
         Reach::AutostartEntry,
         Reach::HostnameFile,
         Reach::DownloadsFolder,
-        Reach::RecordedDownload,
         Reach::SharedFolder,
         Reach::LinkedFolder,
         Reach::RepositoryClone,
         Reach::PickedFile,
         Reach::EngineConfig,
-        Reach::EditorConfig,
-        Reach::BenchmarkKeys,
         Reach::TestFixtures,
     ]
     .into_iter()

@@ -6,7 +6,6 @@ import {
   filterTeam,
   filterSeed,
   layOutView,
-  readTeamViews,
   removeView,
   renameView,
   viewFilter,
@@ -68,21 +67,6 @@ describe("the views every list has", () => {
       "board",
     );
   });
-});
-
-it("reads views kept before these, without the ones a list used to start with", () => {
-  const kept = readTeamViews({
-    views: [
-      { id: "tasks", name: "Tasks", layout: "list" },
-      { id: "board", name: "Board", layout: "board" },
-      { id: "roadmap", name: "Launch", layout: "timeline" },
-      { id: "broken", name: "Broken", layout: "grid" },
-    ],
-    activeId: "board",
-  })!;
-  expect(kept.views.map(({ id }) => id)).toEqual([...builtInViews.map(({ id }) => id), "roadmap"]);
-  expect(kept.activeId).toBe("active");
-  expect(readTeamViews({ views: "none" })).toBeUndefined();
 });
 
 it("opens a made view, and the one beside it once it is gone", () => {

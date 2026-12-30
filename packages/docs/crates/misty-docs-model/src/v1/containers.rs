@@ -12,11 +12,10 @@
 //! matrix over `misty-docs-edit` said so: of the functions naming `InlineNode::` in
 //! its `lib.rs`, a single-figure minority entered all six and roughly a third
 //! carried a catch-all. Every walk decided the set for itself, silently, which is
-//! why one defect kept arriving in a new place: HF-191 (25 of 29 inline kinds
-//! dropped by the only deep copy), HF-194/195 (`Sdt`/`Revision`, so a text box in a
-//! content control is not an editing surface), HF-196 (`Group`, exporting a dangling
-//! relationship), HF-209 (an entity reference in a footer). Four in one day, all the
-//! same shape.
+//! why one defect kept arriving in a new place: 25 of 29 inline kinds dropped by the
+//! only deep copy, `Sdt`/`Revision`, so a text box in a content control is not an
+//! editing surface, `Group` exporting a dangling relationship, an entity reference
+//! in a footer. Four in one day, all the same shape.
 //!
 //! The fix is not another arm. It is one declared set that a walk consults, plus
 //! [`crate::container_audit`], which fails the build when a walk over `InlineNode`
@@ -28,7 +27,7 @@
 //! class in its own crate and `misty-docs-edit` closed it in its own,
 //! each with its own copy of the same six-arm match. The module header on the second
 //! copy said so and reported the move as a row, because the container set is a fact
-//! about [`InlineNode`] and belongs in the crate that defines it — `SKILL` §8:
+//! about [`InlineNode`] and belongs in the crate that defines it — the house rule:
 //! *prefer one mechanism over two; when a design needs a parallel path, that is
 //! evidence the abstraction is wrong.* Two copies of one rule drift, and a rule that
 //! has drifted is worse than no rule, because both copies are still cited as

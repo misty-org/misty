@@ -1,0 +1,57 @@
+import { useEffect, useMemo } from "react";
+import type { TerminalAgentId } from "@/features/agents";
+import { engineDisplayName } from "@/features/agents/engine_catalog";
+import type { BuildThread } from "./build_threads";
+import { useWorkspaceAgentLauncher } from "./workspaces/use_workspace_agent_launcher";
+import { workspaceAgentProfile } from "./workspaces/workspace_agent_profile";
+
+/** The agent a thread is with, and the ones that could be picked where it works. */
+export function useThreadAgent({
+  account,
+  scope,
+  thread,
+  checkout,
+  folder,
+  spaceId,
+}: {
+  account: string;
+  scope: string;
+  thread: BuildThread;
+  checkout?: string;
+  /** The folder once it was found on its computer. */
+  folder?: string;
+  spaceId?: string;
+}) {
+  const launcher = useWorkspaceAgentLauncher(
+    account,
+    scope,
+    thread.id,
+    folder ?? thread.checkoutPath,
+    checkout,
+  );
+  const discoverAgents = launcher.discover;
+  useEffect(() => {
+    discoverAgents(true);
+  }, [discoverAgents]);
+  const selectedEngine: TerminalAgentId | undefined =
+    thread.engine &&
+    (!launcher.options.length || launcher.options.some((opt) => opt.value === thread.engine))
+      ? thread.engine
+      : undefined;
+  const activeOption = launcher.options.find((opt) => opt.value === selectedEngine);
+  const activeEngineLabel =
+    activeOption?.label ?? (selectedEngine ? engineDisplayName(selectedEngine) : "Agent");
+
+  const viewerUserId = account || "local";
+  const profile = useMemo(
+    () =>
+      workspaceAgentProfile(thread.id, activeEngineLabel, {
+        account,
+        spaceId,
+        engine: selectedEngine,
+      }),
+    [account, activeEngineLabel, selectedEngine, spaceId, thread.id],
+  );
+
+  return { launcher, selectedEngine, activeOption, activeEngineLabel, viewerUserId, profile };
+}

@@ -1416,7 +1416,7 @@ impl Zoom {
 
 /// The view a document opens in (`w:view/@w:val`, `ST_View`).
 ///
-/// Modeled so it survives a save: before `109` FID-AT-01 it was reported and
+/// Modeled so it survives a save: earlier it was reported and
 /// dropped, so a document its author had left in Web Layout or Outline came back
 /// in Word's default view after any edit here. This engine has one paged layout
 /// and one reflow layout and does not switch between them on this value.
@@ -1512,7 +1512,7 @@ pub struct DocumentSettings {
     pub mirror_margins: bool,
     /// `w:trackRevisions` — revision tracking is on. (The field keeps its
     /// snapshot name; the importer read a `w:trackChanges` element that is not
-    /// in the schema until `109` FID-AT-11.)
+    /// in the schema.)
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub track_changes: bool,
     /// `w:updateFields` — recalculate all fields (TOC, page numbers, refs) when
@@ -1613,7 +1613,7 @@ pub struct DocumentSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub document_id_w15: Option<String>,
     /// `w14:defaultImageDpi` — the resolution pictures are compressed to when
-    /// they are compressed (`220`, `150`, `96`, …), bounded 1..=32,767. Word's
+    /// they are compressed (…), bounded 1..=32,767. Word's
     /// "High fidelity" (do not compress) is stored as `32767`, which a bound of
     /// 10,000 refused and reported until the owner's documents showed it.
     /// Additive.
@@ -1951,11 +1951,10 @@ pub struct Definitions {
     /// part's bytes stay in the import side-table and are re-emitted verbatim.
     ///
     /// A side table rather than a field on `EmbeddedObject` for two reasons:
-    /// derived data about an opaque part does not belong in the node model
-    /// (`docs/45` invariants I3/I4), and a new field on that struct is a breaking
-    /// change to every one of its literals across the workspace with nothing for
-    /// a merge to conflict on (`SKILL` §5a shape 1). Additive: omitted when empty
-    /// so existing snapshots serialize byte-identically.
+    /// derived data about an opaque part does not belong in the node model, and a
+    /// new field on that struct is a breaking change to every one of its literals
+    /// across the workspace with nothing for a merge to conflict on. Additive:
+    /// omitted when empty so existing snapshots serialize byte-identically.
     #[serde(default, skip_serializing_if = "DefinitionMap::is_empty")]
     pub charts: DefinitionMap<ChartId, Chart>,
     /// Document-wide defaults.
@@ -1970,7 +1969,7 @@ pub struct Definitions {
     /// byte-identically.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub font_table: Vec<FontDescriptor>,
-    /// Embedded font programs from a non-DOCX source (`docs/182` gap G-1), in
+    /// Embedded font programs from a non-DOCX source, in
     /// source order — a PDF's `FontFile2`/`FontFile3` faces. A DOCX `.odttf`
     /// face stays on its [`FontDescriptor`]; this is the slot for bytes that
     /// never were one. Additive: omitted when empty so existing snapshots
@@ -2006,7 +2005,7 @@ pub struct Definitions {
     /// A side table rather than a field on `GroupShape`: this is authored content and
     /// would sit naturally on the shape, but that struct has 23 literal construction
     /// sites across six crates and a new field breaks every one with nothing for a
-    /// merge to conflict on (`SKILL` §5a shape 1) — the same reason `charts` is a side
+    /// merge to conflict on — the same reason `charts` is a side
     /// table. Additive: omitted when empty so existing snapshots serialize
     /// byte-identically.
     #[serde(default, skip_serializing_if = "DefinitionMap::is_empty")]
@@ -2024,11 +2023,11 @@ pub struct Definitions {
     /// A side table rather than a field on `SectionBoundary`, for the reason
     /// [`ObjectName`] gives: that struct has 78 literal construction sites
     /// across eight crates, and a new field breaks every one with nothing for a
-    /// merge to conflict on (`SKILL` §5a shape 1). Read
-    /// [`Definitions::section_form_protection`]. An absent entry is an absent
-    /// element, which is NOT the same statement as `false`: with
-    /// `w:documentProtection w:edit="forms"` enforced, a section without
-    /// `w:formProt` is protected and one with `w:formProt w:val="false"` is not.
+    /// merge to conflict on. Read [`Definitions::section_form_protection`]. An
+    /// absent entry is an absent element, which is NOT the same statement as
+    /// `false`: with `w:documentProtection w:edit="forms"` enforced, a section
+    /// without `w:formProt` is protected and one with `w:formProt w:val="false"`
+    /// is not.
     ///
     /// Keys are not validated against `sections`: an edit that removes a
     /// section does not know this table, and refusing the edited document over

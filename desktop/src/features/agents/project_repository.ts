@@ -9,10 +9,12 @@ export { repositoryConflictAPI } from "./context-panel/repository_conflicts";
 export {
   repositoryForgeAPI,
   type ForgeIssue,
+  type ForgePrReviewComment,
   type ForgePullRequest,
   type GitCommitItem,
   type GitPatchDiff,
   type GitRepoStatus,
+  type GitSubmoduleInfo,
   type WorkingDiffScope,
 } from "./context-panel/repository_forge_api";
 export { skillsAndProjectAPI, type MistyJsonConfig } from "./tools/skills_and_project_api";
@@ -22,9 +24,6 @@ export const WorkspaceSourcePreview = lazy(
   () => import("./context-panel/editor/WorkspaceSourcePreview"),
 );
 import { useFilesStore } from "./context-panel/files/files_store";
-export function useDirtyChatPaths() {
-  return useFilesStore((state) => state.dirtyPaths);
-}
 export function hasDirtyChatEditors() {
   return Object.keys(useFilesStore.getState().dirtyPaths).length > 0;
 }

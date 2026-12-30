@@ -20,6 +20,7 @@ import {
   iconBarItem,
   Meter,
   OverflowFadeText,
+  Spinner,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { mistyEngine } from "@misty/work/engines/engine_models";
@@ -30,6 +31,7 @@ import { helperEnded } from "@misty/work/turns/turn_items";
 import { useChatUsage, useContextBreakdown, useLatestTurn } from "./chat_session";
 import { limitName, useEngineLimits } from "./engine_limits";
 import { formatTokens, usageFacts } from "@misty/work/conversation/chat_usage";
+import { useOverviewRead } from "./OverviewReads";
 import { openMemory } from "./side_panel_store";
 
 const usageIcons: Record<string, LucideIcon> = {
@@ -53,16 +55,17 @@ function PlanRows({
 }: {
   engine: string;
   hostId?: string;
-  /** Draws a bar under each limit. */
+  /** Draws a bar under each limit, with a refresh of its own: a popup has no bar to hold one. */
   meters?: boolean;
 }) {
   const { plans, busy, supported, refresh } = useEngineLimits(engine, hostId);
+  useOverviewRead(refresh);
   if (!plans.length)
     return engine && (meters || !supported) ? (
       <ActivityRow
         icon={meters ? undefined : Timer}
         label={meters ? "Plan limits" : "Usage"}
-        value={busy ? "Checking…" : "Not reported"}
+        value={busy ? <Spinner label="Checking plan limits" size="sm" /> : "Not reported"}
       />
     ) : null;
   return plans.map((plan, index) => (
@@ -73,7 +76,7 @@ function PlanRows({
       value={
         <span className="flex items-center gap-1">
           {Math.round(plan.usedPercent)}%
-          {index || !supported ? null : (
+          {index || !supported || !meters ? null : (
             <ActionBar
               label="Usage actions"
               size="sm"

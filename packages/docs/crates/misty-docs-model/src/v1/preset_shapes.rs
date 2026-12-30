@@ -2,12 +2,12 @@
 
 //! The 187 ECMA-376 preset shape geometries (`a:prstGeom@prst`), as data.
 //!
-//! The definitions are the standard's own: generated from ECMA-376 Part 1's
-//! `presetShapeDefinitions.xml` annex by
-//! `crates/misty-docs-import/examples/generate_preset_shapes.rs` into
-//! `crates/misty-docs-model/data/preset_shapes.txt`, whose provenance and terms
-//! are recorded in `crates/misty-docs-model/data/README.md` and `NOTICE`. Nothing
-//! here is transcribed by hand, and nothing is taken from another implementation.
+//! The definitions are the standard's own: generated once from ECMA-376 Part 1's
+//! `presetShapeDefinitions.xml` annex, by a generator that is not in this
+//! repository, into `crates/misty-docs-model/data/preset_shapes.txt`, whose
+//! provenance and terms are recorded in `crates/misty-docs-model/data/README.md`
+//! and `NOTICE`. Nothing here is transcribed by hand, and nothing is taken from
+//! another implementation.
 //!
 //! Each preset is read into the SAME [`CustomGeometry`] an authored `a:custGeom`
 //! is, and compiled by the same [`GeometryProgram`], so there is one engine for
@@ -286,8 +286,8 @@ mod tests {
         assert!(preset_shape("notAShape").is_none());
     }
 
-    /// The table is a generated artifact; a hand edit that does not re-run the
-    /// generator must not load, because nothing else would notice it.
+    /// The table was generated; an edit that does not update the checksum must
+    /// not load, because nothing else would notice it.
     #[test]
     fn a_hand_edited_table_is_refused() {
         let edited = TABLE.replacen("av adj val 19098", "av adj val 19099", 1);

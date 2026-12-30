@@ -17,8 +17,6 @@ import {
 import { accountAPI } from "@/features/account/api/api";
 import type { AccountDeviceRow } from "@/features/account/api/account_types";
 import { accountResets } from "@/features/account/account_seams";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
-import { persistDefaultDevice, readPersistedDefaultDevice } from "@/features/environment";
 import { errorText } from "@/shared/lib/format";
 
 export interface RemoteAuditEntry {
@@ -32,12 +30,10 @@ export interface RemoteAuditEntry {
 
 interface RemoteDevicesState {
   devices: AccountDeviceRow[];
-  activeHostId: string;
   loaded: boolean;
   error: string;
   load: () => Promise<AccountDeviceRow[]>;
   makeMain: (id: string) => Promise<void>;
-  setActiveHost: (id: string) => void;
   applyPresence: (
     deviceId: string,
     online: boolean,
@@ -64,25 +60,8 @@ export function computerDevicesOf(devices: AccountDeviceRow[]): AccountDeviceRow
   return devices.filter(isComputer);
 }
 
-function currentAccountKey(): string {
-  return useUserStore.getState().me?.id || useUserStore.getState().accountId || "";
-}
-
-function hydrateDefaultHost(devices: readonly AccountDeviceRow[], currentActive: string): string {
-  if (currentActive) return currentActive;
-  const persisted = readPersistedDefaultDevice(currentAccountKey());
-  if (persisted) return persisted;
-  const serverMain = devices.find((device) => device.main);
-  if (serverMain) {
-    persistDefaultDevice(serverMain.id, currentAccountKey());
-    return serverMain.id;
-  }
-  return "";
-}
-
 export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
   devices: [],
-  activeHostId: readPersistedDefaultDevice(currentAccountKey()) ?? "",
   loaded: false,
   error: "",
   load: () => {
@@ -95,8 +74,7 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
           ...device,
           main: Boolean(device.main),
         }));
-        const nextActive = hydrateDefaultHost(normalized, get().activeHostId);
-        set({ devices: normalized, activeHostId: nextActive, loaded: true, error: "" });
+        set({ devices: normalized, loaded: true, error: "" });
         return normalized;
       })
       .catch((error: unknown) => {
@@ -112,19 +90,13 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
     const generation = accountGeneration;
     const updated = await accountAPI.makeMainDevice(id);
     if (accountGeneration !== generation) return;
-    persistDefaultDevice(updated.id, currentAccountKey());
     set((state) => ({
-      activeHostId: updated.id,
       devices: state.devices.map((device) =>
         device.id === updated.id
           ? { ...device, ...updated, main: true }
           : { ...device, main: false },
       ),
     }));
-  },
-  setActiveHost: (id) => {
-    persistDefaultDevice(id || null, currentAccountKey());
-    set({ activeHostId: id });
   },
   applyPresence: (deviceId, online, remoteControl, hostOnline) => {
     set((state) => ({
@@ -141,7 +113,6 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
     }));
   },
   applyMain: (deviceId) => {
-    persistDefaultDevice(deviceId, currentAccountKey());
     set((state) => ({
       devices: state.devices.map((device) => ({ ...device, main: device.id === deviceId })),
     }));
@@ -149,7 +120,7 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
   reset: () => {
     accountGeneration++;
     loading = null;
-    set({ devices: [], activeHostId: "", loaded: false, error: "" });
+    set({ devices: [], loaded: false, error: "" });
   },
 }));
 

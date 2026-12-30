@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Tables of contents and tables of figures: generating one with the settings
-//! Word's and ONLYOFFICE's dialogs offer, the two updates, removing one as a
+//! Word's dialog offers, the two updates, removing one as a
 //! unit, and marking a paragraph at a contents level.
 //!
 //! # The settings, and where each one lives
 //!
-//! Both rivals' dialogs carry the same seven choices — show page numbers, right
-//! align them, the tab leader, hyperlink the entries, how many levels, build
-//! from outline levels or from named styles, and a format (ONLYOFFICE's
-//! `DE.Views.TableOfContentsSettings`, `web-apps/apps/documenteditor/main/app/
-//! view/TableOfContentsSettings.js:157-247`). An update must keep every one of
+//! The dialog carries seven choices — show page numbers, right align them, the
+//! tab leader, hyperlink the entries, how many levels, build from outline
+//! levels or from named styles, and a format. An update must keep every one of
 //! them, so each is stored where Word stores it and read back from there:
 //!
 //! | Choice | Stored as | Read back from |
@@ -102,8 +100,7 @@ pub enum TocSource {
     /// at or above the table's level — Word's `\o` with `\u`.
     OutlineLevels,
     /// Paragraphs styled with one of these styles, each listed at the level
-    /// it is paired with — Word's `\t "Style,level,…"`, ONLYOFFICE's
-    /// "Selected styles".
+    /// it is paired with — Word's `\t "Style,level,…"`.
     Styles(Vec<(String, u8)>),
     /// A table of FIGURES: every caption of `label` (`\c`), shown with its
     /// label and number, or (`include_label: false`, Word's `\a`) the caption
@@ -1155,7 +1152,7 @@ pub fn update_table_of_contents(
 }
 
 /// The top-level body paragraph holding a contents as an INLINE `TOC` field, and
-/// its instruction — `docs/128` §2c's encoding when the field's markers fall in one
+/// its instruction — the encoding when the field's markers fall in one
 /// paragraph, which is how a one-entry contents (Word's or ours) reopens from DOCX.
 /// `None` when there is none, or more than one (the caller then reports the
 /// ordinary "no table of contents" refusal). **O(top-level inlines).**
@@ -1349,8 +1346,7 @@ fn has_tab(inlines: &[InlineNode]) -> bool {
 
 // ---- Remove -----------------------------------------------------------------
 
-/// Removes a table of contents (or of figures) as a unit — ONLYOFFICE's
-/// Remove table of contents (`DE.Views.Links.textContentsRemove`), Word's
+/// Removes a table of contents (or of figures) as a unit — Word's
 /// References ▸ Table of Contents ▸ Remove. `field` names it; `None` is the
 /// document's only one. One `RemoveFieldRange`, which drops the definition and
 /// every entry block and is exactly undoable. A contents held as an inline
@@ -1409,9 +1405,8 @@ pub fn remove_table_of_contents(
 /// — with `None` — as "Do not show in table of contents", by setting its
 /// outline level (`w:outlineLvl`) and leaving its style and formatting alone.
 ///
-/// Deliberately not ONLYOFFICE's behaviour: their Add text applies the default
-/// `Heading n` style (`sdkjs/word/api.js:12183-12187`, `asc_AddParagraphToTOC`),
-/// so adding a body paragraph to the contents also turns it into a heading on
+/// Deliberately not done by applying the default `Heading n` style: adding a
+/// body paragraph to the contents would then also turn it into a heading on
 /// the page. Word's Paragraph ▸ Outline level is the gesture that lists a
 /// paragraph without restyling it, and it is what `TOC \u` reads; this follows
 /// that. "Do not show" clears the direct level, and writes Word's explicit

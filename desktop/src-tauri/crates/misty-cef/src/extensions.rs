@@ -17,9 +17,9 @@ use url::Url;
 
 pub use crate::extensions_fs::ActionKey;
 use crate::extensions_fs::{
-    copy_dir_recursive, extension_ready, extract_zip_safely, keep_action_key, keep_key,
-    manifest_key, pick_best_icon, pick_best_icon_map, read_manifest, require_current_manifest,
-    resolve_i18n_message, unpacked_key, MAX_PACKAGE,
+    MAX_PACKAGE, copy_dir_recursive, extension_ready, extract_zip_safely, keep_action_key,
+    keep_key, pick_best_icon, pick_best_icon_map, read_manifest, require_current_manifest,
+    resolve_i18n_message,
 };
 
 /// Chrome Web Store CRX3 download endpoint (uses CEF's Chromium 158 major version).
@@ -289,43 +289,6 @@ impl ExtensionManager {
             return Err(error);
         }
         let mut ext = self.parse_installed_dir(extension_id, &ext_dir, source)?;
-        ext.enabled = false;
-        self.register_extension(profile_id, ext.clone())?;
-        Ok(ext)
-    }
-
-    /// Install an extension from an unpacked local directory containing `manifest.json`.
-    pub fn install_unpacked(
-        &self,
-        profile_id: &str,
-        source_dir: &Path,
-    ) -> Result<InstalledExtension, String> {
-        require_extensions_allowed(profile_id)?;
-        if !source_dir.is_dir() {
-            return Err(format!(
-                "Extension directory does not exist: {}",
-                source_dir.display()
-            ));
-        }
-        if !source_dir.join("manifest.json").is_file() {
-            return Err("Selected folder does not contain a `manifest.json`.".to_owned());
-        }
-        require_current_manifest(source_dir)?;
-        let ext_id = match manifest_key(source_dir) {
-            Some(key) => crate::crx::id_of(&key),
-            None => crate::crx::id_of(&unpacked_key(source_dir)),
-        };
-        let dest_dir = self.extension_dir(profile_id, &ext_id)?;
-        if dest_dir.exists() {
-            std::fs::remove_dir_all(&dest_dir)
-                .map_err(|e| format!("failed to replace unpacked extension dir: {e}"))?;
-        }
-        copy_dir_recursive(source_dir, &dest_dir)?;
-
-        if manifest_key(&dest_dir).is_none() {
-            keep_key(&dest_dir, &unpacked_key(source_dir))?;
-        }
-        let mut ext = self.parse_installed_dir(&ext_id, &dest_dir, ExtensionSource::Unpacked)?;
         ext.enabled = false;
         self.register_extension(profile_id, ext.clone())?;
         Ok(ext)
@@ -660,6 +623,7 @@ pub fn is_chrome_extension_id(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::extensions_fs::manifest_key;
     use std::io::{Cursor, Write};
 
     #[test]
@@ -673,25 +637,19 @@ mod tests {
             .unwrap(),
             id
         );
-        assert!(ExtensionManager::parse_web_store_id(
-            "https://evil.com/detail/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        )
-        .is_err());
+        assert!(
+            ExtensionManager::parse_web_store_id(
+                "https://evil.com/detail/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            )
+            .is_err()
+        );
         assert!(ExtensionManager::parse_web_store_id("not-an-id").is_err());
     }
 
     #[test]
-    fn never_loads_or_installs_extensions_into_bot_or_agent_profiles() {
+    fn never_loads_extensions_into_bot_or_agent_profiles() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ExtensionManager::new(tmp.path().to_path_buf());
-        let src = tmp.path().join("ext");
-        std::fs::create_dir_all(&src).unwrap();
-        std::fs::write(
-            src.join("manifest.json"),
-            r#"{"manifest_version":3,"name":"Helper","version":"1"}"#,
-        )
-        .unwrap();
-
         for forbidden in [
             "private-bot-study",
             "private-openweb-run1",
@@ -702,7 +660,6 @@ mod tests {
         ] {
             assert!(!extensions_allowed_for_profile(forbidden));
             assert!(mgr.set_owner(forbidden).is_err());
-            assert!(mgr.install_unpacked(forbidden, &src).is_err());
             assert!(mgr.list(forbidden).is_empty());
         }
 
@@ -744,9 +701,10 @@ mod tests {
         };
         let key = b"a public key";
         let id = crate::crx::id_of(key);
-        assert!(mgr
-            .install_crx_bytes("default", &id, &zip_buf, source())
-            .is_err());
+        assert!(
+            mgr.install_crx_bytes("default", &id, &zip_buf, source())
+                .is_err()
+        );
 
         let installed = mgr
             .install_zip("default", &id, &zip_buf, key, source())
@@ -794,29 +752,6 @@ mod tests {
         fresh.uninstall("default", "game").unwrap();
         assert!(legacy.join("game.js").exists());
         assert!(!migrated.files_ready());
-    }
-
-    #[test]
-    fn an_unpacked_extension_keeps_its_id_and_old_ones_are_refused() {
-        let tmp = tempfile::tempdir().unwrap();
-        let mgr = ExtensionManager::new(tmp.path().join("profiles"));
-        let source = tmp.path().join("mine");
-        std::fs::create_dir_all(&source).unwrap();
-        let write = |version: u32| {
-            let text = format!(r#"{{"manifest_version":{version},"name":"Mine","version":"1"}}"#);
-            std::fs::write(source.join("manifest.json"), text).unwrap();
-        };
-        write(3);
-        let first = mgr.install_unpacked("default", &source).unwrap();
-        let second = mgr.install_unpacked("default", &source).unwrap();
-        assert_eq!(first.id, second.id);
-        assert_eq!(
-            crate::crx::id_of(&manifest_key(&first.install_path).unwrap()),
-            first.id
-        );
-        assert_eq!(mgr.list("default").len(), 1);
-        write(2);
-        assert!(mgr.install_unpacked("default", &source).is_err());
     }
 
     #[test]

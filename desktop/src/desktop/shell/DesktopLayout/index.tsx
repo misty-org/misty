@@ -14,39 +14,44 @@ import { appZoomRenderScale, useAppZoomValue } from "@/shared/hooks/use_app_zoom
 import { cn, Surface } from "@misty/ui";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
-import { isTopEdgeDragPress } from "./window_chrome_drag";
-import { useDockingTransition } from "./use_docking_transition";
+import { isTopEdgeDragPress } from "./window/window_chrome_drag";
+import { useDockingTransition } from "./panes/use_docking_transition";
 import { DesktopColors } from "@/features/app-windows";
-import { AppearanceShortcuts } from "./AppearanceShortcuts";
-import { AccountIsland } from "./AccountIsland";
+import { AppearanceShortcuts } from "./settings/AppearanceShortcuts";
+import { AccountIsland } from "./account/AccountIsland";
 import { AppNoticePublisher } from "@/setup/AppNoticePublisher";
-import { StandaloneRouteSurface } from "./StandaloneRouteSurface";
+import { StandaloneRouteSurface } from "./panes/StandaloneRouteSurface";
 import * as styles from "./styles";
-import { useDesktopBootstrap } from "./use_desktop_bootstrap";
-import { useDesktopFrameStyle } from "./use_desktop_frame_style";
-import { useDesktopRouteEffects } from "./use_desktop_route_effects";
+import { useDesktopBootstrap } from "./startup/use_desktop_bootstrap";
+import { useDesktopFrameStyle } from "./window/use_desktop_frame_style";
+import { useDesktopRouteEffects } from "./startup/use_desktop_route_effects";
 import { useDesktopShortcuts } from "./use_desktop_shortcuts";
-import { SharedWaitingWatch } from "./workbench/shared/shared_waiting";
-import { useWorkSync } from "./workbench/work_sync";
+import { SharedWaitingWatch } from "./build-page/shared/shared_waiting";
+import { useWorkSync } from "./build-page/work_sync";
 import { useBotChatsSync } from "./bots/bot_chats";
-import { useBotSync, useConversationSync } from "./workbench/workspaces/conversation_sync";
-import { useDesktopTitlebarGeometry } from "./use_desktop_titlebar_geometry";
-import { useDesktopWindowChrome } from "./use_desktop_window_chrome";
+import { useBotSync, useConversationSync } from "./build-page/workspaces/conversation_sync";
+import { useDesktopTitlebarGeometry } from "./window/use_desktop_titlebar_geometry";
+import { useDesktopWindowChrome } from "./window/use_desktop_window_chrome";
 import {
   useOtherWindowsHiddenWhileAddingAccount,
   useSignedOutWindow,
-} from "./use_signed_out_window";
-import { useStrayBrowserPages } from "./use_stray_browser_pages";
-import { useSettingsOverlay } from "./use_settings_overlay";
-import { WindowsTitlebarControls } from "./WindowsTitlebarControls";
-import { useCaptionSlot } from "./use_caption_slot";
-import { WorkspaceCanvas } from "./WorkspaceCanvas";
+} from "./window/use_signed_out_window";
+import { useStrayBrowserPages } from "./startup/use_stray_browser_pages";
+import { useSettingsOverlay } from "./settings/use_settings_overlay";
+import { WindowsTitlebarControls } from "./window/WindowsTitlebarControls";
+import { useCaptionSlot } from "./window/use_caption_slot";
+import { WorkspaceCanvas } from "./panes/WorkspaceCanvas";
 
 const CallDock = lazy(() =>
   import("@/features/voice/calls/CallDock").then((module) => ({ default: module.CallDock })),
 );
 const PresenceRoot = lazy(() =>
   import("@/features/presence/PresenceRoot").then((module) => ({ default: module.PresenceRoot })),
+);
+const WorktreeAutoCleanup = lazy(() =>
+  import("./build-page/WorktreeAutoCleanup").then((module) => ({
+    default: module.WorktreeAutoCleanup,
+  })),
 );
 const SignOutSheet = lazy(() =>
   import("@/features/account/sign-in-sheet/SignOutSheet").then((module) => ({
@@ -293,6 +298,7 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
         <SharedWaitingWatch key={user.id} route={`${location.pathname}${location.search}`} />
       ) : null}
       <Suspense fallback={null}>
+        {user ? <WorktreeAutoCleanup /> : null}
         {!isAuthRoute && user ? <SignOutSheet /> : null}
         {!isAuthRoute && user ? <DeviceApprovalDialog /> : null}
         {!isAuthRoute ? <PresenceRoot key={user?.id ?? "signed-out"} accountId={user?.id} /> : null}

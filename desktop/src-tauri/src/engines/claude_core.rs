@@ -28,11 +28,13 @@ pub(super) fn touches(ask: &GateAsk) -> (gate_policy::RequestKind, gate_policy::
 fn claude_verdict(mode: ModeKind, planning: bool, ask: &GateAsk, roots: &[PathBuf]) -> GateVerdict {
     let after_plan = planning && ask.plan_approved;
     let mut request = match ask.kind {
-        misty_agents::engine::approvals::RequestKind::McpElicitation => gate_policy::Request::elicitation(
-            &ask.tool,
-            ask.input["message"].as_str().unwrap_or(""),
-            ask.input["consentOnly"].as_bool().unwrap_or(false),
-        ),
+        misty_agents::engine::approvals::RequestKind::McpElicitation => {
+            gate_policy::Request::elicitation(
+                &ask.tool,
+                ask.input["message"].as_str().unwrap_or(""),
+                ask.input["consentOnly"].as_bool().unwrap_or(false),
+            )
+        }
         _ => gate_policy::claude_request(&ask.tool, &ask.input),
     };
     let mode = if after_plan { ModeKind::Edits } else { mode };

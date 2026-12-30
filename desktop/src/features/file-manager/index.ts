@@ -1,7 +1,7 @@
 export { LazyFilesPage as FilesPage } from "./LazyFilesPage";
 export { FILES_ROUTE, openFilesPage } from "./files_route";
-export { FilesAccessSection } from "./FilesAccessSection";
-export { FilesBackupsSection, FilesVersionsSection } from "./FilesKeepingSections";
+export { FilesAccessSection } from "./settings/FilesAccessSection";
+export { FilesBackupsSection, FilesVersionsSection } from "./settings/FilesKeepingSections";
 export {
   FilesDropboxSection,
   FilesGoogleDriveSection,
@@ -9,4 +9,4 @@ export {
   FilesS3Section,
   FilesSftpSection,
   FilesWebDavSection,
-} from "./FilesProviderSections";
+} from "./settings/FilesProviderSections";

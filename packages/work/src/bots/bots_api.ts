@@ -1,5 +1,4 @@
 import { errorStatus, type ServerRequest } from "../conversation/conversations_api";
-import { hostBotFolderSet } from "../host/host_requests";
 import type {
   BotCardSpec,
   BotCardVersionRecord,
@@ -39,7 +38,7 @@ export interface SaveSignedBotInput extends SignedBotCardPayload {
   archived?: boolean;
   /** False when the owner confirms a Bot that was stopped, which needs their own signature. */
   requires_reconfirm?: false;
-  disabled?: false;
+  disabled?: boolean;
 }
 
 /** What a card its owner signed says beside itself when the Bot was stopped until then. */
@@ -129,21 +128,6 @@ export const saveServerBot = (
     expected_revision: row?.revision ?? 0,
     archived: false,
   }));
-
-/** Saves a Bot the owner changed. Local folder override is only sent when a default device is set. */
-export async function saveBot(
-  request: ServerRequest,
-  bot: BotRecord,
-  before?: BotRecord,
-  signed?: SignedBotCardPayload,
-): Promise<ServerBot> {
-  const folder = bot.locationOverride || null;
-  const had = before?.deviceId === bot.deviceId ? before.locationOverride || null : null;
-  if (bot.deviceId && folder !== had) {
-    await hostBotFolderSet(bot.deviceId, bot.sessionId, folder);
-  }
-  return saveServerBot(request, bot, signed);
-}
 
 export async function deleteServerBot(request: ServerRequest, bot: BotRecord): Promise<void> {
   await write(request, bot.botId, (row) => ({

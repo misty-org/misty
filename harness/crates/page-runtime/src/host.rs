@@ -25,7 +25,6 @@ pub trait PageHost: Sync {
         frame: Option<u64>,
         operation: &str,
         args: Value,
-        semantic: bool,
     ) -> impl Future<Output = Result<Value, String>> + Send;
 
     fn native(

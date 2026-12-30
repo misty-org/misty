@@ -1,3 +1,4 @@
+import { isPdf } from "@misty/work/files/file_kinds";
 import type { Artifact } from "./artifact_types";
 import { artifactDisplayTitle, artifactVisualKind, artifactKind } from "./artifact_kinds";
 
@@ -384,6 +385,8 @@ export async function drawCover(
   artifact: Pick<Artifact, "name">,
   blob: Blob,
 ): Promise<Blob> {
+  if (kind === "docs" && isPdf(new Uint8Array(await blob.slice(0, 5).arrayBuffer())))
+    return pdfCover(blob);
   switch (kind) {
     case "video":
       return videoCover(blob);

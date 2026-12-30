@@ -285,7 +285,7 @@ fn an_embedded_face_with_bytes_reports_nothing() {
 
 /// `w:background` used to be imported into the model and dropped on every save,
 /// and #541 answered that with a finding (`docx.export.background`) rather than a
-/// writer. FID-R-04's actual fix is to emit it — so the guard is no longer "the
+/// writer. The actual fix is to emit it — so the guard is no longer "the
 /// loss is named", it is "there is no loss", and the retired finding must not come
 /// back as a report entry describing something that no longer happens.
 #[test]
@@ -401,7 +401,7 @@ fn document_with_chart() -> Document {
 /// relationship while the part itself is absent — a live relationship pointing
 /// at nothing. That is deliberately *reported* rather than repaired here:
 /// repairing it means deciding what the body says instead of the chart, which is
-/// FID-R-08's open scope question. Reporting is what stops it being invisible.
+/// the open scope question. Reporting is what stops it being invisible.
 #[test]
 fn an_embedded_object_part_the_package_lacks_is_reported() {
     let document = document_with_chart();

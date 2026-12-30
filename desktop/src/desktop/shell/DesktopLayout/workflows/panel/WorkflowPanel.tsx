@@ -23,22 +23,32 @@ import {
   IconButton,
   MenuItem,
   MenuSeparator,
+  RowTools,
   Text,
   useConfirmDelete,
 } from "@misty/ui";
 import { inputsOf } from "@misty/workflows";
-import { DeployDialog } from "../DeployDialog";
-import { RunChat } from "../RunChat";
-import { chatKey, startOver } from "../run_chat";
-import { RunDialog } from "../RunDialog";
-import { VariablesDialog } from "../VariablesDialog";
-import { download, fileNameOf, workflowText } from "../workflow_files";
-import { useEditor, useEditorState, useWorkflow, type PanelTab } from "../workflow_editor";
-import { tidy } from "../workflow_graph";
-import { askHost, attempt } from "../workflow_host";
-import { useList } from "../workflow_lists";
-import { openPlace } from "../workflow_paths";
-import { duplicateWorkflow } from "../workflow_actions";
+import { DeployDialog } from "@/desktop/shell/DesktopLayout/workflows/DeployDialog";
+import { RunChat } from "@/desktop/shell/DesktopLayout/workflows/RunChat";
+import { chatKey, startOver } from "@/desktop/shell/DesktopLayout/workflows/run_chat";
+import { RunDialog } from "@/desktop/shell/DesktopLayout/workflows/RunDialog";
+import { VariablesDialog } from "@/desktop/shell/DesktopLayout/workflows/VariablesDialog";
+import {
+  download,
+  fileNameOf,
+  workflowText,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+import {
+  useEditor,
+  useEditorState,
+  useWorkflow,
+  type PanelTab,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
+import { tidy } from "@/desktop/shell/DesktopLayout/workflows/tidy_workflow";
+import { askHost, attempt } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+import { duplicateWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_actions";
 import { BlockTab } from "./BlockTab";
 import { ChatTab } from "./ChatTab";
 import { CodeTab } from "./CodeTab";
@@ -92,7 +102,7 @@ function PanelMenu({ onVariables }: { onVariables(): void }) {
             icon={Download}
             label="Export workflow"
             onSelect={() =>
-              download(fileNameOf(workflow.name, "json"), workflowText(workflow, forms))
+              download(fileNameOf(workflow.name, "json"), workflowText(workflow, forms, true))
             }
           />
           <MenuItem
@@ -184,13 +194,11 @@ export function WorkflowPanel() {
         <>
           <div className="flex items-center justify-between px-3 pt-3">
             <Text size="control">Chat with this draft</Text>
-            <IconButton
-              size="sm"
-              label="Start over"
-              onClick={() => startOver(chatKey(workflow.id, false))}
-            >
-              <SquarePen />
-            </IconButton>
+            <RowTools>
+              <IconButton label="Start over" onClick={() => startOver(chatKey(workflow.id, false))}>
+                <SquarePen />
+              </IconButton>
+            </RowTools>
           </div>
           <RunChat
             workflow={workflow.id}

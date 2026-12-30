@@ -3,30 +3,26 @@
 //!
 //! # Why this exists, and what it is
 //!
-//! `docs/153` grades ONLYOFFICE's Download-as list against ours. Theirs offers
-//! Markdown (`apps/documenteditor/main/app/view/FileMenuPanels.js`, the `MD`
-//! row); ours offered DOCX, ODT, RTF, plain text, normalized JSON and PDF. This
-//! closes `shell.export-markdown`.
+//! A document can be saved as DOCX, ODT, RTF, plain text, normalized JSON and
+//! PDF; this adds Markdown.
 //!
-//! **The established shape, named before anything was invented** (`SKILL` §8):
+//! **The established shape, named before anything was invented**:
 //! this is a *serializer* over the normalized model, structurally the same as
 //! the plain-text exporter beside it — one linear walk, a bounded output buffer,
 //! and a compatibility report for everything the target format cannot carry.
 //! Nothing here is a new kind of component.
 //!
 //! The dialect is **CommonMark**, plus GFM pipe tables, because that is the
-//! subset every consumer agrees on and the subset ONLYOFFICE's own `MD` row
-//! writes. Nothing outside it is emitted: no HTML fallback, no reference links,
-//! no setext headings, no front matter.
+//! subset every consumer agrees on. Nothing outside it is emitted: no HTML
+//! fallback, no reference links, no setext headings, no front matter.
 //!
 //! # Both ways
 //!
-//! The adapter imports too (`docs/153` `shell.import-markdown`): the reader is
-//! `markdown_import`, over the MIT `pulldown-cmark` parser, and it builds
-//! through the same `flow_builder` the HTML reader uses. Its probe is
-//! [`ProbeResult::name_only`]: any UTF-8 text is acceptable Markdown, so only a
-//! `.md` / `.markdown` name (or `text/markdown`) selects it, and a `.txt` still
-//! opens as plain text.
+//! The adapter imports too: the reader is `markdown_import`, over the MIT
+//! `pulldown-cmark` parser, and it builds through the same `flow_builder` the
+//! HTML reader uses. Its probe is [`ProbeResult::name_only`]: any UTF-8 text is
+//! acceptable Markdown, so only a `.md` / `.markdown` name (or `text/markdown`)
+//! selects it, and a `.txt` still opens as plain text.
 //!
 //! `exact_if_unchanged` stays `false`: a Markdown file round-trips through the
 //! model, not byte for byte, and asking for that mode is refused with a
@@ -38,7 +34,7 @@
 //! Markdown carries a small fraction of a word-processing document. Every
 //! construct that cannot survive is recorded in the [`CompatibilityReport`]
 //! with an occurrence count, which is what makes this export honest rather than
-//! lossy-and-quiet (`SKILL` §12: unsupported data is preserved where safe or
+//! lossy-and-quiet (unsupported data is preserved where safe or
 //! reported explicitly). The features are named `markdown.*` so a host can tell
 //! at a glance which export dropped what.
 //!
@@ -46,7 +42,7 @@
 //!
 //! One pass over the body, so O(nodes) in the document, and O(1) extra space
 //! per nesting level. Nothing here looks a node up by id, so there is no linear
-//! scan inside a loop (`SKILL` §8).
+//! scan inside a loop.
 
 use std::collections::BTreeMap;
 

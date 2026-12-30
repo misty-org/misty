@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, Code, Plus, Workflow as WorkflowIcon, X } from "lucide-react";
+import { ChevronRight, Code, Plus, X } from "lucide-react";
 import {
   Button,
   Collapsible,
@@ -13,10 +13,10 @@ import {
   Text,
 } from "@misty/ui";
 import type { BlockForm, ServiceInfo, ToolChoice } from "@misty/workflows";
-import { BlockIcon } from "../BlockIcon";
-import { newId } from "../workflow_graph";
-import { serviceForm } from "../workflow_host";
-import { useList } from "../workflow_lists";
+import { BlockIcon } from "@/desktop/shell/DesktopLayout/workflows/BlockIcon";
+import { newId } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
+import { serviceForm } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 import { FormFields } from "./FormFields";
 import { ReferenceText } from "./ReferenceText";
 
@@ -129,7 +129,6 @@ export function ToolsField({
             ...workflows.map((each) => ({
               value: `workflow:${each.id}`,
               label: each.name,
-              icon: WorkflowIcon,
               detail: "Workflow",
             })),
             ...services.map((each: ServiceInfo) => ({

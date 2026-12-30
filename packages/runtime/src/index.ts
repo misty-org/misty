@@ -1,18 +1,4 @@
 /** What the app uses to work in a Space: live rooms, room transports and the tools agents call. */
-export { createDirectSpaceClients } from "./api_client.js";
-export type {
-  ArtifactsClient,
-  AutomationsClient,
-  BotsClient,
-  CalendarClient,
-  DirectSpaceClients,
-  MemoryClient,
-  PagesClient,
-  ProjectsClient,
-  ServerApiOptions,
-  SpacesClient,
-  TeamsClient,
-} from "./api_client.js";
 export { MistyError } from "./errors.js";
 export { openOtRoom } from "./ot_room.js";
 export type { OtPeer, OtRoomClient } from "./ot_room.js";

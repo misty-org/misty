@@ -1,5 +1,5 @@
 //! Review ▸ Display for review ▸ **Original**: the document as if every tracked
-//! change were rejected (`docs/153` `review.display-mode-original`).
+//! change were rejected.
 //!
 //! # Why a copy, and why rejection
 //!
@@ -11,7 +11,7 @@
 //! marks, moves, formatting changes and every story. A second mechanism — a
 //! layout mode that hides insertions and un-strikes deletions — would have to
 //! re-derive each of those, and would disagree with Reject All the first time
-//! one of them changed (ADR-061's reason for rejecting a second painter).
+//! one of them changed (the reason for rejecting a second painter).
 //!
 //! So the host opens a **throwaway copy** of the document (the same bytes a save
 //! would write, as the redline view does), calls [`show_as_original`]

@@ -5,6 +5,9 @@ const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/native/invoke", () => ({ invoke }));
 
 import { EngineQuestionCard } from "./EngineQuestionCard";
+import { HiddenQuestionBar } from "./HiddenQuestionBar";
+import { forgetQuestionDrafts } from "./question_drafts";
+import { seedTurnItems, useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import { TurnAnswersContext, type TurnAnswers } from "@/features/agents/turns/turn_answers";
 import type { ItemOf, Question } from "@misty/work/turns/turn_item_types";
 
@@ -38,7 +41,11 @@ const ask = (
   ],
 });
 
-beforeEach(() => invoke.mockReset());
+beforeEach(() => {
+  invoke.mockReset();
+  forgetQuestionDrafts();
+  useTurnItemsStore.setState({ byRun: {} });
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -48,6 +55,7 @@ describe("a question from an outside engine", () => {
   it("answers only once every question has an answer, sending picks and own words", async () => {
     invoke.mockResolvedValue(undefined);
     render(<EngineQuestionCard runId="run1" item={ask()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show all questions" }));
     const send = screen.getByRole("button", { name: "Answer" }) as HTMLButtonElement;
     fireEvent.click(screen.getByRole("checkbox", { name: /Unit/ }));
     expect(send.disabled).toBe(true);
@@ -153,7 +161,6 @@ describe("guided question review", () => {
   it("advances one single choice after 200 ms, keeps keyboard focus and requires final review", async () => {
     vi.useFakeTimers();
     render(<EngineQuestionCard runId="run1" item={guided} />);
-    click("One question at a time");
     expect(button("Next").disabled).toBe(true);
     const input = screen.getByRole("textbox");
     act(() => input.focus());
@@ -196,18 +203,17 @@ describe("guided question review", () => {
   it("cancels a pending advance when editing, collapsing, navigating or switching requests", () => {
     vi.useFakeTimers();
     const view = render(<EngineQuestionCard runId="run1" item={guided} />);
-    click("One question at a time");
     const choose = () => fireEvent.click(screen.getByRole("radio", { name: "Incremental" }));
     choose();
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Custom" } });
     advance();
     expect(screen.getByDisplayValue("Custom")).toBeTruthy();
     choose();
-    click("Collapse questions");
+    click("Hide question");
     fireEvent.keyDown(screen.getByText("Choose for question 1"), { key: "2" });
     advance();
     expect(screen.queryByRole("textbox")).toBeNull();
-    click("Expand questions");
+    click("Show question");
     expect(screen.getByRole("radio", { name: "Incremental" }).getAttribute("aria-checked")).toBe(
       "true",
     );
@@ -226,15 +232,37 @@ describe("guided question review", () => {
     choose();
     view.rerender(<EngineQuestionCard runId="run1" item={{ ...guided, requestId: "new" }} />);
     advance();
-    expect(screen.getAllByRole("textbox")).toHaveLength(3);
-    expect(button("Answer").disabled).toBe(true);
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    expect(button("Next").disabled).toBe(true);
     expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("keeps the answers and the place when it is hidden, and when the chat is left", () => {
+    seedTurnItems("run1", [guided]);
+    const card = <EngineQuestionCard runId="run1" item={guided} conversationId="chat" />;
+    const view = render(
+      <>
+        {card}
+        <HiddenQuestionBar conversationId="chat" />
+      </>,
+    );
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Custom" } });
+    click("Next");
+    click("Hide question");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText(/question 2 of 3/)).toBeTruthy();
+    click("Show");
+    expect(screen.queryByText(/question 2 of 3/)).toBeNull();
+    view.unmount();
+    render(card);
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+    click("Previous question");
+    expect(screen.getByDisplayValue("Custom")).toBeTruthy();
   });
 
   it("leaves focus on another control if the person tabs away before the timer fires", () => {
     vi.useFakeTimers();
     render(<EngineQuestionCard runId="run1" item={guided} />);
-    click("One question at a time");
     const option = screen.getByRole("radio", { name: "Incremental" });
     act(() => option.focus());
     fireEvent.click(option);

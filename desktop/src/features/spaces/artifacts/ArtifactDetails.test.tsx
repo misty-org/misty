@@ -10,7 +10,6 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
     saveVersion: vi.fn(),
     restoreVersion: vi.fn(),
     removeVersion: vi.fn(),
-    clearHistory: vi.fn(),
     remove: vi.fn(),
     rename: vi.fn(),
     get: vi.fn(),
@@ -247,17 +246,18 @@ it("opens the requested agent artifact version as isolated HTML and keeps its ra
   );
   const frame = await screen.findByTitle("report.html");
   expect(api.content).toHaveBeenCalledExactlyOnceWith("s1", "a1", 1);
-  expect(frame.getAttribute("sandbox")).toBe("");
+  // Its scripts run in an origin of their own, with no network and no way to Misty.
+  expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
   expect(frame.getAttribute("srcdoc")).toContain("Agent report");
-  expect(frame.getAttribute("srcdoc")).not.toContain("bridge");
+  expect(frame.getAttribute("srcdoc")).toContain("default-src 'none'");
   fireEvent.click(screen.getByRole("radio", { name: "Source" }));
   expect(document.querySelector("pre")?.textContent).toBe(body);
   expect(api.download).not.toHaveBeenCalled();
 });
 
 it("does not parse a large html artifact body as a frame", async () => {
-  api.content.mockResolvedValue(new Blob(["x".repeat(1024 * 1024 + 1)]));
-  show({ name: "large.htm", mime: "application/octet-stream", size: 1024 * 1024 + 1 });
+  api.content.mockResolvedValue(new Blob(["x"]));
+  show({ name: "large.htm", mime: "application/octet-stream", size: 10 * 1024 * 1024 + 1 });
   await screen.findByText(/HTML previews support/);
   expect(api.content).not.toHaveBeenCalled();
   expect(document.querySelector("iframe")).toBeNull();

@@ -1,6 +1,6 @@
 //! Tier 1E: geometry, fills, lines, effects and 3D round trip through the tree.
 //!
-//! The enumerations are read from `docs/spec/checklist.tsv` when the test runs, so a row
+//! The enumerations are read from the checklist when the test runs, so a row
 //! added to the checklist with no handling here fails, and no value can be left out by
 //! recollection. Real decks are the point: every edit test runs over `fixtures/real`,
 //! `fixtures/producers` and `fixtures/generated`.
@@ -424,7 +424,7 @@ fn choosing_flat_text_replaces_an_extrusion_left_out_over_a_bound() {
     assert!(out.contains("flatTx") && !out.contains("sp3d"), "{out}");
 }
 
-/// `DRAW-01`, `MS-OI29500` 2.1.1330: every `ST_PositiveCoordinate` a shape's properties
+/// `MS-OI29500` 2.1.1330: every `ST_PositiveCoordinate` a shape's properties
 /// hold stops at 2147483647 when it is new, and what a file already holds stays.
 #[test]
 fn a_new_coordinate_past_what_powerpoint_accepts_is_refused_and_nothing_changes() {
@@ -517,7 +517,7 @@ fn a_new_coordinate_past_what_powerpoint_accepts_is_refused_and_nothing_changes(
     );
 }
 
-/// `DRAW-01`, `MS-OI29500` 2.1.1292: a dash stop of zero or less is kept where a file has
+/// `MS-OI29500` 2.1.1292: a dash stop of zero or less is kept where a file has
 /// one, and never written new.
 #[test]
 fn a_new_dash_stop_of_zero_or_less_is_refused() {

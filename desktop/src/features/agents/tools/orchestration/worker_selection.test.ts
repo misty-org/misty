@@ -23,17 +23,14 @@ it.each([
     expect(commands.parse(value)).toEqual(value);
   }
 });
-it.each([
-  {},
-  { worktree: undefined },
-  { worktree: "new-child" },
-  { baseBranch: undefined },
-  { browser: true },
-])("requires a detached independent checkout, base branch and browser off for repo %#", (patch) => {
-  expect(
-    parse(Object.keys(patch).length ? { ...selection, ...patch } : { baseBranch: "main" }),
-  ).toBe(false);
-});
+it.each([{}, { worktree: undefined }, { worktree: "new-child" }, { baseBranch: undefined }])(
+  "requires a detached independent checkout and base branch for repo %#",
+  (patch) => {
+    expect(
+      parse(Object.keys(patch).length ? { ...selection, ...patch } : { baseBranch: "main" }),
+    ).toBe(false);
+  },
+);
 it.each([
   "",
   " ",

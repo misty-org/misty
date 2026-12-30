@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 use std::sync::{
-  Arc, OnceLock,
-  atomic::{AtomicBool, Ordering},
+    Arc, OnceLock,
+    atomic::{AtomicBool, Ordering},
 };
 
 use cef::*;
@@ -17,7 +17,7 @@ static DEFAULT_CLIENT_FACTORY: OnceLock<fn() -> Client> = OnceLock::new();
 /// Registers a fallback `cef::Client` factory for browser windows Chromium creates on its
 /// own (for example, tabs opened by a Chrome extension).
 pub fn set_default_client_factory(factory: fn() -> Client) {
-  let _ = DEFAULT_CLIENT_FACTORY.set(factory);
+    let _ = DEFAULT_CLIENT_FACTORY.set(factory);
 }
 
 wrap_browser_process_handler! {

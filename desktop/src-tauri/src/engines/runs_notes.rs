@@ -35,6 +35,7 @@ fn noted(run_id: &str, note: RunNote) {
                         &folder,
                         &session,
                     );
+                    crate::engines::thread_turns::clear_pending_resume(&db, &conversation);
                 }
             });
         }
@@ -56,12 +57,14 @@ fn noted(run_id: &str, note: RunNote) {
                 run.parked = true;
                 run.warm = true;
             }
+            changed();
         }
         RunNote::Resumed => {
             if let Some(run) = live().get_mut(run_id) {
                 run.parked = false;
                 run.warm = false;
             }
+            changed();
             crate::engines::agent_host::begin(run_id);
         }
         RunNote::Ended => {
@@ -88,6 +91,7 @@ fn noted(run_id: &str, note: RunNote) {
             crate::buddy::release(run_id);
             crate::files::agent_ask::run_over(run_id);
             crate::agents::run_control::take_over::release(run_id);
+            changed();
         }
     }
 }

@@ -375,7 +375,7 @@ fn the_shaped_family_and_the_resolved_face_agree() {
     }
 }
 
-/// The other half of the complexity gate (SKILL section 8): the declared-class
+/// The other half of the complexity gate (the house rule): the declared-class
 /// lookup is per RUN, not per glyph or per character.
 ///
 /// `font_substitution`'s own doubling test pins the cost of one lookup; this pins

@@ -8,6 +8,8 @@ import {
   PanelLeft,
   PanelRight,
   PanelTop,
+  Pin,
+  PinOff,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
@@ -16,23 +18,18 @@ import { CommandPalette, Separator, Text } from "@misty/ui";
 import {
   openWorkspaceRoute,
   openWorkspaceRouteIn,
-} from "@/desktop/shell/DesktopLayout/space_navigation";
+} from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
 import { matchScore } from "@/features/search";
 import { SearchControls } from "./SearchControls";
 import { grouped } from "@misty/work/search/search_groups";
 import { readQuery } from "./search_query";
 import { icon } from "./SearchIcons";
-import { useSearchDialog, useSearchUses } from "./search_store";
+import { usePinnedCommands, useSearchDialog, useSearchUses } from "./search_store";
 import type { OpenIn, SearchHit, SearchKind } from "./search_types";
 import { useSearchHits } from "./UseSearchHits";
 import { useSearchPlaces } from "./search_places";
 import { SearchKeys, SearchResults, type HitAction } from "./SearchResults";
-import {
-  useQuickOpenRows,
-  useQuickOpenInteraction,
-  useRecentTabShortcuts,
-  type QuickOpenSource,
-} from "./quick_open";
+import { useQuickOpenInteraction, useRecentTabShortcuts, type QuickOpenSource } from "./quick_open";
 
 const IDLE_QUERY = readQuery("");
 
@@ -99,23 +96,14 @@ export function SearchBody({
   const [actionText, setActionText] = useState("");
   const places = useSearchPlaces(onOpen);
   const launching = !scope && !typed && !query.kind;
-  const quickOnly = kind === "workspaces";
-  const quickHits = useQuickOpenRows(
-    !scope && (quickOnly || kind === "all") ? jump : undefined,
-    text,
-    onOpen,
-    openRoute,
-    openIn,
-  );
   const personalFiles = usePersonalFiles(
     !scope && (kind === "all" || kind === "files") ? text : "",
     openRoute,
   );
   const everything = useSearchHits({
-    enabled: !scope && !quickOnly,
-    quickHits: quickOnly ? undefined : quickHits,
+    enabled: !scope,
     personalFiles: personalFiles.hits,
-    query: scope || quickOnly ? IDLE_QUERY : query,
+    query: scope ? IDLE_QUERY : query,
     kind: scope ? "all" : kind,
     here,
     openRoute,
@@ -140,17 +128,12 @@ export function SearchBody({
   const hits = useMemo(
     () =>
       scopedHits ??
-      (quickOnly
-        ? quickHits
-        : localFiles.hits.length
-          ? [...localFiles.hits, ...everything.hits]
-          : everything.hits),
-    [scopedHits, quickOnly, quickHits, localFiles.hits, everything.hits],
+      (localFiles.hits.length ? [...localFiles.hits, ...everything.hits] : everything.hits),
+    [scopedHits, localFiles.hits, everything.hits],
   );
-  const waiting =
-    scopedHits || quickOnly
-      ? false
-      : everything.waiting || localFiles.waiting || personalFiles.waiting;
+  const waiting = scopedHits
+    ? false
+    : everything.waiting || localFiles.waiting || personalFiles.waiting;
   const groups = useMemo(
     () =>
       scope
@@ -213,6 +196,18 @@ export function SearchBody({
         mark: icon(Columns2),
         keys: ["⌥", "↵"],
         run: () => setSplitting("list"),
+      });
+    }
+    if (hit.kind === "commands" && hit.id.startsWith("command:")) {
+      const pinned = usePinnedCommands.getState().isPinned(hit.id);
+      list.push({
+        id: "pin-command",
+        label: pinned ? "Unpin command" : "Pin command",
+        mark: icon(pinned ? PinOff : Pin),
+        run: () => {
+          usePinnedCommands.getState().toggle(hit.id);
+          stopActing();
+        },
       });
     }
     if (hit.link)

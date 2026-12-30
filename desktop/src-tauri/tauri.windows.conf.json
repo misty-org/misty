@@ -3,7 +3,7 @@
   "app": {
     "windows": [
       {
-        "label": "space-personal",
+        "label": "window-template",
         "create": false,
         "title": "Misty",
         "visible": false,
@@ -24,7 +24,7 @@
     ]
   },
   "bundle": {
-    "targets": ["nsis"],
+    "targets": ["nsis", "msi"],
     "windows": {
       "webviewInstallMode": {
         "type": "skip"
@@ -32,6 +32,11 @@
       "nsis": {
         "installMode": "currentUser",
         "installerHooks": "packaging/windows/installer-hooks.nsh"
+      },
+      "wix": {
+        "language": "en-US",
+        "fragmentPaths": ["../../packaging/windows/wix-hooks.wxs"],
+        "componentGroupRefs": ["MistyWixHooks"]
       }
     }
   }

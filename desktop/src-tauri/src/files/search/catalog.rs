@@ -401,8 +401,10 @@ pub(super) fn forget_progress(manifest: &Connection) -> Result<(), String> {
         .map_err(manifest_error)
 }
 
+const SEPARATOR: char = if cfg!(windows) { '\\' } else { '/' };
+
 fn range_below(root: &str) -> (String, String) {
-    let separator = if cfg!(windows) { '\\' } else { '/' };
+    let separator = SEPARATOR;
     let lower = if root.ends_with(['/', '\\']) {
         root.to_owned()
     } else {
@@ -414,6 +416,7 @@ fn range_below(root: &str) -> (String, String) {
     (lower, upper)
 }
 
+#[cfg(test)]
 pub(super) fn count_below(manifest: &Connection, root: &str) -> Result<u64, String> {
     let (lower, upper) = range_below(root);
     manifest
@@ -436,6 +439,39 @@ pub(super) fn paths_below(manifest: &Connection, root: &str) -> Result<Vec<Strin
     rows.collect::<Result<_, _>>().map_err(manifest_error)
 }
 
+/// What the list has directly inside `root`, found by stepping over all that lies deeper.
+pub(super) fn children_below(manifest: &Connection, root: &str) -> Result<Vec<String>, String> {
+    let (lower, upper) = range_below(root);
+    let mut statement = manifest
+        .prepare_cached(
+            "SELECT path FROM search_docs WHERE path >= ?1 AND path < ?2 ORDER BY path LIMIT 1",
+        )
+        .map_err(manifest_error)?;
+    let mut children = Vec::new();
+    let mut from = lower.clone();
+    while let Some(path) = statement
+        .query_row(params![from, upper], |row| row.get::<_, String>(0))
+        .optional()
+        .map_err(manifest_error)?
+    {
+        match path[lower.len()..].find(SEPARATOR) {
+            Some(end) => {
+                let child = path[..lower.len() + end].to_owned();
+                from = range_below(&child).1;
+                children.push(child);
+            }
+            None => {
+                from = format!("{path}\u{1}");
+                children.push(path);
+            }
+        }
+    }
+    // A folder is met twice when a name such as `a.txt` sorts between `a` and `a/`.
+    children.sort();
+    children.dedup();
+    Ok(children)
+}
+
 pub(super) fn root() -> Option<PathBuf> {
     misty_core::files::paths::misty_home_dir().map(|home| home.join("files-index"))
 }
@@ -454,6 +490,35 @@ mod tests {
         assert!(!inside("/Users/a/Documents"));
         assert!(!inside("/Users/a/Documents 2/z.txt"));
         assert!(!inside("/Users/a/Documents-old"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_children_of_a_folder_are_found_without_what_is_deeper() {
+        let directory = tempfile::Builder::new()
+            .prefix("misty-index-")
+            .tempdir()
+            .unwrap();
+        let catalog = open(&directory.path().join("files-index")).unwrap();
+        for path in [
+            "/me/a",
+            "/me/a.txt",
+            "/me/a/x",
+            "/me/a/y/z",
+            "/me/a0",
+            "/me/b/only",
+            "/me2/c",
+        ] {
+            let doc = doc_at(Path::new(path), true, false, 1, None).unwrap();
+            persist(&catalog.manifest, &doc).unwrap();
+        }
+        assert_eq!(
+            children_below(&catalog.manifest, "/me").unwrap(),
+            vec!["/me/a", "/me/a.txt", "/me/a0", "/me/b"]
+        );
+        assert!(children_below(&catalog.manifest, "/none")
+            .unwrap()
+            .is_empty());
     }
 
     #[test]

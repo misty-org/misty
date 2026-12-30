@@ -4,8 +4,8 @@ use super::{
     failure, part, revision, workspace_spelling, Access, CheckedDir, Metadata, OsStr, Path,
     PathBuf, CHANGED, INVALID, PROTECTED,
 };
-use crate::project::path;
 use crate::files::disk::CheckedFile;
+use crate::project::path;
 use std::{ffi::OsString, io};
 
 const PRIVATE: &str = "This item may contain secrets. It cannot be copied or moved here.";

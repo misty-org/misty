@@ -1,6 +1,8 @@
 import type { UpdateShortcutRequest } from "@/native/ipc";
-import { Button, EmptyState, notify, PaneLoading, SearchField } from "@misty/ui";
+import { Button, EmptyState, notify, OptionSelect, PaneLoading, SearchField } from "@misty/ui";
 import { useEffect, useMemo, useState } from "react";
+import { buddyHotkeysAPI, type BuddyHotkeyConfig } from "@/native/buddy_hotkeys";
+import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   DesktopSettingsRow as SettingsRow,
   DesktopSettingsSection,
@@ -42,6 +44,32 @@ export function ShortcutsSection(props: SettingsContentProps) {
   const snapshot = props.shortcuts;
   const [query, setQuery] = useState("");
   const [conflict, setConflict] = useState<PendingConflict | null>(null);
+  const [globalHotkeys, setGlobalHotkeys] = useState<BuddyHotkeyConfig | null>(null);
+
+  useEffect(() => {
+    if (!hasTauriInternals()) return;
+    void buddyHotkeysAPI
+      .hotkeysGet()
+      .then(setGlobalHotkeys)
+      .catch(() => undefined);
+  }, []);
+
+  const updateShowAppShortcut = async (showAppShortcut: string) => {
+    if (!globalHotkeys) return;
+    const next = { ...globalHotkeys, showAppShortcut };
+    try {
+      const saved = await buddyHotkeysAPI.hotkeysSet(next);
+      setGlobalHotkeys(saved);
+      notify({
+        message:
+          showAppShortcut === "off"
+            ? "Disabled global Show Misty hotkey."
+            : `Global Show Misty hotkey set to ${showAppShortcut}.`,
+      });
+    } catch (cause) {
+      notify({ tone: "error", message: cause instanceof Error ? cause.message : String(cause) });
+    }
+  };
   const offerUndo = (requests: UpdateShortcutRequest[]) =>
     notify({
       message: "Shortcut changed",
@@ -164,6 +192,28 @@ export function ShortcutsSection(props: SettingsContentProps) {
 
   return (
     <>
+      {globalHotkeys ? (
+        <DesktopSettingsSection title="System-wide">
+          <SettingsRow
+            label="Show Misty from anywhere"
+            description="Global chord that raises and focuses Misty even while another app is active."
+          >
+            <OptionSelect
+              aria-label="Global Show Misty shortcut"
+              value={globalHotkeys.showAppShortcut || "off"}
+              disabled={props.working}
+              className="w-48"
+              options={[
+                { value: "off", label: "Off" },
+                { value: "cmd+option+shift", label: "Cmd+Option+Shift" },
+                { value: "ctrl+alt+shift", label: "Ctrl+Alt+Shift" },
+                { value: "cmd+ctrl", label: "Cmd+Ctrl" },
+              ]}
+              onValueChange={(next) => void updateShowAppShortcut(next)}
+            />
+          </SettingsRow>
+        </DesktopSettingsSection>
+      ) : null}
       <SettingsPageBar>
         <SearchField
           containerClassName="w-60"

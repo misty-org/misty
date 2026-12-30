@@ -20,62 +20,11 @@ export function readonlyReasonText(entry: McpConfigEntry): string {
 }
 
 export const copy = {
-  searchPlaceholder: "Search servers",
-  toggle: (name: string) => `Enable ${name}`,
-  enableHintOn: (name: string) => `${name} is on in its config. Click to turn it off.`,
-  enableHintOff: (name: string) => `${name} is off in its config. Click to turn it on.`,
-  enabled: "On in config",
-  disabled: "Off in config",
-  builtin: "Misty",
-  readonly: "Read-only",
-  supportNone: (name: string) => `${name} has no MCP of its own, so no source is shown for it.`,
-  supportPlugin: (name: string) =>
-    `${name} serves MCP through plugins; the MCP plugin instances in its profile are listed here.`,
-  sourcesTitle: "Files read",
-  sourceMissing: "Not created yet",
-  transportUnknown: "No transport declared",
-  notInstalled: "This CLI isn't installed. Its config still shows and applies once it runs.",
-  count: (config: number, runtime: number) => `${config} configured and ${runtime} at runtime`,
-  tabCount: (count: number) => `${count} configured`,
-  filterAll: "All",
-  filterConfig: "Config",
-  filterRuntime: "Runtime",
-  rowOpen: (name: string) => `Details for ${name}`,
-  configTitle: "Configured",
-  configEmpty: "No MCP servers are configured for this engine.",
-  runtimeTitle: "At runtime",
-  runtimeEmpty: "The session reported no MCP servers.",
-  runtimeNoMatch: "No server matches.",
-  runtimeTools: (count: number) => `${count} ${count === 1 ? "tool" : "tools"}`,
-  runtimeStatusUnknown: "Status unknown",
-  runtimeSession: (id: string) => `session ${id}`,
-  runtimeCollectedAt: (time: string) => `at ${time}`,
-  detailEngine: "Engine",
-  detailSource: "Source",
-  detailScope: "Scope",
-  detailState: "Config state",
-  detailTransport: "Transport",
-  detailCommand: "Command",
-  detailUrl: "Address (redacted)",
-  detailEnv: "Environment keys",
-  detailHeaders: "Header keys",
-  detailPath: "Config file",
   reveal: navigator.platform.includes("Mac")
     ? "Reveal in Finder"
     : navigator.platform.includes("Win")
       ? "Reveal in Explorer"
       : "Reveal in file manager",
-  detailRestartHint: "Changes apply to new sessions; running sessions keep going as they are.",
-  folder: "Folder",
-  folderNone: "No folder",
-  refresh: "Refresh",
-  cancel: "Cancel",
-  close: "Close",
-  probeCheck: (name: string) => `Check ${name}`,
-  probeCheckLabel: "Check",
-  probeCheckAll: "Check all",
-  probeHint:
-    "A check starts the stdio server from its config (npx may download packages) or connects to its address, completes the handshake, then stops it. It only shows that Misty can connect right now. Opening the page checks the servers in your own config, reusing results under 3 minutes old; Check all runs them again. Servers configured inside a folder are never checked on their own, and a check shows what will run first.",
   probeConfirmTitle: "Run the MCP config from this folder?",
   probeConfirmDetail:
     "These servers are defined in config files inside the folder, which can come with a cloned repository. Checking them really starts these commands or connects to these addresses on this device, so continue only if you trust the repository. Your environment variables aren't filled into addresses or headers during the check.",
@@ -87,19 +36,4 @@ export const copy = {
   probeConfirmHeaders: "Headers",
   probeConfirmUnavailable:
     "This server's config couldn't be read, so what it would run can't be shown.",
-  probeLastChecked: (time: string) => `checked at ${time}`,
-  probePending: "Checking",
-  probeConnected: "Connected",
-  probeConnectedTools: (count: number) =>
-    `Connected with ${count} ${count === 1 ? "tool" : "tools"}`,
-  probeNeedsAuth: "Needs sign-in",
-  probeFailed: "Failed",
-  probeDetailTitle: "Connection check",
-  probeServerName: (name: string) => `Server ${name}`,
-  probeProtocol: (version: string) => `Protocol ${version}`,
-  probeToolList: (tools: string) => `Tools: ${tools}`,
-  probeToolListTruncated: (count: number, total: number, tools: string) =>
-    `Tools (${count} of ${total} shown): ${tools}`,
-  probeCheckedAt: (time: string, ms: number) => `Checked at ${time} in ${ms} ms`,
-  unrecognizedProbe: "The MCP check returned a result Misty didn't recognize.",
 } as const;

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Misty WiX MSI hooks matching `desktop/src-tauri/packaging/windows/installer-hooks.nsh`:
+  - Post-install/upgrade/repair: promote CEF's prebuilt sandbox broker (`misty-desktop-bootstrap.exe`)
+    to `misty-desktop.exe` beside `misty-desktop.dll` so launches run inside Chromium's Windows sandbox.
+  - Pre-uninstall (non-upgrade): stop running `misty-agents.exe` daemon processes.
+  - Post-uninstall (non-upgrade): remove HKCU launch/browser registrations and `%LOCALAPPDATA%\Misty\host`.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="MistyWixHooksComponent" Guid="8E5B3E1C-4B24-4A31-9C4D-7A1E62B5C9F0">
+        <CreateFolder />
+      </Component>
+    </DirectoryRef>
+
+    <ComponentGroup Id="MistyWixHooks">
+      <ComponentRef Id="MistyWixHooksComponent" />
+    </ComponentGroup>
+
+    <CustomAction
+      Id="PromoteCefBootstrap"
+      Directory="INSTALLDIR"
+      ExeCommand='[SystemFolder]cmd.exe /d /c "if exist misty-desktop-bootstrap.exe if exist misty-desktop.dll move /y misty-desktop-bootstrap.exe misty-desktop.exe"'
+      Execute="deferred"
+      Impersonate="no"
+      Return="check" />
+
+    <CustomAction
+      Id="StopMistyAgents"
+      Directory="TARGETDIR"
+      ExeCommand='[SystemFolder]taskkill.exe /F /T /IM misty-agents.exe'
+      Execute="deferred"
+      Impersonate="yes"
+      Return="ignore" />
+
+    <CustomAction
+      Id="CleanupMistyUninstall"
+      Directory="TARGETDIR"
+      ExeCommand="[SystemFolder]WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command &quot;$ErrorActionPreference = 'SilentlyContinue'; Remove-Item -LiteralPath 'HKCU:\Software\Classes\MistyHTML' -Recurse -Force; Remove-Item -LiteralPath 'HKCU:\Software\Clients\StartMenuInternet\Misty' -Recurse -Force; Remove-ItemProperty -LiteralPath 'HKCU:\Software\RegisteredApplications' -Name 'Misty' -Force; $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; Remove-ItemProperty -LiteralPath $run -Name 'Misty' -Force; $props = Get-ItemProperty -LiteralPath $run; if ($props) { foreach ($p in $props.PSObject.Properties) { if ($p.Name -like 'Misty agents host *') { Remove-ItemProperty -LiteralPath $run -Name $p.Name -Force } } }; if ($env:LOCALAPPDATA) { Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'Misty\host') -Recurse -Force }&quot;"
+      Execute="deferred"
+      Impersonate="yes"
+      Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="PromoteCefBootstrap" After="InstallFiles">NOT Installed OR REINSTALL</Custom>
+      <Custom Action="StopMistyAgents" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="CleanupMistyUninstall" After="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

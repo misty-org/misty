@@ -38,7 +38,7 @@
 //!
 //! # Font-parity scoping: lines the pinned faces cannot shape are excluded
 //!
-//! docs/94's font-parity argument — both renderers shape with the bundled
+//! The font-parity argument — both renderers shape with the bundled
 //! metric-compatible faces (Liberation/Carlito/Caladea), so advances match — holds
 //! only for the code points those faces **cover**. The corpus fixture also
 //! contains CJK (`日本語`) and Arabic (`العربية`) runs, which none of them covers:
@@ -119,11 +119,10 @@
 //! [`ORACLE_FIXTURES`] has a trustworthy, current-schema reference, CI runs the
 //! gate on pull requests, and the re-bless job regenerates every reference this
 //! file reads. Deleting, staling or voiding a reference fails the build instead of
-//! turning the gate back off. That is the docs/94 and
-//! skill §9 rule — prose may only describe this as a CI gate while a test proves
-//! it is armed — and it is the whole content of backlog row FID-P-01, which
-//! existed because the workflow was written, merged, described as protecting
-//! rendering fidelity, and never once run.
+//! turning the gate back off. That is the rule here — prose may only describe this
+//! as a CI gate while a test proves it is armed — and it is the whole point of the
+//! gate, which was needed because the workflow was written, merged, described as
+//! protecting rendering fidelity, and never once run.
 
 /// One page's oracle-comparable geometry, in twips: the page size, the bounding
 /// box of its comparable text (`[x0, y0, x1, y1]`), and the vertical extent of the

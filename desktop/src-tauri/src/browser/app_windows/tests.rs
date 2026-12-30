@@ -26,7 +26,7 @@ fn labels_name_a_window_and_its_profile_is_kept_natively() {
         "window-0",
         "window-01",
         "window-x",
-        "space-personal",
+        "window-template",
         "incognito-",
         "incognito-0",
         "misty-agent-01951d32-40ac-7000-8000-000000000001",
@@ -53,7 +53,6 @@ fn the_original_store_belongs_to_the_first_account_to_ask() {
     state.scope = "https://a|two".into();
     let second = state.store(PERSONAL).expect("a second account has its own");
     assert_eq!(second.len(), 64);
-    assert!(crate::browser::site_data::profile_store::data_store_identifier(Some(&second)).is_ok());
     state.scope = "https://a|one".into();
     assert_eq!(state.store(PERSONAL), None);
 }

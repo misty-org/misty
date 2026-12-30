@@ -25,23 +25,19 @@ function isCurrentSessionRequest(request: { sequence: number; accountGeneration:
 
 export const useNativeSessionStore = create<NativeSessionStore>((set) => ({
   status: null,
-  systemError: "",
   loadSystem: async () => {
     if (isAccountSessionTransitioning()) return;
     const request = beginSessionRequest();
     try {
       if (!hasTauriInternals()) {
         if (!isCurrentSessionRequest(request)) return;
-        set({ status: null, systemError: "Misty requires the native app runtime." });
+        set({ status: null });
         return;
       }
       const session = await invoke<NativeSession>("check_system");
       if (!isCurrentSessionRequest(request)) return;
-      set({ status: session, systemError: "" });
-    } catch (error) {
-      if (!isCurrentSessionRequest(request)) return;
-      set({ systemError: String(error) });
-    }
+      set({ status: session });
+    } catch {}
   },
   refreshSession: async () => {
     if (isAccountSessionTransitioning() || !hasTauriInternals()) return;
@@ -49,40 +45,26 @@ export const useNativeSessionStore = create<NativeSessionStore>((set) => ({
     try {
       const session = await invoke<NativeSession>("check_system");
       if (!isCurrentSessionRequest(request)) return;
-      set({ status: session, systemError: "" });
+      set({ status: session });
     } catch {}
   },
   saveAuthenticatedUser: async (user) => {
-    if (!hasTauriInternals()) {
-      set({ systemError: "Saving account state is only available in the Misty app." });
-      return;
-    }
+    if (!hasTauriInternals()) return;
     const session = await invoke<NativeSession>("save_authenticated_user", { user });
     beginSessionRequest();
-    set({ status: session, systemError: "" });
+    set({ status: session });
   },
   signOut: async () => {
-    const request = beginSessionRequest();
-    if (!hasTauriInternals()) {
-      const error = new Error("Signing out is only available in the Misty app.");
-      if (isCurrentSessionRequest(request)) set({ systemError: error.message });
-      throw error;
-    }
-    let session: NativeSession;
-    try {
-      session = await invoke<NativeSession>("sign_out_misty");
-    } catch (error) {
-      if (isCurrentSessionRequest(request)) set({ systemError: String(error) });
-      throw error;
-    }
     beginSessionRequest();
-    set({ status: session, systemError: "" });
+    if (!hasTauriInternals()) throw new Error("Signing out is only available in the Misty app.");
+    const session = await invoke<NativeSession>("sign_out_misty");
+    beginSessionRequest();
+    set({ status: session });
   },
 }));
 
 type NativeSessionStore = {
   status: NativeSession | null;
-  systemError: string;
   loadSystem: () => Promise<void>;
   refreshSession: () => Promise<void>;
   saveAuthenticatedUser: (user: CurrentUser) => Promise<void>;

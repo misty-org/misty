@@ -13,6 +13,7 @@ export function createSpaceLifecycleActions(
   SpacesStore,
   | "createSpace"
   | "renameSpace"
+  | "setTrashRetention"
   | "invite"
   | "respondInvite"
   | "removeMember"
@@ -37,6 +38,20 @@ export function createSpaceLifecycleActions(
       set({ error: null });
       try {
         const space = await spacesAPI.rename(spaceId, name);
+        set((state) => ({
+          spaces: state.spaces.map((item) => (item.id === spaceId ? space : item)),
+        }));
+        return space;
+      } catch (error) {
+        set({ error: errorText(error) });
+        throw error;
+      }
+    },
+
+    setTrashRetention: async (spaceId, days) => {
+      set({ error: null });
+      try {
+        const space = await spacesAPI.setTrashRetention(spaceId, days);
         set((state) => ({
           spaces: state.spaces.map((item) => (item.id === spaceId ? space : item)),
         }));

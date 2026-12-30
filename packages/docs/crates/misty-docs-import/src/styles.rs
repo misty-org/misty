@@ -292,7 +292,7 @@ pub(crate) fn parse(
 /// The report class for a second definition of a style id that could not be
 /// folded into the first, by the KIND of the copy that was dropped — so the
 /// findings dialog can say "a paragraph style" rather than "a style"
-/// (`webapp/src/findings_catalogue.mjs`).
+/// (misty-ui's `docs/src/findings_catalogue.ts`).
 fn duplicate_style_feature(kind: StyleKind) -> &'static str {
     match kind {
         StyleKind::Paragraph => "docx.style.duplicate.paragraph",

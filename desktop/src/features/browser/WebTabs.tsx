@@ -1,5 +1,6 @@
 import { HatGlasses, SquarePen, SquarePlus, Trash2, Ungroup, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   MenuItem,
   MenuSeparator,
@@ -73,7 +74,15 @@ export function useWebTabs(onHide: () => void): WebTabs {
   const tabs = useBrowserTabs((state) => state.tabs);
   const groups = useBrowserTabs((state) => state.groups);
   const active = useBrowserTabs((state) => state.active);
-  const pages = useLivePages();
+  const loadingById = useLivePages(
+    useShallow((state) => {
+      const next: Record<string, boolean> = {};
+      for (const tab of tabs) {
+        if (state[tab.id]?.loading) next[tab.id] = true;
+      }
+      return next;
+    }),
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const renamed = tabs.find((tab) => tab.id === renaming);
@@ -85,7 +94,7 @@ export function useWebTabs(onHide: () => void): WebTabs {
         id: tab.id,
         label,
         full: tab.private ? `${label}, private` : label,
-        icon: <TabIcon tab={tab} loading={pages[tab.id]?.loading} />,
+        icon: <TabIcon tab={tab} loading={Boolean(loadingById[tab.id])} />,
         closeLabel: `Close ${label}`,
         group: tab.group,
         menu: <TabMenu tab={tab} onRename={setRenaming} onEditGroup={setEditing} onHide={onHide} />,

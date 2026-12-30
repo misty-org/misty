@@ -7,19 +7,14 @@ import {
   type WhisperServerProtocol,
   type WhisperServerStatus,
 } from "./buddy_controls";
-
-function formatRejection(err: unknown, fallback: string): string {
-  if (typeof err === "string" && err.trim()) return err;
-  if (err instanceof Error && err.message.trim()) return err.message;
-  return fallback;
-}
+import { formatRejection } from "./format_rejection";
 
 export interface WhisperSetupControlsProps {
   /** Called whenever status changes so parent summaries stay live. */
   onStatusChange?: (status: WhisperServerStatus) => void;
   /** Called on save/probe errors. */
   onError?: (message: string) => void;
-  /** Tighter spacing for the top-right Buddy popover. */
+  /** Tighter spacing for the popover in Buddy's header. */
   compact?: boolean;
   /** Optional hook after clicking "Manage models" (e.g. closing a popover). */
   onNavigate?: () => void;
@@ -218,7 +213,7 @@ export function WhisperSetupControls({
             className="shrink-0"
             onClick={() => {
               onNavigate?.();
-              openSettings("voice-audio", "Speech models");
+              openSettings("voice-transcription", "Speech models");
             }}
           >
             Models

@@ -2,9 +2,9 @@
 //! pictures. Which slides are hidden (`p:sld/@show`), whether each has a
 //! transition and how long it runs, and the speaker notes' text for Presenter View.
 //!
-//! The show itself, its keys and its windows, is the webapp's
-//! (`webapp/editor.show.js`). This build plays fade, push, wipe, split and cut as
-//! themselves, and any other effect as a fade, reporting it.
+//! The show itself, its keys and its windows, is the web app's. This build plays
+//! fade, push, wipe, split and cut as themselves, and any other effect as a fade,
+//! reporting it.
 
 use misty_slides_model::shape::PlaceholderType;
 use misty_slides_model::text::{TextBody, TextItem};

@@ -81,7 +81,7 @@ pub const EMBEDDED_CHART_RELATIONSHIP: &str =
 /// `ChartGroupKind` is the whole typed surface the importer projects into, and a
 /// family it can read but `misty_docs_layout::chart` cannot draw must not be
 /// insertable: a chart with no drawable projection paints `[chart]`, so offering
-/// one would be a gesture that inserts a label (`SKILL` §10). Today the two sets
+/// one would be a gesture that inserts a label. Today the two sets
 /// coincide — all seven variants paint — and this function is where they would
 /// diverge if an eighth were modeled first.
 ///
@@ -91,7 +91,7 @@ pub const EMBEDDED_CHART_RELATIONSHIP: &str =
 /// O(1).
 #[must_use]
 pub fn chart_group_for_kind(kind: &str) -> Option<ChartGroupKind> {
-    // Word's and ONLYOFFICE's chart-type picker: each family with its stacked
+    // Word's chart-type picker: each family with its stacked
     // and 100% stacked forms, a line with markers, a smoothed scatter. Stacked
     // bars overlap fully (`c:overlap` 100), which is what stacking means for a
     // bar and what Word writes for one.

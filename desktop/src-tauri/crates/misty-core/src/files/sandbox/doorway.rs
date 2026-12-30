@@ -18,6 +18,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
+use crate::clock::now_ms_u64 as now_ms;
 use crate::files::sandbox::command_lock::{
     approved_network_host, resolve_approved_network_host, split_host_and_port,
 };
@@ -108,6 +111,18 @@ struct Open {
     end: End,
 }
 
+/// One outbound network request refused by a Bot's door.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RefusedRequest {
+    pub host: String,
+    pub port: u16,
+    pub rule: String,
+    pub reason: String,
+    pub at_ms: u64,
+}
+
+const MOST_REFUSED_EVENTS: usize = 200;
+
 struct Door {
     allowed: Mutex<Allowed>,
     /// Whether it also refuses what no Bot may reach.
@@ -117,6 +132,8 @@ struct Door {
     next: AtomicU64,
     /// Both ends of every open connection, so that closing the door ends them.
     open: Mutex<Vec<Open>>,
+    /// Recent requests refused by this door so the owner can inspect why they were blocked.
+    refused: Mutex<Vec<RefusedRequest>>,
 }
 
 fn goes_to(allowed: &Allowed, host: &str, port: u16) -> bool {
@@ -179,6 +196,7 @@ impl Doorway {
             closed: AtomicBool::new(false),
             next: AtomicU64::new(0),
             open: Mutex::new(Vec::new()),
+            refused: Mutex::new(Vec::new()),
         });
         let listens = listens(listener, &door, |listener: &TcpListener| {
             listener.accept().map(|(stream, _)| stream)
@@ -233,6 +251,7 @@ impl BotDoor {
             closed: AtomicBool::new(false),
             next: AtomicU64::new(0),
             open: Mutex::new(Vec::new()),
+            refused: Mutex::new(Vec::new()),
         });
         let listens = listens(listener, &door, |listener: &UnixListener| {
             listener.accept().map(|(stream, _)| stream)
@@ -264,6 +283,16 @@ impl BotDoor {
             stays
         });
         Ok(())
+    }
+
+    /// Requests this door refused while running, newest first.
+    pub fn refused_requests(&self) -> Vec<RefusedRequest> {
+        lock(&self.door.refused).clone()
+    }
+
+    /// Clears the in-memory list of refused requests for this door.
+    pub fn clear_refused_requests(&self) {
+        lock(&self.door.refused).clear();
     }
 }
 
@@ -393,6 +422,23 @@ fn wanted(head: &str) -> Option<Wanted> {
 }
 
 impl Door {
+    fn record_refused(&self, host: &str, port: u16, rule: &str, reason: &str) {
+        let mut list = lock(&self.refused);
+        list.insert(
+            0,
+            RefusedRequest {
+                host: host.to_owned(),
+                port,
+                rule: rule.to_owned(),
+                reason: reason.to_owned(),
+                at_ms: now_ms(),
+            },
+        );
+        if list.len() > MOST_REFUSED_EVENTS {
+            list.truncate(MOST_REFUSED_EVENTS);
+        }
+    }
+
     fn keep(&self, number: u64, to: Option<(String, u16)>, stream: &impl Side) -> io::Result<()> {
         let end = stream.again()?.kept();
         // The list of hosts is held first, here as in `allow`, or a host could be taken off it in between.
@@ -445,6 +491,7 @@ impl Door {
         };
         if self.for_bots && crate::safety::sites::blocked(&asked.host).is_some() {
             let why = format!("No Bot may reach {}.", asked.host);
+            self.record_refused(&asked.host, asked.port, "blocked_category", &why);
             return refuse(inside, "403 Forbidden", &why);
         }
         if !goes_to(&lock(&self.allowed), &asked.host, asked.port) {
@@ -452,6 +499,7 @@ impl Door {
                 "This command may not reach {}:{}. Only the hosts it was allowed can be reached.",
                 asked.host, asked.port
             );
+            self.record_refused(&asked.host, asked.port, "host_not_allowed", &why);
             return refuse(inside, "403 Forbidden", &why);
         }
         let mut outside = match (self.dial)(&asked.host, asked.port) {

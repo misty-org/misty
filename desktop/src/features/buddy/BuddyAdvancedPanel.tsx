@@ -1,21 +1,14 @@
-import { Badge, Button, Input, OptionSelect, Switch } from "@misty/ui";
+import { Button, Input, OptionSelect, Switch } from "@misty/ui";
 import { useCallback, useEffect, useState } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
-import {
-  buddyAPI,
-  type BuddyBrowserBridgeStatus,
-  type BuddyHotkeyConfig,
-  type BuddyTtsProvider,
-  type BuddyTtsState,
-} from "./buddy_api";
+import { buddyAPI, type BuddyTtsProvider, type BuddyTtsState } from "./buddy_api";
+import type { BuddyHotkeyConfig } from "@/native/buddy_hotkeys";
 import { BuddyProactiveSettings } from "./BuddyProactiveSettings";
 
 export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void }) {
   const [hotkeys, setHotkeys] = useState<BuddyHotkeyConfig | null>(null);
   const [tts, setTts] = useState<BuddyTtsState | null>(null);
   const [ttsKeyDraft, setTtsKeyDraft] = useState("");
-  const [bridge, setBridge] = useState<BuddyBrowserBridgeStatus | null>(null);
-  const [copiedToken, setCopiedToken] = useState(false);
 
   const refresh = useCallback(() => {
     void buddyAPI
@@ -25,10 +18,6 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
     void buddyAPI
       .ttsGet()
       .then(setTts)
-      .catch(() => undefined);
-    void buddyAPI
-      .bridgeStatus()
-      .then(setBridge)
       .catch(() => undefined);
   }, []);
 
@@ -61,17 +50,6 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
       .then((keys) => {
         setTtsKeyDraft("");
         setTts((prev) => (prev ? { ...prev, keys } : prev));
-      })
-      .catch((e) => onError(String(e)));
-  };
-
-  const copyBridgeToken = () => {
-    void buddyAPI
-      .bridgeToken()
-      .then((tok) => navigator.clipboard?.writeText(tok))
-      .then(() => {
-        setCopiedToken(true);
-        window.setTimeout(() => setCopiedToken(false), 1500);
       })
       .catch((e) => onError(String(e)));
   };
@@ -184,67 +162,6 @@ export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void
       </DesktopSettingsRow>
 
       <BuddyProactiveSettings onError={onError} />
-
-      <DesktopSettingsRow
-        label="External browser bridge"
-        description="Localhost-only (127.0.0.1:47821) for the MV3 Chrome/Arc/Brave/Edge extension."
-      >
-        <div className="flex items-center gap-2">
-          <Badge tone={bridge?.running ? "green" : "amber"}>
-            {bridge?.running ? "Running" : "Stopped"}
-          </Badge>
-          {!bridge?.running ? (
-            <Button
-              variant="secondary"
-              onClick={() => void buddyAPI.bridgeStart().then(setBridge, (e) => onError(String(e)))}
-            >
-              Start bridge
-            </Button>
-          ) : null}
-          <Button variant="quiet" onClick={copyBridgeToken}>
-            {copiedToken ? "Copied token" : "Copy token"}
-          </Button>
-          <Button
-            variant="quiet"
-            onClick={() => void buddyAPI.bridgeRotate().then(setBridge, (e) => onError(String(e)))}
-          >
-            Rotate
-          </Button>
-        </div>
-      </DesktopSettingsRow>
-
-      <DesktopSettingsRow
-        label="Live rendering tests"
-        description="Verify KaTeX equations, Mermaid sketch diagrams, rendered PNG cards, and interactive 3D."
-        stacked
-      >
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => void buddyAPI.testMath().catch((e) => onError(String(e)))}
-          >
-            Test Math
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => void buddyAPI.cardShowDemo("diagram").catch((e) => onError(String(e)))}
-          >
-            Test Diagram
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => void buddyAPI.cardShowDemo("image").catch((e) => onError(String(e)))}
-          >
-            Test Image
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => void buddyAPI.cardShowDemo("scene3d").catch((e) => onError(String(e)))}
-          >
-            Test 3D
-          </Button>
-        </div>
-      </DesktopSettingsRow>
     </>
   );
 }

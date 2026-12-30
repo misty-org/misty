@@ -39,12 +39,9 @@ pub(crate) async fn call_window_tool(
             win_acct.as_deref() == Some(account)
         }
     };
-    let focused_label = app
-        .webview_windows()
-        .into_iter()
-        .find_map(|(label, win)| {
-            (win.is_focused().unwrap_or(false) && window_matches_account(&label)).then_some(label)
-        });
+    let focused_label = app.webview_windows().into_iter().find_map(|(label, win)| {
+        (win.is_focused().unwrap_or(false) && window_matches_account(&label)).then_some(label)
+    });
     let routed = match space_tools_of_run(app, run_id).await {
         Some(tools) => tools.route(&internal, &input),
         None => {

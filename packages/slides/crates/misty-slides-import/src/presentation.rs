@@ -112,7 +112,6 @@ fn rel_id(
 
 /// `p:sldId`. An id out of range is kept and reported: the entry names a real
 /// slide. One that cannot be read at all leaves the entry out of the model.
-// spec-audit: owner=sldId
 pub fn read_slide_id(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -130,7 +129,6 @@ pub fn read_slide_id(
 }
 
 /// `p:sldMasterId`.
-// spec-audit: owner=sldMasterId
 pub fn read_master_id(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -163,7 +161,6 @@ pub fn read_master_id(
 }
 
 /// An element holding only `r:id` of interest: `notesMasterId`, `sld`, `tags` and so on.
-// spec-audit: owner=notesMasterId,handoutMasterId,smartTags,sld,regular,bold,italic,boldItalic
 pub fn read_rel_only(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -195,7 +192,6 @@ fn seen_before(r: &mut Reader<'_>, seen: &mut HashSet<String>, el: &Elem) -> boo
 }
 
 /// `a:CT_PositiveSize2D`. `None` unless both sides are usable.
-// spec-audit: owner=notesSz,gridSpacing
 pub fn read_positive_size(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -209,7 +205,6 @@ pub fn read_positive_size(
 }
 
 /// `p:sldSz`. `None` unless both sides are in range.
-// spec-audit: owner=sldSz
 pub fn read_slide_size(r: &mut Reader<'_>, el: &Elem) -> Result<Option<SlideSize>, ImportError> {
     let mut el = el.clone();
     let range = |v: &i32| (SLIDE_SIZE_MIN..=SLIDE_SIZE_MAX).contains(v);
@@ -242,7 +237,6 @@ pub(crate) fn read_text_font(
 
 /// `p:embeddedFont`. `None` unless its `font` is usable. Only ids are read: no font
 /// data is reached by this.
-// spec-audit: owner=embeddedFont
 pub fn read_embedded_font(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -279,7 +273,6 @@ pub fn read_embedded_font(
 
 /// `p:custShow`. `None` unless it has a usable name and id. `budget` is the slides
 /// left across the part's shows.
-// spec-audit: owner=custShow
 pub fn read_custom_show(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -319,7 +312,6 @@ pub fn read_custom_show(
         .map(|(name, id)| CustomShow { name, id, slides }))
 }
 
-// spec-audit: owner=photoAlbum
 fn read_photo_album(r: &mut Reader<'_>, el: &Elem) -> Result<PhotoAlbum, ImportError> {
     let mut el = el.clone();
     let album = PhotoAlbum {
@@ -334,7 +326,6 @@ fn read_photo_album(r: &mut Reader<'_>, el: &Elem) -> Result<PhotoAlbum, ImportE
 }
 
 /// `p:kinsoku`. `None` unless both required sets are there.
-// spec-audit: owner=kinsoku
 pub fn read_kinsoku(r: &mut Reader<'_>, el: &Elem) -> Result<Option<Kinsoku>, ImportError> {
     let mut el = el.clone();
     let lang = r.attr(&mut el, "lang")?;
@@ -348,7 +339,6 @@ pub fn read_kinsoku(r: &mut Reader<'_>, el: &Elem) -> Result<Option<Kinsoku>, Im
     }))
 }
 
-// spec-audit: owner=modifyVerifier
 fn read_modify_verifier(r: &mut Reader<'_>, el: &Elem) -> Result<ModifyVerifier, ImportError> {
     let mut el = el.clone();
     let v = ModifyVerifier {
@@ -373,7 +363,6 @@ fn read_modify_verifier(r: &mut Reader<'_>, el: &Elem) -> Result<ModifyVerifier,
     Ok(v)
 }
 
-// spec-audit: owner=custDataLst
 fn read_customer_data(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -413,7 +402,6 @@ pub fn import_presentation(
 
 /// As [`import_presentation`], also saying what the colour readers noticed in
 /// `defaultTextStyle`, under their own codes.
-// spec-audit: owner=presentation
 pub fn import_presentation_with_colors(
     tree: &XmlTree,
     part: &str,
@@ -590,7 +578,6 @@ fn check_unique(r: &mut Reader<'_>, el: &Elem, ids: impl Iterator<Item = u32>) {
 }
 
 /// One choice of `p:EG_SlideListChoice`, if `el` is one.
-// spec-audit: owner=showPr,htmlPubPr
 fn read_slide_list_choice(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -616,7 +603,6 @@ fn read_slide_list_choice(
     Ok(Some(choice))
 }
 
-// spec-audit: owner=htmlPubPr
 fn read_html_publish(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -649,7 +635,6 @@ fn read_html_publish(
     Ok(h)
 }
 
-// spec-audit: owner=webPr
 fn read_web(r: &mut Reader<'_>, el: &Elem) -> Result<WebProperties, ImportError> {
     let mut el = el.clone();
     let w = WebProperties {
@@ -668,7 +653,6 @@ fn read_web(r: &mut Reader<'_>, el: &Elem) -> Result<WebProperties, ImportError>
     Ok(w)
 }
 
-// spec-audit: owner=prnPr
 fn read_print(r: &mut Reader<'_>, el: &Elem) -> Result<PrintProperties, ImportError> {
     let mut el = el.clone();
     let p = PrintProperties {
@@ -683,7 +667,6 @@ fn read_print(r: &mut Reader<'_>, el: &Elem) -> Result<PrintProperties, ImportEr
     Ok(p)
 }
 
-// spec-audit: owner=showPr
 fn read_show(r: &mut Reader<'_>, el: &Elem) -> Result<ShowProperties, ImportError> {
     let mut el = el.clone();
     let mut s = ShowProperties {
@@ -735,7 +718,6 @@ fn read_show(r: &mut Reader<'_>, el: &Elem) -> Result<ShowProperties, ImportErro
 }
 
 /// Read `p:presentationPr`. `rels` are the part's own relationships.
-// spec-audit: owner=presentationPr
 pub fn import_presentation_properties(
     tree: &XmlTree,
     part: &str,
@@ -770,7 +752,6 @@ pub fn import_presentation_properties(
     Ok(p)
 }
 
-// spec-audit: owner=sx,sy
 fn read_ratio(r: &mut Reader<'_>, el: &Elem) -> Result<Option<Ratio>, ImportError> {
     let mut el = el.clone();
     let n = r.required::<i64>(&mut el, "n", |_| true)?;
@@ -779,7 +760,6 @@ fn read_ratio(r: &mut Reader<'_>, el: &Elem) -> Result<Option<Ratio>, ImportErro
     Ok(n.zip(d).map(|(n, d)| Ratio { n, d }))
 }
 
-// spec-audit: owner=scale
 fn read_scale(r: &mut Reader<'_>, el: &Elem) -> Result<Option<Scale>, ImportError> {
     r.finish(el);
     let (mut x, mut y) = (None, None);
@@ -805,7 +785,6 @@ fn read_scale(r: &mut Reader<'_>, el: &Elem) -> Result<Option<Scale>, ImportErro
     Ok(scale)
 }
 
-// spec-audit: owner=origin
 fn read_point(r: &mut Reader<'_>, el: &Elem) -> Result<Option<Point>, ImportError> {
     let mut el = el.clone();
     let range = |c: &Coordinate| (COORDINATE_MIN..=POSITIVE_COORDINATE_MAX).contains(&c.0);
@@ -816,7 +795,6 @@ fn read_point(r: &mut Reader<'_>, el: &Elem) -> Result<Option<Point>, ImportErro
 }
 
 /// `p:cViewPr`.
-// spec-audit: owner=cViewPr
 pub fn read_common_view(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -847,7 +825,6 @@ pub fn read_common_view(
 }
 
 /// `p:guide`.
-// spec-audit: owner=guide
 pub fn read_guide(r: &mut Reader<'_>, el: &Elem) -> Result<Guide, ImportError> {
     let mut el = el.clone();
     let range = |c: &Coordinate| i32::try_from(c.0).is_ok();
@@ -859,7 +836,6 @@ pub fn read_guide(r: &mut Reader<'_>, el: &Elem) -> Result<Guide, ImportError> {
     Ok(g)
 }
 
-// spec-audit: owner=cSldViewPr
 fn read_common_slide_view(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -917,7 +893,6 @@ fn holder_child(r: &mut Reader<'_>, el: &Elem, name: &str) -> Result<Option<Elem
     Ok(found)
 }
 
-// spec-audit: owner=restoredLeft,restoredTop
 fn read_normal_portion(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -929,7 +904,6 @@ fn read_normal_portion(
     Ok(size.map(|size| NormalViewPortion { size, auto_adjust }))
 }
 
-// spec-audit: owner=normalViewPr
 fn read_normal_view(r: &mut Reader<'_>, el: &Elem) -> Result<NormalViewProperties, ImportError> {
     let mut el = el.clone();
     let mut v = NormalViewProperties {
@@ -961,7 +935,6 @@ fn read_normal_view(r: &mut Reader<'_>, el: &Elem) -> Result<NormalViewPropertie
 }
 
 /// `p:sld` in the outline view.
-// spec-audit: owner=sld
 pub fn read_outline_slide(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -974,7 +947,6 @@ pub fn read_outline_slide(
     Ok(rel.map(|rel_id| OutlineSlide { rel_id, collapse }))
 }
 
-// spec-audit: owner=outlineViewPr
 fn read_outline_view(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -1011,7 +983,6 @@ fn read_outline_view(
     Ok(v)
 }
 
-// spec-audit: owner=sorterViewPr
 fn read_sorter_view(r: &mut Reader<'_>, el: &Elem) -> Result<SorterViewProperties, ImportError> {
     let mut el = el.clone();
     let show_formatting = r.attr(&mut el, "showFormatting")?;
@@ -1024,7 +995,6 @@ fn read_sorter_view(r: &mut Reader<'_>, el: &Elem) -> Result<SorterViewPropertie
 }
 
 /// Read `p:viewPr`. `rels` are the part's own relationships.
-// spec-audit: owner=viewPr
 pub fn import_view_properties(
     tree: &XmlTree,
     part: &str,

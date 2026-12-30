@@ -1,4 +1,4 @@
-// `PAR-07`'s engine tests: Home > Layout on an existing slide, through the bridge's own
+// The engine tests: Home > Layout on an existing slide, through the bridge's own
 // methods, saved and read back, and undone to the file as opened.
 
 use super::*;

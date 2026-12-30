@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Block schema validation (MOD-01).
+//! Block schema validation.
 //!
 //! Checks a canvas (as `document.json`) against the schema the web editor declares: every
 //! known node type, its attributes and their value types, the child content rules, marks,
 //! database and board structure, and ids. Anything a newer client may have written (an
 //! unknown node, mark, attribute, field type or shape type) is a **warning**, never an
-//! error: it is kept as is (forward compatibility, FC-01/02). Errors are what a reader
+//! error: it is kept as is (forward compatibility). Errors are what a reader
 //! cannot represent faithfully; a `.mistycanvas` with errors is refused, and so are REST
 //! patches, imports and MCP writes.
 
@@ -100,7 +100,7 @@ pub fn validate_json(v: &Value) -> Report {
                 cx.r.err(&format!("/meta/{k}"), format!("meta.{k} must be a string"));
             }
         }
-        // LINK-05: `aliases`, a list of names; extra or long ones are ignored, not refused.
+        // `aliases`, a list of names; extra or long ones are ignored, not refused.
         if meta.get("aliases").is_some_and(|a| {
             !a.is_null() && !a.as_array().is_some_and(|l| l.iter().all(Value::is_string))
         }) {
@@ -340,7 +340,7 @@ fn spec(ty: &str) -> Option<Spec> {
             false,
         ),
         "dateMention" => s(Inline, &[("date", A::Date)], C::None, false),
-        // LINK-01: a link to another canvas, or a block or row in it. The target
+        // A link to another canvas, or a block or row in it. The target
         // block is `targetBlockId` (`blockId` is a node's own id).
         "canvasLink" => s(
             Inline,
@@ -377,7 +377,7 @@ fn mark_attrs(ty: &str) -> Option<&'static [(&'static str, A)]> {
 // ------------------------------------------------------------------ content walk
 
 /// Deepest node nesting the validator walks (as `html::MAX_DEPTH`): deeper content is an
-/// error, not a stack overflow (SEC-29 class).
+/// error, not a stack overflow.
 const MAX_NEST: usize = 64;
 
 #[derive(Default)]
@@ -741,7 +741,7 @@ const FIELD_TYPES: &[&str] = &[
     "progress", "formula", "relation", "rollup",
 ];
 
-/// ADR-078 field keys: `formula` (expression, at most 4 KB), `rel` `{db, file?, two?, back?,
+/// Field keys: `formula` (expression, at most 4 KB), `rel` `{db, file?, two?, back?,
 /// goneAt?}` and `roll` `{rel, f?, fn}`.
 fn computed_field(r: &mut Report, fp: &str, f: &serde_json::Map<String, Value>) {
     let ty = f.get("type").and_then(Value::as_str).unwrap_or("");

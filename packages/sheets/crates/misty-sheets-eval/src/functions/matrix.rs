@@ -1,7 +1,7 @@
 //! Matrix arithmetic and the dynamic-array functions, including `LAMBDA`'s
 //! helpers.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -540,7 +540,7 @@ pub(crate) fn eval_dynamic(
                 (array_dimension(v[0]), array_dimension(v[1]), v[2], v[3]);
             // No rows or no columns is an empty array, which Excel reports
             // as #CALC! — as every function here that would return nothing
-            // does (`XL-FEAT-132`).
+            // does.
             if rows < 1 || cols < 1 {
                 return Value::Error(ErrorValue::Calc);
             }

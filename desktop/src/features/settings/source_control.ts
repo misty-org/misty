@@ -21,7 +21,7 @@ export function sourceControlValues(raw: unknown) {
         ? writing_style
         : "repo_conventions",
     templates: source.templates !== false,
-    guides: source.review_guides === true,
+    guides: source.review_guides !== false,
     draft: source.draft === true,
     filter: filter === "closed" || filter === "merged" || filter === "all" ? filter : "open",
     sort: sort === "oldest" || sort === "updated" ? sort : "newest",

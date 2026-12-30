@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import {
   browserRuntimeResumeEvent,
   isBrowserLayoutMoving,
@@ -7,6 +7,7 @@ import {
 } from "@/features/app-windows";
 import { appZoomChangedEvent } from "@/shared/hooks/use_app_zoom";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import type { PagePresentation } from "@/features/browser/settings/browser_display";
 import {
   hideAdoptedBrowserPage,
   showAdoptedBrowserPage,
@@ -25,7 +26,17 @@ function anotherTabIsReady(viewId: string) {
 
 export const webPageKey = (viewId: string) => `web-page:${viewId}`;
 
-export function usePageGeometry(hostRef: RefObject<HTMLDivElement | null>, viewId: string) {
+export function usePageGeometry(
+  hostRef: RefObject<HTMLDivElement | null>,
+  viewId: string,
+  presentation?: PagePresentation,
+) {
+  const display = useRef(presentation);
+  const refresh = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    display.current = presentation;
+    refresh.current?.();
+  }, [presentation]);
   useLayoutEffect(() => {
     if (!viewId) return;
     let disposed = false;
@@ -44,11 +55,13 @@ export function usePageGeometry(hostRef: RefObject<HTMLDivElement | null>, viewI
       }
       if (isBrowserLayoutMoving()) return;
       shown = true;
-      void showAdoptedBrowserPage(viewId, webPageKey(viewId), bounds).catch(() => undefined);
+      const placement = display.current ? { ...bounds, presentation: display.current } : bounds;
+      void showAdoptedBrowserPage(viewId, webPageKey(viewId), placement).catch(() => undefined);
     };
     const schedule = () => {
       if (!disposed && !nativeResize && !frame) frame = window.requestAnimationFrame(synchronize);
     };
+    refresh.current = schedule;
     const host = hostRef.current;
     const resize = new ResizeObserver(schedule);
     if (host) resize.observe(host);
@@ -97,6 +110,7 @@ export function usePageGeometry(hostRef: RefObject<HTMLDivElement | null>, viewI
     synchronize();
     return () => {
       disposed = true;
+      refresh.current = undefined;
       if (frame) window.cancelAnimationFrame(frame);
       resize.disconnect();
       dialogs.disconnect();

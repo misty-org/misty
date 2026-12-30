@@ -89,7 +89,7 @@ describe("searchFolderFiles", () => {
 describe("openFolderFile", () => {
   it("shows the files panel and opens the file", () => {
     useSidePanel.setState({ panes: [], active: null });
-    expect(openFolderFile("/a/x.ts")).toBe("/agents");
+    expect(openFolderFile("/a/x.ts")).toBe("/build");
     expect(useSidePanel.getState().active).toBe("files");
     expect(mocks.openFile).toHaveBeenCalledWith("/a/x.ts");
   });

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use serde_json::{json, Value};
 
@@ -46,6 +46,7 @@ fn write_options() -> Vec<ApprovalOption> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stop {
+    Steer,
     Interrupt,
     Cancel,
     Force,
@@ -132,7 +133,6 @@ pub struct State {
     waiting_helpers: Vec<String>,
     children: HashMap<String, String>,
     pending: HashMap<RequestId, Pending>,
-    natives: HashMap<String, RequestId>,
     asking: HashMap<String, Asking>,
     grants: Grants,
     /// Commands allowed in this turn that OMP will ask about once more.
@@ -410,7 +410,6 @@ impl State {
             waiting_helpers: Vec::new(),
             children: HashMap::new(),
             pending: HashMap::new(),
-            natives: HashMap::new(),
             asking: HashMap::new(),
             grants: Grants::default(),
             omp_allowed: Vec::new(),
@@ -556,18 +555,22 @@ impl State {
 
     pub fn set_stop(&mut self, stop: Stop) {
         if let Some(turn) = self.turn.as_mut() {
-            if turn.stop.is_none() || stop == Stop::Force {
+            if turn.stop.is_none() || turn.stop == Some(Stop::Steer) || stop == Stop::Force {
                 turn.stop = Some(stop);
+            }
+        }
+    }
+
+    pub fn clear_steer_stop(&mut self) {
+        if let Some(turn) = self.turn.as_mut() {
+            if turn.stop == Some(Stop::Steer) {
+                turn.stop = None;
             }
         }
     }
 
     pub fn has_request(&self, request: &RequestId) -> bool {
         self.pending.contains_key(request)
-    }
-
-    pub fn request_for_native(&self, native: &str) -> Option<RequestId> {
-        self.natives.get(native).cloned()
     }
 
     pub fn grants(&self) -> &Grants {
@@ -647,6 +650,64 @@ impl State {
             usage: None,
             plan_approved: false,
             written: Vec::new(),
+        });
+        out
+    }
+
+    pub fn pause_for_steer(
+        &mut self,
+        result: &Result<Value, rpc::RpcError>,
+        now: i64,
+    ) -> Vec<EngineOutput> {
+        let Some(turn) = self.turn.as_mut() else {
+            return Vec::new();
+        };
+        let mut out = Self::close_text(turn, now);
+        if let Ok(value) = result {
+            if let Some(mut usage) = usage_of(value) {
+                if let Some((used, size)) = self.context {
+                    usage.context_used = Some(used);
+                    usage.context_window = size;
+                }
+                turn.usage = Some(usage);
+                out.push(EngineOutput::UsageUpdated(usage));
+            }
+        }
+        if turn.stop == Some(Stop::Steer) {
+            turn.stop = None;
+        }
+        out
+    }
+
+    pub fn steered(
+        &mut self,
+        text: &str,
+        attachments: &[crate::engine::items::Attachment],
+        sender: &str,
+        client_message_id: &str,
+        now: i64,
+    ) -> Vec<EngineOutput> {
+        let Some(turn) = self.turn.as_mut() else {
+            return Vec::new();
+        };
+        let mut out = Self::close_text(turn, now);
+        let (id, upsert) = turn.store.begin(
+            ItemBody::UserMessage {
+                text: text.to_owned(),
+                attachments: attachments.to_vec(),
+                intent: crate::engine::items::InputIntent::Steer,
+                sender: Some(sender.to_owned()),
+            },
+            (!client_message_id.is_empty())
+                .then(|| NativeRef::Strong(client_message_id.to_owned())),
+            None,
+            now,
+        );
+        out.extend(upsert);
+        out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
+        out.push(EngineOutput::SteerUpdated {
+            message_item: id,
+            status: crate::engine::output::SteerStatus::Completed,
         });
         out
     }
@@ -1345,7 +1406,6 @@ impl State {
                         write: asking.write,
                     },
                 );
-                self.natives.insert(native.to_owned(), request.clone());
                 out.extend(self.waiting(&request));
                 out.into_iter().map(Effect::Out).collect()
             }
@@ -1393,7 +1453,6 @@ impl State {
                 context,
             },
         );
-        self.natives.insert(native.to_owned(), request.clone());
         out.extend(self.waiting(&request));
         out.into_iter().map(Effect::Out).collect()
     }
@@ -1439,7 +1498,6 @@ impl State {
                 item,
             },
         );
-        self.natives.insert(native.to_owned(), request.clone());
         out.extend(self.waiting(&request));
         out.into_iter().map(Effect::Out).collect()
     }
@@ -1582,7 +1640,6 @@ impl State {
             _ => return Err("mismatch"),
         }
         self.pending.remove(request);
-        self.natives.retain(|_, kept| kept != request);
         if let Some(resumed) = self.resumed() {
             out.push(Effect::Out(resumed));
         }
@@ -1591,7 +1648,6 @@ impl State {
 
     pub fn cancel_pending(&mut self, now: i64) -> Vec<Effect> {
         let pending: Vec<(RequestId, Pending)> = self.pending.drain().collect();
-        self.natives.clear();
         let mut out = Vec::new();
         for asking in std::mem::take(&mut self.asking).into_values() {
             out.push(Effect::Write(match asking.write {
@@ -1634,7 +1690,6 @@ impl State {
         let mut out = Self::close_text(&mut turn, now);
         out.extend(turn.store.settle(outcome.item_status(), now));
         self.pending.clear();
-        self.natives.clear();
         self.asking.clear();
         self.omp_allowed.clear();
         turn.record.status = outcome.turn_status();
@@ -1674,8 +1729,10 @@ impl State {
                 }
                 match (value["stopReason"].as_str().unwrap_or("end_turn"), stopped) {
                     (_, Some(Stop::Cancel)) => TerminalOutcome::Cancelled,
-                    ("cancelled", Some(_)) => TerminalOutcome::Interrupted,
-                    ("cancelled", None) => TerminalOutcome::Cancelled,
+                    ("cancelled", Some(Stop::Interrupt | Stop::Force)) => {
+                        TerminalOutcome::Interrupted
+                    }
+                    ("cancelled", None | Some(Stop::Steer)) => TerminalOutcome::Cancelled,
                     ("refusal", _) => TerminalOutcome::Failed {
                         failure: Failure::new(FailureClass::ProviderError, REFUSED),
                     },
@@ -1684,8 +1741,8 @@ impl State {
             }
             Err(error) => match stopped {
                 Some(Stop::Cancel) => TerminalOutcome::Cancelled,
-                Some(_) => TerminalOutcome::Interrupted,
-                None => TerminalOutcome::Failed {
+                Some(Stop::Interrupt | Stop::Force) => TerminalOutcome::Interrupted,
+                None | Some(Stop::Steer) => TerminalOutcome::Failed {
                     failure: failure_of(error),
                 },
             },
@@ -1707,7 +1764,7 @@ impl State {
         let outcome = match turn.stop {
             Some(Stop::Cancel) => TerminalOutcome::Cancelled,
             Some(Stop::Interrupt | Stop::Force) => TerminalOutcome::Interrupted,
-            None => TerminalOutcome::Failed {
+            None | Some(Stop::Steer) => TerminalOutcome::Failed {
                 failure: Failure::new(FailureClass::TransportError, STOPPED_BEFORE_ANSWER),
             },
         };
@@ -1720,8 +1777,8 @@ impl State {
         };
         let outcome = match turn.stop {
             Some(Stop::Cancel) => TerminalOutcome::Cancelled,
-            Some(_) => TerminalOutcome::Interrupted,
-            None => TerminalOutcome::Failed {
+            Some(Stop::Interrupt | Stop::Force) => TerminalOutcome::Interrupted,
+            None | Some(Stop::Steer) => TerminalOutcome::Failed {
                 failure: Failure::new(FailureClass::TransportError, message),
             },
         };
@@ -1746,7 +1803,8 @@ impl State {
         out
     }
 
-    pub fn open_items(&self) -> HashSet<ItemId> {
+    #[cfg(test)]
+    pub(crate) fn open_items(&self) -> std::collections::HashSet<ItemId> {
         self.turn
             .as_ref()
             .map(|turn| {

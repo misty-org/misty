@@ -69,7 +69,7 @@ pub struct LambdaValue {
 }
 
 /// Text read as a number, the way typing it into a cell would read it:
-/// `1,234`, `$5.00`, `50%`, `(5)`, `12/31/2026`, `1:30 PM` (`XL-FEAT-019`).
+/// `1,234`, `$5.00`, `50%`, `(5)`, `12/31/2026`, `1:30 PM`.
 ///
 /// The one reader typed entry uses, not a copy of it — see
 /// [`misty_sheets_io::entry::value_of`]. No clock: a year-less date (`1/2`)
@@ -187,7 +187,7 @@ impl Value {
 /// what. It is Excel's (and LibreOffice's): `{1;2}+{10,20,30}` is the 2×3
 /// outer sum, and `{1;2;3}*{1;2}` is three rows whose last is `#N/A`
 /// ([`Value::broadcast_at`]). It used to refuse any two blocks of different
-/// shapes with `#VALUE!`, which no spreadsheet does (`XL-FEAT-131`).
+/// shapes with `#VALUE!`, which no spreadsheet does.
 ///
 /// The caller bounds the result with `checked_array_size` before allocating.
 pub(crate) fn broadcast_shape(values: &[&Value]) -> (usize, usize) {

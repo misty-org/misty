@@ -4,14 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/features/spaces/api/artifacts", () => ({
   artifactsAPI: { list: vi.fn(), content: vi.fn(), create: vi.fn(), get: vi.fn(), open: vi.fn() },
 }));
-vi.mock("@/features/files", () => ({ readFileFromPath: vi.fn() }));
 vi.mock("@/features/spaces/api/attachments", () => ({
   spaceAttachmentsAPI: { attachmentContent: vi.fn() },
 }));
 
-import { readFileFromPath } from "@/features/files";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { artifactGateway } from "./artifact_gateway";
 import {
   announceArtifact,
   announceArtifactDeleted,
@@ -253,39 +250,5 @@ describe("artifact content", () => {
     api.content.mockResolvedValueOnce(new Blob(["yy"]));
     const second = renderHook(() => useArtifactThumbs(one));
     await waitFor(() => expect(second.result.current).toEqual({ retry: "blob:2" }));
-  });
-});
-
-describe("artifactGateway", () => {
-  it("saves bytes as an artifact and tells the Space", async () => {
-    const made = artifact("made");
-    api.create.mockResolvedValue(made);
-    const seen: ArtifactChange[] = [];
-    const stop = onArtifactChange((change) => seen.push(change));
-    await expect(
-      artifactGateway.saveArtifact("s1", "made.png", new Uint8Array([1]), {}),
-    ).resolves.toBe(made);
-    stop();
-    expect(api.create).toHaveBeenCalledWith("s1", "made.png", new Uint8Array([1]), {});
-    expect(seen).toEqual([{ kind: "changed", spaceId: "s1", artifact: made }]);
-  });
-
-  it("saves a file from disk under its own name unless given one", async () => {
-    const file = new File(["x"], "disk.txt");
-    vi.mocked(readFileFromPath).mockResolvedValue(file);
-    api.create.mockResolvedValue(artifact("f"));
-    await artifactGateway.saveFileAsArtifact("s1", "/tmp/disk.txt", "  ");
-    expect(api.create).toHaveBeenLastCalledWith("s1", "disk.txt", file, {});
-    await artifactGateway.saveFileAsArtifact("s1", "/tmp/disk.txt", " Named ");
-    expect(api.create).toHaveBeenLastCalledWith("s1", "Named", file, {});
-  });
-
-  it("gives back an artifact as a file with its name and type", async () => {
-    api.get.mockResolvedValue(artifact("a1", { name: "photo.png", mime: "image/png" }));
-    api.content.mockResolvedValue(new Blob(["png"], { type: "application/octet-stream" }));
-    const file = await artifactGateway.artifactFile("s1", "a1");
-    expect(file.name).toBe("photo.png");
-    expect(file.type).toBe("image/png");
-    expect(await file.text()).toBe("png");
   });
 });

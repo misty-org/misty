@@ -3,7 +3,7 @@ import { requestOpenRoute } from "@/shared/lib/open_route";
 import { inTeam } from "./task_scope";
 import type { TasksPageState, TasksSurface } from "./use_tasks_page_state";
 
-const surfaceNames: readonly string[] = ["diffs", "prs", "issues", "commits"];
+const surfaceNames: readonly string[] = ["prs", "issues"];
 const isSurface = (name: string | null): name is TasksSurface =>
   name !== null && surfaceNames.includes(name);
 
@@ -43,8 +43,9 @@ export function useTasksDestination(s: TasksPageState) {
     const project = query.get("project");
     if (project) go({ kind: "project", id: project });
     else if (target) {
-      if (isSurface(asked)) {
-        setWanted(asked);
+      // Changes and commits were here too. A link to them still opens the repository.
+      if (isSurface(asked) || asked === "diffs" || asked === "commits") {
+        setWanted(isSurface(asked) ? asked : "prs");
         go({ kind: "repository", id: target.id });
       } else
         go({

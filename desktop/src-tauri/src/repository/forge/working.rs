@@ -1,6 +1,6 @@
 use misty_core::project::{
     git::with_trusted_programs,
-    git_client::git_push,
+    git_client::{git_push, git_submodules_list, GitSubmoduleInfo},
     git_ops::{self, CommitQuery, CommitSelection},
     git_remote::{self, GitOrigin},
     git_review::{git_review, GitReview},
@@ -8,6 +8,11 @@ use misty_core::project::{
 use serde::Serialize;
 
 use super::*;
+
+#[tauri::command]
+pub async fn repo_git_submodules(folder: String) -> Result<Vec<GitSubmoduleInfo>, String> {
+    in_checkout(folder, |cwd| git_submodules_list(cwd)).await
+}
 
 /// Runs one Git action in a checkout the person works in.
 async fn in_checkout<T: Send + 'static>(
@@ -41,17 +46,6 @@ fn named(base: Option<&str>) -> Option<&str> {
 
 fn is_full_hash(sha: &str) -> bool {
     matches!(sha.len(), 40 | 64) && sha.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-#[tauri::command]
-pub async fn repo_git_diff_base(
-    folder: String,
-    base_ref: Option<String>,
-) -> Result<GitPatchDiff, String> {
-    in_checkout(folder, move |cwd| {
-        git_remote::git_compare(cwd, named(base_ref.as_deref())).map(review_diff)
-    })
-    .await
 }
 
 #[tauri::command]
@@ -432,7 +426,10 @@ mod tests {
             ".git/config",
             "./other",
         ] {
-            assert!(misty_core::project::path::check_git_rel_path(path).is_err(), "{path}");
+            assert!(
+                misty_core::project::path::check_git_rel_path(path).is_err(),
+                "{path}"
+            );
         }
         for path in ["file..ts", "-a", "file name", "lib/[ab].js"] {
             assert!(misty_core::project::path::check_git_rel_path(path).is_ok());

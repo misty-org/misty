@@ -3,13 +3,13 @@ import { routes } from "@/shell";
 
 const deepLinkPrefixes = [
   routes.invite,
-  routes.agents,
   routes.spaces,
-  routes.work,
+  routes.build,
   routes.tasks,
   routes.chats,
   routes.library,
   routes.bots,
+  routes.office,
   routes.automations,
   routes.calendar,
   routes.hub,
@@ -19,7 +19,6 @@ const deepLinkPrefixes = [
 ];
 
 export function desktopRouteIdFromPath(pathname: string): AppTab {
-  if (pathname.startsWith(routes.agents)) return "agents";
   if (pathname.startsWith(routes.spaces)) return "spaces";
   if (pathname.startsWith(routes.settings)) return "settings";
   return "agents";
@@ -30,5 +29,5 @@ export function isDeepLinkRouteAllowed(route: string): boolean {
 }
 
 export function resolveAuthDeepLinkRoute(): string {
-  return routes.agents;
+  return routes.build;
 }

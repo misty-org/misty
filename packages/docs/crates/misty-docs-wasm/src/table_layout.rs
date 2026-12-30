@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The table's borders, its position on the page, and drawing a table with the
-//! pointer (`docs/153` `table.borders-dialog`, `table.text-wrapping`,
-//! `table.position-dialog`, `table.draw`).
+//! pointer.
 //!
-//! # What each half is, and the competitive standard
+//! # What each half is
 //!
 //! * **Borders and shading.** Word's Borders and Shading dialog (Table Design ▸
 //!   Borders ▸ Borders and Shading…): a preview whose edges are clicked on and
 //!   off — top, bottom, left, right and the two inside lines — preset buttons, a
 //!   line style, width and colour, a shading fill, and "Apply to: Table / Cell".
-//!   ONLYOFFICE's Table settings ▸ Borders & background is the same shape
-//!   (`web-apps/apps/documenteditor/main/app/view/TableSettingsAdvanced.js`, the
-//!   `CellBorders`/`TableBorders` preview it builds at `:1290-1330`; read for the
-//!   behaviour, nothing copied). [`WasmDocument::table_border_state`] is the read
+//!   [`WasmDocument::table_border_state`] is the read
 //!   the dialog opens on — per edge, for the selected cells or the whole table,
 //!   INCLUDING the inside lines — and [`WasmDocument::apply_table_borders`] is the
 //!   one undoable write.
@@ -26,8 +22,7 @@
 //!   paragraph, `w:vertAnchor="text"`.
 //! * **Draw table.** Word's Insert ▸ Table ▸ Draw Table (and Layout ▸ Draw
 //!   Table): drag a rectangle on the page for a table, then drag lines inside it
-//!   to split rows and columns. ONLYOFFICE's pencil is the same gesture
-//!   (`sdkjs/word/Editor/Document.js` `DrawTable`). The rectangle becomes a 1 x 1
+//!   to split rows and columns. The rectangle becomes a 1 x 1
 //!   table positioned where it was drawn (`w:tblpPr` against the page); a line
 //!   splits the cells it crosses at the place it was drawn, and leaves the cells
 //!   it did not cross whole — the merge Word writes.

@@ -15,6 +15,11 @@ const calls = vi.hoisted(() => ({
 
 vi.mock("@/native/invoke", () => ({ invoke: calls.invoke }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
+const owner = vi.hoisted(() => ({ account: "alice", profile: "profile", windowId: "window" }));
+vi.mock("@/desktop/shell/DesktopLayout/navbar/shell_modes", async (original) => ({
+  ...(await original<object>()),
+  useNavigationOwner: () => owner,
+}));
 vi.mock("@/features/shortcuts", () => ({
   ShortcutText: () => null,
   registerShortcutHandler: (id: string, fn: () => unknown) => {
@@ -35,11 +40,11 @@ vi.mock("@/features/settings", () => ({
   searchSettings: () => [],
   useSettingsStore: (select: (state: { settings: null }) => unknown) => select({ settings: null }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/space_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/space_navigation", () => ({
   openWorkspaceRoute: (route: string) => calls.routes.push(route),
   openWorkspaceRouteIn: (route: string, place: string) => calls.routes.push(`${place}:${route}`),
 }));
-vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
+vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({
   folderName: (path: string) => path,
   openFolderFile: calls.fileOpen,
@@ -71,14 +76,14 @@ vi.mock("@/features/spaces", () => {
 
 import { useSearchDialog } from "./search_store";
 import { WorkspaceSearch } from "./WorkspaceSearch";
-import { useFileTarget } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_file_target";
+import { useFileTarget } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_file_target";
 import {
-  createLocalWorkspace,
-  updateLocalWorkspace,
-  workspacePath,
-} from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
+  archiveBuildThread,
+  buildThreadPath,
+  createBuildThread,
+} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
 import type { WorkspaceView } from "@/features/app-windows";
-import { globalScopeKey } from "@/desktop/shell/DesktopLayout/shell_modes";
+import { globalScopeKey } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -107,7 +112,7 @@ beforeEach(async () => {
   calls.searched.length = 0;
   calls.invoke.mockReset();
   calls.selected.mockClear();
-  calls.fileOpen.mockReset().mockReturnValue("/agents");
+  calls.fileOpen.mockReset().mockReturnValue("/build");
   calls.fileSearch.mockReset().mockResolvedValue([]);
   host = document.createElement("div");
   document.body.append(host);
@@ -156,6 +161,13 @@ function tab(id: string, title: string, route: string, lastFocusedAt = 2): Works
     lastFocusedAt,
   };
 }
+const thread = (scope: string, title: string) =>
+  createBuildThread(scope, { folderId: "repo-shop", folderPath: "/approved/shop", title }).id;
+/** A fresh profile, and the scope its Build threads are kept in. */
+const buildScope = () => {
+  owner.profile = crypto.randomUUID();
+  return globalScopeKey(owner.account, owner.profile, owner.windowId);
+};
 const windowScope = (space = "s1") =>
   JSON.stringify(["alice", crypto.randomUUID(), "window", space]);
 function jump(scope: string, tabs: WorkspaceView[] = []) {
@@ -170,14 +182,14 @@ function jump(scope: string, tabs: WorkspaceView[] = []) {
 }
 
 describe("Workbench Quick Open", () => {
-  it("shows scoped workspace names and skips archived or unrelated tabs without sending search terms", async () => {
-    const scope = windowScope();
-    const id = createLocalWorkspace(scope, { name: "Launch review", status: "todo" });
-    const archived = createLocalWorkspace(scope, { name: "Launch archive", status: "todo" });
-    updateLocalWorkspace(scope, archived, { archived: true });
-    createLocalWorkspace(windowScope(), { name: "Launch outside", status: "todo" });
+  it("shows this window's threads and skips archived ones and tabs without sending search terms", async () => {
+    thread(buildScope(), "Launch outside");
+    const scope = buildScope();
+    const id = thread(scope, "Launch review");
+    const archived = thread(scope, "Launch archive");
+    archiveBuildThread(scope, archived);
     jump(scope, [
-      tab("archive", "Launch stale", workspacePath("s1", archived)),
+      tab("archive", "Launch stale", buildThreadPath(archived)),
       tab("outside", "Launch outside", "/spaces/s12/settings"),
       tab("personal", "Launch personal", "/chats"),
     ]);
@@ -187,12 +199,11 @@ describe("Workbench Quick Open", () => {
     expect(calls.searched).toEqual([]);
     expect(calls.fileSearch).not.toHaveBeenCalled();
     act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
-    expect(calls.routes).toEqual([workspacePath("s1", id)]);
+    expect(calls.routes).toEqual([buildThreadPath(id)]);
   });
   it("rejects a mismatched Space while layout is settling", async () => {
-    const scope = windowScope("s2");
-    createLocalWorkspace(scope, { name: "Private note", status: "todo" });
-    jump(scope, [tab("private", "Private journal", "/spaces/s1/note")]);
+    buildScope();
+    jump(windowScope("s2"), [tab("private", "Private journal", "/spaces/s1/note")]);
     type("w: private");
     await settle();
     expect(rows()).toEqual([]);
@@ -223,13 +234,13 @@ describe("Workbench Quick Open", () => {
     expect(calls.searched).toEqual([]);
     act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
     expect(calls.fileOpen).toHaveBeenCalledWith("/approved/budget.txt");
-    expect(calls.routes).toEqual(["/agents"]);
+    expect(calls.routes).toEqual(["/build"]);
   });
 });
 
 it("opens a relative path, line and column in the focused worktree, keeping the query local", async () => {
   const scope = windowScope();
-  const id = createLocalWorkspace(scope, { name: "Fix", status: "todo" });
+  const id = thread(scope, "Fix");
   const open = vi.fn();
   const source = {
     id,
@@ -242,7 +253,7 @@ it("opens a relative path, line and column in the focused worktree, keeping the 
   };
   calls.invoke.mockResolvedValue([{ rel: "src/WorkspaceList.tsx", isDir: false }]);
   act(() => useFileTarget.setState({ source }));
-  jump(scope, [tab("active", "Fix", workspacePath("s1", id))]);
+  jump(scope, [tab("active", "Fix", buildThreadPath(id))]);
   type("~ work list:38:7");
   await settle();
   expect(calls.invoke).toHaveBeenCalledWith("project_file_index", {
@@ -264,9 +275,9 @@ it("opens a relative path, line and column in the focused worktree, keeping the 
 });
 
 it.each([null, "s1"])("finds files with the scope the app gives it (Space %s)", async (spaceId) => {
-  const scope = globalScopeKey("alice", crypto.randomUUID(), "window");
-  const id = createLocalWorkspace(scope, { name: "Fix", status: "todo" });
-  const other = createLocalWorkspace(scope, { name: "Next", status: "todo" });
+  const scope = buildScope();
+  const id = thread(scope, "Fix");
+  const other = thread(scope, "Next");
   const open = vi.fn();
   const source = {
     id,
@@ -279,7 +290,7 @@ it.each([null, "s1"])("finds files with the scope the app gives it (Space %s)", 
   };
   calls.invoke.mockResolvedValue([{ rel: "src/math.ts", isDir: false }]);
   act(() => useFileTarget.setState({ source }));
-  const tabs = [tab("active", "Fix", workspacePath(spaceId, id))];
+  const tabs = [tab("active", "Fix", buildThreadPath(id))];
   act(() =>
     root.render(
       <WorkspaceSearch
@@ -297,12 +308,12 @@ it.each([null, "s1"])("finds files with the scope the app gives it (Space %s)", 
   type("w: next");
   await settle();
   act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
-  expect(calls.routes).toEqual([workspacePath(spaceId, other)]);
+  expect(calls.routes).toEqual([buildThreadPath(other)]);
 });
 
 it("cannot reuse a file target from a background pane, account or Space", async () => {
   const scope = windowScope();
-  const id = createLocalWorkspace(scope, { name: "Fix", status: "todo" });
+  const id = thread(scope, "Fix");
   const source = {
     id,
     scope,
@@ -313,7 +324,7 @@ it("cannot reuse a file target from a background pane, account or Space", async 
     open: vi.fn(),
   };
   calls.invoke.mockResolvedValue([{ rel: "private.txt", isDir: false }]);
-  jump(scope, [tab("active", "Fix", workspacePath("s1", id))]);
+  jump(scope, [tab("active", "Fix", buildThreadPath(id))]);
   for (const patch of [{ viewId: "other" }, { account: "other" }, { scope: windowScope("s2") }]) {
     act(() => useFileTarget.setState({ source: { ...source, ...patch } }));
     type("~ private");

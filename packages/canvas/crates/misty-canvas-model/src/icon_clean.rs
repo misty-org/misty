@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! Cleaning an uploaded icon (DGM-17 Add your own icon). Server only: the editor never
+//! Cleaning an uploaded icon (Add your own icon). Server only: the editor never
 //! trusts a file a person dropped in.
 //!
 //! - PNG: checked by its magic bytes, at most 256 KB and 1024 px a side, then decoded and encoded

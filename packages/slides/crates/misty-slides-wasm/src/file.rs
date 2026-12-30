@@ -1,4 +1,4 @@
-//! The File tab's own verbs (`FILE-01`): File > Info's properties and Advanced
+//! The File tab's own verbs: File > Info's properties and Advanced
 //! Properties, Save As, and the edit counter autosave polls.
 //!
 //! Properties are the model's ([`DocumentProperties`], Tier 1B), edited as one
@@ -427,7 +427,7 @@ impl Viewer {
     }
 
     /// The deck saved as `extension` (File > Save As): `pptx`, `ppsx`, `potx`, or a
-    /// macro-enabled one, through the save-as grid of `docs/36`. Going from a deck with
+    /// macro-enabled one, through the save-as grid of the design. Going from a deck with
     /// macros to a type without needs `drop_macros`, the user's yes; the project is never run.
     pub fn save_as(&self, extension: &str, drop_macros: bool) -> Result<Vec<u8>, BridgeError> {
         let wanted = extension.trim_start_matches('.').to_ascii_lowercase();

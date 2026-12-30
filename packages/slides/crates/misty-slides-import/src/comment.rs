@@ -11,7 +11,7 @@
 //! An extension is matched by what it holds and not by its `uri`, as real decks spell one
 //! `uri` in several ways (`fixtures/real`).
 //!
-//! Evidence: `MS-PPTX` schemas in `schemas/ms-extensions`. Relationship and content types
+//! Evidence: the `MS-PPTX` schemas. Relationship and content types
 //! are as `fixtures/real` has them. That an `assignedTo` or `authorId` should name a listed
 //! author, and a thread's `parentCm` a comment in the same part, is Inferred.
 
@@ -198,8 +198,6 @@ pub(crate) fn fixed_percentage(p: &Written<Percentage>) -> bool {
 }
 
 /// `p:CT_CommentAuthorList`.
-// spec-audit: owner=cmAuthorLst
-// spec-audit: p:<cmAuthorLst>
 pub fn import_comment_authors(
     tree: &XmlTree,
     part: &str,
@@ -229,7 +227,6 @@ pub fn import_comment_authors(
     Ok(list)
 }
 
-// spec-audit: owner=cmAuthor
 fn read_cm_author(r: &mut Reader<'_>, el: &Elem) -> Result<CommentAuthor, ImportError> {
     let mut e = el.clone();
     let mut out = CommentAuthor {
@@ -257,8 +254,6 @@ fn read_cm_author(r: &mut Reader<'_>, el: &Elem) -> Result<CommentAuthor, Import
     Ok(out)
 }
 
-// spec-audit: owner=presenceInfo
-// spec-audit: x:powerpoint/2012/main:<presenceInfo>
 fn read_presence(r: &mut Reader<'_>, el: &Elem) -> Result<PresenceInfo, ImportError> {
     let mut e = el.clone();
     let out = PresenceInfo {
@@ -291,8 +286,6 @@ pub(crate) fn extension_items(r: &mut Reader<'_>, el: &Elem) -> Result<Vec<Elem>
 }
 
 /// `p:CT_CommentList`.
-// spec-audit: owner=cmLst
-// spec-audit: p:<cmLst>
 pub fn import_comments(
     tree: &XmlTree,
     part: &str,
@@ -331,7 +324,6 @@ pub fn import_comments(
     Ok(list)
 }
 
-// spec-audit: owner=cm
 fn read_legacy_comment(r: &mut Reader<'_>, el: &Elem) -> Result<Comment, ImportError> {
     let mut e = el.clone();
     let mut out = Comment {
@@ -376,8 +368,6 @@ fn read_legacy_comment(r: &mut Reader<'_>, el: &Elem) -> Result<Comment, ImportE
     Ok(out)
 }
 
-// spec-audit: owner=threadingInfo
-// spec-audit: x:powerpoint/2012/main:<threadingInfo>
 fn read_threading(r: &mut Reader<'_>, el: &Elem) -> Result<CommentThreading, ImportError> {
     let mut e = el.clone();
     let mut out = CommentThreading {
@@ -396,7 +386,6 @@ fn read_threading(r: &mut Reader<'_>, el: &Elem) -> Result<CommentThreading, Imp
     Ok(out)
 }
 
-// spec-audit: owner=parentCm
 fn read_parent(r: &mut Reader<'_>, el: &Elem) -> Result<ParentComment, ImportError> {
     let mut e = el.clone();
     let out = ParentComment {
@@ -408,8 +397,6 @@ fn read_parent(r: &mut Reader<'_>, el: &Elem) -> Result<ParentComment, ImportErr
 }
 
 /// `p188:CT_AuthorList`.
-// spec-audit: owner=authorLst
-// spec-audit: x:powerpoint/2018/8/main:<authorLst>
 pub fn import_authors(
     tree: &XmlTree,
     part: &str,
@@ -439,7 +426,6 @@ pub fn import_authors(
     Ok(list)
 }
 
-// spec-audit: owner=author
 fn read_author(r: &mut Reader<'_>, el: &Elem) -> Result<Author, ImportError> {
     let mut e = el.clone();
     let out = Author {
@@ -466,8 +452,6 @@ struct Threaded<'a, 'r> {
 }
 
 /// `p188:CT_CommentList`.
-// spec-audit: owner=cmLst
-// spec-audit: x:powerpoint/2018/8/main:<cmLst>
 pub fn import_threaded_comments(
     tree: &XmlTree,
     part: &str,
@@ -513,7 +497,6 @@ pub fn import_threaded_comments(
 }
 
 impl Threaded<'_, '_> {
-    // spec-audit: owner=cm
     fn comment(&mut self, el: &Elem) -> Result<ThreadedComment, ImportError> {
         let mut e = el.clone();
         let r = &mut *self.r;
@@ -601,7 +584,6 @@ impl Threaded<'_, '_> {
         Ok(out)
     }
 
-    // spec-audit: owner=replyLst
     fn replies(&mut self, el: &Elem) -> Result<Vec<CommentReply>, ImportError> {
         let mut out = Vec::new();
         for child in self
@@ -617,7 +599,6 @@ impl Threaded<'_, '_> {
         Ok(out)
     }
 
-    // spec-audit: owner=reply
     fn reply(&mut self, el: &Elem) -> Result<CommentReply, ImportError> {
         let mut e = el.clone();
         let r = &mut *self.r;
@@ -709,7 +690,6 @@ fn combine_anchors(
 
 /// An anchor's moniker list: what each child is called and says. These are data of a
 /// reader's interest only and are written back by the tree, so nothing about one is reported.
-// spec-audit: owner=sldMkLst,deMkLst,txMkLst
 fn read_monikers(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -743,8 +723,6 @@ fn read_status(r: &mut Reader<'_>, e: &mut Elem) -> Result<Option<CommentStatus>
     Ok(found)
 }
 
-// spec-audit: owner=reactions
-// spec-audit: x:powerpoint/2022/03/main:<reactions>
 fn read_reactions(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -765,7 +743,6 @@ fn read_reactions(
     Ok(out)
 }
 
-// spec-audit: owner=rxn
 fn read_reaction(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -792,7 +769,6 @@ fn read_reaction(
     Ok(out)
 }
 
-// spec-audit: owner=instance
 fn read_reaction_instance(r: &mut Reader<'_>, el: &Elem) -> Result<ReactionInstance, ImportError> {
     let mut e = el.clone();
     let out = ReactionInstance {
@@ -806,8 +782,6 @@ fn read_reaction_instance(r: &mut Reader<'_>, el: &Elem) -> Result<ReactionInsta
     Ok(out)
 }
 
-// spec-audit: owner=taskDetails
-// spec-audit: x:powerpoint/2022/08/main:<taskDetails>
 fn read_task(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -841,7 +815,6 @@ fn read_task(
     Ok(out)
 }
 
-// spec-audit: owner=event
 fn read_event(r: &mut Reader<'_>, el: &Elem) -> Result<TaskHistoryEvent, ImportError> {
     let mut e = el.clone();
     let mut out = TaskHistoryEvent {
@@ -886,7 +859,6 @@ fn read_event(r: &mut Reader<'_>, el: &Elem) -> Result<TaskHistoryEvent, ImportE
     Ok(out)
 }
 
-// spec-audit: owner=anchr
 fn read_task_anchor(r: &mut Reader<'_>, el: &Elem) -> Result<Option<String>, ImportError> {
     r.finish(el);
     let mut id = None;
@@ -905,7 +877,6 @@ fn read_task_anchor(r: &mut Reader<'_>, el: &Elem) -> Result<Option<String>, Imp
     Ok(id)
 }
 
-// spec-audit: owner=event
 fn read_task_action(r: &mut Reader<'_>, c: &mut Elem) -> Result<TaskAction, ImportError> {
     Ok(match c.local.clone().as_str() {
         "asgn" => TaskAction::Assign(r.required(c, "authorId", guid_attr)?),

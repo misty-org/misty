@@ -45,13 +45,11 @@ it("says an account reached its limit once, and remembers that in misty.db", asy
   expect(limitShown()).toBe(false);
 });
 
-it("says so again if the account got devices and lost them, moving the old dismissal over", async () => {
-  localStorage.setItem("misty.account-not-set-up.dismissed.account", "1");
+it("says so again if the account got devices and lost them", async () => {
   useAccountNotSetUp.setState({ notSetUp: false, hasDevices: true });
   const first = render(<AccountSuspendedNotice />);
   await settleDeviceSettings();
   first.unmount();
-  expect(localStorage.getItem("misty.account-not-set-up.dismissed.account")).toBeNull();
   expect(db.read("account-limit-notices")).toEqual({});
 
   notices.shown = [];

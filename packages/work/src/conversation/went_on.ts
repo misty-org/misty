@@ -16,11 +16,22 @@ const reasons: Record<string, (count: number) => string> = {
     count === 1 ? "An automation found a change" : `Automations found ${count} changes`,
   question_answered: (count) =>
     count === 1 ? "You answered a question" : `You answered ${count} questions`,
+  pull_request: () => "Something keeps the pull request from being merged",
+  timer: () => "The time it was waiting for came",
+  command_ended: (count) => (count === 1 ? "A command ended" : `${count} commands ended`),
+  chat_finished: (count) => (count === 1 ? "A chat finished" : `${count} chats finished`),
+  swarm_work: () => "Its coordinator gave it work",
+  swarm_news: () => "Something happened in the swarm",
+  service_message: (count) => (count === 1 ? "A message came in" : `${count} messages came in`),
+  shared_message: () => "Someone you let work here wrote",
 };
 const unknownReason = "The chat went on by itself";
 
 /** Whether the background program wrote this prompt. Only ask it about a conversation nobody else can write in. */
-export const isWakePrompt = (prompt: string) => prompt.startsWith(opening);
+export const isWakePrompt = (prompt: string) =>
+  prompt.startsWith(opening) ||
+  // What the turn is for can stand before the reports.
+  (prompt.includes(`\n${opening}`) && prompt.trimEnd().endsWith("[END WAKE EVENTS]"));
 
 /** Reads one value of the facts. Long facts are cut off, so they aren't always whole JSON. */
 function fact(facts: string, name: string): string {
@@ -48,7 +59,9 @@ export function wentOn(prompt: string): WentOn {
     return {
       id,
       title: firstFact(facts, ["title", "automation_name"]) || reasons[kind]?.(1) || unknownReason,
-      text: firstFact(facts, ["summary", "changed_excerpt", "note"]),
+      text:
+        firstFact(facts, ["summary", "changed_excerpt", "note"]) ||
+        (facts.trimStart().startsWith("{") ? "" : facts.trim()),
     };
   });
   const said = [...counts].flatMap(([kind, count]) => reasons[kind]?.(count) ?? []);

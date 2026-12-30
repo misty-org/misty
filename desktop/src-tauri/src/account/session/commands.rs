@@ -142,7 +142,9 @@ pub async fn auth_session_restore(
                 set_account(&url, None);
                 return Ok(false);
             };
-            let value = credential_io(|| misty_core::storage::keychain::account::load(&key(&url, account_id)))?;
+            let value = credential_io(|| {
+                misty_core::storage::keychain::account::load(&key(&url, account_id))
+            })?;
             set_account(&url, Some(account_id));
             let Some(value) = value else {
                 return Ok(false);
@@ -175,7 +177,9 @@ pub async fn auth_session_forget(
             is_active
         },
         || {
-            credential_io(|| misty_core::storage::keychain::account::delete(&key(&url, &account_id)))?;
+            credential_io(|| {
+                misty_core::storage::keychain::account::delete(&key(&url, &account_id))
+            })?;
             let client = current(&url)?;
             if client.require_account(&url, &account_id).is_ok() {
                 client.clear()?;

@@ -1,56 +1,5 @@
 use std::path::{Path, PathBuf};
 
-pub const BASE_PROFILE: &str = r#"
-(version 1)
-(deny default)
-(allow process-fork)
-(allow process-exec (literal (param "TOOL")))
-(allow signal (target same-sandbox))
-(allow sysctl-read)
-(allow file-read-metadata)
-(allow file-read*
-  (literal (param "TOOL")) (subpath (param "TOOLS"))
-  (subpath "/System/Library") (subpath "/usr/lib")
-  (subpath "/System/Volumes/Preboot/Cryptexes/OS/System/Library")
-  (subpath "/System/Volumes/Preboot/Cryptexes/OS/usr/lib")
-  (subpath "/private/var/db/timezone") (literal "/private/etc/localtime")
-  (literal "/") (literal "/etc") (literal "/var") (literal "/tmp") (literal "/private")
-  (literal "/private/var") (literal "/dev") (literal "/dev/null") (literal "/dev/zero")
-  (literal "/dev/urandom") (literal "/dev/random") (literal "/dev/tty") (subpath "/dev/fd"))
-(allow file-write-data (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (subpath "/dev/fd"))
-(allow file-ioctl (literal "/dev/null") (literal "/dev/tty"))
-(allow mach-lookup
-  (global-name "com.apple.system.opendirectoryd.libinfo")
-  (global-name "com.apple.system.logger")
-  (global-name "com.apple.logd")
-  (global-name "com.apple.diagnosticd")
-  (global-name "com.apple.system.notification_center"))
-(allow ipc-posix-shm-read-data (ipc-posix-name "apple.shm.notification_center"))
-(allow ipc-posix-shm-read-metadata)
-(allow file-read* file-write* (subpath (param "WORKSPACE")))
-(deny network*)
-"#;
-
-pub const SECRET_FILES: &str = r#"
-(deny file-read* file-write*
-  (regex #"/\.env(\.[^/]*)?$")
-  (regex #"/\.(ssh|aws|gnupg|kube|docker)(/|$)")
-  (regex #"/(id_rsa|id_dsa|id_ecdsa|id_ed25519|credentials|\.netrc|\.npmrc|\.pypirc)$")
-  (regex #"\.(pem|key|p12|pfx|keystore|env)$"))
-"#;
-
-pub fn folder_rules(param: &str, writable: bool) -> String {
-    let mut rules = format!("(allow file-read* (subpath (param \"{param}\")))\n");
-    if writable {
-        rules.push_str(&format!(
-            "(allow file-write* (subpath (param \"{param}\")))\n\
-             (deny file-write-unlink file-link file-write-xattr (subpath (param \"{param}\")))\n\
-             (deny file-write* (require-all (subpath (param \"{param}\")) (regex #\"/\\.(git|githooks|husky|envrc)(/|$)\")))\n",
-        ));
-    }
-    rules
-}
-
 pub const PROC_UID_ONLY: u32 = 4;
 
 pub fn running_processes() -> u64 {
@@ -59,8 +8,6 @@ pub fn running_processes() -> u64 {
         unsafe { libc::proc_listpids(PROC_UID_ONLY, libc::getuid(), std::ptr::null_mut(), 0) };
     (bytes.max(0) as u64) / std::mem::size_of::<libc::pid_t>() as u64
 }
-
-pub const EXTRA_PROCESSES: u64 = 512;
 
 pub const MAX_INHERITED_FILES: u64 = 1 << 20;
 
@@ -188,6 +135,7 @@ const HOST_SOCKETS_RULE: &str =
 
 pub struct PersonTerminal<'a> {
     pub shell: &'a Path,
+    pub args: &'a [String],
     pub workspace: &'a Path,
     pub writable: &'a [PathBuf],
     pub home: &'a Path,
@@ -270,8 +218,12 @@ fn person_pty_command(
     let mut command = std::process::Command::new(crate::files::sandbox::macos::SANDBOX_EXEC);
     command
         .args(crate::files::sandbox::macos::arguments(&profile, &defines))
-        .arg(terminal.shell)
-        .arg("-l");
+        .arg(terminal.shell);
+    if terminal.args.is_empty() {
+        command.arg("-l");
+    } else {
+        command.args(terminal.args);
+    }
     command
         .current_dir(terminal.workspace)
         .env_clear()

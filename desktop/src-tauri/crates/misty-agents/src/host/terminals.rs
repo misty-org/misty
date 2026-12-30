@@ -5,8 +5,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use misty_core::pty::{native_pty_system, MasterPty, PtySize};
 use misty_core::protocol::{AgentState, HostError, HostEvent, TerminalInfo};
+use misty_core::pty::{native_pty_system, MasterPty, PtySize};
 
 use crate::host::clients::Clients;
 use crate::host::notify::Notices;
@@ -1599,8 +1599,9 @@ impl Terminals {
     fn forget_later(self: &Arc<Self>, terminal: Arc<Terminal>, after: Duration) {
         let id = terminal.id.clone();
         let terminals = Arc::downgrade(self);
-        let spawned =
-            crate::host::terminal::thread_spawn::spawn_named("misty-host-terminal-closed", move || {
+        let spawned = crate::host::terminal::thread_spawn::spawn_named(
+            "misty-host-terminal-closed",
+            move || {
                 std::thread::sleep(after);
                 let Some(terminals) = terminals.upgrade() else {
                     return;
@@ -1612,7 +1613,8 @@ impl Terminals {
                 {
                     open.remove(&terminal.id);
                 }
-            });
+            },
+        );
         if let Err(error) = spawned {
             tracing::warn!(%error, "couldn't keep a closed terminal for a moment");
             lock(&self.open).remove(&id);
@@ -1781,8 +1783,9 @@ impl Terminals {
 
     fn spawn_detector(self: &Arc<Self>, terminal: Arc<Terminal>, changes: mpsc::Receiver<()>) {
         let terminals = Arc::downgrade(self);
-        let spawned =
-            crate::host::terminal::thread_spawn::spawn_named("misty-host-terminal-detect", move || {
+        let spawned = crate::host::terminal::thread_spawn::spawn_named(
+            "misty-host-terminal-detect",
+            move || {
                 while changes.recv().is_ok() {
                     let began = Instant::now();
                     loop {
@@ -1797,7 +1800,8 @@ impl Terminals {
                     };
                     terminals.detect(&terminal);
                 }
-            });
+            },
+        );
         if let Err(error) = spawned {
             tracing::warn!(%error, "couldn't watch a terminal for agents");
         }
@@ -2065,13 +2069,26 @@ fn locale(env: &[(String, String)]) -> String {
     reason = "checks that the person's login shell is a program before starting it"
 )]
 fn shell_of(env: &[(String, String)]) -> PathBuf {
+    let cfg = misty_core::project::shell_config::read_shell_config();
     #[cfg(windows)]
     {
+        if cfg.wsl_distro.is_some() {
+            return PathBuf::from("wsl.exe");
+        }
+        if let Some(prog) = cfg.program.as_deref().filter(|s| !s.is_empty()) {
+            return PathBuf::from(prog);
+        }
         let _ = env;
         crate::engine::run_env::windows_shell()
     }
     #[cfg(not(windows))]
     {
+        if let Some(prog) = cfg.program.as_deref().filter(|s| !s.is_empty()) {
+            let candidate = PathBuf::from(prog);
+            if candidate.is_absolute() && candidate.is_file() {
+                return candidate;
+            }
+        }
         env.iter()
             .find(|(name, _)| name == "SHELL")
             .map(|(_, value)| PathBuf::from(value))
@@ -2138,6 +2155,12 @@ fn terminal_env(given: &[(String, String)], home: &Path) -> Vec<(String, String)
         "SHELL".into(),
         shell_of(given).to_string_lossy().into_owned(),
     ));
+    let shell_cfg = misty_core::project::shell_config::read_shell_config();
+    for (k, v) in shell_cfg.env {
+        if !k.is_empty() && k != "TERM_PROGRAM" {
+            env.push((k, v));
+        }
+    }
     env.push(("TERM".into(), "xterm-256color".into()));
     env.push(("COLORTERM".into(), "truecolor".into()));
     env.push(("TERM_PROGRAM".into(), "Misty".into()));
@@ -2165,8 +2188,10 @@ fn start(
         .as_raw_fd()
         .ok_or_else(|| HostError::Failed("A terminal could not be opened.".into()))?;
     let shell = shell_of(env);
+    let shell_cfg = misty_core::project::shell_config::read_shell_config();
     let terminal = misty_core::files::sandbox::seatbelt::PersonTerminal {
         shell: &shell,
+        args: &shell_cfg.args,
         workspace: folder,
         writable,
         home,
@@ -2194,6 +2219,7 @@ fn start(
     env: &[(String, String)],
     scope: LaunchScope,
 ) -> Result<Running, HostError> {
+    let shell_cfg = misty_core::project::shell_config::read_shell_config();
     let mut command = misty_core::pty::CommandBuilder::new(shell_of(env));
     if scope != LaunchScope::Desktop {
         command.env_clear();
@@ -2213,10 +2239,21 @@ fn start(
             }
         }
     }
-    #[cfg(not(windows))]
-    {
-        command.arg("-l");
-        command.arg("-i");
+    #[cfg(windows)]
+    if let Some(ref distro) = shell_cfg.wsl_distro {
+        command.arg("-d");
+        command.arg(distro);
+    }
+    if !shell_cfg.args.is_empty() {
+        for flag in &shell_cfg.args {
+            command.arg(flag);
+        }
+    } else {
+        #[cfg(not(windows))]
+        {
+            command.arg("-l");
+            command.arg("-i");
+        }
     }
     command.cwd(folder);
     for (name, value) in env {
@@ -2387,12 +2424,14 @@ mod tests {
         }
         let snapshot = screen_with(vt).snapshot();
         assert!(snapshot.len() <= SNAPSHOT_MOST + 4096);
-        assert!(misty_core::protocol::wire::encode_frame(&HostEvent::TerminalSnapshot {
-            id: "t".into(),
-            seq: 0,
-            ansi: snapshot,
-        })
-        .is_ok());
+        assert!(
+            misty_core::protocol::wire::encode_frame(&HostEvent::TerminalSnapshot {
+                id: "t".into(),
+                seq: 0,
+                ansi: snapshot,
+            })
+            .is_ok()
+        );
     }
 
     #[test]

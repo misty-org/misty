@@ -40,7 +40,8 @@ pub(super) fn open(db: &Path) -> rusqlite::Result<Option<Connection>> {
     if !misty_core::files::fs::is_file(db) {
         return Ok(None);
     }
-    let connection = misty_core::files::fs::open_sqlite_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let connection =
+        misty_core::files::fs::open_sqlite_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     connection.busy_timeout(std::time::Duration::from_secs(2))?;
     Ok(Some(connection))
 }

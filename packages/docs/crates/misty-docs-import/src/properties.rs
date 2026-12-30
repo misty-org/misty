@@ -35,9 +35,7 @@ const MAX_TAB_POS_TWIPS: i32 = 31_680;
 ///
 /// `num` is the list tab (`§17.3.1.37`): the stop a numbering level places
 /// between its marker and the paragraph text. It is **left-aligned**, so it maps
-/// to [`TabAlignment::Start`] alongside `start`/`left`. ONLYOFFICE resolves it the
-/// same way — their OOXML-to-ODF path sends `tabjcNum` to `style_type::Left`,
-/// next to `tabjcStart` and `tabjcLeft` (behaviour only; nothing copied).
+/// to [`TabAlignment::Start`] alongside `start`/`left`.
 ///
 /// `clear` is not an alignment but a suppression of an inherited or default stop
 /// at the same position, which the model carries as [`TabAlignment::Clear`].
@@ -525,8 +523,8 @@ pub(crate) fn apply_paragraph_property(
         // and an explicit `w:val="0"` is a CANCELLATION that must survive the
         // cascade rather than read as silence. Before this arm existed the element
         // reached `body.rs`'s long-tail `report_element` and was reported as
-        // `OmittedNotRetained` — a named loss, not a silent one, which is what
-        // `docs/154` §3.4 could not determine for want of a fixture.
+        // `OmittedNotRetained` — a named loss, not a silent one, which is what the
+        // design could not determine for want of a fixture.
         b"collapsed" => {
             properties.collapsed = Some(is_true(attribute_value(element, b"val").as_deref()))
         }
@@ -1129,7 +1127,7 @@ mod tests {
         }
     }
 
-    /// `docs/105` FID-L-18. `w:jc="distribute"` asks for inter-*character*
+    /// `w:jc="distribute"` asks for inter-*character*
     /// distribution; the model has only inter-word `Justify`, and the exporter
     /// writes `both` back. Keeping `Justify` is the right approximation, but the
     /// element must still come back **not fully mapped** so the caller records a

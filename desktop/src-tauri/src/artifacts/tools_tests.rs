@@ -112,13 +112,10 @@ use misty_core::storage::store::Store;
 async fn made(
     server: &crate::server_api::Server,
     name: &str,
-    thread: &str,
     path: &str,
     body: &[u8],
 ) -> crate::artifacts::Artifact {
     let tags = Tags {
-        agent_id: "scout",
-        thread_id: thread,
         path,
         place: Default::default(),
     };
@@ -138,7 +135,7 @@ async fn made(
 async fn reading_opens_the_asked_version_into_the_artifacts_folder() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
-    let first = made(&server, "Q3: plan.md", "th", "", b"first").await;
+    let first = made(&server, "Q3: plan.md", "", b"first").await;
     for body in [b"second".as_slice(), b"third", b"fourth"] {
         crate::artifacts::add_version(
             &server,
@@ -326,7 +323,7 @@ async fn an_upload_never_overwrites_a_newer_version() {
 async fn opening_an_artifact_brings_it_into_outputs_linked_to_it() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
-    let theirs = made(&server, "plan.md", "elsewhere", "plan.md", b"plan").await;
+    let theirs = made(&server, "plan.md", "plan.md", b"plan").await;
     let root = run_folder();
     std::fs::write(root.path().join("outputs/plan.md"), b"mine").unwrap();
     let db = store(&root);
@@ -446,7 +443,7 @@ async fn a_save_that_cannot_happen_says_why() {
 async fn listing_shows_the_space_s_artifacts_or_only_this_agent_s() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
-    let one = made(&server, "chart.png", "th", "out/chart.png", b"png").await;
+    let one = made(&server, "chart.png", "out/chart.png", b"png").await;
     let run = place(None);
 
     let all = list(&server, &run, &json!({})).await.unwrap();

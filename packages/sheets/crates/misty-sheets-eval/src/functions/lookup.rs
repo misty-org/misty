@@ -1,7 +1,7 @@
 //! Lookup and reference: the `*LOOKUP` family, `INDEX`/`MATCH`, `OFFSET`,
 //! `ROW`/`COLUMN` and `GETPIVOTDATA`.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -61,7 +61,7 @@ pub(crate) fn eval_range_2d(
 /// otherwise by case-insensitive text (matches the engine's comparison rules).
 pub(crate) fn loose_cmp(a: &Value, b: &Value) -> Option<Ordering> {
     match (numeric_of(a), numeric_of(b)) {
-        // The same equality `=` uses (`XL-FEAT-011`).
+        // The same equality `=` uses.
         (Some(x), Some(y)) => crate::approx::approx_cmp(x, y),
         _ => {
             let sa = a.as_text().unwrap_or_default().to_uppercase();
@@ -183,7 +183,7 @@ pub(crate) fn eval_index(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) ->
             }
         }
     };
-    // 0 is "all of it" on that axis (XL-FEAT-153): Excel's INDEX returns the
+    // 0 is "all of it" on that axis: Excel's INDEX returns the
     // whole column for row 0, the whole row for column 0, and the whole range
     // for both. A single cell left over stays a plain value.
     if row < 0 || col < 0 || row as usize > grid.rows || col as usize > grid.cols {
@@ -279,7 +279,7 @@ pub(crate) fn eval_choose(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) -
     let choices = &args[1..];
     // An array of indexes picks per element: `CHOOSE({1,2},A1:A3,B1:B3)` is
     // the 3x2 block of both columns, which is how a formula puts a column to
-    // the left of another (XL-FEAT-014). Not a lift: only the choices the
+    // the left of another. Not a lift: only the choices the
     // indexes name are evaluated, so CHOOSE stays lazy in the rest.
     let index = match ev.eval_expr_array(sheet, &args[0]) {
         Value::Array { rows, cols, cells } => {
@@ -365,7 +365,7 @@ pub(crate) fn eval_dim(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr], rows
     match args.first() {
         // Measured between the *resolved* corners. A stored endpoint is an
         // offset from this cell unless `$`-anchored, so subtracting raw fields
-        // of `A$1:A5` mixed an address with an offset (`XL-FEAT-132`).
+        // of `A$1:A5` mixed an address with an offset.
         Some(Expr::Range(a, b)) => match (a.resolve(ev.origin()), b.resolve(ev.origin())) {
             (Some(a), Some(b)) => {
                 let n = if rows {
@@ -504,7 +504,7 @@ pub(crate) fn eval_lookup(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) -
         return Value::Error(e);
     }
     // An array rather than a range — `LOOKUP(2,{1,2,3},{"a","b","c"})`, an
-    // array constant or a computed array (XL-FEAT-014).
+    // array constant or a computed array.
     if !matches!(args[1], Expr::Range(..) | Expr::StructuredRef { .. }) {
         return lookup_in_arrays(ev, sheet, &target, args);
     }
@@ -610,7 +610,7 @@ pub(crate) fn range_cells(
                 ),
             )
         }
-        // A defined name for a range is that range (`XL-FEAT-137`). One level
+        // A defined name for a range is that range. One level
         // only, and only for a name that *is* a reference: a name for a
         // formula has no cells to visit.
         Expr::Name(name) => {

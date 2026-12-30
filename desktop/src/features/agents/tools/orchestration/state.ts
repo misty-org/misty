@@ -3,7 +3,11 @@
 import { followUpPlan, quotedPreviousAnswer } from "./worker_follow_up";
 import type { WorkerArchive } from "./worker_output";
 import type { Command, MessageType, TaskStatus, WorkerPlacement } from "./contract";
-import { workerSelection, type WorkerSelection } from "./worker_selection";
+import {
+  appendModelSelectionGuideToContext,
+  workerSelection,
+  type WorkerSelection,
+} from "./worker_selection";
 import { buildOrchestrationTaskDisplayMetadata } from "./orchestration_task_display";
 import { abbreviateOrchestrationTasks } from "./orchestration_task_summary";
 import { describeMutationRequestState } from "./orchestration_mutation_request";
@@ -37,7 +41,6 @@ export interface Dispatch extends WorkerSelection {
   answer?: string;
   error?: string;
   state?: string;
-  browser: boolean;
   worktree?: WorkerPlacement;
   keepOpen?: boolean;
   abandoned?: boolean;
@@ -329,6 +332,7 @@ export function applyCommand(
   caller: Caller,
   input: Exclude<Command, { action: "worker-read" }>,
   receipt?: Receipt,
+  modelSelectionGuide?: string,
 ): Record<string, unknown> {
   const { parentId, actor } = caller;
   if (input.action === "send" && input.followUp && caller.workerId)
@@ -458,7 +462,7 @@ export function applyCommand(
         throw deny("Only ready tasks can start.");
       if (follow) task.parent = follow.latest.task;
       const dispatch = key("dispatch");
-      const brief = [
+      const baseBrief = [
         "Misty coordinator run " + run.id,
         "Task " + task.id,
         "Dispatch " + dispatch,
@@ -468,7 +472,8 @@ export function applyCommand(
           .filter((g) => g.task === task.id && g.resolution)
           .map((g) => g.question + " — " + g.resolution),
       ].join("\n");
-      if (brief.length > 8000) throw deny("Shorten the decision context before dispatch.");
+      if (baseBrief.length > 8000) throw deny("Shorten the decision context before dispatch.");
+      const brief = appendModelSelectionGuideToContext(baseBrief, modelSelectionGuide, 8000);
       const row: Dispatch = {
         id: dispatch,
         task: task.id,
@@ -478,7 +483,6 @@ export function applyCommand(
         engine: input.engine,
         model: input.model,
         effort: input.effort,
-        browser: input.browser ?? false,
         worktree: input.worktree,
         ...workerSelection(input),
         keepOpen: input.keepOpen,

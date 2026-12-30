@@ -201,6 +201,7 @@ export async function serviceTool(
   name: string;
   description: string;
   schema: unknown;
+  reads: boolean;
   run(input: Params): Promise<unknown>;
 }> {
   const module = await host.service(type);
@@ -221,6 +222,7 @@ export async function serviceTool(
   return {
     name: id,
     description: tool.description,
+    reads: tool.effect === "read",
     schema: {
       type: "object",
       properties: Object.fromEntries(

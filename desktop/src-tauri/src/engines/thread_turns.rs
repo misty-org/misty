@@ -2,8 +2,9 @@ use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
-use serde::{Deserialize, Serialize};
+pub(crate) use misty_core::clock::now_ms;
 use misty_core::storage::store::Store;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, Webview};
 
 use crate::agents::run_control::turn_rewind;
@@ -15,46 +16,71 @@ pub use working_file::WorkingFileRequest;
 
 const ROOT: &str = "threads";
 const TURNS: &str = "turns";
-const STATE: &str = "state.json";
-const TURN: &str = "turn.json";
-const ARTIFACTS: &str = "artifacts.json";
-const BEFORE: &str = "before";
-const AFTER: &str = "after";
+pub(crate) const STATE: &str = "state.json";
+pub(crate) const TURN: &str = "turn.json";
+pub(crate) const ARTIFACTS: &str = "artifacts.json";
+pub(crate) const BEFORE: &str = "before";
+pub(crate) const AFTER: &str = "after";
+const NATIVE_RESUME: &str = "native_resume.json";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct Progress {
-    current: u64,
-    last: u64,
+pub(crate) struct Progress {
+    pub(crate) current: u64,
+    pub(crate) last: u64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct FileRecord {
-    path: String,
-    before: bool,
-    after: bool,
+pub(crate) struct FileRecord {
+    pub(crate) path: String,
+    pub(crate) before: bool,
+    pub(crate) after: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct TurnRecord {
-    n: u64,
-    run_id: String,
-    account: String,
-    folder: String,
-    before: Option<String>,
-    after: Option<String>,
-    files: Vec<FileRecord>,
+pub(crate) struct TurnRecord {
+    pub(crate) n: u64,
+    pub(crate) run_id: String,
+    pub(crate) account: String,
+    pub(crate) folder: String,
+    pub(crate) before: Option<String>,
+    pub(crate) after: Option<String>,
+    pub(crate) files: Vec<FileRecord>,
     #[serde(default)]
-    started_ms: i64,
+    pub(crate) started_ms: i64,
     #[serde(default)]
-    ended_ms: i64,
+    pub(crate) ended_ms: i64,
+    #[serde(default)]
+    pub(crate) native_turn_id: Option<String>,
+    #[serde(default)]
+    pub(crate) native_message_id: Option<String>,
+    #[serde(default)]
+    pub(crate) reverted_at_ms: Option<i64>,
+    #[serde(default)]
+    pub(crate) reverted_files: Vec<String>,
+    #[serde(default)]
+    pub(crate) reverted_artifacts: Vec<String>,
+    #[serde(default)]
+    pub(crate) engine_rolled_back: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct ArtifactRecord {
-    id: String,
-    space: String,
-    before: u64,
-    after: u64,
+pub(crate) struct ArtifactRecord {
+    pub(crate) id: String,
+    pub(crate) space: String,
+    pub(crate) before: u64,
+    pub(crate) after: u64,
+}
+
+/// Deferred native fork or rollback resume parameters kept per conversation so they survive restart.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PendingNativeResume {
+    pub(crate) account: String,
+    pub(crate) engine: String,
+    pub(crate) folder: String,
+    pub(crate) session: misty_agents::engine::adapter::NativeSession,
+    #[serde(default)]
+    pub(crate) rollback_before_turn: Option<String>,
 }
 
 struct Open {
@@ -64,8 +90,10 @@ struct Open {
 
 static OPEN: LazyLock<Mutex<HashMap<String, Open>>> = LazyLock::new(Default::default);
 static OPEN_BY_THREAD: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Default::default);
+static NATIVE_BY_RUN: LazyLock<Mutex<HashMap<String, (Option<String>, Option<String>)>>> =
+    LazyLock::new(Default::default);
 
-fn thread_lock(conversation: &str) -> Arc<tokio::sync::Mutex<()>> {
+pub(crate) fn thread_lock(conversation: &str) -> Arc<tokio::sync::Mutex<()>> {
     static LOCKS: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> =
         LazyLock::new(Default::default);
     LOCKS
@@ -88,23 +116,23 @@ pub(crate) fn root(db: &Store) -> Option<PathBuf> {
     data_dir(db).map(|data| data.join(ROOT))
 }
 
-fn thread_dir(db: &Store, conversation: &str) -> Result<PathBuf, String> {
+pub(crate) fn thread_dir(db: &Store, conversation: &str) -> Result<PathBuf, String> {
     let root = root(db).ok_or("Misty couldn't find its data folder.")?;
     Ok(root.join(super::chat_folder::folder_name(conversation)?))
 }
 
-fn turns_dir(db: &Store, conversation: &str) -> Result<PathBuf, String> {
+pub(crate) fn turns_dir(db: &Store, conversation: &str) -> Result<PathBuf, String> {
     Ok(thread_dir(db, conversation)?.join(TURNS))
 }
 
-fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> T {
+pub(crate) fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> T {
     misty_core::files::fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
 
-fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+pub(crate) fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         misty_core::files::fs::create_dir_all(parent).map_err(text)?;
     }
@@ -114,7 +142,7 @@ fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     misty_core::files::fs::rename(&partial, path).map_err(text)
 }
 
-fn plain(path: &str) -> Option<PathBuf> {
+pub(crate) fn plain(path: &str) -> Option<PathBuf> {
     let path = Path::new(path);
     let fine = !path.as_os_str().is_empty()
         && path
@@ -123,15 +151,87 @@ fn plain(path: &str) -> Option<PathBuf> {
     fine.then(|| path.to_path_buf())
 }
 
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
+pub(crate) fn progress(dir: &Path) -> Progress {
+    read_json(&dir.join(STATE))
 }
 
-fn progress(dir: &Path) -> Progress {
-    read_json(&dir.join(STATE))
+pub(crate) fn folders_match(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    let ca = misty_core::files::fs::canonicalize(Path::new(a)).unwrap_or_else(|_| PathBuf::from(a));
+    let cb = misty_core::files::fs::canonicalize(Path::new(b)).unwrap_or_else(|_| PathBuf::from(b));
+    ca == cb
+}
+
+pub(crate) fn write_pending_resume(
+    db: &Store,
+    conversation: &str,
+    pending: &PendingNativeResume,
+) -> Result<(), String> {
+    let path = thread_dir(db, conversation)?.join(NATIVE_RESUME);
+    write_json(&path, pending)
+}
+
+pub(crate) fn peek_pending_resume(
+    db: &Store,
+    account: &str,
+    conversation: &str,
+    engine: &str,
+    folder: &str,
+) -> Option<PendingNativeResume> {
+    let path = thread_dir(db, conversation).ok()?.join(NATIVE_RESUME);
+    let bytes = misty_core::files::fs::read(&path).ok()?;
+    let pending: PendingNativeResume = serde_json::from_slice(&bytes).ok()?;
+    if pending.account != account || pending.engine != engine {
+        return None;
+    }
+    if !pending.folder.is_empty() && !folders_match(&pending.folder, folder) {
+        return None;
+    }
+    Some(pending)
+}
+
+pub(crate) fn clear_pending_resume(db: &Store, conversation: &str) {
+    if let Ok(dir) = thread_dir(db, conversation) {
+        let _ = misty_core::files::fs::remove_file(dir.join(NATIVE_RESUME));
+    }
+}
+
+pub(crate) fn note_native(
+    run_id: &str,
+    native_turn_id: Option<&str>,
+    native_message_id: Option<&str>,
+) {
+    if run_id.is_empty() || (native_turn_id.is_none() && native_message_id.is_none()) {
+        return;
+    }
+    let mut map = NATIVE_BY_RUN
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let entry = map.entry(run_id.to_owned()).or_default();
+    if let Some(turn_id) = native_turn_id.filter(|id| !id.is_empty()) {
+        entry.0 = Some(turn_id.to_owned());
+    }
+    if let Some(message_id) = native_message_id.filter(|id| !id.is_empty()) {
+        entry.1 = Some(message_id.to_owned());
+    }
+}
+
+pub(crate) fn native_ids_for_run(
+    db: &Store,
+    conversation: &str,
+    run_id: &str,
+) -> Option<(u64, Option<String>, Option<String>)> {
+    let dir = turns_dir(db, conversation).ok()?;
+    let state = progress(&dir);
+    for n in (1..=state.last).rev() {
+        let record: TurnRecord = read_json(&dir.join(n.to_string()).join(TURN));
+        if record.n == n && record.run_id == run_id {
+            return Some((n, record.native_turn_id, record.native_message_id));
+        }
+    }
+    None
 }
 
 pub(crate) async fn begin(
@@ -283,6 +383,10 @@ pub(crate) fn end(app: &AppHandle, run_id: &str) {
     else {
         return;
     };
+    let native_ids = NATIVE_BY_RUN
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .remove(run_id);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let lock = thread_lock(&open.conversation);
@@ -300,6 +404,14 @@ pub(crate) fn end(app: &AppHandle, run_id: &str) {
             }
             let folder = PathBuf::from(&record.folder);
             record.ended_ms = now_ms();
+            if let Some((turn_id, message_id)) = native_ids {
+                if turn_id.is_some() {
+                    record.native_turn_id = turn_id;
+                }
+                if message_id.is_some() {
+                    record.native_message_id = message_id;
+                }
+            }
             if let Ok((root, after)) = turn_rewind::snapshot_of(&handle, &folder) {
                 record.after = Some(after.to_string());
                 record_changes(&root, &mut record, &turn_dir)?;
@@ -356,14 +468,14 @@ pub(crate) fn forget(db: &Store, conversation: &str) {
     }
 }
 
-fn window_account(webview: &Webview) -> Result<String, String> {
+pub(crate) fn window_account(webview: &Webview) -> Result<String, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only a profile's window can rewind a chat.".into());
     }
     account_of_window(webview.label()).ok_or_else(|| "This window has no account.".into())
 }
 
-fn owned_by(dir: &Path, account: &str, last: u64) -> bool {
+pub(crate) fn owned_by(dir: &Path, account: &str, last: u64) -> bool {
     (1..=last).all(|n| {
         let record: TurnRecord = read_json(&dir.join(n.to_string()).join(TURN));
         record.account.is_empty() || record.account == account
@@ -468,7 +580,7 @@ pub(crate) fn file_change(
     })
 }
 
-fn kept(turn_dir: &Path, side: &str, path: &str) -> Option<Vec<u8>> {
+pub(crate) fn kept(turn_dir: &Path, side: &str, path: &str) -> Option<Vec<u8>> {
     misty_core::files::fs::read(turn_dir.join(side).join(plain(path)?)).ok()
 }
 
@@ -534,6 +646,78 @@ fn turn_window(dir: &Path, turn: Option<u64>) -> Option<(i64, i64)> {
     })
 }
 
+fn git_folder_working_changes(root: &Path) -> Vec<FileChange> {
+    if !misty_core::files::fs::is_dir(root) {
+        return Vec::new();
+    }
+    let output = std::process::Command::new("git")
+        .args([
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "status",
+            "--porcelain",
+            "-z",
+            "-uall",
+        ])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .current_dir(root)
+        .output();
+    let Ok(out) = output else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    let mut files = Vec::new();
+    let mut entries = out.stdout.split(|b| *b == 0);
+    while let Some(raw) = entries.next() {
+        if raw.len() < 4 {
+            continue;
+        }
+        let code = &raw[..2];
+        let rel = String::from_utf8_lossy(&raw[3..]).into_owned();
+        if code[0] == b'R' || code[0] == b'C' || code[1] == b'R' || code[1] == b'C' {
+            let _ = entries.next();
+        }
+        if rel.is_empty() || plain(&rel).is_none() {
+            continue;
+        }
+        let full = root.join(&rel);
+        let after = misty_core::files::fs::symlink_metadata(&full)
+            .ok()
+            .filter(|md| !md.file_type().is_symlink() && md.file_type().is_file())
+            .and_then(|_| misty_core::files::fs::read(&full).ok());
+        let before = if code == b"??" {
+            None
+        } else {
+            std::process::Command::new("git")
+                .args([
+                    "-c",
+                    "core.fsmonitor=false",
+                    "-c",
+                    "core.hooksPath=/dev/null",
+                    "show",
+                    &format!("HEAD:{rel}"),
+                ])
+                .env("GIT_TERMINAL_PROMPT", "0")
+                .current_dir(root)
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| o.stdout)
+        };
+        if let Some(change) = file_change(&full, rel, before, after) {
+            files.push(change);
+        }
+        if files.len() >= MOST_FILES {
+            break;
+        }
+    }
+    files
+}
+
 #[tauri::command]
 pub async fn chat_changes(
     app: AppHandle,
@@ -542,6 +726,7 @@ pub async fn chat_changes(
     conversation_id: String,
     turn: Option<u64>,
     working_file: Option<WorkingFileRequest>,
+    extra_roots: Option<Vec<String>>,
 ) -> Result<ChatChanges, String> {
     let account = window_account(&webview)?;
     let db = state.environment.store();
@@ -572,7 +757,7 @@ pub async fn chat_changes(
         if !files.is_empty() {
             places.push(PlaceChanges {
                 kind: "chat",
-                root: folder,
+                root: folder.clone(),
                 files,
             });
         }
@@ -594,6 +779,56 @@ pub async fn chat_changes(
                     root,
                     files,
                 });
+            }
+        }
+        if turn.is_none() {
+            if let Some(roots) = extra_roots {
+                let mut seen: std::collections::HashSet<String> = places
+                    .iter()
+                    .flat_map(|p| {
+                        let raw = p.root.clone();
+                        let canon = misty_core::files::fs::canonicalize(Path::new(&raw))
+                            .ok()
+                            .map(|c| c.to_string_lossy().into_owned());
+                        std::iter::once(raw).chain(canon)
+                    })
+                    .collect();
+                for root_str in roots {
+                    let trimmed = root_str.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    let asked = Path::new(trimmed);
+                    if !asked.is_absolute()
+                        || asked
+                            .components()
+                            .any(|part| matches!(part, Component::ParentDir))
+                    {
+                        continue;
+                    }
+                    let Ok(canon) = misty_core::files::fs::canonicalize(asked) else {
+                        continue;
+                    };
+                    if !misty_core::files::fs::is_dir(&canon) {
+                        continue;
+                    }
+                    // Require the folder to be linked to this account (or covered by an active file grant).
+                    if !crate::engines::store::is_linked(&db, &account, &canon).unwrap_or(false) {
+                        continue;
+                    }
+                    let canon_str = canon.to_string_lossy().into_owned();
+                    if !seen.insert(canon_str.clone()) {
+                        continue;
+                    }
+                    let extra_files = git_folder_working_changes(&canon);
+                    if !extra_files.is_empty() {
+                        places.push(PlaceChanges {
+                            kind: "chat",
+                            root: canon_str,
+                            files: extra_files,
+                        });
+                    }
+                }
             }
         }
         let total: usize = places.iter().map(|place| place.files.len()).sum();

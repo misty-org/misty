@@ -5,6 +5,7 @@ import {
   Hand,
   LockKeyhole,
   MoreHorizontal,
+  PictureInPicture2,
   ScrollText,
   ShieldAlert,
 } from "lucide-react";
@@ -36,6 +37,7 @@ import { searchEngine, webAddress } from "@/features/browser/web_address";
 import { AgentBrowserStage } from "./AgentBrowserStage";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
 import { useAgentBrowser } from "./agent_browser_store";
+import { useAgentBrowserPip } from "./agent_browser_pip_store";
 import { hostAddress } from "./host_address";
 
 /** The pages a chat's agents have open, with the page held while an agent drives it. */
@@ -174,6 +176,23 @@ export function AgentBrowser({ conversationId }: { conversationId: string }) {
           <Button variant="primary" onClick={() => void handBack()}>
             Resume
           </Button>
+        ) : null}
+        {page ? (
+          <IconButton
+            label="Float in Picture-in-Picture"
+            onClick={() =>
+              useAgentBrowserPip.getState().open({
+                conversationId,
+                scope: view.shownScope,
+                viewId: page,
+                url: shown.url,
+                title: shown.title,
+                runId,
+              })
+            }
+          >
+            <PictureInPicture2 />
+          </IconButton>
         ) : null}
         {isChatPage(view.shownScope) ? null : <SignInsButton />}
         <DropdownMenu>

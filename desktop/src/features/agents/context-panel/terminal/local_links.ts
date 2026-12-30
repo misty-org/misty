@@ -11,7 +11,7 @@ import { openTerminalPath, openTerminalUrl } from "./open_target";
 
 // OSC 8 links may hide the real destination behind an unrelated label.
 // Show the canonical target, then recheck the viewer after the dialog closes.
-async function followHyperlink(text: string, active: () => boolean) {
+async function followHyperlink(text: string, active: () => boolean, external = false) {
   if (!active() || !/^https?:\/\//i.test(text)) return;
   let target: string;
   try {
@@ -19,8 +19,10 @@ async function followHyperlink(text: string, active: () => boolean) {
   } catch {
     return;
   }
-  if ((await confirmAction(target, "Open this link in your browser?")) && active())
-    openTerminalUrl(target);
+  if ((await confirmAction(target, "Open this link in your browser?")) && active()) {
+    if (external) openTerminalUrl(target, { external: true });
+    else openTerminalUrl(target);
+  }
 }
 
 /** Local PTYs only. */
@@ -35,7 +37,7 @@ export function localTerminalLinks(
     term.options.linkHandler = {
       activate(event, text) {
         if (event.button !== 0 || event.ctrlKey || !holdsLinkModifier(event, true)) return;
-        void followHyperlink(text, active);
+        void followHyperlink(text, active, event.shiftKey);
       },
     };
   }
@@ -60,7 +62,10 @@ export function localTerminalLinks(
         onActivate: (url) => {
           if (mode === "legacy" || active()) openTerminalUrl(url);
         },
-        localPorts: mode !== "legacy",
+        onActivateExternal: (url) => {
+          if (mode === "legacy" || active()) openTerminalUrl(url, { external: true });
+        },
+        localPorts: true,
       }),
     ),
   );

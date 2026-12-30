@@ -8,9 +8,9 @@
 
 mod body;
 mod chart;
-// The inline container set, declared once for the whole workspace. Its own module for the reason the `docs/109` row gives: the exhaustive
-// match that makes a new `InlineNode` variant a COMPILE ERROR is one screen rather
-// than buried in `body.rs`, and the three descent axes are documented where a
+// The inline container set, declared once for the whole workspace. Its own module for the reason
+// the row gives: the exhaustive match that makes a new `InlineNode` variant a COMPILE ERROR is one
+// screen rather than buried in `body.rs`, and the three descent axes are documented where a
 // reader will find them. `crate::container_audit` is the guard that holds every
 // consumer to it.
 mod containers;

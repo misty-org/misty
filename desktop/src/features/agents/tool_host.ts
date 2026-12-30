@@ -26,3 +26,7 @@ export function openFileTool(path: string, line?: number) {
   void useFilesStore.getState().openFile(path);
   openTool("files");
 }
+export { reloadFolderGrants } from "./context-panel/AgentFolders";
+export { openPathInEditor, useInstalledEditors } from "./context-panel/editor/FavoriteEditor";
+export { InlineDiffEditor } from "./context-panel/panes/InlineDiffEditor";
+export { default as PortsPane, type PortShellRef } from "./context-panel/panes/PortsPane";

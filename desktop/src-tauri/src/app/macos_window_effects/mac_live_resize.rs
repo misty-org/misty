@@ -1,13 +1,12 @@
 use std::cell::{Cell, RefCell};
-use std::ffi::c_void;
+use std::ptr::NonNull;
 use std::rc::Rc;
 
 use misty_cef::chrome::{resize_pages_on_ui_thread, ResizePhase};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{class, msg_send};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSWindow};
-use objc2_foundation::{NSSize, NSString};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSSize, NSString};
 use tauri::{AppHandle, Emitter};
 
 const PARKED_X: f64 = -10_000.0;
@@ -63,8 +62,11 @@ pub fn install(app: &AppHandle) {
     let tracking = Rc::new(Cell::new(0usize));
     let start_window = tracking.clone();
     let resizing_window = tracking.clone();
-    let start = block2::RcBlock::new(move |notification: *mut c_void| unsafe {
-        let window: *mut AnyObject = msg_send![notification as *mut AnyObject, object];
+    let start = block2::RcBlock::new(move |notification: NonNull<NSNotification>| unsafe {
+        let Some(window) = notification.as_ref().object() else {
+            return;
+        };
+        let window = Retained::as_ptr(&window) as *mut AnyObject;
         let Some(mut out) = sit_out(window) else {
             return;
         };
@@ -75,17 +77,23 @@ pub fn install(app: &AppHandle) {
         *started.borrow_mut() = Some(out);
         start_window.set(window as usize);
     });
-    let resize = block2::RcBlock::new(move |notification: *mut c_void| unsafe {
+    let resize = block2::RcBlock::new(move |notification: NonNull<NSNotification>| unsafe {
         if resizing_window.get() == 0 {
             return;
         }
-        let window: *mut AnyObject = msg_send![notification as *mut AnyObject, object];
+        let Some(window) = notification.as_ref().object() else {
+            return;
+        };
+        let window = Retained::as_ptr(&window) as *mut AnyObject;
         if resizing_window.get() == window as usize {
             let _ = resize_pages_on_ui_thread(window as usize, ResizePhase::Update);
         }
     });
-    let end = block2::RcBlock::new(move |notification: *mut c_void| unsafe {
-        let window: *mut AnyObject = msg_send![notification as *mut AnyObject, object];
+    let end = block2::RcBlock::new(move |notification: NonNull<NSNotification>| unsafe {
+        let Some(window) = notification.as_ref().object() else {
+            return;
+        };
+        let window = Retained::as_ptr(&window) as *mut AnyObject;
         if tracking.get() != window as usize {
             return;
         }
@@ -98,30 +106,16 @@ pub fn install(app: &AppHandle) {
         }
     });
     unsafe {
-        let center: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
-        let nil: *mut AnyObject = std::ptr::null_mut();
+        let center = NSNotificationCenter::defaultCenter();
         for (name, block) in [
-            (
-                "NSWindowWillStartLiveResizeNotification",
-                &*start as *const _ as *const c_void,
-            ),
-            (
-                "NSWindowDidResizeNotification",
-                &*resize as *const _ as *const c_void,
-            ),
-            (
-                "NSWindowDidEndLiveResizeNotification",
-                &*end as *const _ as *const c_void,
-            ),
+            ("NSWindowWillStartLiveResizeNotification", &start),
+            ("NSWindowDidResizeNotification", &resize),
+            ("NSWindowDidEndLiveResizeNotification", &end),
         ] {
             let name = NSString::from_str(name);
-            let _: *mut AnyObject = msg_send![
-                center,
-                addObserverForName: &*name,
-                object: nil,
-                queue: nil,
-                usingBlock: block
-            ];
+            let token =
+                center.addObserverForName_object_queue_usingBlock(Some(&name), None, None, block);
+            std::mem::forget(token);
         }
     }
     std::mem::forget(start);

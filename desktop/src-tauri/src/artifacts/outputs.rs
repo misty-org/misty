@@ -1,5 +1,5 @@
-use rusqlite::{params, OptionalExtension};
 use misty_core::storage::store::Store;
+use rusqlite::{params, OptionalExtension};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Link {

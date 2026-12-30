@@ -242,7 +242,7 @@ fn draw(
 
 /// The width, in the path's own units, of one device pixel under `t`: PowerPoint
 /// draws no line thinner than a pixel, so a thin theme line is a solid pixel rather
-/// than a pale smear of coverage (`SHAPE-02`).
+/// than a pale smear of coverage.
 fn hairline(t: &Transform) -> f32 {
     let scale = (t.sx * t.sy - t.kx * t.ky).abs().sqrt();
     if scale.is_finite() && scale > 0.0 {

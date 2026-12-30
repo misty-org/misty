@@ -1,4 +1,4 @@
-//! Windowed layout, steps 2 and 3 of `docs/113` §6: the measure tier and
+//! Windowed layout, steps 2 and 3 of the design: the measure tier and
 //! resumable pagination.
 //!
 //! Both steps rest on one property, and it is the only thing standing between
@@ -569,8 +569,8 @@ fn the_measure_tier_costs_less_than_a_single_shaped_line() {
     );
     // A `Vec` pays for its enum's largest variant on every element, so the
     // rare table-row variant must stay boxed out of the enum or every
-    // paragraph in the document is charged for it — the lesson `docs/111` §4
-    // stage 1b paid for on `BlockNode`. Stated as "the enum is smaller than
+    // paragraph in the document is charged for it — the lesson the design paid
+    // for on `BlockNode`. Stated as "the enum is smaller than
     // its row payload" rather than as a byte count, so the only way to satisfy
     // it is to keep the row out of line.
     assert!(

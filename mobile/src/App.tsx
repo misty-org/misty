@@ -8,7 +8,7 @@ import { AppState, View, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
-import { AutomationScreen } from "./bots/AutomationScreen";
+import { AgentActivityMapScreen } from "./work/AgentActivityMapScreen";
 import { BotScreen } from "./bots/BotScreen";
 import { GroupScreen } from "./bots/GroupScreen";
 import { GroupsScreen } from "./bots/GroupsScreen";
@@ -101,6 +101,7 @@ import { openStart } from "./shell/home_tab";
 import { useBeside } from "./shell/opened";
 import type { Pages } from "./shell/pages";
 import { useTypingEnds } from "./shell/typing_ends";
+import { SharedBuildChatScreen } from "./shared/SharedBuildChatScreen";
 import { SharedChatScreen } from "./shared/SharedChatScreen";
 import { SharedWorkspaceScreen } from "./shared/SharedWorkspaceScreen";
 import { ChannelAccessScreen } from "./spaces/ChannelAccessScreen";
@@ -124,6 +125,20 @@ import { ArchivedScreen } from "./work/ArchivedScreen";
 import { ConversationScreen } from "./work/ConversationScreen";
 import { OverviewScreen } from "./work/OverviewScreen";
 import { TasksScreen as BackgroundTasksScreen } from "./work/TasksScreen";
+import { NewTriggerScreen } from "./automations/NewTriggerScreen";
+import { ReplyDraftScreen } from "./automations/ReplyDraftScreen";
+import { RunQuestionScreen } from "./automations/RunQuestionScreen";
+import { TriggerScreen } from "./automations/TriggerScreen";
+import { TriggersScreen } from "./automations/TriggersScreen";
+import { SwarmPartScreen } from "./swarms/SwarmPartScreen";
+import { SwarmScreen } from "./swarms/SwarmScreen";
+import { SwarmsScreen } from "./swarms/SwarmsScreen";
+import { ByItselfScreen } from "./work/chat_work/ByItselfScreen";
+import { ChatPullScreen } from "./work/chat_work/ChatPullScreen";
+import { MachineScreen } from "./work/chat_work/MachineScreen";
+import { ProofCheckScreen } from "./work/chat_work/ProofCheckScreen";
+import { ProofPictureScreen } from "./work/chat_work/ProofPictureScreen";
+import { ProofScreen } from "./work/chat_work/ProofScreen";
 import { AddWorkspaceScreen } from "./workspaces/AddWorkspaceScreen";
 import { NewWorktreeScreen } from "./workspaces/NewWorktreeScreen";
 import { CleanupScreen } from "./workspaces/CleanupScreen";
@@ -145,7 +160,9 @@ export function App() {
   const beside = useBeside();
   const light = useColorScheme() === "light";
   const base = light ? DefaultTheme : DarkTheme;
-  const { account, stop, check } = useAccount();
+  const account = useAccount((state) => state.account);
+  const stop = useAccount((state) => state.stop);
+  const check = useAccount((state) => state.check);
   const settingUp = useAccount((state) => state.setup.length > 0);
   const { locked, unlocking, error: lockError, onAppStateChange, unlock } = usePresenceLock();
 
@@ -250,15 +267,30 @@ export function App() {
                     <Stack.Screen name="Bot" component={BotScreen} />
                     <Stack.Screen name="NewBot" component={NewBotScreen} />
                     <Stack.Screen name="BotPart" component={PartScreen} />
-                    <Stack.Screen name="BotAutomation" component={AutomationScreen} />
                     <Stack.Screen name="BotJob" component={JobScreen} />
                     <Stack.Screen name="BotJobFile" component={JobFileScreen} />
                     <Stack.Screen name="BotGroups" component={GroupsScreen} />
                     <Stack.Screen name="BotGroup" component={GroupScreen} />
                     <Stack.Screen name="Overview" component={OverviewScreen} />
                     <Stack.Screen name="BackgroundTasks" component={BackgroundTasksScreen} />
+                    <Stack.Screen name="ChatProof" component={ProofScreen} />
+                    <Stack.Screen name="ProofCheck" component={ProofCheckScreen} />
+                    <Stack.Screen name="ProofPicture" component={ProofPictureScreen} />
+                    <Stack.Screen name="ChatPull" component={ChatPullScreen} />
+                    <Stack.Screen name="ByItself" component={ByItselfScreen} />
+                    <Stack.Screen name="Triggers" component={TriggersScreen} />
+                    <Stack.Screen name="NewTrigger" component={NewTriggerScreen} />
+                    <Stack.Screen name="Trigger" component={TriggerScreen} />
+                    <Stack.Screen name="RunQuestion" component={RunQuestionScreen} />
+                    <Stack.Screen name="ReplyDraft" component={ReplyDraftScreen} />
+                    <Stack.Screen name="Swarms" component={SwarmsScreen} />
+                    <Stack.Screen name="Swarm" component={SwarmScreen} />
+                    <Stack.Screen name="SwarmPart" component={SwarmPartScreen} />
+                    <Stack.Screen name="ChatMachine" component={MachineScreen} />
+                    <Stack.Screen name="AgentActivityMap" component={AgentActivityMapScreen} />
                     <Stack.Screen name="SharedWorkspace" component={SharedWorkspaceScreen} />
                     <Stack.Screen name="SharedChat" component={SharedChatScreen} />
+                    <Stack.Screen name="SharedBuildChat" component={SharedBuildChatScreen} />
                     <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
                     <Stack.Screen name="Workspace" component={WorkspaceScreen} />
                     <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />

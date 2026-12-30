@@ -18,6 +18,7 @@ export function StablePaneLayout({
     },
     [],
   );
+  const paneIdsKey = panes.map((pane) => pane.id).join("\0");
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -76,7 +77,7 @@ export function StablePaneLayout({
     observer.observe(root);
     slots.forEach((slot) => observer.observe(slot));
     observed.current = { elements, observer };
-  });
+  }, [paneIdsKey]);
   return (
     <div
       ref={rootRef}

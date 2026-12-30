@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The language text is written in: setting it on a selection and reading it
-//! back per run (`docs/153` `review.proofing-language-selection` and
-//! `text.language-of-selection`, `docs/168` batch 27).
+//! back per run.
 //!
 //! The model has carried `w:lang` since the importer started reading it, and
 //! `languageAt` exposes the language a RANGE agrees on. Two things were
@@ -13,9 +12,7 @@
 //!   operation — one undo step, tracked in Suggesting mode through the same
 //!   `suggestCharacterFormat` lowering, and transformed by OT with every other
 //!   character property. No new operation exists for it, so none needs a
-//!   registry twin. ONLYOFFICE does the same: `asc_docs_api.put_TextPrLang` is
-//!   an `AddToParagraph(ParaTextPr({Lang}))`, a text-property change like bold
-//!   (`sdkjs/word/api.js:3569-3579`).
+//!   registry twin.
 //! - **Reading it per run.** A paragraph that mixes languages answers `""` to
 //!   `languageAt` by design, and the spell checker then fell back to the
 //!   document default for every word in it — so the French phrase a user had

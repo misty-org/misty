@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
-import type { FileEntry } from "@/features/files";
+import type { FileEntry } from "@/features/file-access";
 import { dispatchShortcutEvent } from "@/features/shortcuts";
 import { FilesPage } from "@/features/file-manager/FilesPage";
 import { setCut } from "@/features/file-manager/store/cut_store";
 import { useSavedTabs } from "@/features/file-manager/store/saved_tabs";
-import { useTransfers } from "@/features/file-manager/transfers";
-import { useAlbums } from "@/features/file-manager/use_albums";
-import { useGrantStore } from "@/features/file-manager/use_disk_grant";
+import { useTransfers } from "@/features/file-manager/transfers/transfers";
+import { useAlbums } from "@/features/file-manager/views/use_albums";
+import { useGrantStore } from "@/features/file-manager/settings/use_disk_grant";
 import { answer, resetNative } from "./native";
 
 export const when = Date.UTC(2026, 3, 1);

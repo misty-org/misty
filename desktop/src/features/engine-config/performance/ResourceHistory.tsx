@@ -1,8 +1,11 @@
-// Never enumerate processes or include command lines in samples.
-import { useEffect, useRef, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { RefreshCw, Skull, Square } from "lucide-react";
 import {
+  Badge,
+  ChoiceGroup,
+  ConfirmDeleteDialog,
   Disclosure,
+  IconButton,
   Meter,
   OptionSelect,
   PaneLoading,
@@ -13,12 +16,21 @@ import {
   TableHeader,
   TableRow,
   Text,
+  notify,
 } from "@misty/ui";
 import { DesktopSettingsSection as Section, DesktopSettingsRow as Row } from "@/features/settings";
-import { readHostResources, type HostResources } from "@/native/host_resources";
+import {
+  readHostProcesses,
+  readHostResources,
+  stopHostProcess,
+  type HostProcessUsage,
+  type HostResources,
+} from "@/native/host_resources";
 import { formatBytes } from "@/shared/lib/format";
 
 type Sample = HostResources & { time: number };
+type ProcessFilter = "all" | "agent" | "shell" | "vm";
+
 const periods = [
   { value: "1", label: "1 minute" },
   { value: "5", label: "5 minutes" },
@@ -28,10 +40,14 @@ const percent = (value: number) => value.toFixed(1) + "%";
 
 export function ResourceHistory() {
   const [period, setPeriod] = useState("5");
+  const [filter, setFilter] = useState<ProcessFilter>("all");
   const [samples, setSamples] = useState<Sample[]>([]);
+  const [processes, setProcesses] = useState<HostProcessUsage[]>([]);
+  const [killing, setKilling] = useState<HostProcessUsage | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
   const refresh = useRef(() => {});
+
   useEffect(() => {
     let alive = true;
     let pending = false;
@@ -40,7 +56,10 @@ export function ResourceHistory() {
       pending = true;
       setBusy(true);
       try {
-        const result = await readHostResources();
+        const [result, procs] = await Promise.all([
+          readHostResources(),
+          readHostProcesses().catch(() => [] as HostProcessUsage[]),
+        ]);
         if (!alive) return;
         const time = Date.now();
         setSamples((previous) =>
@@ -49,6 +68,7 @@ export function ResourceHistory() {
             180,
           ),
         );
+        setProcesses(procs);
         setError(false);
       } catch {
         if (alive) setError(true);
@@ -68,14 +88,34 @@ export function ResourceHistory() {
       document.removeEventListener("visibilitychange", tick);
     };
   }, []);
+
+  const visibleProcesses = useMemo(
+    () => processes.filter((proc) => (filter === "all" ? true : proc.kind === filter)).slice(0, 40),
+    [filter, processes],
+  );
+
+  const actProcess = async (proc: HostProcessUsage, force: boolean) => {
+    try {
+      await stopHostProcess(proc.pid, force);
+      notify({ message: `${force ? "Killed" : "Stopped"} ${proc.name} (PID ${proc.pid}).` });
+      refresh.current();
+    } catch (cause) {
+      notify({
+        tone: "error",
+        message: cause instanceof Error ? cause.message : String(cause),
+      });
+    }
+  };
+
   const current = samples[0];
   const recent = samples.filter(
     (item) => current && current.time - item.time < Number(period) * 60_000,
   );
+
   return (
     <Section
       title="Resource history"
-      description="System-wide CPU and memory use, sampled every five seconds while this page is visible."
+      description="System-wide CPU and memory use plus per-process breakdown for agents, shells, and VMs."
       action={{
         label: "Refresh resource history",
         icon: RefreshCw,
@@ -113,6 +153,110 @@ export function ResourceHistory() {
               </Text>
             </div>
           </Row>
+
+          <Row
+            label="Running processes"
+            description="Filter by category, stop gracefully, or force kill."
+            stacked
+          >
+            <div className="flex w-full flex-col gap-2">
+              <ChoiceGroup<ProcessFilter>
+                label="Process category"
+                size="sm"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "all", label: `All (${processes.length})` },
+                  {
+                    value: "agent",
+                    label: `Agents (${processes.filter((p) => p.kind === "agent").length})`,
+                  },
+                  {
+                    value: "shell",
+                    label: `Shells (${processes.filter((p) => p.kind === "shell").length})`,
+                  },
+                  {
+                    value: "vm",
+                    label: `VMs (${processes.filter((p) => p.kind === "vm").length})`,
+                  },
+                ]}
+              />
+              {visibleProcesses.length === 0 ? (
+                <Text size="meta" tone="muted">
+                  No matching active processes.
+                </Text>
+              ) : (
+                <Table aria-label="Running processes">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Process</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>CPU</TableHead>
+                      <TableHead>Memory</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visibleProcesses.map((proc) => (
+                      <TableRow key={proc.pid}>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <Text size="meta">{proc.name}</Text>
+                            <Text size="caption" tone="muted" className="tabular-nums">
+                              PID {proc.pid}
+                            </Text>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            tone={
+                              proc.kind === "agent"
+                                ? "blue"
+                                : proc.kind === "vm"
+                                  ? "violet"
+                                  : proc.kind === "shell"
+                                    ? "green"
+                                    : undefined
+                            }
+                          >
+                            {proc.kind}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="tabular-nums">{percent(proc.cpuPercent)}</TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatBytes(proc.memoryBytes)}
+                        </TableCell>
+                        <TableCell>
+                          {proc.stoppable ? (
+                            <div className="flex items-center gap-1">
+                              <IconButton
+                                label={`Stop ${proc.name}`}
+                                onClick={() => void actProcess(proc, false)}
+                              >
+                                <Square />
+                              </IconButton>
+                              <IconButton
+                                label={`Force kill ${proc.name}`}
+                                variant="danger"
+                                onClick={() => setKilling(proc)}
+                              >
+                                <Skull />
+                              </IconButton>
+                            </div>
+                          ) : (
+                            <Text size="caption" tone="muted">
+                              Core
+                            </Text>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+          </Row>
+
           <Row
             label="Sample period"
             description={"Last checked at " + new Date(current.time).toLocaleTimeString()}
@@ -144,6 +288,19 @@ export function ResourceHistory() {
               </TableBody>
             </Table>
           </Disclosure>
+          <ConfirmDeleteDialog
+            open={Boolean(killing)}
+            onOpenChange={(next) => !next && setKilling(null)}
+            title={`Force kill ${killing?.name ?? "process"}?`}
+            what={`PID ${killing?.pid ?? ""} will be terminated immediately (SIGKILL). Unsaved work in that process will be lost.`}
+            confirmLabel="Force kill"
+            onConfirm={async () => {
+              if (!killing) return;
+              const target = killing;
+              setKilling(null);
+              await actProcess(target, true);
+            }}
+          />
         </>
       )}
     </Section>

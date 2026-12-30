@@ -260,7 +260,7 @@ fn first_column_of(layout: &PaginatedLayout, id: u64) -> (usize, i32) {
         .expect("the fragment is placed")
 }
 
-/// `109` FID-L-29 in a section whose columns differ in width. A paragraph that
+/// Keep with next in a section whose columns differ in width. A paragraph that
 /// does not fit the space left is moved WHOLE to a next column of a different
 /// width (its lines are shaped per column width), so counting only the
 /// paragraph's head lines for the keep group must not let the paragraph move

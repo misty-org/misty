@@ -13,15 +13,13 @@ it("rebuilds a reply's timeline from what its run kept", () => {
     { id: "1", type: "tool.started", toolCallId: "c1", toolName: "web.fetch" },
     { id: "2", type: "tool.completed", toolCallId: "c1", toolName: "web.fetch" },
     { id: "3", type: "tool.started", toolCallId: "c2", toolName: "shell.run" },
-    { id: "4", type: "notebook.updated", notebook: { plan: "p", findings: "f" } },
-    { id: "5", type: "delegation.updated", delegation: { children: [] } },
+    { id: "4", type: "delegation.updated", delegation: { children: [] } },
   ] as unknown as AiInvocationEvent[];
   const progress = progressOf(events);
   expect(progress.items.map((item) => item.type === "tool" && [item.id, item.state])).toEqual([
     ["c1", "completed"],
     ["c2", expect.not.stringMatching("running")],
   ]);
-  expect(progress.notebook).toEqual({ plan: "p", findings: "f" });
   expect(progress.subagents).toEqual([]);
 });
 

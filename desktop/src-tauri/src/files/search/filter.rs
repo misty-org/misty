@@ -12,8 +12,8 @@ use std::{
 
 pub(super) const MAX_DEPTH: usize = 18;
 
-const BURST: Duration = Duration::from_millis(40);
-const PAUSE: Duration = Duration::from_millis(20);
+const BURST: Duration = Duration::from_millis(20);
+const PAUSE: Duration = Duration::from_millis(40);
 
 const GENERATED_DIR_NAMES: &[&str] = &[
     ".git",
@@ -65,8 +65,13 @@ const GENERATED_HOME_DIRS: &[&str] = &[
     ".colima",
     ".orbstack",
     ".misty",
+    ".dartServer",
+    ".pub-cache",
     "AppData",
 ];
+
+/// Go's module cache, inside the folder that also holds the person's own Go code.
+const GO_PACKAGES: (&str, &str) = ("go", "pkg");
 
 const LIBRARY_DOCUMENT_DIRS: &[&str] = &["Mobile Documents", "CloudStorage"];
 
@@ -137,6 +142,20 @@ impl ScanFilter {
             || !misty_core::files::protected::may_read_unasked(path)
     }
 
+    /// Whether `path` is in the home folder but somewhere the index never looks.
+    pub(super) fn never_reads(&self, path: &Path) -> bool {
+        path.starts_with(&self.home) && self.reach(path).is_none()
+    }
+
+    /// The folders of home itself that their owners fill and clean.
+    pub(super) fn generated_areas(&self) -> Vec<PathBuf> {
+        GENERATED_HOME_DIRS
+            .iter()
+            .map(|name| self.home.join(name))
+            .chain([self.home.join(GO_PACKAGES.0).join(GO_PACKAGES.1)])
+            .collect()
+    }
+
     pub(super) fn reach(&self, path: &Path) -> Option<usize> {
         let relative = path.strip_prefix(&self.home).ok()?;
         let mut current = self.home.clone();
@@ -171,6 +190,11 @@ fn generated_home_area(path: &Path, home: &Path) -> bool {
             && components
                 .next()
                 .is_some_and(|third| third.to_string_lossy().starts_with("Misty"));
+    }
+    if first == GO_PACKAGES.0 {
+        return components
+            .next()
+            .is_some_and(|second| second == GO_PACKAGES.1);
     }
     GENERATED_HOME_DIRS.iter().any(|name| first == *name)
 }
@@ -236,6 +260,20 @@ mod tests {
         assert!(filter.excludes(&home.join(".misty")));
         assert!(!filter.excludes(&home.join("Documents/notes.txt")));
         assert!(!filter.excludes(&home.join("Documents/.cargo")));
+        assert!(filter.excludes(&home.join(".dartServer")));
+        assert!(filter.excludes(&home.join("go/pkg")));
+        assert!(!filter.excludes(&home.join("go")));
+        assert!(!filter.excludes(&home.join("go/src")));
+        assert!(!filter.excludes(&home.join("Documents/go/pkg")));
+        assert!(filter
+            .generated_areas()
+            .iter()
+            .all(|area| filter.excludes(area)));
+        assert!(filter.never_reads(&home.join("code/app/target/debug/app")));
+        assert!(!filter.never_reads(&home.join("code/app/main.rs")));
+        assert!(!filter.never_reads(&home));
+        assert!(!filter.never_reads(Path::new("/")));
+        assert!(!filter.never_reads(Path::new("/Volumes/Other/target/file")));
         assert_eq!(filter.reach(&home.join("Documents/a/b.txt")), Some(3));
         assert_eq!(filter.reach(&home.join("code/node_modules/x/y.js")), None);
         assert_eq!(filter.reach(Path::new("/Volumes/Other/file")), None);

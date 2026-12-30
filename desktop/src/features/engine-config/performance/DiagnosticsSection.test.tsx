@@ -9,7 +9,7 @@ import {
   type RequestTrace,
 } from "@/api/client/request_traces";
 import { newClientRequestID } from "@/shared/platform/request_correlation";
-import { settingsAreaEntry } from "@/features/settings/SettingsRegistry";
+import { settingsPage } from "@/features/settings/SettingsRegistry";
 import { searchSettings } from "@/features/settings";
 import { DiagnosticsSection } from "./DiagnosticsSection";
 import { traceDiagnostics } from "./trace_diagnostics";
@@ -21,13 +21,12 @@ vi.mock("@/features/app-windows", async (original) => ({
   useProfileWindowStore: () => host.profile,
   useSpaceWindowStore: () => host.spaceId,
 }));
-vi.mock("@/features/account/core", async (original) => ({
-  ...(await original<object>()),
-  useUserStore: () => host.account,
-}));
+vi.mock("@/shared/lib/signed_in_account", () => ({ useSignedInUserId: () => host.account }));
 
 let observer: ReturnType<typeof followRequestTraces>;
 const sample = { cpuCount: 8, cpuPercent: 12.5, memoryUsed: 4e9, memoryTotal: 8e9 };
+/** What one sample asks the computer. */
+const sampled = [["project_host_resources"], ["project_host_processes"]];
 const path = "/spaces/s/tasks/private?query=secret";
 const trace = (outcome: RequestTrace["outcome"]) => {
   const id = newClientRequestID();
@@ -42,7 +41,11 @@ beforeEach(() => {
     readToken: async () => null,
   });
   observer = followRequestTraces(() => host);
-  host.invoke.mockReset().mockResolvedValue(sample);
+  host.invoke
+    .mockReset()
+    .mockImplementation(async (command: string) =>
+      command === "project_host_resources" ? sample : [],
+    );
 });
 afterEach(() => {
   cleanup();
@@ -51,8 +54,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("offers a dedicated Settings destination and searchable trace, resource and crash entries", () => {
-  expect(settingsAreaEntry("diagnostics")?.id).toBe("diagnostics");
+it("is under the Hub's Health and can be searched for", () => {
+  expect(settingsPage("diagnostics")?.area).toBe("health");
   for (const keyword of ["trace ID", "latency", "memory", "crash log"])
     expect(searchSettings(keyword).some((result) => result.page === "diagnostics")).toBe(true);
 });
@@ -101,7 +104,7 @@ it("filters, inspects and copies only the generated ID, clears history and keeps
     trace(204);
     render(<DiagnosticsSection />);
     await screen.findByText("12.5%");
-    expect(host.invoke.mock.calls).toEqual([["project_host_resources"]]);
+    expect(host.invoke.mock.calls).toEqual(sampled);
     expect(screen.getByText("50.0%")).toBeTruthy();
     expect(screen.queryByText(/secret|private/)).toBeNull();
     const filter = screen.getByLabelText("Filter requests");
@@ -115,8 +118,8 @@ it("filters, inspects and copies only the generated ID, clears history and keeps
     fireEvent.click(screen.getByRole("button", { name: "Clear traces" }));
     expect(requestTraceSnapshot()).toEqual([]);
     expect(screen.queryByText(id)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show in folder" }));
-    expect(host.invoke.mock.calls).toEqual([["project_host_resources"], ["app_reveal_crash_log"]]);
+    fireEvent.click(screen.getByRole("button", { name: "Reveal log file" }));
+    expect(host.invoke.mock.calls).toEqual([...sampled, ["app_reveal_crash_log"]]);
   } finally {
     if (original) Object.defineProperty(navigator, "clipboard", original);
     else Reflect.deleteProperty(navigator, "clipboard");
@@ -136,8 +139,8 @@ it("rejects invalid samples, permits manual retry and stops sampling on unmount"
     await vi.advanceTimersByTimeAsync(5_000);
   });
   expect(screen.getByText("2 samples")).toBeTruthy();
-  expect(host.invoke).toHaveBeenCalledTimes(3);
+  expect(host.invoke).toHaveBeenCalledTimes(3 * sampled.length);
   unmount();
   await vi.advanceTimersByTimeAsync(15_000);
-  expect(host.invoke).toHaveBeenCalledTimes(3);
+  expect(host.invoke).toHaveBeenCalledTimes(3 * sampled.length);
 });

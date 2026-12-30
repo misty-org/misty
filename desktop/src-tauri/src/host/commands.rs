@@ -45,12 +45,17 @@ pub async fn host_going(webview: tauri::Webview) -> Result<HostGoing, String> {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn host_alerts(
     webview: tauri::Webview,
     sounds: bool,
     notices: bool,
     agent_finished: bool,
     agent_needs_input: bool,
+    notify_needs_action: Option<bool>,
+    notify_failure: Option<bool>,
+    notify_done: Option<bool>,
+    notify_info: Option<bool>,
 ) -> Result<(), String> {
     person_window(&webview)?;
     ask(ClientMessage::Settings(HostSettingsPatch {
@@ -58,6 +63,10 @@ pub async fn host_alerts(
         notices: Some(notices),
         agent_finished: Some(agent_finished),
         agent_needs_input: Some(agent_needs_input),
+        notify_needs_action,
+        notify_failure,
+        notify_done,
+        notify_info,
         ..HostSettingsPatch::default()
     }))
     .await
@@ -277,7 +286,8 @@ pub async fn host_remotes_status(
 
     // Always include local machine status first.
     let local_bootstrap =
-        misty_core::protocol::remote::bootstrap_command(&paths.channel, &paths.session).unwrap_or_default();
+        misty_core::protocol::remote::bootstrap_command(&paths.channel, &paths.session)
+            .unwrap_or_default();
     match ask(ClientMessage::Info).await {
         Ok(Reply::Info(info)) => results.push(RemoteMachineStatus {
             name: "This machine".into(),
@@ -321,7 +331,8 @@ pub async fn host_remotes_status(
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| paths.session.clone());
             let bootstrap_command =
-                misty_core::protocol::remote::bootstrap_command(&paths.channel, &session).unwrap_or_default();
+                misty_core::protocol::remote::bootstrap_command(&paths.channel, &session)
+                    .unwrap_or_default();
             let probed = tokio::time::timeout(Duration::from_secs(5), async {
                 let connected = misty_core::protocol::remote::connect_with_options(
                     Path::new("ssh"),
@@ -499,7 +510,8 @@ pub async fn host_remote_attach(
             Reply::Terminal(info) => info.folder.display().to_string(),
             _ => folder_path.display().to_string(),
         };
-        let command = misty_core::protocol::remote::bridge_command(&paths.channel, &effective_session)?;
+        let command =
+            misty_core::protocol::remote::bridge_command(&paths.channel, &effective_session)?;
         return Ok(register_remote_bridge(
             webview,
             remote,

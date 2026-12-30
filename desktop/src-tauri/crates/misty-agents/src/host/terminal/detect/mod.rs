@@ -661,7 +661,9 @@ fn letta_first_arg_after_backend_selection(args: &[String]) -> Option<&str> {
     None
 }
 
-fn is_interactive_letta_process(process: &crate::host::terminal::platform::ForegroundProcess) -> bool {
+fn is_interactive_letta_process(
+    process: &crate::host::terminal::platform::ForegroundProcess,
+) -> bool {
     let parsed_cmdline;
     let argv = if let Some(argv) = process.argv.as_deref() {
         argv
@@ -1228,7 +1230,9 @@ mod tests {
         ))
     }
 
-    fn hermes_installer_capture_from(capture: &str) -> crate::host::terminal::platform::ForegroundJob {
+    fn hermes_installer_capture_from(
+        capture: &str,
+    ) -> crate::host::terminal::platform::ForegroundJob {
         let capture: serde_json::Value = serde_json::from_str(capture).unwrap();
         let info = &capture["result"]["process_info"];
         crate::host::terminal::platform::ForegroundJob {
@@ -1237,13 +1241,15 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|process| crate::host::terminal::platform::ForegroundProcess {
-                    pid: process["pid"].as_u64().unwrap() as u32,
-                    name: process["name"].as_str().unwrap().to_string(),
-                    argv0: Some(process["argv0"].as_str().unwrap().to_string()),
-                    argv: Some(serde_json::from_value(process["argv"].clone()).unwrap()),
-                    cmdline: Some(process["cmdline"].as_str().unwrap().to_string()),
-                })
+                .map(
+                    |process| crate::host::terminal::platform::ForegroundProcess {
+                        pid: process["pid"].as_u64().unwrap() as u32,
+                        name: process["name"].as_str().unwrap().to_string(),
+                        argv0: Some(process["argv0"].as_str().unwrap().to_string()),
+                        argv: Some(serde_json::from_value(process["argv"].clone()).unwrap()),
+                        cmdline: Some(process["cmdline"].as_str().unwrap().to_string()),
+                    },
+                )
                 .collect(),
         }
     }

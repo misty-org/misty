@@ -6,7 +6,7 @@ import {
   agentAccountId,
   startTellingNativeTheAccount,
 } from "@/features/agents/personal/agent_account";
-import { disk, type FolderAnswer, type FolderQuestion } from "@/features/files";
+import { disk, type FolderAnswer, type FolderQuestion } from "@/features/file-access";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 /** The one question about a folder that shows now. Misty sends the next one when it closes. */

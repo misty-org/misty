@@ -147,8 +147,6 @@ export const artifactsAPI = {
     }).then(open),
   removeVersion: (spaceId: string, id: string, version: number) =>
     request(`${artifactPath(spaceId, id)}/versions/${version}`, { method: "DELETE" }),
-  clearHistory: (spaceId: string, id: string) =>
-    request<unknown>(`${artifactPath(spaceId, id)}/versions/clear`, { method: "POST" }).then(open),
   async bytes(spaceId: string, id: string, version?: number): Promise<Uint8Array> {
     const raw = await native<ArrayBuffer>("project_artifact_content", {
       spaceId,
@@ -178,4 +176,51 @@ export const artifactsAPI = {
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   },
+  diskSync: (spaceId: string, workspaceDir: string, artifactIds?: string[]) =>
+    native<DiskSyncResult>("artifact_disk_sync", {
+      spaceId,
+      workspaceDir,
+      artifactIds: artifactIds ?? null,
+    }),
+  diskStatus: (spaceId: string, workspaceDir: string) =>
+    native<DiskArtifactEntry[]>("artifact_disk_status", { spaceId, workspaceDir }),
+  diskPush: (
+    spaceId: string,
+    workspaceDir: string,
+    options?: {
+      slugs?: string[];
+      actorKind?: string;
+      actorAgentLabel?: string;
+      actorConversationId?: string;
+    },
+  ) =>
+    native<DiskPushResult>("artifact_disk_push", {
+      spaceId,
+      workspaceDir,
+      slugs: options?.slugs ?? null,
+      actorKind: options?.actorKind ?? null,
+      actorAgentLabel: options?.actorAgentLabel ?? null,
+      actorConversationId: options?.actorConversationId ?? null,
+    }),
 };
+
+export interface DiskArtifactEntry {
+  slug: string;
+  artifact_id: string | null;
+  name: string;
+  doc_type: string;
+  file_path: string;
+  status: "clean" | "modified" | "new";
+  version: number;
+}
+
+export interface DiskSyncResult {
+  mirror_dir: string;
+  synced: DiskArtifactEntry[];
+  skipped: number;
+}
+
+export interface DiskPushResult {
+  pushed: DiskArtifactEntry[];
+  errors: string[];
+}

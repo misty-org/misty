@@ -59,7 +59,7 @@ impl Numbering {
     /// an abstract carrying `<w:numStyleLink/>` and no `w:lvl` at all, deferring
     /// its levels to a numbering paragraph style — lost the marker on *every*
     /// paragraph of the list, silently, while the renderer had followed that link
-    /// correctly for months (the import-side half of LST-34 is
+    /// correctly for months (the import-side half is
     /// that admitting the reference without moving the model's validator would
     /// have turned the dropped marker into a rejected document).
     ///
@@ -694,30 +694,31 @@ fn on_start(
 /// attribute on an element the parser *does* handle fell through it and was
 /// dropped in silence. `word/numbering.xml` is in the consumed set and is
 /// regenerated from the model on a semantic save, so there is no byte retention
-/// behind these either — they are gone, and the no-silent-loss rule (`SKILL.md`
-/// §12, and competitive advantage #2 in §1) says the report has to say so.
+/// behind these either — they are gone, and the no-silent-loss rule (and
+/// competitive advantage #2 in §1) says the report has to say so.
 ///
 /// What is reported, and why each is a real loss:
 ///
 /// - **`w:lvl@w:tplc`**, only when it is not one to eight hex digits. The
 ///   level's list-template code keys it back to the reader's List Library; Word
 ///   writes one on nearly every authored level (54 in the owner's loan
-///   agreement), and it was reported and dropped until `109` FID-AT-16 modeled
-///   it with `w:lvl@w:tentative` (a placeholder level Word may discard).
+///   agreement), and it was reported and dropped until an earlier change
+///   modeled it with `w:lvl@w:tentative` (a placeholder level Word may
+///   discard).
 /// - **`w:numFmt@w:format`** — the custom number-format picture used when
 ///   `w:val="custom"`. The typed model carries only the token, so the picture
 ///   that decides what the marker actually reads is lost.
 ///
 /// What is deliberately **not** reported, so this does not become a source of
-/// false losses (HF-174 put 621 of those in front of the owner):
+/// false losses (an earlier version put 621 of those in front of the owner):
 ///
 /// - `w:lvl@w:ilvl`, `w:num@w:numId`, `w:abstractNum@w:abstractNumId` and
 ///   `w:lvlOverride@w:ilvl` — every one is consumed and modeled.
 /// - `w:nsid` / `w:tmpl` — dropped **by policy** as List-Library gallery keys
-///   (`crate::noop::carries_no_meaning`, and `docs/35`). They are elements, so
+///   (`crate::noop::carries_no_meaning`). They are elements, so
 ///   they never reached this function; the distinction is recorded here because
 ///   `w:tplc` is the same *kind* of identifier and is nonetheless reported: a
-///   `tplc` sits on a level the user can still see and edit, and `35`'s policy
+///   `tplc` sits on a level the user can still see and edit, and the policy
 ///   row covers only the two abstract-level GUIDs.
 /// - Anything on an element this parser does not model at all: the element
 ///   itself is already one finding, and naming its attributes too would report
@@ -732,7 +733,7 @@ fn report_unmodeled_attributes(reporter: &mut Reporter, local: &[u8], element: &
             reporter.report_attribute(local, attribute);
         }
     }
-    // `w:tplc` and `w:tentative` are modeled since `109` FID-AT-16; a template
+    // `w:tplc` and `w:tentative` are modeled; a template
     // code that is not one to eight hex digits is the one thing still lost.
     if local == b"lvl"
         && attribute_value(element, b"tplc")

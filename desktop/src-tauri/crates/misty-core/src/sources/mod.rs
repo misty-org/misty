@@ -43,6 +43,7 @@ pub mod watch;
 pub mod web;
 mod webdav;
 
+pub(crate) use crate::clock::now_ms;
 pub use model::{Availability, Origin, Source, SourceId, SourceKind};
 #[cfg(feature = "computer")]
 pub use registry::Sources;
@@ -62,7 +63,7 @@ pub enum SourceError {
     Offline(String),
     #[error("The storage refused: check the account's access.")]
     Refused,
-    #[error("The sign-in for this place ended. Sign in to it again in Settings.")]
+    #[error("The sign-in for this place ended. Sign in to it again in Hub, under Storage.")]
     SignedOut,
     #[error("The storage is full.")]
     Full,
@@ -112,13 +113,6 @@ impl From<std::io::Error> for SourceError {
 }
 
 pub type SourceResult<T> = Result<T, SourceError>;
-
-pub(crate) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
-}
 
 #[cfg(feature = "computer")]
 pub(crate) fn millis(time: Option<std::time::SystemTime>) -> i64 {

@@ -197,14 +197,14 @@ it("coalesces resize bursts and persists a continuous burst within two seconds",
   vi.useFakeTimers();
   native.invoke.mockClear();
   for (let i = 0; i < 50; i++)
-    h.workspace.setState({ lastUsedViewByGroup: { "tool:agents": `view-${i}` } });
+    h.workspace.setState({ lastUsedViewByGroup: { "app:workbench": `view-${i}` } });
   await vi.advanceTimersByTimeAsync(400);
   expect(
     native.invoke.mock.calls.filter(([command]) => command === "browser_recovery_write"),
   ).toHaveLength(1);
   native.invoke.mockClear();
   for (let i = 0; i < 10; i++) {
-    h.workspace.setState({ lastUsedViewByGroup: { "tool:agents": `later-${i}` } });
+    h.workspace.setState({ lastUsedViewByGroup: { "app:workbench": `later-${i}` } });
     await vi.advanceTimersByTimeAsync(200);
   }
   expect(

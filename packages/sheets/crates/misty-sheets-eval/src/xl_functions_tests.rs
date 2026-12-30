@@ -1,15 +1,14 @@
-//! The functions `XL-FEAT-012` / `XL-FEAT-013` found missing: `XOR`,
-//! `AGGREGATE`, the `.MATH` / `.PRECISE` roundings, `FORMULATEXT`, the 2010
-//! statistics family, the 2013 maths and engineering additions and the 2022
-//! dynamic-array shapers.
+//! Functions that were missing: `XOR`, `AGGREGATE`, the `.MATH` / `.PRECISE`
+//! roundings, `FORMULATEXT`, the 2010 statistics family, the 2013 maths and
+//! engineering additions and the 2022 dynamic-array shapers.
 //!
 //! **Where the expected values come from.** Not from this implementation. Each
 //! is one of:
 //!
 //! * Microsoft's own documented example for the function (cited `MS:`), or
 //! * LibreOffice Calc 26.2's answer to the same formula over the same fixture
-//!   (cited `LO:`), read off the oracle harness (`tools/misty-sheets-fidelity`),
-//!   which also runs every one of these in CI from its corpus, or
+//!   (cited `LO:`), read off a comparison harness that is not in this
+//!   repository, or
 //! * where LibreOffice and Microsoft's documentation disagree, the documented
 //!   Excel behaviour, with the disagreement named at the assertion.
 //!
@@ -26,7 +25,7 @@ use crate::recalculate;
 /// room below and to the right for a spill.
 const AT: (u32, u32) = (19, 10);
 
-/// The oracle corpus's fixture block (`tools/misty-sheets-fidelity/corpus`).
+/// The harness corpus's fixture block.
 ///
 /// `C1:C10` 1..10, `D1:D10` 10..100, `E1:E5` five words, `F1:F5` alternating
 /// logicals, `G1:G5` mixed signs, `H1:H5` numeric-looking text with a blank.
@@ -1195,7 +1194,7 @@ fn textbefore_and_textafter() {
     text("TEXTBEFORE(\"abc\",\"x\",,,,\"none\")", "none");
     // `match_end` makes the edge the search runs *towards* one more delimiter:
     // the end for a positive instance, the start for a negative one — for
-    // both functions (XL-FEAT-159). The earlier reading tied the edge to the
+    // both functions. The earlier reading tied the edge to the
     // function instead, which LibreOffice 26.2 and Excel both contradict.
     text("TEXTBEFORE(\"abc\",\"x\",,,1)", "abc");
     text("TEXTAFTER(\"abc\",\"x\",,,1)", "");
@@ -1271,7 +1270,7 @@ fn trimrange_drops_blank_edges() {
     error("TRIMRANGE(C1:D2,4)", ErrorValue::Value);
 }
 
-// --- XL-FEAT-131: scalar functions lift over arrays --------------------------
+// --- Scalar functions lift over arrays --------------------------
 
 /// Every function the engine lifts element-wise, each with a call shape and
 /// the fixture column it is lifted over (`#` is the lifted argument).
@@ -1680,7 +1679,7 @@ fn and_or_skip_text_and_blanks_inside_a_reference() {
     error("AND(TRUE,1/0)", ErrorValue::Div0);
 }
 
-// --- XL-FEAT-132: small differences from Excel -------------------------------
+// --- Small differences from Excel -------------------------------
 
 #[test]
 fn isformula_reads_the_referenced_sheet() {
@@ -1798,7 +1797,7 @@ fn rows_and_columns_measure_a_mixed_reference() {
     num("ROWS(A1:A5)", 5.0);
 }
 
-/// Array constants (XL-FEAT-014), evaluated the way Excel does: whole in an
+/// Array constants, evaluated the way Excel does: whole in an
 /// array context, lifted over a scalar parameter, spilled when they are the
 /// result. Each expected value is Excel's (Microsoft, "Use array constants
 /// in array formulas") and LibreOffice's, which the oracle corpus checks.
@@ -1835,7 +1834,7 @@ fn an_array_constant_spills() {
     assert_eq!(cell(&wb, AT.0 + 1, AT.1 + 1), CellValue::Number(4.0));
 }
 
-/// XL-FEAT-153: a 0 row or column index is the whole column or row, as Excel's
+/// A 0 row or column index is the whole column or row, as Excel's
 /// INDEX documents ("If you set row_num or column_num to 0 … returns the array
 /// of values for the entire column or row"). It answered `#REF!`, which the
 /// oracle found as `SUM(INDEX(2:3,0,3))` against LibreOffice's 5.
@@ -1854,7 +1853,7 @@ fn index_with_a_zero_index_is_the_whole_row_or_column() {
     error("INDEX(SEQUENCE(3,3),4,0)", ErrorValue::Ref);
 }
 
-// --- XL-FEAT-018: an argument written empty takes the function's default ----
+// --- An argument written empty takes the function's default ----
 //
 // `=SORT(B1:B5,,-1)` has a `sort_index` that is *there but empty*, which the
 // parser keeps as `Expr::Empty` and the evaluator reads as a blank — zero. For
@@ -1950,7 +1949,7 @@ fn legacy_functions_read_an_empty_argument_as_zero() {
     num("SUM(INDEX(C1:D5,,2))", 150.0);
 }
 
-// --- XL-FEAT-136: SUBTOTAL over no numbers, and its COUNTA code -------------
+// --- SUBTOTAL over no numbers, and its COUNTA code -------------
 //
 // Microsoft, "SUBTOTAL function": each code is the function it names — 9 is
 // SUM, 3 is COUNTA — so over a range with no numbers 9/4/5/6 are what SUM,
@@ -2007,7 +2006,7 @@ fn subtotal_excludes_filtered_rows_for_every_code() {
     assert_eq!(read("SUBTOTAL(103,C1:C3)"), "1");
 }
 
-// --- XL-FEAT-137: IFERROR/IFNA, and named and structured ranges, lift --------
+// --- IFERROR/IFNA, and named and structured ranges, lift --------
 //
 // Microsoft, IFERROR: "If value is an array formula, IFERROR returns an array
 // of results for each cell in the range specified in value." A defined name

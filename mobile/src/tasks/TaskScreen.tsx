@@ -76,7 +76,10 @@ export function TaskScreen({ route, navigation }: Props) {
 function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask; unread?: string; onRetry: () => void; navigation: Props["navigation"] } & Pick<ReturnType<typeof useTaskDetail>, "detail">) {
   const team = useTeam(task.team_id);
   const known = useTasks((state) => state.tasks);
-  const { problem: refused, dismiss, act, setDraft } = useTasks();
+  const refused = useTasks((state) => state.problem);
+  const dismiss = useTasks((state) => state.dismiss);
+  const act = useTasks((state) => state.act);
+  const setDraft = useTasks((state) => state.setDraft);
   const text = useTasks((state) => state.drafts[task.id] ?? "");
   const people = useChats((state) => state.people);
   const members = useChats((state) => state.spaces.find((space) => space.id === task.space_id)?.memberIds);

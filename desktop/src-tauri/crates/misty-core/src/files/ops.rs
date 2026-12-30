@@ -34,16 +34,6 @@ impl Callers {
         agent: false,
         peer: false,
     };
-    pub const PERSON_AND_AGENT: Self = Self {
-        person: true,
-        agent: true,
-        peer: false,
-    };
-    pub const EVERYONE: Self = Self {
-        person: true,
-        agent: true,
-        peer: true,
-    };
     pub const AGENT: Self = Self {
         person: false,
         agent: true,
@@ -51,11 +41,6 @@ impl Callers {
     };
     pub const PERSON_AND_PEER: Self = Self {
         person: true,
-        agent: false,
-        peer: true,
-    };
-    pub const PEER: Self = Self {
-        person: false,
         agent: false,
         peer: true,
     };
@@ -222,13 +207,6 @@ fn find_for(name: &str, caller: &Caller) -> Option<&'static Registered> {
         .find(|op| caller.allowed(op.callers))
 }
 
-/// Whether the person's other devices may ask for an operation at all.
-pub fn serves_peers(name: &str) -> bool {
-    registry()
-        .get(name)
-        .is_some_and(|ops| ops.iter().any(|op| op.callers.peer))
-}
-
 pub fn call(
     name: &str,
     input: serde_json::Value,
@@ -310,7 +288,6 @@ mod tests {
     #[test]
     fn a_caller_it_doesnt_serve_is_refused() {
         let cx = OpContext::peer("dev_1");
-        assert!(!serves_peers("test.echo"));
         assert!(call("test.echo", serde_json::json!("hi"), &cx).is_err());
     }
 

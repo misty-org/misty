@@ -1,4 +1,4 @@
-use super::{run_probe, EngineModel};
+use super::{run_probe_for, EngineModel};
 
 #[allow(
     clippy::disallowed_methods,
@@ -37,7 +37,7 @@ pub(super) async fn run_codex_debug_models(
     ),
     String,
 > {
-    let stdout = run_probe(bin, &["debug", "models"], "debug models").await?;
+    let stdout = run_probe_for("codex", bin, &["debug", "models"], "debug models").await?;
     Ok((
         parse_codex_models_json(&stdout)?,
         parse_codex_model_details(&stdout),

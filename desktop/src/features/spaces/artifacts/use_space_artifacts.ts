@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { onArtifactChange } from "./artifact_events";
 import type { Artifact } from "./artifact_types";
@@ -108,24 +108,26 @@ export function spaceArtifactsNow(spaceId: string): SpaceArtifactsState {
 }
 
 export function useSpaceArtifacts(spaceId: string): SpaceArtifactsState & { retry(): void } {
-  const state = useSyncExternalStore(
-    (listener) => {
+  const subscribe = useCallback(
+    (listener: () => void) => {
       const entry = entryOf(spaceId);
       entry.listeners.add(listener);
       return () => entry.listeners.delete(listener);
     },
-    () => spaceArtifactsNow(spaceId),
-    () => spaceArtifactsNow(spaceId),
+    [spaceId],
   );
+  const getSnapshot = useCallback(() => spaceArtifactsNow(spaceId), [spaceId]);
+  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   useEffect(() => {
     if (spaceId) void loadSpaceArtifacts(spaceId);
   }, [spaceId]);
+  const retry = useCallback(() => {
+    set(spaceId, { ...spaceArtifactsNow(spaceId), error: "" });
+    void loadSpaceArtifacts(spaceId, true);
+  }, [spaceId]);
   return {
     ...state,
-    retry: () => {
-      set(spaceId, { ...spaceArtifactsNow(spaceId), error: "" });
-      void loadSpaceArtifacts(spaceId, true);
-    },
+    retry,
   };
 }
 

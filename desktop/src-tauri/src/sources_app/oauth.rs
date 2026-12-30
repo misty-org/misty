@@ -69,7 +69,9 @@ fn run_async<T>(future: impl std::future::Future<Output = T>) -> T {
 pub(super) fn refresh(secrets: &mut Secrets) -> Result<(), String> {
     let clients = client_ids(&settings_of(crate::files::app()?));
     let google = google_secret()?;
-    run_async(misty_core::sources::sign_in::refresh(secrets, &clients, google))
+    run_async(misty_core::sources::sign_in::refresh(
+        secrets, &clients, google,
+    ))
 }
 
 #[derive(Deserialize)]

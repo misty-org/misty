@@ -2,8 +2,8 @@
 //!
 //! Attribution is stored the way strings and styles are: an interned id on the
 //! cell and one table on the workbook. A `String` per cell would be a million
-//! allocations to say one name a million times, which is the cost `PERF-11`
-//! changed how every reference is stored to avoid.
+//! allocations to say one name a million times, which is the cost an earlier
+//! change changed how every reference is stored to avoid.
 //!
 //! **The identity is the host's opaque id, and the name is only for display.**
 //! Two people called *Alex* are one author under a name and two under an id; a

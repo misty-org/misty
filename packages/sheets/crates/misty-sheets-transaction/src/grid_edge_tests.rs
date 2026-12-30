@@ -1,4 +1,4 @@
-//! `XL-FEAT-126`: an insert that would push content off the grid is refused.
+//! An insert that would push content off the grid is refused.
 //!
 //! Excel refuses such an insert with "Microsoft Excel can't insert new cells
 //! because it would push non-empty cells off the end of the worksheet. These

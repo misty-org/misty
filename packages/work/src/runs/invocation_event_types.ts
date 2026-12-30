@@ -1,7 +1,4 @@
-import type { CollaborationEvent } from "../plans/plan_types";
-import type { AppRequest } from "../conversation/app_request";
-
-import type { ScreenRequest, AiArtifact, AiCitation, MistyUndoReceipt } from "./invocation_types";
+import type { AiCitation } from "./invocation_types";
 import type { EngineOutput } from "../turns/turn_item_types";
 
 export type AiInvocationState =
@@ -12,11 +9,6 @@ export type AiInvocationState =
   | "completed"
   | "failed"
   | "canceled";
-export interface AgentNotebook {
-  plan: string;
-  findings: string;
-  noteId?: string;
-}
 
 export interface AgentSubagent {
   invocationId: string;
@@ -29,13 +21,6 @@ export interface AgentSubagent {
 
 export type AiInvocationEvent =
   | { id: string; type: "user.steering"; text: string }
-  | ({ id: string } & CollaborationEvent)
-  | {
-      id: string;
-      type: "steering.received" | "steering.closed";
-      messages: Array<{ sequence: string | number; text: string }>;
-      closed: boolean;
-    }
   | {
       id: string;
       type: "invocation.started";
@@ -68,59 +53,14 @@ export type AiInvocationEvent =
     }
   | {
       id: string;
-      type: "app.request";
-      appRequest: AppRequest;
-    }
-  | {
-      id: string;
-      type: "screen.request";
-      screenRequest: ScreenRequest;
-    }
-  | {
-      id: string;
-      type: "conversation.title";
-      text: string;
-    }
-  | {
-      id: string;
-      type: "local.artifact_answer";
-      text: string;
-    }
-  | {
-      id: string;
-      type: "conversation.notes";
-      data: unknown;
-    }
-  | {
-      id: string;
-      type: "notebook.updated";
-      notebook: AgentNotebook;
-    }
-  | {
-      id: string;
       type: "delegation.updated";
       delegation: { children: AgentSubagent[] };
-    }
-  | {
-      id: string;
-      type: "artifact.proposed";
-      artifact: AiArtifact;
-    }
-  | {
-      id: string;
-      type: "approval.required";
-      artifact: AiArtifact;
     }
   | {
       id: string;
       type: "effect.applied";
       artifactId: string;
       summary: string;
-    }
-  | {
-      id: string;
-      type: "undo.available";
-      receipt: MistyUndoReceipt;
     }
   | {
       id: string;

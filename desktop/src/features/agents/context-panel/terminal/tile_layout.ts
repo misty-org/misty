@@ -43,17 +43,6 @@ export function focusPane(layout: TileLayout, id: string): TileLayout {
   return { ...layout, focus: id, previous: layout.focus };
 }
 
-export function splitPane(layout: TileLayout, target: string, id: string, direction: Direction) {
-  const ids = paneIds(layout.root);
-  if (!ids.includes(target) || ids.includes(id)) return layout;
-  const root = mapLeaves(layout.root, (leaf) =>
-    leaf === target
-      ? { direction, ratio: 0.5, first: { id: target }, second: { id } }
-      : { id: leaf },
-  )!;
-  return focusPane({ ...layout, root, zoomed: false }, id);
-}
-
 export function closePane(layout: TileLayout, id: string): TileLayout | null {
   const ids = paneIds(layout.root);
   const index = ids.indexOf(id);
@@ -66,11 +55,4 @@ export function closePane(layout: TileLayout, id: string): TileLayout | null {
       : undefined;
   if (layout.focus !== id) return { ...layout, root, previous };
   return { root, focus: previous ?? ids[index + 1] ?? ids[index - 1]! };
-}
-
-export function swapPanes(layout: TileLayout, a: string, b: string) {
-  const ids = paneIds(layout.root);
-  if (a === b || !ids.includes(a) || !ids.includes(b)) return layout;
-  const root = mapLeaves(layout.root, (id) => ({ id: id === a ? b : id === b ? a : id }))!;
-  return { ...layout, root };
 }

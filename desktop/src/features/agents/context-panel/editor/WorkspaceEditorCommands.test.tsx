@@ -12,7 +12,6 @@ const app = vi.hoisted(() => ({
   wrap: vi.fn(),
   markdown: vi.fn(),
   claim: vi.fn(),
-  focusLine: vi.fn(),
   remove: vi.fn(),
   chatSave: vi.fn(),
   chatDirty: vi.fn(),
@@ -35,9 +34,6 @@ vi.mock("./HtmlPreview", () => ({ HtmlPreview: () => null }));
 vi.mock("./FilePreviewPane", () => ({ FilePreviewPane: () => null }));
 vi.mock("./MarkdownPreview", () => ({ MarkdownPreview: () => null }));
 vi.mock("./editor_settings", () => ({ useEditorWordWrap: () => false }));
-vi.mock("./focused_line", () => ({
-  useFocusedLine: { setState: app.focusLine, getState: () => ({}) },
-}));
 vi.mock("@/features/shortcuts", () => ({ claimShortcuts: app.claim }));
 
 const originalText = "red blue red\ngreen\nend";
@@ -114,7 +110,7 @@ const menu = async (name: string) => {
 
 it("opens replacement from the actual editor toolbar and leaves the scoped buffer unsaved until Save", async () => {
   render(<Harness />);
-  fireEvent.click(await menu("Find and replace"));
+  fireEvent.click(await menu("Find & replace"));
   const replace = await screen.findByPlaceholderText("Replace");
   fireEvent.change(screen.getByPlaceholderText("Find"), { target: { value: "red" } });
   fireEvent.change(replace, { target: { value: "rose" } });
@@ -134,7 +130,7 @@ it("jumps to a bounded column and honors a second request for the original locat
   await waitFor(() =>
     expect(view().state.selection.main.head).toBe(originalText.indexOf("green") + 1),
   );
-  fireEvent.click(await menu("Go to line and column"));
+  fireEvent.click(await menu("Go to line"));
   const field = await screen.findByLabelText("Line and optional column");
   fireEvent.change(field, { target: { value: "4:99" } });
   expect(btn("Go").hasAttribute("disabled")).toBe(true);
@@ -150,9 +146,9 @@ it("jumps to a bounded column and honors a second request for the original locat
 it("preserves read-only search and routes occurrence selection into real CodeMirror ranges", async () => {
   render(<Harness readOnly />);
   act(() => view().dispatch({ selection: { anchor: 0, head: 3 } }));
-  const replace = await menu("Find and replace");
+  const replace = await menu("Find & replace");
   expect(replace.getAttribute("aria-disabled")).toBe("true");
-  fireEvent.click(screen.getByRole("menuitem", { name: "Select all occurrences" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "All matches" }));
   await waitFor(() => expect(view().state.selection.ranges).toHaveLength(2));
   expect(app.save).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
@@ -190,7 +186,7 @@ it("routes F12 and modifier clicks into scoped navigation without touching chat 
 it("shows an outline via the editor menu and selects it with the keyboard", async () => {
   const symbols = symbolHost();
   render(<Harness initial={code} symbols={symbols} />);
-  fireEvent.click(await menu("Go to symbol in file"));
+  fireEvent.click(await menu("File symbols"));
   await screen.findByText("demo");
   fireEvent.keyDown(screen.getByLabelText("Filter symbols"), { key: "Enter" });
   await waitFor(() =>
@@ -271,7 +267,7 @@ it("copies only selected context with a relative path, inclusive lines and a saf
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
       "File: lib/a.ts\nLines: 2-3\n\n````ts\nconst text = `abc`;\n// ```\n````",
     );
-    fireEvent.click(await menu("Copy path and line"));
+    fireEvent.click(await menu("Copy location"));
     await waitFor(() => expect(writeText).toHaveBeenLastCalledWith("lib/a.ts:2"));
     expect(app.save).not.toHaveBeenCalled();
   } finally {
@@ -338,7 +334,7 @@ it("steps through unsaved changes with F7 and reverts only the selected block in
   expect(view().state.doc.toString()).toBe("rose blue red\ngreen\nend");
   expect(app.save).not.toHaveBeenCalled();
   expect(app.chatSave).not.toHaveBeenCalled();
-  fireEvent.click(await menu("Review unsaved changes"));
+  fireEvent.click(await menu("Unsaved changes"));
   fireEvent.click(await screen.findByRole("button", { name: "Go to edit" }));
   expect(app.cursor).toHaveBeenCalledWith(1, 1, "jump");
 });
@@ -348,7 +344,7 @@ it("invalidates a review if the editor state changes before a revert", async () 
   await waitFor(() => expect(view().state.selection.main.head).toBeGreaterThan(0));
   act(() => view().dispatch({ changes: { from: 0, to: 3, insert: "blue" } }));
   await screen.findByText("Unsaved");
-  fireEvent.click(await menu("Review unsaved changes"));
+  fireEvent.click(await menu("Unsaved changes"));
   await screen.findByRole("dialog");
   act(() => view().dispatch({ changes: { from: 0, to: 4, insert: "other" } }));
   await screen.findByText(/This file changed/);
@@ -384,7 +380,6 @@ it("keeps a private definition local even if its caller accidentally supplies wo
     }
     expect(outer).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(app.focusLine).not.toHaveBeenCalled();
     expect(app.beginReview).not.toHaveBeenCalled();
     expect(app.cursor).not.toHaveBeenCalled();
     expect(app.chatDirty).not.toHaveBeenCalled();

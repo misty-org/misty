@@ -110,28 +110,33 @@ fn measure(
     if cancelled.load(Ordering::Relaxed) || !still_owner() {
         return Err(STOPPED.into());
     }
-    walk(root, misty_core::files::Access::Read, WalkFor::Person, &mut |step| {
-        if cancelled.load(Ordering::Relaxed) || (visited % 1024 == 0 && !still_owner()) {
-            cancelled.store(true, Ordering::Relaxed);
-            return Ok(WalkFlow::Stop);
-        }
-        if visited >= limit || start.elapsed() >= MAX_DURATION {
-            result.partial = true;
-            return Ok(WalkFlow::Stop);
-        }
-        visited += 1;
-        let item = step.item;
-        // Do not download cloud placeholders or follow link targets. Count
-        // a local inode at most once per linked folder, even across hard links.
-        if placeholder_flags(item.flags) {
-            return Ok(WalkFlow::SkipDir);
-        }
-        if item.kind == ItemKind::File && (item.ino == 0 || seen.insert((item.dev, item.ino))) {
-            result.bytes = result.bytes.saturating_add(item.len);
-            result.files += 1;
-        }
-        Ok(WalkFlow::Continue)
-    })
+    walk(
+        root,
+        misty_core::files::Access::Read,
+        WalkFor::Person,
+        &mut |step| {
+            if cancelled.load(Ordering::Relaxed) || (visited % 1024 == 0 && !still_owner()) {
+                cancelled.store(true, Ordering::Relaxed);
+                return Ok(WalkFlow::Stop);
+            }
+            if visited >= limit || start.elapsed() >= MAX_DURATION {
+                result.partial = true;
+                return Ok(WalkFlow::Stop);
+            }
+            visited += 1;
+            let item = step.item;
+            // Do not download cloud placeholders or follow link targets. Count
+            // a local inode at most once per linked folder, even across hard links.
+            if placeholder_flags(item.flags) {
+                return Ok(WalkFlow::SkipDir);
+            }
+            if item.kind == ItemKind::File && (item.ino == 0 || seen.insert((item.dev, item.ino))) {
+                result.bytes = result.bytes.saturating_add(item.len);
+                result.files += 1;
+            }
+            Ok(WalkFlow::Continue)
+        },
+    )
     .map_err(|_| FAILED.to_string())?;
     if cancelled.load(Ordering::Relaxed) || !still_owner() {
         return Err(STOPPED.into());

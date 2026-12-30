@@ -89,7 +89,7 @@ pub enum NonConformance {
 }
 
 impl NonConformance {
-    /// A stable name, shared with `tools/f4/validate.py`.
+    /// A stable name.
     pub fn name(self) -> &'static str {
         match self {
             Self::UndeclaredPrefix => "undeclared-prefix",

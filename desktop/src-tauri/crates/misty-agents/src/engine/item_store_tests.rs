@@ -1,7 +1,6 @@
 use super::*;
 use crate::engine::approvals::RequestKind;
 use crate::engine::ids::RequestId;
-use crate::engine::output::SteerStatus;
 
 fn store() -> ItemStore {
     ItemStore::new(ThreadId::from("th"), TurnId::from("t1"))
@@ -122,13 +121,11 @@ fn settling_closes_every_open_item_and_cancels_requests() {
         None,
         3,
     );
-    assert_eq!(store.open_requests().count(), 1);
     let out = store.settle(ItemStatus::Interrupted, 9);
     assert_eq!(out.len(), 2);
     assert_eq!(store.get(&done).unwrap().status, ItemStatus::Completed);
     assert_eq!(store.get(&running).unwrap().status, ItemStatus::Interrupted);
     assert_eq!(store.get(&asked).unwrap().status, ItemStatus::Cancelled);
-    assert_eq!(store.open_requests().count(), 0);
     assert!(store.settle(ItemStatus::Failed, 10).is_empty());
 }
 
@@ -148,45 +145,4 @@ fn children_keep_their_parent() {
     );
     let (child, _) = store.begin(command("ls"), None, Some(parent.clone()), 1);
     assert_eq!(store.get(&child).unwrap().parent_id, Some(parent));
-}
-
-#[test]
-fn a_batch_keeps_only_each_item_last_state() {
-    let mut store = store();
-    let (id, first) = store.begin(text(), None, None, 0);
-    let mut batch = vec![first.unwrap()];
-    batch.extend(store.delta(&id, DeltaField::Text, "a", 1));
-    batch.extend(store.delta(&id, DeltaField::Text, "b", 2));
-    batch.extend(store.complete(&id, ItemStatus::Completed, 3));
-    batch.extend(store.delta(&id, DeltaField::Text, "c", 4));
-    batch.extend(store.delta(&id, DeltaField::Text, "d", 5));
-    batch.push(EngineOutput::SteerUpdated {
-        message_item: ItemId::from("m"),
-        status: SteerStatus::Pending,
-    });
-    let coalesced = coalesce_batch(batch);
-    assert_eq!(coalesced.len(), 3);
-    assert_eq!(upserted_text(&coalesced[0]).as_deref(), Some("ab"));
-    match &coalesced[1] {
-        EngineOutput::ItemDelta(delta) => assert_eq!(delta.chunk, "cd"),
-        other => panic!("{other:?}"),
-    }
-    assert!(matches!(coalesced[2], EngineOutput::SteerUpdated { .. }));
-}
-
-#[test]
-fn deltas_of_different_fields_are_not_merged() {
-    let delta = |field, chunk: &str| {
-        EngineOutput::ItemDelta(ItemDelta {
-            item_id: ItemId::from("i"),
-            field,
-            chunk: chunk.into(),
-        })
-    };
-    let coalesced = coalesce_batch(vec![
-        delta(DeltaField::Text, "a"),
-        delta(DeltaField::Reasoning, "b"),
-        delta(DeltaField::Reasoning, "c"),
-    ]);
-    assert_eq!(coalesced.len(), 2);
 }

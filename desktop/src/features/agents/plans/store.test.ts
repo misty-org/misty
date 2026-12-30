@@ -1,67 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type {
-  AgentPlan,
-  AgentQuestionSet,
-  ConversationCollaboration,
-} from "@misty/work/plans/plan_types";
+import type { ConversationCollaboration } from "@misty/work/plans/plan_types";
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
   setMode: vi.fn(),
-  answer: vi.fn(),
-  approvePlan: vi.fn(),
-  revisePlan: vi.fn(),
-  rejectPlan: vi.fn(),
 }));
 vi.mock("./api", () => ({ collaborationAPI: api }));
 
 import { useCollaborationStore } from "./store";
 
-const plan = (version: number, state: AgentPlan["state"] = "proposed"): AgentPlan => ({
-  id: `plan_${version}`,
-  conversationId: "c1",
-  version,
-  author: "agent",
-  plan: {
-    title: `Plan ${version}`,
-    summary: "",
-    steps: [{ id: "s1", title: "Read", risk: "read" }],
-    assumptions: [],
-    successCriteria: [],
-  },
-  progress: {},
-  state,
-  createdAt: `2026-10-06T0${version}:00:00Z`,
-  updatedAt: `2026-10-06T0${version}:00:00Z`,
-});
-
-const questionSet = (state: AgentQuestionSet["state"]): AgentQuestionSet => ({
-  id: "question_1",
-  runId: "invocation_1",
-  conversationId: "c1",
-  questions: [
-    {
-      header: "Scope",
-      question: "Which week?",
-      multiSelect: false,
-      options: [{ label: "This" }, { label: "Next" }],
-    },
-  ],
-  state,
-  handedOff: false,
-  createdAt: "2026-10-06T00:00:00Z",
-  expiresAt: "2026-10-13T00:00:00Z",
-});
-
 const loaded = (overrides: Partial<ConversationCollaboration> = {}): ConversationCollaboration => ({
   mode: "act",
   permissionMode: "",
-  agentPermissionMode: "ask",
-  checklists: [],
-  plan: null,
-  planHistory: [],
-  questionSets: [],
-  runningInvocationId: "",
   ...overrides,
 });
 
@@ -92,33 +42,8 @@ it("rolls a mode change back when the server refuses it", async () => {
   expect(useCollaborationStore.getState().error).toBe("Conversation not found");
 });
 
-it("drops another account's state and answers", async () => {
-  useCollaborationStore.getState().applyEvent("c1", { type: "plan.proposed", plan: plan(1) });
-  let resolve!: (value: unknown) => void;
-  api.answer.mockReturnValue(new Promise((done) => (resolve = done)));
-  const answering = useCollaborationStore
-    .getState()
-    .answer(questionSet("pending"), [{ selected: ["This"] }]);
+it("drops another account's state", () => {
+  useCollaborationStore.getState().adoptDraftMode("c1");
   useCollaborationStore.getState().setAccount("other");
-  resolve({ questionSet: questionSet("answered"), continuation: { prompt: "My answers" } });
-  expect(await answering).toBeUndefined();
   expect(useCollaborationStore.getState().byConversation).toEqual({});
-});
-
-it("reads a mode saved under an older name as the mode it now has", async () => {
-  api.get.mockResolvedValueOnce(loaded({ permissionMode: "auto" }));
-  await useCollaborationStore.getState().load("old-auto");
-  expect(useCollaborationStore.getState().byConversation["old-auto"]?.permissionMode).toBe(
-    "accept-edits",
-  );
-  api.get.mockResolvedValueOnce(loaded({ permissionMode: "bypass" }));
-  await useCollaborationStore.getState().load("old-bypass");
-  expect(useCollaborationStore.getState().byConversation["old-bypass"]?.permissionMode).toBe(
-    "full-access",
-  );
-  api.get.mockResolvedValueOnce(loaded({ permissionMode: "acceptEdits" }));
-  await useCollaborationStore.getState().load("native");
-  expect(useCollaborationStore.getState().byConversation.native?.permissionMode).toBe(
-    "acceptEdits",
-  );
 });

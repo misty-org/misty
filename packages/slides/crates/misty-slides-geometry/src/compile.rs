@@ -31,7 +31,7 @@ pub enum GeometryError {
 }
 
 impl GeometryError {
-    /// The stable diagnostic code, in `docs/20`.
+    /// The stable diagnostic code.
     pub fn code(&self) -> &'static str {
         match self {
             GeometryError::TooManyGuides => "SLIDES-GEO-0001",

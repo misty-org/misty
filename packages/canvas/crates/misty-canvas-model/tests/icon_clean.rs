@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! DGM-17 Add your own icon: the server-side cleaner (`misty_canvas_model::icon_clean`). Every case an
+//! Add your own icon: the server-side cleaner (`misty_canvas_model::icon_clean`). Every case an
 //! uploaded logo could use to run code, fetch something or exhaust the server.
 
 use misty_canvas_model::icon_clean::{Format, clean};

@@ -1,7 +1,7 @@
 //! `misty-slides-render`: a slide's display list, and the CPU backend that paints it
 //! to PNG.
 //!
-//! - [`display`]: the backend-neutral display list (`docs/42` §Display list).
+//! - [`display`]: the backend-neutral display list.
 //! - [`scene`]: a slide's resolved shapes to that list, through `misty-slides-style`
 //!   and `misty-slides-geometry`.
 //! - [`raster`]: the list onto a `tiny-skia` pixmap, then PNG.

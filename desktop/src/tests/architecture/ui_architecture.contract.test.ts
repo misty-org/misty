@@ -16,7 +16,7 @@ import {
 
 const extensions = new Set([".ts", ".tsx"]);
 const customPropertyDefinitionOwners = new Set([
-  "src/desktop/shell/DesktopLayout/docking_geometry.ts",
+  "src/desktop/shell/DesktopLayout/panes/docking_geometry.ts",
   "src/features/settings/preferences/app_theme.ts",
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
   "src/features/agents/connected-apps/app_host_theme.ts",
@@ -259,7 +259,7 @@ describe("UI rules", () => {
     expect(count(feature, `<div className="mt-2 flex flex-wrap gap-1.5" />`)).toEqual({});
   });
 
-  it("keeps monospace to code views and DuckDuckGo to the search-site recognizers", () => {
+  it("keeps monospace to code views and finds DuckDuckGo", () => {
     expect(count(feature, `<code className="font-mono">{id}</code>`)).toEqual({
       "mono-outside-code": 1,
     });
@@ -268,8 +268,6 @@ describe("UI rules", () => {
     expect(count(feature, `const font = "var(--font-mono)";`)).toEqual({});
     const search = "src/features/agents/context-panel/browser_address.ts";
     expect(count(search, `const home = "https://duckduckgo.com/";`)).toEqual({ duckduckgo: 1 });
-    const recognizer = "src/features/agents/programs/search_redirect.ts";
-    expect(count(recognizer, `host.endsWith("duckduckgo.com")`)).toEqual({});
   });
 
   it("finds loading text and loose status words", () => {

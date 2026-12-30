@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FileSearch } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { EmptyState, FramedBar, FramedPage, PaneLoading, SidePanel, Text, useTouch } from "@misty/ui";
+import { EmptyState, FramedBar, FramedPage, PaneLoading, SidePanel, Text } from "@misty/ui";
 import { ArtifactDetails } from "@/features/spaces/artifacts/ArtifactDetails";
 import { getPendingArtifact } from "@/features/spaces/artifacts/artifact_handoff";
 import { libraryTarget, spaceArtifactsPath } from "@/features/spaces/artifacts/artifacts_route";
 import { useArtifactNames } from "@/features/spaces/artifacts/use_artifact_names";
 import { libraryItemPath } from "@/features/spaces/rooms/room_kinds";
-import { LibraryHome, LibraryHomeBar, useHomeView } from "./LibraryHome";
+import { LibraryHome } from "./LibraryHome";
+import { LibraryHomeBar } from "./LibraryHomeBar";
+import { useHomeView } from "./library_home_view";
 import { LibraryItemBar } from "./LibraryItemBar";
 import {
   LibraryChromeProvider,
@@ -54,7 +56,6 @@ function useOpenId(itemId: string) {
 
 function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">) {
   const { spaceId, shelf, loaded, manages, openHome } = useLibrary();
-  const touch = useTouch();
   const navigate = useNavigate();
   const params = new URLSearchParams(useLocation().search);
   const target = libraryTarget(params);
@@ -124,27 +125,21 @@ function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">)
   ) : (
     <LibraryHome home={home} />
   );
-  if (touch && itemId) return editor?.(editorId);
-
   const panel = item && chrome.panel;
   const pickedHomeItem = place.at === "home" ? shelf.find(home.picked) : undefined;
-  const showHomeDetails = place.at === "home" && home.detailsShown && !touch;
+  const showHomeDetails = place.at === "home" && home.detailsShown;
   return (
     <FramedPage
       autoSaveId="library"
-      start={
-        touch
-          ? undefined
-          : {
-              id: "tree",
-              label: "Resize the library sidebar",
-              width: 264,
-              minWidth: 210,
-              maxWidth: 420,
-              keep: true,
-              content: <LibrarySidebar place={place} />,
-            }
-      }
+      start={{
+        id: "tree",
+        label: "Resize the library sidebar",
+        width: 264,
+        minWidth: 210,
+        maxWidth: 420,
+        keep: true,
+        content: <LibrarySidebar place={place} />,
+      }}
       end={
         panel
           ? {

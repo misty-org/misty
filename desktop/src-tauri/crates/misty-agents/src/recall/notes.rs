@@ -157,7 +157,8 @@ fn memory_home(folder: &Path) -> PathBuf {
         let checkout = folder
             .ancestors()
             .find(|parent| parent.join(".git").symlink_metadata().is_ok())?;
-        let (_, common) = misty_core::project::git_dirs::directories(checkout, &|_| true).ok()??;
+        let (_, common) =
+            misty_core::project::git_dirs::directories(checkout, &|_| true).ok()??;
         if common.file_name()? != ".git" {
             return None;
         }
@@ -392,7 +393,9 @@ pub(crate) fn memory_notes(engine: &str, folder: Option<&Path>) -> MemoryNotes {
             }
         }
     }
-    if let Some(own) = folder.and_then(|folder| crate::recall::workspace::kept_by_misty(engine, folder)) {
+    if let Some(own) =
+        folder.and_then(|folder| crate::recall::workspace::kept_by_misty(engine, folder))
+    {
         add_markdown_tree(&own, "the agent's notes", &mut notes, &mut seen);
     }
     notes.notes.sort_by(|a, b| {

@@ -1,6 +1,5 @@
 import { botEngines, computersForBots, engineOn } from "@misty/work/bots/bot_setup";
 import { cardFolderNames } from "@misty/work/bots/bot_answers";
-import { needsScriptApproval } from "@misty/work/bots/automation_state";
 import type { BotPermissionMode, SignedBotRecord } from "@misty/work/bots/bot_card_types";
 import { cardFolders, cardTeams, formatDollarsCents, formatWorkingTime, isBypassRisky } from "@misty/work/bots/bot_card_words";
 import { formatDurationSeconds } from "@misty/work/bots/bot_job_words";
@@ -106,7 +105,6 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
   const teams = useTasks((state) => state.teams);
   const { devices, currentDeviceId } = useDeviceTrust();
   const unread = useBots((bots) => bots.problem);
-  const automations = useBots((bots) => bots.automations).filter((item) => item.bot_id === bot.id);
   const openExchanges = useBots((bots) => bots.exchanges).filter((item) => (item.from_bot_id === bot.id || item.to_bot_id === bot.id) && exchangeIsOpen(item));
   const mentions = useMentions(bot.id);
   const usage = useLoaded(`${bot.id} ${jobs[0]?.updated_at}`, () => botJobsApi.getDailyUsage(bot.id));
@@ -144,8 +142,6 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
 
   const current = jobs.filter((job) => jobIsOpen(job) || job.state === "interrupted");
   const ended = jobs.filter((job) => !current.includes(job));
-  const active = automations.filter((item) => item.enabled).length;
-  const scripts = automations.filter(needsScriptApproval).length;
   const today = usage.answer?.[0];
   const worked = today?.working_seconds ?? 0;
   const { daily_minutes_limit: minutes, daily_usd_limit_cents: cap } = card;
@@ -265,7 +261,7 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
       </View>
 
       <RowGroup>
-        <GroupRow icon={CalendarClock} label="Schedules" value={scripts ? "Approve script" : automations.length ? `${active} active` : "None"} onPress={part("automations")} />
+        <GroupRow icon={CalendarClock} label="Automations" onPress={() => navigation.navigate("Triggers", { computerId: bot.default_device_id ?? undefined })} />
         <GroupRow icon={ArrowLeftRight} label="With my other Bots" value={openExchanges.length ? `${openExchanges.length} open` : undefined} onPress={part("exchanges")} />
         <GroupRow icon={Users} label="Bot groups" onPress={() => navigation.navigate("BotGroups")} />
         <GroupRow icon={ScrollText} label="Log" onPress={part("audit")} />
@@ -294,7 +290,7 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
         )}
       </Section>
 
-      <RowGroup note="Its chats and schedules go with it. Undo brings them back.">
+      <RowGroup note="Its chats go with it. Undo brings them back.">
         <GroupRow
           acts
           danger

@@ -16,6 +16,7 @@ export interface AccountMeResponse {
   avatar_version?: number;
   avatar_decoration?: AvatarDecoration;
   banner_version?: number;
+  buddy_name?: string;
   created_at: string;
   delete_at?: string | null;
   server_owner?: boolean;

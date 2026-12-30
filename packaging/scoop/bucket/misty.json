@@ -1,0 +1,40 @@
+{
+  "version": "0.1.0",
+  "description": "Misty desktop app and agent host — build together with AI.",
+  "homepage": "https://mistysys.com",
+  "license": "AGPL-3.0-or-later",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/misty-org/misty/releases/download/misty-v0.1.0/Misty_0.1.0_x64-setup.exe",
+      "hash": ""
+    },
+    "arm64": {
+      "url": "https://github.com/misty-org/misty/releases/download/misty-v0.1.0/Misty_0.1.0_arm64-setup.exe",
+      "hash": ""
+    }
+  },
+  "installer": {
+    "args": ["/S", "/D=$dir"]
+  },
+  "uninstaller": {
+    "file": "uninstall.exe",
+    "args": ["/S"]
+  },
+  "shortcuts": [
+    ["misty-desktop.exe", "Misty"]
+  ],
+  "checkver": {
+    "github": "https://github.com/misty-org/misty",
+    "regex": "/releases/tag/misty-v([\\d.]+(?:-[0-9A-Za-z.-]+)?)"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/misty-org/misty/releases/download/misty-v$version/Misty_$version_x64-setup.exe"
+      },
+      "arm64": {
+        "url": "https://github.com/misty-org/misty/releases/download/misty-v$version/Misty_$version_arm64-setup.exe"
+      }
+    }
+  }
+}

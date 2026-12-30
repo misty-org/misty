@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Editing-feel guards for the batch `docs/109` UX-073 to UX-075: Tab types a
+//! Editing-feel guards for one batch: Tab types a
 //! tab, Undo and Redo hand back the selection they restored, and a range delete
 //! removes the tables it covers. Each test names the mutation that turns it red.
 
@@ -108,7 +108,7 @@ fn ordered(d: &WasmDocument) -> Vec<(String, u32)> {
         .collect()
 }
 
-// --- UX-073: Tab types a tab ---------------------------------------------------
+// --- Tab types a tab ---------------------------------------------------
 
 /// Tab in body text is a real `InlineNode::Tab` at the caret, the caret lands
 /// after it, and one Undo removes it. Mutation: lower `insert_tab` to an
@@ -181,7 +181,7 @@ fn insert_tab_replaces_the_selection_in_one_step() {
     );
 }
 
-// --- UX-074: Undo and Redo restore the selection --------------------------------
+// --- Undo and Redo restore the selection --------------------------------
 
 /// Undoing a format change re-selects the formatted range; it used to land the
 /// caret at the start of the paragraph. Redo selects it again. Mutation: make
@@ -234,7 +234,7 @@ fn undoing_typing_collapses_where_it_was_typed() {
 }
 
 /// Undoing an AutoCorrect gives back exactly what was typed with the caret
-/// AFTER it, collapsed, as Word, Docs and ONLYOFFICE do, so the next keystroke
+/// AFTER it, collapsed, as Word and Google Docs do, so the next keystroke
 /// continues the text. Re-selecting "teh " (the rule for a typed-over
 /// selection) made the next keystroke replace it. Mutation: drop the
 /// automatic-label check in `replayed_selection` and the anchor comes back at 4.
@@ -283,7 +283,7 @@ fn undoing_an_autoformat_link_selects_nothing() {
     assert_eq!(ends(&undone), ((node.clone(), 4), (node.clone(), 17)));
 }
 
-// --- UX-075: a range delete removes the tables it covers ------------------------
+// --- A range delete removes the tables it covers ------------------------
 
 /// [table, "tail"]: select from the first cell's start to the end of "tail" and
 /// delete — Word's Ctrl+A, Delete in a document that opens with a table. The
@@ -314,7 +314,7 @@ fn a_select_all_delete_removes_a_leading_table() {
         Some("tail".to_owned())
     );
     // Redo removes it again, and typing into what is left is an ordinary edit
-    // (`docs/174` TA-02 measured "That edit isn't supported" here).
+    // (an earlier change measured "That edit isn't supported" here).
     d.redo_inner().expect("redo");
     assert_eq!(tables(&d), 0);
     let order = ordered(&d);

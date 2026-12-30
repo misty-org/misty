@@ -17,6 +17,12 @@ import { useRemoteHits } from "./use_remote_hits";
 
 /** Finds anything in Misty: work, chats, messages, tasks, files, skills and settings. */
 export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null;
+  return <OpenSearchSheet onClose={onClose} />;
+}
+
+function OpenSearchSheet({ onClose }: { onClose: () => void }) {
+  const open = true;
   const navigation = useNavigation<PagesNavigation>();
   const [raw, setRaw] = useState("");
   const [picked, setPicked] = useState<PhoneSearchKind>("all");

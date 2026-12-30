@@ -95,23 +95,37 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
     shared.notify("initialized").await?;
     let native = shared.state(|state| state.native_thread().map(str::to_owned));
     let (method, params, sandbox) = {
-        let launch = lock(&shared.launch);
+        let mut launch = lock(&shared.launch);
         let sandbox = args::native_mode(&launch.open.policy).sandbox;
-        match native.as_deref() {
-            Some(thread) => (
-                wire::client_request::THREAD_RESUME,
-                to_value(&args::thread_resume(
+        if let Some(fork) = launch.pending_fork.take() {
+            (
+                wire::client_request::THREAD_FORK,
+                to_value(&args::thread_fork(
                     &launch.open,
                     &shared.thread_config,
-                    thread,
+                    &fork.session_id,
+                    fork.last_turn,
+                    None,
                 )),
                 sandbox,
-            ),
-            None => (
-                wire::client_request::THREAD_START,
-                to_value(&args::thread_start(&launch.open, &shared.thread_config)),
-                sandbox,
-            ),
+            )
+        } else {
+            match native.as_deref() {
+                Some(thread) => (
+                    wire::client_request::THREAD_RESUME,
+                    to_value(&args::thread_resume(
+                        &launch.open,
+                        &shared.thread_config,
+                        thread,
+                    )),
+                    sandbox,
+                ),
+                None => (
+                    wire::client_request::THREAD_START,
+                    to_value(&args::thread_start(&launch.open, &shared.thread_config)),
+                    sandbox,
+                ),
+            }
         }
     };
     let opened = shared
@@ -138,6 +152,20 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
         .map(str::to_owned)
         .or(native)
         .ok_or_else(|| "Codex opened no thread.".to_owned())?;
+    let pending_rollback = lock(&shared.launch).pending_rollback_before_turn.take();
+    if let Some(before_turn_id) = pending_rollback {
+        shared
+            .call(
+                wire::client_request::THREAD_REVERT,
+                to_value(&wire::ThreadRevertParams {
+                    before_turn_id,
+                    thread_id: thread.clone(),
+                }),
+                Some(CALL_TIMEOUT),
+            )
+            .await
+            .map_err(|error| error.to_string())?;
+    }
     lock(&shared.launch).opened_sandbox = Some(sandbox);
     let outputs = shared.state(|state| {
         state.opened(

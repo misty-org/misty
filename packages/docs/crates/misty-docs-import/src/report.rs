@@ -155,8 +155,8 @@ impl Disposition {
 /// of the writer rather than of the construct.
 ///
 /// `part_name` is populated where the importer genuinely knows it: whole-part
-/// dispositions, which are enumerated from the package manifest, and — since
-/// `109` HF-047's engine half — every element and attribute finding raised while
+/// dispositions, which are enumerated from the package manifest, and — since the
+/// engine half — every element and attribute finding raised while
 /// a package part was being read, stamped with the part name the package's own
 /// relationships RESOLVED to (`word/header2.xml`, not a conventional guess). The
 /// parsers are still handed bytes; the driver tells the reporter which part
@@ -339,7 +339,7 @@ impl PreservationLedger {
     /// the findings that cite it are built from the chart reader's outcomes. A
     /// finding with no record would fail `CompatibilityReport::validate`, which is
     /// the intended outcome if these two ever disagree — the claim is audited, not
-    /// trusted (`35`).
+    /// trusted.
     ///
     /// Complexity: O(records). Called once per chart part, never in a loop over
     /// constructs.
@@ -447,7 +447,7 @@ impl std::fmt::Display for DispositionViolation {
 /// is `blocked` on the semantic path, because retention is refused for a security
 /// reason rather than merely declined. In Retention mode the source byte floor
 /// keeps every part, so all are `preserved`. Carries the part name and its
-/// declared content type so the disposition is auditable per `35`.
+/// declared content type so the disposition is auditable.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PartDisposition {
     /// Normalized package part name (e.g. `customXml/item1.xml`).
@@ -831,7 +831,7 @@ impl Reporter {
     /// parsers are handed bytes and cannot know it. A reader shown "`drawing` ×3"
     /// cannot tell a lost header logo from a lost body chart; "×1
     /// `word/header1.xml`, ×2 `word/document.xml`" is the report naming what was
-    /// lost, which is `109` HF-047's engine half.
+    /// lost, which is the engine half.
     pub(crate) fn set_part(&mut self, part: Option<&str>) {
         self.part = part.map(str::to_owned);
     }
@@ -1301,9 +1301,9 @@ mod tests {
     }
 
     /// One `Semantic` import yields four different retention outcomes from four
-    /// different findings. This is the property FID-R-02 is about: before it,
-    /// every entry in a Semantic report read `not-retained` because retention was
-    /// a property of the *mode*.
+    /// different findings. This is the property an earlier change is about:
+    /// before it, every entry in a Semantic report read `not-retained` because
+    /// retention was a property of the *mode*.
     #[test]
     fn one_semantic_report_carries_four_different_retention_outcomes() {
         let mut reporter = Reporter::new(SourceRetention::Regenerated);
@@ -1371,7 +1371,7 @@ mod tests {
     }
 
     /// A record that retains no bytes retains nothing, so it cannot license a
-    /// `preserved` claim: doc 35 calls that `not-retained`.
+    /// `preserved` claim: the design calls that `not-retained`.
     #[test]
     fn validation_refuses_a_ledger_record_that_retains_nothing() {
         let ledger = PreservationLedger::with_source_snapshot(0);

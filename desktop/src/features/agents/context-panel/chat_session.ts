@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
@@ -12,6 +12,7 @@ import { useTurnItemsStore, useTurnView } from "@/features/agents/turns/turn_ite
 import type { TurnView } from "@misty/work/turns/turn_view";
 import type { LimitWindow as TurnLimitWindow } from "@misty/work/turns/turn_item_types";
 import type { LimitWindow } from "@/features/engine-config/usage";
+import { useOverviewRead } from "./OverviewReads";
 
 const noWindows: TurnLimitWindow[] = [];
 
@@ -89,21 +90,26 @@ export function useContextBreakdown(
 ): ContextBreakdown | null {
   const { folder, loaded } = useChatFolder(conversationId);
   const [found, setFound] = useState<ContextBreakdown | null>(null);
-  useEffect(() => {
+  // The newest read. Only its answer is shown, and none once the chat has moved on.
+  const newest = useRef<symbol | null>(null);
+  const read = useCallback(async () => {
     if (engine !== "claude" || !loaded) return;
-    let live = true;
-    void invoke<ContextBreakdown | null>("engine_context_usage", {
+    const mine = Symbol();
+    newest.current = mine;
+    const value = await invoke<ContextBreakdown | null>("engine_context_usage", {
       account: agentAccountId(),
       conversation: conversationId,
       engine,
       folder,
-    }).then(
-      (value) => live && setFound(value),
-      () => live && setFound(null),
-    );
+    }).catch(() => null);
+    if (mine === newest.current) setFound(value);
+  }, [conversationId, engine, folder, loaded]);
+  useEffect(() => {
+    void read();
     return () => {
-      live = false;
+      newest.current = null;
     };
-  }, [conversationId, engine, folder, loaded, replies]);
+  }, [read, replies]);
+  useOverviewRead(read);
   return engine === "claude" ? found : null;
 }

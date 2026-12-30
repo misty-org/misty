@@ -1,8 +1,11 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use misty_core::clock::now_ms;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Window, WindowEvent};
 
 static QUIT_CONFIRMED: AtomicBool = AtomicBool::new(false);
 static HIDDEN_BOT_BROWSER: AtomicBool = AtomicBool::new(false);
+static LAST_EXPLICIT_QUIT_MS: AtomicI64 = AtomicI64::new(0);
+const EXPLICIT_QUIT_RECONFIRM_WINDOW_MS: i64 = 5_000;
 const UNSAVED_BEFORE_QUIT: &str = "misty://unsaved-before-quit";
 pub const HIDDEN_BOT_BROWSER_ARG: &str = "--hidden-bot-browser";
 
@@ -65,17 +68,22 @@ struct UnsavedBeforeQuit {
     #[serde(rename = "workspaceFiles")]
     workspace_files: usize,
     closing: bool,
+    /// True when triggered by an explicit app quit (tray Quit / Cmd+Q / OS terminate)
+    /// rather than closing a window, so `"none"` ("prevent accidental quit") never locks out exit.
+    #[serde(rename = "explicitQuit")]
+    explicit_quit: bool,
     runs: u32,
     terminals: u32,
     unsure: bool,
 }
 
-fn ask(app: &AppHandle, closing: Option<&str>, going: Going) {
+fn ask(app: &AppHandle, closing: Option<&str>, going: Going, explicit_quit: bool) {
     let unsaved = crate::browser::app_windows::workspace_recovery::unsaved_count();
     let payload = UnsavedBeforeQuit {
         unsaved,
         workspace_files: dirty_count(closing),
         closing: closing.is_some(),
+        explicit_quit,
         runs: going.runs,
         terminals: going.terminals,
         unsure: going.unsure,
@@ -109,8 +117,19 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
             && !QUIT_CONFIRMED.load(Ordering::SeqCst)
             && crate::browser::app_windows::primary(app).is_some()
         {
-            api.prevent_exit();
-            ask(app, None, going());
+            let now = now_ms();
+            let prev = LAST_EXPLICIT_QUIT_MS.swap(now, Ordering::SeqCst);
+            let repeated_explicit =
+                prev > 0 && now.saturating_sub(prev) <= EXPLICIT_QUIT_RECONFIRM_WINDOW_MS;
+            if repeated_explicit {
+                // Escape hatch: if the frontend ignored an explicit quit (e.g. "none" quit mode),
+                // a second explicit tray Quit / Cmd+Q completes cleanly instead of locking out exit.
+                QUIT_CONFIRMED.store(true, Ordering::SeqCst);
+                crate::browser::app_windows::quitting();
+            } else {
+                api.prevent_exit();
+                ask(app, None, going(), true);
+            }
         } else if code.is_none()
             && !crate::app::tray::hidden()
             && !QUIT_CONFIRMED.load(Ordering::SeqCst)
@@ -124,6 +143,7 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         if let Some(cef) = misty_cef::CefBrowserManager::global() {
             cef.shutdown();
         }
+        crate::project::port_forward::stop_all_port_forwards();
         crate::project::terminal::leave_all();
         crate::app::workers::shutdown();
         crate::background::shutdown();
@@ -158,10 +178,15 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
         }
         if last_open_window(window) {
             api.prevent_close();
-            ask(window.app_handle(), None, going());
+            ask(window.app_handle(), None, going(), false);
         } else if must_ask(window.label()) {
             api.prevent_close();
-            ask(window.app_handle(), Some(window.label()), Going::default());
+            ask(
+                window.app_handle(),
+                Some(window.label()),
+                Going::default(),
+                false,
+            );
         }
     }
 }
@@ -186,6 +211,7 @@ pub fn app_quit_confirmed(
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only the main workspace can confirm quitting".into());
     }
+    LAST_EXPLICIT_QUIT_MS.store(0, Ordering::SeqCst);
     if (closing || runs.as_deref() == Some("stop"))
         && dirty_count(closing.then_some(webview.label())) > 0
         && discard_workspace_files != Some(true)

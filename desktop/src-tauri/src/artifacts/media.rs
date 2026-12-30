@@ -122,7 +122,8 @@ pub(crate) async fn read(
         if offset >= media.len {
             return Ok(Vec::new());
         }
-        let mut file = misty_core::files::fs::File::open(&media.file.0).map_err(|error| error.to_string())?;
+        let mut file =
+            misty_core::files::fs::File::open(&media.file.0).map_err(|error| error.to_string())?;
         file.seek(SeekFrom::Start(offset))
             .map_err(|error| error.to_string())?;
         let mut bytes = Vec::new();

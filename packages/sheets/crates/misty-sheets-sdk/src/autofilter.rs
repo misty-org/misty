@@ -3,7 +3,7 @@
 //! The rules live in the model; matching them needs the text a cell *shows*,
 //! which is the layout crate's, so the evaluation lives here — below every
 //! host, so that opening a file derives the filtered rows before the first
-//! recalculation and not after it (`XL-FEAT-136`).
+//! recalculation and not after it.
 
 use std::collections::BTreeSet;
 

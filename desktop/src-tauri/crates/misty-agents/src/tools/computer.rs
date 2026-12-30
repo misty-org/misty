@@ -200,7 +200,6 @@ fn annotate() -> Value {
             "text": { "type": "string", "maxLength": 2000, "description": "Callout label, card text, or math formula fallback." },
             "latex": { "type": "string", "maxLength": 2000, "description": "LaTeX equation rendered via KaTeX (for kind=\"math\")." },
             "svg": { "type": "string", "maxLength": 24000, "description": "Sanitized inline SVG markup (for kind=\"svg\")." },
-            "dom_selector": { "type": "string", "maxLength": 256, "description": "Optional CSS selector for Tier 2 browser scroll-locking." },
             "sketchy": { "type": "boolean", "description": "Optional hand-drawn sketch stroke styling (default false)." },
             "anchor": { "type": "boolean", "description": "Keep drawing anchored to the target UI element/window while scrolling (default true)." },
             "keep": { "type": "boolean", "description": "Keep visible longer than the default 6 s fade (default false)." },

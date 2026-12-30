@@ -1,4 +1,4 @@
-type PlatformInfo = { platform: string; arch: string; version: string };
+type PlatformInfo = { platform: string };
 
 function published(): PlatformInfo | undefined {
   if (typeof window === "undefined") return undefined;
@@ -19,12 +19,4 @@ export function platform(): string {
 export function browserAvailable(): boolean {
   const os = platform();
   return os === "macos" || os === "windows" || os === "linux";
-}
-
-export function arch(): string {
-  return published()?.arch ?? "";
-}
-
-export function version(): string {
-  return published()?.version ?? "";
 }

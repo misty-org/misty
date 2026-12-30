@@ -148,11 +148,11 @@ thread_local! {
 // ---------------------------------------------------------------------------
 // Stopping a long job.
 //
-// `SEC-012` made admission and full recalculation cancellable and no host took
-// the seam, so the scenario `misty_sheets_model::cancel`'s own header describes
-// — a workbook inside every limit and simply enormous holding the one thread a
-// browser has — was still exactly what a browser user got. This is the host
-// side of that seam.
+// An earlier change made admission and full recalculation cancellable and no
+// host took the seam, so the scenario `misty_sheets_model::cancel`'s own header
+// describes — a workbook inside every limit and simply enormous holding the one
+// thread a browser has — was still exactly what a browser user got. This is the
+// host side of that seam.
 // ---------------------------------------------------------------------------
 
 #[wasm_bindgen]
@@ -209,7 +209,7 @@ pub fn default_row_px() -> u32 {
 // ---------------------------------------------------------------------------
 
 thread_local! {
-    /// The clock and seed the host last supplied (`CALC-VOL-01`).
+    /// The clock and seed the host last supplied.
     ///
     /// `volatile_now` lives on the `Workbook` and is `#[serde(skip)]`, which is
     /// right — it is environment, not document state. The consequence is that
@@ -236,7 +236,7 @@ thread_local! {
 
 /// How many steps undo reaches back in the editor: Excel's default, "a default
 /// undo/redo maximum of 100 actions" (support.microsoft.com, "Undo, redo, or
-/// repeat an action"). `PIPE-02`: the editor never set one, so every session
+/// repeat an action"). The editor never set one, so every session
 /// it installed kept every inverse — and a metadata edit's inverse is a
 /// snapshot of the sheet's metadata — for the life of the tab.
 pub(crate) const EDITOR_UNDO_DEPTH: usize = 100;
@@ -298,7 +298,7 @@ pub(crate) fn with_session_mut<R>(
 /// Printed **at `at`**: a stored formula's references are offsets from the cell
 /// that holds it, so printing without the origin turned every
 /// relative reference into `#REF!` — Show Formulas read `=SUM(#REF!:#REF!)` and
-/// Find could not match a reference inside a formula (fit-gap XL-UX-001).
+/// Find could not match a reference inside a formula.
 pub(crate) fn cell_input_text(wb: &Workbook, cell: &Cell, at: CellRef) -> String {
     if let Some(handle) = cell.formula
         && let Some(expr) = wb.formula(handle)
@@ -457,15 +457,15 @@ mod tests {
     /// **A colour is hex, or it is not emitted.**
     ///
     /// `style.font_color` is whatever the file's `styles.xml` said — preserved
-    /// verbatim on import, as docs/34 requires — and this string is dropped
+    /// verbatim on import, as the design requires — and this string is dropped
     /// into a `style="…"` attribute that `session_print_html` hands to
     /// `document.write` in a window inheriting the editor's origin. A workbook
     /// that closed the attribute and opened an `<img onerror=…>` ran script
     /// next to the session token and the collaboration socket, with a live
     /// `window.opener`.
     ///
-    /// The CI SEC-001 sink check could not see this: it greps `webapp/*.js` and
-    /// the host's HTML, and this markup is assembled in Rust.
+    /// The CI sink check could not see this: it greps the web app's JavaScript
+    /// and the host's HTML, and this markup is assembled in Rust.
     #[test]
     fn a_workbook_colour_cannot_escape_the_style_attribute() {
         let hostile = Style {
@@ -485,8 +485,8 @@ mod tests {
         // are not**, and this loop used to assert they did — an OOXML
         // `AARRGGBB` emitted verbatim is read by CSS as `RRGGBBAA`, so an
         // opaque red `FFFF0000` became `#FFFF00` at zero alpha, a transparent
-        // yellow. See `an_eight_digit_colour_is_reordered_from_ooxml_to_css`
-        // and `FID-35`; the assertion here was encoding the defect.
+        // yellow. See `an_eight_digit_colour_is_reordered_from_ooxml_to_css`;
+        // the assertion here was encoding the defect.
         for (good, css) in [
             ("FF0000", "FF0000"),
             ("F00", "F00"),
@@ -737,8 +737,8 @@ mod tests {
 
     /// **A cut repoints the defined names that pointed at it.**
     ///
-    /// `FID-24` made an insert or a delete shift defined names. A cut left
-    /// them behind: `Rate` went on meaning `$A$1` after `$A$1` had gone to
+    /// An earlier change made an insert or a delete shift defined names. A cut
+    /// left them behind: `Rate` went on meaning `$A$1` after `$A$1` had gone to
     /// `G6`, so every formula written as `=Rate` silently read a different
     /// cell. A name is the indirection people reach for *so that* they need
     /// not track addresses, which makes it the worst place for one to go
@@ -813,7 +813,7 @@ mod tests {
     }
 
     // Drives the real session_* functions (thread-local SESSION/CLIP) natively
-    // to exercise the M3-3 paste-special modes end to end.
+    // to exercise the paste-special modes end to end.
     #[test]
     fn paste_special_transpose_and_formulas() {
         use super::{
@@ -1283,7 +1283,7 @@ mod protection_tests {
     ///
     /// Every write went through `guard_protected` except this one: `edit_axis`
     /// took the sheet index as `_sheet` and dropped it, so a column on a
-    /// protected sheet resized happily (`UX-PROT-01`). The unused parameter is
+    /// protected sheet resized happily. The unused parameter is
     /// what made it invisible — the signature looked as though it cared.
     ///
     /// A resize is not a cell edit, so the question is not whether the cells
@@ -1931,7 +1931,7 @@ mod paste_widths_tests {
         session_set_cell, session_set_col_width,
     };
 
-    /// **Paste Special carries column widths, and only when asked** (`UX-CLIP-02`).
+    /// **Paste Special carries column widths, and only when asked**.
     ///
     /// Reported from a running stack as "copy-paste does not keep width and
     /// height". It does not, deliberately: a plain paste that reshaped the
@@ -2396,8 +2396,7 @@ mod typed_validation_tests {
         session_validation_error(0, 0, 0, input).is_empty()
     }
 
-    /// **A rule judges the value an entry becomes, not the text typed**
-    /// (`XL-FEAT-127`).
+    /// **A rule judges the value an entry becomes, not the text typed**.
     ///
     /// `50%` is how anyone types a half into a rate column, and Excel stores
     /// it as 0.5 — which a decimal rule between 0 and 1 accepts. Checking the
@@ -2448,8 +2447,8 @@ mod dialog_unit_tests {
         session_set_row_height_points_range,
     };
 
-    /// Excel's Column Width and Row Height dialogs speak characters and points
-    /// (`XL-UX-035`): the default column is 8.43 and the default row 15, and
+    /// Excel's Column Width and Row Height dialogs speak characters and points:
+    /// the default column is 8.43 and the default row 15, and
     /// typing the default back changes nothing.
     #[test]
     fn the_size_dialogs_read_and_write_excels_units() {
@@ -2464,7 +2463,7 @@ mod dialog_unit_tests {
         assert_eq!(session_row_height_points(0, 2), 30.0);
     }
 
-    /// Format Cells ▸ Protection is tri-state over a selection (`XL-UX-044`):
+    /// Format Cells ▸ Protection is tri-state over a selection:
     /// `null` when the cells disagree, and an untouched cell counts as Excel's
     /// default — locked, formula shown.
     #[test]

@@ -16,7 +16,7 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@/features/files", () => ({
+vi.mock("@/features/file-access", () => ({
   LinkPreviews: () => null,
   FileNameIcon: () => null,
 }));

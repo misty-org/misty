@@ -3,7 +3,7 @@ use std::time::Instant;
 use crate::host::terminal::detect::{agent_label, Agent, AgentState, ProgramStatus};
 
 /// Which agent a terminal is running and what it's doing. A program that reports its own status
-/// (OSC 7501, or `misty terminal report`) outranks what the process list and the screen suggest.
+/// (OSC 7501, or `misty status.report`) outranks what the process list and the screen suggest.
 pub(crate) struct TerminalState {
     pub(crate) detected_agent: Option<Agent>,
     detected_state: AgentState,

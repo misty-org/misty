@@ -1,19 +1,22 @@
+import { MistyCommandRow } from "@/desktop/shell/DesktopLayout/build-page/list/MistyCommandRow";
 import type { ComponentType } from "react";
 import type { settingsSectionIds } from "./settings_sections";
 import {
+  AlertKindsSection,
   AccountRemovalSection,
   AccountSection,
   SessionsSection,
   PasswordSection,
   TwoFactorSection,
 } from "@/features/account";
+import { AutoPolicySection } from "@/features/permissions";
 import { BlockedSection, StatusSection } from "@/features/presence";
 import {
-  AgentBehaviorSection,
   AgentFoldersSection,
   AgentGrantsSection,
   AgentPermissionsSection,
   FoldersSection,
+  KeepAwakeSection,
   SandboxPermissionsSection,
 } from "@/features/agents";
 import {
@@ -37,13 +40,15 @@ import {
 } from "@/features/file-manager";
 import { BuddySection } from "@/features/buddy/BuddySection";
 import { NetworkSection } from "@/features/engine-config/network";
-import { MaintenanceSection } from "@/desktop/shell/DesktopLayout/MaintenanceSection";
-import { ProjectsSection } from "@/desktop/shell/DesktopLayout/ProjectsSection";
+import { MaintenanceSection } from "@/desktop/shell/DesktopLayout/settings/MaintenanceSection";
+import { WorktreesSettingsPage } from "@/desktop/shell/DesktopLayout/build-page/WorktreeSettingsPage";
+import { ModelRoutingSection } from "@/features/agents/routing";
+import { ModelSelectionGuideSection } from "@/features/settings/settings_sections";
+import { ShellSettingsSection } from "@/features/settings/settings_sections";
 import { DiagnosticsSection } from "@/features/engine-config/performance";
 import {
-  DesktopSettingsRow,
+  DesktopSettingsSection,
   DiffsSection,
-  WorktreesSection,
   ChatSection,
   SnapShotSection,
   LaunchOnLoginRow,
@@ -63,6 +68,8 @@ function StartupRows(props: SettingsContentProps) {
       <LaunchOnLoginRow {...props} />
       <MenuBarSection {...props} />
       <ReopenSessionRows {...props} />
+      <ShellSettingsSection />
+      <MistyCommandRow />
     </>
   );
 }
@@ -83,7 +90,14 @@ function FolderRows() {
 }
 
 function PermissionRows() {
-  return <SandboxPermissionsSection />;
+  return (
+    <>
+      <AutoPolicySection />
+      <DesktopSettingsSection title="Permissions">
+        <SandboxPermissionsSection />
+      </DesktopSettingsSection>
+    </>
+  );
 }
 
 export const settingsSections = {
@@ -102,14 +116,13 @@ export const settingsSections = {
   network: NetworkSection,
   browser: BrowserSection,
   maintenance: MaintenanceSection,
-  projects: ProjectsSection,
   diagnostics: DiagnosticsSection,
-  notifications: NotificationsSection,
+  notifications: () => <NotificationsSection alertKinds={<AlertKindsSection />} />,
   appearance: AppearanceSection,
   display: DisplayRows,
   "source-control": SourceControlSection,
   diffs: DiffsSection,
-  worktrees: WorktreesSection,
+  worktrees: WorktreesSettingsPage,
   "files-access": FilesAccessSection,
   "files-google-drive": FilesGoogleDriveSection,
   "files-onedrive": FilesOneDriveSection,
@@ -131,7 +144,15 @@ export const settingsSections = {
   "voice-video": VoiceVideoSection,
   shortcuts: ShortcutsSection,
   "agents-buddy": BuddySection,
-  "agents-behavior": AgentBehaviorSection,
+  "agents-behavior": () => (
+    <>
+      <DesktopSettingsSection title="Behavior">
+        <KeepAwakeSection />
+      </DesktopSettingsSection>
+      <ModelRoutingSection />
+      <ModelSelectionGuideSection />
+    </>
+  ),
   "agents-permissions": AgentPermissionsSection,
   "agents-approvals": AgentGrantsSection,
   "agents-folders": FolderRows,

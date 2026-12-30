@@ -138,7 +138,10 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
         if (error instanceof SpaceRequestError && error.status >= 500) {
           snapshotCooldownUntil = Date.now() + snapshotServerErrorCooldownMs;
         }
-        const fallback = await referenceMode.referenceSpaceSnapshotState(error);
+        const fallback = await referenceMode.referenceSpaceSnapshotState(
+          error,
+          get().snapshotReady,
+        );
         if (generation !== spacesAccountGeneration) return;
         const signedOut = error instanceof SpaceRequestError && error.status === 401;
         if (!signedOut && (!get().snapshotReady || get().referenceOnly))

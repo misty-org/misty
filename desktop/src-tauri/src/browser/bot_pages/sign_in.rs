@@ -67,9 +67,7 @@ pub(in crate::browser) async fn asks(view: &AgentPage, url: &Url) -> Result<bool
         return Ok(true);
     }
     // The page runtime also knows the step that asks for only an email address first.
-    let found = call(view, "signIn", json!({}), false)
-        .await
-        .map_err(unsure)?;
+    let found = call(view, "signIn", json!({})).await.map_err(unsure)?;
     if found["ok"] != true {
         return Err(unsure(String::new()));
     }

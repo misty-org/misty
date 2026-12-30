@@ -1,9 +1,9 @@
 //! Array lifting: a function whose parameter is a single value, handed an
-//! array, is evaluated once per element and answers an array (`XL-FEAT-131`).
+//! array, is evaluated once per element and answers an array.
 //!
 //! `=MOD(C1:C10,4)` spills ten remainders in Excel; it was `#VALUE!` here,
 //! because every scalar function read its argument in scalar context and a
-//! bare range there has no single answer. `XL-FEAT-002` lifted the unary
+//! bare range there has no single answer. An earlier change lifted the unary
 //! operators and `IF` by hand; this generalises it with one table rather than
 //! a hundred per-function edits.
 //!
@@ -207,7 +207,7 @@ fn may_be_array(expr: &Expr) -> bool {
         // `#VALUE!` outside the functions that take one, lifted or not.
         | Expr::Reference3d(_) => false,
         // A structured reference is a range, so it lifts as one does:
-        // `ROUND(Sales[Amount],0)` is a column of answers (`XL-FEAT-137`). A
+        // `ROUND(Sales[Amount],0)` is a column of answers. A
         // this-row one is a single cell, and comes back as a 1×1 that is not
         // lifted.
         Expr::StructuredRef { .. } => true,

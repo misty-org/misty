@@ -32,15 +32,7 @@ vi.mock("@/features/agents/runs/invocations/api", () => ({
     };
   }),
 }));
-vi.mock("@/features/agents/runs/local-run/local_run_parts", () => ({
-  followAddress: (id: string) => `follow:${id}`,
-}));
 vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "acct" }));
-vi.mock("@/features/agents/personal/device_grants", () => ({
-  desktopDeviceGrants: vi.fn(async () => {
-    throw new Error("no grants");
-  }),
-}));
 vi.mock("./engines_api", () => ({
   listEngines: vi.fn(async () => {
     host.listCalls++;
@@ -94,7 +86,6 @@ describe("runOnEngine", () => {
       prompt: "Summarize",
       engineId: "claude",
       conversationId: "misty_page_read_1",
-      deviceContexts: [],
       idempotencyKey: "misty:page:read/1:acct",
     });
   });

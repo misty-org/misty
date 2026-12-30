@@ -1,4 +1,4 @@
-//! `misty-vm`: runs the small Linux computers that Bots work in.
+//! `misty-vm`: runs the small Linux computers that Bots and Build chats work in.
 //!
 //! misty-agents starts this program and talks to it in JSON lines ([`wire`]). It holds no rules of its own about what a
 //! Bot may do: misty-agents decides that and asks only for what was allowed. Its machines never outlive it. When
@@ -22,6 +22,8 @@ mod machines;
 mod notes;
 #[cfg(unix)]
 mod wire;
+#[cfg(unix)]
+mod work;
 
 #[cfg(not(unix))]
 fn main() {

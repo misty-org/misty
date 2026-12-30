@@ -1,4 +1,3 @@
-import type { AgentPlanPayload } from "./plan_types";
 import {
   displayedPlanMarkdown,
   planCodeFenceOpenAfterLine,
@@ -129,29 +128,4 @@ export function buildProposedPlanMarkdownFilename(planMarkdown: string): string 
 
 export function normalizePlanMarkdownForExport(planMarkdown: string): string {
   return `${planMarkdown.trimEnd()}\n`;
-}
-
-export function structuredPlanMarkdown(plan: AgentPlanPayload) {
-  const bullets = (heading: string, items: string[] | null) =>
-    items?.length
-      ? ["## " + heading, items.map((item) => "- " + item).join("\n")].join("\n\n")
-      : "";
-  return [
-    "# " + plan.title,
-    plan.summary,
-    ...plan.steps.map((step, index) =>
-      [
-        "## " + (index + 1) + ". " + step.title,
-        "Risk: " + step.risk,
-        step.tools?.length ? "Tools: " + step.tools.join(", ") : "",
-        step.detail,
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-    ),
-    bullets("Assumptions", plan.assumptions),
-    bullets("Done when", plan.successCriteria),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
 }

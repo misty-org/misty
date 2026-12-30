@@ -2,10 +2,7 @@ import { create } from "zustand";
 import { sessionsPersistencePort } from "./persistence_port";
 import {
   classifySessionStatus,
-  inferBindingKind,
-  isOwnTerminal,
   type AgentSession,
-  type RawLiveTerminalSession,
   type RuntimeBinding,
   type UnifiedSessionStatus,
 } from "./types";
@@ -33,12 +30,7 @@ interface SessionRegistryState {
     targetDeviceId: string,
     targetDeviceName?: string,
   ) => boolean;
-  reconcileLiveTerminals: (liveTerminals: readonly RawLiveTerminalSession[]) => void;
   archiveSession: (sessionId: string) => void;
-  listAgentSessions: (filter?: {
-    workspaceId?: string;
-    includeArchived?: boolean;
-  }) => AgentSession[];
   findByRuntimeId: (runtimeId: string) => AgentSession | undefined;
 }
 
@@ -155,35 +147,6 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     return true;
   },
 
-  reconcileLiveTerminals(liveTerminals) {
-    const byId = { ...get().sessionsById };
-    let changed = false;
-    for (const raw of liveTerminals) {
-      const chat = isOwnTerminal(raw.id) ? undefined : get().findByRuntimeId(raw.id);
-      if (!chat) continue;
-      const status = classifySessionStatus(raw.state);
-      if (chat.status === status && chat.bindings.some((b) => b.bindingId === raw.id)) continue;
-      const binding: RuntimeBinding = {
-        bindingId: raw.id,
-        sessionId: chat.sessionId,
-        deviceId: chat.activeDeviceId,
-        kind: inferBindingKind(raw.id),
-        ptyId: raw.id,
-        alive: true,
-        updatedAt: Date.now(),
-      };
-      byId[chat.sessionId] = {
-        ...chat,
-        status,
-        statusDetail: raw.title?.trim() || chat.statusDetail,
-        lastActivityAt: Date.now(),
-        bindings: [...chat.bindings.filter((b) => b.bindingId !== raw.id), binding],
-      };
-      changed = true;
-    }
-    if (changed) set({ sessionsById: byId });
-  },
-
   archiveSession(sessionId) {
     const existing = get().sessionsById[sessionId];
     if (!existing) return;
@@ -193,17 +156,6 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
         [sessionId]: { ...existing, archived: true, lastActivityAt: Date.now() },
       },
     }));
-  },
-
-  listAgentSessions(filter) {
-    const includeArchived = filter?.includeArchived ?? false;
-    return Object.values(get().sessionsById)
-      .filter((s) => {
-        if (!includeArchived && s.archived) return false;
-        if (filter?.workspaceId && s.workspaceId !== filter.workspaceId) return false;
-        return true;
-      })
-      .sort((a, b) => b.lastActivityAt - a.lastActivityAt);
   },
 
   findByRuntimeId(runtimeId) {

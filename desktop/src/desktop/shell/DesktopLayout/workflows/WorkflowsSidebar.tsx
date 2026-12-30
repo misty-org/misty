@@ -1,23 +1,22 @@
 import { useRef, useState } from "react";
 import {
-  Blocks,
-  BookOpen,
-  Bot,
   Copy,
-  File,
+  Database,
   Folder as FolderIcon,
   FolderInput,
   FolderPlus,
   KeyRound,
   MoreHorizontal,
+  Pause,
   Pencil,
+  Play,
   Plus,
   ScrollText,
   SquarePen,
-  Table2,
   Trash2,
   Upload,
   Workflow as WorkflowIcon,
+  type LucideIcon,
 } from "lucide-react";
 import {
   Button,
@@ -35,6 +34,7 @@ import {
   NavRow,
   NavRowLabel,
   RenameItemDialog,
+  RowTools,
   SearchField,
   Text,
   useConfirmDelete,
@@ -48,22 +48,25 @@ import {
   importWorkflows,
   moveWorkflow,
   newWorkflow,
+  pauseWorkflow,
   renameWorkflow,
+  runNow,
 } from "./workflow_actions";
 import { askHost, type Folder, type WorkflowRow } from "./workflow_host";
 import { useList } from "./workflow_lists";
 import { openPlace, workflowsPlace, type WorkflowView } from "./workflow_paths";
 
 const places = [
-  { view: "chat", label: "New chat", icon: SquarePen },
-  { view: "integrations", label: "Integrations", icon: Blocks },
-  { view: "tables", label: "Tables", icon: Table2 },
-  { view: "files", label: "Files", icon: File },
-  { view: "knowledge", label: "Knowledge bases", icon: BookOpen },
-  { view: "secrets", label: "Secrets", icon: KeyRound },
-  { view: "logs", label: "Logs", icon: ScrollText },
-  { view: "bots", label: "Bot schedules", icon: Bot },
-] as const satisfies readonly { view: WorkflowView; label: string; icon: typeof Bot }[];
+  { views: ["chat"], label: "New chat", icon: SquarePen },
+  { views: ["tables", "files", "knowledge"], label: "Data", icon: Database },
+  { views: ["accounts", "secrets"], label: "Accounts & secrets", icon: KeyRound },
+  { views: ["logs"], label: "Logs", icon: ScrollText },
+] as const satisfies readonly {
+  /** What it holds, as tabs. It opens at the first. */
+  views: readonly [WorkflowView, ...WorkflowView[]];
+  label: string;
+  icon: LucideIcon;
+}[];
 
 type Naming = { kind: "workflow" | "folder"; id?: string; name: string };
 
@@ -88,17 +91,30 @@ export function WorkflowsSidebar({ onOpen }: { onOpen(view: WorkspaceView): void
   const workflowRow = (each: WorkflowRow): WorkbenchRow => ({
     id: each.id,
     title: each.name,
-    icon: <WorkflowIcon className="size-4" />,
+    icon: <WorkflowIcon />,
     detail: each.nextRunAt ? `runs ${atText(each.nextRunAt)}` : undefined,
     current: place?.view === "workflow" && place.id === each.id,
     trailingBadge: each.live ? (
       <Text as="span" bare size="micro" tone="muted" className="shrink-0">
-        Live
+        {each.paused ? "Paused" : "Live"}
       </Text>
     ) : undefined,
     onOpen: () => go("workflow", each.id),
     actions: () => (
       <>
+        {each.live ? (
+          <>
+            <MenuItem icon={Play} label="Run now" onSelect={() => void runNow(each.id)} />
+            {each.paused || each.nextRunAt !== null || each.listens.length ? (
+              <MenuItem
+                icon={each.paused ? Play : Pause}
+                label={each.paused ? "Resume" : "Pause"}
+                onSelect={() => void pauseWorkflow(each.id, !each.paused)}
+              />
+            ) : null}
+            <MenuSeparator />
+          </>
+        ) : null}
         <MenuItem
           icon={Pencil}
           label="Rename"
@@ -145,7 +161,7 @@ export function WorkflowsSidebar({ onOpen }: { onOpen(view: WorkspaceView): void
   const folderRow = (folder: Folder): WorkbenchRow => ({
     id: folder.id,
     title: folder.name,
-    icon: <FolderIcon className="size-4" />,
+    icon: <FolderIcon />,
     onOpen: () => fold(folder.id),
     actions: () => (
       <>
@@ -194,8 +210,13 @@ export function WorkflowsSidebar({ onOpen }: { onOpen(view: WorkspaceView): void
         onChange={(event) => setSearch(event.target.value)}
       />
       <NavList>
-        {places.map(({ view, label, icon: Icon }) => (
-          <NavRow key={view} compact current={place?.view === view} onClick={() => go(view)}>
+        {places.map(({ views, label, icon: Icon }) => (
+          <NavRow
+            key={label}
+            compact
+            current={views.some((view) => view === place?.view)}
+            onClick={() => go(views[0])}
+          >
             <Icon aria-hidden="true" />
             <NavRowLabel className="flex-1">{label}</NavRowLabel>
           </NavRow>
@@ -206,10 +227,10 @@ export function WorkflowsSidebar({ onOpen }: { onOpen(view: WorkspaceView): void
           <Text as="h2" size="caption" tone="muted" weight="medium">
             Workflows
           </Text>
-          <div className="flex items-center gap-0.5">
+          <RowTools>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <IconButton size="sm" label="More">
+                <IconButton label="More">
                   <MoreHorizontal />
                 </IconButton>
               </DropdownMenuTrigger>
@@ -226,10 +247,10 @@ export function WorkflowsSidebar({ onOpen }: { onOpen(view: WorkspaceView): void
                 />
               </DropdownMenuContent>
             </DropdownMenu>
-            <IconButton size="sm" label="New workflow" onClick={() => void newWorkflow()}>
+            <IconButton label="New workflow" onClick={() => void newWorkflow()}>
               <Plus />
             </IconButton>
-          </div>
+          </RowTools>
         </div>
         <div className="misty-scrollbar-rounded min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
           {problem && !items ? (
@@ -270,7 +291,7 @@ export function WorkflowsSidebar({ onOpen }: { onOpen(view: WorkspaceView): void
           </NavList>
           {items && !items.workflows.length ? (
             <div className="px-2 py-1">
-              <Button variant="quiet" icon={Plus} onClick={() => void newWorkflow()}>
+              <Button variant="primary" icon={Plus} onClick={() => void newWorkflow()}>
                 New workflow
               </Button>
             </div>

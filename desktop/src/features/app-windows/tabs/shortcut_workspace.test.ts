@@ -8,62 +8,21 @@ describe("workspace shortcut actions", () => {
     useWorkspaceStore.getState().reset();
   });
 
-  it("cycles window tabs and wraps", () => {
-    const store = useWorkspaceStore.getState();
-    const first = store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Files",
-      route: "/agents",
-      instancePolicy: "single",
-    });
-    const second = store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Code",
-      route: "/code",
-      instancePolicy: "multiple",
-      forceNew: true,
-    });
-    expect(useWorkspaceStore.getState().cycleView(1)?.id).toBe(first.id);
-    expect(useWorkspaceStore.getState().cycleView(1)?.id).toBe(second.id);
-    expect(useWorkspaceStore.getState().cycleView(-1)?.id).toBe(first.id);
-  });
-
-  it("selects the last tab for slot nine", () => {
-    const store = useWorkspaceStore.getState();
-    store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Files",
-      route: "/agents",
-      instancePolicy: "single",
-    });
-    const last = store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
-      forceNew: true,
-    });
-    expect(useWorkspaceStore.getState().selectView("last")?.id).toBe(last.id);
-  });
-
   it("reopens the most recently closed tab in the focused pane", () => {
     const store = useWorkspaceStore.getState();
     const tab = store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Code",
       route: "/code",
       forceNew: true,
       state: { rootPath: "/project" },
     });
     store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
       forceNew: true,
     });
     store.closeView(tab.id);
@@ -76,18 +35,18 @@ describe("workspace shortcut actions", () => {
   it("recreates a collapsed panel when reopening its last tab", () => {
     const store = useWorkspaceStore.getState();
     store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Files",
-      route: "/agents",
+      route: "/build",
       instancePolicy: "single",
     });
     const sourcePaneId = useWorkspaceStore.getState().layout.focusedPaneId;
     const browser = store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
       forceNew: true,
     });
     const firstPane = { id: sourcePaneId };
@@ -112,18 +71,18 @@ describe("workspace shortcut actions", () => {
   it("returns a tab to its existing source pane instead of the focused pane", () => {
     const store = useWorkspaceStore.getState();
     const files = store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Files",
-      route: "/agents",
+      route: "/build",
       instancePolicy: "single",
     });
     const sourcePaneId = useWorkspaceStore.getState().layout.focusedPaneId;
     const browser = store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
       forceNew: true,
     });
     const firstPane = { id: sourcePaneId };
@@ -132,8 +91,8 @@ describe("workspace shortcut actions", () => {
       pane.views.some((tab) => tab.id === browser.id),
     )!;
     store.addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Code",
       route: "/code",
       forceNew: true,

@@ -16,15 +16,14 @@ import {
   collaborationOf,
   readConversationState,
 } from "@/features/agents/local_run";
-import { computerName } from "@/features/agents/local_run";
 import { invoke } from "@/native/invoke";
 import { localAttachmentsForRun } from "@/features/agents/conversations/composer/local_attachments";
-import { choicesForTurn } from "@/features/agents/conversations/composer/controls/composer_choices";
+import {
+  choicesForTurn,
+  profileIdForEngine,
+} from "@/features/agents/conversations/composer/controls/composer_choices";
 import { toServerInvocation } from "@/features/agents/runs/invocations/server_invocation";
-import type { AiInvocationDeviceContext } from "@misty/work/runs/invocation_types";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
-import { inferredArtifactKind } from "./artifact_specs";
-import { resolveContext, type ResolvedSource } from "./resolved_context";
 import { goNow } from "./run_identity";
 import { turnLimits, workerLimit } from "./turn_limits";
 import {
@@ -34,19 +33,12 @@ import {
 } from "@/features/extensions/resolve";
 import type { ExtensionHubState } from "@/features/extensions/github_repos";
 
-async function deviceNames(contexts: AiInvocationDeviceContext[] | undefined) {
-  const name = await computerName();
-  return Object.fromEntries((contexts ?? []).map((context) => [context.deviceId, name]));
-}
-
 export async function buildRunBody(
   input: AiInvocationRequest,
   runId: string,
   conversationId: string,
 ): Promise<{
   body: Record<string, unknown>;
-  sources: ResolvedSource[];
-  requestedKind: string;
   engineId?: string;
   nestedWorkerMaxDepth?: number;
   modelId: string;
@@ -67,22 +59,15 @@ export async function buildRunBody(
       target.spaceId !== input.spaceId ||
       target.mode.kind !== "asks" ||
       (target.engine !== "claude" && target.engine !== "codex") ||
-      input.deviceContexts?.length ||
       conversationId)
   )
     throw new Error("A repository or branch requires a supervised, detached local worker.");
-  const signedIn = isSignedIn();
   const now = Date.now();
   const server = toServerInvocation(input);
-  const requestedKind =
-    input.requestedArtifactKind ??
-    inferredArtifactKind(input.surfaceId, input.prompt, Boolean(input.selection));
-  const [state, sources, names, attachments, choices] = await Promise.all([
+  const [state, attachments, choices] = await Promise.all([
     conversationId
       ? readConversationState(account, conversationId)
       : Promise.resolve(blankConversationState("")),
-    resolveContext(input.context, signedIn),
-    deviceNames(input.deviceContexts),
     localAttachmentsForRun(account, input.attachmentIds ?? []),
     target ? { model: "", effort: "" as const } : choicesForTurn(account, conversationId),
   ]);
@@ -125,7 +110,6 @@ export async function buildRunBody(
     // top-level invocation or override the CLI’s existing local session.
     server.model_id = undefined;
     server.reasoning_effort = undefined;
-    server.thinking_mode = undefined;
   }
   const permissionMode = mode?.id ?? saved;
   const collaborationMode: AiInvocationRequest["collaborationMode"] =
@@ -142,26 +126,28 @@ export async function buildRunBody(
     ...(target?.repo !== undefined ? { worker_repo: target.repo } : {}),
     ...(target?.baseBranch !== undefined ? { worker_base_branch: target.baseBranch } : {}),
     account,
+    ...(input.fresh ? { fresh: true } : {}),
     parent_run_id: input.parentRunId,
     engine_mode: mode ? (mode.native ?? mode.id) : undefined,
     permission_mode: mode?.id ?? (saved || undefined),
     collaboration_mode: collaborationMode,
-    requested_artifact_kind: requestedKind || undefined,
     conversation_id: conversationId,
     now: goNow(server.timezone, new Date(now)),
-    signed_in: signedIn,
+    signed_in: isSignedIn(),
     apps_connected: effectiveCapabilities.enabledConnectionIds.length > 0,
     enabled_connection_ids: effectiveCapabilities.enabledConnectionIds,
     enabled_extension_ids: effectiveCapabilities.enabledExtensionIds,
-    device_names: names,
-    collaboration: collaborationOf(state, now),
+    collaboration: collaborationOf(state),
     browser: (!input.delegatedFrom && browserAvailable()) || undefined,
     engine:
       engineId && onEngine
         ? {
             id: engineId,
-            ...(input.delegatedFrom ? { fresh: true } : {}),
+            ...(input.delegatedFrom || input.fresh ? { fresh: true } : {}),
             model: modelId,
+            ...(profileIdForEngine(choices, engineId)
+              ? { profile_id: profileIdForEngine(choices, engineId) }
+              : {}),
             effort: gemini
               ? ""
               : target
@@ -176,9 +162,9 @@ export async function buildRunBody(
             ...(input.parentRunId ? { nested_worker_max_depth: nestedWorkerMaxDepth } : {}),
             caps: turnLimits(engineId).caps,
             resume_after_limit: turnLimits(engineId).resumeAfterLimit || undefined,
+            max_resume_wait_ms: turnLimits(engineId).maxResumeWaitMs,
           }
         : undefined,
-    resolved_context: sources.map(({ kind, title, content }) => ({ kind, title, content })),
     attachments: [
       ...attachments,
       ...(input.images ?? []).map((image, index) => ({
@@ -192,12 +178,9 @@ export async function buildRunBody(
         data_url: file.dataUrl,
       })),
     ],
-    ...(import.meta.env.DEV && input.evalTurnLimit ? { eval_turn_limit: input.evalTurnLimit } : {}),
   };
   return {
     body,
-    sources,
-    requestedKind,
     permissionMode,
     collaborationMode,
     engineId,
@@ -224,7 +207,11 @@ async function resolveRunCapabilities(engineId?: string): Promise<{
     return [{ id: `conn-${index}` }];
   });
   const bindings = hubState?.bindings ?? {};
-  const installedIds = hubState?.installedIds ?? [];
+  const managedSkillIds =
+    (
+      hubState as (ExtensionHubState & { managedSkills?: { skillId: string }[] }) | null
+    )?.managedSkills?.map((skill) => skill.skillId) ?? [];
+  const installedIds = [...new Set([...(hubState?.installedIds ?? []), ...managedSkillIds])];
   return {
     enabledConnectionIds: resolveEnabledConnectionIds({ connections, bindings, engineId }),
     enabledExtensionIds: resolveEnabledExtensionIds({ installedIds, bindings, engineId }),

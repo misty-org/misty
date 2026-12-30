@@ -8,9 +8,7 @@
     "default": "repo_conventions",
     "owner": "device",
     "type": "string",
-    "platforms": [
-      "desktop"
-    ],
+    "platforms": ["desktop"],
     "keywords": [
       "git",
       "source control",
@@ -19,11 +17,7 @@
       "writing instructions",
       "writer"
     ],
-    "enum": [
-      "repo_conventions",
-      "conventional_commits",
-      "custom"
-    ]
+    "enum": ["repo_conventions", "conventional_commits", "custom"]
   },
   {
     "id": "app.git.templates",
@@ -34,17 +28,8 @@
     "default": true,
     "owner": "device",
     "type": "boolean",
-    "platforms": [
-      "desktop"
-    ],
-    "keywords": [
-      "git",
-      "source control",
-      "template",
-      "description",
-      "github",
-      "gitlab"
-    ]
+    "platforms": ["desktop"],
+    "keywords": ["git", "source control", "template", "description", "github", "gitlab"]
   },
   {
     "id": "app.git.review_guides",
@@ -52,19 +37,11 @@
     "page": "source-control",
     "section": "git",
     "key": "review_guides",
-    "default": false,
+    "default": true,
     "owner": "device",
     "type": "boolean",
-    "platforms": [
-      "desktop"
-    ],
-    "keywords": [
-      "git",
-      "source control",
-      "agent",
-      "guide instructions",
-      "review prompts"
-    ]
+    "platforms": ["desktop"],
+    "keywords": ["git", "source control", "agent", "guide instructions", "review prompts"]
   },
   {
     "id": "app.git.draft",
@@ -75,15 +52,8 @@
     "default": false,
     "owner": "device",
     "type": "boolean",
-    "platforms": [
-      "desktop"
-    ],
-    "keywords": [
-      "git",
-      "source control",
-      "pull request",
-      "draft"
-    ]
+    "platforms": ["desktop"],
+    "keywords": ["git", "source control", "pull request", "draft"]
   },
   {
     "id": "app.git.filter",
@@ -94,21 +64,9 @@
     "default": "open",
     "owner": "device",
     "type": "string",
-    "platforms": [
-      "desktop"
-    ],
-    "keywords": [
-      "git",
-      "source control",
-      "pull request",
-      "state"
-    ],
-    "enum": [
-      "open",
-      "merged",
-      "closed",
-      "all"
-    ]
+    "platforms": ["desktop"],
+    "keywords": ["git", "source control", "pull request", "state"],
+    "enum": ["open", "merged", "closed", "all"]
   },
   {
     "id": "app.git.sort",
@@ -119,20 +77,9 @@
     "default": "newest",
     "owner": "device",
     "type": "string",
-    "platforms": [
-      "desktop"
-    ],
-    "keywords": [
-      "git",
-      "source control",
-      "pull request",
-      "sort"
-    ],
-    "enum": [
-      "newest",
-      "oldest",
-      "updated"
-    ]
+    "platforms": ["desktop"],
+    "keywords": ["git", "source control", "pull request", "sort"],
+    "enum": ["newest", "oldest", "updated"]
   },
   {
     "id": "app.git.merge",
@@ -143,22 +90,9 @@
     "default": "repository",
     "owner": "device",
     "type": "string",
-    "platforms": [
-      "desktop"
-    ],
-    "keywords": [
-      "git",
-      "source control",
-      "gitHub",
-      "squash",
-      "rebase"
-    ],
-    "enum": [
-      "repository",
-      "squash",
-      "merge",
-      "rebase"
-    ]
+    "platforms": ["desktop"],
+    "keywords": ["git", "source control", "gitHub", "squash", "rebase"],
+    "enum": ["repository", "squash", "merge", "rebase"]
   },
   {
     "id": "app.git.refresh",
@@ -169,22 +103,9 @@
     "default": "off",
     "owner": "device",
     "type": "string",
-    "platforms": [
-      "desktop"
-    ],
-    "keywords": [
-      "git",
-      "source control",
-      "refresh cadence",
-      "poll",
-      "auto refresh"
-    ],
-    "enum": [
-      "off",
-      "default",
-      "reduced",
-      "minimal"
-    ]
+    "platforms": ["desktop"],
+    "keywords": ["git", "source control", "refresh cadence", "poll", "auto refresh"],
+    "enum": ["off", "default", "reduced", "minimal"]
   },
   {
     "id": "app.snap-shot.enabled",
@@ -196,7 +117,14 @@
     "owner": "device",
     "type": "boolean",
     "platforms": ["desktop"],
-    "keywords": ["snapshots", "snap shot", "screenshot", "window capture", "screen recording", "private attachment"]
+    "keywords": [
+      "snapshots",
+      "snap shot",
+      "screenshot",
+      "window capture",
+      "screen recording",
+      "private attachment"
+    ]
   },
   {
     "id": "app.snap-shot.sound",
@@ -381,7 +309,7 @@
     "type": "number",
     "platforms": ["desktop"],
     "min": 0.5,
-    "max": 2
+    "max": 3.3
   },
   {
     "id": "app.shortcuts.hints",
@@ -429,7 +357,28 @@
     "default": "fill",
     "owner": "device",
     "type": "string",
-    "enum": ["fill", "desktop", "laptop", "iphone-se", "iphone-xr", "iphone-12-pro", "iphone-14-pro-max", "pixel-7", "samsung-galaxy-s8-plus", "samsung-galaxy-s20-ultra", "ipad-mini", "ipad-air", "ipad-pro", "surface-pro-7", "surface-duo", "galaxy-z-fold-5", "asus-zenbook-fold", "samsung-galaxy-a51-71", "nest-hub", "nest-hub-max"],
+    "enum": [
+      "fill",
+      "desktop",
+      "laptop",
+      "iphone-se",
+      "iphone-xr",
+      "iphone-12-pro",
+      "iphone-14-pro-max",
+      "pixel-7",
+      "samsung-galaxy-s8-plus",
+      "samsung-galaxy-s20-ultra",
+      "ipad-mini",
+      "ipad-air",
+      "ipad-pro",
+      "surface-pro-7",
+      "surface-duo",
+      "galaxy-z-fold-5",
+      "asus-zenbook-fold",
+      "samsung-galaxy-a51-71",
+      "nest-hub",
+      "nest-hub-max"
+    ],
     "platforms": ["desktop"]
   },
   {

@@ -82,7 +82,10 @@ fn files(action: &str, input: &Value) -> (&'static str, Value) {
 }
 
 fn shown(text: &str) -> String {
-    misty_agents::engine::redact::clip(&misty_agents::engine::redact::redact_secrets(text.trim()), MOST_CHECKED)
+    misty_agents::engine::redact::clip(
+        &misty_agents::engine::redact::redact_secrets(text.trim()),
+        MOST_CHECKED,
+    )
 }
 
 /// The agents a call starts. `why` is the app's own question about it, so that the owner reads both in one.

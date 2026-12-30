@@ -29,7 +29,7 @@ fn written_number(n: f64) -> String {
 }
 
 /// The number in a cell, as bits — `-0.0 == 0.0` is true, so comparing the
-/// values would let a lost sign through, which is half of `IO-01`.
+/// values would let a lost sign through, which is half of that defect.
 fn number_bits(wb: &Workbook, r: u32, c: u32) -> u64 {
     match value(wb, r, c) {
         CellValue::Number(n) => n.to_bits(),
@@ -201,7 +201,7 @@ fn dates_export_as_dates_not_serials() {
     assert_eq!(read_delimited(written.as_bytes(), COMMA).unwrap(), wb);
 }
 
-/// `IO-01`. The reproducer is `fuzz/seeds/delimited/underflow.csv`, inlined
+/// The reproducer is `fuzz/seeds/delimited/underflow.csv`, inlined
 /// rather than included so the assertion can be on the exact CRLF text.
 #[test]
 fn tiny_numbers_survive_a_save_and_settle() {
@@ -240,7 +240,7 @@ fn tiny_numbers_survive_a_save_and_settle() {
     assert_eq!(reparsed, wb, "the model did not round-trip");
 }
 
-/// `IO-01`, the other end: rounding to 15 significant digits must not be able
+/// The other end: rounding to 15 significant digits must not be able
 /// to move a value out of `f64`, and the notation is chosen by magnitude.
 #[test]
 fn general_notation_follows_magnitude() {
@@ -276,7 +276,7 @@ fn general_notation_follows_magnitude() {
     }
 }
 
-/// `IO-02`. Trailing empty fields carry nothing — a row that ends with them
+/// Trailing empty fields carry nothing — a row that ends with them
 /// reads back identically without them — so padding every row out to the
 /// sheet's widest is what turns three cells into a rectangle.
 #[test]
@@ -311,7 +311,7 @@ fn trailing_blank_fields_are_not_padded_out() {
     assert_eq!(write_delimited(&styled, 0, COMMA), "1\r\n2\r\n");
 }
 
-/// `IO-02`, the reproducer's shape: `A1`, `(0, n-1)` and `(n, 0)`. The
+/// The reproducer's shape: `A1`, `(0, n-1)` and `(n, 0)`. The
 /// bounding box is `n²` cells; the content is three.
 #[test]
 fn a_sparse_sheet_saves_in_proportion_to_its_cells() {
@@ -363,7 +363,7 @@ fn ambiguous_and_malformed_dates_stay_text() {
 
 // --- Detection ------------------------------------------------
 //
-// docs/19 said this crate was "the adapter registry… the single entry point
+// The design said this crate was "the adapter registry… the single entry point
 // hosts call to open/save a spreadsheet without naming a format". It was the
 // delimited-text adapter and nothing else, and the engine picked a format from
 // the **filename extension** — the file's own claim about itself, which the

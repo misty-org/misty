@@ -1,8 +1,6 @@
-//! 3-tier sticky scroll-tracking anchor engine for Buddy screen drawings:
+//! Sticky scroll-tracking anchor engine for Buddy screen drawings:
 //! - **Tier 1 (Native UI controls):** macOS `AXUIElementCopyElementAtPosition` / Windows
 //!   `IUIAutomation::ElementFromPoint` — re-queries real element bounds & window clip rect.
-//! - **Tier 2 (Web pages & PDFs):** receives live DOM bounding-box updates from Misty's CEF
-//!   `Browser` or the optional MV3 external browser bridge (60 fps scroll-locked!).
 //! - **Tier 3 (Unstructured canvas / video / PDFs):** captures a small grayscale template patch
 //!   strictly **in RAM** (zeroized/dropped on clear, never persisted), offsets by scroll/window
 //!   delta, and runs fast cropped Normalized Cross-Correlation (`ncc_match`) to snap accurately.
@@ -46,8 +44,6 @@ struct AnchorEntry {
     /// Tier 1: macOS/Windows accessibility element offset relative to element bounds.
     ax_handle: Option<super::ax::StickyElementRef>,
     ax_offset: (f64, f64),
-    /// Tier 2: optional DOM selector for CEF / MV3 browser bridge updates.
-    dom_selector: Option<String>,
     /// Tier 3: in-RAM local grayscale template patch around target (never persisted).
     patch: Option<GrayPatch>,
     last_patch_check: Instant,
@@ -66,7 +62,6 @@ pub(crate) fn register(
     local_x: f64,
     local_y: f64,
     window_id: Option<u64>,
-    dom_selector: Option<String>,
 ) {
     let win_origin =
         super::win_platform::active_window_info().map(|w| (w.x, w.y, w.width, w.height));
@@ -77,8 +72,8 @@ pub(crate) fn register(
         None => (None, (0.0, 0.0)),
     };
 
-    // Only capture Tier 3 RAM patch if neither Tier 1 nor Tier 2 DOM selector is bound.
-    let patch = if ax_handle.is_none() && dom_selector.is_none() {
+    // Only capture Tier 3 RAM patch if Tier 1 found no element.
+    let patch = if ax_handle.is_none() {
         capture_gray_patch(display_id, local_x, local_y)
     } else {
         None
@@ -97,7 +92,6 @@ pub(crate) fn register(
                 window_origin: win_origin,
                 ax_handle,
                 ax_offset,
-                dom_selector,
                 patch,
                 last_patch_check: Instant::now(),
             },
@@ -105,29 +99,6 @@ pub(crate) fn register(
     }
 
     ensure_worker_loop();
-}
-
-/// Tier 2 update pushed from Misty's CEF Browser or the optional MV3 external browser extension.
-pub(crate) fn update_dom_rect(
-    selector: &str,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    viewport_clip: Option<ClipRect>,
-) -> usize {
-    let targets: Vec<u64> = ANCHORS
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .values()
-        .filter(|e| e.dom_selector.as_deref() == Some(selector))
-        .map(|e| e.id)
-        .collect();
-    let count = targets.len();
-    for id in targets {
-        annotations::update_position(id, x, y, Some(width), Some(height), viewport_clip, 2);
-    }
-    count
 }
 
 pub(crate) fn prune_removed() {
@@ -209,7 +180,6 @@ fn tick_once() {
 
             // Tier 3: rate-limited (~4 Hz) RAM patch NCC re-snap for canvas/video/PDF apps.
             if entry.ax_handle.is_none()
-                && entry.dom_selector.is_none()
                 && entry.last_patch_check.elapsed() >= Duration::from_millis(250)
             {
                 entry.last_patch_check = Instant::now();

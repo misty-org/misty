@@ -33,22 +33,21 @@ function useBlocks(doc: Y.Doc): Set<string> {
   return useMemo(() => new Set(key.split(",")), [key]);
 }
 
-/** A notebook's pages that its own page has no block for: private ones, which a block would give
- *  away to everyone else, and ones whose block somebody took out. */
-function OtherPages({ doc, notebook }: { doc: Y.Doc; notebook: Artifact }) {
+/** Child pages/documents nested under this page or notebook that don't already have an inline block. */
+function NestedChildren({ doc, parent }: { doc: Y.Doc; parent: Artifact }) {
   const { shelf, open } = useLibrary();
   const blocks = useBlocks(doc);
-  const pages = shelf.pagesIn(notebook.id).filter((page) => !blocks.has(page.id));
-  if (!pages.length) return null;
+  const children = shelf.childrenOf(parent.id).filter((child) => !blocks.has(child.id));
+  if (!children.length) return null;
   return (
     <div className="grid pb-3">
-      {pages.map((page) => (
+      {children.map((child) => (
         <LibraryFileBlock
-          key={page.id}
-          title={titleOf(page)}
-          icon={<ItemIcon item={page} />}
-          mark={isShared(notebook) && !isShared(page) ? <OnlyYouMark /> : undefined}
-          onOpen={() => open(page)}
+          key={child.id}
+          title={titleOf(child)}
+          icon={<ItemIcon item={child} />}
+          mark={isShared(parent) && !isShared(child) ? <OnlyYouMark /> : undefined}
+          onOpen={() => open(child)}
         />
       ))}
     </div>
@@ -93,7 +92,7 @@ export function PageUnder({ doc, artifact }: { doc: Y.Doc; artifact: Artifact })
   return (
     <>
       <LinkedFrom id={artifact.id} />
-      {artifact.notebook ? <OtherPages doc={doc} notebook={artifact} /> : null}
+      <NestedChildren doc={doc} parent={artifact} />
     </>
   );
 }

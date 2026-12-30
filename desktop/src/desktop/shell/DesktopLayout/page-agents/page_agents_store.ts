@@ -35,6 +35,11 @@ export function usePageAgents(page: AgentsPage | undefined, account: string) {
   };
 }
 
+export function openPageAgentChat(page: AgentsPage, account: string, chat: string) {
+  const key = pageWorkspaceId(page, account);
+  panels.set(key, (now) => ({ ...now, closed: false, chat }));
+}
+
 /** The pages the person keeps from their agents until Misty is opened again. */
 export const useKeptPages = create<Partial<Record<AgentsPage, boolean>>>(() => ({}));
 

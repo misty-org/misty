@@ -7,7 +7,7 @@ import { showsTodos, todoTasks } from "@misty/work/turns/todo_tasks";
 import type { TurnHelper } from "@misty/work/turns/turn_items";
 import type { ApprovalDecision, Item, ItemOf } from "@misty/work/turns/turn_item_types";
 import { questionWaiting } from "@misty/work/turns/turn_view";
-import { Button, FileKindMark, Markdown, Notice, Text, ToolList, ToolRow, TurnChanges, TurnStatus, TurnTasks, type ToolRowState } from "@misty/ui-native";
+import { Button, ButtonPair, FileKindMark, Markdown, Notice, Text, ToolList, ToolRow, TurnChanges, TurnStatus, TurnTasks, type ToolRowState } from "@misty/ui-native";
 import * as Clipboard from "expo-clipboard";
 import { memo } from "react";
 import { View } from "react-native";
@@ -60,17 +60,24 @@ export type TurnProps = {
   onFile?: (runId: string, path: string) => void;
   /** Asks for the same again. Left out while something runs or for a turn that isn't the last. */
   onRetry?: (prompt: string) => void;
+  /** Switches to another model on the conversation's computer and retries the failed prompt. */
+  onSwitchModel?: (prompt: string) => void;
   /** Starts a message about something that was said. */
   onQuote?: (text: string) => void;
+  /** Forks the conversation from this finished reply. */
+  onFork?: () => void;
   /** Opens everything that is changed in the workspace. */
   onReview?: () => void;
   plan?: PlanAnswers;
   /** Where its plan can be saved. */
   workspaceId?: string;
+  /** Viewer user ID and name lookup for shared-workspace question responder labels. */
+  viewerId?: string;
+  nameOf?: (userId: string) => string;
 };
 
 /** One request and everything the agent did for it, in the order it happened. */
-export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onQuote, onReview, plan, workspaceId }: TurnProps) {
+export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onSwitchModel, onQuote, onFork, onReview, plan, workspaceId, viewerId, nameOf }: TurnProps) {
   const reading = readTurn(turn);
   const { said, wentOn, files, prompt, view, body, live, status, answer, failure, remaining } = reading;
   const steps = body.segments.filter((segment) => segment.kind === "steps");
@@ -91,13 +98,19 @@ export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onQuote,
       })}
       {usageLimitNotices(body.progress).map((text) => <Text key={text}>{text}</Text>)}
       <Helpers helpers={view?.helpers ?? []} />
-      {body.items.map((item) => <Decided key={item.id} item={item} />)}
+      {body.items.map((item) => <Decided key={item.id} item={item} viewerId={viewerId} nameOf={nameOf} />)}
       {view?.plan ? <PlanReview item={view.plan} ended={!live} answers={plan} workspaceId={workspaceId} /> : null}
       {body.cards.map((item) => <Card key={item.id} item={item} />)}
       {showsTodos(body.todos.todos, live) ? <TurnTasks head={body.todos.note} tasks={todoTasks(body.todos.todos, live)} /> : null}
       {live ? <TurnStatus phrase={paused ?? now.phrase} kind={paused ? undefined : now.kind} waiting={now.waiting || Boolean(paused)} since={paused ? undefined : now.since} tookText={tookText} /> : null}
       {!live && answer ? <LinkCards text={answer} /> : null}
-      {!live && answer ? <ReplyFoot reading={reading} onQuote={onQuote} /> : null}
+      {!live && answer ? (
+        <ReplyFoot
+          reading={reading}
+          onQuote={onQuote}
+          onFork={status === "completed" ? onFork : undefined}
+        />
+      ) : null}
       {live ? null : (
         <TurnChanges
           files={onFile ? body.changes.map((file) => ({ ...file, onOpen: () => onFile(turn.run.id, file.path) })) : body.changes}
@@ -124,7 +137,24 @@ export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onQuote,
           {retry}
         </View>
       ) : status === "failed" ? (
-        <Notice tone="error" message={failure || endedWords.failed} action={onRetry && prompt ? { label: "Try again", onPress: () => onRetry(prompt) } : undefined} />
+        onRetry && prompt && onSwitchModel ? (
+          <View className="gap-2">
+            <Notice tone="error" message={failure || endedWords.failed} />
+            {/rate\s*limit|usage\s*limit|quota|\b429\b|billing/i.test(failure) ? (
+              <ButtonPair>
+                <Button variant="secondary" label="Try again" onPress={() => onRetry(prompt)} />
+                <Button variant="primary" label="Switch to…" onPress={() => onSwitchModel(prompt)} />
+              </ButtonPair>
+            ) : (
+              <ButtonPair>
+                <Button variant="secondary" label="Switch to…" onPress={() => onSwitchModel(prompt)} />
+                <Button variant="primary" label="Try again" onPress={() => onRetry(prompt)} />
+              </ButtonPair>
+            )}
+          </View>
+        ) : (
+          <Notice tone="error" message={failure || endedWords.failed} action={onRetry && prompt ? { label: "Try again", onPress: () => onRetry(prompt) } : undefined} />
+        )
       ) : null}
     </View>
   );
@@ -180,7 +210,7 @@ const decided: Record<ApprovalDecision["decision"], string> = {
 };
 
 /** What the person answered earlier, kept where it was asked. */
-function Decided({ item }: { item: Item }) {
+function Decided({ item, viewerId, nameOf }: { item: Item; viewerId?: string; nameOf?: (userId: string) => string }) {
   if (item.type === "approval_request" && item.answer)
     return (
       <View>
@@ -188,22 +218,32 @@ function Decided({ item }: { item: Item }) {
         <Text mono={item.kind === "command"} size="caption" numberOfLines={2}>{item.prompt}</Text>
       </View>
     );
-  if (item.type === "input_request" && !questionWaiting(item)) return <Answered item={item} />;
+  if (item.type === "input_request" && !questionWaiting(item)) return <Answered item={item} viewerId={viewerId} nameOf={nameOf} />;
   return null;
 }
 
-function Answered({ item }: { item: ItemOf<"input_request"> }) {
+function Answered({ item, viewerId, nameOf }: { item: ItemOf<"input_request">; viewerId?: string; nameOf?: (userId: string) => string }) {
   const answers = (item.answers ?? {}) as Record<string, string | string[] | undefined>;
-  const given = item.questions.filter((question) => answers[question.question]);
+  const given = item.questions.filter((question) => answers[question.question] ?? answers[question.id]);
   if (!given.length) return <Text tone="muted">{item.status === "interrupted" ? "Not answered" : "You skipped the questions"}</Text>;
+  const responderId = item.answeredByUserId?.trim() || "";
+  const responder = responderId
+    ? responderId === viewerId
+      ? "You"
+      : (nameOf?.(responderId) && nameOf(responderId) !== "Someone" ? nameOf(responderId) : item.answeredByName?.trim() || undefined)
+    : item.answeredByName?.trim() || undefined;
   return (
     <View className="gap-2">
-      {given.map((question) => (
-        <View key={question.id}>
-          <Text tone="muted">{question.question}</Text>
-          <Text selectable>{[answers[question.question]].flat().join(", ")}</Text>
-        </View>
-      ))}
+      {responder ? <Text size="caption" tone="muted">{`Answered by ${responder}`}</Text> : null}
+      {given.map((question) => {
+        const value = answers[question.question] ?? answers[question.id];
+        return (
+          <View key={question.id}>
+            <Text tone="muted">{question.question}</Text>
+            <Text selectable>{[value].flat().filter(Boolean).join(", ")}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }

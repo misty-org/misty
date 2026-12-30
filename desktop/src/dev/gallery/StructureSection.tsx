@@ -1,5 +1,4 @@
 import {
-  ActionBar,
   Button,
   ChoiceList,
   Dialog,
@@ -24,9 +23,9 @@ import {
   Text,
   type DialogSize,
 } from "@misty/ui";
-import { Filter, Info, MessageSquarePlus, Plus } from "lucide-react";
+import { Info, MessageSquarePlus, Plus } from "lucide-react";
 import { useState } from "react";
-import { GalleryRow, GallerySection, GalleryStage } from "./GalleryLayout";
+import { GalleryRow, GallerySection } from "./GalleryLayout";
 
 const questionOptions = [
   { label: "Keep the old API", description: "Old callers keep compiling; nothing moves yet." },

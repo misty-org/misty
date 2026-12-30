@@ -8,7 +8,6 @@ import {
   useSpaceResources,
 } from "@/features/spaces/api/space_resource";
 import { spaceTaskEvent } from "@/features/spaces/list/apply_realtime_event";
-import { useProjectRepositoryStore } from "./project_repository_store";
 import { tasksAPI } from "./tasks_api";
 import {
   placeArchived,
@@ -114,11 +113,6 @@ export function useTasksData(spaceIds: readonly string[]) {
   const open = useForSpaces(spaceIds, openKey, tasksAPI.openTasks, openList);
   const [closed, setClosed] = useState<ClosedPages>({});
   const [archived, setArchived] = useState<Record<string, SpaceTask[]>>({});
-  const restore = useProjectRepositoryStore((state) => state.restore);
-  useEffect(() => {
-    for (const spaceId of new Set(teams.data.map((team) => team.space_id)))
-      restore(spaceId, teams.data);
-  }, [teams.data, restore]);
 
   const place = useCallback((task: SpaceTask) => {
     setSpaceResource<OpenTasks>(openKey(task.space_id), (previous) => ({
@@ -271,18 +265,8 @@ export function useTasksData(spaceIds: readonly string[]) {
   };
 }
 
-export type TasksData = ReturnType<typeof useTasksData>;
-
-/** A Space's teams, read once. */
-export const loadSpaceTeams = (spaceId: string) => readTeams(spaceId);
-
 export function useTeamListResource(spaceId: string) {
-  const teams = useSpaceResource(spaceId ? teamsKey(spaceId) : null, () => readTeams(spaceId));
-  const restore = useProjectRepositoryStore((state) => state.restore);
-  useEffect(() => {
-    if (teams.data?.length) restore(spaceId, teams.data);
-  }, [spaceId, teams.data, restore]);
-  return teams;
+  return useSpaceResource(spaceId ? teamsKey(spaceId) : null, () => readTeams(spaceId));
 }
 
 export function useSpaceTeams(spaceId: string): SpaceTeam[] {

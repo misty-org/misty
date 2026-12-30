@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Shape effects: Word's Shape Format ▸ Shape Effects ▸ Shadow, and
-//! ONLYOFFICE's shape shadow (`docs/153` `object.shape-shadow`).
+//! Shape effects: Word's Shape Format ▸ Shape Effects ▸ Shadow.
 //!
 //! Two bindings, `shapeShadow` and `setShapeShadow`, over the model's
 //! [`ShapeShadow`] on a shape (`GroupShape`), a grouped text box

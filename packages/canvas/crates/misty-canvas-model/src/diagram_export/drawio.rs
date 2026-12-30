@@ -54,7 +54,7 @@ fn anchor_xy(a: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// `routed`: the `avoid` connectors whose stored route is current (ADR-047 point 3); any other
+/// `routed`: the `avoid` connectors whose stored route is current; any other
 /// `avoid` connector is written as a plain orthogonal edge that draw.io routes itself.
 pub(super) fn write(
     shapes: &[S],

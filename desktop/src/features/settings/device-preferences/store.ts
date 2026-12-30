@@ -5,7 +5,7 @@ import {
   effectiveValues,
   editPreference,
   initialPreferencesState,
-  migratePreferencesState,
+  savedPreferencesState,
   type DevicePreferencesState,
 } from "./setting_resolution";
 import { mutateState, readState } from "./persistence";
@@ -71,7 +71,7 @@ async function mutate(
     ctx.scope,
     () => initialPreferencesState(ctx.seed),
     (state) => {
-      const next = reducer(migratePreferencesState(state, ctx.seed));
+      const next = reducer(savedPreferencesState(state, ctx.seed));
       changed = next !== state;
       return next;
     },
@@ -93,7 +93,7 @@ async function persist(ctx: Context, edit: PendingEdit) {
     await publish(
       ctx,
       saved?.state
-        ? migratePreferencesState(saved.state, ctx.seed)
+        ? savedPreferencesState(saved.state, ctx.seed)
         : initialPreferencesState(ctx.seed),
     ).catch(() => {});
     throw error;
@@ -136,7 +136,7 @@ export const useDevicePreferences = create<DevicePreferencesStore>((set, get) =>
       ctx.channel.onmessage = () => {
         void readState<DevicePreferencesState>(scope)
           .then((saved) => {
-            if (saved.state) return publish(ctx, migratePreferencesState(saved.state, ctx.seed));
+            if (saved.state) return publish(ctx, savedPreferencesState(saved.state, ctx.seed));
           })
           .catch((error) => report(error, ctx));
       };
@@ -147,7 +147,7 @@ export const useDevicePreferences = create<DevicePreferencesStore>((set, get) =>
       const state = await mutateState(
         scope,
         () => initialPreferencesState(document),
-        (s) => migratePreferencesState(s, document),
+        (s) => savedPreferencesState(s, document),
       );
       if (!fresh(ctx)) return;
       await publish(ctx, state);
@@ -176,7 +176,7 @@ export const useDevicePreferences = create<DevicePreferencesStore>((set, get) =>
         do {
           ctx.refreshAgain = false;
           const saved = await readState<DevicePreferencesState>(ctx.scope);
-          if (saved.state) await publish(ctx, migratePreferencesState(saved.state, ctx.seed));
+          if (saved.state) await publish(ctx, savedPreferencesState(saved.state, ctx.seed));
         } while (ctx.refreshAgain && fresh(ctx));
       } catch (error) {
         report(error, ctx);
@@ -245,7 +245,7 @@ export const useDevicePreferences = create<DevicePreferencesStore>((set, get) =>
     await publish(
       ctx,
       saved?.state
-        ? migratePreferencesState(saved.state, ctx.seed)
+        ? savedPreferencesState(saved.state, ctx.seed)
         : initialPreferencesState(ctx.seed),
     );
   },

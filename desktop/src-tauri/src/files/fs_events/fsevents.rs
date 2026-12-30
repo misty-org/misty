@@ -10,8 +10,8 @@ use std::{
     sync::atomic::Ordering,
 };
 
-use misty_core::files::{disk::check_files_link, Access};
 use dispatch2::{DispatchQueue, DispatchRetained};
+use misty_core::files::{disk::check_files_link, Access};
 use objc2_core_foundation::{CFArray, CFDictionary, CFNumber, CFRetained, CFString};
 use objc2_core_services::{
     kFSEventStreamCreateFlagFileEvents, kFSEventStreamCreateFlagNoDefer,

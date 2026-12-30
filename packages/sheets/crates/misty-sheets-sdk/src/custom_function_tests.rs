@@ -70,7 +70,7 @@ fn a_registered_function_is_busy_until_answered_and_then_its_dependents_follow()
     assert_eq!(call.key.args, vec![CustomValue::Number(1.0)]);
     assert_eq!(
         call.key.address, "Sheet1!A1",
-        "this.address, ONLYOFFICE's form"
+        "this.address, sheet-qualified"
     );
     assert!(s.take_custom_calls().is_empty(), "taken once");
 

@@ -171,8 +171,8 @@ fn own_folders(caller: &AgentCaller) -> Vec<PathBuf> {
 
 /// Those of them that Misty made among its own data.
 fn own_among_mistys(caller: &AgentCaller) -> Vec<PathBuf> {
-    let misty =
-        misty_core::files::paths::misty_root_dir().and_then(|root| misty_core::files::resolve_real_path(&root).ok());
+    let misty = misty_core::files::paths::misty_root_dir()
+        .and_then(|root| misty_core::files::resolve_real_path(&root).ok());
     let Some(misty) = misty else {
         return Vec::new();
     };

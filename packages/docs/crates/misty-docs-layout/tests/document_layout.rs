@@ -318,12 +318,11 @@ fn a_distinct_page_size_paginates_at_that_size_not_us_letter() {
 /// Only an **explicit** `lines` / `linesAndChars` grid type activates the line
 /// pitch. An omitted `w:type` does not.
 ///
-/// The omitted case used to be listed with the active ones (`docs/100` §2 rule
-/// 1, "the producer form used by Word"). It is not: Word writes
-/// `<w:docGrid w:linePitch="360"/>` with no type into essentially every Latin
-/// `sectPr` it saves and lays those lines out on font metrics, and LibreOffice
-/// maps an absent type to no grid. Reading it as a grid over-paginated a real
-/// customer document from 5 pages to 7 — see
+/// The omitted case used to be listed with the active ones ("the producer form
+/// used by Word"). It is not: Word writes `<w:docGrid w:linePitch="360"/>` with
+/// no type into essentially every Latin `sectPr` it saves and lays those lines
+/// out on font metrics, and LibreOffice maps an absent type to no grid. Reading
+/// it as a grid over-paginated a real customer document from 5 pages to 7 — see
 /// `misty-docs-render/tests/pagination_fidelity.rs`.
 #[test]
 fn document_grid_pitch_honors_type_paragraph_and_exact_precedence() {
@@ -1530,8 +1529,8 @@ fn section_valign_positions_body_content_in_the_content_area() {
 
 /// Word's "link to previous": a section that declares NO header/footer reference
 /// of a given type inherits the previous section's, and only a document whose
-/// *first* section lacks one shows nothing. Reference absence IS the link
-/// (docs/18 and `webapp/src/fidelity.js` both state this as the model).
+/// *first* section lacks one shows nothing. Reference absence IS the link (as
+/// the model states it).
 ///
 /// Reported scenario: a document where page 5 changes orientation — so a section
 /// break sits before it — and the header edited on page 3 does not appear on

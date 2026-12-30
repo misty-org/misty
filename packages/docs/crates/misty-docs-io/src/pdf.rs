@@ -10,7 +10,7 @@
 //!
 //! This adapter registers no importer, so in the built-in registry `.pdf` never
 //! appears in a detection result and the editor cannot offer to open a format it
-//! does not yet drive. The browser opens a PDF through its own PDF module.
+//! does not yet drive.
 //!
 //! # Fonts and the parity question
 //!
@@ -25,7 +25,7 @@
 //! should drive `misty_docs_pdf::write_pdf` with the display lists and the
 //! font source it already holds. Closing the gap for the registry path needs
 //! the session's registry to seed the export's pagination, which is recorded
-//! as remaining work in `docs/98`.
+//! as remaining work in the design.
 
 use std::sync::Arc;
 
@@ -82,7 +82,7 @@ impl PdfAdapter {
 }
 
 /// Serves the export's pictures out of the request's [`DocumentResources`].
-pub(crate) struct ResourceMedia<'a>(pub(crate) &'a DocumentResources);
+struct ResourceMedia<'a>(&'a DocumentResources);
 
 impl PdfMediaSource for ResourceMedia<'_> {
     fn media_bytes(&self, media: &str) -> Option<&[u8]> {
@@ -157,7 +157,7 @@ impl PdfAdapter {
 /// [`crate::builtin_registry`] calls this, so every host that uses the built-in
 /// registry offers PDF; a host assembling its own registry calls it to add
 /// PDF. It was once opt-in, which is how a built capability ends up shipped by
-/// no host (`docs/105` §9 rule 4).
+/// no host.
 ///
 /// # Errors
 ///

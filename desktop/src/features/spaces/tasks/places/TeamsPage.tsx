@@ -53,7 +53,7 @@ export function TeamsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) 
       toolbar={[
         <TasksHeader key="header" s={s} lead={lead}>
           {s.maker ? (
-            <Button variant="quiet" icon={Plus} onClick={() => s.setMakingTeam(true)}>
+            <Button variant="primary" icon={Plus} onClick={() => s.setMakingTeam(true)}>
               New team
             </Button>
           ) : null}

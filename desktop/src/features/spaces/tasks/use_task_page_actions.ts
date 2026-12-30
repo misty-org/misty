@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { notify, useTouch } from "@misty/ui";
+import { notify } from "@misty/ui";
 import { useShortcutHandler } from "@/features/shortcuts";
 import type { TaskChipContext } from "./TaskFacts";
 import { tasksAPI } from "./tasks_api";
@@ -41,7 +41,6 @@ const keysOf = (tasks: readonly SpaceTask[]) =>
 export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
   const { data, people, openId, pageId, findTask, setPicked } = s;
   const { ordered, groups } = g;
-  const touch = useTouch();
   useShortcutHandler("tasks.new", () => s.startTask(), s.mayAdd);
   useShortcutHandler("tasks.new_team", () => s.setMakingTeam(true), Boolean(s.maker));
 
@@ -194,9 +193,8 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
     s.setFocusId(task.id);
     s.setAnchor(task.id);
   };
-  /** Opens a task as a page. A phone shows it over what it has. */
+  /** Opens a task as a page. */
   const open = (task: SpaceTask) => {
-    if (!pageId && touch) return peek(task);
     noteRecent(task.space_id, task.id);
     s.setPageId(task.id);
     s.setOpenId(null);

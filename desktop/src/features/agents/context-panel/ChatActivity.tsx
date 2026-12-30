@@ -12,6 +12,7 @@ import {
   Hourglass,
   MessagesSquare,
   Receipt,
+  RefreshCw,
   SquareArrowOutUpRight,
   TimerReset,
   Upload,
@@ -23,14 +24,18 @@ import {
   ActivityPanel,
   ActivityRow,
   ActivitySection,
+  FramedBar,
+  IconButton,
   MenuItem,
   notify,
   OverflowFadeText,
   spaceIcons,
+  Text,
   ToolLines,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { FileNameIcon } from "@/features/files";
+import { FileNameIcon } from "@/features/file-access";
+import { useShortcutLabel } from "@/features/shortcuts";
 import { useChatMessages } from "@/features/agents/conversations/state/chat_messages";
 import type { EngineTodo } from "@misty/work/runs/invocation_event_types";
 import { filesAPI } from "./files/files_api";
@@ -41,6 +46,10 @@ import {
   type ChatOutput,
   type ChatPlaceChanges,
 } from "./chat_activity_api";
+import { chatToolInfo } from "./chat_tools";
+import { CoveringPanelClose } from "./CoveringPanelClose";
+import { useRefreshOverview } from "./OverviewReads";
+import { useSidePanel } from "./side_panel_store";
 import { useSavedOutput } from "./use_saved_output";
 import { useLatestTurn } from "./chat_session";
 import { turnFacts, turnStats } from "@misty/work/conversation/chat_usage";
@@ -60,6 +69,7 @@ import {
 } from "./activity_details";
 import { ChatGitRows } from "./ChatGitRows";
 import { GrantMenu, addFolder, useFolderGrants } from "./AgentFolders";
+import { threadFoldersPort } from "@/shared/lib/thread_folders_port";
 export { useFolderGrants } from "./AgentFolders";
 
 export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
@@ -126,6 +136,8 @@ function EnvironmentSection({
   const effectiveFolder =
     workingFolder || (folder && !SESSION_ID_FOLDER.test(nameOf(folder)) ? folder : undefined);
   const grants = useFolderGrants(agent.id);
+  const extraFolders = threadFoldersPort.maybe()?.getExtraFolders(conversationId) ?? [];
+  const extraPaths = new Set(extraFolders.map((f) => f.checkoutPath));
   return (
     <ActivitySection title="Environment">
       <ActivityRow
@@ -138,18 +150,37 @@ function EnvironmentSection({
         }
         onOpen={() => showChatFolder(conversationId)}
       />
-      {(grants.data ?? []).map((grant) => (
+      {extraFolders.map((extra) => (
         <ActivityRow
-          key={grant.id}
-          leading={<FileNameIcon name={nameOf(grant.root)} kind="folder" />}
-          label={nameOf(grant.root)}
-          value={grant.caps === "read" ? "Read only" : undefined}
-          onOpen={() => openTool("files")}
-          menuLabel={`${nameOf(grant.root)} actions`}
-          menu={<GrantMenu grant={grant} />}
+          key={extra.id}
+          leading={<FileNameIcon name={nameOf(extra.folderPath)} kind="folder" />}
+          label={nameOf(extra.folderPath)}
+          value={extra.worktreeBranch || extra.worktreeMode}
+          onOpen={() => threadFoldersPort.maybe()?.openManageFolders(conversationId)}
         />
       ))}
-      <ActivityRow icon={FolderPlus} label="Add" onOpen={() => void addFolder(agent.id)} />
+      {(grants.data ?? [])
+        .filter((grant) => !extraPaths.has(grant.root))
+        .map((grant) => (
+          <ActivityRow
+            key={grant.id}
+            leading={<FileNameIcon name={nameOf(grant.root)} kind="folder" />}
+            label={nameOf(grant.root)}
+            value={grant.caps === "read" ? "Read only" : undefined}
+            onOpen={() => openTool("files")}
+            menuLabel={`${nameOf(grant.root)} actions`}
+            menu={<GrantMenu grant={grant} />}
+          />
+        ))}
+      <ActivityRow
+        icon={FolderPlus}
+        label={threadFoldersPort.maybe() ? "Manage folders…" : "Add"}
+        onOpen={() => {
+          const port = threadFoldersPort.maybe();
+          if (port) port.openManageFolders(conversationId);
+          else void addFolder(agent.id);
+        }}
+      />
       <ChatGitRows conversationId={conversationId} workingFolder={effectiveFolder} />
     </ActivitySection>
   );
@@ -311,8 +342,38 @@ function ChangeSection({ conversationId }: { conversationId: string }) {
   );
 }
 
+/** The Overview's own bar. The button that opens it stays in the chat's. */
+export function ChatActivityHeader(props: {
+  conversationId: string;
+  /** What it shows is kept up to date for it, so there is nothing to refresh. */
+  live?: boolean;
+}) {
+  const { busy, refresh } = useRefreshOverview(props.conversationId);
+  const { name, command } = chatToolInfo.activity;
+  const shortcut = useShortcutLabel(command);
+  return (
+    <FramedBar
+      start={
+        <Text size="control" weight="semibold" tone="bright">
+          {name}
+        </Text>
+      }
+    >
+      {props.live ? null : (
+        <IconButton label="Refresh" disabled={busy} onClick={() => void refresh()}>
+          <RefreshCw className={busy ? "animate-spin" : undefined} />
+        </IconButton>
+      )}
+      <CoveringPanelClose
+        name={name}
+        shortcut={shortcut || undefined}
+        onClose={() => useSidePanel.getState().closeActivity()}
+      />
+    </FramedBar>
+  );
+}
+
 export function ChatActivity(props: {
-  overview?: ReactNode;
   conversationId: string;
   agent: AgentProfile;
   channelName?: string;
@@ -333,7 +394,6 @@ export function ChatActivity(props: {
   };
   return (
     <ActivityPanel>
-      {props.overview}
       {items.map(({ id, visible }) =>
         visible ? <Fragment key={id}>{sections[id]}</Fragment> : null,
       )}

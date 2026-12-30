@@ -53,10 +53,10 @@ pub async fn after_snapshot<H: PageHost>(
     let mut args = json!({"maxRefs": 800, "candidateId": host.fresh_id()});
     let mut snapshot = if navigated {
         args["maxChars"] = json!(AFTER_STEPS_SNAPSHOT_CHARS);
-        host.call(None, "snapshot", args, true).await?
+        host.call(None, "snapshot", args).await?
     } else {
         args["maxChars"] = json!(COMPACT_STATE_CHARS);
-        host.call(None, "compact", args, false).await?
+        host.call(None, "compact", args).await?
     };
     if snapshot["ok"] == true {
         host.with_frame_trees(&mut snapshot).await;
@@ -127,7 +127,7 @@ pub async fn run_batch<H: PageHost>(
     }
     if let (Some(record), true) = (&answered, steps.is_empty()) {
         let page = host
-            .call(None, "observe", json!({}), false)
+            .call(None, "observe", json!({}))
             .await
             .unwrap_or(Value::Null);
         let ok = record["ok"] == true;
@@ -140,10 +140,10 @@ pub async fn run_batch<H: PageHost>(
         host.hold_dialogs(true).await;
     }
     let _ = host
-        .call(None, "acting", json!({"on": true, "hold": holds}), false)
+        .call(None, "acting", json!({"on": true, "hold": holds}))
         .await;
     let console_mark = host
-        .call(None, "console", json!({"since": 0, "limit": 1}), false)
+        .call(None, "console", json!({"since": 0, "limit": 1}))
         .await
         .ok()
         .and_then(|seen| seen["last"].as_u64())
@@ -173,14 +173,13 @@ pub async fn run_batch<H: PageHost>(
     if held {
         return outcome;
     }
-    let _ = host.call(None, "acting", json!({"on": false}), false).await;
+    let _ = host.call(None, "acting", json!({"on": false})).await;
     if let Ok(output) = outcome.as_mut() {
         if let Ok(seen) = host
             .call(
                 None,
                 "console",
                 json!({"since": console_mark, "level": "warning", "limit": 20}),
-                false,
             )
             .await
         {
@@ -223,7 +222,7 @@ async fn batch_steps<H: PageHost>(
     allow_consequential: bool,
 ) -> Result<Value, String> {
     let mut dialog_armed = false;
-    let before = host.call(None, "observe", json!({}), false).await?;
+    let before = host.call(None, "observe", json!({})).await?;
     let mut results = Vec::with_capacity(steps.len());
     let mut stopped = Value::Null;
     let mut dispatched = false;
@@ -231,7 +230,7 @@ async fn batch_steps<H: PageHost>(
     for (index, step) in steps.iter().enumerate() {
         host.authorize()?;
         let armed = host
-            .call(None, "effectStart", json!({"ref": step.reference}), false)
+            .call(None, "effectStart", json!({"ref": step.reference}))
             .await
             .ok();
         let token = armed
@@ -283,12 +282,7 @@ async fn batch_steps<H: PageHost>(
         }
         if step.action != "wait_for" {
             let _ = host
-                .call(
-                    None,
-                    "settle",
-                    json!({"quietMs": 150, "maxMs": 1500}),
-                    false,
-                )
+                .call(None, "settle", json!({"quietMs": 150, "maxMs": 1500}))
                 .await;
         }
         if let Some(dialog) = host.held_dialog().await {
@@ -297,8 +291,7 @@ async fn batch_steps<H: PageHost>(
         }
         if let Some(token) = &token {
             if let (Ok(effect), Some(record)) = (
-                host.call(None, "effectEnd", json!({"token": token}), false)
-                    .await,
+                host.call(None, "effectEnd", json!({"token": token})).await,
                 results.last_mut(),
             ) {
                 if let Some(verdict) = effect["effect"].as_str() {
@@ -313,7 +306,7 @@ async fn batch_steps<H: PageHost>(
         }
         if step.action == "dialog" {
             dialog_armed = true;
-        } else if let Ok(seen) = host.call(None, "dialogSeen", json!({}), false).await {
+        } else if let Ok(seen) = host.call(None, "dialogSeen", json!({})).await {
             if let Some(chooser) = seen["fileChooser"].as_str() {
                 if let Some(record) = results.last_mut() {
                     record["fileChooser"] = json!(chooser);
@@ -333,7 +326,7 @@ async fn batch_steps<H: PageHost>(
                 }
             }
         }
-        let now = match host.call(None, "observe", json!({}), false).await {
+        let now = match host.call(None, "observe", json!({})).await {
             Ok(now) => now,
             Err(error) if error.starts_with(DIALOG_HELD) => {
                 held = host.held_dialog().await;
@@ -368,7 +361,7 @@ async fn batch_steps<H: PageHost>(
     let page = if held.is_some() {
         Value::Null
     } else {
-        host.call(None, "observe", json!({}), false).await?
+        host.call(None, "observe", json!({})).await?
     };
     let mut output = json!({"ran": results.len(), "completed": completed, "steps": results, "stopped": stopped, "page": page});
     if let Some(dialog) = held {

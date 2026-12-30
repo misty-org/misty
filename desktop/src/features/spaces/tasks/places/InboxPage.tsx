@@ -15,7 +15,6 @@ import {
   PaneLoading,
   RowGroupLabel,
   StateMark,
-  useTouch,
 } from "@misty/ui";
 import { inboxNarrowed } from "@misty/work/tasks/inbox_look";
 import { inboxLine, inboxTitle, inboxUnread } from "@misty/work/tasks/inbox_words";
@@ -75,7 +74,6 @@ export function InboxPage({
   lead?: ReactNode;
   viewProps(task: SpaceTask): Omit<TaskViewProps, "onClose">;
 }) {
-  const touch = useTouch();
   const { work } = s;
   const inbox = inboxActions(s, a);
   const { items, snoozed, current, pick } = inbox;
@@ -185,7 +183,7 @@ export function InboxPage({
           {...viewProps(task)}
           onStep={inbox.step}
           from="Inbox"
-          bare={!touch}
+          bare
           tools={tools}
           onClose={() => pick(undefined)}
           onBack={() => pick(undefined)}
@@ -199,14 +197,6 @@ export function InboxPage({
       <EmptyState title="This isn't there anymore" />
     );
   };
-  if (touch)
-    return (
-      detail() ?? (
-        <FramedPage autoSaveId="tasks" toolbar={listHeader}>
-          {list()}
-        </FramedPage>
-      )
-    );
   return (
     <FramedPage
       autoSaveId="tasks-inbox"

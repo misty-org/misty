@@ -28,16 +28,30 @@ func clearNotices(code: String, space: String?, channel: String?, then done: @es
 public class NoticesModule: Module {
   public func definition() -> ModuleDefinition {
     Name("MistyNotices")
-    Events("open")
+    Events("open", "answer")
 
-    OnStartObserving { NoticeSubscriber.opened = { [weak self] told in self?.sendEvent("open", told) } }
-    OnStopObserving { NoticeSubscriber.opened = nil }
+    OnStartObserving("open") { NoticeSubscriber.opened = { [weak self] told in self?.sendEvent("open", told) } }
+    OnStopObserving("open") { NoticeSubscriber.opened = nil }
+    OnStartObserving("answer") {
+      DispatchQueue.main.async { NoticeAnswers.answered = { [weak self] answer in self?.sendEvent("answer", answer) } }
+    }
+    OnStopObserving("answer") {
+      DispatchQueue.main.async { NoticeAnswers.answered = nil }
+    }
 
     /// The notification Misty was opened with. It is given only once.
     Function("takeOpened") { () -> Notice? in
       defer { NoticeSubscriber.waiting = nil }
       return NoticeSubscriber.waiting
     }
+
+    /// Answers given on a notification before the app listened.
+    AsyncFunction("takeAnswers") { () -> [[String: Any]] in NoticeAnswers.takeWaiting() }.runOnQueue(.main)
+
+    /// Says how an answer went. Without a title it went well, and nothing is shown.
+    AsyncFunction("answered") { (id: String, title: String?, body: String?, shown: Bool) in
+      NoticeAnswers.finish(id, title: title, body: body, shown: shown)
+    }.runOnQueue(.main)
 
     AsyncFunction("clear") { (code: String, space: String?, channel: String?, promise: Promise) in
       clearNotices(code: code, space: space, channel: channel) { promise.resolve() }

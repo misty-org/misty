@@ -1,0 +1,16 @@
+{
+  "version": "1",
+  "reference": "misty-coding:1",
+  "files": {
+    "arm64": {
+      "url": "",
+      "sha256": "",
+      "bytes": 0
+    },
+    "x86_64": {
+      "url": "",
+      "sha256": "",
+      "bytes": 0
+    }
+  }
+}

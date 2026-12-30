@@ -16,7 +16,7 @@ export default function RegisterPage() {
   const from =
     rawFrom && !rawFrom.startsWith("/signin") && !rawFrom.startsWith("/register")
       ? rawFrom
-      : routes.agents;
+      : routes.build;
   const addingAccount = Boolean(routeState?.addingAccount || user);
   const finishSignIn = useFinishSignIn(from, !user);
 

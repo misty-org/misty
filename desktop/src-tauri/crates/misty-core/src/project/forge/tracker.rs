@@ -164,7 +164,7 @@ pub async fn cli_with_input(
 }
 
 // The stacks endpoint distinguishes a verified host 404 from an unconfirmed lookup.
-async fn provider_output(
+pub(super) async fn provider_output(
     program: &str,
     args: &[&str],
     root: &Path,

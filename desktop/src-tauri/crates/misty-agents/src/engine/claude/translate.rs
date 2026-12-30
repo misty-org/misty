@@ -3,7 +3,9 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Value};
 
 use crate::engine::adapter::{PlanDecision, RequestAnswer, TurnInput};
-use crate::engine::approvals::{ApprovalAnswer, ApprovalDecision, AskContext, Grant, Grants, RequestKind};
+use crate::engine::approvals::{
+    ApprovalAnswer, ApprovalDecision, AskContext, Grant, Grants, RequestKind,
+};
 use crate::engine::engine::EngineKind;
 use crate::engine::gate::{GateAsk, GateVerdict};
 use crate::engine::ids::{derive_request_id, ItemId, NativeRef, RequestId, ThreadId, TurnId};

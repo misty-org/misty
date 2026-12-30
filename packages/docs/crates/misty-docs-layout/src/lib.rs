@@ -4,12 +4,12 @@
 //!
 //! This crate turns a [`misty_docs_model::v1::Document`] into an immutable
 //! paginated layout and a backend-neutral display list, following the accepted
-//! design in `docs/43-PHASE-1C-LAYOUT-RENDERING-DESIGN.md`: the style cascade,
-//! shaping through the [`text::LineShaper`] seam (`parley`), the block/flow
+//! design in the design: the style cascade, shaping through the
+//! [`text::LineShaper`] seam (`parley`), the block/flow
 //! engine, floats and wrapping, charts, shapes and math, the paginator, and the
 //! display list that the raster, PDF and editor backends all consume.
 //!
-//! Layering (`43-…` §3):
+//! Layering:
 //! - [`units`] — device-independent geometry (everything computes in twips).
 //! - [`quantity`] — the user-facing unit boundary (cm/mm/in/pt/pica to twips).
 //! - [`text`] — line-level types + the [`text::LineShaper`] seam.

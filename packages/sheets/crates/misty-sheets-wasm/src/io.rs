@@ -1,7 +1,7 @@
 //! Opening and saving: format detection, delimited text and the import
 //! report.
 //!
-//! Split out of the single `lib.rs` under `MNT-004`.
+//! Split out of the single `lib.rs`.
 
 use super::*;
 
@@ -11,7 +11,7 @@ use super::*;
 /// carries nine fields, `docProps/core.xml` round-trips them faithfully, and no
 /// binding existed to read one. So a workbook opened here kept its title and
 /// author perfectly while the person editing it could not see either, and a
-/// workbook created here went out with none (`UX-META-01`).
+/// workbook created here went out with none.
 ///
 /// Dates are ISO 8601 strings exactly as the file carries them; they are not
 /// reformatted for display here, because a host that wants a local format needs
@@ -78,7 +78,7 @@ pub fn session_set_doc_properties(
 ///
 /// The stateless helpers below share this so that "the landing page can be
 /// frozen by a large file and the editor cannot" is not a state this crate can
-/// be in — which is the shape `SEC-017` came in as, one host short.
+/// be in — which is a shape seen before, one host short.
 pub(crate) fn admit(bytes: &[u8]) -> Result<misty_sheets_import::Import, JsError> {
     let cancel = budget_token();
     // `Default::default()` rather than naming `OoxmlLimits`: the stock
@@ -98,7 +98,7 @@ pub(crate) fn admit(bytes: &[u8]) -> Result<misty_sheets_import::Import, JsError
 pub fn session_new() {
     // `with_sheet`, not `blank` plus a sheet of our own. A workbook with no
     // sheets has nothing to draw, and both hosts had worked that out separately
-    // and written the same fix twice (`SDK-011`).
+    // and written the same fix twice.
     set_session(WorkbookSession::with_sheet());
 }
 
@@ -108,7 +108,7 @@ pub fn session_new() {
 /// ([`misty_sheets_sdk::SessionFormat::for_extension`]) — not this bridge, and
 /// not the page. An editor carrying its own extension table opens exactly the
 /// formats it was last told about, which is how a `.csv` came to be openable
-/// through the WOPI service and not in the editor itself (`WASM-01`). Anything
+/// through the WOPI service and not in the editor itself. Anything
 /// the SDK learns to read becomes openable here with no change to this
 /// function.
 ///
@@ -311,12 +311,12 @@ pub fn session_save_loss_for(ext: &str) -> String {
 /// of the first exactly once, in the draft of this change.
 /// One sheet as a PDF, laid out the way it would print.
 ///
-/// The paginator and the PDF writer have been finished and tested
-/// since `IO-03`/`IO-10` — print area, print titles, headers and footers, the
-/// field-code language, repeated rows — and **none of it reached anybody**.
-/// `misty-sheets-sdk` is `publish = false`, the server has no PDF route, and
-/// this crate, which already compiles `export_pdf` into every build because it
-/// depends on that crate, never exposed it. Work that is done and unreachable
+/// The paginator and the PDF writer have been finished and tested — print area,
+/// print titles, headers and footers, the field-code language, repeated rows —
+/// and **none of it reached anybody**. `misty-sheets-sdk` is `publish = false`,
+/// the server has no PDF route, and this crate, which already compiles
+/// `export_pdf` into every build because it depends on that crate, never
+/// exposed it. Work that is done and unreachable
 /// is indistinguishable from work that was never done, from where a user
 /// stands.
 ///
@@ -365,7 +365,7 @@ fn describe_loss(loss: &misty_sheets_sdk::CompatibilityReport) -> String {
     let mut notes: Vec<&str> = Vec::new();
     for e in loss.entries() {
         // A removal with its own sentence, because what the person does about
-        // it — re-sign — is not something a feature name says (`XL-FEAT-010`).
+        // it — re-sign — is not something a feature name says.
         if e.feature == misty_sheets_sdk::SIGNATURE_REMOVED {
             notes.push(misty_sheets_sdk::SIGNATURE_REMOVED_MESSAGE);
             continue;
@@ -547,7 +547,7 @@ pub fn session_save_native() -> Result<Vec<u8>, JsError> {
 #[wasm_bindgen]
 pub fn session_save_as(ext: &str) -> Result<Vec<u8>, JsError> {
     // Refused rather than defaulted. A `.numbers` that quietly produced an
-    // OOXML package would be the `WOPI-05` lie in a new place: bytes of one
+    // OOXML package would be the lie in a new place: bytes of one
     // format under the name of another.
     let format = writable_format(ext)
         .ok_or_else(|| JsError::new(&format!(".{ext} is not a format this build can write")))?;
@@ -570,7 +570,7 @@ pub fn session_save_as(ext: &str) -> Result<Vec<u8>, JsError> {
 /// followed the format the session was *opened* from, and
 /// `session_save_delimited` writes text. Three routes out of the engine and not
 /// one of them reached a writer the engine already had — the eighth instance of
-/// the category `docs/12` §6 names, and the one that doc wrongly filed as
+/// the category the design names, and the one that doc wrongly filed as
 /// host-side wiring.
 #[cfg(test)]
 mod save_as_tests {
@@ -641,7 +641,7 @@ mod save_as_tests {
     }
 
     /// A name this build does not write is refused, not quietly turned into a
-    /// package. Bytes of one format under the name of another is the `WOPI-05`
+    /// package. Bytes of one format under the name of another is the
     /// lie, and `.tab` is the near miss that would slip through a check that
     /// only asked whether the extension names *some* format.
     ///
@@ -706,7 +706,7 @@ mod save_as_tests {
         );
     }
 
-    /// `XL-FEAT-010`: a removed signature reads as what to do about it, not as
+    /// A removed signature reads as what to do about it, not as
     /// a feature id under "not written".
     #[test]
     fn a_removed_signature_is_told_as_a_sentence() {
@@ -808,7 +808,7 @@ mod undo_delete_names_tests {
             .unwrap_or_default()
     }
 
-    /// XL-FEAT-157: deleting the row a name refers to makes it `#REF!`, and
+    /// Deleting the row a name refers to makes it `#REF!`, and
     /// undoing the delete must give the name its reference back — the delete's
     /// inverse re-inserts the row, but the name lives outside the grid.
     #[test]

@@ -1,4 +1,4 @@
-//! Tables and table styles as plain typed values (`docs/spec/TABLE.md`): `a:tbl`, its
+//! Tables and table styles as plain typed values: `a:tbl`, its
 //! grid, rows and cells, and `a:tblStyleLst`.
 //!
 //! Each field is what the file said, or `None`. Nothing here lays a table out: a row's

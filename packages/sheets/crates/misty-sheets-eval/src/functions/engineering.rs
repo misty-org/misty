@@ -1,7 +1,7 @@
 //! Engineering: base conversion, bit operations, complex numbers, unit
 //! conversion and the Bessel family.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -310,7 +310,7 @@ pub(crate) fn parse_complex(text: &str) -> Option<(f64, f64, char)> {
 /// are omitted, a unit coefficient is written as a bare `i`, and each part
 /// carries at most 15 significant digits — Excel's precision, so
 /// `IMSQRT("1+i")` is `1.09868411346781+0.455089860562227i` and not the 17
-/// digits a shortest round-trip prints (`XL-FEAT-132`).
+/// digits a shortest round-trip prints.
 pub(crate) fn format_complex(real: f64, imag: f64, suffix: char) -> String {
     let (real, imag) = (significant_15(real), significant_15(imag));
     let n = |v: f64| number_to_text(v);
@@ -644,7 +644,7 @@ pub(crate) fn eval_convert(ev: &mut Evaluator<'_>, sheet: usize, args: &[Expr]) 
     Value::Number(number * f_from / f_to)
 }
 
-// --- 2013 additions (XL-FEAT-013) -------------------------------------------
+// --- 2013 additions -------------------------------------------
 
 /// `BASE(number, radix, [min_length])` — a non-negative integer as text in
 /// any radix from 2 to 36, upper case, zero-padded to `min_length`.

@@ -9,9 +9,8 @@ const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   split: vi.fn(),
   route: undefined as string | undefined,
-  next: new Map<string, string>(),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/space_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/space_navigation", () => ({
   openWorkPage: mocks.open,
   openWorkspaceRouteIn: mocks.split,
 }));
@@ -19,13 +18,8 @@ vi.mock("@/features/app-windows", async (original) => ({
   ...(await original<object>()),
   activeLayoutView: () => ({ route: mocks.route }),
 }));
-vi.mock("./bot_automations", async (original) => ({
-  ...(await original<object>()),
-  useNextRuns: () => mocks.next,
-}));
 vi.mock("./bot_cards", () => ({ removeBot: vi.fn(), saveBotChange: vi.fn() }));
 
-const { nextRunText } = await import("./bot_automations");
 const { BotsSidebar } = await import("./BotsSidebar");
 const { useBotChats } = await import("./bot_chats");
 
@@ -55,7 +49,6 @@ const show = (route?: string) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.next = new Map();
   useBotsStore.setState({
     account: "me",
     hydrated: true,
@@ -83,11 +76,4 @@ it("has one row for each Bot, which opens its one chat", () => {
   expect(screen.queryByRole("button", { name: /New conversation/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Scout" }));
   expect(mocks.open).toHaveBeenCalledWith("/bots?bot=b1", expect.anything());
-});
-
-it("says when a Bot works next by itself", () => {
-  const at = new Date(Date.now() + 86_400_000).toISOString();
-  mocks.next = new Map([["b1", at]]);
-  show();
-  expect(screen.getByRole("button", { name: `Scout, next ${nextRunText(at)}` })).toBeTruthy();
 });

@@ -3,10 +3,10 @@
 //! A CRX3 file is a small header of keys and signatures, then a zip. The store's own key and the
 //! extension's key both have to sign the zip, and the extension's id is the hash of its key.
 
-use ring::digest::{digest, SHA256};
+use ring::digest::{SHA256, digest};
 use ring::signature::{
-    UnparsedPublicKey, VerificationAlgorithm, ECDSA_P256_SHA256_ASN1,
-    RSA_PKCS1_1024_8192_SHA256_FOR_LEGACY_USE_ONLY,
+    ECDSA_P256_SHA256_ASN1, RSA_PKCS1_1024_8192_SHA256_FOR_LEGACY_USE_ONLY, UnparsedPublicKey,
+    VerificationAlgorithm,
 };
 
 const INVALID: &str = "This extension's package is damaged.";
@@ -173,7 +173,7 @@ fn verify_signed_by<'a>(
 mod tests {
     use super::*;
     use ring::rand::SystemRandom;
-    use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
+    use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
 
     fn block(number: u64, value: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();

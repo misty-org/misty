@@ -173,36 +173,6 @@ fi && \
     ))
 }
 
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "lists named host sessions inside Misty's own host folder"
-)]
-pub fn list_local_sessions(channel: &str) -> Vec<String> {
-    if validate_name(channel).is_err() {
-        return Vec::new();
-    }
-    let Some(root) = crate::protocol::paths::misty_root() else {
-        return Vec::new();
-    };
-    let dir = crate::protocol::paths::host_root(&root, channel);
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter(|entry| entry.path().is_dir())
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| validate_name(name).is_ok())
-        .collect();
-    names.sort();
-    names
-}
-
-pub fn ssh_command(target: &str, bridge: Option<(&str, &str)>) -> Result<String, String> {
-    ssh_command_with_options(target, bridge, false)
-}
-
 pub fn ssh_command_with_options(
     target: &str,
     bridge: Option<(&str, &str)>,
@@ -232,10 +202,6 @@ pub fn ssh_command_with_options(
         parts.push(target.to_owned());
     }
     Ok(parts.join(" "))
-}
-
-pub fn ssh_args(target: &str, control: Option<&Path>, command: &str) -> Vec<String> {
-    ssh_args_with_options(target, control, command, false)
 }
 
 pub fn ssh_args_with_options(
@@ -280,52 +246,6 @@ pub fn ssh_args_with_options(
             format!("ControlPersist={CONTROL_PERSIST_SECONDS}"),
             "-o".to_owned(),
             format!("ControlPath={}", control.display()),
-        ]);
-    }
-    args.extend(["--".to_owned(), target.to_owned(), command.to_owned()]);
-    args
-}
-
-pub fn ssh_args_with_identity(
-    target: &str,
-    command: &str,
-    identity_file: &Path,
-    known_hosts_file: Option<&Path>,
-) -> Vec<String> {
-    let mut args: Vec<String> = [
-        "-T",
-        "-C",
-        "-o",
-        "BatchMode=yes",
-        "-o",
-        "NumberOfPasswordPrompts=0",
-        "-o",
-        "StrictHostKeyChecking=yes",
-        "-o",
-        "IdentitiesOnly=yes",
-        "-o",
-        "ForwardAgent=no",
-        "-o",
-        "ControlMaster=no",
-        "-o",
-        "ConnectTimeout=10",
-        "-o",
-        "ConnectionAttempts=1",
-        "-o",
-        "ServerAliveInterval=15",
-        "-o",
-        "ServerAliveCountMax=4",
-    ]
-    .into_iter()
-    .map(str::to_owned)
-    .collect();
-    args.extend(["-i".to_owned(), identity_file.display().to_string()]);
-    if let Some(kh) = known_hosts_file {
-        args.extend([
-            "-o".to_owned(),
-            format!("UserKnownHostsFile={}", kh.display()),
-            "-o".to_owned(),
-            "GlobalKnownHostsFile=/dev/null".to_owned(),
         ]);
     }
     args.extend(["--".to_owned(), target.to_owned(), command.to_owned()]);
@@ -387,15 +307,6 @@ pub async fn connect(
     connect_with_options(Path::new("ssh"), local, target, app_version, false, None).await
 }
 
-pub async fn connect_with(
-    ssh: &Path,
-    local: &SessionPaths,
-    target: &str,
-    app_version: &str,
-) -> Result<RemoteHost, HostError> {
-    connect_with_options(ssh, local, target, app_version, false, None).await
-}
-
 pub async fn connect_with_options(
     ssh: &Path,
     local: &SessionPaths,
@@ -421,25 +332,6 @@ pub async fn connect_with_options(
     #[cfg(not(unix))]
     let control: Option<PathBuf> = None;
     let args = ssh_args_with_options(target, control.as_deref(), &command, forward_agent);
-    connect_with_args(ssh, &args, app_version).await
-}
-
-pub async fn connect_with_identity(
-    ssh: &Path,
-    local: &SessionPaths,
-    target: &str,
-    app_version: &str,
-    identity_file: &Path,
-    known_hosts_file: Option<&Path>,
-    session_override: Option<&str>,
-) -> Result<RemoteHost, HostError> {
-    validate_target(target).map_err(HostError::Denied)?;
-    let session = session_override
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or(local.session.as_str());
-    let command = bridge_command(&local.channel, session).map_err(HostError::Denied)?;
-    let args = ssh_args_with_identity(target, &command, identity_file, known_hosts_file);
     connect_with_args(ssh, &args, app_version).await
 }
 

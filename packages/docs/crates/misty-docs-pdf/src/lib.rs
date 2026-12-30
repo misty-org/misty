@@ -55,7 +55,6 @@
 mod cluster;
 mod content;
 mod font;
-mod incremental;
 mod picture;
 mod subset;
 mod writer;
@@ -77,12 +76,8 @@ pub use cluster::PdfTextSource;
 pub use content::PdfPage;
 pub use font::EmbeddedFace;
 pub use font::PdfFontSource;
-pub use incremental::EditedPage;
-pub use incremental::IncrementalExport;
-pub use incremental::write_incremental_update;
 pub use picture::NoMediaSource;
 pub use picture::PdfMediaSource;
-pub use writer::IncrementalBase;
 
 use cluster::ClusterText;
 use content::Transcriber;
@@ -363,8 +358,7 @@ fn write_pdf_with_metadata(
 
 /// Writes the file-wide resource dictionary `resources` the transcribed pages
 /// share (fonts, images, shadings, graphics states), and returns the findings
-/// and the embedded faces. Shared by the whole-file writer and the incremental
-/// update so both report and embed identically.
+/// and the embedded faces.
 fn write_resources(
     writer: &mut Writer,
     transcriber: Transcriber<'_>,

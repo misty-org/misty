@@ -1,6 +1,6 @@
-import { sourceFileUrl, sourcesAPI } from "@/features/files";
+import { sourceFileUrl, sourcesAPI } from "@/features/file-access";
 import type { FileItem } from "@/features/file-manager/model";
-import type { Failure, PickedItem } from "@/features/files";
+import type { Failure, PickedItem } from "@/features/file-access";
 import { failuresOf, headOf, type FileSourceAdapter } from "./source_types";
 
 const remoteOf = (item: FileItem) =>

@@ -135,17 +135,9 @@ function routesMatch(existingRoute: string, targetRoute: string): boolean {
   return Boolean(cleanExisting && cleanExisting === cleanTarget && !targetRoute.includes("?"));
 }
 
-function normalizeBuildRoute(route: string): string {
-  if (route === "/work" || route === "/work/") return "/build";
-  if (route.startsWith("/work?")) return `/build${route.slice("/work".length)}`;
-  if (route.startsWith("/work#")) return `/build${route.slice("/work".length)}`;
-  if (route.startsWith("/work/")) return `/build${route.slice("/work".length)}`;
-  return route;
-}
-
 export function createAppControlHost(): AppControlHost {
   const openRoute = (asked: string, newTab = true) => {
-    const route = normalizeBuildRoute(movedSettingsRoute(asked) ?? asked);
+    const route = movedSettingsRoute(asked) ?? asked;
     if (!route.startsWith("/")) {
       throw new Error(
         `Cannot open "${route}" with app.navigate: only in-app Misty routes starting with "/" are supported. Open other web addresses with browser_open.`,

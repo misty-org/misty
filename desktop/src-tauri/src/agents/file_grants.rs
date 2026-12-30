@@ -260,7 +260,10 @@ pub(crate) fn live_for(app: &tauri::AppHandle, agent_id: &str) -> Result<Vec<Gra
     listed(app, Some(agent_id), false)
 }
 
-pub(crate) fn live_in(store: &misty_core::storage::store::Store, agent_id: &str) -> Result<Vec<Grant>, String> {
+pub(crate) fn live_in(
+    store: &misty_core::storage::store::Store,
+    agent_id: &str,
+) -> Result<Vec<Grant>, String> {
     let connection = store.connect().map_err(sql)?;
     listed_on(&connection, Some(agent_id), false)
 }

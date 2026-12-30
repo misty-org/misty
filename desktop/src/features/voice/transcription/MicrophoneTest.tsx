@@ -4,8 +4,7 @@ import { Button, Text } from "@misty/ui";
 import { useUserStore } from "@/features/account";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { useCallStore } from "@misty/work/calls/call_store";
-import { useSavedSpeaker } from "@/features/voice/calls/call_devices";
-import { useSavedInputDevice } from "@/features/voice/input_device";
+import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audio_devices";
 
 const seconds = 10;
 type Capture = {

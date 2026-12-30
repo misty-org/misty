@@ -19,9 +19,7 @@ pub(super) struct BrowserSession {
     pub(super) window: String,
     pub(super) grants: HashMap<String, BrowserGrant>,
     pub(super) snapshot_generation: u64,
-    pub(super) element_targets: HashMap<String, String>,
     pub(super) downloads: Vec<BrowserDownload>,
-    pub(super) pending_agent_download: Option<PendingAgentDownload>,
     pub(super) agent_run_id: Option<String>,
     pub(super) loading: bool,
     /// The person whose sign-ins an agent here may ask to use.
@@ -36,14 +34,6 @@ pub(crate) fn is_agent_page(id: &str) -> bool {
 pub(super) struct BrowserGrant {
     pub(super) agent_id: String,
     pub(super) capabilities: HashSet<String>,
-    pub(super) expires_at: DateTime<Utc>,
-}
-
-#[derive(Clone)]
-pub(super) struct PendingAgentDownload {
-    pub(super) grant_id: String,
-    pub(super) agent_id: String,
-    pub(super) task_id: Option<String>,
     pub(super) expires_at: DateTime<Utc>,
 }
 
@@ -63,20 +53,4 @@ pub(super) fn register_session(
         session.scope_id = format!("browser-{id}");
     }
     Ok(())
-}
-
-#[tauri::command]
-pub fn browser_runtime_for_scope(
-    state: State<'_, BrowserSessionState>,
-    scope_id: String,
-) -> Result<String, String> {
-    let sessions = state
-        .sessions
-        .lock()
-        .map_err(|_| "Browser state unavailable")?;
-    sessions
-        .iter()
-        .find(|(_, session)| session.scope_id == scope_id)
-        .map(|(id, _)| id.clone())
-        .ok_or_else(|| "browser_context_closed".into())
 }

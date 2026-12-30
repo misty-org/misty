@@ -219,7 +219,7 @@ pub fn write_workbook(workbook: &Workbook) -> Result<Vec<u8>, ExportError> {
 ///
 /// As [`write_workbook`]: an unwritable workbook or a zip failure.
 pub fn write_workbook_as(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, ExportError> {
-    // **A signature never survives this writer** (`XL-FEAT-010`). It covers
+    // **A signature never survives this writer**. It covers
     // the bytes it was made over, and this writer rebuilds the package rather
     // than reproducing them, so a carried signature would vouch for content
     // that has changed — which the recipient reads as tampering. Excel removes
@@ -258,7 +258,7 @@ fn write_unsigned(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, Exp
     // hardest: the measure names a `numFmtId` and the package would
     // not define it. A pivot table pointing at a format that does not exist is
     // worse than one with no format — Excel repairs that file, silently, and a
-    // repaired file is `IO-12`'s whole subject.
+    // repaired file is the whole subject.
     let pivot_num_fmts = pivot::number_formats(workbook);
     let has_styles = !workbook.styles.is_empty() || !dxfs.is_empty() || !pivot_num_fmts.is_empty();
 
@@ -339,9 +339,8 @@ fn write_unsigned(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, Exp
             shared_strings_xml(workbook, &strings),
         ));
     }
-    // The macros, where ONLYOFFICE keeps them: regenerated from
-    // the model, so an edit reaches the file and a deleted last macro takes the
-    // part away.
+    // The macros part: regenerated from the model, so an edit reaches the file
+    // and a deleted last macro takes the part away.
     if writes_macros(workbook) {
         parts.push((
             misty_sheets_model::JSA_PROJECT_PART.to_owned(),
@@ -425,7 +424,7 @@ fn write_unsigned(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, Exp
     }
 
     // Written from the model, and *generated* so it wins over a retained copy at
-    // the same path — the mechanism `FID-27` used for an edited chart's part.
+    // the same path — the mechanism used for an edited chart's part.
     if has_core_properties(workbook) {
         parts.push((
             "docProps/core.xml".to_owned(),
@@ -506,7 +505,7 @@ fn write_unsigned(workbook: &Workbook, kind: PackageKind) -> Result<Vec<u8>, Exp
 /// formula bar must not carry it.
 /// A formula as `<f>` should carry it: the text a person wrote, at `origin`.
 ///
-/// The origin matters since `PERF-11`: a stored tree's references are offsets
+/// The origin matters: a stored tree's references are offsets
 /// from the cell holding it, so printing one absolutely writes a formula that
 /// names whatever those offsets happen to point at from `A1`. A defined name
 /// has no holding cell and passes [`ABSOLUTE`].
@@ -719,8 +718,8 @@ fn comments_xml(sheet: &Sheet) -> String {
         // and draws no heading of its own from `authorId`. Without the line a
         // note made here opens nameless in Excel. The run properties are the
         // ones Excel writes (Tahoma 9, the comment-text colour), and the import
-        // lifts the line back out, so the model's text stays the body
-        // (XL-UX-039). A threaded comment's legacy copy is Excel's placeholder,
+        // lifts the line back out, so the model's text stays the body. A
+        // threaded comment's legacy copy is Excel's placeholder,
         // not a note, and an anonymous note has no name to put there.
         let body = if !c.is_threaded() && !a.is_empty() {
             format!(
@@ -1140,7 +1139,7 @@ struct WorkbookRelIds {
     strings: String,
     theme: String,
     person: String,
-    /// ONLYOFFICE's macros part. Minted last, so a workbook without macros
+    /// The macros part. Minted last, so a workbook without macros
     /// numbers everything else exactly as before.
     macros: String,
 }
@@ -1224,11 +1223,10 @@ fn any_threaded(workbook: &Workbook) -> bool {
 /// handled only as a *retained* part — carried through from an imported file
 /// byte for byte — so a workbook created here went out with no properties at
 /// all, and one whose title was edited here saved the title it arrived with.
-/// The dialog that edits them would have been a lie about what was stored
-/// (`UX-META-01`).
+/// The dialog that edits them would have been a lie about what was stored.
 ///
 /// Emitted as a **generated** part, which the writer already prefers over a
-/// retained one at the same path — the same mechanism `FID-27` used to make an
+/// retained one at the same path — the same mechanism that makes an
 /// edited chart's shifted series reach the file. So an untouched workbook still
 /// round-trips its original bytes, and an edited one saves what it now says.
 ///
@@ -1308,7 +1306,7 @@ fn has_core_properties(workbook: &Workbook) -> bool {
 ///
 /// So the retained bytes are edited in place: each element the model holds has
 /// its text replaced, everything else survives untouched, and a workbook nobody
-/// edited produces the bytes it arrived with. That is `FID-27`'s rule and its
+/// edited produces the bytes it arrived with. That is the rule and its
 /// method — the same surgical treatment a retained chart part gets.
 fn core_properties_part(workbook: &Workbook) -> String {
     let retained = workbook
@@ -1338,9 +1336,9 @@ fn core_properties_part(workbook: &Workbook) -> String {
 /// Replace one element's text, add it before the closing tag if it is absent,
 /// or remove it when the model has cleared it.
 ///
-/// Prefix-agnostic on the local name, for the reason `FID-31` records: matching
-/// `title` as a prefix would also match a longer name, and OOXML orders these
-/// however the producer liked.
+/// Prefix-agnostic on the local name, for the reason an earlier change records:
+/// matching `title` as a prefix would also match a longer name, and OOXML
+/// orders these however the producer liked.
 fn put_element(xml: &str, qname: &str, value: &str) -> String {
     let local = qname.rsplit(':').next().unwrap_or(qname);
     let open = format!("<{qname}>");
@@ -1537,7 +1535,7 @@ fn workbook_xml(
                 .as_deref()
                 .map(|c| format!(" comment=\"{}\"", escape_attr(c)))
                 .unwrap_or_default();
-            // The rest of §18.2.5's attributes (`XL-FEAT-124`), each written
+            // The rest of §18.2.5's attributes, each written
             // only when set — in the schema's order around `localSheetId` — so
             // a hidden name stays hidden and a macro name stays a macro.
             let a = &name.attributes;
@@ -1702,7 +1700,7 @@ fn workbook_rels(
     s
 }
 
-/// Whether this save writes ONLYOFFICE's macros part from the model.
+/// Whether this save writes the macros part from the model.
 ///
 /// When it does, a retained copy of the same part — one an earlier import
 /// could not read — gives way to it, relationship and declaration included:
@@ -3017,7 +3015,7 @@ fn worksheet_xml(
     }
     // `<extLst>` is CT_Worksheet's last child. Carried verbatim — sparklines,
     // `x14` rules — and already self-contained, every prefix it uses declared
-    // on its own start tag at import (`XL-FEAT-007`).
+    // on its own start tag at import.
     if let Some(ext) = &sheet.ext_lst {
         s.push_str(ext);
     }

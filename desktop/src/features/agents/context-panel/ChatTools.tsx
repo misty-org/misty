@@ -16,9 +16,13 @@ export function useToolShortcuts(): Record<Exclude<ChatTool, "memory"> | "toolki
     toolkit: useShortcutLabel("rightPanel.toggle"),
     activity: useShortcutLabel(chatToolInfo.activity.command),
     changes: useShortcutLabel(chatToolInfo.changes.command),
+    prs: useShortcutLabel(chatToolInfo.prs.command),
     browser: useShortcutLabel(chatToolInfo.browser.command),
     files: useShortcutLabel(chatToolInfo.files.command),
     terminal: useShortcutLabel(chatToolInfo.terminal.command),
+    ports: useShortcutLabel(chatToolInfo.ports.command),
+    machine: useShortcutLabel(chatToolInfo.machine.command),
+    swarm: useShortcutLabel(chatToolInfo.swarm.command),
     tasks: useShortcutLabel(chatToolInfo.tasks.command),
     simulator: useShortcutLabel(chatToolInfo.simulator.command),
   };
@@ -38,6 +42,7 @@ export function useChatToolShortcuts(shown: RefObject<HTMLElement | null>, activ
   useShortcutHandler(chatToolInfo.browser.command, pane("browser"), visible);
   useShortcutHandler(chatToolInfo.files.command, pane("files"), visible);
   useShortcutHandler(chatToolInfo.terminal.command, pane("terminal"), visible);
+  useShortcutHandler(chatToolInfo.ports.command, pane("ports"), visible);
   useShortcutHandler(chatToolInfo.tasks.command, pane("tasks"), visible);
   useShortcutHandler(chatToolInfo.memory.command, openMemory, visible);
 }

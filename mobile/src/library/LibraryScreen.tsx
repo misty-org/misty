@@ -13,6 +13,7 @@ import {
   useWhenConnectionBack,
 } from "@misty/ui-native";
 import { libraryMatches } from "@misty/work/files/library_list";
+import { useShallow } from "zustand/react/shallow";
 import { useNavigation } from "@react-navigation/native";
 import { FileArchive, LayoutGrid, List, Trash2 } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -51,7 +52,18 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
   const navigation = useNavigation<PagesNavigation>();
   const opened = useOpened();
   const spaceId = useChats((state) => state.spaceId);
-  const { files, layout, unfolded, problem, loadingSpaceId, setLayout, unfold, load } = useLibrary();
+  const { files, layout, unfolded, problem, loadingSpaceId, setLayout, unfold, load } = useLibrary(
+    useShallow((state) => ({
+      files: state.files,
+      layout: state.layout,
+      unfolded: state.unfolded,
+      problem: state.problem,
+      loadingSpaceId: state.loadingSpaceId,
+      setLayout: state.setLayout,
+      unfold: state.unfold,
+      load: state.load,
+    })),
+  );
   const { canWrite } = useLibraryRights(spaceId);
   const [query, setQuery] = useState("");
   const [seen, setSeen] = useState<Seen>("all");

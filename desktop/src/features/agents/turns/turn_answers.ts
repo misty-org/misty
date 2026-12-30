@@ -5,6 +5,14 @@ import type { ApprovalDecision, ItemOf } from "@misty/work/turns/turn_item_types
 
 export interface TurnAnswers {
   mayAnswer(runId: string): boolean;
+  /** Per-question eligibility when plain questions may be answered by teammates while approvals stay with the sender. */
+  mayAnswerQuestion?(runId: string, item: ItemOf<"input_request">): boolean;
+  /** Whether the viewer may skip an open question. Defaults to true when `mayAnswerQuestion` allows answering. */
+  maySkipQuestion?(runId: string, item: ItemOf<"input_request">): boolean;
+  /** Optional quiet status/reason shown on an open question card (e.g. "Open to teammates" or "The sender's computer is offline."). */
+  questionHint?(runId: string, item: ItemOf<"input_request">): string | undefined;
+  /** Who answered a completed question, when known (e.g. "You" or a teammate's name). */
+  questionAnsweredBy?(runId: string, item: ItemOf<"input_request">): string | undefined;
   answer(runId: string, requestId: string, decision: ApprovalDecision): Promise<void>;
   notesInComposer: boolean;
   /** For runs of another computer. Without these, the questions and plans of runs here are answered. */

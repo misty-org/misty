@@ -27,7 +27,7 @@ fn kind_of(words: &str) -> &'static str {
 }
 
 pub async fn page_tools(host: &impl PageHost, input: &Value) -> Result<Value, String> {
-    let listed = host.call(None, "pageTools", json!({}), false).await?;
+    let listed = host.call(None, "pageTools", json!({})).await?;
     if input["action"].as_str().unwrap_or("list") == "list" {
         return Ok(json!({"ok": true, "tools": listed["tools"]}));
     }
@@ -77,12 +77,7 @@ pub async fn page_tools(host: &impl PageHost, input: &Value) -> Result<Value, St
         json!({})
     };
     let answer = host
-        .call(
-            None,
-            "pageToolCall",
-            json!({"name": name, "args": args}),
-            false,
-        )
+        .call(None, "pageToolCall", json!({"name": name, "args": args}))
         .await?;
     if answer["ok"] != true {
         return Ok(rejected(

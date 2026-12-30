@@ -15,10 +15,6 @@ export interface Steps {
   number: { start: number; step: number; digits: number; at: At } | null;
 }
 
-export type RenameRule =
-  | { kind: "format"; base: string; start: number; at: At }
-  | { kind: "steps"; steps: Steps; typed: { path: string; name: string }[] };
-
 export interface StepsForm {
   find: string;
   replace: string;

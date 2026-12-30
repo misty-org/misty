@@ -1,6 +1,6 @@
 //! What the phone's native module calls: one function that takes a request as JSON and answers later.
 
-use crate::{approval, device, keys, retired, tokens, transport, Problem};
+use crate::{approval, device, keys, tokens, transport, Problem};
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -23,11 +23,6 @@ enum Task {
         base: String,
         device: String,
         seconds: u64,
-    },
-    /// Whether this phone holds a session with a server.
-    SignedIn {
-        base: String,
-        account: String,
     },
     /// Ends one account's session. The others here keep theirs.
     SignOut {
@@ -123,9 +118,6 @@ async fn done(task: Task) -> Value {
         } => approval::wait(&base, &device, seconds)
             .await
             .map(|(result, account)| json!({ "result": result, "account": account })),
-        Task::SignedIn { base, account } => transport::address(&base, "/me")
-            .and_then(|(_, origin)| tokens::of(&tokens::slot(&origin, &account)))
-            .map(|pair| json!({ "result": pair.is_some() })),
         Task::LinkPreview { url } => {
             transport::prepare_tls();
             Ok(json!({ "result": misty_core::link_preview::preview(&url).await }))
@@ -212,7 +204,6 @@ pub unsafe extern "C" fn misty_session_set_up(about: *const c_char) {
     if about.fresh {
         tokens::forget_all();
         device::forget();
-        retired::forget();
     }
     device::set(&about.version, &about.name);
 }

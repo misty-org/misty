@@ -1,4 +1,4 @@
-//! 3D properties as plain typed values (`docs/spec/D3.md`): `scene3d` and `sp3d`.
+//! 3D properties as plain typed values: `scene3d` and `sp3d`.
 //!
 //! These are held and written back, never flattened. The defaults `MS-OI29500`
 //! gives for a renderer (2.1.1272 extrusion colour is the front face's, 2.1.1276 contour

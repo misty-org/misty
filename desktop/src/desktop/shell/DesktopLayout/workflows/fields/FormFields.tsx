@@ -19,11 +19,12 @@ import {
   type ToolChoice,
   type Variable,
 } from "@misty/workflows";
-import { useList } from "../workflow_lists";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
 import { AccountField } from "./AccountField";
 import {
   AssignmentsField,
   ConditionsField,
+  FoldersField,
   InputsField,
   MessagesField,
   MetricsField,
@@ -116,6 +117,7 @@ function OneField({ field, relaxed, ...props }: FormProps & { field: FormField }
   const list = { value, disabled, onChange: set };
   const lists = {
     inputs: () => <InputsField {...list} />,
+    folders: () => <FoldersField {...list} />,
     conditions: () => <ConditionsField {...list} />,
     routes: () => <RoutesField {...list} />,
     metrics: () => <MetricsField {...list} />,
@@ -143,6 +145,11 @@ function OneField({ field, relaxed, ...props }: FormProps & { field: FormField }
       <div role="group" aria-label={field.title} className="flex flex-col gap-2">
         <Text size="control">{field.title}</Text>
         {asList()}
+        {field.type === "folders" && field.description ? (
+          <Text size="meta" tone="muted" wrap>
+            {field.description}
+          </Text>
+        ) : null}
       </div>
     );
   return (
@@ -214,8 +221,16 @@ function Control({
         </div>
       );
     case "account":
-      return <AccountField {...shared} type={type} value={words(value)} onChange={onChange} />;
+      return (
+        <AccountField
+          {...shared}
+          type={isService(type) ? type : (field.service ?? type)}
+          value={words(value)}
+          onChange={onChange}
+        />
+      );
     case "agent":
+    case "bot":
     case "workflow":
     case "data-table":
     case "knowledge":
@@ -247,6 +262,7 @@ function Control({
 
 const things = {
   agent: { list: "agents", label: "Agent", empty: "No agent is signed in" },
+  bot: { list: "bots", label: "Bot", empty: "No Bot lives on this computer" },
   workflow: { list: "overview", label: "Workflow", empty: "No other workflow yet" },
   "data-table": { list: "tables", label: "Table", empty: "No table yet" },
   knowledge: { list: "bases", label: "Knowledge base", empty: "No knowledge base yet" },

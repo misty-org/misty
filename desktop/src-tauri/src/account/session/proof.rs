@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 #[cfg(not(test))]
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
-use reqwest::header::{HeaderMap, HeaderValue, WWW_AUTHENTICATE};
 use misty_core::auth::{ProofKey, Request};
+use reqwest::header::{HeaderMap, HeaderValue, WWW_AUTHENTICATE};
 #[cfg(not(test))]
 use zeroize::Zeroizing;
 
@@ -26,7 +26,9 @@ fn scope(url: &url::Url) -> String {
 #[cfg(not(test))]
 fn kept(scope: &str) -> Result<ProofKey, String> {
     let scope = &format!("session-proof/{scope}");
-    if let Some(saved) = super::credential_io(|| misty_core::storage::keychain::load(SERVICE, scope))? {
+    if let Some(saved) =
+        super::credential_io(|| misty_core::storage::keychain::load(SERVICE, scope))?
+    {
         let saved = Zeroizing::new(saved);
         let secret = Zeroizing::new(
             STANDARD_NO_PAD

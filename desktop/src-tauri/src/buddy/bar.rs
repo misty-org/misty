@@ -1,8 +1,8 @@
 // Voice & screen agent architecture.
 //! Buddy's four modes (`Background`, `Drive`,
 //! `DryRun`, `Guide`), safety gate with 30 s confirmation countdown, human-takeover arbiter,
-//! double-Escape kill switch, 7-state companion cursor, on-device spoken replies, Six Clocks
-//! telemetry, zero-latency instant commands, local Whisper server adapter with 120 ms speculative
+//! double-Escape kill switch, 7-state companion cursor, on-device spoken replies,
+//! zero-latency instant commands, local Whisper server adapter with 120 ms speculative
 //! pre-transcription, and warm persistent local CLI engines (Codex / Claude).
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,10 +17,8 @@ use crate::audio::{Capture, SAMPLE_RATE};
 use crate::browser::site_data::app_store::OwnStore;
 
 use super::annotations::{self, AnnotationsSnapshot};
-use super::clocks::{self, SixClocks, SixClocksEntry};
 use super::driver::{
-    capture_frame, current_pointer_location, display_geometry, frame_point_to_logical,
-    screen_recording_granted,
+    capture_frame, current_pointer_location, frame_point_to_logical, screen_recording_granted,
 };
 use super::local_commands::{execute_local_command, LocalCommand, LocalCommandMatcher};
 use super::overlay::{self, CompanionMood};
@@ -30,6 +28,10 @@ use super::safety_gate::{
 };
 use super::speech_reply;
 use super::{permission_status, PermissionStatus};
+
+#[path = "bar/speech_endpoint.rs"]
+mod speech_endpoint;
+pub(crate) use speech_endpoint::*;
 
 pub(crate) const LABEL: &str = "misty-buddy";
 pub(crate) const RUN_PREFIX: &str = "buddy-";
@@ -41,11 +43,9 @@ const BAR_MIN_HEIGHT: f64 = 38.0;
 const BAR_MAX_HEIGHT: f64 = 560.0;
 
 const CONFIRM_TTL_SECS: u64 = 30;
+/// How many turns wait for a window to put them into their chat.
+const MOST_TURNS_WAITING: usize = 20;
 
-pub(crate) const VAD_RMS_THRESHOLD: f64 = 380.0;
-pub(crate) const VAD_MIN_SPEECH_MS: u64 = 80;
-pub(crate) const VAD_EARLY_TRANSCRIBE_MS: u64 = 120;
-pub(crate) const VAD_SILENCE_STOP_MS: u64 = 260;
 const MAX_VOICE_SAMPLES: usize = SAMPLE_RATE as usize * 30;
 const MAX_SPECULATIVE_SAMPLES: usize = SAMPLE_RATE as usize * 3;
 
@@ -92,79 +92,6 @@ fn buddy_instructions(mode: BuddyMode, private_mode: bool, speak_replies: bool) 
     )
 }
 
-#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct BuddyTimings {
-    pub vad_pause_ms: u64,
-    pub transcribe_ms: u64,
-    pub capture_ms: u64,
-    pub start_of_action_ms: Option<u64>,
-    pub completed_action_ms: Option<u64>,
-    pub total_ms: Option<u64>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum VadDecision {
-    Idle,
-    Speaking,
-    EarlyTranscribe,
-    EndOfSpeech,
-}
-
-pub(crate) struct SpeechEndpointDetector {
-    speech_ms: u64,
-    silence_ms: u64,
-    spoke: bool,
-    early_fired: bool,
-    last_voiced_at: Option<Instant>,
-}
-
-impl SpeechEndpointDetector {
-    pub(crate) fn new() -> Self {
-        Self {
-            speech_ms: 0,
-            silence_ms: 0,
-            spoke: false,
-            early_fired: false,
-            last_voiced_at: None,
-        }
-    }
-
-    pub(crate) fn push_chunk(&mut self, samples: &[i16], now: Instant) -> VadDecision {
-        let chunk_ms = (samples.len() as u64 * 1000) / u64::from(SAMPLE_RATE).max(1);
-        if chunk_rms(samples) >= VAD_RMS_THRESHOLD {
-            self.speech_ms = self.speech_ms.saturating_add(chunk_ms);
-            self.silence_ms = 0;
-            self.early_fired = false;
-            self.last_voiced_at = Some(now);
-            if self.speech_ms >= VAD_MIN_SPEECH_MS {
-                self.spoke = true;
-            }
-            return VadDecision::Speaking;
-        }
-        if !self.spoke {
-            return VadDecision::Idle;
-        }
-        self.silence_ms = self.silence_ms.saturating_add(chunk_ms);
-        if self.silence_ms >= VAD_SILENCE_STOP_MS {
-            return VadDecision::EndOfSpeech;
-        }
-        if !self.early_fired && self.silence_ms >= VAD_EARLY_TRANSCRIBE_MS {
-            self.early_fired = true;
-            return VadDecision::EarlyTranscribe;
-        }
-        VadDecision::Speaking
-    }
-
-    pub(crate) fn last_voiced_at(&self) -> Option<Instant> {
-        self.last_voiced_at
-    }
-
-    pub(crate) fn silence_ms(&self) -> u64 {
-        self.silence_ms
-    }
-}
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuddyEngineOption {
@@ -193,10 +120,30 @@ struct StoredConfirmation {
     created_at: Instant,
 }
 
+/// The chat Buddy is in, on screen and in its panel. The next message starts one when it has no ID.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BuddyChat {
+    pub account: String,
+    pub id: String,
+    pub engine: String,
+}
+
+/// Something asked on screen, until a window has put it into its chat.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuddyTurn {
+    pub run_id: String,
+    pub prompt: String,
+    pub started_at_ms: u64,
+    pub chat: BuddyChat,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuddySnapshot {
     pub visible: bool,
+    pub name: String,
     pub busy: bool,
     pub listening: bool,
     pub status: String,
@@ -204,13 +151,10 @@ pub struct BuddySnapshot {
     pub error: String,
     pub active_tool: Option<String>,
     pub companion_mood: CompanionMood,
-    pub last_route: Option<String>,
-    pub last_latency_ms: Option<u64>,
-    pub timings: Option<BuddyTimings>,
-    pub last_clocks: Option<SixClocks>,
-    pub recent_clocks: Vec<SixClocksEntry>,
     pub pending_confirmation: Option<PendingConfirmationView>,
     pub engine_id: String,
+    pub chat: BuddyChat,
+    pub turns: Vec<BuddyTurn>,
     pub available_engines: Vec<BuddyEngineOption>,
     pub mode: BuddyMode,
     pub drive_consent: bool,
@@ -223,7 +167,13 @@ pub struct BuddySnapshot {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuddyConfigPatch {
+    pub name: Option<String>,
     pub engine_id: Option<String>,
+    /// The person's default agent, which Buddy uses until they pick another one for it.
+    pub usual_engine_id: Option<String>,
+    pub chat: Option<BuddyChat>,
+    /// The turns a window has put into their chat.
+    pub kept_turns: Option<Vec<String>>,
     pub mode: Option<String>,
     pub drive_consent: Option<bool>,
     pub private_mode: Option<bool>,
@@ -240,6 +190,7 @@ struct ActiveVoice {
 
 struct BuddyInner {
     visible: bool,
+    name: String,
     busy: bool,
     listening: bool,
     status: String,
@@ -247,14 +198,13 @@ struct BuddyInner {
     error: String,
     active_tool: Option<String>,
     active_run: Option<String>,
-    active_prompt: String,
-    run_started: Option<Instant>,
-    timings: Option<BuddyTimings>,
-    last_clocks: Option<SixClocks>,
-    last_route: Option<String>,
-    last_latency_ms: Option<u64>,
     pending_confirm: Option<StoredConfirmation>,
+    /// The agent that answers the next message: the chat's own, or the one a new chat starts with.
     engine_id: String,
+    picked_engine: Option<String>,
+    usual_engine: Option<String>,
+    chat: BuddyChat,
+    turns: Vec<BuddyTurn>,
     mode: BuddyMode,
     drive_consent: bool,
     private_mode: bool,
@@ -269,6 +219,7 @@ impl Default for BuddyInner {
     fn default() -> Self {
         Self {
             visible: false,
+            name: String::new(),
             busy: false,
             listening: false,
             status: String::new(),
@@ -276,14 +227,12 @@ impl Default for BuddyInner {
             error: String::new(),
             active_tool: None,
             active_run: None,
-            active_prompt: String::new(),
-            run_started: None,
-            timings: None,
-            last_clocks: None,
-            last_route: None,
-            last_latency_ms: None,
             pending_confirm: None,
             engine_id: default_engine_id(),
+            picked_engine: None,
+            usual_engine: None,
+            chat: BuddyChat::default(),
+            turns: Vec::new(),
             mode: BuddyMode::Background,
             drive_consent: false,
             private_mode: false,
@@ -293,6 +242,79 @@ impl Default for BuddyInner {
             arbiter: InputArbiter::new(),
             voice: None,
         }
+    }
+}
+
+impl BuddyInner {
+    fn settle_engine(&mut self) {
+        let of_chat = (!self.chat.id.is_empty() && is_buddy_engine(&self.chat.engine))
+            .then(|| self.chat.engine.clone());
+        if let Some(engine) = of_chat
+            .or_else(|| self.picked_engine.clone())
+            .or_else(|| self.usual_engine.clone())
+        {
+            self.engine_id = engine;
+        }
+    }
+
+    /// A chat stays with the agent it began with, so another agent starts a new one.
+    fn pick_engine(&mut self, engine: String) {
+        if self.chat.engine != engine {
+            self.chat.id.clear();
+            self.chat.engine.clear();
+        }
+        self.picked_engine = Some(engine);
+        self.settle_engine();
+    }
+
+    fn remembered(&self) -> Remembered {
+        Remembered {
+            name: self.name.clone(),
+            engine: self.picked_engine.clone(),
+            chat: self.chat.clone(),
+        }
+    }
+}
+
+/// What Buddy still knows after Misty restarts.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Remembered {
+    name: String,
+    engine: Option<String>,
+    chat: BuddyChat,
+}
+
+fn remembered_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_data_dir()
+        .ok()
+        .map(|dir| dir.join("buddy").join("chat.json"))
+}
+
+fn recall(app: &AppHandle) {
+    let Some(kept) = remembered_path(app)
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|raw| serde_json::from_str::<Remembered>(&raw).ok())
+    else {
+        return;
+    };
+    let mut held = state();
+    held.name = normalize_buddy_name(&kept.name);
+    held.picked_engine = kept.engine.filter(|id| is_buddy_engine(id));
+    held.chat = kept.chat;
+    held.settle_engine();
+}
+
+fn remember(kept: &Remembered) {
+    let Some(path) = APP.get().and_then(remembered_path) else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(raw) = serde_json::to_string_pretty(kept) {
+        let _ = std::fs::write(path, raw);
     }
 }
 
@@ -348,6 +370,21 @@ const BUDDY_ENGINES: [&str; 32] = [
     "mistral-vibe",
     "qoder",
 ];
+
+fn is_buddy_engine(id: &str) -> bool {
+    BUDDY_ENGINES.contains(&id)
+}
+
+pub(super) fn normalize_buddy_name(raw: &str) -> String {
+    raw.trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(40)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
 const ENGINES_FRESH_FOR: Duration = Duration::from_secs(5);
 static ENGINES_SEEN: Mutex<Option<(Instant, Vec<BuddyEngineOption>)>> = Mutex::new(None);
 
@@ -383,6 +420,7 @@ fn default_engine_id() -> String {
 
 pub(crate) fn init(app: &AppHandle) {
     let _ = APP.set(app.clone());
+    recall(app);
     // Expire unconfirmed countdown pills automatically (default Deny, matching Buddy).
     tauri::async_runtime::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
@@ -451,21 +489,6 @@ fn interrupt_for_takeover(reason: &str) {
         held.busy = false;
         held.active_tool = None;
         held.status = reason.to_string();
-        if let Some(started) = held.run_started.take() {
-            let elapsed = started.elapsed().as_millis() as u64;
-            clocks::record(
-                &held.active_prompt,
-                held.mode.as_str(),
-                "engine",
-                Some(&held.engine_id),
-                "interrupted",
-                SixClocks {
-                    feedback_ms: elapsed,
-                    total_ms: Some(elapsed),
-                    ..SixClocks::default()
-                },
-            );
-        }
         held.active_run.take()
     };
     if let Some(run_id) = run_to_cancel {
@@ -557,6 +580,7 @@ fn snapshot_with_app(app: Option<&AppHandle>) -> BuddySnapshot {
     let voice_available = app.is_some_and(crate::voice::dictation::local_whisper_ready);
     BuddySnapshot {
         visible: held.visible,
+        name: held.name.clone(),
         busy: held.busy,
         listening: held.listening,
         status: held.status.clone(),
@@ -564,13 +588,10 @@ fn snapshot_with_app(app: Option<&AppHandle>) -> BuddySnapshot {
         error: held.error.clone(),
         active_tool: held.active_tool.clone(),
         companion_mood: overlay::current_mood(),
-        last_route: held.last_route.clone(),
-        last_latency_ms: held.last_latency_ms,
-        timings: held.timings.clone(),
-        last_clocks: held.last_clocks.clone(),
-        recent_clocks: clocks::recent(),
         pending_confirmation: held.pending_confirm.as_ref().map(|c| c.view.clone()),
         engine_id: held.engine_id.clone(),
+        chat: held.chat.clone(),
+        turns: held.turns.clone(),
         available_engines: candidate_engines(),
         mode: held.mode,
         drive_consent: held.drive_consent,
@@ -792,73 +813,17 @@ pub(crate) fn on_bridge_event(run_id: &str, event: &Value) {
                 let label = friendly_tool_label(tool);
                 held.active_tool = Some(tool.to_string());
                 held.status = label.clone();
-                if let (Some(origin), Some(timings)) = (held.run_started, held.timings.as_mut()) {
-                    if timings.start_of_action_ms.is_none() {
-                        timings.start_of_action_ms = Some(origin.elapsed().as_millis() as u64);
-                    }
-                }
                 next_mood = Some((CompanionMood::Working, Some(label)));
                 changed = true;
             }
             "tool.completed" | "tool.failed" => {
                 held.active_tool = None;
-                if event_type == "tool.completed" {
-                    if let (Some(origin), Some(timings)) = (held.run_started, held.timings.as_mut())
-                    {
-                        timings.completed_action_ms = Some(origin.elapsed().as_millis() as u64);
-                    }
-                }
                 changed = true;
             }
             "invocation.completed" => {
                 held.busy = false;
                 held.active_tool = None;
                 held.active_run = None;
-                held.last_route = Some("engine".into());
-                let total = held
-                    .run_started
-                    .take()
-                    .map(|t| t.elapsed().as_millis() as u64);
-                held.last_latency_ms = total;
-                if let Some(timings) = held.timings.as_mut() {
-                    timings.total_ms = total;
-                    let obs = timings.vad_pause_ms + timings.transcribe_ms + timings.capture_ms;
-                    let start = timings.start_of_action_ms;
-                    let done = timings.completed_action_ms;
-                    let inference = start.map(|s| s.saturating_sub(obs)).unwrap_or(0);
-                    let app_resp = match (start, done) {
-                        (Some(s), Some(d)) => d.saturating_sub(s),
-                        _ => 0,
-                    };
-                    let feedback = total
-                        .map(|t| t.saturating_sub(done.unwrap_or(obs)))
-                        .unwrap_or(0);
-                    let six = SixClocks {
-                        observation_ms: obs,
-                        transport_ms: 1,
-                        inference_ms: inference,
-                        dispatch_ms: 1,
-                        app_response_ms: app_resp,
-                        feedback_ms: feedback,
-                        start_of_action_ms: start,
-                        completed_action_ms: done,
-                        total_ms: total,
-                    };
-                    held.last_clocks = Some(six.clone());
-                    let outcome = if held.mode == BuddyMode::DryRun {
-                        "dry_run"
-                    } else {
-                        "ok"
-                    };
-                    clocks::record(
-                        &held.active_prompt,
-                        held.mode.as_str(),
-                        "engine",
-                        Some(&held.engine_id),
-                        outcome,
-                        six,
-                    );
-                }
                 if held.speak_replies && !held.answer.trim().is_empty() {
                     speak_text = Some(held.answer.clone());
                 }
@@ -874,7 +839,6 @@ pub(crate) fn on_bridge_event(run_id: &str, event: &Value) {
                 held.busy = false;
                 held.active_tool = None;
                 held.active_run = None;
-                held.run_started = None;
                 held.status.clear();
                 let err = event["error"]
                     .as_str()
@@ -888,7 +852,6 @@ pub(crate) fn on_bridge_event(run_id: &str, event: &Value) {
                 held.busy = false;
                 held.active_tool = None;
                 held.active_run = None;
-                held.run_started = None;
                 held.status = "Stopped".into();
                 next_mood = Some((CompanionMood::Paused, Some("Stopped".into())));
                 changed = true;
@@ -923,7 +886,6 @@ pub(crate) fn stop_active() {
         held.listening = false;
         held.busy = false;
         held.active_tool = None;
-        held.run_started = None;
         held.pending_confirm = None;
         held.status = "Stopped".into();
         held.active_run.take()

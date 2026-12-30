@@ -32,6 +32,11 @@ export function pageHistory(options: {
         id: String(version.version),
         at: Date.parse(version.created_at),
         by: version.saved_by_user_id ? options.nameOf(version.saved_by_user_id) : undefined,
+        actorKind: version.actor_kind,
+        actorAgentLabel: version.actor_agent_label,
+        actorConversationId: version.actor_conversation_id,
+        actorBotId: version.actor_bot_id,
+        actorRunId: version.actor_run_id,
         name: nameOf(doc, version.version),
         current: version.version === newest,
       }));

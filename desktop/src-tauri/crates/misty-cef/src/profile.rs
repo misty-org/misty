@@ -129,24 +129,6 @@ impl ProfileRegistry {
         Ok(info)
     }
 
-    /// Ensures an isolated in-memory Bot profile (`MySites` or `OpenWeb`) with
-    /// extensions strictly disabled and no Chromium disk cache.
-    pub fn ensure_bot_profile(
-        &self,
-        kind: &crate::bot_profile::BotBrowserProfileKind,
-    ) -> Result<BrowserProfileInfo, String> {
-        let id = kind.profile_id()?;
-        let label = match kind {
-            crate::bot_profile::BotBrowserProfileKind::MySites { bot_id } => {
-                format!("Bot ({bot_id})")
-            }
-            crate::bot_profile::BotBrowserProfileKind::OpenWeb { run_id } => {
-                format!("Open Web ({run_id})")
-            }
-        };
-        self.ensure_profile(&id, Some(&label), true)
-    }
-
     pub fn list(&self) -> Vec<BrowserProfileInfo> {
         self.profiles
             .lock()
@@ -159,34 +141,6 @@ impl ProfileRegistry {
             .lock()
             .ok()
             .and_then(|map| map.get(id).cloned())
-    }
-
-    /// Clear cached website data (cookies, storage, cache) for a persistent profile.
-    pub fn clear_profile_data(&self, id: &str) -> Result<(), String> {
-        let id = Self::validate_id(id)?;
-        let dir = self.root.join(&id);
-        if dir.exists() {
-            // Preserve installed extensions while wiping site storage/cookies/cache.
-            for entry in
-                std::fs::read_dir(&dir).map_err(|e| format!("failed to read profile dir: {e}"))?
-            {
-                let entry = entry.map_err(|e| format!("failed to inspect entry: {e}"))?;
-                let file_name = entry.file_name();
-                if file_name == "misty-extensions"
-                    || file_name == "extensions"
-                    || file_name == "extensions.json"
-                {
-                    continue;
-                }
-                let path = entry.path();
-                if path.is_dir() {
-                    let _ = std::fs::remove_dir_all(&path);
-                } else {
-                    let _ = std::fs::remove_file(&path);
-                }
-            }
-        }
-        Ok(())
     }
 
     /// Build a `cef::RequestContextSettings` for a profile.
@@ -224,25 +178,5 @@ mod tests {
         assert!(ProfileRegistry::validate_id("a/b").is_err());
         assert!(ProfileRegistry::validate_id("").is_err());
         assert_eq!(ProfileRegistry::validate_id("work_1").unwrap(), "work_1");
-    }
-
-    #[test]
-    fn clear_profile_data_preserves_extensions() {
-        let tmp = tempfile::tempdir().unwrap();
-        let registry = ProfileRegistry::new(tmp.path().to_path_buf());
-        let profile = registry
-            .ensure_profile("work", Some("Work"), false)
-            .unwrap();
-        let dir = profile.cache_path.unwrap();
-        std::fs::create_dir_all(dir.join("misty-extensions/abc")).unwrap();
-        std::fs::create_dir_all(dir.join("extensions/abc")).unwrap();
-        std::fs::write(dir.join("extensions.json"), "[]").unwrap();
-        std::fs::write(dir.join("Cookies"), "secret-cookie").unwrap();
-
-        registry.clear_profile_data("work").unwrap();
-        assert!(!dir.join("Cookies").exists());
-        assert!(dir.join("misty-extensions/abc").exists());
-        assert!(dir.join("extensions/abc").exists());
-        assert!(dir.join("extensions.json").exists());
     }
 }

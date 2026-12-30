@@ -6,7 +6,7 @@ The definitions behind every `a:prstGeom@prst` value (`ST_ShapeType`): adjust
 defaults, guide formulas, adjust handles, text rectangle and paths, for all 187
 preset shapes. `crates/misty-docs-model/src/v1/preset_shapes.rs` embeds the file
 and compiles it, once per process, into the same geometry engine that draws an
-authored `a:custGeom` (`docs/119`, `docs/109` FID-L-04).
+authored `a:custGeom`.
 
 ### Where it comes from
 
@@ -15,13 +15,12 @@ authored `a:custGeom` (`docs/119`, `docs/109` FID-L-04).
 | **Work** | ECMA-376 *Office Open XML File Formats*, Part 1, electronic annex `presetShapeDefinitions.xml` (the DrawingML preset geometry definitions) |
 | **Copy used** | the file as redistributed by the Apache POI project (Apache Software Foundation), path `poi/src/main/resources/org/apache/poi/sl/draw/geom/presetShapeDefinitions.xml` on its `trunk` branch, fetched 2026-10-09 |
 | **SHA-256 of that file** | `4a762444d8d85876881c02a5b1dedf6f73006fcd8acb7b4e393435615b37c780` (538 970 bytes) |
-| **Generator** | `crates/misty-docs-import/examples/generate_preset_shapes.rs` |
-| **Command** | `cargo run -p misty-docs-import --example generate_preset_shapes -- presetShapeDefinitions.xml > crates/misty-docs-model/data/preset_shapes.txt` |
-| **Integrity** | the generator stamps the table body with an FNV-1a 64 checksum; the loader refuses a table whose body does not match it, and `a_hand_edited_table_is_refused` holds that |
+| **Generator** | run once; not in this repository |
+| **Integrity** | the header carries an FNV-1a 64 checksum of the table body; the loader refuses a table whose body does not match it, and `a_hand_edited_table_is_refused` holds that |
 
-The generator keeps `avLst`, `gdLst`, `ahLst`, `rect` and `pathLst` and drops
-`cxnLst` (connection sites, which only connector routing consumes). It
-normalizes formula whitespace and nothing else; every name, number and command
+The table keeps `avLst`, `gdLst`, `ahLst`, `rect` and `pathLst` and drops
+`cxnLst` (connection sites, which only connector routing consumes). Formula
+whitespace is normalized and nothing else; every name, number and command
 is the standard's.
 
 ### Terms
@@ -46,10 +45,9 @@ licensed Apache POI release and records the basis in POI's own `LICENSE` file
 copy used here was taken from that ASF distribution so the provenance is a
 published, licence-reviewed one rather than a transcription.
 
-**Not used, deliberately:** ONLYOFFICE's hand-transcribed preset table
-(`CreateGeometry.js`, AGPL-3.0) and LibreOffice's generated tables (MPL-2.0).
-Neither was read for data; `docs/119` §3 records the one behavioural reading of
-ONLYOFFICE's engine and what it was used for.
+**Not used, deliberately:** another office suite's preset table, which is under
+the AGPL-3.0, and LibreOffice's generated tables (MPL-2.0). Neither was read for
+data.
 
 ### One erratum in the source, kept as the source has it
 
@@ -59,10 +57,11 @@ standard's text; the engine ignores operands beyond an opcode's arity, because a
 producer that embeds these definitions writes the same formula into documents
 (`geometry_program.rs`, `operands_beyond_the_arity_are_ignored_as_the_standards_annex_requires`).
 
-### Regenerating
+### Changing it
 
-Obtain `presetShapeDefinitions.xml` (the ECMA-376 Part 1 annex, or the Apache
-POI copy above), check its SHA-256 against the value recorded here, run the
-command, and commit the result. If the digest differs, record the new source and
-digest in this file in the same commit; the loader's checksum makes a table that
-was edited instead of regenerated fail the model's tests.
+There is no generator to run. Check a change against
+`presetShapeDefinitions.xml` (the ECMA-376 Part 1 annex, or the Apache POI copy
+above), then update the `body-fnv1a64` line in the header to the FNV-1a 64 hash
+of everything after that line; the loader refuses a table whose hash differs. If
+the source differs from the one recorded here, record the new one and its
+SHA-256 in this file in the same commit.

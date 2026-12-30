@@ -131,7 +131,7 @@ async fn answer_dialog(view: &AgentPage, done: &Value) -> Option<String> {
         .or_else(|| done["dialog"].as_object())?;
     let leaving = dialog.get("kind").and_then(Value::as_str) == Some("beforeunload");
     view.answer_dialog(leaving, None).await;
-    let _ = call(view, "acting", json!({ "on": false }), false).await;
+    let _ = call(view, "acting", json!({ "on": false })).await;
     if leaving {
         return None;
     }
@@ -200,7 +200,7 @@ impl Drop for Pass<'_> {
         let view = self.view.clone();
         tauri::async_runtime::spawn(async move {
             if view.held_dialog().await.is_none() {
-                let _ = call(&view, "acting", json!({ "on": false }), false).await;
+                let _ = call(&view, "acting", json!({ "on": false })).await;
             }
         });
     }

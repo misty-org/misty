@@ -22,7 +22,7 @@ vi.mock("@/shared/hooks/use_app_zoom", () => ({
 
 vi.mock("@/features/settings/SettingsControls", async () => {
   const actual = await vi.importActual<typeof SettingsControlsModule>(
-    "../../settings/SettingsControls",
+    "@/features/settings/SettingsControls",
   );
   return {
     ...actual,
@@ -120,7 +120,7 @@ describe("AppearanceSection app zoom", () => {
 
   it("opens the workspace color editor from Appearance and can leave without saving", () => {
     render(<AppearanceSection {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit colors" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quick colors" }));
     expect(screen.getByRole("dialog", { name: "Theme editor" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();

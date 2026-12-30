@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The transaction envelope and the ordered revision log — the one path by which a live
-//! document changes (doc 147).
+//! document changes.
 //!
 //! # What this crate is
 //!
@@ -9,7 +9,7 @@
 //! ProseMirror's (`Transaction` → steps → `StepMap`, with history derived from the
 //! transaction stream) and CodeMirror 6's independently; nothing here is novel. This crate
 //! owns the **envelope** — identity, revision, grouping, inverse, position map — and
-//! `misty-docs-edit` owns the **operations**, which are closed by invariant I2 (doc 45) and
+//! `misty-docs-edit` owns the **operations**, which are closed by invariant I2 and
 //! each of which already returns its own inverse.
 //!
 //! ```text
@@ -21,23 +21,23 @@
 //!
 //! # The two rules that make this affordable on a keystroke
 //!
-//! `107` §4 B1 requires per-keystroke work to be O(1) in document size. So:
+//! The design requires per-keystroke work to be O(1) in document size. So:
 //!
 //! - **No document clone for a single-operation transaction.** [`misty_docs_edit::apply`]
 //!   validates before it mutates, and its `a_refused_operation_leaves_the_document_unchanged`
 //!   asserts it, so a one-operation transaction is already all-or-nothing. A
 //!   multi-operation transaction takes exactly one working copy, which is what the caller
 //!   used to pay by hand.
-//! - **No whole-model validation per transaction.** `24`'s Phase-0 pipeline revalidated the
+//! - **No whole-model validation per transaction.** The Phase-0 pipeline revalidated the
 //!   document on every commit. That is O(document) and stays on the v0 path (see [`v0`]),
 //!   which is not a keystroke path.
 //!
 //! # Position space
 //!
 //! Positions here are **UTF-8 byte offsets** into a paragraph's plain text — the live op
-//! set's anchor space, shared with hit-testing (`58` §3, `59`). [`Affinity`] is retained
-//! because it is orthogonal to the unit and decides the insert-at-the-same-boundary tie OT
-//! needs (`107` §3.3). The Phase-0 grapheme-addressed vocabulary is [`v0`]; ADR-043 records
+//! set's anchor space, shared with hit-testing. [`Affinity`] is retained because it is
+//! orthogonal to the unit and decides the insert-at-the-same-boundary tie OT needs. The
+//! Phase-0 grapheme-addressed vocabulary is [`v0`]; the design records
 //! why the live path differs and why that is deliberate.
 //!
 #![deny(missing_docs)]
@@ -51,7 +51,7 @@ use misty_docs_edit::{EditError, Mint};
 use misty_docs_model::v1::Document;
 
 /// The live operation vocabulary. One set, re-exported rather than re-declared: a second
-/// enum over the same document is the defect doc 147 exists to remove.
+/// enum over the same document is the defect the design exists to remove.
 pub use misty_docs_edit::Operation;
 
 /// Monotonic session-local document revision.
@@ -115,7 +115,7 @@ impl GroupId {
 ///
 /// The engine owns this vocabulary so a host never has to reverse-engineer a command from
 /// its inverse operations. It is `&'static str` because the log is in memory; a persisted
-/// log needs a stable serialisable code (doc 147 §7 Q2).
+/// log needs a stable serialisable code.
 pub type Label = &'static str;
 
 /// Why a commit exists — the field that makes undo a *read* of the log rather than a second
@@ -170,7 +170,7 @@ impl Transaction {
     /// `mints` is one identity space per operation, in the same order. Carrying them here
     /// rather than handing the applier a generator is what makes an application replayable:
     /// two replicas applying this transaction to one state name every node they create
-    /// identically. See [`misty_docs_edit::apply`] and doc 150 §9.3.
+    /// identically. See [`misty_docs_edit::apply`] and the design.
     ///
     /// [`Transaction::reserve`] is the way to build them locally; an arrival builds them
     /// from what its sender declared on the wire.
@@ -317,8 +317,8 @@ impl Commit {
 /// commit and advances [`head`](Self::head) by one. Nothing pops. The only removal is
 /// compaction from the FRONT, behind the undo horizon, when the group bound is reached.
 ///
-/// This is the artifact `107` §5 replays: `Snapshot(r0) ─ op(r1) ─ … ─ op(rN)`. Durability
-/// and snapshot compaction are `107` 6.1 and are not built here.
+/// This is the artifact the design replays: `Snapshot(r0) ─ op(r1) ─ … ─ op(rN)`.
+/// Durability and snapshot compaction are `107` 6.1 and are not built here.
 #[derive(Clone, Debug)]
 pub struct RevisionLog {
     commits: VecDeque<Commit>,
@@ -346,7 +346,7 @@ pub const DEFAULT_MAX_UNDO_GROUPS: usize = 256;
 ///
 /// # Why a cap on the group and not on the log
 ///
-/// `107` §4 **B7** requires the log to be bounded, explicitly, like `21`'s `HARD_MAX_*`
+/// The design requires the log to be bounded, explicitly, like the `HARD_MAX_*`
 /// package limits. [`DEFAULT_MAX_UNDO_GROUPS`] bounds *steps*, and deliberately so — a
 /// 60-character word is one step and sixty commits — which left the **commit** count
 /// unbounded: one coalescing gesture is one group and one commit per keystroke, so a long
@@ -409,7 +409,7 @@ impl RevisionLog {
     /// what it was on entry and nothing is appended.
     ///
     /// Cost is O(operations in the transaction) plus each operation's own cost — no document
-    /// clone for a single operation, and no whole-model validation ever (`107` §4 B1). A
+    /// clone for a single operation, and no whole-model validation ever. A
     /// multi-operation transaction clones once, which is the rollback the caller used to
     /// spell out by hand.
     ///
@@ -539,7 +539,7 @@ impl RevisionLog {
     ///
     /// Cost is O(groups²) in the worst case and O(groups) in practice — one append can only
     /// put the log one over any cap — and `groups` is bounded by the caps themselves, so
-    /// this is O(1) in document size (`107` §4 B1).
+    /// this is O(1) in document size.
     fn enforce_bounds(&mut self) {
         while self.undo_depth() > self.max_groups
             || self.redo_depth() > self.max_groups

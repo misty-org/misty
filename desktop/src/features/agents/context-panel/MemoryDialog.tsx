@@ -1,6 +1,7 @@
 import { RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
+  AgentLogo,
   Button,
   Dialog,
   DialogBody,
@@ -213,7 +214,12 @@ function Notes({
     <div className="flex min-h-0 min-w-0 flex-1 gap-4">
       <div className="flex min-h-0 w-1/3 shrink-0 flex-col gap-4 overflow-y-auto">
         <section className="grid gap-1">
-          <SectionHeading kind="label" as="h3" title={`Saved by ${name}`} />
+          <SectionHeading
+            kind="label"
+            as="h3"
+            mark={<AgentLogo agent={engine} />}
+            title={`Saved by ${name}`}
+          />
           {saved.length ? rows(saved) : <EmptyState inline title="Nothing saved yet" />}
         </section>
         {project.length ? (

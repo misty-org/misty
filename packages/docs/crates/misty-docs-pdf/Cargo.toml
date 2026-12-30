@@ -19,7 +19,7 @@ system-fonts = ["misty-docs-layout/system-fonts"]
 # The shared layout seam: `DisplayList`/`PaintItem`/`GlyphRun`/`FontRegistry`
 # plus `paginate_document`/`compose_page`. This crate performs NO text layout of
 # its own -- it transcribes the same display list the raster backend consumes
-# (docs/98: the exporter is never permitted to be "smarter" than the editor).
+# (the exporter is never permitted to be "smarter" than the editor).
 misty-docs-layout.workspace = true
 # `PaintItem::Image` carries the model's `CropRect`; `DocumentProperties`
 # supplies the PDF `/Info` dictionary.

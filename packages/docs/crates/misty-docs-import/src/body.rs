@@ -3165,7 +3165,7 @@ impl BodyParser<'_> {
                 // `@w:history` — "add this link to the viewed-hyperlinks list",
                 // which is what makes a followed link paint with the
                 // `FollowedHyperlink` theme colour instead of `Hyperlink`.
-                // Modeled on `Hyperlink::history` since `109` FID-AT-17; it was
+                // Modeled on `Hyperlink::history`; it was
                 // reported and dropped by every edited save before, because the
                 // field broke 37 struct literals in crates other lanes owned.
                 // `ST_OnOff`, so `"0"`/`"false"`/`"off"` are off and a bare or
@@ -3556,8 +3556,7 @@ impl BodyParser<'_> {
                     }
                     // An `r:id` that resolves to nothing, or none at all, is
                     // not a link - and IS a loss, because the document said
-                    // there was one. Same answer ONLYOFFICE reaches, by way of
-                    // an empty target string.
+                    // there was one.
                     None => self.drawing_extra = true,
                 }
             }
@@ -3711,8 +3710,8 @@ impl BodyParser<'_> {
             // inline or anchored picture, whose place and size the model takes
             // from `wp:anchor`/`wp:extent` instead. Both arms used to stop there,
             // and `is_drawing_scaffolding` silenced the name, so the transform was
-            // discarded with no finding whatever it said. HF-243's attribute gate
-            // named it, and the fix is the one FID-P-03 already applied to
+            // discarded with no finding whatever it said. The attribute gate named
+            // it, and the fix is the one an earlier change already applied to
             // `wp:effectExtent` and the lock elements: **silent in the form that
             // loses nothing, reported in the form that does.**
             b"off" if self.drawing_depth > 0 => {
@@ -3800,7 +3799,7 @@ impl BodyParser<'_> {
             // placement already describes and the only preset Word writes on a
             // picture, loses nothing. Any other preset is a shape-cropped picture
             // (an ellipse, a star, a callout) that this engine draws square, and
-            // `is_drawing_scaffolding` was dropping it in silence until HF-243's
+            // `is_drawing_scaffolding` was dropping it in silence until the
             // attribute gate named it.
             b"prstGeom" if self.drawing_depth > 0 => {
                 if attribute_value(element, b"prst").is_some_and(|preset| preset != "rect") {
@@ -4147,9 +4146,9 @@ impl BodyParser<'_> {
             // owner's nineteen documents — 64 drawings, five carrying a
             // non-empty `pic:cNvPr@descr`, and all five carrying an IDENTICAL
             // `wp:docPr@descr`, with no drawing carrying the picture-level one
-            // alone and none where the two disagree. So the verdict `160` §3.2
+            // alone and none where the two disagree. So the verdict the design
             // gave it ("picture alt text — an accessibility loss") does not hold
-            // on that evidence and is corrected in `docs/161` §3: nothing was
+            // on that evidence and is corrected in the design: nothing was
             // being lost, because the alt text arrived through the other
             // element.
             //
@@ -4979,7 +4978,7 @@ impl BodyParser<'_> {
             // placeholder and an emptied control are typed in. It was the
             // reported long tail — one `rPr` plus each child (`color`, `sz`,
             // `szCs`) eight times over in the owner's incident form — and is
-            // modeled since `109` FID-AT-19. `w:sdtEndPr`'s is still reported.
+            // modeled. `w:sdtEndPr`'s is still reported.
             b"rPr" if self.sdt_prop_depth > 0 && !self.in_sdt_end_pr && self.sdt_rpr_depth == 0 => {
                 if self_closing {
                     // `<w:rPr/>`: present and empty, with no close to wait for.
@@ -6557,7 +6556,7 @@ impl BodyParser<'_> {
         // `wp:extent`; its own `a:xfrm` is the identity in every document Word
         // writes. A translation, or a size that disagrees with the frame, is a
         // transform the model does not use, so it is named rather than dropped
-        // in silence: HF-243's rule for a lone picture, applied to the text box.
+        // in silence: the rule for a lone picture, applied to the text box.
         if shape.offset != (PointEmu { x_emu: 0, y_emu: 0 }) {
             self.reporter.report(b"off");
         }
@@ -9021,7 +9020,7 @@ impl BodyParser<'_> {
     ///
     /// The name is the handle Word's Selection Pane lists the object by and an
     /// author renames it by, and the title is what a screen reader announces
-    /// beside the `@descr` alt text. Both were dropped until HF-243's attribute
+    /// beside the `@descr` alt text. Both were dropped until the attribute
     /// gate named `@name`; they are now modelled in `Definitions::object_names`
     /// and written back on save. An empty value says nothing and is not kept; a
     /// value too long to store is still reported, as a degraded attribute, rather
@@ -10205,7 +10204,7 @@ fn fold_color(color: &PendingColor) -> Rgba {
 ///
 /// `O(1)`. Membership here is **unconditional**: an element listed is silent
 /// whatever it contains. That is only sound for a name whose every form carries no
-/// document meaning, and FID-P-03's coverage guard found three that did not qualify
+/// document meaning, and the coverage guard found three that did not qualify
 /// — `wp:effectExtent`, `a:graphicFrameLocks` and `a:picLocks`, which were silent
 /// even when they carried a real effect bleed or a real lock. They now live in
 /// `noop`, with the conditional arms the rest of that class has — and `noop` is the

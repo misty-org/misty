@@ -4,7 +4,7 @@
 //! call's key, looks for an answer the host already supplied, and otherwise
 //! asks for one and answers `#BUSY!`. See
 //! [`CustomFunctionRuntime`](misty_sheets_model::CustomFunctionRuntime) for the
-//! model, and docs/99 for why the JavaScript is kept out of the engine.
+//! model, and the design for why the JavaScript is kept out of the engine.
 //!
 //! The argument rules are ONLYOFFICE's (`sdkjs` `cell/model/WorkbookElems.js`,
 //! `CCustomFunctionEngine._add`): a call with too few or too many arguments is
@@ -166,9 +166,8 @@ pub(crate) fn answer_value(answer: &CustomValue) -> Value {
     }
 }
 
-/// `Sheet1!A2`, or `Sheet1!A2:B3` — ONLYOFFICE's form for
-/// `this.args[i].address`: always sheet-qualified, the name quoted when it
-/// needs to be.
+/// `Sheet1!A2`, or `Sheet1!A2:B3` — the form of `this.args[i].address`: always
+/// sheet-qualified, the name quoted when it needs to be.
 fn reference_address(
     ev: &Evaluator<'_>,
     sheet: usize,

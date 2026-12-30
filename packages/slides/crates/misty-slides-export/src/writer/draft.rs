@@ -142,8 +142,8 @@ pub(crate) struct Changes {
 
 /// A plan being applied. Reached through [`super::SavePlan::stage`].
 ///
-/// The `*_part` methods below are the hook `docs/36` asks for: a test injects a seeded
-/// break into the draft, and [`Draft::preflight`] must refuse it.
+/// The `*_part` methods below are the hook the design asks for: a test injects a
+/// seeded break into the draft, and [`Draft::preflight`] must refuse it.
 #[derive(Debug)]
 pub struct Draft<'p> {
     pub(crate) package: &'p mut PresentationPackage,

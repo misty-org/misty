@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import { cn, EmptyState, PaneLoading } from "@misty/ui";
 import { SquareTerminal } from "lucide-react";
 import { errorText } from "@/features/agents/context-panel/project_api";
+import { readTypographyPrefs, typographyChangedEvent } from "@/features/app-windows/core";
 import { useTerminalFind } from "./TerminalFind";
 import {
   shellWindowOptions,
@@ -21,6 +22,7 @@ import { attachInputBridge } from "./input_bridge";
 import { createInputQueue } from "@misty/work/terminal/input_queue";
 import { isMacPlatform } from "./links";
 import { localTerminalLinks } from "./local_links";
+import { scanTerminalOutputForPorts } from "./terminal_ports";
 import {
   ensureTerminalOutputListener,
   hasTerminalSession,
@@ -43,8 +45,11 @@ import { loadXterm, type XtermModules } from "@/shared/lib/terminal/xterm_loader
 /** How long typing waits for a new shell's prompt. */
 const PROMPT_WAIT_MS = 2000;
 
+// eslint-disable-next-line no-control-regex -- a terminal answers with escape sequences
+const queryReply = /^\x1b(?:\[[\d;?]*[cRnSt]|\](?:10|11);)/;
+
 function isTerminalQueryReply(data: string): boolean {
-  return /^\x1b(?:\[[\d;?]*[cRnSt]|\](?:10|11);)/.test(data);
+  return queryReply.test(data);
 }
 
 export const TerminalView = memo(function TerminalView({
@@ -172,12 +177,17 @@ export const TerminalView = memo(function TerminalView({
     try {
       const { Terminal, FitAddon, WebglAddon, ImageAddon } = xterm;
       const { fontFamily, fontSize } = terminalTypography();
+      const typo = readTypographyPrefs();
+      const effectiveFont =
+        typo.terminalFont && typo.terminalFont !== "system"
+          ? `"${typo.terminalFont}", ${fontFamily}`
+          : fontFamily;
       const palette = () => terminalTheme("panel");
       const term = new Terminal({
-        fontFamily,
-        fontSize,
-        cursorBlink: true,
-        cursorStyle: "bar",
+        fontFamily: effectiveFont,
+        fontSize: typo.terminalFontSize ?? fontSize,
+        cursorBlink: typo.cursorBlink,
+        cursorStyle: typo.cursorStyle,
         cursorWidth: 1,
         scrollback: 5000,
         windowOptions: shellWindowOptions,
@@ -226,6 +236,24 @@ export const TerminalView = memo(function TerminalView({
       };
       const metrics = terminalFontMetrics(term, layout);
       disposables.push(metrics);
+      const onTypoChange = () => {
+        if (disposed) return;
+        const next = readTypographyPrefs();
+        term.options.fontFamily =
+          next.terminalFont && next.terminalFont !== "system"
+            ? `"${next.terminalFont}", ${fontFamily}`
+            : fontFamily;
+        term.options.fontSize = next.terminalFontSize ?? fontSize;
+        term.options.cursorStyle = next.cursorStyle;
+        term.options.cursorBlink = next.cursorBlink;
+        metrics.measure();
+        metrics.loaded();
+        layout();
+      };
+      window.addEventListener(typographyChangedEvent, onTypoChange);
+      disposables.push({
+        dispose: () => window.removeEventListener(typographyChangedEvent, onTypoChange),
+      });
       loadTerminalRenderer(term, WebglAddon);
       try {
         if (ImageAddon) {
@@ -250,7 +278,10 @@ export const TerminalView = memo(function TerminalView({
       }
       // A fresh native replay follows the ownership check on an attach-only open.
       const backlog = attachOnly || connectPeer ? "" : terminalBacklog(id);
-      if (backlog) term.write(backlog);
+      if (backlog) {
+        term.write(backlog);
+        scanTerminalOutputForPorts(id, backlog);
+      }
       if (!connectPeer)
         unsubscribe = subscribeTerminalOutput(id, (data, reset) => {
           if (reset) term.reset();

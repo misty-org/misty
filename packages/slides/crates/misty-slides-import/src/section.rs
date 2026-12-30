@@ -9,7 +9,7 @@
 //! what PowerPoint does with one is Unverified (`INV-SL-05`). An over-long list is reported
 //! and left out, and stays in the tree.
 //!
-//! Evidence: `MS-PPTX` schemas in `schemas/ms-extensions`; `INV-SL-*`, `INV-FB-05` in `docs/36`.
+//! Evidence: the `MS-PPTX` schemas; `INV-SL-*`, `INV-FB-05`.
 //! Where each mark may stand in a part is Inferred: a mark is read wherever an `extLst` holds it.
 
 use std::collections::HashSet;
@@ -65,8 +65,6 @@ pub(crate) fn read_presentation_extensions(
     Ok(sections)
 }
 
-// spec-audit: owner=sectionLst
-// spec-audit: x:powerpoint/2010/main:<sectionLst>
 fn read_section_list(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -100,7 +98,6 @@ fn read_section_list(
     Ok(Some(list))
 }
 
-// spec-audit: owner=section
 fn read_section(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -134,7 +131,6 @@ fn read_section(
     Ok(Some(out))
 }
 
-// spec-audit: owner=sldIdLst
 fn read_section_slides(
     r: &mut Reader<'_>,
     el: &Elem,
@@ -158,7 +154,6 @@ fn read_section_slides(
     Ok(Some(out))
 }
 
-// spec-audit: owner=sldId
 fn read_section_slide(r: &mut Reader<'_>, el: &Elem) -> Result<Option<u32>, ImportError> {
     let mut e = el.clone();
     let id = r.required(&mut e, "id", |_: &u32| true)?;

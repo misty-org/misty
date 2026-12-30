@@ -122,8 +122,7 @@ pub enum Expr {
     /// A range between two stored references (`A1:B2`).
     Range(StoredRef, StoredRef),
     /// A 3-D reference: the same cell or range on every sheet from `first` to
-    /// `last` — `Sheet1:Sheet3!A1`, `'Jan 2026:Dec 2026'!B5:B9`
-    /// (`XL-FEAT-017`).
+    /// `last` — `Sheet1:Sheet3!A1`, `'Jan 2026:Dec 2026'!B5:B9`.
     ///
     /// The endpoints are sheet **names**, not positions, and the span is
     /// resolved by position when the formula is evaluated. That is Excel's
@@ -203,7 +202,7 @@ pub enum Expr {
         right: Box<Expr>,
     },
     /// An array constant: `{1,2;3,4}` — rows of equal length, each element a
-    /// constant (`XL-FEAT-014`).
+    /// constant.
     ///
     /// The parser admits only [`Self::Number`] (a leading `-` folded in),
     /// [`Self::Text`], [`Self::Bool`] and [`Self::Error`] as elements, which is

@@ -3,16 +3,16 @@
 //!
 //! This is the part of printing that is **arithmetic over the grid**, and it
 //! lives here rather than in a host because every consumer needs the same
-//! answer: the HTML print path today, and the PDF writer `IO-03` will add.
+//! answer: the HTML print path today, and the PDF writer.
 //! Two implementations of "what percentage does fit-to-width work out to" would
 //! be two answers, and the divergence would only be visible by holding one
 //! printout against another.
 //!
 //! # Pagination
 //!
-//! The first half of this module — paper, printable box, fit-to-page scale — is
-//! `IO-05`, and it said *"nothing here paginates"*. That sentence was true of
-//! the HTML print path and is now false of this module, so it is worth being
+//! The first half of this module — paper, printable box, fit-to-page scale —
+//! came first, and it said *"nothing here paginates"*. That sentence was true
+//! of the HTML print path and is now false of this module, so it is worth being
 //! exact about what changed and what did not.
 //!
 //! The HTML path still does not paginate: it hands a `@page` rule and one long

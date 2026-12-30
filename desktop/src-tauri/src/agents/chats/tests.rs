@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::*;
 
 #[tokio::test]
@@ -21,13 +23,7 @@ async fn chats_stay_per_account_and_kind() {
         .list("a".into(), "conversation".into())
         .await
         .unwrap();
-    assert_eq!(
-        listed,
-        vec![
-            r#"{"hasOlderMessages":false,"id":"c1","messageBeforeSeq":null,"messages":[],"title":"Edited"}"#
-                .to_owned()
-        ]
-    );
+    assert_eq!(listed, vec![r#"{"id":"c1","title":"Edited"}"#.to_owned()]);
     service
         .delete("a".into(), "conversation".into(), "c1".into())
         .await
@@ -115,6 +111,14 @@ async fn bad_documents_and_kinds_are_refused() {
             "c1".into(),
             "not json".into()
         )
+        .await
+        .is_err());
+    assert!(service
+        .put("a\tb".into(), "run".into(), "c1".into(), "{}".into())
+        .await
+        .is_err());
+    assert!(service
+        .put("a".into(), "run".into(), "k".repeat(257), "{}".into())
         .await
         .is_err());
     assert!(service

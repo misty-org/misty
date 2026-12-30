@@ -1,9 +1,10 @@
 import { accountClosingMessage } from "@misty/work/account/account_limit_messages";
 import { ConfirmSheet, GroupRow, Icon, Notice, Press, RowGroup, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { ChevronRight, CreditCard, LogOut, Mic, Volume2 } from "lucide-react-native";
+import { Bug, ChevronRight, CreditCard, LogOut, Mic, Volume2 } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, View } from "react-native";
+import { openProblemReportDraft } from "@/account/links";
 import { useAttempt } from "@/account/use_attempt";
 import { showingNames } from "@/account/words";
 import { CallSoundSheet } from "@/calls/CallSoundSheet";
@@ -78,6 +79,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
       </RowGroup>
       <RowGroup>
         {row("About", appVersion)}
+        <GroupRow label="Report a problem" icon={Bug} acts onPress={() => void openProblemReportDraft()} />
         <GroupRow label="Sign out" icon={LogOut} acts onPress={() => setLeaving(true)} />
       </RowGroup>
       <CallSoundSheet open={adjusting} onClose={() => setAdjusting(false)} />

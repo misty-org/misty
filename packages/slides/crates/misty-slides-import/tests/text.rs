@@ -187,7 +187,7 @@ fn more_tab_stops_than_the_schema_allows_are_kept_and_reported() {
     assert!(findings.has(K::OutOfRange, "tabLst"), "{findings:?}");
 }
 
-/// `docs/21` states what a run costs at the bound; this holds the figure.
+/// The design states what a run costs at the bound; this holds the figure.
 #[test]
 fn a_run_costs_what_the_limits_page_says() {
     assert!(

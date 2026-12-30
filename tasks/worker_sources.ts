@@ -34,6 +34,7 @@ const required = [
   "tasks/cef_fetch.ts",
   "tasks/cef_manifest.json",
   "tasks/cef_helper.ts",
+  "tasks/cef_bundle.ts",
   "tasks/bot_computer.ts",
   "tasks/bot_computer.json",
   "tasks/run_signed_desktop.ts",
@@ -78,8 +79,6 @@ const paths = [
   host + "/tauri.windows.conf.json",
   // The project crate's tests read these requests, which the page checks too.
   "packages/work/src/project/project_access_requests.json",
-  // As do the tests of which files are never sent to a model.
-  "packages/work/src/project/secret_file_cases.json",
   host + "/src/lib.rs",
   host + "/src/main.rs",
   "harness/Cargo.toml",

@@ -9,11 +9,11 @@ export interface OpenSettingsDetail {
   focus?: string;
 }
 
-/** Opens Settings at a section. One that moved to the Hub opens there. */
+/** Opens Settings at a section. One the Hub has opens there. */
 export function openSettings(section?: SettingsSection | HubSection, focus?: string) {
   if (section && isHubSection(section)) {
     if (useSettingsOpen.getState().open) window.dispatchEvent(new Event("misty:close-settings"));
-    openHubSection(section);
+    openHubSection(section, focus);
     return;
   }
   window.dispatchEvent(

@@ -24,7 +24,13 @@ vi.mock("@/features/buddy", () => ({ whisperServerAPI: { status: api.status } })
 vi.mock("@/native/invoke", () => ({ invoke: api.invoke }));
 
 const done = { provider: "local-whisper", transcript: "new words" };
-function Editor({ scope = "a" }: { scope?: string }) {
+function Editor({
+  scope = "a",
+  onVoiceNote,
+}: {
+  scope?: string;
+  onVoiceNote?: (file: File) => void;
+}) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("my draft");
   const [preview, setPreview] = useState<string>();
@@ -39,6 +45,7 @@ function Editor({ scope = "a" }: { scope?: string }) {
         textarea={ref}
         setDraft={setDraft}
         reportError={api.report}
+        onVoiceNote={onVoiceNote}
       />
     </div>
   );
@@ -80,6 +87,23 @@ it("dictates into the original selection, never submits and requires local trans
     options: { mode: "local", modelId: "small", language: "en", includeAudio: false },
   });
   expect(api.invoke).toHaveBeenCalledTimes(2);
+});
+
+it("attaches the recording only when the person asked for it", async () => {
+  const note = vi.fn();
+  api.invoke.mockImplementation(async (name) =>
+    name === "voice_dictation_stop" ? { ...done, audioWavBase64: btoa("RIFF") } : {},
+  );
+  render(<Editor onVoiceNote={note} />);
+  fireEvent.click(button());
+  fireEvent.click(await finish());
+  await waitFor(() => expect(field().value).toContain("new words"));
+  expect(api.invoke).toHaveBeenLastCalledWith("voice_dictation_stop", {
+    options: { mode: "local", modelId: "small", language: "en", includeAudio: true },
+  });
+  const file = note.mock.calls[0]![0] as File;
+  expect(file.type).toBe("audio/wav");
+  expect(file.size).toBe(4);
 });
 
 it("finishes a held chord on a modifier release even if macOS omits the U keyup", async () => {

@@ -1,8 +1,5 @@
 import { useLayoutEffect, useRef, type KeyboardEvent as ReactKey } from "react";
 import { claimShortcuts } from "@/features/shortcuts";
-import { useWorkspaceViewId, useSpaceWindowStore } from "@/features/app-windows";
-import { useAgentAccountId } from "@/features/agents/personal/agent_account";
-import { useFocusedLine } from "./focused_line";
 import type { WorkspaceEditorBinding } from "./workspace_editor_navigation";
 import { IS_MAC } from "./editor_pane_setup";
 
@@ -14,28 +11,11 @@ export function editorBinding(input?: WorkspaceEditorBinding): WorkspaceEditorBi
   return { privateBuffer: true, text, saved, onChange, onSave, saving, error, theme };
 }
 
-export function useEditorScope(
-  path: string,
-  line: number,
-  dirty: boolean,
-  publish: boolean,
-  privateBuffer: boolean,
-) {
-  const viewId = useWorkspaceViewId();
-  const spaceId = useSpaceWindowStore((s) => s.identity.spaceId);
-  const account = useAgentAccountId();
+export function useEditorScope(privateBuffer: boolean) {
   const container = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (privateBuffer && container.current) return claimShortcuts(container.current, () => true);
   }, [privateBuffer]);
-  useLayoutEffect(() => {
-    if (privateBuffer || !publish) return;
-    const current = { path, line, dirty, viewId, spaceId, account };
-    useFocusedLine.setState({ current });
-    return () => {
-      if (useFocusedLine.getState().current === current) useFocusedLine.setState({ current: null });
-    };
-  }, [publish, privateBuffer, path, line, dirty, viewId, spaceId, account]);
   return container;
 }
 

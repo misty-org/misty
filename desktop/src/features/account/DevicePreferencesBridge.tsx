@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useAuth } from "./sessions/auth_state";
 import { useSettingsStore } from "@/features/settings";
 import { useDevicePreferences } from "@/features/settings";
@@ -8,14 +8,8 @@ const scope = "hosted";
 
 export function DevicePreferencesBridge() {
   const { transitioning } = useAuth();
-  const [retry, setRetry] = useState(0);
   const loaded = useSettingsStore((s) => s.loaded);
   const available = useSettingsStore((s) => s.settings !== null);
-  useEffect(() => {
-    const retryInitialization = () => setRetry((value) => value + 1);
-    window.addEventListener("misty:retry-settings", retryInitialization);
-    return () => window.removeEventListener("misty:retry-settings", retryInitialization);
-  }, []);
   useEffect(() => {
     if (!useSettingsStore.getState().loaded) void useSettingsStore.getState().load();
   }, []);
@@ -51,6 +45,6 @@ export function DevicePreferencesBridge() {
       active = false;
       useDevicePreferences.getState().disconnect();
     };
-  }, [loaded, available, transitioning, retry]);
+  }, [loaded, available, transitioning]);
   return null;
 }

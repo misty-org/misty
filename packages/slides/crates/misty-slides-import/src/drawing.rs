@@ -382,7 +382,7 @@ impl<'c, 'r> Ctx<'c, 'r> {
 
     /// `ST_PositiveCoordinate`, by the schema. `MS-OI29500` 2.1.1330: PowerPoint itself
     /// stops at 2147483647. A file may say more and keeps it, and the writer will not
-    /// write a new value past that (`DRAW-01`).
+    /// write a new value past that.
     pub fn pos_coord(&mut self, e: &mut Elem, name: &str) -> Res<Option<Coordinate>> {
         Ok(self
             .r
@@ -479,7 +479,6 @@ impl<'c, 'r> Ctx<'c, 'r> {
         Ok(true)
     }
 
-    // spec-audit: owner=shadowObscured
     fn hidden(&mut self, el: &Elem) -> Res<Option<HiddenProperties>> {
         let mut h = HiddenProperties::default();
         let mut any = false;
@@ -489,12 +488,6 @@ impl<'c, 'r> Ctx<'c, 'r> {
                 self.r.retained(&item);
                 continue;
             }
-            // spec-audit: x:drawing/2010/main:<hiddenFill>
-            // spec-audit: x:drawing/2010/main:<hiddenLine>
-            // spec-audit: x:drawing/2010/main:<hiddenEffects>
-            // spec-audit: x:drawing/2010/main:<hiddenScene3d>
-            // spec-audit: x:drawing/2010/main:<hiddenSp3d>
-            // spec-audit: x:drawing/2010/main:<shadowObscured>
             let known = matches!(
                 item.local.as_str(),
                 "hiddenFill"

@@ -26,6 +26,25 @@ export function EarlierReply({ message }: { message: GlobalAiMessage }) {
   );
 }
 
+/** Stands above the first message that came since the person last looked at the chat. */
+export function NewMessagesDivider() {
+  return (
+    <Text
+      bare
+      as="div"
+      tone="muted"
+      role="separator"
+      aria-label="New messages"
+      size="caption"
+      className="flex items-center gap-3"
+    >
+      <Separator className="flex-1" />
+      <span>New</span>
+      <Separator className="flex-1" />
+    </Text>
+  );
+}
+
 export function SummarizedDivider() {
   return (
     <Text

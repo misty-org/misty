@@ -3,15 +3,9 @@ use serde::{Deserialize, Serialize};
 
 use super::AccountStore as Store;
 use super::{grants::write_grant, policy::Amount};
+pub(super) use misty_core::clock::now_ms;
 
 const REQUEST_KIND: &str = "app_request";
-
-pub(super) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or_default()
-}
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Request {

@@ -49,11 +49,11 @@ describe("a window of one profile", () => {
   it("loads an oversized saved layout as four panes", () => {
     const createTestTab = (id: string) => ({
       id,
-      surfaceId: "agents" as const,
-      groupKey: "tool:agents" as const,
+      surfaceId: "work" as const,
+      groupKey: "app:workbench" as const,
       instanceKey: "agents",
-      title: "Agents",
-      route: "/agents",
+      title: "Build",
+      route: "/build",
       sidebarVisible: false,
       state: {},
       createdAt: 1,
@@ -78,17 +78,17 @@ describe("a window of one profile", () => {
 
   it("swaps pane views without changing the tab layout", () => {
     const files = useWorkspaceStore.getState().openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Files",
-      route: "/agents",
+      route: "/build",
       forceNew: true,
     });
     const first = useWorkspaceStore.getState().layout.focusedPaneId;
     const second = useWorkspaceStore.getState().splitPane(first, "right")!;
     const terminal = useWorkspaceStore.getState().openSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
+      surfaceId: "work",
+      groupKey: "app:workbench",
       title: "Terminal",
       route: "/terminal",
       forceNew: true,
@@ -132,20 +132,5 @@ describe("switching a window's Space", () => {
     expect("layoutsByScope" in saved).toBe(false);
     const restored = migrateWorkspaceStore(saved, browserWorkspaceStoreVersion);
     expect(allLayoutViews(restored.layout).map((view) => view.id)).toContain(tab.id);
-  });
-
-  it("keeps every other Space's layout when the saved side was the old shared one", () => {
-    const tab = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
-    const saved = JSON.parse(JSON.stringify(partialWorkspaceStore(useWorkspaceStore.getState())));
-    const aside = { layout: saved.layout, lastUsedViewByGroup: {}, closedItems: [] };
-    const restored = migrateWorkspaceStore(
-      { ...saved, side: "spaces", asides: { spaces: aside, space_work: aside } },
-      browserWorkspaceStoreVersion,
-    );
-    expect(restored.side).toBeUndefined();
-    expect(Object.keys(restored.asides ?? {})).toEqual(["space_work"]);
-    expect(allLayoutViews(restored.asides!.space_work!.layout).map((view) => view.id)).toContain(
-      tab.id,
-    );
   });
 });

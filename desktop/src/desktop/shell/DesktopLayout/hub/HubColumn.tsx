@@ -5,8 +5,17 @@ import { useFocusSettingRow } from "@/features/settings/use_focus_setting_row";
 import type { HubSection as HubSectionId } from "@/shared/lib/hub_route";
 
 /** A part of the Hub that is a column of sections. It opens at the one a link asked for. */
-export function HubColumn({ at, children }: { at?: HubSectionId; children: ReactNode }) {
-  const focus = useMemo(() => ({ label: at ? `page:${at}` : "", request: 0 }), [at]);
+export function HubColumn({
+  at,
+  row,
+  children,
+}: {
+  at?: HubSectionId;
+  /** The label of the one setting it asked for. */
+  row?: string;
+  children: ReactNode;
+}) {
+  const focus = useMemo(() => ({ label: row || (at ? `page:${at}` : ""), request: 0 }), [at, row]);
   const content = useFocusSettingRow(focus);
   return (
     <div data-settings-scroller className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto">

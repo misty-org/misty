@@ -1,4 +1,4 @@
-import { formatFileBytes } from "./file_mime";
+import { formatFileBytes } from "./inspector/file_mime";
 import { itemShape, type FileItem } from "./model";
 
 export const formatBytes = (bytes: number) => formatFileBytes(bytes);

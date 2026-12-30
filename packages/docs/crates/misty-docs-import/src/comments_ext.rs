@@ -172,7 +172,7 @@ pub(crate) fn parse_comments_extended(
                 }
                 // No usable `paraId` means there is no comment to join this
                 // entry to and nothing to rewrite it as: it is structurally
-                // unusable, which doc 35 calls `rejected` — refused and
+                // unusable, which the design calls `rejected` — refused and
                 // reported — not `not-retained`, which is a deliberate drop of
                 // something that could have been carried.
                 None => reporter.report_invalid(b"commentEx"),

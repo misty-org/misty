@@ -88,6 +88,24 @@ export const hubCatalog: readonly HubCatalogEntry[] = [
     keywords: ["mobile", "phone", "iOS", "Android", "QR", "pair", "companion", "device"],
   },
   {
+    key: "hub.storage",
+    label: "Storage",
+    section: "files-access",
+    keywords: ["files", "cloud storage", "connected storage"],
+  },
+  {
+    key: "hub.git",
+    label: "Git",
+    section: "source-control",
+    keywords: ["repositories", "source control"],
+  },
+  {
+    key: "hub.health",
+    label: "Health",
+    section: "maintenance",
+    keywords: ["maintenance", "diagnostics"],
+  },
+  {
     key: "general.server",
     label: "Misty server",
     section: "server",

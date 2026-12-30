@@ -36,44 +36,6 @@ pub(in crate::agents) fn device_snapshot_sync(
     }))
 }
 
-pub(in crate::agents) fn scoped_file_path_sync(
-    connection: &mut Connection,
-    scope_id: &str,
-    relative: &str,
-) -> rusqlite::Result<PathBuf> {
-    let root: String = connection.query_row(
-        "SELECT local_path FROM local_agent_scopes WHERE id=?1",
-        [scope_id],
-        |row| row.get(0),
-    )?;
-    let relative_path = Path::new(relative);
-    if relative.trim().is_empty()
-        || misty_core::files::secrets::closed_to_agents(relative_path)
-        || relative_path.is_absolute()
-        || relative_path.components().any(|part| {
-            matches!(
-                part,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        })
-    {
-        return Err(validation_error(
-            "Document path is outside its device scope.",
-        ));
-    }
-    let root = canonical(root).map_err(io_error)?;
-    let target = canonical(root.join(relative_path)).map_err(io_error)?;
-    let closed = target
-        .strip_prefix(&root)
-        .is_ok_and(misty_core::files::secrets::closed_to_agents);
-    if closed || !target.starts_with(&root) || !misty_core::files::fs::is_file(&target) {
-        return Err(validation_error(
-            "Document path is outside its device scope.",
-        ));
-    }
-    Ok(target)
-}
-
 pub(crate) fn device_id(connection: &Connection) -> rusqlite::Result<String> {
     if let Some(value) = connection
         .query_row(

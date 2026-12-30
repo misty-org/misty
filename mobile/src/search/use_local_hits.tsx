@@ -7,7 +7,7 @@ import { taskLink } from "@misty/work/tasks/task_copy";
 import { taskPriorityName, taskStatusName } from "@misty/ui/tasks";
 import { excerpt, fieldScore, matchScore } from "@misty/work/search/search_rank";
 import { AgentLogo } from "@misty/ui-native";
-import { Blocks, Bot, Calendar, Folder, FolderKanban, FolderPlus, GitPullRequest, Hash, PanelsTopLeft, Settings, Users } from "lucide-react-native";
+import { Blocks, Bot, Calendar, Folder, FolderKanban, FolderPlus, GitPullRequest, Hash, Network, PanelsTopLeft, Settings, Users, Zap } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { BotFace } from "@/bots/BotRow";
 import { ChatFace, Face } from "@/chats/Face";
@@ -33,6 +33,8 @@ const places = [
   { page: "Inbox", label: "Pull requests and issues", icon: GitPullRequest, keywords: "github gitlab review inbox projects" },
   { page: "Teams", label: "Teams", icon: FolderKanban, keywords: "tasks" },
   { page: "Calendar", label: "Calendar", icon: Calendar, keywords: "week day plan schedule due" },
+  { page: "Triggers", label: "Automations", icon: Zap, keywords: "triggers workflows schedule github linear slack sentry start by itself missed replies waiting" },
+  { page: "Swarms", label: "Swarms", icon: Network, keywords: "coordinator chats together parallel team plan" },
   { page: "Hub", label: "Hub", icon: Blocks, keywords: "extensions agents devices computers server" },
   { page: "Settings", label: "Settings", icon: Settings, keywords: "account" },
   { page: "AddWorkspace", label: "Add a workspace", icon: FolderPlus, keywords: "clone repository folder new" },

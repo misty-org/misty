@@ -5,7 +5,6 @@
 // Every path a window names passes `linked_path` first, and every read and write goes through the
 // file gate.
 
-pub mod blame;
 #[cfg(test)]
 mod commands_tests;
 pub mod search;
@@ -26,7 +25,9 @@ use super::{linked_path, person_window};
 use misty_core::project::copy::{paste, FileOpResult};
 pub(crate) use misty_core::project::file_ops::move_to_trash;
 pub(crate) use misty_core::project::files::{is_image, MAX_READ_BYTES};
-pub use misty_core::project::files::{ProjectDirEntry as DirEntry, ProjectFileContent as FileContent};
+pub use misty_core::project::files::{
+    ProjectDirEntry as DirEntry, ProjectFileContent as FileContent,
+};
 
 /// The project crate asks the file gate about every path, as `misty_core::files::fs` does.
 pub(crate) fn guard_projects() {
@@ -107,7 +108,8 @@ pub async fn project_list_dir<R: tauri::Runtime>(
         Some(root) => Some(linked_path(&app, &account, &root).await?),
         None => None,
     };
-    blocking(move || misty_core::project::files::list_folder(&dir, root.as_deref(), workspace)).await
+    blocking(move || misty_core::project::files::list_folder(&dir, root.as_deref(), workspace))
+        .await
 }
 
 pub(crate) fn image_mime(path: &Path) -> &'static str {
@@ -177,7 +179,8 @@ fn read_bytes_blocking(file: &Path) -> Result<Vec<u8>, String> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| "That file".to_owned());
-    let meta = misty_core::files::fs::metadata(file).map_err(|_| format!("Misty couldn't open {name}."))?;
+    let meta = misty_core::files::fs::metadata(file)
+        .map_err(|_| format!("Misty couldn't open {name}."))?;
     if meta.is_dir() {
         return Err(format!("{name} is a folder."));
     }

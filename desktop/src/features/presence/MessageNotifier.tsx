@@ -9,6 +9,7 @@ import {
 } from "@/features/spaces";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { recordNotification } from "@/features/notifications";
 import { playCallSound } from "@/features/voice";
 import { isDoNotDisturb } from "./status_store";
 
@@ -106,12 +107,25 @@ export function MessageNotifier({ accountId }: { accountId: string }) {
         : spaceChatPath(spaceId);
       if (isChatOnScreen(spaceId, conversationId)) return;
       remember(messageId);
+      const bodyText = lineOf(message.content);
+      if (mentioned) {
+        recordNotification({
+          dedupeKey: `chat-mention:${messageId}`,
+          severity: "needs_action",
+          source: "mention",
+          title: space ? `${sender} mentioned you in ${space.name}` : `${sender} mentioned you`,
+          body: bodyText,
+          route,
+          actorName: sender,
+          playSound: false,
+        });
+      }
       if (prefs.sound) playCallSound("message");
       if (document.hasFocus()) return;
       void invoke("chat_message_notify", {
         messageId,
         title,
-        body: lineOf(message.content),
+        body: bodyText,
         route,
       }).catch(() => undefined);
     };

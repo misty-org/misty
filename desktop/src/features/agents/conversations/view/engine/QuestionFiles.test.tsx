@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import JSZip from "jszip";
 import type { ItemOf } from "@misty/work/turns/turn_item_types";
 import { EngineQuestionCard } from "./EngineQuestionCard";
+import { forgetQuestionDrafts } from "./question_drafts";
 
 const pick = vi.hoisted(() => vi.fn());
 const answer = vi.hoisted(() => vi.fn());
@@ -33,6 +34,12 @@ const card = (next = item, runId = "a") => (
   <EngineQuestionCard runId={runId} item={next} privateFiles checkRun={check} />
 );
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+const showAll = () => fireEvent.click(button("Show all questions"));
+const renderAll = () => {
+  const view = render(card());
+  showAll();
+  return view;
+};
 const attach = (question = "Notes?") => fireEvent.click(button("Attach document to " + question));
 const choose = async (name: string, contents: string, question?: string) => {
   pick.mockResolvedValueOnce(new File([contents], name));
@@ -42,6 +49,7 @@ const choose = async (name: string, contents: string, question?: string) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  forgetQuestionDrafts();
 });
 afterEach(cleanup);
 
@@ -65,7 +73,7 @@ it("offers attachments only for verified private questions that can take text", 
 });
 
 it("keeps files under their question and retries the identical reviewed answer after rejection", async () => {
-  render(card());
+  renderAll();
   await choose("test.md", "Smoke", "Tests?");
   fireEvent.click(screen.getByRole("checkbox", { name: /Unit/ }));
   fireEvent.change(screen.getByLabelText("Your own answer: Tests?"), { target: { value: "CI" } });
@@ -98,7 +106,6 @@ it("keeps files under their question and retries the identical reviewed answer a
 
 it("retains each document through guided navigation and rechecks authority at final review", async () => {
   render(card());
-  fireEvent.click(button("One question at a time"));
   await choose("tests.md", "Checks", "Tests?");
   fireEvent.click(button("Next"));
   await choose("notes.txt", "Notes");
@@ -119,7 +126,7 @@ it("retains each document through guided navigation and rechecks authority at fi
 });
 
 it("enforces the limit across the whole request, frees a slot on removal and skips without data", async () => {
-  render(card());
+  renderAll();
   for (const name of ["a.md", "b.json", "c.csv", "d.txt"]) await choose(name, "Test");
   expect(button("Attach document to Tests?").disabled).toBe(true);
   fireEvent.click(button("Remove b.json"));
@@ -134,7 +141,7 @@ it("enforces the limit across the whole request, frees a slot on removal and ski
 });
 
 it("drops a late picker result after a request change and resets staged documents after a run change", async () => {
-  const view = render(card());
+  const view = renderAll();
   let finish!: (file: File) => void;
   pick.mockReturnValueOnce(
     new Promise<File>((resolve) => {
@@ -148,6 +155,7 @@ it("drops a late picker result after a request change and resets staged document
   view.rerender(card(next));
   await act(async () => finish(new File(["stale"], "stale.txt")));
   expect(screen.queryByText("stale.txt")).toBeNull();
+  showAll();
   await choose("current.txt", "Review");
   view.rerender(card(next, "b"));
   expect(screen.queryByText("current.txt")).toBeNull();
@@ -155,7 +163,7 @@ it("drops a late picker result after a request change and resets staged document
 });
 
 it("checks the private scope again after picking and before sending", async () => {
-  render(card());
+  renderAll();
   pick.mockImplementationOnce(async () => {
     check.mockImplementationOnce(() => {
       throw new Error("Space changed.");
@@ -176,7 +184,7 @@ it("checks the private scope again after picking and before sending", async () =
 });
 
 it("rejects binaries, invalid UTF-8, empty files and oversized combined answers without sending", async () => {
-  render(card());
+  renderAll();
   for (const [name, file, message] of [
     ["a.pdf", "Binary", /valid text PDF/],
     ["a.exe", "Binary", /Choose a TXT/],
@@ -199,7 +207,7 @@ it("rejects binaries, invalid UTF-8, empty files and oversized combined answers 
 });
 
 it("previews extracted Word text as inert text and preserves the person's accompanying answer", async () => {
-  render(card());
+  renderAll();
   const data = await new JSZip()
     .file(
       "word/document.xml",
@@ -243,7 +251,7 @@ it("sets a displaced single answer aside locally and never sends its document wi
 });
 
 it("picks only from the focused answer, ignoring plain digits, numpad, repeats and composition", () => {
-  render(card());
+  renderAll();
   const field = screen.getByLabelText("Your own answer: Tests?");
   const selected = () =>
     screen.getByRole("checkbox", { name: /Unit/ }).getAttribute("aria-checked");
@@ -268,7 +276,7 @@ it("picks only from the focused answer, ignoring plain digits, numpad, repeats a
 
 it("leaves printable Option shortcuts alone on Macs and supports Control plus a digit", () => {
   vi.spyOn(window.navigator, "platform", "get").mockReturnValue("MacIntel");
-  render(card());
+  renderAll();
   const field = screen.getByLabelText("Your own answer: Tests?");
   const selected = () =>
     screen.getByRole("checkbox", { name: /Unit/ }).getAttribute("aria-checked");
@@ -281,7 +289,7 @@ it("leaves printable Option shortcuts alone on Macs and supports Control plus a 
 });
 
 it("leaves the draft intact when picking is cancelled, the host rejects a read, or the same file is picked twice", async () => {
-  render(card());
+  renderAll();
   await choose("current.txt", "Keep");
   pick.mockResolvedValueOnce(undefined);
   attach();
@@ -299,7 +307,7 @@ it("leaves the draft intact when picking is cancelled, the host rejects a read, 
 });
 
 it("pastes a document directly into a private question for review without invoking the picker", async () => {
-  render(card());
+  renderAll();
   const input = screen.getByLabelText("Your own answer: Notes?");
   const file = new File(["Review the summary"], "summary.txt");
   expect(fireEvent.paste(input, { clipboardData: { files: [file], getData: () => "" } })).toBe(
@@ -315,7 +323,7 @@ it("pastes a document directly into a private question for review without invoki
 });
 
 it("refuses credentials in documents before displaying or sending them", async () => {
-  render(card());
+  renderAll();
   pick.mockResolvedValueOnce(new File(["api_key = EXAMPLE"], "notes.txt"));
   attach();
   await screen.findByText(/Remove credentials from this document/);
@@ -326,7 +334,7 @@ it("refuses credentials in documents before displaying or sending them", async (
 it("binds locally extracted PDF text to the reviewed question", async () => {
   const mock = await import("./question_pdf");
   vi.spyOn(mock, "questionPdfText").mockResolvedValueOnce("The PDF contents");
-  render(card());
+  renderAll();
   await choose("brief.pdf", "%PDF-1.7");
   await screen.findByText("The PDF contents");
   fireEvent.click(screen.getByRole("checkbox", { name: /Unit/ }));

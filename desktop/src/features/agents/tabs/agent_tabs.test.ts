@@ -15,10 +15,6 @@ vi.mock("@tauri-apps/api/core", () => ({
     return undefined;
   }),
 }));
-vi.mock("@/features/app-windows/addresses/browser_home", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  browserHomeUrl: () => "misty://home",
-}));
 
 import {
   resetAgentBrowser,
@@ -85,7 +81,6 @@ describe("agent tabs", () => {
       url: "https://example.com/item",
       agentRunId: "run-1",
     });
-    expect(commands("agent_workspace_bind_scope")[0]!.args).toEqual({ taskId: "t", scopeId: "s" });
     expect(commands("browser_webview_hide")[0]!.args.request).toEqual({
       id: created.id,
     });
@@ -106,13 +101,12 @@ describe("agent tabs", () => {
     await sleepAgentTab("proof");
     expect(await wakeAgentTab("proof")).toBe(true);
     expect(commands("browser_webview_create")[0]!.args.request.agentRunId).toBeUndefined();
-    expect(commands("agent_workspace_bind_scope")).toHaveLength(0);
   });
 
-  it("closes a half-opened page when its task's lease is gone", async () => {
+  it("closes a half-opened page when it can't be opened", async () => {
     trackAgentTab({ scopeId: "s", viewId: "v", taskId: "t", runId: "r" });
     await sleepAgentTab("s");
-    calls.fail.add("agent_workspace_bind_scope");
+    calls.fail.add("browser_webview_hide");
     expect(await wakeAgentTab("s")).toBe(false);
     const created = commands("browser_webview_create")[0]!.args.request.id;
     expect(commands("browser_webview_close").map((call) => call.args.request.id)).toEqual([

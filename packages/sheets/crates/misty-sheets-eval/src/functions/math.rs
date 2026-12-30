@@ -1,6 +1,6 @@
 //! Arithmetic, rounding and the elementary maths functions.
 //!
-//! Split out of the single `functions.rs` under `MNT-002`; the section
+//! Split out of the single `functions.rs`; the section
 //! headings that file already carried are the seams.
 
 use super::*;
@@ -131,7 +131,7 @@ pub(crate) fn eval_parity(
 /// Every argument is read in array context, so a computed block counts as
 /// much as a reference: `SUMPRODUCT(--(A1:A5>2))` and
 /// `SUMPRODUCT((A1:A5>2)*A1:A5)` are the canonical conditional count and sum,
-/// and reading only references collapsed them to one element (`XL-FEAT-002`).
+/// and reading only references collapsed them to one element.
 ///
 /// Excel's rules, each one observable:
 /// - the arrays must have the same *shape*, not merely the same element count

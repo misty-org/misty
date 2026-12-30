@@ -162,11 +162,13 @@ fn gathered(folders: Vec<PathBuf>, keep: &dyn Fn(&str) -> bool) -> Vec<PathBuf> 
                 }
                 let name = step.item.name.to_string_lossy();
                 if name.starts_with('.') {
-                    return Ok(if step.item.kind == misty_core::files::disk::ItemKind::Dir {
-                        misty_core::files::disk::WalkFlow::SkipDir
-                    } else {
-                        misty_core::files::disk::WalkFlow::Continue
-                    });
+                    return Ok(
+                        if step.item.kind == misty_core::files::disk::ItemKind::Dir {
+                            misty_core::files::disk::WalkFlow::SkipDir
+                        } else {
+                            misty_core::files::disk::WalkFlow::Continue
+                        },
+                    );
                 }
                 if step.item.kind == misty_core::files::disk::ItemKind::File && keep(&name) {
                     found.push(folder.join(step.relative));
@@ -209,7 +211,9 @@ pub(crate) fn collection(kind: &str) -> Result<Vec<FileEntry>, String> {
     };
     let mut entries: Vec<FileEntry> = paths
         .iter()
-        .filter(|path| misty_core::files::disk::check_files(path, misty_core::files::Access::Read).is_ok())
+        .filter(|path| {
+            misty_core::files::disk::check_files(path, misty_core::files::Access::Read).is_ok()
+        })
         .filter_map(|path| super::entry::files_entry_for(path).ok())
         .take(COLLECTION_MOST)
         .collect();
@@ -326,8 +330,9 @@ const SPEED_CHUNK: usize = 8 * 1024 * 1024;
 pub(crate) fn speed_test(path: &Path, op: &mut super::progress::Op) -> Result<Speed, String> {
     use std::io::{Read, Write};
     let stop = op.stop();
-    let dir = misty_core::files::disk::CheckedDir::open_for_files(path, misty_core::files::Access::Write)
-        .map_err(|error| super::failed(path, error))?;
+    let dir =
+        misty_core::files::disk::CheckedDir::open_for_files(path, misty_core::files::Access::Write)
+            .map_err(|error| super::failed(path, error))?;
     // Cleared when this ends, or at the next start if Misty stops before that.
     let made = super::unfinished::Unfinished::new(dir.path());
     let name = made.name();

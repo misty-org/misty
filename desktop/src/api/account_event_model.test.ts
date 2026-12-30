@@ -19,14 +19,9 @@ it("refuses unknown topics and fields that aren't short text", () => {
   expect(validEvent({ topic: "security.new_sign_in", name: "x".repeat(201) })).toBe(false);
 });
 
-it.each([
-  "bot_conversations",
-  "waiting",
-  "bot_automation",
-  "bot_exchange",
-  "bot_group",
-  "workspaces",
-  "permissions",
-])("lets %s through, which a page waits for", (topic) => {
-  expect(validEvent({ topic, id: "x" })).toBe(true);
-});
+it.each(["bot_conversations", "waiting", "bot_exchange", "bot_group", "workspaces", "permissions"])(
+  "lets %s through, which a page waits for",
+  (topic) => {
+    expect(validEvent({ topic, id: "x" })).toBe(true);
+  },
+);

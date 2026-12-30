@@ -43,6 +43,14 @@ export interface RepoRemoteInfo {
   defaultBranch: string;
 }
 
+export interface GitSubmoduleInfo {
+  path: string;
+  absPath: string;
+  commit: string;
+  describe?: string | null;
+  status: "clean" | "modified" | "uninitialized" | "conflict";
+}
+
 interface GithubProjectRequest {
   account: string;
   remote: string;
@@ -96,6 +104,7 @@ export const repositoryForgeAPI = {
   switchBranch: (folder: string, account: string, change: GitBranchChange) =>
     invoke<void>("repo_git_switch_branch", { folder, account, change }),
   status: (folder: string) => invoke<GitRepoStatus>("repo_git_status", { folder }),
+  submodules: (folder: string) => invoke<GitSubmoduleInfo[]>("repo_git_submodules", { folder }),
   workingDiff: (folder: string, scope: WorkingDiffScope, baseRef?: string) =>
     invoke<GitPatchDiff>("repo_git_working_diff", {
       folder,
@@ -110,8 +119,6 @@ export const repositoryForgeAPI = {
     invoke<string>("repo_git_discard", { folder, path, untracked }),
   push: (folder: string) => invoke<string>("repo_git_push", { folder }),
   pull: (folder: string) => invoke<string>("repo_git_pull", { folder }),
-  diffBase: (folder: string, baseRef?: string) =>
-    invoke<GitPatchDiff>("repo_git_diff_base", { folder, baseRef: baseRef ?? null }),
   commitDiff: (folder: string, sha: string, parentNumber?: number) =>
     invoke<GitPatchDiff>("repo_git_commit_diff", { folder, sha, parentNumber }),
   commits: (folder: string, limit = 100, anchor?: string, offset?: number) =>

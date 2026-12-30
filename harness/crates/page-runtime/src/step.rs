@@ -31,20 +31,20 @@ async fn prepare<H: PageHost>(
     key: Option<&str>,
 ) -> Result<Value, String> {
     let args = json!({"documentId": document, "ref": step.reference, "action": action, "key": key, "modifiers": step.modifiers});
-    let mut prepared = host.call(frame, "prepare", args.clone(), false).await?;
+    let mut prepared = host.call(frame, "prepare", args.clone()).await?;
     if prepared["errorCode"] == "browser_target_covered" {
-        let closed = host.call(None, "dismissPopup", json!({}), false).await;
+        let closed = host.call(None, "dismissPopup", json!({})).await;
         if closed.is_ok_and(|closed| {
             closed["dismissed"]
                 .as_str()
                 .is_some_and(|label| !label.is_empty())
         }) {
-            prepared = host.call(frame, "prepare", args.clone(), false).await?;
+            prepared = host.call(frame, "prepare", args.clone()).await?;
         }
     }
     if prepared["ok"] == true && prepared["scrolled"] == true {
         host.sleep(120).await;
-        prepared = host.call(frame, "prepare", args, false).await?;
+        prepared = host.call(frame, "prepare", args).await?;
     }
     Ok(prepared)
 }
@@ -63,7 +63,6 @@ pub async fn run_step<H: PageHost>(
                 None,
                 "locate",
                 json!({"documentId": document, "locator": locator}),
-                false,
             )
             .await?;
         if found["ok"] != true {
@@ -83,7 +82,6 @@ pub async fn run_step<H: PageHost>(
                 frame,
                 "locatorFor",
                 json!({"documentId": document, "ref": reference}),
-                false,
             )
             .await
             .ok()
@@ -112,7 +110,7 @@ async fn run_step_checked<H: PageHost>(
         }
         host.native(input, &prepared).await
     };
-    let perform = |step: &Step| host.call(frame, "perform", step_args(document, step), false);
+    let perform = |step: &Step| host.call(frame, "perform", step_args(document, step));
     if step.action == "wait_for" {
         let condition = json!({"text": step.text, "textGone": step.text_gone});
         let waited = poll(host, &condition, step.timeout_ms.unwrap_or(8_000)).await?;
@@ -137,7 +135,6 @@ async fn run_step_checked<H: PageHost>(
                 frame,
                 "dropFiles",
                 json!({"documentId": document, "ref": step.reference, "data": data}),
-                false,
             )
             .await?;
         if let Some(object) = dropped.as_object_mut() {
@@ -151,7 +148,6 @@ async fn run_step_checked<H: PageHost>(
                 None,
                 "armDialog",
                 json!({"accept": step.accept == Some(true), "text": step.text}),
-                false,
             )
             .await;
     }
@@ -194,7 +190,6 @@ async fn run_step_checked<H: PageHost>(
             frame,
             "perform",
             json!({"documentId": document, "step": {"action": action, "ref": step.reference}}),
-            false,
         )
     };
     let enter = || Step {
@@ -435,9 +430,7 @@ async fn point_step<H: PageHost>(
     } else {
         let from = match (step.x, step.y) {
             (Some(x), Some(y)) => {
-                let at = host
-                    .call(None, "pointAt", json!({"x": x, "y": y}), false)
-                    .await?;
+                let at = host.call(None, "pointAt", json!({"x": x, "y": y})).await?;
                 if at["ok"] != true {
                     return Ok(at);
                 }
@@ -448,7 +441,7 @@ async fn point_step<H: PageHost>(
         let to = match (step.to_x, step.to_y) {
             (Some(to_x), Some(to_y)) => {
                 let at = host
-                    .call(None, "pointAt", json!({"x": to_x, "y": to_y}), false)
+                    .call(None, "pointAt", json!({"x": to_x, "y": to_y}))
                     .await?;
                 if at["ok"] != true {
                     return Ok(at);
@@ -491,8 +484,7 @@ async fn point_step<H: PageHost>(
     let prepared = if from["viewport"].is_object() {
         from.clone()
     } else {
-        host.call(None, "pointAt", json!({"x": 0, "y": 0}), false)
-            .await?
+        host.call(None, "pointAt", json!({"x": 0, "y": 0})).await?
     };
     if let Some(input) = native.filter(|input| crate::native::validate_native_input(input).is_ok())
     {
@@ -527,7 +519,7 @@ async fn point_step<H: PageHost>(
         args["toX"] = json!(px(to, "x", "width"));
         args["toY"] = json!(px(to, "y", "height"));
     }
-    host.call(None, "pointer", args, false).await
+    host.call(None, "pointer", args).await
 }
 
 async fn starts_html_drag<H: PageHost>(host: &H, from: &Value) -> bool {
@@ -539,7 +531,7 @@ async fn starts_html_drag<H: PageHost>(host: &H, from: &Value) -> bool {
     }
     let x = fraction(&from["point"]["x"]) * fraction(&from["viewport"]["width"]);
     let y = fraction(&from["point"]["y"]) * fraction(&from["viewport"]["height"]);
-    host.call(None, "pointAt", json!({"x": x, "y": y}), false)
+    host.call(None, "pointAt", json!({"x": x, "y": y}))
         .await
         .map(|at| at["draggable"] == true)
         .unwrap_or(false)

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! A Spreadsheet block exports as tables of computed values (Markdown, HTML, Word,
-//! `search.json`), from the `sheets` root of the document.
+//! A Spreadsheet block exports as tables of computed values (Markdown, HTML, Word),
+//! from the `sheets` root of the document.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -62,20 +62,6 @@ fn word_shows_computed_values() {
         .unwrap();
     assert!(xml.contains(">5000<"), "{xml}");
     assert!(xml.contains(">Budget<"), "{xml}");
-}
-
-#[test]
-fn search_json_indexes_displayed_values() {
-    let s = misty_canvas_model::search::search_json(&doc(), Default::default());
-    let b = s["blocks"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|b| b["type"] == "sheet")
-        .unwrap_or_else(|| panic!("{s}"));
-    assert_eq!(b["id"], "b1");
-    let text = b["text"].as_str().unwrap();
-    assert!(text.contains("Total") && text.contains("5000"), "{text}");
 }
 
 #[test]

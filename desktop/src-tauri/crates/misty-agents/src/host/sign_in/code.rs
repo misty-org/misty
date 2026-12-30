@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use tokio_tungstenite::tungstenite::Message;
 
 use super::owner_session::{read_json, Caller};
-use crate::host::realtime::{
+use crate::host::remote::realtime::{
     endpoint, http_client, open_socket, send_proved, Call, Failure, REQUEST_TIMEOUT,
 };
 

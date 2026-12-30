@@ -13,6 +13,7 @@ import { mentionOf } from "@misty/work/bots/bot_mentions";
 import { isWakePrompt } from "@misty/work/conversation/went_on";
 import { botRunId, type QueuedMessage } from "@misty/work/host/queued_messages";
 import { useOpenQuestions } from "@/features/agents";
+import { ChatFind, botChatFindKey } from "@/features/chat-find";
 import { engineDisplayName } from "@/features/agents/engine_catalog";
 import {
   AgentConversationTranscript,
@@ -28,25 +29,28 @@ import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
 import type { StoredBotRecord } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { errorText } from "@/shared/lib/format";
-import {
-  uploadFiles,
-  useChatFiles,
-  wordsFor,
-} from "@/desktop/shell/DesktopLayout/workbench/workspaces/chat_files";
-import { ThreadComposer } from "@/desktop/shell/DesktopLayout/workbench/workspaces/ThreadComposer";
-import { useChatReply } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_chat_reply";
-import { useSessionDraft } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_session_draft";
-import { useTranscriptScroll } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_transcript_scroll";
-import { WorkspacePromptQueue } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspacePromptQueue";
+import { useChatFiles } from "@/desktop/shell/DesktopLayout/build-page/workspaces/chat_files";
+import { useChatReply } from "@/desktop/shell/DesktopLayout/build-page/workspaces/UseChatReply";
+import { useSetSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
+import { useTranscriptScroll } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_transcript_scroll";
+import { WorkspacePromptQueue } from "@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspacePromptQueue";
 import { changeBot } from "./bot_cards";
 import { refreshWaiting } from "./bot_chats";
 import { useBotControllerStore } from "./bot_controller";
 import { buildBotThread, shownPrompt } from "./bot_thread_transcript";
+import { BotComposer } from "./BotComposer";
 import { BotJobCards } from "./BotJobCards";
 import { BotMentionReply } from "./BotMentionReply";
 import { QuestionCard } from "./BotQuestions";
 import { offlineLine, useBotChat } from "./use_bot_chat";
-import { useBotComposer } from "./use_bot_composer";
+import { useBotComposer } from "./UseBotComposer";
+import {
+  BotSimpleBubbleTranscript,
+  NextStepsActionGroup,
+  extractNextSteps,
+} from "./BotChatEnhancements";
+import { AgentProposalAndSecretCards } from "@/features/agents/transcript";
+import { AgentVoiceCallBar } from "@/features/agents/voice_calls";
 import type { BotComputer } from "./use_computers";
 
 /** A Bot asks through its own question cards, so no turn takes an answer in place. */
@@ -83,6 +87,8 @@ export function BotChat({
   bot,
   chatId,
   computer,
+  showAllSteps,
+  onShowAllSteps,
   onAbout,
   onEditSchedule,
   onSignInPage,
@@ -91,8 +97,11 @@ export function BotChat({
   /** Its one chat, or what it does for a group. */
   chatId: string;
   computer: BotComputer;
+  /** Shows each step of its work, not only what was said. */
+  showAllSteps: boolean;
+  onShowAllSteps(): void;
   onAbout(): void;
-  /** Opens Automations, at one of them or at all of this Bot's. */
+  /** Opens the schedules, at one of them or at all of this Bot's. */
   onEditSchedule(automationId?: string): void;
   onSignInPage(tabId: string): void;
 }) {
@@ -100,9 +109,10 @@ export function BotChat({
   const chat = useBotChat(bot, chatId, computer);
   const questions = useOpenQuestions(chat.questions);
   const waitingAgents = useWaitingAgents(chatId);
-  const [draft, setDraft] = useSessionDraft("bot", bot.botId, chatId);
+  const setDraft = useSetSessionDraft("bot", bot.botId, chatId);
   const { files, setFiles, composer: fileProps } = useChatFiles("bot", bot.botId, chatId);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const chatRootRef = useRef<HTMLDivElement>(null);
   const reply = useChatReply(["bot", bot.botId, chatId], textareaRef, setDraft);
   const working = Boolean(chat.activeRunId);
 
@@ -116,7 +126,7 @@ export function BotChat({
   );
   const endedMessage = useChatEnded(
     chatId,
-    chat.runs.filter(({ run, scheduled }) => !scheduled && !isWakePrompt(run.prompt)),
+    chat.runs.filter(({ run }) => !isWakePrompt(run.prompt)),
   );
   useEffect(() => {
     for (const { entry, result } of thread.perRun) {
@@ -191,33 +201,16 @@ export function BotChat({
     },
     [bot, computer.engines, onEditSchedule, switchStartedAgent, turnOfMessage],
   );
+  const chatRef = useRef(chat);
+  chatRef.current = chat;
   // Sending something again sends what the Bot was really given, notes included.
-  const again = (shown: string) =>
-    void chat.send(
-      chat.runs.findLast(({ run }) => shownPrompt(run.prompt) === shown)?.run.prompt ?? shown,
+  const again = useCallback((shown: string) => {
+    const latest = chatRef.current;
+    void latest.send(
+      latest.runs.findLast(({ run }) => shownPrompt(run.prompt) === shown)?.run.prompt ?? shown,
     );
+  }, []);
 
-  const submit = () => {
-    const typed = wordsFor(draft, files);
-    if (!typed) return;
-    const text = reply.takeReply(typed);
-    // A message that couldn't be sent comes back with the words it answered.
-    const words = reply.quote ? text : draft;
-    setDraft("");
-    setFiles([]);
-    const send = async () =>
-      chat.send(text, { attachments: files.length ? await uploadFiles(files) : [] });
-    void send()
-      .catch((error: unknown) => {
-        notify({ tone: "error", message: errorText(error) });
-        return false;
-      })
-      .then((sent) => {
-        if (sent) return;
-        setDraft((current) => current || words);
-        setFiles(files);
-      });
-  };
   const answered = (id: string) => {
     useBotControllerStore.getState().removeQuestion(chatId, id);
     void refreshWaiting().catch(() => undefined);
@@ -229,6 +222,17 @@ export function BotChat({
     return Boolean(message);
   };
   const offline = computer.online ? "" : offlineLine(bot.name, computer.name);
+  const lastAssistantMessage = useMemo(() => {
+    const msgs = thread.conversation?.messages;
+    if (!msgs?.length) return undefined;
+    const last = msgs[msgs.length - 1];
+    return last?.role === "assistant" ? last : undefined;
+  }, [thread.conversation?.messages]);
+
+  const detailedNextSteps = useMemo(
+    () => (lastAssistantMessage ? extractNextSteps(lastAssistantMessage.content || "").steps : []),
+    [lastAssistantMessage],
+  );
 
   return (
     <AgentWorkspaceFrame
@@ -239,52 +243,97 @@ export function BotChat({
       channelName={bot.name}
       tools={false}
     >
-      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      <div ref={chatRootRef} className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+        <ChatFind
+          findKey={botChatFindKey(bot.botId, chatId)}
+          rootRef={chatRootRef}
+          hasOlder={chat.hasOlder}
+          loadOlder={chat.loadOlder}
+        />
         <div
           ref={transcriptRef}
           onScroll={showEarlier}
           data-slot="bot-conversation-stream"
           className={`misty-scrollbar-stable flex min-h-0 min-w-0 flex-1 select-text flex-col overflow-y-auto pt-3 ${composerScrollClass}`}
         >
-          <TurnAnswersContext.Provider value={noAnswers}>
-            <AgentConversationTranscript
-              showCreate={false}
-              onCreate={() => {}}
-              onRunPlan={(prompt) => void chat.send(prompt)}
-              onKeepPlanning={() => {}}
-              emptyContent={
-                <div className="px-4">
-                  <ChannelWelcome
-                    mark={
-                      <BotIcon
-                        state="idle"
-                        seed={bot.botId}
-                        variant={bot.avatar ?? undefined}
-                        className="size-10"
-                      />
-                    }
-                    title={bot.name}
-                    line={bot.card.job || "Say hello."}
+          {!showAllSteps && (thread.conversation?.messages?.length ?? 0) > 0 ? (
+            <BotSimpleBubbleTranscript
+              chatId={chatId}
+              botId={bot.botId}
+              botName={bot.name}
+              botAvatar={bot.avatar}
+              messages={thread.conversation?.messages ?? []}
+              working={working}
+              disabled={Boolean(offline)}
+              onSendPrompt={(prompt) => void chat.send(prompt)}
+              onReplyMessage={offline ? undefined : (msg) => reply.onReply(msg.content)}
+              onRetry={again}
+              afterTurn={afterTurn}
+              waitingAgents={waitingAgents}
+              onExpandDetailed={onShowAllSteps}
+            />
+          ) : (
+            <TurnAnswersContext.Provider value={noAnswers}>
+              <AgentConversationTranscript
+                showCreate={false}
+                onCreate={() => {}}
+                emptyContent={
+                  <div className="px-4">
+                    <ChannelWelcome
+                      mark={
+                        <BotIcon
+                          state="idle"
+                          seed={bot.botId}
+                          variant={bot.avatar ?? undefined}
+                          className="size-10"
+                        />
+                      }
+                      title={bot.name}
+                      line={bot.card.job || "Say hello."}
+                    />
+                  </div>
+                }
+                view={{
+                  personal: true,
+                  conversation: thread.conversation,
+                  agent,
+                  working,
+                  onRetry: again,
+                  onReply: offline ? undefined : reply.onReply,
+                  onEdit: offline ? undefined : reply.onEdit,
+                  afterTurn,
+                  waitingAgents,
+                }}
+              />
+              {detailedNextSteps.length > 0 ? (
+                <div className="mx-auto w-full max-w-209 px-4 pb-4">
+                  <NextStepsActionGroup
+                    steps={detailedNextSteps}
+                    disabled={Boolean(offline) || working}
+                    onSend={(prompt) => void chat.send(prompt)}
                   />
                 </div>
-              }
-              view={{
-                personal: true,
-                conversation: thread.conversation,
-                agent,
-                working,
-                onRetry: again,
-                onReply: offline ? undefined : reply.onReply,
-                onEdit: offline ? undefined : reply.onEdit,
-                afterTurn,
-                waitingAgents,
-              }}
-            />
-          </TurnAnswersContext.Provider>
+              ) : null}
+            </TurnAnswersContext.Provider>
+          )}
         </div>
 
         <ComposerDock column>
           <ChatEndedNote message={endedMessage} />
+          <AgentVoiceCallBar
+            conversationId={chatId}
+            botId={bot.botId}
+            agentName={bot.name}
+            messages={thread.conversation?.messages}
+            disabled={Boolean(offline)}
+            onSendMessage={(msg) => chat.send(msg)}
+          />
+          <AgentProposalAndSecretCards
+            conversationId={chatId}
+            botId={bot.botId}
+            messages={thread.conversation?.messages}
+            onSendFollowup={(msg) => void chat.send(msg)}
+          />
           {questions.map((question) => (
             <QuestionCard
               key={question.id}
@@ -312,12 +361,15 @@ export function BotChat({
             onSteer={(_text, id) => Promise.resolve(withQueued(id, chat.tellNow))}
           />
           {offline ? <ComposerStatusRow>{offline}</ComposerStatusRow> : null}
-          <ThreadComposer
-            value={draft}
-            setDraft={setDraft}
+          <BotComposer
+            botId={bot.botId}
+            chatId={chatId}
+            send={chat.send}
+            reply={reply}
+            files={files}
+            setFiles={setFiles}
             {...fileProps}
             textareaRef={textareaRef}
-            onSubmit={submit}
             sendBlocked={Boolean(offline)}
             working={working}
             stopping={chat.stopping}
@@ -327,7 +379,6 @@ export function BotChat({
               engine: bot.provider,
               hostId: computer.here ? undefined : `device:${computer.id}`,
             }}
-            attachedChips={reply.chip}
             items={bar.items}
             path={bar.path}
             placeholder={`Message ${bot.name}`}

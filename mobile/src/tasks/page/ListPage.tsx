@@ -4,6 +4,7 @@ import { viewListsFinished } from "@misty/work/tasks/task_display";
 import { taskGroups, type TaskGroup } from "@misty/work/tasks/task_groups";
 import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/task_types";
 import { Button, PaneLoading, SwipeRow, TaskGroupHeading } from "@misty/ui-native";
+import { useShallow } from "zustand/react/shallow";
 import { Archive, Check, Ellipsis, Plus, RotateCcw } from "lucide-react-native";
 import { useMemo, useRef, useEffect, type ReactElement } from "react";
 import { FlatList, RefreshControl, type FlatListInstance } from "react-native";
@@ -70,7 +71,21 @@ export function ListPage({
   onArchiveAll: (tasks: readonly SpaceTask[]) => void;
   room: number;
 }) {
-  const { ready, problem, tasks: known, teams, projects, cycles, load, loadFinished, loadArchived, changeDisplay } = useTasks();
+  const { ready, problem, tasks: known, teams, projects, cycles, load, loadFinished, loadArchived, changeDisplay } =
+    useTasks(
+      useShallow((state) => ({
+        ready: state.ready,
+        problem: state.problem,
+        tasks: state.tasks,
+        teams: state.teams,
+        projects: state.projects,
+        cycles: state.cycles,
+        load: state.load,
+        loadFinished: state.loadFinished,
+        loadArchived: state.loadArchived,
+        changeDisplay: state.changeDisplay,
+      })),
+    );
   const { display, scope, picked } = page;
   const opened = useOpened();
   const list = useRef<FlatListInstance>(null);
@@ -81,7 +96,12 @@ export function ListPage({
     const byParent = new Map<string, SpaceTask[]>();
     for (const task of known) {
       if (!task.parent_task_id || task.archived_at) continue;
-      byParent.set(task.parent_task_id, [...(byParent.get(task.parent_task_id) ?? []), task]);
+      let children = byParent.get(task.parent_task_id);
+      if (!children) {
+        children = [];
+        byParent.set(task.parent_task_id, children);
+      }
+      children.push(task);
     }
     return byParent;
   }, [known]);
@@ -150,12 +170,17 @@ export function ListPage({
     return start && { label: "Add task", icon: Plus, onPress: () => page.add(start) };
   };
 
+  const extraData = useMemo(
+    () => ({ picked, leftOut: page.leftOut, opened }),
+    [picked, page.leftOut, opened],
+  );
+
   return (
     <FlatList
       ref={list}
       data={ready ? rows : []}
       keyExtractor={(row) => `${row.type}-${row.id}`}
-      extraData={page}
+      extraData={extraData}
       initialNumToRender={16}
       maxToRenderPerBatch={12}
       windowSize={11}

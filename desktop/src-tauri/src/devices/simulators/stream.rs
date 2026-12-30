@@ -266,6 +266,9 @@ pub async fn devices_simulator_stream(
         transport: transport_id,
         stream: stream_id,
     };
+    if target.valid() {
+        crate::devices::simulators_extra::touch_simulator_activity(&target.device);
+    }
     let (reply, result) = oneshot::channel();
     {
         let mut windows = STREAMS.lock().map_err(|_| STOPPED)?;

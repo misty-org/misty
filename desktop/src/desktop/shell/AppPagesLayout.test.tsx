@@ -35,9 +35,9 @@ afterEach(() => {
 
 describe("the app's own pages", () => {
   it("names the window after the page", () => {
-    at("/agents/hub");
+    at("/spaces");
     expect(screen.getByRole("main").textContent).toBe("Page");
-    expect(document.title).toBe("Misty - Agents");
+    expect(document.title).toBe("Misty - Spaces");
     cleanup();
     at("/signin");
     expect(document.title).toBe("Misty - Sign in");

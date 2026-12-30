@@ -45,6 +45,25 @@ impl Flavor {
         }
     }
 
+    pub fn advertises_steer(self, agent: &Value) -> bool {
+        let caps = &agent["agentCapabilities"];
+        let advertised = |value: &Value| !value.is_null() && value != &Value::Bool(false);
+        advertised(&caps["sessionCapabilities"]["steer"])
+            || advertised(&caps["promptCapabilities"]["steer"])
+    }
+
+    pub fn prefers_native_steer_rpc(self) -> bool {
+        matches!(
+            self.0,
+            AcpFlavor::Devin
+                | AcpFlavor::Agy
+                | AcpFlavor::OpenCode
+                | AcpFlavor::OpenRouter
+                | AcpFlavor::HuggingFace
+                | AcpFlavor::Generic
+        )
+    }
+
     pub fn resume_method(self, agent: &Value) -> &'static str {
         let agent = &agent["agentCapabilities"];
         let resumes = agent["sessionCapabilities"]["resume"].is_object();

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 
 /// Terminals an older Misty started an agent's program in. None are started any more, but one that is still
 /// running keeps its owner checks, and can be shown and closed.
@@ -195,6 +195,15 @@ pub enum Sound {
     Request,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NotificationSeverity {
+    NeedsAction,
+    Failure,
+    Done,
+    Info,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostSettingsPatch {
     pub sounds: Option<bool>,
@@ -202,6 +211,14 @@ pub struct HostSettingsPatch {
     pub remote_control: Option<bool>,
     pub agent_finished: Option<bool>,
     pub agent_needs_input: Option<bool>,
+    #[serde(default)]
+    pub notify_needs_action: Option<bool>,
+    #[serde(default)]
+    pub notify_failure: Option<bool>,
+    #[serde(default)]
+    pub notify_done: Option<bool>,
+    #[serde(default)]
+    pub notify_info: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -277,16 +294,10 @@ pub enum ClientMessage {
         id: String,
     },
     TerminalList,
-    ShellRun {
-        job: String,
-        workspace: PathBuf,
-        command: String,
-        timeout_ms: u64,
-        folder: Option<(PathBuf, bool)>,
-    },
-    ShellForget {
-        workspace: PathBuf,
-    },
+    // Never sent. These, `Unused27` and `Reply::Unused7` keep the numbers of everything after them, so this app
+    // and a host of the same protocol version still understand each other.
+    Unused11,
+    Unused12,
     ProcessSpawn {
         process: String,
         run_id: String,
@@ -333,9 +344,7 @@ pub enum ClientMessage {
         runs: StopRuns,
     },
     EndRuns,
-    ShellCancel {
-        job: String,
-    },
+    Unused27,
     // Always number 28, so a new app can still ask an older host to hand over.
     Handoff {
         import_exe: Option<PathBuf>,
@@ -535,8 +544,13 @@ pub enum ClientMessage {
     Workflows {
         ask: String,
     },
-    /// One question about a Bot's own computer, as JSON (`host::bot_machine`).
+    /// One question about a Bot's own computer, as JSON (`host::bots::bot_machine`).
     BotComputer {
+        ask: String,
+    },
+    /// One question about Build, as JSON, for one area of it (`host::build`).
+    Build {
+        area: String,
         ask: String,
     },
 }
@@ -562,8 +576,7 @@ impl ClientMessage {
             Self::TerminalResize { .. } => "terminal.resize",
             Self::TerminalClose { .. } => "terminal.close",
             Self::TerminalList => "terminal.list",
-            Self::ShellRun { .. } => "shell.run",
-            Self::ShellForget { .. } => "shell.forget",
+            Self::Unused11 | Self::Unused12 | Self::Unused27 => "unused",
             Self::ProcessSpawn { .. } => "process.spawn",
             Self::ProcessAttach { .. } => "process.attach",
             Self::ProcessStdin { .. } => "process.stdin",
@@ -579,7 +592,6 @@ impl ClientMessage {
             Self::Handoff { .. } => "handoff",
             Self::Stop { .. } => "stop",
             Self::EndRuns => "runs.end",
-            Self::ShellCancel { .. } => "shell.cancel",
             Self::ProcessForget { .. } => "process.forget",
             Self::RunList => "run.list",
             Self::HostSession(_) => "host.session",
@@ -626,6 +638,7 @@ impl ClientMessage {
             Self::ChatTurns { .. } => "chat.turns",
             Self::Workflows { .. } => "workflows",
             Self::BotComputer { .. } => "bot.computer",
+            Self::Build { .. } => "build",
         }
     }
 
@@ -633,7 +646,6 @@ impl ClientMessage {
         matches!(
             self,
             Self::ProcessSpawn { .. }
-                | Self::ShellRun { .. }
                 | Self::Handoff { .. }
                 | Self::Stop { .. }
                 | Self::Worktree(_)
@@ -648,6 +660,7 @@ impl ClientMessage {
                 | Self::AgentRunCheck { .. }
                 | Self::Workflows { .. }
                 | Self::BotComputer { .. }
+                | Self::Build { .. }
         )
     }
 
@@ -679,6 +692,7 @@ pub struct HostInfo {
     pub terminals: u32,
     pub running: u32,
     pub waiting: u32,
+    /// Always 0. It keeps this record's layout for a host or an app of the same protocol version.
     pub shell_jobs: u32,
 }
 
@@ -691,7 +705,7 @@ pub enum Reply {
     Stopping { runs: StopRuns },
     Terminal(TerminalInfo),
     Terminals(Vec<TerminalInfo>),
-    Shell(ShellResult),
+    Unused7,
     Spawned { pid: u32 },
     Processes(Vec<ProcessInfo>),
     Runs(Vec<RunInfo>),
@@ -804,16 +818,6 @@ pub struct TerminalInfo {
     pub custom_label: Option<String>,
     #[serde(default)]
     pub cwd: Option<PathBuf>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ShellResult {
-    pub exit_code: Option<i32>,
-    pub stdout: String,
-    pub stderr: String,
-    pub timed_out: bool,
-    pub truncated: bool,
-    pub shared_folder: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -951,6 +955,10 @@ pub enum HostEvent {
     },
     /// A workflow ran a step, ended or was changed, as JSON.
     Workflows {
+        event: String,
+    },
+    /// Something about Build changed: `{ area, event }`, as JSON.
+    Build {
         event: String,
     },
 }

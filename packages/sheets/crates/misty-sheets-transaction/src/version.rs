@@ -6,7 +6,7 @@
 //! history: no timestamps, no per-revision author, four to six
 //! hundred operations retained, and nothing persisted past thirty seconds after
 //! the last participant leaves. And a log that could be kept still could not be
-//! replayed reproducibly — `COL-50` has an insert meeting a delete settle a
+//! replayed reproducibly — an insert meeting a delete settles a
 //! formula range differently in each order, and
 //! [`TransformError::Unsupported`](crate::transform::TransformError::Unsupported)
 //! refuses three pairs outright. A snapshot is bytes; putting one back requires
@@ -46,7 +46,7 @@
 //! for free. [`Version::byte_len`] is therefore the uncompressed size, and the
 //! budget is conservative rather than wrong.
 //!
-//! **This is not `session_save()`.** docs/83 §6.3 describes a version as
+//! **This is not `session_save()`.** The design describes a version as
 //! "`session_save()` bytes + metadata", and taking that literally would cost
 //! **424 ms** at 300 000 cells — a serialization to a zipped OOXML
 //! package. The model snapshot is the same state at 27 ms, fifteen times

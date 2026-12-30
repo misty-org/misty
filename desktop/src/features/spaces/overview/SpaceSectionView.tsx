@@ -1,10 +1,7 @@
 import { useAuth } from "@/features/account";
-import { useWorkspaceViewShown } from "@/features/app-windows";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
-import { withMobileAttachment } from "@/shared/platform/MobileSurface";
 import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty/ui";
 import { useEffect } from "react";
-import { Navigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 import { voiceChannelPage } from "@/features/spaces/calls_port";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
@@ -32,7 +29,7 @@ const Library = lazyTool(loadLibrary);
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
 }
-const Voice = withMobileAttachment(lazyTool(loadVoice), { ownsMobileChrome: true });
+const Voice = lazyTool(loadVoice);
 
 export async function preloadSpaceSection(section: string) {
   switch (section) {
@@ -72,11 +69,6 @@ const editorNames: Record<string, Exclude<keyof NativeEditorsBundle, "preload"> 
   file: "File",
 };
 
-const sectionTabTitles: Record<string, string> = {
-  tasks: "Tasks",
-  artifacts: "Library",
-};
-
 export function SpaceSectionView(props: {
   spaceId: string;
   section: string;
@@ -87,7 +79,6 @@ export function SpaceSectionView(props: {
   const { spaceId, itemId = "" } = props;
   const section = props.section || "tasks";
   const { user, transitioning } = useAuth();
-  const shown = useWorkspaceViewShown();
   const { spaces, snapshotReady, loading, error, load, loadSpace } = useSpacesStore(
     useShallow((state) => ({
       spaces: state.spaces,
@@ -103,7 +94,8 @@ export function SpaceSectionView(props: {
   useEffect(() => {
     if (spaceId && user) void loadSpace(spaceId);
   }, [loadSpace, spaceId, user]);
-  useWorkspaceViewTitleSafe(props.workspaceTabId, sectionTabTitles[section] ?? "");
+  // Every other section names its own tab.
+  useWorkspaceViewTitleSafe(props.workspaceTabId, section === "artifacts" ? "Library" : "");
 
   if (transitioning) return <PaneLoading label="Switching accounts" />;
 
@@ -154,23 +146,29 @@ export function SpaceSectionView(props: {
       }
     >
       <ToolSuspense label="Loading page" what="the page">
-        {section === "agents" || section === "hub" ? (
-          shown ? (
-            <Navigate to="/work" replace />
-          ) : null
-        ) : section === "tasks" ? (
-          <Tasks space={space} initialSearch={props.taskSearch} />
+        {section === "tasks" ? (
+          <Tasks key={spaceId} space={space} initialSearch={props.taskSearch} />
         ) : section === "artifacts" ? (
-          <Library spaceId={spaceId} />
+          <Library key={spaceId} spaceId={spaceId} />
         ) : editorName ? (
-          <Library spaceId={spaceId} itemId={itemId} editor={editor} />
+          <Library key={spaceId} spaceId={spaceId} itemId={itemId} editor={editor} />
         ) : section === "voice" ? (
-          <Voice spaceId={spaceId} channelId={itemId} workspaceTabId={props.workspaceTabId} />
+          <Voice
+            key={`${spaceId}:${itemId}`}
+            spaceId={spaceId}
+            channelId={itemId}
+            workspaceTabId={props.workspaceTabId}
+          />
         ) : section === "home" ||
           section === "settings" ||
           section === "social" ||
           section === "chat" ? (
-          <Chat spaceId={spaceId} spaceName={space.name} workspaceTabId={props.workspaceTabId} />
+          <Chat
+            key={spaceId}
+            spaceId={spaceId}
+            spaceName={space.name}
+            workspaceTabId={props.workspaceTabId}
+          />
         ) : (
           <EmptyState
             title="This Space view isn’t available"

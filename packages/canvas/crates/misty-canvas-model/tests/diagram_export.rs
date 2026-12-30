@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 CasualOffice
 
-//! DGM-14.6: draw.io and Mermaid export (`misty_canvas_model::diagram_export`). Golden round trips: a
+//! draw.io and Mermaid export (`misty_canvas_model::diagram_export`). Golden round trips: a
 //! board exported to draw.io and imported again (`diagram_import`) keeps ids (`props.sourceId`),
 //! connectors and their ends, labels, containers, groups, positions and tones on the supported
 //! subset; Mermaid keeps node ids, names, links and labels and nests subgraphs.
@@ -144,7 +144,7 @@ fn drawio_round_trip_keeps_ids_edges_labels_containers_and_groups() {
             back.report
         );
     }
-    // The export report (frame 7f).
+    // The export report.
     let r = items(&e.report);
     assert_eq!(e.report["format"], "drawio");
     assert_eq!(e.report["counts"]["connectors"], 4);
@@ -187,7 +187,7 @@ fn drawio_export_is_deterministic_and_escapes_text() {
 
 #[test]
 fn a_stale_avoid_route_exports_as_a_plain_elbow() {
-    // ADR-047 point 3: bends are written only while the stored route still starts and
+    // Bends are written only while the stored route still starts and
     // ends at the bound shapes' anchors; after `pay` moved (an older client, no re-sync), draw.io
     // gets no fixed bends and routes the orthogonal edge itself.
     let mut doc = board();

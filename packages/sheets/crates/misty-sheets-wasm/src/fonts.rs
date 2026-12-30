@@ -1,5 +1,4 @@
-//! Japanese, Chinese and Korean faces for the editor and its exports
-//! (`XL-FEAT-140`).
+//! Japanese, Chinese and Korean faces for the editor and its exports.
 //!
 //! The faces are **not in this binary**. They are WOFF2 slices under
 //! `fonts/cjk/`, served as static files; the browser fetches the ones the

@@ -6,7 +6,7 @@ describe("Misty window domain router", () => {
   it("exposes only window-hosted domains and supports progressive help discovery", async () => {
     const router = createMistyToolRouter();
     const names = router.tools().map((t) => t.name);
-    expect(names).toEqual(["help", "app", "preview", "theme"]);
+    expect(names).toEqual(["help", "app", "build", "preview", "theme"]);
 
     const ctx: MistyToolContext = { spaceId: "sp_1", agent: { id: "ag_1", name: "Claude" } };
     const overview = await router.call("help", {}, ctx);

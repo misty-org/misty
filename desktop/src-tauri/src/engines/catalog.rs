@@ -698,6 +698,12 @@ pub fn catalog_for(engine: &str, home: &Path, project: Option<&Path>) -> Catalog
             catalog.skills.extend(items(skills_from(skills), "/"));
         }
     }
+    let mut managed = Folders::new();
+    managed.add(join(home, &[".misty", "shared", "skills"]), "user");
+    let managed_prefix = if engine == "codex" { "$" } else { "/" };
+    catalog
+        .skills
+        .extend(items(skills_from(managed), managed_prefix));
     with_report(&mut catalog, engine, project);
     with_ports(&mut catalog, engine);
     catalog.commands = unique(catalog.commands);
@@ -743,6 +749,49 @@ const KNOWN_DESCRIPTIONS: &[(&str, &str)] = &[
     ("recap", "Generate a one-line session recap now"),
 ];
 
+const MISTY_WORKFLOW_SKILLS: &[(&str, &str)] = &[
+    (
+        "brief",
+        "Interview you and write a typed Project Brief artifact",
+    ),
+    (
+        "flows",
+        "Interview you and write User Stories & Flows with diagrams",
+    ),
+    (
+        "tech-plan",
+        "Explore the repo and write a typed Technical Plan artifact",
+    ),
+    (
+        "plan-to-tickets",
+        "Split a plan or spec into linked Space Tasks and Ticket docs",
+    ),
+    (
+        "batch-tickets",
+        "Execute Space tasks in dependency batches with per-batch review gates",
+    ),
+    (
+        "autobuild",
+        "Build, grade against a rubric, and repeat until all criteria pass",
+    ),
+    (
+        "review",
+        "Review code diffs or a Library document and save a Review artifact",
+    ),
+    (
+        "walkthrough",
+        "Write a guided Walkthrough artifact explaining code changes",
+    ),
+    (
+        "debate",
+        "Have several agents debate a question and synthesize a verdict",
+    ),
+    (
+        "tidy-worktrees",
+        "Audit old git worktrees across Build threads and propose safe cleanup",
+    ),
+];
+
 fn with_report(catalog: &mut Catalog, engine: &str, project: Option<&Path>) {
     let report = super::reported::report_in(engine, project);
     let from_report = |named: super::reported::Named, prefix: &str| CatalogItem {
@@ -773,6 +822,7 @@ fn with_report(catalog: &mut Catalog, engine: &str, project: Option<&Path>) {
             .skills
             .extend(skills.into_iter().map(|named| from_report(named, prefix)));
     }
+    catalog.skills.extend(builtin(MISTY_WORKFLOW_SKILLS, "/"));
 }
 
 pub fn codex_skills_named(

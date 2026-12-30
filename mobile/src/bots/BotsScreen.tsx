@@ -12,6 +12,7 @@ import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
 import { askedOf } from "./bot_news";
 import { BotFace, BotRow } from "./BotRow";
+import { useShallow } from "zustand/react/shallow";
 import { useOpenQuestions } from "./open_questions";
 import { QuestionBlock } from "./QuestionBlock";
 
@@ -19,7 +20,18 @@ import { QuestionBlock } from "./QuestionBlock";
 export function BotsScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const opened = useOpened();
-  const { bots, conversations, waiting, questions, loaded, problem, load, markSeen } = useBots();
+  const { bots, conversations, waiting, questions, loaded, problem, load, markSeen } = useBots(
+    useShallow((state) => ({
+      bots: state.bots,
+      conversations: state.conversations,
+      waiting: state.waiting,
+      questions: state.questions,
+      loaded: state.loaded,
+      problem: state.problem,
+      load: state.load,
+      markSeen: state.markSeen,
+    })),
+  );
   const asked = useOpenQuestions(askedOf(waiting, questions));
   const ended = waiting.filter((item) => item.kind === "finished" || item.kind === "failed");
   const scroller = useRef<ScrollViewInstance>(null);

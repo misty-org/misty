@@ -12,10 +12,14 @@ import {
   Text,
   useConfirmDelete,
 } from "@misty/ui";
-import { atText } from "../run_words";
-import { askHost, attempt, onWorkflowEvent } from "../workflow_host";
-import { useList } from "../workflow_lists";
-import { openPlace } from "../workflow_paths";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
+import {
+  askHost,
+  attempt,
+  onWorkflowEvent,
+} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
 import { documentText } from "./document_text";
 import { Listing, matching, Name, Quiet, sizeText } from "./Listing";
 

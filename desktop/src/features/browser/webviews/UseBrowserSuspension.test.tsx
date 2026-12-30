@@ -10,7 +10,10 @@ const windows = vi.hoisted(() => ({
   setBrowserPointerGestureActive: vi.fn(),
   setBrowserWebviewsSuspended: vi.fn(),
 }));
-vi.mock("@/features/app-windows", () => windows);
+vi.mock("@/features/app-windows", async (original) => ({
+  ...(await original<object>()),
+  ...windows,
+}));
 
 import { useBrowserOverlaySuspension, useBrowserPointerSuspension } from "./use_browser_suspension";
 

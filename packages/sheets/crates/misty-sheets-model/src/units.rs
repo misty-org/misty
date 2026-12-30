@@ -4,8 +4,8 @@
 //! width and a row in *points*; the model keeps both in twips. These
 //! conversions used to live in two crates — the reader's half in
 //! `misty-sheets-import` and the writer's inverse in `misty-sheets-export` — and
-//! the editor's Column Width and Row Height dialogs need both halves too
-//! (`XL-UX-035`). A third copy in JavaScript is how a dialog comes to say 8.43
+//! the editor's Column Width and Row Height dialogs need both halves too. A
+//! third copy in JavaScript is how a dialog comes to say 8.43
 //! for a column the file calls 8.42, so the dialogs reach these through the
 //! wasm crate instead. They live in the model because it is the one crate the
 //! reader, the writer and the wasm bindings all depend on.

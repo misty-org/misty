@@ -75,19 +75,15 @@ fn every_request_and_frame_survives_the_wire() {
             remote_control: None,
             agent_finished: Some(true),
             agent_needs_input: Some(false),
+            notify_needs_action: Some(true),
+            notify_failure: Some(true),
+            notify_done: Some(false),
+            notify_info: Some(false),
         }),
         ClientMessage::Stop {
             runs: StopRuns::Keep,
         },
         ClientMessage::EndRuns,
-        ClientMessage::ShellRun {
-            job: "j1".into(),
-            workspace: PathBuf::from("/tmp/agent-workspaces/abc"),
-            command: "ls".into(),
-            timeout_ms: 120_000,
-            folder: Some((PathBuf::from("/Users/me/Docs"), false)),
-        },
-        ClientMessage::ShellCancel { job: "j1".into() },
         ClientMessage::ProcessAttach {
             process: "r1.1".into(),
             stdout_from: 10,
@@ -112,17 +108,6 @@ fn every_request_and_frame_survives_the_wire() {
         HostFrame::Reply {
             req: 8,
             result: Err(HostError::Unsupported("terminals".into())),
-        },
-        HostFrame::Reply {
-            req: 9,
-            result: Ok(Reply::Shell(ShellResult {
-                exit_code: Some(0),
-                stdout: "hi\n".into(),
-                stderr: String::new(),
-                timed_out: false,
-                truncated: false,
-                shared_folder: Some("shared-folder".into()),
-            })),
         },
         HostFrame::Event(HostEvent::ProcessExited {
             process: "r1.1".into(),

@@ -109,6 +109,35 @@ fn the_index_skips_quiet_areas_unless_a_window_shows_one() {
 }
 
 #[test]
+fn events_nobody_listens_for_are_dropped() {
+    let mut unread = Unread::default();
+    let built = raw("/home/me/code/target/debug/app", Change::Created, 1);
+    assert!(!unread.drops(&built));
+
+    unread.index = Some(Arc::new(|path: &Path| {
+        path.starts_with("/home/me/code/target")
+    }));
+    assert!(unread.drops(&built));
+    assert!(!unread.drops(&raw("/home/me/code/main.rs", Change::Modified, 2)));
+    assert!(!unread.drops(&raw("/home/me", Change::Overflow, 3)));
+    let moved_out = Raw {
+        to: Some(PathBuf::from("/home/me/code/app")),
+        ..built.clone()
+    };
+    assert!(!unread.drops(&moved_out));
+
+    // A window shows the folder, so what happens in it and to it is told.
+    unread.shown = vec![PathBuf::from("/home/me/code/target/debug")];
+    assert!(!unread.drops(&built));
+    assert!(!unread.drops(&raw("/home/me/code/target", Change::Removed, 4)));
+    assert!(unread.drops(&raw(
+        "/home/me/code/target/debug/deps/a.o",
+        Change::Created,
+        5
+    )));
+}
+
+#[test]
 fn a_finder_rename_arrives_as_one_rename_on_macos() {
     let mut mac = Mac::new(Fake::default().with("/home/me/b.txt", 42));
     let now = Instant::now();

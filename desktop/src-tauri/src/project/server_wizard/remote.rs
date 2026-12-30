@@ -313,7 +313,8 @@ impl Host {
         if let Some(folder) = self.confirmed.parent() {
             misty_core::files::fs::create_dir_all(folder).map_err(failed)?;
         }
-        misty_core::files::fs::write(&self.confirmed, format!("{}\n", lines.join("\n"))).map_err(failed)
+        misty_core::files::fs::write(&self.confirmed, format!("{}\n", lines.join("\n")))
+            .map_err(failed)
     }
 }
 

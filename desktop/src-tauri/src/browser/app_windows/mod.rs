@@ -114,6 +114,15 @@ pub fn is_person_window(label: &str) -> bool {
     label_number(label, WINDOW_PREFIX).is_some()
 }
 
+/// Refuses a call that didn't come from one of the person's own windows.
+pub(crate) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
+    if is_person_window(webview.label()) {
+        Ok(())
+    } else {
+        Err("Only Misty's own windows can do that.".into())
+    }
+}
+
 pub fn is_app_window(label: &str) -> bool {
     is_person_window(label)
 }

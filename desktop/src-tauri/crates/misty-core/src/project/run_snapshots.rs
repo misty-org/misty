@@ -9,6 +9,7 @@ use git2::{IndexAddOption, Oid, Repository};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub(crate) use crate::clock::now_ms;
 use crate::project::disk;
 
 /// The folder inside a Misty app's own files that holds its snapshots.
@@ -180,13 +181,6 @@ pub fn prune(root: &Path, oldest: i64) {
             }
         }
     }
-}
-
-pub(crate) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or_default()
 }
 
 fn folder_lock(folder: &Path) -> Arc<Mutex<()>> {

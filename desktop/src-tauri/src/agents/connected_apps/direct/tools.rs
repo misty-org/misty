@@ -9,20 +9,15 @@ use super::client::{self, CallError};
 use super::oauth;
 use super::store::{self, Connection};
 
-pub const SLUG_PREFIX: &str = "MCP_";
 const TOOLS_KEPT: Duration = Duration::from_secs(10 * 60);
 const REFRESH_EARLY: i64 = 60;
 
 #[derive(Clone, Debug)]
 pub struct DirectTool {
-    pub slug: String,
     pub name: String,
     pub read_only: bool,
     pub destructive: bool,
-    pub ui: Option<String>,
-    pub for_model: bool,
     pub for_app: bool,
-    pub definition: Value,
 }
 
 pub(super) fn upper(text: &str) -> String {
@@ -37,27 +32,13 @@ pub(super) fn upper(text: &str) -> String {
         .collect()
 }
 
-pub fn slug_of(app: &str, tool: &str) -> String {
-    let mut slug = format!("{SLUG_PREFIX}{}_{}", upper(app), upper(tool));
-    slug.truncate(128);
-    slug
-}
-
-pub fn is_direct(slug: &str) -> bool {
-    slug.starts_with(SLUG_PREFIX)
-}
-
-pub fn tool_of(app: &str, tool: &Value) -> Option<DirectTool> {
+pub fn tool_of(tool: &Value) -> Option<DirectTool> {
     let name = tool["name"].as_str()?.to_owned();
     let hint = |key: &str| tool["annotations"][key].as_bool() == Some(true);
     Some(DirectTool {
-        slug: slug_of(app, &name),
         read_only: hint("readOnlyHint"),
         destructive: hint("destructiveHint"),
-        ui: super::views::resource_of(tool),
-        for_model: super::views::visible_to(tool, "model"),
         for_app: super::views::visible_to(tool, "app"),
-        definition: tool.clone(),
         name,
     })
 }
@@ -182,10 +163,7 @@ pub async fn tools_of(account: &str, connection: &Connection) -> Result<Vec<Dire
         async move { client::tools(&http, &url, &token).await }
     })
     .await?;
-    let tools: Vec<DirectTool> = listed
-        .iter()
-        .filter_map(|tool| tool_of(&connection.app, tool))
-        .collect();
+    let tools: Vec<DirectTool> = listed.iter().filter_map(tool_of).collect();
     tool_cache()
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -198,57 +176,6 @@ pub fn forget_tools(connection_id: &str) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(connection_id);
-}
-
-pub(super) async fn resolve(
-    account: &str,
-    slug: &str,
-    requested: &str,
-) -> Result<(Connection, DirectTool), Failure> {
-    let list = connections(account).await?;
-    let mut matches = Vec::new();
-    for connection in &list {
-        if !slug.starts_with(&format!("{SLUG_PREFIX}{}_", upper(&connection.app))) {
-            continue;
-        }
-        if let Some(tool) = tools_of(account, connection)
-            .await?
-            .into_iter()
-            .find(|tool| tool.for_model && tool.slug == slug)
-        {
-            matches.push((connection.clone(), tool));
-        }
-    }
-    let requested = requested.trim();
-    if !requested.is_empty() {
-        return matches
-            .into_iter()
-            .find(|(connection, _)| connection.id == requested)
-            .ok_or_else(|| {
-                rejected(
-                    "invalid_request",
-                    "That account isn't one of the user's for this app.",
-                )
-            });
-    }
-    match matches.len() {
-        0 => Err(rejected(
-            "invalid_request",
-            format!("Unknown app tool {slug}."),
-        )),
-        1 => Ok(matches.remove(0)),
-        _ => Err(rejected(
-            "invalid_request",
-            format!(
-                "Several connections have this tool. Pass account as one of: {}.",
-                matches
-                    .iter()
-                    .map(|(connection, _)| connection.id.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        )),
-    }
 }
 
 #[cfg(test)]

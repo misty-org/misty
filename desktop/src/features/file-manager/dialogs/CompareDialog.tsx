@@ -12,7 +12,7 @@ import {
   ListRow,
   PaneLoading,
 } from "@misty/ui";
-import { disk, type CompareRow, type CompareState } from "@/features/files";
+import { disk, type CompareRow, type CompareState } from "@/features/file-access";
 import { formatBytes, messageOf } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";
 import { newOpId } from "@/features/file-manager/use_operations";

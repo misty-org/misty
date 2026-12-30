@@ -179,7 +179,7 @@ export function ServerSetupPage() {
   const location = useLocation();
   const goOn = Boolean((location.state as { setup?: boolean } | null)?.setup);
   const [view, setView] = useState<View>({ at: goOn ? "setup" : "choose" });
-  const owned = useFinishSignIn(routes.agents, true);
+  const owned = useFinishSignIn(routes.build, true);
   const choose = () => setView({ at: "choose" });
   const pickMisty = () =>
     void chooseServer(null).then(

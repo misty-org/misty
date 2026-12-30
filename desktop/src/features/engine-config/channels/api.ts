@@ -48,7 +48,6 @@ export const channelsAPI = {
       baseUrl: args.baseUrl ?? null,
       apiKey: args.apiKey ?? null,
     }),
-  officialPaths: (engine: string) => invoke<string[]>("engine_channels_official_paths", { engine }),
   officialRead: (engine: string) =>
     invoke<OfficialConfigFile[]>("engine_channels_official_read", { engine }),
   officialWrite: (engine: string, files: OfficialConfigDraft[]) =>

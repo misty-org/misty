@@ -2,7 +2,7 @@ import type {
   ListedExtensionRepo,
   ScannedExtensionRepo,
 } from "@misty/work/extensions/extension_requests";
-import { directAppsAPI } from "@/features/agents";
+import { directAppsAPI } from "@/api/direct_apps";
 import { catalogRows, skillsAndProjectAPI } from "@/features/agents/skill_library";
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import {

@@ -12,7 +12,7 @@ import {
   RowGroupSection,
   Text,
 } from "@misty/ui";
-import type { PutBackDoubt } from "@/features/files";
+import type { PutBackDoubt } from "@/features/file-access";
 import { countText } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";
 

@@ -9,8 +9,7 @@ const LAYER: &str = "disk";
 /// The places outside `files/` that reach the disk layer themselves, each by its exact path.
 /// `permissions/disk.rs` holds the person's answer and turns the gate for Files on and off.
 /// Storage places put down what they fetch the same way as Files does.
-const ALLOWED: [&str; 5] = [
-    "engines/skill_manifest.rs",
+const ALLOWED: [&str; 4] = [
     "permissions/disk.rs",
     "project/terminal/workspace_storage.rs",
     "sources_app/transfer/copy.rs",
@@ -205,18 +204,23 @@ fn an_offender_is_found_however_it_names_the_disk() {
         "agents/plain.rs",
         "fn a() { misty_core::files::disk::allow_files(); }",
     );
-    put("agents/short.rs", "use misty_core::files::disk::CheckedDir;");
+    put(
+        "agents/short.rs",
+        "use misty_core::files::disk::CheckedDir;",
+    );
     put("agents/old.rs", "use file_access::disk::fs_disk;");
     put(
         "agents/grouped.rs",
         "use misty_core::files::{\n    fs,\n    disk::{\n        CheckedDir,\n    },\n};",
     );
-    put("agents/alias.rs", "use misty_core::files::{disk as gate, Access};");
+    put(
+        "agents/alias.rs",
+        "use misty_core::files::{disk as gate, Access};",
+    );
     put(
         "project/files/workspace_mutation/other.rs",
         "use misty_core::files::disk;",
     );
-    put("engines/skill_manifest.rs", "use misty_core::files::disk;");
     put(
         "agents/after_quotes.rs",
         "const Q: char = '\"'; const R: &str = r#\"a \" b\"#; fn a<'a>() { misty_core::files::disk::revoke_files() }",
@@ -243,7 +247,6 @@ fn an_offender_is_found_however_it_names_the_disk() {
 #[test]
 fn the_allowed_places_are_files_and_the_list() {
     assert!(allowed(Path::new("files/trash.rs")));
-    assert!(allowed(Path::new("engines/skill_manifest.rs")));
     assert!(!allowed(Path::new("agents/file_grants.rs")));
     assert!(!allowed(Path::new("agents/run_control/tool_policy.rs")));
 }

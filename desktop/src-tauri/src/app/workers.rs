@@ -295,8 +295,8 @@ mod platform {
         let (child_input, input) = pipe().map_err(|_| "Misty's worker didn't start.".to_owned())?;
         let (output, child_output) =
             pipe().map_err(|_| "Misty's worker didn't start.".to_owned())?;
-        let errors =
-            misty_core::files::fs::null_device().map_err(|_| "Misty's worker didn't start.".to_owned())?;
+        let errors = misty_core::files::fs::null_device()
+            .map_err(|_| "Misty's worker didn't start.".to_owned())?;
         let job = Job::new(&JobLimits {
             process_memory: 32 * 1024 * 1024 * 1024,
             process_cpu: Duration::from_secs(10 * 365 * 24 * 60 * 60),

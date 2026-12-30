@@ -1,12 +1,14 @@
+import { canShareBuildChat } from "@misty/work/spaces/shared_build_chats";
 import { ActionSheet, BottomSheet, Button, ConfirmSheet, Field, FormBody, Notice, afterSheet } from "@misty/ui-native";
-import { Archive, Pencil, Search, Trash2 } from "lucide-react-native";
+import { Archive, Pencil, Search, Trash2, Users } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useStore } from "@/model/store";
 import type { Conversation } from "@/model/types";
+import { ShareBuildChatSheet } from "./ShareBuildChatSheet";
 
-export type ConversationStep = "menu" | "rename" | "archive" | "delete";
+export type ConversationStep = "menu" | "share" | "rename" | "archive" | "delete";
 
 /** What can be done with a conversation, here and on the owner's other devices. */
 export function ConversationMenu({
@@ -27,6 +29,12 @@ export function ConversationMenu({
   const close = () => onStep(undefined);
   const next = (to: ConversationStep) => () => afterSheet(() => onStep(to));
   const name = conversation.title || "this conversation";
+  const shareable = canShareBuildChat({
+    id: conversation.id,
+    workspaceId: conversation.workspace_id,
+    startedBy: conversation.started_by,
+    archived: Boolean(conversation.archived_at),
+  });
   return (
     <>
       <ActionSheet
@@ -35,11 +43,19 @@ export function ConversationMenu({
         label="Conversation actions"
         rows={[
           ...(onFind ? [{ label: "Find in conversation", icon: Search, onPress: () => afterSheet(onFind) }] : []),
+          ...(shareable ? [{ label: "Share chat", icon: Users, onPress: next("share") }] : []),
           { label: "Rename", icon: Pencil, onPress: next("rename") },
           { label: "Archive", icon: Archive, onPress: next("archive") },
           { label: "Delete", icon: Trash2, danger: true, onPress: next("delete") },
         ]}
       />
+      {shareable ? (
+        <ShareBuildChatSheet
+          open={step === "share"}
+          conversation={conversation}
+          onClose={close}
+        />
+      ) : null}
       <Rename key={`${conversation.id}-${step === "rename"}`} open={step === "rename"} conversation={conversation} onClose={close} />
       <ConfirmSheet
         open={step === "archive"}

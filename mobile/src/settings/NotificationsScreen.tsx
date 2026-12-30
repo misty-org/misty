@@ -1,4 +1,11 @@
-import { agentNoticeChoices, dueReminderChoices, taskNoticeChoices, type AgentNotices, type TaskNotices } from "@misty/work/notices/phone_notices";
+import {
+  dueReminderChoices,
+  noticeKindOn,
+  noticeKinds,
+  resolveHostSeverities,
+  taskNoticeChoices,
+  type TaskNotices,
+} from "@misty/work/notices/phone_notices";
 import { spaceNoticeChoices, type SpaceNotices } from "@misty/work/spaces/message_notices";
 import { Button, ChoiceRow, GroupRow, Notice, RowGroup, SectionHeading, SwitchRow } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -19,10 +26,6 @@ import { SettingsPage } from "./SettingsPage";
 const spaceLines: Partial<Record<SpaceNotices, string>> = {
   mentions: "Direct messages, mentions and threads you follow",
   all: "Every message in your Spaces, gathered by chat",
-};
-const agentLines: Partial<Record<AgentNotices, string>> = {
-  all: "One notification for all of your agents",
-  needs_you: "Only when an agent waits for your answer",
 };
 
 const taskLines: Partial<Record<TaskNotices, string>> = {
@@ -45,9 +48,30 @@ function usePhoneAllows() {
 /** What reaches the lock screen: one notification for each chat, one for all agents and one for all tasks, unless the phone holds them back. */
 export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages, "Notifications">) {
   const push = useAccount((state) => state.push);
+  const computers = useAccount((state) => state.computers);
   const { problem: refused, attempt } = useAttempt();
-  const { spaces, agents, tasks, due, mutedSpaces, problem, choose, muteSpace, save } = useNotices();
+  const {
+    spaces,
+    severities,
+    hostSeverities,
+    tasks,
+    due,
+    mutedSpaces,
+    problem,
+    choose,
+    setKind,
+    clearHostOverride,
+    loadPreferences,
+    muteSpace,
+    save,
+  } = useNotices();
   const { chats, people, spaces: known, setMuted } = useChats();
+  const [selectedHostId, setSelectedHostId] = useState<string>("");
+
+  useEffect(() => {
+    void loadPreferences();
+  }, [loadPreferences]);
+
   const nameOf = (id: string) => known.find((space) => space.id === id)?.name;
   const muted = [
     ...mutedSpaces.flatMap((id) => {
@@ -59,6 +83,17 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
   const allowed = push === "granted";
   const quiet = useDoNotDisturb((state) => state.on);
   const phone = usePhoneAllows();
+  const linkedComputers = computers ?? [];
+  const activeHostId =
+    selectedHostId && linkedComputers.some((computer) => computer.id === selectedHostId)
+      ? selectedHostId
+      : "";
+  const activeSeverities = resolveHostSeverities(
+    { default: severities, hosts: hostSeverities },
+    activeHostId || undefined,
+  );
+  const hasHostOverride = Boolean(activeHostId && hostSeverities[activeHostId]);
+
   return (
     <SettingsPage title="Notifications" onBack={navigation.goBack}>
       {push === "unasked" ? (
@@ -75,6 +110,64 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
       <RowGroup note={quiet ? "The choices below come back when you turn this off." : undefined}>
         <SwitchRow label="Do not disturb" line={`Silence message, task and agent notifications on this ${phoneWord}`} on={quiet} onChange={(on) => useDoNotDisturb.setState({ on })} />
       </RowGroup>
+      <View>
+        <SectionHeading title="Agents & alerts by kind" />
+        <RowGroup note="A notification never shows a message, a prompt, a command, code or what a task is called.">
+          {noticeKinds.map(({ id, label, description }) => (
+            <SwitchRow
+              key={`${activeHostId || "default"}:${id}`}
+              label={label}
+              line={description}
+              disabled={!allowed}
+              on={noticeKindOn(activeSeverities, id)}
+              onChange={(on) => setKind(id, on, activeHostId || undefined)}
+            />
+          ))}
+        </RowGroup>
+      </View>
+      {linkedComputers.length > 1 ? (
+        <View>
+          <SectionHeading title="Per-computer alerts" />
+          <RowGroup note="Override which kinds push from a specific computer.">
+            <ChoiceRow
+              label="All computers (default)"
+              disabled={!allowed}
+              selected={activeHostId === ""}
+              onPress={() => setSelectedHostId("")}
+            />
+            {linkedComputers.map((computer) => {
+              const overridden = Boolean(hostSeverities[computer.id]);
+              return (
+                <ChoiceRow
+                  key={computer.id}
+                  label={computer.name}
+                  line={
+                    overridden
+                      ? "Custom alert settings"
+                      : computer.online
+                        ? "Online · using default"
+                        : "Offline · using default"
+                  }
+                  disabled={!allowed}
+                  selected={activeHostId === computer.id}
+                  onPress={() => setSelectedHostId(computer.id)}
+                />
+              );
+            })}
+            {hasHostOverride ? (
+              <GroupRow
+                label="Reset computer override"
+                end={
+                  <Button
+                    label="Use default"
+                    onPress={() => clearHostOverride(activeHostId)}
+                  />
+                }
+              />
+            ) : null}
+          </RowGroup>
+        </View>
+      ) : null}
       <View>
         <SectionHeading title="Space messages" />
         <RowGroup>
@@ -96,14 +189,6 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
         <RowGroup note="Your open tasks that are due or late, once each morning.">
           {dueReminderChoices.map(({ value, label }) => (
             <ChoiceRow key={value} label={label} disabled={!allowed} selected={due === value} onPress={() => choose({ due: value })} />
-          ))}
-        </RowGroup>
-      </View>
-      <View>
-        <SectionHeading title="Agents" />
-        <RowGroup note="A notification never shows a message, a prompt, a command, code or what a task is called.">
-          {agentNoticeChoices.map(({ value, label }) => (
-            <ChoiceRow key={value} label={label} line={agentLines[value]} disabled={!allowed} selected={agents === value} onPress={() => choose({ agents: value })} />
           ))}
         </RowGroup>
       </View>

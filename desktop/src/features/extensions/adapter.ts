@@ -1,7 +1,5 @@
 export const MISTY_EXTENSION_SCHEMA_VERSION = 1 as const;
 
-export type ExtensionKind = "mcp" | "skill";
-
 export type ExtensionSourceFormat =
   | "misty-manifest"
   | "claude-marketplace"

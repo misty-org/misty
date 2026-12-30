@@ -5,11 +5,11 @@ import type { WorkspaceLayout, WorkspaceView } from "@/features/app-windows/tabs
 const tab = (id: string) =>
   ({
     id,
-    groupKey: "tool:agents",
+    groupKey: "app:workbench",
     title: id,
-    surfaceId: "agents",
+    surfaceId: "work",
     instanceKey: id,
-    route: "/agents",
+    route: "/build",
     sidebarVisible: true,
     state: null,
     createdAt: 1,

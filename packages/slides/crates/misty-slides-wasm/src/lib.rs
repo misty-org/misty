@@ -237,7 +237,7 @@ impl ShapeBox {
     /// A group.
     pub const GROUP: u32 = 64;
     /// A placeholder (`p:ph`): the only shape an empty text body prompts on, as
-    /// PowerPoint shows "Click to add text" on placeholders only (`SHAPE-02`).
+    /// PowerPoint shows "Click to add text" on placeholders only.
     pub const PLACEHOLDER: u32 = 128;
     /// A graphic frame holding a table.
     pub const TABLE: u32 = 256;
@@ -950,7 +950,7 @@ pub fn slide_notes(index: u32) -> Result<String, JsError> {
     with_viewer(|v| v.notes_text(index as usize))
 }
 
-/* ── Text editing (`VS-05`) ─────────────────────────────────────────────── */
+/* ── Text editing ─────────────────────────────────────────────── */
 
 fn object(part: u32, node: u32) -> ObjectId {
     ObjectId { part, node }
@@ -1328,7 +1328,7 @@ pub fn insert_picture(
 }
 
 /// The names of every preset shape the geometry engine has, sorted, for the Shapes
-/// gallery (`SHAPE-01`).
+/// gallery.
 #[wasm_bindgen]
 #[must_use]
 pub fn preset_names() -> Vec<String> {
@@ -1339,7 +1339,7 @@ pub fn preset_names() -> Vec<String> {
 }
 
 /// The Shapes gallery's icon for preset `name` at `w` by `h` units, as SVG path data
-/// ([`preset_outline`]); empty for a name the table lacks (`SHAPE-01`).
+/// ([`preset_outline`]); empty for a name the table lacks.
 #[wasm_bindgen]
 pub fn preset_icon(name: &str, w: f64, h: f64) -> String {
     preset_outline(name, w, h).unwrap_or_default()
@@ -1509,7 +1509,7 @@ pub fn slide_palette(index: u32) -> Result<Vec<String>, JsError> {
     with_viewer(|v| v.palette(index as usize))
 }
 
-/* ── Transitions and animations (`VS-10`) ─────────────────────────────── */
+/* ── Transitions and animations ─────────────────────────────── */
 
 fn bad<T>(v: Option<T>) -> Result<T, BridgeError> {
     v.ok_or(BridgeError::BadArgument)

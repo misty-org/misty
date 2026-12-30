@@ -849,7 +849,7 @@ impl ShadowAlignment {
 pub const SHADOW_FULL_TURN: i32 = 21_600_000;
 
 /// An outer drop shadow (`a:spPr/a:effectLst/a:outerShdw`): Word's Shape
-/// Format ▸ Shape Effects ▸ Shadow ▸ Outer, and ONLYOFFICE's shape shadow.
+/// Format ▸ Shape Effects ▸ Shadow ▸ Outer.
 ///
 /// The shadow is the shape's silhouette, painted in [`color`](Self::color)
 /// behind the shape, blurred by [`blur_rad_emu`](Self::blur_rad_emu) and moved
@@ -1008,11 +1008,10 @@ pub enum LineEndSize {
 /// standard's 187 presets — typed or retained by token — is drawn from its
 /// ECMA-376 definition through [`crate::v1::preset_shape`] and the same
 /// [`crate::v1::GeometryProgram`] an authored `a:custGeom` uses, with every
-/// adjust guide honoured (`docs/119` "Landed since: the standard's 187
-/// presets"). The typed set is what the import/export/insert token table and the
-/// editor's commands name; `Other` with a token is not a lesser shape, and `Other`
-/// with NO token (an unknown or missing `@prst`) is the one case still drawn as
-/// its bounding rectangle.
+/// adjust guide honoured (the standard's 187 presets). The typed set is what the
+/// import/export/insert token table and the editor's commands name; `Other` with a
+/// token is not a lesser shape, and `Other` with NO token (an unknown or missing
+/// `@prst`) is the one case still drawn as its bounding rectangle.
 ///
 /// Every variant names the `ST_ShapeType` token it maps to (ECMA-376 Part 1
 /// §20.1.10.56).
@@ -1877,7 +1876,7 @@ pub struct Hyperlink {
     /// `w:history`: add the target to the viewed-hyperlinks list when it is
     /// followed, which is what makes a followed link paint in the
     /// `FollowedHyperlink` colour. Word writes it on every link it inserts; it
-    /// was reported and dropped by every edited save until `109` FID-AT-17.
+    /// was reported and dropped by every edited save.
     /// Additive.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub history: bool,

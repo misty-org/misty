@@ -2,7 +2,14 @@ import { effortLabel, effortNote, fastSpeed, modelEfforts, runsFast } from "@mis
 import type { EngineModeKind } from "@misty/work/engines/engine_modes";
 import type { EngineId } from "@misty/work/engines/engine_names";
 import { AgentLogo, BottomSheet, Icon, Notice, OptionRow, PaneLoading, PropertyChip, SectionHeading, SwitchRow } from "@misty/ui-native";
-import { ClipboardList, Shield, ShieldCheck, ShieldOff, type LucideIcon } from "lucide-react-native";
+import {
+  ClipboardList,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+  type LucideIcon,
+} from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useAgents, type AgentSettings } from "@/model/agent_store";
@@ -11,6 +18,7 @@ import type { Computer } from "@/model/types";
 const modeIcons: Record<EngineModeKind, LucideIcon> = {
   asks: Shield,
   edits: ShieldCheck,
+  auto: ShieldAlert,
   plans: ClipboardList,
   no_asking: ShieldOff,
 };

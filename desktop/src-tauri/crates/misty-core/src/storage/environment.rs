@@ -15,6 +15,7 @@ pub struct AppEnvironmentService {
 #[derive(Debug, Clone)]
 pub struct AppEnvironment {
     pub home_dir: PathBuf,
+    pub misty_root: PathBuf,
     pub misty_dir: PathBuf,
     pub cache_dir: PathBuf,
 }
@@ -49,18 +50,29 @@ impl AppEnvironmentService {
     }
 
     pub fn misty_root(&self) -> PathBuf {
-        self.inner.home_dir.join(".misty")
+        self.inner.misty_root.clone()
     }
 }
 
 impl AppEnvironment {
     fn load(data_root: Option<PathBuf>) -> Self {
-        let home_dir = data_root.or_else(resolve_home_dir).unwrap_or_default();
-        let misty_dir = paths::misty_home_in(&home_dir);
+        let (home_dir, misty_root) = match data_root {
+            Some(dir) => {
+                let root = paths::misty_root_in(&dir);
+                (dir, root)
+            }
+            None => {
+                let home = resolve_home_dir().unwrap_or_default();
+                let root = paths::misty_root_dir().unwrap_or_else(|| home.join(".misty"));
+                (home, root)
+            }
+        };
+        let misty_dir = misty_root.join(paths::profile().relative());
         let cache_dir = misty_dir.join("cache");
 
         Self {
             home_dir,
+            misty_root,
             misty_dir,
             cache_dir,
         }

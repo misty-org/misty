@@ -6,23 +6,14 @@ use std::{
 
 use crate::files::{
     conf, fs,
-    paths::{self, Profile, DEV_FOLDER, RELEASE_FOLDER, SHARED_FOLDER},
+    paths::{self, Profile, RELEASE_FOLDER},
 };
 
 use crate::storage::misty_home::Trash;
 
-const LEGACY_MARKER: &str = "data";
-const SHARED_BEFORE_V1: &[(&str, &str)] = &[
-    ("engines", "engines"),
-    ("multirun", "multirun"),
-    ("workspace", "projects"),
-];
-
 #[derive(Debug, Default)]
 pub struct ProfileReport {
     pub started_from: Option<PathBuf>,
-    pub adopted: Vec<String>,
-    pub reorganized: Vec<String>,
     pub retired: Vec<String>,
     pub kept: Vec<String>,
 }
@@ -45,17 +36,7 @@ pub(crate) fn open_at(root: &Path, profile: &Profile, trash: &Trash) -> io::Resu
         fs::set_permissions(root, fs::Permissions::from_mode(0o700))?;
     }
     let home = root.join(profile.relative());
-    let before_v1 = !fs::exists(conf::path(root));
-    if before_v1 {
-        move_shared_entries(root, &mut report)?;
-        move_release_channels(root, &mut report)?;
-    }
-
-    if fs::is_file(root.join(LEGACY_MARKER).join("misty.db"))
-        && !fs::exists(home.join(LEGACY_MARKER))
-    {
-        adopt_legacy(root, &home, &mut report)?;
-    } else if !fs::is_dir(&home) {
+    if !fs::is_dir(&home) {
         if let Profile::Release { version } = profile {
             if let Some(source) = newest_before(root, version) {
                 start_from(&source, &home)?;
@@ -64,8 +45,7 @@ pub(crate) fn open_at(root: &Path, profile: &Profile, trash: &Trash) -> io::Resu
         }
     }
 
-    if before_v1 {
-        move_into(root, ".env", &home, ".env", &mut report)?;
+    if !fs::exists(conf::path(root)) {
         conf::write_root(root, &profile.relative())?;
     } else if let Profile::Release { .. } = profile {
         let named = conf::read(root)
@@ -84,102 +64,6 @@ pub(crate) fn open_at(root: &Path, profile: &Profile, trash: &Trash) -> io::Resu
         retire_old_versions(root, version, trash, &mut report);
     }
     Ok(report)
-}
-
-fn move_into(
-    root: &Path,
-    from: &str,
-    folder: &Path,
-    to: &str,
-    report: &mut ProfileReport,
-) -> io::Result<()> {
-    let (source, target) = (root.join(from), folder.join(to));
-    if fs::symlink_metadata(&source).is_err() || fs::symlink_metadata(&target).is_ok() {
-        return Ok(());
-    }
-    fs::create_dir_all(folder)?;
-    fs::rename(&source, &target)?;
-    let shown = target.strip_prefix(root).unwrap_or(&target);
-    report
-        .reorganized
-        .push(format!("{from} -> {}", shown.display()));
-    Ok(())
-}
-
-fn move_shared_entries(root: &Path, report: &mut ProfileReport) -> io::Result<()> {
-    let shared = root.join(SHARED_FOLDER);
-    for (before, now) in SHARED_BEFORE_V1 {
-        move_into(root, before, &shared, now, report)?;
-    }
-    Ok(())
-}
-
-fn move_release_channels(root: &Path, report: &mut ProfileReport) -> io::Result<()> {
-    let Ok(entries) = fs::read_dir(root) else {
-        return Ok(());
-    };
-    let channels: Vec<String> = entries
-        .flatten()
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| !is_v1_entry(name) && is_channel_folder(&root.join(name)))
-        .collect();
-    let release = root.join(RELEASE_FOLDER);
-    for channel in channels {
-        let folder = root.join(&channel);
-        for version in fs::read_dir(&folder)?.flatten() {
-            let version = version.file_name().to_string_lossy().into_owned();
-            if Version::parse(&version).is_some() {
-                move_into(&folder, &version, &release, &version, report)?;
-            }
-        }
-        let _ = fs::remove_dir(&folder);
-    }
-    Ok(())
-}
-
-fn adopt_legacy(root: &Path, home: &Path, report: &mut ProfileReport) -> io::Result<()> {
-    fs::create_dir_all(home)?;
-    let mut entries: Vec<String> = fs::read_dir(root)?
-        .flatten()
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| !stays_at_top(root, name))
-        .collect();
-    entries.sort_by_key(|name| name == LEGACY_MARKER);
-    for entry in entries {
-        let (from, to) = (root.join(&entry), home.join(&entry));
-        if fs::symlink_metadata(&to).is_ok() {
-            continue;
-        }
-        fs::rename(&from, &to)?;
-        report.adopted.push(entry);
-    }
-    for entry in &report.adopted {
-        relink(home, &root.join(entry), &home.join(entry))?;
-    }
-    Ok(())
-}
-
-fn is_v1_entry(name: &str) -> bool {
-    [conf::FILE_NAME, DEV_FOLDER, RELEASE_FOLDER, SHARED_FOLDER].contains(&name)
-}
-
-fn stays_at_top(root: &Path, name: &str) -> bool {
-    if name == ".local" {
-        return false;
-    }
-    name.starts_with('.') || is_v1_entry(name) || is_channel_folder(&root.join(name))
-}
-
-fn is_channel_folder(folder: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return false;
-    };
-    let names: Vec<String> = entries
-        .flatten()
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| !name.starts_with('.'))
-        .collect();
-    !names.is_empty() && names.iter().all(|name| Version::parse(name).is_some())
 }
 
 fn start_from(source: &Path, home: &Path) -> io::Result<()> {
@@ -368,33 +252,6 @@ mod tests {
     }
 
     #[test]
-    fn a_misty_folder_from_before_v1_takes_the_v1_layout() {
-        let base = tempfile::tempdir().unwrap();
-        let root = base.path().join(".misty");
-        for version in ["0.1.0-beta.1", "0.1.0-beta.2"] {
-            std::fs::create_dir_all(root.join("beta").join(version).join("data")).unwrap();
-        }
-        std::fs::create_dir_all(root.join("engines/codex")).unwrap();
-        std::fs::create_dir_all(root.join("workspace")).unwrap();
-        std::fs::create_dir_all(root.join(".env/server")).unwrap();
-        let trash = Trash::Folder(base.path().join("Trash"));
-
-        let report = open_at(&root, &release("0.1.0-beta.2"), &trash).unwrap();
-
-        assert!(root.join("rel/0.1.0-beta.1").is_dir());
-        assert!(root.join("rel/0.1.0-beta.2/data").is_dir());
-        assert!(!root.join("beta").exists());
-        assert!(root.join("shared/engines/codex").is_dir());
-        assert!(root.join("shared/projects").is_dir());
-        assert!(root.join("rel/0.1.0-beta.2/.env/server").is_dir());
-        assert!(!root.join(".env").exists());
-        assert!(!report.reorganized.is_empty());
-        let conf = crate::files::conf::read(&root).unwrap().unwrap();
-        assert_eq!(conf.manifest.as_deref(), Some("v1"));
-        assert_eq!(conf.root.as_deref(), Some("~/.misty/rel/0.1.0-beta.2"));
-    }
-
-    #[test]
     fn a_dev_build_leaves_a_dev_folder_named_in_misty_conf_alone() {
         let base = tempfile::tempdir().unwrap();
         let root = base.path().join(".misty");
@@ -406,34 +263,5 @@ mod tests {
 
         let conf = crate::files::conf::read(&root).unwrap().unwrap();
         assert_eq!(conf.root.as_deref(), Some("~/.misty/dev/bench"));
-    }
-
-    #[test]
-    fn the_layout_from_before_data_folders_moves_into_the_first_one() {
-        let base = tempfile::tempdir().unwrap();
-        let root = base.path().join(".misty");
-        std::fs::create_dir_all(root.join("data")).unwrap();
-        std::fs::write(root.join("data/misty.db"), "db").unwrap();
-        std::fs::create_dir_all(root.join("turn-snapshots/runs")).unwrap();
-        std::fs::create_dir_all(root.join("engines/codex")).unwrap();
-        std::fs::create_dir_all(root.join(".env/server")).unwrap();
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(root.join("turn-snapshots/runs"), root.join("data/runs"))
-            .unwrap();
-        let trash = Trash::Folder(base.path().join("Trash"));
-
-        open_at(&root, &Profile::Dev("default".into()), &trash).unwrap();
-
-        let home = root.join("dev/default");
-        assert!(home.join("data/misty.db").is_file());
-        assert!(home.join("turn-snapshots/runs").is_dir());
-        assert!(home.join(".env/server").is_dir());
-        assert!(!root.join("data").exists());
-        assert!(root.join("shared/engines/codex").is_dir());
-        #[cfg(unix)]
-        assert_eq!(
-            std::fs::read_link(home.join("data/runs")).unwrap(),
-            home.join("turn-snapshots/runs")
-        );
     }
 }

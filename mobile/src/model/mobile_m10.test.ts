@@ -1,13 +1,10 @@
 import {
-  DOMAIN_AUTOMATION_SCRIPT,
   DOMAIN_BOT_APPROVAL,
   DOMAIN_BOT_CARD,
   DOMAIN_DEVICE_CONFIRM,
   DOMAIN_DEVICE_REVOKE,
-  automationScriptSignPayload,
   botApprovalSignPayload,
   botCardSignPayload,
-  computeAutomationScriptSha256,
   deviceConfirmSignPayload,
   deviceRevokeSignPayload,
 } from "@misty/work/devices/signed_records";
@@ -39,11 +36,6 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("../calls/call_sounds", () => ({ playCallSound: () => undefined }));
 vi.mock("../../modules/session", () => ({
-  DOMAIN_DEVICE_CONFIRM: "misty.device.confirm.v1",
-  DOMAIN_DEVICE_REVOKE: "misty.device.revoke.v1",
-  DOMAIN_BOT_CARD: "misty.bot.card.v1",
-  DOMAIN_AUTOMATION_SCRIPT: "misty.bot.automation.script.v1",
-  DOMAIN_APPROVAL_ANSWER: "misty.bot.approval.v1",
   hasEngine: true,
   NoAnswer: class NoAnswer extends Error {
     constructor(readonly why: string, detail?: string) {
@@ -407,86 +399,6 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
       DOMAIN_BOT_CARD,
       botCardSignPayload("bot_1", 2, card),
       2,
-    );
-
-    // approveAutomationScript signs automationScriptSignPayload(sha)
-    const sha = await computeAutomationScriptSha256("console.log('hi')", ["calendar.read"]);
-    mocks.signRecordWithPresence.mockResolvedValueOnce({
-      signature: "auto.script.sig",
-      signerDeviceId: "dev_phone_1",
-      signerJkt: "jkt_1",
-      issuedAt: 1_790_000_003,
-    });
-    mocks.request.mockResolvedValueOnce(
-      ok({
-        id: "auto_1",
-        bot_id: "bot_1",
-        device_id: "dev_mac_1",
-        name: "Daily check",
-        cron_expr: "0 9 * * *",
-        timezone: "UTC",
-        enabled: true,
-        prompt: "",
-        script_text: "console.log('hi')",
-        script_tools: ["calendar.read"],
-        script_sha256: sha,
-        script_approved_sha256: sha,
-        script_approved_by_device_id: "dev_phone_1",
-        pending_script_text: "",
-        pending_script_sha256: "",
-        time_limit_seconds: 120,
-        creator_kind: "owner",
-        card_version: 2,
-        last_claimed_time: null,
-        next_run_at: null,
-        late_after: null,
-        last_run_at: null,
-        last_result: "",
-        consecutive_failures: 0,
-        quiet_streak: 0,
-        revision: 2,
-        deleted_at: null,
-        created_at: "2026-12-23T00:00:00Z",
-        updated_at: "2026-12-23T00:00:00Z",
-      }),
-    );
-    await useBots.getState().approveAutomationScript({
-      id: "auto_1",
-      bot_id: "bot_1",
-      device_id: "dev_mac_1",
-      name: "Daily check",
-      cron_expr: "0 9 * * *",
-      timezone: "UTC",
-      enabled: true,
-      prompt: "",
-      script_text: "console.log('hi')",
-      script_tools: ["calendar.read"],
-      script_sha256: "",
-      script_approved_sha256: "",
-      script_approved_by_device_id: "",
-      pending_script_text: "console.log('hi')",
-      pending_script_sha256: "",
-      time_limit_seconds: 120,
-      creator_kind: "bot",
-      card_version: 2,
-      last_claimed_time: null,
-      next_run_at: null,
-      late_after: null,
-      last_run_at: null,
-      last_result: "",
-      consecutive_failures: 0,
-      quiet_streak: 0,
-      revision: 1,
-      deleted_at: null,
-      created_at: "2026-12-23T00:00:00Z",
-      updated_at: "2026-12-23T00:00:00Z",
-    });
-    expect(mocks.signRecordWithPresence).toHaveBeenCalledWith(
-      "https://api.misty.test/v1",
-      DOMAIN_AUTOMATION_SCRIPT,
-      automationScriptSignPayload(sha),
-      1,
-      expect.stringContaining("Daily check"),
     );
 
     // "Always" is a power on the Bot's card, so it is refused, unsigned, while the Bot isn't loaded.

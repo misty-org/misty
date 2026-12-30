@@ -1,15 +1,8 @@
 use crate::account::credential_store;
+use crate::browser::app_windows::person_window;
 
 const SERVICE: &str = "com.mistysys.desktop";
 const ENTRY: &str = "vault";
-
-fn person_window(webview: &tauri::Webview) -> Result<(), String> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
-        Ok(())
-    } else {
-        Err("Only Misty's own windows can do that.".into())
-    }
-}
 
 #[tauri::command]
 pub async fn vault_retrieve(webview: tauri::Webview) -> Result<Option<String>, String> {

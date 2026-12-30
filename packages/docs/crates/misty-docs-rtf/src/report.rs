@@ -1,6 +1,6 @@
 //! RTF-layer compatibility findings.
 //!
-//! The vocabulary mirrors the format-neutral one in `misty-docs-io` (doc 94)
+//! The vocabulary mirrors the format-neutral one in `misty-docs-io`
 //! so the adapter's translation is mechanical, and so this crate does not
 //! depend on the dispatch layer that depends on it.
 

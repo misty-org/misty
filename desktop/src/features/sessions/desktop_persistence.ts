@@ -4,7 +4,6 @@ import {
   deleteServerBot,
   listServerBots,
   recordOfServerBot,
-  saveBot,
   saveServerBot,
 } from "@misty/work/bots/bots_api";
 import { apiRequest } from "@/api/client/request";
@@ -55,29 +54,13 @@ export const desktopBotsPersistence: BotsPersistence = {
       record: recordOfServerBot(row, account, known.get(row.id)),
       signed: row,
     }));
-    // A Bot this computer can't keep a copy of is still shown while the server is there.
-    await Promise.allSettled(
-      entries.map(({ record }) =>
-        record.archived ? known.has(record.botId) && dropBot(record) : keepBot(record),
-      ),
-    );
-    return [...entries, ...unsent.map((record) => ({ record }))].filter(
-      ({ record }) => !record.archived,
-    );
+    // Keep archived Bots in local persistence and store so Archived view and Restore survive restarts.
+    await Promise.allSettled(entries.map(({ record }) => keepBot(record)));
+    return [...entries, ...unsent.map((record) => ({ record }))];
   },
   async list(account) {
     const entries = await this.listWithSigned!(account);
     return entries.map((entry) => entry.record);
-  },
-  async upsert(bot, before, signed) {
-    if (!hasTauriInternals()) return bot;
-    let serverRow;
-    if (bot.account !== "local") serverRow = await saveBot(apiRequest, bot, before, signed);
-    const kept = await keepBot(bot);
-    return serverRow ? { record: kept, signed: serverRow } : kept;
-  },
-  async keep(bot) {
-    if (hasTauriInternals()) await keepBot(bot);
   },
   async delete(bot) {
     if (!hasTauriInternals()) return;

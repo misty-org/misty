@@ -12,7 +12,7 @@
 //! client listed as missing, or that client's clock moved past the recorded one; neither holds,
 //! so the pending structs are never integrated, although every one of them is in the doc's
 //! hands. Yjs (JS) records the missing range of the struct's own client and does not have
-//! this hole. Found by `tests/fuzz.rs` (seed 66002356), docs/10 integration log 2026-11-24.
+//! this hole. Found by `tests/fuzz.rs` (seed 66002356), the design integration log 2026-11-24.
 //!
 //! [`apply_update`] works around it: when an update moved the doc forward and a pending
 //! update is left, the pending structs (and pending deletes) are applied once more, exactly

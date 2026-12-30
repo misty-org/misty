@@ -128,6 +128,13 @@ const signedOutPaths = new Set([
   "/register",
   "/auth/google",
   "/auth/google/complete",
+  "/auth/github",
+  "/auth/github/complete",
+  "/auth/apple",
+  "/auth/apple/complete",
+  "/auth/providers",
+  "/auth/email-code/start",
+  "/auth/email-code/verify",
   "/auth/second-factor",
   "/auth/owner-code",
   "/health",
@@ -176,6 +183,9 @@ export async function cookieSessionFetch(
   }
   const changesSession = [
     "/auth/google/complete",
+    "/auth/github/complete",
+    "/auth/apple/complete",
+    "/auth/email-code/verify",
     "/auth/owner-code",
     "/auth/second-factor",
     "/login",
@@ -184,7 +194,16 @@ export async function cookieSessionFetch(
   ].includes(path);
   const inBrowser = !hasTauriInternals();
   const startsSession =
-    inBrowser && ["/login", "/register", "/auth/google", "/auth/owner-code"].includes(path);
+    inBrowser &&
+    [
+      "/login",
+      "/register",
+      "/auth/google",
+      "/auth/github",
+      "/auth/apple",
+      "/auth/email-code/verify",
+      "/auth/owner-code",
+    ].includes(path);
   const send = async () => {
     assertGeneration(generation);
     if (startsSession) await renewBrowserProofKey(base);
@@ -206,6 +225,13 @@ export async function cookieSessionFetch(
       "/auth/refresh",
       "/auth/google",
       "/auth/google/complete",
+      "/auth/github",
+      "/auth/github/complete",
+      "/auth/apple",
+      "/auth/apple/complete",
+      "/auth/providers",
+      "/auth/email-code/start",
+      "/auth/email-code/verify",
       "/auth/owner-code",
       "/auth/second-factor",
       "/setup-keys/redeem",

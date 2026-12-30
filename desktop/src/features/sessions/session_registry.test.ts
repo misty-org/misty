@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { classifySessionStatus, runsAgent, useSessionRegistry } from "./index";
+import { classifySessionStatus, useSessionRegistry } from "./index";
 
 describe("SessionRegistry", () => {
   beforeEach(() => {
@@ -17,9 +17,8 @@ describe("SessionRegistry", () => {
     expect(classifySessionStatus(undefined)).toBe("idle");
   });
 
-  it("holds chats only, and shows what the terminal behind an older one is doing", () => {
-    const reg = useSessionRegistry.getState();
-    const chat = {
+  it("finds the chat an older Misty kept a terminal behind", () => {
+    useSessionRegistry.getState().upsertSession({
       account: "acc_1",
       workspaceId: "local-1",
       workspaceName: "misty",
@@ -30,32 +29,11 @@ describe("SessionRegistry", () => {
       model: "",
       status: "idle",
       statusDetail: "",
-    } as const;
-    reg.upsertSession({ ...chat, sessionId: "sess_pty_mode-terminal-agent-1" });
-    reg.upsertSession({ ...chat, sessionId: "sess_pty_mode-terminal-3" });
-    const live = (state: string) =>
-      reg.reconcileLiveTerminals([
-        { id: "mode-terminal-agent-1", agent: "claude", state },
-        // No chat is held with these. The last one is the person's own terminal, whatever was saved.
-        { id: "mode-terminal-agent-2", agent: "codex", state },
-        { id: "mode-terminal-3", agent: "claude", state },
-      ]);
-    live("working");
-    live("blocked");
-    live("blocked");
-
-    expect(useSessionRegistry.getState().listAgentSessions()).toHaveLength(2);
-    const older = useSessionRegistry.getState().findByRuntimeId("mode-terminal-agent-1");
-    expect(older).toMatchObject({ agentName: "Refactoring", status: "needs_you" });
-    expect(older?.bindings.map((b) => b.ptyId)).toEqual(["mode-terminal-agent-1"]);
-    expect(useSessionRegistry.getState().findByRuntimeId("mode-terminal-agent-2")).toBeUndefined();
-    const own = useSessionRegistry.getState().sessionsById["sess_pty_mode-terminal-3"];
-    expect(own).toMatchObject({ status: "idle", bindings: [] });
-  });
-
-  it("tells a terminal an agent works in from a shell", () => {
-    expect(runsAgent({ agent: "claude" })).toBe(true);
-    for (const agent of [null, undefined, "", " "]) expect(runsAgent({ agent })).toBe(false);
+      sessionId: "sess_pty_mode-terminal-agent-1",
+    });
+    const { findByRuntimeId } = useSessionRegistry.getState();
+    expect(findByRuntimeId("mode-terminal-agent-1")).toMatchObject({ agentName: "Refactoring" });
+    expect(findByRuntimeId("mode-terminal-agent-2")).toBeUndefined();
   });
 
   it("preserves logical sessionId and bumps ownerLeaseEpoch when switching devices", () => {

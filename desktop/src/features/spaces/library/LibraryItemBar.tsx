@@ -1,5 +1,6 @@
 import { Info, Library, Lock, Star, UsersRound } from "lucide-react";
 import {
+  Badge,
   DropdownMenu,
   DropdownMenuContent,
   FramedBar,
@@ -10,6 +11,7 @@ import {
   RowActions,
 } from "@misty/ui";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import { docTypeMeta } from "@/features/spaces/artifacts/doc_types";
 import { roomOf } from "@/features/spaces/rooms/room_kinds";
 import { useLibrary, type LibraryChrome } from "./LibraryProvider";
 import { AccessRows, ItemIcon, ItemMenu } from "./LibraryMenus";
@@ -29,31 +31,35 @@ export function LibraryItemBar(props: {
   const making = item.id.startsWith("pending_");
   const starred = favorites.includes(item.id);
   const shared = isShared(item);
-  const book = shelf.bookOf(item);
-  const path = book ? [book, item] : [item];
+  const ancestors = shelf.ancestorsOf(item);
+  const path = [...ancestors, item];
+  const typed = docTypeMeta(item.doc_type);
   return (
     <FramedBar
       className="lib-item-row group/row"
       aria-label="Page"
       start={
-        <PathLine
-          label="Where this is"
-          className="flex-1"
-          segments={[
-            {
-              id: "library",
-              icon: <Library />,
-              label: "Library",
-              onSelect: openHome,
-            },
-            ...path.map((each) => ({
-              id: each.id,
-              icon: <ItemIcon item={each} />,
-              label: titleOf(each),
-              onSelect: () => open(each),
-            })),
-          ]}
-        />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <PathLine
+            label="Where this is"
+            className="min-w-0 flex-1"
+            segments={[
+              {
+                id: "library",
+                icon: <Library />,
+                label: "Library",
+                onSelect: openHome,
+              },
+              ...path.map((each) => ({
+                id: each.id,
+                icon: <ItemIcon item={each} />,
+                label: titleOf(each),
+                onSelect: () => open(each),
+              })),
+            ]}
+          />
+          {typed ? <Badge variant="outline">{typed.shortLabel}</Badge> : null}
+        </div>
       }
     >
       <span ref={props.toolsRef} className="flex items-center gap-1" />
@@ -74,7 +80,7 @@ export function LibraryItemBar(props: {
             aria-pressed={starred}
             onClick={() => star(item)}
           >
-            <Star className={starred ? "fill-tone-amber text-tone-amber" : undefined} />
+            <Star className={starred ? "fill-current" : undefined} />
           </IconButton>
           <RowActions label="Page actions">
             <ItemMenu

@@ -153,7 +153,7 @@ fn finish(mut table: Table) -> Table {
 /// vertically merged cell the new row lands INSIDE — strictly after its first
 /// row and no later than its last — grows to cover the new row (the new cell
 /// there is a continuation); a merged cell the new row lands above or below is
-/// untouched. That is Word's and ONLYOFFICE's rule; the old code copied the
+/// untouched. That is Word's rule; the old code copied the
 /// anchor row's `w:vMerge` verbatim, so a row inserted below the top of a merge
 /// started a second merge and tore the first.
 ///
@@ -205,9 +205,8 @@ pub fn insert_row(
 ///
 /// A merged cell whose TOP row is deleted while it continues below the range
 /// keeps its content and its properties: both move to its first surviving row,
-/// which becomes the merge's new top. ONLYOFFICE discards the content there;
-/// losing the one cell of a merged band a reader can see is
-/// not a structural side effect anyone asks for.
+/// which becomes the merge's new top. Losing the one cell of a merged band a
+/// reader can see is not a structural side effect anyone asks for.
 ///
 /// # Errors
 /// When the range is empty, outside the table, or every row (delete the table

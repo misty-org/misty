@@ -14,8 +14,8 @@ use std::{
 
 use misty_core::files::{paths::misty_shared_dir, Access};
 use misty_core::jobs::{Job, JobContext, JobError, JobFuture, Unit};
-use serde_json::{json, Value};
 use misty_core::sources::store;
+use serde_json::{json, Value};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
 use super::*;
@@ -669,7 +669,8 @@ fn put_back(
         return Err(text(error));
     }
     swap_in(&pending.join("versions"), versions).map_err(text)?;
-    let saved = misty_core::files::fs::read_to_string(pending.join(BACKUP_SETTINGS)).map_err(text)?;
+    let saved =
+        misty_core::files::fs::read_to_string(pending.join(BACKUP_SETTINGS)).map_err(text)?;
     let saved: BTreeMap<String, Value> = serde_json::from_str(&saved).map_err(text)?;
     for scope in BACKED_UP {
         if let Some(value) = saved.get(scope) {

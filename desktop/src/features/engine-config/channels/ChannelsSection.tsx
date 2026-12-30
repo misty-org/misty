@@ -27,9 +27,18 @@ import {
 } from "@misty/ui";
 import { EngineSetupSections } from "@/features/engine-config/engine-setup/EngineSetupSections";
 import { geminiMinimum, geminiSignIn } from "@/features/engine-config/gemini";
+import { AccountProfilesSection } from "./AccountProfilesSection";
 import { channelsAPI } from "./api";
 import { ChannelRow } from "./ChannelRow";
-import { OFFERED_ENGINES, ENGINE_NAMES, OFFICIAL_EDITABLE_ENGINES, type EngineId } from "./engines";
+import {
+  EXTRA_PROVIDER_ENGINES,
+  OFFERED_ENGINES,
+  OFFICIAL_EDITABLE_ENGINES,
+  engineName,
+  supportsAccountProfiles,
+  type ConfigurableEngineId,
+  type EngineId,
+} from "./engines";
 import { OfficialEditDialog } from "./OfficialEditDialog";
 import { ProviderDialog, type ProviderFormValue } from "./ProviderDialog";
 import {
@@ -54,27 +63,35 @@ function formValueOf(entry: ProviderEntry): ProviderFormValue {
   };
 }
 
+const PICKER_ENGINES: readonly ConfigurableEngineId[] = [
+  ...OFFERED_ENGINES,
+  ...EXTRA_PROVIDER_ENGINES,
+];
+
 export function EnginePicker({
   engine,
   onChange,
 }: {
-  engine: EngineId;
-  onChange: (engine: EngineId) => void;
+  engine: ConfigurableEngineId;
+  onChange: (engine: ConfigurableEngineId) => void;
 }) {
   return (
-    <Select value={engine} onValueChange={(value) => onChange(value as EngineId)}>
+    <Select value={engine} onValueChange={onChange}>
       <SelectTrigger className="w-56" aria-label="Engine">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {OFFERED_ENGINES.map((id) => (
-          <SelectItem
-            key={id}
-            value={id}
-            icon={<AgentLogo agent={id} name={ENGINE_NAMES[id]} size={14} />}
-            label={ENGINE_NAMES[id]}
-          />
-        ))}
+        {PICKER_ENGINES.map((id) => {
+          const label = engineName(id);
+          return (
+            <SelectItem
+              key={id}
+              value={id}
+              icon={<AgentLogo agent={id} name={label} size={14} />}
+              label={label}
+            />
+          );
+        })}
       </SelectContent>
     </Select>
   );
@@ -112,7 +129,8 @@ function channelsAction(cli: CliConfigState): SectionHeadingAction | undefined {
 function ChannelsRows({ cli }: { cli: CliConfigState }) {
   const { engine, busy, enabled, entries, currentId } = cli;
   const dragFor = useDragOrder(cli);
-  const name = ENGINE_NAMES[engine];
+  const name = engineName(engine);
+  const officialEditable = (OFFICIAL_EDITABLE_ENGINES as readonly string[]).includes(engine);
   return (
     <>
       <DesktopSettingsRow
@@ -143,7 +161,7 @@ function ChannelsRows({ cli }: { cli: CliConfigState }) {
             description="Its own sign-in and config files"
             leading={<AgentLogo agent={engine} name={name} />}
           >
-            {OFFICIAL_EDITABLE_ENGINES.includes(engine) ? (
+            {officialEditable ? (
               <Button type="button" disabled={busy} onClick={() => cli.setOfficialEditing(true)}>
                 Edit
               </Button>
@@ -176,7 +194,7 @@ function ChannelsRows({ cli }: { cli: CliConfigState }) {
 }
 
 export function ChannelsSection() {
-  const [engine, setEngine] = useState<EngineId>("claude");
+  const [engine, setEngine] = useState<ConfigurableEngineId>("claude" satisfies EngineId);
   const cli = useCliConfig(engine);
   const editing = cli.dialog?.entry;
   return (
@@ -196,6 +214,9 @@ export function ChannelsSection() {
           <PaneLoading label="Reading channels" inline />
         )}
       </DesktopSettingsSection>
+      {cli.sections && cli.enabled && supportsAccountProfiles(engine) ? (
+        <AccountProfilesSection key={`profiles:${engine}`} engine={engine} />
+      ) : null}
       {cli.sections && cli.enabled && engine !== "gemini" ? (
         <EngineSetupSections engine={engine} />
       ) : null}
@@ -204,7 +225,7 @@ export function ChannelsSection() {
         <ProviderDialog
           key={editing?.id ?? "new"}
           engine={engine}
-          title={editing ? "Edit channel" : `Add a ${ENGINE_NAMES[engine]} channel`}
+          title={editing ? "Edit channel" : `Add a ${engineName(engine)} channel`}
           initial={editing ? formValueOf(editing) : undefined}
           channelId={editing?.id}
           hasKey={editing?.hasKey ?? false}

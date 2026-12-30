@@ -1,16 +1,10 @@
 import { useLocation } from "react-router-dom";
 
-export function spaceAgentsPath(spaceId: string) {
-  return `/spaces/${encodeURIComponent(spaceId)}/agents`;
-}
-
 const validSections = new Set([
   "home",
-  "hub",
   "social",
   "chat",
   "tasks",
-  "agents",
   "artifacts",
   "voice",
   "page",
@@ -50,4 +44,13 @@ function decodeRouteSegment(value: string): string {
   } catch {
     return "";
   }
+}
+
+/**
+ * Extracts an artifact ID from a workspace tab route (e.g. `/spaces/:s/docs/:id`, `/sheets/:id`, `/slides/:id`, `/canvas/:id`, `/whiteboard/:id`).
+ */
+export function artifactIdFromRoute(route: string | undefined): string | null {
+  if (!route) return null;
+  const match = /\/spaces\/[^/]+\/(?:docs|sheets|slides|canvas|whiteboard)\/([^/?#]+)/.exec(route);
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
 }

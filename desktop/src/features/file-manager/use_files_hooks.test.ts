@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileEntry, SourceStat } from "@/features/files";
+import type { FileEntry, SourceStat } from "@/features/file-access";
 import { answer, emit, flush, refuse, resetNative, sent } from "./tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({
@@ -13,13 +13,18 @@ vi.mock("@/shared/platform/tauri", () => ({
 }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), ...ui }));
-import { dragOut, carryFiles, canDropIn, draggedItems, takesDrop } from "./file_drag";
-import { useFilesChoices } from "./files_choices";
+import { dragOut, carryFiles, canDropIn, draggedItems, takesDrop } from "./transfers/file_drag";
+import { useFilesChoices } from "./settings/files_choices";
 import { diskItem, sourceItem, trashedItem } from "./model";
-import { createAlbum, useAlbums } from "./use_albums";
-import { useDiskGrant } from "./use_disk_grant";
-import { refreshPlaces, useFreeSpace, useLoadPlaces, usePlacesStore } from "./use_files_places";
-import { useIndexSearch, useIndexStatus } from "./use_listing";
+import { createAlbum, useAlbums } from "./views/use_albums";
+import { useDiskGrant } from "./settings/use_disk_grant";
+import {
+  refreshPlaces,
+  useFreeSpace,
+  useLoadPlaces,
+  usePlacesStore,
+} from "./sidebar/use_files_places";
+import { useIndexSearch, useIndexStatus } from "./views/use_listing";
 
 const entry = (path: string, more: Partial<FileEntry> = {}): FileEntry => ({
   name: path.split("/").pop() ?? path,

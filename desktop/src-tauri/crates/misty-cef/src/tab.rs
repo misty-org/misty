@@ -1,9 +1,9 @@
 //! Embedded CEF Chrome-runtime tab lifecycle, bounds synchronization,
-//! navigation, zoom, find, DevTools, and in-process CDP messaging.
+//! navigation, zoom, find, and DevTools.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,18 +50,9 @@ pub struct TabSnapshot {
     pub human_in_control: bool,
 }
 
-/// Callback interface for routing in-process CDP JSON messages to a tab's CEF host
-/// (or a mock transport in tests).
-pub type CdpDispatchFn = Arc<dyn Fn(&str) -> Result<serde_json::Value, String> + Send + Sync>;
-
-struct TabRecord {
-    snapshot: TabSnapshot,
-    cdp_dispatch: Option<CdpDispatchFn>,
-}
-
 #[derive(Default)]
 pub struct TabRegistry {
-    tabs: Mutex<HashMap<String, TabRecord>>,
+    tabs: Mutex<HashMap<String, TabSnapshot>>,
 }
 
 impl TabRegistry {
@@ -93,63 +84,26 @@ impl TabRegistry {
             is_agent_tab: spec.is_agent_tab,
             human_in_control: false,
         };
-        tabs.insert(
-            spec.id,
-            TabRecord {
-                snapshot: snapshot.clone(),
-                cdp_dispatch: None,
-            },
-        );
+        tabs.insert(spec.id, snapshot.clone());
         Ok(snapshot)
-    }
-
-    pub fn attach_cdp_dispatch(&self, tab_id: &str, dispatch: CdpDispatchFn) -> Result<(), String> {
-        let mut tabs = self
-            .tabs
-            .lock()
-            .map_err(|_| "Tab registry lock poisoned".to_owned())?;
-        let record = tabs
-            .get_mut(tab_id)
-            .ok_or_else(|| format!("Browser tab `{tab_id}` does not exist."))?;
-        record.cdp_dispatch = Some(dispatch);
-        Ok(())
     }
 
     pub fn get(&self, tab_id: &str) -> Option<TabSnapshot> {
         self.tabs
             .lock()
             .ok()
-            .and_then(|tabs| tabs.get(tab_id).map(|r| r.snapshot.clone()))
-    }
-
-    pub fn get_by_target_id(&self, target_id: &str) -> Option<TabSnapshot> {
-        self.tabs.lock().ok().and_then(|tabs| {
-            tabs.values()
-                .find(|r| r.snapshot.target_id == target_id)
-                .map(|r| r.snapshot.clone())
-        })
+            .and_then(|tabs| tabs.get(tab_id).cloned())
     }
 
     pub fn list(&self) -> Vec<TabSnapshot> {
         self.tabs
             .lock()
-            .map(|tabs| tabs.values().map(|r| r.snapshot.clone()).collect())
+            .map(|tabs| tabs.values().cloned().collect())
             .unwrap_or_default()
-    }
-
-    pub fn update_bounds(&self, tab_id: &str, bounds: TabBounds) -> Result<TabSnapshot, String> {
-        self.mutate(tab_id, |snap| {
-            snap.bounds = bounds;
-            snap.visible = true;
-        })
     }
 
     pub fn set_visible(&self, tab_id: &str, visible: bool) -> Result<TabSnapshot, String> {
         self.mutate(tab_id, |snap| snap.visible = visible)
-    }
-
-    pub fn set_url(&self, tab_id: &str, url: String) -> Result<TabSnapshot, String> {
-        self.set_address(tab_id, url, None)
     }
 
     pub(crate) fn set_address(
@@ -206,34 +160,11 @@ impl TabRegistry {
         self.mutate(tab_id, |snap| snap.human_in_control = in_control)
     }
 
-    /// Dispatch a raw CDP JSON payload to the tab's CEF `CefBrowserHost::send_dev_tools_message`
-    /// transport.
-    pub fn dispatch_cdp(&self, tab_id: &str, raw_json: &str) -> Result<serde_json::Value, String> {
-        let dispatch = {
-            let tabs = self
-                .tabs
-                .lock()
-                .map_err(|_| "Tab registry lock poisoned".to_owned())?;
-            let record = tabs
-                .get(tab_id)
-                .ok_or_else(|| format!("Browser tab `{tab_id}` does not exist."))?;
-            record.cdp_dispatch.clone()
-        };
-
-        if let Some(dispatch) = dispatch {
-            return dispatch(raw_json);
-        }
-
-        Err(format!(
-            "CEF CDP transport is not yet attached for tab `{tab_id}`."
-        ))
-    }
-
     pub fn close(&self, tab_id: &str) -> Option<TabSnapshot> {
         self.tabs
             .lock()
             .ok()
-            .and_then(|mut tabs| tabs.remove(tab_id).map(|r| r.snapshot))
+            .and_then(|mut tabs| tabs.remove(tab_id))
     }
 
     pub fn close_all(&self) {
@@ -251,39 +182,11 @@ impl TabRegistry {
             .tabs
             .lock()
             .map_err(|_| "Tab registry lock poisoned".to_owned())?;
-        let record = tabs
+        let snapshot = tabs
             .get_mut(tab_id)
             .ok_or_else(|| format!("Browser tab `{tab_id}` does not exist."))?;
-        f(&mut record.snapshot);
-        Ok(record.snapshot.clone())
-    }
-}
-
-/// Build a CEF `WindowInfo` configured for Chrome Runtime (`RuntimeStyle::CHROME`).
-///
-/// Desktop tabs embed as native child views; headless remote Bot tabs use
-/// windowless rendering.
-pub fn build_cef_window_info(
-    parent_handle: cef::sys::cef_window_handle_t,
-    bounds: TabBounds,
-    headless: bool,
-) -> cef::WindowInfo {
-    let base = cef::WindowInfo {
-        runtime_style: cef::RuntimeStyle::CHROME,
-        ..Default::default()
-    };
-    if headless {
-        let mut info = base.set_as_windowless(parent_handle);
-        info.runtime_style = cef::RuntimeStyle::CHROME;
-        info
-    } else {
-        let rect = cef::Rect {
-            x: bounds.x.round() as i32,
-            y: bounds.y.round() as i32,
-            width: bounds.width.max(1.0).round() as i32,
-            height: bounds.height.max(1.0).round() as i32,
-        };
-        base.set_as_child(parent_handle, &rect)
+        f(snapshot);
+        Ok(snapshot.clone())
     }
 }
 

@@ -1,14 +1,11 @@
 use serde::Serialize;
 use serde_json::json;
-use sha2::Digest;
 use tauri::{Emitter, Manager};
 
 use super::super::tools::{rejected, Failure};
 use super::{oauth, store, tools};
 
 pub const CHANGED_EVENT: &str = "direct-apps://changed";
-const ICON_LIMIT: usize = 512 << 10;
-const MISS_RETRY: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 fn person(webview: &tauri::Webview) -> Result<String, Failure> {
     person_of(webview.label())
@@ -32,64 +29,6 @@ fn http() -> Result<reqwest::Client, Failure> {
 
 fn storage(message: String) -> Failure {
     rejected("apps_storage", message)
-}
-
-#[tauri::command]
-pub async fn direct_apps_icon(app: tauri::AppHandle, url: String) -> Result<String, Failure> {
-    let unusable = || rejected("invalid_request", "That logo can't be shown.");
-    if !url.starts_with("https://") || url.len() > 2048 {
-        return Err(unusable());
-    }
-    let cache = app.path().app_cache_dir().map_err(|_| unusable())?;
-    icon_in(&cache, url).await
-}
-
-async fn icon_in(cache: &std::path::Path, url: String) -> Result<String, Failure> {
-    let unusable = || rejected("invalid_request", "That logo can't be shown.");
-    if !url.starts_with("https://") || url.len() > 2048 {
-        return Err(unusable());
-    }
-    let folder = cache.join("app-logos");
-    let name = format!("{:x}", sha2::Sha256::digest(url.as_bytes()));
-    let file = folder.join(&name);
-    if let Ok(saved) = misty_core::files::fs_async::read_to_string(&file).await {
-        if !saved.is_empty() {
-            return Ok(saved);
-        }
-        let fresh = misty_core::files::fs_async::metadata(&file)
-            .await
-            .and_then(|meta| meta.modified())
-            .ok()
-            .and_then(|at| at.elapsed().ok())
-            .is_some_and(|age| age < MISS_RETRY);
-        if fresh {
-            return Err(unusable());
-        }
-    }
-    let fetched = async {
-        let response = http().ok()?.get(&url).send().await.ok()?;
-        let kind = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .map(|kind| kind.split(';').next().unwrap_or(kind).trim().to_owned())
-            .filter(|kind| kind.starts_with("image/"))?;
-        if !response.status().is_success() {
-            return None;
-        }
-        let bytes = response.bytes().await.ok()?;
-        (!bytes.is_empty() && bytes.len() <= ICON_LIMIT).then(|| {
-            use base64::Engine as _;
-            format!(
-                "data:{kind};base64,{}",
-                base64::engine::general_purpose::STANDARD.encode(&bytes)
-            )
-        })
-    }
-    .await;
-    let _ = misty_core::files::fs_async::create_dir_all(&folder).await;
-    let _ = misty_core::files::fs_async::write(&file, fetched.as_deref().unwrap_or_default()).await;
-    fetched.ok_or_else(unusable)
 }
 
 #[tauri::command]

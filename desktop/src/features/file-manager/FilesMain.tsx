@@ -26,14 +26,14 @@ import {
   type CollectionItem,
   type CollectionZoom,
 } from "@misty/ui";
-import { closedBySystem, disk } from "@/features/files";
+import { closedBySystem, disk } from "@/features/file-access";
 import type { FilesView } from "./FilesToolbar";
-import { fileColumns } from "./FileItems";
+import { fileColumns } from "./views/FileItems";
 import { isMac, keys } from "./key_labels";
 import { placeKey, type FilesPlace } from "./model";
-import { useItemsFocus } from "./use_items_focus";
-import { useDiskAccess } from "./use_disk_grant";
-import { useKeptScroll } from "./use_kept_scroll";
+import { useItemsFocus } from "./views/use_items_focus";
+import { useDiskAccess } from "./settings/use_disk_grant";
+import { useKeptScroll } from "./views/use_kept_scroll";
 
 export interface MainListing {
   status: "loading" | "failed" | "ready";

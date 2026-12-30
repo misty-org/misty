@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { defaultRules, givesMore, openRules, rulesOf, stricter, withPlace } from "./page_rules";
+import { defaultRules, givesMore, openRules, rulesOf, withPlace } from "./page_rules";
 import { permissionsSignPayload } from "./permissions_api";
 
 describe("page rules", () => {
-  it("lets the strictest rule win", () => {
-    expect(stricter("yes", "ask")).toBe("ask");
-    expect(stricter("ask", "no", "yes")).toBe("no");
-    expect(stricter(undefined, undefined)).toBe("yes");
-  });
-
   it("starts a Space with reading allowed and everything else asking", () => {
     for (const page of ["social", "tasks", "library", "work"] as const) {
       const rules = defaultRules[page];

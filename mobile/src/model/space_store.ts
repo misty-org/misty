@@ -23,6 +23,7 @@ import { defaultChatId, type Chat, type Person } from "./chat_types";
 import { keptOnPhone } from "./kept";
 import { onPeopleStatus, statusOf } from "./people_status";
 import { server, ServerError } from "./server";
+import { useSharedBuildChats } from "./shared_build_chats_store";
 import { useShared } from "./shared_store";
 
 const request: SpaceRequest = (path, init) => server(path, init);
@@ -171,8 +172,12 @@ export const useSpaces = create<SpaceState>()(
           set({ records: nextRecords, closed: spaces.filter((_, index) => shut[index]), none: spaces.every((_, index) => shut[index]), invitations, problem: failed && reasonOf(failed.reason) });
           if (before) {
             const { forgetSpace } = useShared.getState();
+            const forgetBuildChats = useSharedBuildChats.getState().forgetSpace;
             for (const oldSpaceId of Object.keys(before)) {
-              if (!nextRecords[oldSpaceId]) forgetSpace(oldSpaceId);
+              if (!nextRecords[oldSpaceId]) {
+                forgetSpace(oldSpaceId);
+                forgetBuildChats(oldSpaceId);
+              }
             }
           }
           show(records);

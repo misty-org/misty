@@ -68,6 +68,9 @@ pub fn build_with_lockdown(
     let (_, permission_mode, skip) = native_mode(&open.policy, reported);
     if skip && lockdown.is_none() {
         spec.arg("--dangerously-skip-permissions");
+    } else if skip && lockdown.is_some_and(|lockdown| lockdown.chat) {
+        // Misty's tool server decides about every call, and nothing else is left to allow.
+        spec.arg("--permission-mode").arg("default");
     } else {
         spec.arg("--permission-mode").arg(permission_mode);
     }

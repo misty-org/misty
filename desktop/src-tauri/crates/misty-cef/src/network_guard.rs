@@ -1,11 +1,11 @@
 //! Network-layer `SiteBlocks` and SSRF guard for Misty's CEF browser.
 //!
 //! Enforced directly inside CEF's `ResourceRequestHandler::on_before_resource_load`
-//! and Misty's Scoped CDP Proxy so even raw `Page.navigate` or `Runtime.evaluate(fetch(...))`
-//! cannot bypass blocked banking/sensitive domains or reach private cloud metadata endpoints.
+//! so even raw `Page.navigate` or `Runtime.evaluate(fetch(...))` cannot bypass blocked
+//! banking/sensitive domains or reach private cloud metadata endpoints.
 
-use misty_core::safety::sites::{METADATA_HOSTS, SENSITIVE_DOMAINS, SENSITIVE_TLDS};
 use ipnet::{Ipv4Net, Ipv6Net};
+use misty_core::safety::sites::{METADATA_HOSTS, SENSITIVE_DOMAINS, SENSITIVE_TLDS};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -36,8 +36,6 @@ pub enum BlockCategory {
 pub struct NetworkPolicy {
     /// Additional domains explicitly blocked by the user.
     pub blocked_sites: HashSet<String>,
-    /// Origins explicitly allowed for local dev preview (e.g. `http://localhost:3000`).
-    pub allowed_local_origins: HashSet<String>,
     /// Whether sensitive banking/crypto/adult domains are blocked for agents.
     pub block_sensitive_for_agents: bool,
     /// Whether private-network / cloud-metadata SSRF targets are blocked for agents.
@@ -84,7 +82,6 @@ impl Default for NetworkGuard {
         Self {
             policy: Mutex::new(NetworkPolicy {
                 blocked_sites: HashSet::new(),
-                allowed_local_origins: HashSet::new(),
                 block_sensitive_for_agents: true,
                 block_ssrf_for_agents: true,
             }),
@@ -101,28 +98,6 @@ impl NetworkGuard {
                 .into_iter()
                 .filter_map(|s| normalize_domain(&s))
                 .collect();
-        }
-    }
-
-    pub fn allow_local_preview_origin(&self, origin: &str) {
-        if let Ok(url) = Url::parse(origin) {
-            if matches!(url.scheme(), "http" | "https") {
-                if let Ok(mut policy) = self.policy.lock() {
-                    policy
-                        .allowed_local_origins
-                        .insert(url.origin().ascii_serialization());
-                }
-            }
-        }
-    }
-
-    pub fn revoke_local_preview_origin(&self, origin: &str) {
-        if let Ok(url) = Url::parse(origin) {
-            if let Ok(mut policy) = self.policy.lock() {
-                policy
-                    .allowed_local_origins
-                    .remove(&url.origin().ascii_serialization());
-            }
         }
     }
 
@@ -217,7 +192,6 @@ impl NetworkGuard {
         };
 
         let host_lower = host.trim_end_matches('.').to_ascii_lowercase();
-        let origin = url.origin().ascii_serialization();
 
         let policy = match self.policy.lock() {
             Ok(guard) => guard.clone(),
@@ -229,10 +203,7 @@ impl NetworkGuard {
             }
         };
 
-        // Always allow explicitly authorized local preview origins (e.g. dev server).
-        let is_allowed_local = policy.allowed_local_origins.contains(&origin);
-
-        if is_agent && policy.block_ssrf_for_agents && !is_allowed_local {
+        if is_agent && policy.block_ssrf_for_agents {
             if let Some(reason) = self.check_ssrf_host(&host_lower) {
                 return BlockDecision::Block {
                     reason,
@@ -439,7 +410,7 @@ mod tests {
     }
 
     #[test]
-    fn allows_human_chrome_urls_and_explicit_local_preview() {
+    fn allows_human_chrome_urls() {
         let guard = NetworkGuard::default();
         assert_eq!(
             guard.check_url("chrome://extensions", false),
@@ -449,13 +420,6 @@ mod tests {
             guard.check_url("https://www.chase.com", false),
             BlockDecision::Allow
         );
-
-        guard.allow_local_preview_origin("http://localhost:5173");
-        assert_eq!(
-            guard.check_url("http://localhost:5173/dashboard", true),
-            BlockDecision::Allow
-        );
-        guard.revoke_local_preview_origin("http://localhost:5173");
         assert!(matches!(
             guard.check_url("http://localhost:5173/dashboard", true),
             BlockDecision::Block {
