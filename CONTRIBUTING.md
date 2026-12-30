@@ -39,6 +39,7 @@ Coding agents read [AGENTS.md](AGENTS.md), which also has the product rules.
 ```sh
 git clone https://github.com/misty-org/misty-ui.git
 git clone https://github.com/misty-org/misty.git
+(cd misty-ui && npm ci)
 cd misty
 npm ci
 npm run tauri dev

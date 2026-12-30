@@ -35,6 +35,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: misty/package-lock.json
+      # The library's code is read from its own folder, so it needs its own packages too.
+      - &install-ui
+        run: npm ci
+        working-directory: misty-ui
       - &install
         run: npm ci
         working-directory: misty
@@ -52,6 +56,7 @@ jobs:
       - *misty
       - *misty-ui
       - *node
+      - *install-ui
       - *install
       # misty-agents builds its terminal engine with Zig.
       - run: brew install zig@0.16 && echo "$(brew --prefix zig@0.16)/bin" >> "$GITHUB_PATH"
