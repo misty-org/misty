@@ -43,6 +43,7 @@ import {
   useConfirmDelete,
   type WorkbenchRow,
 } from "@misty/ui";
+import { SidebarMigrationCard } from "@/features/migrations";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import type { SpaceProjectWorkflow } from "@misty/work/tasks/project_types";
 import { tasksAPI, useWindowSpace } from "@/features/spaces";
@@ -487,6 +488,7 @@ export function WorkflowsSidebar({ onOpen }: { onOpen?(view: WorkspaceView): voi
           />
         ) : null}
       </div>
+      <SidebarMigrationCard surface="automations" />
     </div>
   );
 }
