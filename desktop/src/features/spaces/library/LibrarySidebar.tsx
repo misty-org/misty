@@ -22,6 +22,7 @@ import {
   SearchField,
   Text,
 } from "@misty/ui";
+import { SidebarMigrationCard } from "@/features/migrations";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { docTypeMeta } from "@/features/spaces/artifacts/doc_types";
 import { prefetchLibraryArtifact } from "./library_warmup";
@@ -442,6 +443,7 @@ export function LibrarySidebar({ place }: { place: LibraryPlace }) {
           Trash
         </NavRow>
       </div>
+      <SidebarMigrationCard surface="library" />
     </div>
   );
 }

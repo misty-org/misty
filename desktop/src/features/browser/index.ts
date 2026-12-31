@@ -34,4 +34,5 @@ export {
 } from "./media/page_media";
 export type { PlayingPage } from "./media/page_media";
 export { BrowserSection } from "./settings/BrowserSection";
+export { BrowserMigrationDialog } from "./settings/BrowserMigrationDialog";
 export { WebsiteDataSection } from "./settings/WebsiteDataSection";

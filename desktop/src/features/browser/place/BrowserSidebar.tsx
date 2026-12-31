@@ -7,6 +7,7 @@ import {
   BrowserSidebarTabs,
   RenameItemDialog,
 } from "@misty/ui";
+import { SidebarMigrationCard } from "@/features/migrations";
 import { TabIcon } from "@/features/browser/WebTabs";
 import { editAddress, newTab } from "./browser_actions";
 import { useBrowserDialogs } from "./BrowserDialogs";
@@ -43,7 +44,15 @@ export function BrowserSidebar() {
   const { dialog: favoriteDialog, ...favorites } = useFavorites(tab);
   const pinned = usePinnedExtensions();
   return (
-    <BrowserSidebarFrame data-browser-shortcuts="sidebar" foot={pinned}>
+    <BrowserSidebarFrame
+      data-browser-shortcuts="sidebar"
+      foot={
+        <div className="grid gap-1">
+          {pinned}
+          <SidebarMigrationCard surface="browser" />
+        </div>
+      }
+    >
       <BrowserSidebarAddress site={tab ? hostAddress(tab.url) : ""} onOpen={editAddress}>
         <SiteInfo tab={tab} />
         <SignInsButton />

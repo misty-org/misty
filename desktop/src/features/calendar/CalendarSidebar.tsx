@@ -1,8 +1,19 @@
-import { useState, type ReactNode } from "react";
+import { useState, type PointerEvent, type ReactNode } from "react";
 import { CalendarPlus, SlidersHorizontal } from "lucide-react";
-import { IconButton, ListRow, MonthGrid, SectionHeading, TagDot, type DayString } from "@misty/ui";
-import { calendarKindIds, calendarKinds, type CalendarKindId } from "./calendar_kinds";
+import {
+  IconButton,
+  ListRow,
+  MenuSubmenu,
+  MonthGrid,
+  SectionHeading,
+  TagDot,
+  type DayString,
+} from "@misty/ui";
+import { SidebarMigrationCard } from "@/features/migrations";
+import { calendarKindIds, calendarKinds, colorOfKind, type CalendarKindId } from "./calendar_kinds";
 import type { CalendarTask } from "./calendar_tasks";
+import type { CalendarLook } from "./calendar_view";
+import { ColorChoices } from "./ColorChoices";
 
 /** How many tasks to plan are listed until the rest are asked for. */
 const fewTasks = 12;
@@ -13,6 +24,7 @@ function TasksToPlan(props: {
   openTaskId: string | null;
   onOpenTask: (taskId: string) => void;
   onPlanTask: (taskId: string) => void;
+  onDragTask: (press: PointerEvent<HTMLElement>, task: CalendarTask) => void;
 }) {
   const [all, setAll] = useState(false);
   const shown = all ? props.tasks : props.tasks.slice(0, fewTasks);
@@ -27,6 +39,7 @@ function TasksToPlan(props: {
           description={`${task.key} in ${task.place}`}
           selected={task.id === props.openTaskId}
           onOpen={() => props.onOpenTask(task.id)}
+          onPointerDown={(press) => props.onDragTask(press, task)}
           trailing={
             <IconButton
               label={`Plan time for ${task.key}`}
@@ -49,13 +62,16 @@ export function CalendarSidebar(props: {
   /** The days the calendar draws, or none for a whole month. */
   band?: { from: DayString; to: DayString };
   onPick: (day: DayString) => void;
-  hidden: ReadonlyArray<CalendarKindId>;
+  look: CalendarLook;
   onToggle: (kind: CalendarKindId) => void;
+  onColor: (kind: CalendarKindId, color: number) => void;
   onUsableHours: () => void;
   toPlan: readonly CalendarTask[];
   openTaskId: string | null;
   onOpenTask: (taskId: string) => void;
   onPlanTask: (taskId: string) => void;
+  /** Takes hold of a task, to put it on a day or at an hour. */
+  onDragTask: (press: PointerEvent<HTMLElement>, task: CalendarTask) => void;
   /** Live search results shown in place of the sidebar body while typing. */
   search?: ReactNode;
 }) {
@@ -74,14 +90,17 @@ export function CalendarSidebar(props: {
           value={props.day}
           band={props.band}
           today={props.today}
+          weekStart={props.look.weekStart}
+          weekNumbers={props.look.weekNumbers}
           onPick={props.onPick}
         />
       </div>
       <div className="flex flex-col">
         <SectionHeading title="Calendars" />
         {calendarKindIds.map((id) => {
-          const shown = !props.hidden.includes(id);
-          const { label, color } = calendarKinds[id];
+          const shown = !props.look.hidden.includes(id);
+          const { label } = calendarKinds[id];
+          const color = colorOfKind(id, props.look.colors);
           return (
             <ListRow
               key={id}
@@ -89,6 +108,11 @@ export function CalendarSidebar(props: {
               leading={<TagDot shape="square" hollow={!shown} color={color} label={label} />}
               aria-pressed={shown}
               onOpen={() => props.onToggle(id)}
+              menu={
+                <MenuSubmenu label="Color" width="sm">
+                  <ColorChoices color={color} onPick={(tone) => props.onColor(id, tone)} />
+                </MenuSubmenu>
+              }
             />
           );
         })}
@@ -99,9 +123,11 @@ export function CalendarSidebar(props: {
           openTaskId={props.openTaskId}
           onOpenTask={props.onOpenTask}
           onPlanTask={props.onPlanTask}
+          onDragTask={props.onDragTask}
         />
       ) : null}
       <ListRow label="Usable hours" leading={SlidersHorizontal} onOpen={props.onUsableHours} />
+      <SidebarMigrationCard surface="calendar" />
     </div>
   );
 }

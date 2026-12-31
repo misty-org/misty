@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SidebarMigrationCard } from "@/features/migrations";
 import { SpaceInvitations } from "@/features/spaces";
 
 function SidebarHead({ children }: { children: ReactNode }) {
@@ -45,6 +46,7 @@ export function SpaceSidebarLayout({
         </div>
         {children}
       </nav>
+      <SidebarMigrationCard surface="social" />
     </>
   );
 }

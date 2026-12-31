@@ -7,3 +7,5 @@ export { usePublishableBranch } from "./code-review/publishable";
 export { UnifiedTasksPage } from "./tasks/UnifiedTasksPage";
 export { setTasksSidebarHost, useTasksSidebarHost } from "./tasks/tasks_sidebar_host";
 export { DocumentSearchDialog, openDocumentSearchDialog } from "./library/DocumentSearchDialog";
+export { LibraryMigrationDialog } from "./library/LibraryMigrationDialog";
+export { SocialMigrationDialog } from "./chat/SocialMigrationDialog";
