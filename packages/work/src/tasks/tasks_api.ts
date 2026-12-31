@@ -12,6 +12,7 @@ import type {
   TeamRole,
   TeamSetup,
   TaskLabel,
+  TaskText,
   TaskRelationKind,
   TaskTemplate,
   TaskWithin,
@@ -91,7 +92,11 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
     const query = new URLSearchParams({ scope: "archived", ...within });
     return spaceRequest<{ tasks: SpaceTask[] }>(`${space(spaceId)}/tasks?${query}`);
   },
-  updateLabel: (spaceId: string, labelId: string, input: { name?: string; tone?: number }) =>
+  updateLabel: (
+    spaceId: string,
+    labelId: string,
+    input: { name?: string; tone?: number; description?: string; group?: string },
+  ) =>
     spaceRequest<TaskLabel>(
       `${space(spaceId)}/task-labels/${encodeURIComponent(labelId)}`,
       json("PATCH", input),
@@ -100,10 +105,40 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
     spaceRequest(`${space(spaceId)}/task-labels/${encodeURIComponent(labelId)}`, {
       method: "DELETE",
     }),
+  /** Puts another label on everything that has this one, which goes. */
+  mergeLabel: (spaceId: string, labelId: string, into: string) =>
+    spaceRequest(
+      `${space(spaceId)}/task-labels/${encodeURIComponent(labelId)}/merge`,
+      json("POST", { into }),
+    ),
+  /** What a task's description said before, the newest first. */
+  descriptions: (spaceId: string, taskId: string) =>
+    spaceRequest<{ descriptions: TaskText[] }>(`${task(spaceId, taskId)}/descriptions`),
   task: (spaceId: string, taskId: string) =>
     spaceRequest<TaskDetail>(`${space(spaceId)}/tasks/${encodeURIComponent(taskId)}`),
   createTask: (spaceId: string, input: TaskChange & { team_id: string; title: string }) =>
     spaceRequest<SpaceTask>(`${space(spaceId)}/tasks`, json("POST", input)),
+  importTasksBatch: (
+    spaceId: string,
+    input: {
+      import_batch_id: string;
+      team_id: string;
+      source: string;
+      tasks: (TaskChange & { title: string })[];
+    },
+  ) =>
+    spaceRequest<{
+      batch_id: string;
+      imported_count: number;
+      skipped_count: number;
+      already_ran: boolean;
+      tasks: SpaceTask[];
+    }>(`${space(spaceId)}/tasks/import`, json("POST", input)),
+  undoTaskImportBatch: (spaceId: string, batchId: string) =>
+    spaceRequest<{ batch_id: string; removed_count: number }>(
+      `${space(spaceId)}/tasks/import/${encodeURIComponent(batchId)}`,
+      { method: "DELETE" },
+    ),
   updateTask: (spaceId: string, taskId: string, change: TaskChange) =>
     spaceRequest<SpaceTask>(
       `${space(spaceId)}/tasks/${encodeURIComponent(taskId)}`,
@@ -188,6 +223,10 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
       cycle_weekday?: number;
       cycle_started?: boolean;
       cycle_done?: boolean;
+      close_after_months?: number;
+      archive_after_months?: number;
+      close_parents?: boolean;
+      close_subtasks?: boolean;
       time_zone?: string;
       include_subtasks?: boolean;
       columns?: { id: string; name: string; kind: string }[];

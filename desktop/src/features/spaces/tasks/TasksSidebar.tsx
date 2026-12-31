@@ -30,6 +30,7 @@ import {
   RowTools,
   Text,
 } from "@misty/ui";
+import { SidebarMigrationCard } from "@/features/migrations";
 import { spaceNavigationName } from "@/features/spaces";
 import { chatSectionClass, sidebarMarkSlotClass } from "@/features/spaces/sidebar";
 import { inboxUnread } from "@misty/work/tasks/inbox_words";
@@ -214,34 +215,37 @@ export function TasksSidebar({
 }) {
   const unread = inboxUnread(s.work.inbox);
   return (
-    <nav
-      aria-label="Tasks"
-      className={
-        flush
-          ? "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          : "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      }
-    >
-      <div className={chatSectionClass}>
-        {ownPlaces
-          .filter(({ kind }) => kind !== "reviews" || reviews)
-          .map(({ kind, Icon }) => (
-            <PlaceRow
-              key={kind}
-              icon={Icon}
-              label={placeNames[kind]}
-              shortcut={placeShortcut(kind)}
-              current={s.scope.kind === kind}
-              count={kind === "inbox" ? unread : 0}
-              countLabel="unread"
-              bright={kind === "inbox" && unread > 0}
-              onClick={() => s.go({ kind })}
-            />
-          ))}
-      </div>
-      <SidebarFavorites s={s} a={a} />
-      <SpacePlaces s={s} />
-      <SidebarTeams s={s} />
-    </nav>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <nav
+        aria-label="Tasks"
+        className={
+          flush
+            ? "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        }
+      >
+        <div className={chatSectionClass}>
+          {ownPlaces
+            .filter(({ kind }) => kind !== "reviews" || reviews)
+            .map(({ kind, Icon }) => (
+              <PlaceRow
+                key={kind}
+                icon={Icon}
+                label={placeNames[kind]}
+                shortcut={placeShortcut(kind)}
+                current={s.scope.kind === kind}
+                count={kind === "inbox" ? unread : 0}
+                countLabel="unread"
+                bright={kind === "inbox" && unread > 0}
+                onClick={() => s.go({ kind })}
+              />
+            ))}
+        </div>
+        <SidebarFavorites s={s} a={a} />
+        <SpacePlaces s={s} />
+        <SidebarTeams s={s} />
+      </nav>
+      <SidebarMigrationCard surface="tasks" />
+    </div>
   );
 }

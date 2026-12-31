@@ -3,6 +3,7 @@ import type { WorkbenchItem } from "@misty/ui";
 import { LinkRepositoryDialog, NewTeamDialog } from "./NewTeamDialog";
 import { NewProjectDialog } from "./NewProjectDialog";
 import { NewTaskDialog } from "./NewTaskDialog";
+import { TasksMigrationDialog } from "./TasksMigrationDialog";
 import { TeamSettings } from "./TeamSettings";
 import { TaskCommandMenu } from "./TaskCommandMenu";
 import {
@@ -69,6 +70,7 @@ export function TasksDialogs({
   const { data, people, team, teams, working, creating, go } = s;
   return (
     <>
+      <TasksMigrationDialog s={s} />
       {linking?.can_manage ? (
         <LinkRepositoryDialog
           key={linking.id}
