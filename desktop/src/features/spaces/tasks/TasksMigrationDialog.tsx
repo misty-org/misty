@@ -93,7 +93,6 @@ export function TasksMigrationDialog({ s }: { s: TasksPageState }) {
       size="lg"
       title="Import tasks"
       description="Bring existing issues into a team in this Space. External tools are read-only."
-      contextBadge={spaceNavigationName(s.space)}
       sources={TASK_SOURCES}
       selectedSourceId={m.source}
       onSelectSource={(next) => m.setSource(next as TasksMigrationSourceId | null)}

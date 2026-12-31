@@ -121,7 +121,6 @@ export function SessionImportDialog() {
       size="lg"
       title="Import projects & agents"
       description="Read-only import from local editors and agent tools. Keys and secrets are never copied."
-      contextBadge="Personal"
       sources={sources}
       selectedSourceId={m.source}
       onSelectSource={handleSelectSource}

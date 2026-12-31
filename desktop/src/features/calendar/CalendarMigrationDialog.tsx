@@ -286,7 +286,6 @@ export function CalendarMigrationDialog() {
       size="lg"
       title="Import calendar"
       description="Import events with recurring rules and timezones into your personal Calendar."
-      contextBadge="Personal"
       sources={CALENDAR_SOURCES}
       selectedSourceId={source}
       onSelectSource={(next) => {

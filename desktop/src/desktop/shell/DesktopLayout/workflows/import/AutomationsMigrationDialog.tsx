@@ -302,7 +302,6 @@ export function AutomationsMigrationDialog() {
       size="lg"
       title="Import automations"
       description="Imported workflows are always saved as local drafts and never auto-deployed."
-      contextBadge="Local drafts"
       sources={AUTOMATION_SOURCES}
       selectedSourceId={source}
       onSelectSource={(next) => {

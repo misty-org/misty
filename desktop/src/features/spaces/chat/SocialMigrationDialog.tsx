@@ -188,7 +188,6 @@ export function SocialMigrationDialog() {
       size="lg"
       title="Import channels"
       description="Channel-only import requiring Space channel-manage permission. DMs are skipped and no fake user accounts are created."
-      contextBadge={space ? spaceNavigationName(space) : "No Space"}
       sources={SOCIAL_SOURCES}
       selectedSourceId={source}
       onSelectSource={(next) => {

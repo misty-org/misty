@@ -269,7 +269,6 @@ export function LibraryMigrationDialog() {
       size="lg"
       title="Import to Library"
       description="Import notes, notebooks, tables, and Office documents into this Space's Library."
-      contextBadge={space ? spaceNavigationName(space) : "No Space"}
       sources={LIBRARY_SOURCES}
       selectedSourceId={source}
       onSelectSource={(next) => {

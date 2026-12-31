@@ -280,7 +280,6 @@ export function BrowserMigrationDialog() {
       size="lg"
       title="Import browser profile"
       description="Copy bookmarks, extension lists, recent history, or opt-in local cookies into Misty Browser. Saved passwords are never copied or synced."
-      contextBadge="This computer only"
       sources={sources}
       selectedSourceId={selectedSourceId}
       onSelectSource={(next) => void handleSelectSource(next)}
