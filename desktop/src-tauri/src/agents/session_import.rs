@@ -13,6 +13,8 @@
 
 #[path = "session_import_parse.rs"]
 mod parse;
+#[path = "session_import_transcripts.rs"]
+mod transcripts;
 #[path = "session_import_record.rs"]
 pub mod record;
 #[path = "session_import_setup.rs"]
@@ -350,6 +352,10 @@ fn discover_sessions_blocking(
             let label = match engine {
                 CliSessionEngine::Claude => "Claude Code",
                 CliSessionEngine::Codex => "Codex",
+                CliSessionEngine::Gemini => "Gemini CLI",
+                CliSessionEngine::OpenCode => "OpenCode",
+                CliSessionEngine::Cursor => "Cursor",
+                CliSessionEngine::Cline => "Cline",
             };
             warnings.push(format!(
                 "Skipped {unreadable} unreadable {label} session {}.",
@@ -364,6 +370,88 @@ fn discover_sessions_blocking(
         3,
     );
     scan_engine(CliSessionEngine::Codex, roots.codex_sessions.as_deref(), 4);
+
+    // Read-only transcript sources (Gemini CLI, OpenCode, Cline, Cursor composer history)
+    let mut push_readonly = |engine: CliSessionEngine, rel: String, parsed: parse::ParsedSession| {
+        if parsed.turns.is_empty() || !seen_keys.insert((engine, parsed.session_id.clone())) {
+            return;
+        }
+        let (folder, folder_name, folder_exists, folder_linked, is_git) = inspect_folder(
+            parsed.cwd.as_deref().unwrap_or(""),
+            protected,
+            home.as_deref(),
+            &linked_folders,
+        );
+        let repository = Some(Path::new(&folder))
+            .filter(|_| folder_exists && is_git)
+            .and_then(misty_core::files::looks::repository_folder)
+            .map(|main| plain_path(&main))
+            .filter(|main| check_root(main, protected, home.as_deref()).is_ok())
+            .map(|main| main.to_string_lossy().into_owned());
+        let existing_conversation_id = existing
+            .get(&(engine.as_str().to_owned(), parsed.session_id.clone()))
+            .cloned();
+        let message_count = parsed
+            .turns
+            .iter()
+            .map(|turn| 1 + usize::from(!turn.assistant_parts.is_empty()))
+            .sum();
+        sessions.push(DiscoveredCliSession {
+            engine,
+            session_id: parsed.session_id,
+            relative_path: rel,
+            folder,
+            folder_name,
+            folder_exists,
+            folder_linked,
+            is_git,
+            repository,
+            title: parsed.title,
+            first_prompt: parsed.first_prompt,
+            turn_count: parsed.turns.len(),
+            message_count,
+            created_at_ms: parsed.created_at_ms,
+            updated_at_ms: parsed.updated_at_ms,
+            model: parsed.model,
+            already_imported: existing_conversation_id.is_some(),
+            existing_conversation_id,
+        });
+    };
+
+    for (engine, depth) in [
+        (CliSessionEngine::Gemini, 4usize),
+        (CliSessionEngine::OpenCode, 4usize),
+        (CliSessionEngine::Cline, 3usize),
+    ] {
+        if !engines.contains(&engine) {
+            continue;
+        }
+        let Some(root) = transcripts::extra_transcript_root(engine) else {
+            continue;
+        };
+        for (_, path) in transcripts::collect_json_under_root(&root, depth) {
+            let Some(rel) = relative_slash_path(&root, &path) else {
+                continue;
+            };
+            let parsed = match engine {
+                CliSessionEngine::Gemini => transcripts::parse_gemini_transcript(&path),
+                CliSessionEngine::OpenCode => transcripts::parse_opencode_transcript(&path),
+                CliSessionEngine::Cline => transcripts::parse_cline_transcript(&path),
+                _ => continue,
+            };
+            if let Ok(parsed) = parsed {
+                push_readonly(engine, rel, parsed);
+            }
+        }
+    }
+
+    if engines.contains(&CliSessionEngine::Cursor) {
+        if let Some(cursor_root) = transcripts::extra_transcript_root(CliSessionEngine::Cursor) {
+            for (composer_key, parsed) in transcripts::discover_cursor_composer_sessions(&cursor_root) {
+                push_readonly(CliSessionEngine::Cursor, composer_key, parsed);
+            }
+        }
+    }
 
     sessions.sort_by(|a, b| {
         b.updated_at_ms
@@ -402,22 +490,55 @@ fn import_one_item(
     };
 
     let Some(engine) = CliSessionEngine::parse(&item.engine) else {
-        return fail("Only Claude Code and Codex sessions can be imported.".into());
+        return fail("Unsupported agent session source.".into());
     };
-    let root = match engine {
-        CliSessionEngine::Claude => roots.claude_projects.as_deref(),
-        CliSessionEngine::Codex => roots.codex_sessions.as_deref(),
-    };
-    let Some(root) = root else {
-        return fail("Session directory was not found on this computer.".into());
-    };
-    let file_path = match resolve_contained_jsonl(root, &item.relative_path) {
-        Ok(path) => path,
-        Err(error) => return fail(error),
-    };
-    let parsed = match parse_session_file(engine, &file_path) {
-        Ok(parsed) => parsed,
-        Err(error) => return fail(error),
+    let parsed = match engine {
+        CliSessionEngine::Claude | CliSessionEngine::Codex => {
+            let root = match engine {
+                CliSessionEngine::Claude => roots.claude_projects.as_deref(),
+                CliSessionEngine::Codex => roots.codex_sessions.as_deref(),
+                _ => None,
+            };
+            let Some(root) = root else {
+                return fail("Session directory was not found on this computer.".into());
+            };
+            let file_path = match resolve_contained_jsonl(root, &item.relative_path) {
+                Ok(path) => path,
+                Err(error) => return fail(error),
+            };
+            match parse_session_file(engine, &file_path) {
+                Ok(parsed) => parsed,
+                Err(error) => return fail(error),
+            }
+        }
+        CliSessionEngine::Gemini | CliSessionEngine::OpenCode | CliSessionEngine::Cline => {
+            let Some(root) = transcripts::extra_transcript_root(engine) else {
+                return fail("Transcript directory was not found on this computer.".into());
+            };
+            let file_path = match transcripts::resolve_contained_json(&root, &item.relative_path) {
+                Ok(path) => path,
+                Err(error) => return fail(error),
+            };
+            let parsed_res = match engine {
+                CliSessionEngine::Gemini => transcripts::parse_gemini_transcript(&file_path),
+                CliSessionEngine::OpenCode => transcripts::parse_opencode_transcript(&file_path),
+                CliSessionEngine::Cline => transcripts::parse_cline_transcript(&file_path),
+                _ => unreachable!(),
+            };
+            match parsed_res {
+                Ok(parsed) => parsed,
+                Err(error) => return fail(error),
+            }
+        }
+        CliSessionEngine::Cursor => {
+            let Some(root) = transcripts::extra_transcript_root(CliSessionEngine::Cursor) else {
+                return fail("Cursor storage was not found on this computer.".into());
+            };
+            match transcripts::load_cursor_composer_session(&root, &item.relative_path) {
+                Ok(parsed) => parsed,
+                Err(error) => return fail(error),
+            }
+        }
     };
     if parsed.turns.is_empty() {
         return fail("This session has no messages to import.".into());
@@ -507,6 +628,10 @@ fn import_one_item(
         && match engine {
             CliSessionEngine::Claude => same_original_folder,
             CliSessionEngine::Codex => true,
+            CliSessionEngine::Gemini
+            | CliSessionEngine::OpenCode
+            | CliSessionEngine::Cursor
+            | CliSessionEngine::Cline => false,
         };
 
     let write_res = (|| -> Result<(), String> {
@@ -634,6 +759,10 @@ pub async fn agent_sessions_discover(
         _ => {
             engine_filter.insert(CliSessionEngine::Claude);
             engine_filter.insert(CliSessionEngine::Codex);
+            engine_filter.insert(CliSessionEngine::Gemini);
+            engine_filter.insert(CliSessionEngine::OpenCode);
+            engine_filter.insert(CliSessionEngine::Cursor);
+            engine_filter.insert(CliSessionEngine::Cline);
         }
     }
     let limit = limit.unwrap_or(MAX_DISCOVER_RESULTS);

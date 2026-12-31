@@ -1,465 +1,303 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { create } from "zustand";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  notify,
-} from "@misty/ui";
-import { useAuth } from "@/features/account";
-import { agentAccountId } from "@/features/agents/run_events";
-import { setBrowserWebviewsSuspended } from "@/features/app-windows";
-import { invoke } from "@/native/invoke";
-import {
-  cliSessionKey,
-  discoverCliSessions,
-  groupDiscoveredSessions,
-  importSetup,
-  listImports,
-  projectOf,
-  type DiscoveredCliSession,
-  type ImportSummary,
-  type ImportedSessionResult,
-  type SetupResult,
-} from "@/native/session_import";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { buildThreadPath } from "./build_threads";
-import {
-  EarlierImports,
-  ImportSetupConfirm,
-  ImportSetupList,
-  ImportSetupResults,
-} from "./list/ImportSetup";
-import { undoWholeImport } from "./list/undo_import";
-import {
-  normalizeRepositoryPath,
-  repositoryNameFromPath,
-  useRepositoryRegistry,
-} from "./repository_registry";
-import { KEEP_ORIGINAL_TARGET, SessionImportConfirmStep } from "./SessionImportConfirmStep";
+import { useMemo } from "react";
+import { History, Layers } from "lucide-react";
+import { MigrationDialog, Surface, Text, type MigrationSourceItem } from "@misty/ui";
+import { closeMigrationModal, openMigrationModal } from "@/features/migrations";
+import { cliSessionKey } from "@/native/session_import";
+import { EarlierImports, ImportSetupConfirm, ImportSetupList, ImportSetupResults } from "./list/ImportSetup";
+import { normalizeRepositoryPath } from "./repository_registry";
+import { AgentProjectsImportPanel } from "./AgentProjectsImportPanel";
+import { SessionImportConfirmStep } from "./SessionImportConfirmStep";
 import { SessionImportResultStep } from "./SessionImportResultStep";
-import {
-  SessionImportSelectStep,
-  type EngineFilter,
-  type ImportView,
-} from "./SessionImportSelectStep";
-import { failureText } from "./worktrees";
-import { useSetupImport } from "./use_setup_import";
-import { importSessionBatches } from "./import_session_batches";
+import { SessionImportSelectStep, type ImportView } from "./SessionImportSelectStep";
+import { useAgentMigration, type AgentMigrationSource } from "./use_agent_migration";
 
-type WizardStep = "select" | "confirm" | "importing" | "complete";
-
-interface SessionImportDialogStore {
-  open: boolean;
-  setOpen(open: boolean): void;
-}
-
-export const useSessionImportDialogStore = create<SessionImportDialogStore>((set) => ({
-  open: false,
-  setOpen: (open) => set({ open }),
-}));
-
-export function openSessionImportDialog(): void {
-  useSessionImportDialogStore.getState().setOpen(true);
+export function openSessionImportDialog(source?: AgentMigrationSource): void {
+  openMigrationModal("agents", source ?? null);
 }
 
 export function closeSessionImportDialog(): void {
-  useSessionImportDialogStore.getState().setOpen(false);
-}
-
-function matchesSessionQuery(session: DiscoveredCliSession, rawQuery: string): boolean {
-  const trimmed = rawQuery.trim().toLowerCase();
-  if (!trimmed) return true;
-  const terms = trimmed.split(/\s+/).filter(Boolean);
-  const haystack =
-    `${session.title} ${session.firstPrompt} ${session.folderName} ${session.folder} ${session.engine}`.toLowerCase();
-  return terms.every((term) => haystack.includes(term));
+  closeMigrationModal();
 }
 
 export function SessionImportDialog() {
-  const open = useSessionImportDialogStore((state) => state.open);
-  const setOpen = useSessionImportDialogStore((state) => state.setOpen);
-  const { user } = useAuth();
-  const { account, profile, windowId } = useNavigationOwner();
-  const accountId = user?.id || account || agentAccountId() || "";
-  const scope = globalScopeKey(account || accountId, profile, windowId);
-  const repositories = useRepositoryRegistry(scope);
+  const m = useAgentMigration();
 
-  const [step, setStep] = useState<WizardStep>("select");
-  const [loading, setLoading] = useState(false);
-  const [discoverError, setDiscoverError] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
-  const [sessions, setSessions] = useState<DiscoveredCliSession[]>([]);
-  const [engineFilter, setEngineFilter] = useState<EngineFilter>("all");
-  const [query, setQuery] = useState("");
-  const [showImported, setShowImported] = useState(true);
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
-  const [folderOverrides, setFolderOverrides] = useState<Record<string, string>>({});
-  const [grantingFolder, setGrantingFolder] = useState<string | null>(null);
-  const [linkedFolders, setLinkedFolders] = useState<Set<string>>(() => new Set());
-  const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
-  const [importResults, setImportResults] = useState<ImportedSessionResult[]>([]);
-  const [view, setView] = useState<ImportView>("chats");
-  const [setupResults, setSetupResults] = useState<SetupResult[]>([]);
-  const [imports, setImports] = useState<ImportSummary[]>([]);
-  const [importId, setImportId] = useState<string | null>(null);
-  const [undoing, setUndoing] = useState<string | null>(null);
-  const {
-    setup,
-    setupLoading,
-    setupError,
-    setupKeys,
-    selectedSetup,
-    setupTargetName,
-    setSetupTarget,
-    toggleSetup,
-    clearSetup,
-    lookAgain,
-  } = useSetupImport(open, accountId);
-  /** Folders given access in this dialog. Undoing the import takes that back too. */
-  const allowedHere = useRef(new Set<string>());
-
-  useEffect(() => {
-    setBrowserWebviewsSuspended(open, "session-import-dialog");
-    return () => setBrowserWebviewsSuspended(false, "session-import-dialog");
-  }, [open]);
-
-  const runDiscover = useCallback(async () => {
-    setLoading(true);
-    setDiscoverError(null);
-    try {
-      const response = await discoverCliSessions({ account: accountId || undefined });
-      setSessions(response.sessions);
-      setWarnings(response.warnings);
-      const linked = new Set<string>();
-      for (const s of response.sessions) {
-        if (s.folderLinked && s.folder) linked.add(normalizeRepositoryPath(s.folder));
-      }
-      setLinkedFolders(linked);
-    } catch (reason) {
-      setDiscoverError(failureText(reason));
-    } finally {
-      setLoading(false);
-    }
-  }, [accountId]);
-
-  const readImports = useCallback(async () => {
-    setImports(await listImports(accountId || undefined).catch(() => []));
-  }, [accountId]);
-
-  useEffect(() => {
-    if (!open) {
-      setView("chats");
-      clearSetup();
-      setSetupResults([]);
-      setImportId(null);
-      allowedHere.current.clear();
-      setStep("select");
-      setQuery("");
-      setEngineFilter("all");
-      setSelectedKeys(new Set());
-      setFolderOverrides({});
-      setImportResults([]);
-      setImportProgress({ done: 0, total: 0 });
-      return;
-    }
-    void runDiscover();
-    void readImports();
-  }, [clearSetup, open, readImports, runDiscover]);
-
-  const undo = async (id: string) => {
-    setUndoing(id);
-    const done = await undoWholeImport(scope, accountId, id);
-    setUndoing(null);
-    if (!done) return;
-    if (step === "complete") {
-      setOpen(false);
-      return;
-    }
-    void readImports();
-    void runDiscover();
-    lookAgain();
-  };
-
-  const visibleSessions = useMemo(
-    () =>
-      sessions.filter((session) => {
-        if (engineFilter !== "all" && session.engine !== engineFilter) return false;
-        if (!showImported && session.alreadyImported) return false;
-        return matchesSessionQuery(session, query);
-      }),
-    [engineFilter, query, sessions, showImported],
-  );
-
-  const visibleImportable = useMemo(
-    () => visibleSessions.filter((session) => !session.alreadyImported),
-    [visibleSessions],
-  );
-
-  const groups = useMemo(() => groupDiscoveredSessions(visibleSessions), [visibleSessions]);
-
-  const selectedSessions = useMemo(
-    () => sessions.filter((s) => !s.alreadyImported && selectedKeys.has(cliSessionKey(s))),
-    [selectedKeys, sessions],
-  );
-
-  const selectedGroups = useMemo(
-    () => groupDiscoveredSessions(selectedSessions),
-    [selectedSessions],
-  );
-
-  const repoByPath = useMemo(() => {
-    const map = new Map<string, (typeof repositories)[number]>();
-    for (const repo of repositories) {
-      if (repo.executionHostId === "local" && !repo.hidden) {
-        map.set(normalizeRepositoryPath(repo.path), repo);
-      }
-    }
-    return map;
-  }, [repositories]);
-
-  const repoPathsInBuild = useMemo(() => new Set(repoByPath.keys()), [repoByPath]);
-
-  const remapOptions = useMemo(() => {
-    const localRepos = repositories
-      .filter((repo) => repo.executionHostId === "local" && !repo.hidden)
-      .map((repo) => ({ value: repo.path, label: repo.name }));
-    return [{ value: KEEP_ORIGINAL_TARGET, label: "Keep original path" }, ...localRepos];
-  }, [repositories]);
-
-  const allVisibleSelected =
-    visibleImportable.length > 0 &&
-    visibleImportable.every((session) => selectedKeys.has(cliSessionKey(session)));
-
-  const toggleAllVisible = (checked: boolean) => {
-    setSelectedKeys((prev) => {
-      const next = new Set(prev);
-      for (const session of visibleImportable) {
-        const key = cliSessionKey(session);
-        if (checked) next.add(key);
-        else next.delete(key);
-      }
-      return next;
-    });
-  };
-
-  const toggleSession = (session: DiscoveredCliSession) => {
-    if (session.alreadyImported) return;
-    const key = cliSessionKey(session);
-    setSelectedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
-
-  const toggleFolderGroup = (folderSessions: readonly DiscoveredCliSession[], checked: boolean) => {
-    setSelectedKeys((prev) => {
-      const next = new Set(prev);
-      for (const session of folderSessions) {
-        if (session.alreadyImported) continue;
-        const key = cliSessionKey(session);
-        if (checked) next.add(key);
-        else next.delete(key);
-      }
-      return next;
-    });
-  };
-
-  const openThread = (conversationId: string) => {
-    setOpen(false);
-    requestOpenRoute(buildThreadPath(conversationId));
-  };
-
-  const handleGrantFolder = async (folderPath: string) => {
-    if (!hasTauriInternals() || !accountId || !folderPath) return;
-    setGrantingFolder(folderPath);
-    try {
-      const granted = await invoke<string | null>("space_folder_grant", {
-        account: accountId,
-        space: "personal",
-        path: folderPath,
-      });
-      if (granted) {
-        allowedHere.current.add(normalizeRepositoryPath(granted));
-        setLinkedFolders((prev) => new Set([...prev, normalizeRepositoryPath(granted)]));
-        notify({ message: `Allowed ${repositoryNameFromPath(granted)}` });
-      }
-    } catch (reason) {
-      notify({ tone: "error", message: failureText(reason) });
-    } finally {
-      setGrantingFolder(null);
-    }
-  };
-
-  const resolveEffectiveTarget = (session: DiscoveredCliSession): string => {
-    const override = folderOverrides[projectOf(session) || "__unknown_folder__"];
-    if (override && override !== KEEP_ORIGINAL_TARGET) return normalizeRepositoryPath(override);
-    if (session.folder) return normalizeRepositoryPath(session.folder);
-    const fallbackRepo = repositories.find((r) => r.executionHostId === "local" && !r.hidden);
-    return fallbackRepo ? normalizeRepositoryPath(fallbackRepo.path) : "";
-  };
-
-  const handleImport = async () => {
-    if (!selectedSessions.length && !selectedSetup.length) return;
-    const total = selectedSessions.length + selectedSetup.length;
-    const id = crypto.randomUUID();
-    setImportId(id);
-    setStep("importing");
-    setImportResults([]);
-    setSetupResults([]);
-    setImportProgress({ done: 0, total });
-
-    await importSessionBatches({
-      accountId,
-      importId: id,
-      scope,
-      sessions: selectedSessions,
-      repoByPath,
-      allowed: allowedHere.current,
-      targetOf: resolveEffectiveTarget,
-      onProgress: (results, done) => {
-        setImportResults(results);
-        setImportProgress({ done, total });
+  const sources: MigrationSourceItem[] = useMemo(
+    () => [
+      {
+        id: "projects",
+        title: "Local projects",
+        subtitle: "Cursor, VS Code, Windsurf, Zed, JetBrains, Claude Code, Codex, OpenCode, Gemini CLI",
+        mark: "cursor",
+        badge: m.unlinkedProjectCount > 0 ? `${m.unlinkedProjectCount} found` : undefined,
       },
-    });
+      {
+        id: "sessions",
+        title: "Agent sessions & transcripts",
+        subtitle: "Resumable Claude Code & Codex chats, plus Gemini CLI, OpenCode, Cursor, and Cline",
+        mark: "claude-color",
+        badge:
+          m.sessions.filter((s) => !s.alreadyImported).length > 0
+            ? `${m.sessions.filter((s) => !s.alreadyImported).length} found`
+            : undefined,
+      },
+      {
+        id: "setup",
+        title: "Skills, instructions & MCP servers",
+        subtitle: "Import reusable skills, rules, and MCP definitions without API keys or secrets",
+        icon: <Layers aria-hidden="true" />,
+        badge: m.setupState.setup?.items.filter((i) => i.status === "ready").length
+          ? `${m.setupState.setup.items.filter((i) => i.status === "ready").length} ready`
+          : undefined,
+      },
+      {
+        id: "earlier",
+        title: "Earlier imports",
+        subtitle: "Review or undo previous agent, project, and setup imports atomically",
+        icon: <History aria-hidden="true" />,
+        badge: m.imports.length > 0 ? `${m.imports.length}` : undefined,
+      },
+    ],
+    [m.imports.length, m.sessions, m.setupState.setup?.items, m.unlinkedProjectCount],
+  );
 
-    if (selectedSetup.length) {
-      try {
-        setSetupResults(
-          await importSetup({
-            account: accountId || undefined,
-            importId: id,
-            target: setup?.target,
-            items: selectedSetup.map((item) => item.id),
-          }),
-        );
-      } catch (reason) {
-        const error = failureText(reason);
-        setSetupResults(
-          selectedSetup.map(({ id: item, kind, name }) => ({
-            id: item,
-            kind,
-            name,
-            ok: false,
-            error,
-          })),
-        );
-      }
-      setImportProgress({ done: total, total });
-    }
-
-    setStep("complete");
+  const handleSelectSource = (next: string | null) => {
+    m.setSource(next as AgentMigrationSource | null);
+    m.setSessionPhase("select");
   };
+
+  const confirmLabel =
+    m.source === "projects"
+      ? `Add ${m.selectedProjectPaths.size || ""} project${m.selectedProjectPaths.size === 1 ? "" : "s"}`.trim()
+      : m.source === "sessions"
+        ? m.sessionPhase === "confirm"
+          ? "Import"
+          : "Continue"
+        : m.source === "setup"
+          ? "Import"
+          : undefined;
+
+  const confirmDisabled =
+    m.source === "projects"
+      ? m.selectedProjectPaths.size === 0
+      : m.source === "sessions"
+        ? m.selectedSessions.length === 0
+        : m.source === "setup"
+          ? m.setupState.selectedSetup.length === 0
+          : true;
+
+  const hideConfirm =
+    m.source === "earlier" || m.sessionPhase === "importing" || m.sessionPhase === "complete";
+
+  const onConfirm =
+    m.source === "projects"
+      ? () => void m.handleImportProjects()
+      : m.source === "sessions"
+        ? m.sessionPhase === "confirm"
+          ? () => void m.handleImportSessionsOrSetup()
+          : () => m.setSessionPhase("confirm")
+        : m.source === "setup"
+          ? () => void m.handleImportSessionsOrSetup()
+          : undefined;
+
+  const canUndoSessions =
+    m.sessionPhase === "complete" &&
+    Boolean(m.importId) &&
+    (m.importResults.some((r) => r.ok && !r.alreadyExisted) || m.setupResults.some((r) => r.ok));
+
+  const onUndo =
+    m.source === "projects" && m.lastProjectsImportId
+      ? () => void m.undo(m.lastProjectsImportId!)
+      : canUndoSessions && m.importId
+        ? () => void m.undo(m.importId!)
+        : undefined;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent size="lg" layout="scroll">
-        <DialogHeader>
-          <DialogTitle>Import from other agent tools</DialogTitle>
-          <DialogDescription>
-            {step === "select"
-              ? "Pick what to bring in from the agent tools on this computer. Keys never come along."
-              : step === "confirm"
-                ? "Check where everything goes. Folders that aren't in Build yet are added."
-                : step === "importing"
-                  ? "Saving everything on this computer, without any keys."
-                  : "Import finished. You can undo all of it at once."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {step === "select" ? (
+    <MigrationDialog
+      open={m.open}
+      onOpenChange={(next) => {
+        if (!next) closeMigrationModal();
+      }}
+      size="lg"
+      title="Import projects & agents"
+      description="Read-only import from local editors and agent tools. Keys and secrets are never copied."
+      contextBadge="Personal"
+      sources={sources}
+      selectedSourceId={m.source}
+      onSelectSource={handleSelectSource}
+      busy={m.importingProjects || m.sessionPhase === "importing" || m.undoing !== null}
+      confirmLabel={confirmLabel}
+      confirmDisabled={confirmDisabled}
+      hideConfirm={hideConfirm}
+      onConfirm={onConfirm}
+      onUndo={onUndo}
+    >
+      {m.source === "projects" ? (
+        <AgentProjectsImportPanel
+          projects={m.projects}
+          existingPaths={m.repoPathsInBuild}
+          selectedPaths={m.selectedProjectPaths}
+          query={m.projectQuery}
+          onQueryChange={m.setProjectQuery}
+          loading={m.projectsLoading}
+          error={m.projectsError}
+          warnings={m.projectsWarnings}
+          onToggle={(path) =>
+            m.setSelectedProjectPaths((prev) => {
+              const next = new Set(prev);
+              if (next.has(path)) next.delete(path);
+              else next.add(path);
+              return next;
+            })
+          }
+          onToggleAll={(checked) => {
+            const available = m.projects
+              .filter((p) => !m.repoPathsInBuild.has(normalizeRepositoryPath(p.path)))
+              .map((p) => p.path);
+            m.setSelectedProjectPaths(checked ? new Set(available) : new Set());
+          }}
+          onRefresh={() => void m.runDiscoverProjects()}
+          onScanFolder={() => void m.handleScanFolder()}
+        />
+      ) : m.source === "sessions" ? (
+        m.sessionPhase === "select" ? (
           <SessionImportSelectStep
-            view={view}
-            onViewChange={setView}
-            setupCount={selectedSetup.length}
-            setup={
-              <ImportSetupList
-                preview={setup}
-                loading={setupLoading}
-                error={setupError}
-                selected={setupKeys}
-                onToggle={toggleSetup}
-                onTarget={setSetupTarget}
-                onRetry={lookAgain}
-              />
-            }
-            earlier={
-              <EarlierImports imports={imports} undoing={undoing} onUndo={(id) => void undo(id)} />
-            }
-            engineFilter={engineFilter}
-            onEngineFilterChange={setEngineFilter}
-            showImported={showImported}
-            onShowImportedChange={setShowImported}
-            query={query}
-            onQueryChange={setQuery}
-            visibleImportableCount={visibleImportable.length}
-            allVisibleSelected={allVisibleSelected}
-            onToggleAllVisible={toggleAllVisible}
-            selectedCount={selectedSessions.length}
-            totalSessions={sessions.length}
-            warnings={warnings}
-            loading={loading}
-            discoverError={discoverError}
-            onRefresh={() => {
-              void runDiscover();
-              lookAgain();
+            embedded
+            view={"chats" as ImportView}
+            onViewChange={() => {}}
+            setupCount={0}
+            setup={null}
+            earlier={null}
+            engineFilter={m.engineFilter}
+            onEngineFilterChange={m.setEngineFilter}
+            showImported={m.showImported}
+            onShowImportedChange={m.setShowImported}
+            query={m.query}
+            onQueryChange={m.setQuery}
+            visibleImportableCount={m.visibleImportable.length}
+            allVisibleSelected={m.allVisibleSelected}
+            onToggleAllVisible={(checked) => {
+              m.setSelectedKeys((prev) => {
+                const next = new Set(prev);
+                for (const s of m.visibleImportable) {
+                  if (checked) next.add(cliSessionKey(s));
+                  else next.delete(cliSessionKey(s));
+                }
+                return next;
+              });
             }}
-            groups={groups}
-            selectedKeys={selectedKeys}
-            onToggleFolderGroup={toggleFolderGroup}
-            onToggleSession={toggleSession}
-            onOpenExisting={openThread}
-            onCancel={() => setOpen(false)}
-            onContinue={() => setStep("confirm")}
+            selectedCount={m.selectedSessions.length}
+            totalSessions={m.sessions.length}
+            warnings={m.warnings}
+            loading={m.loadingSessions}
+            discoverError={m.discoverError}
+            onRefresh={() => void m.runDiscoverSessions()}
+            groups={m.groups}
+            selectedKeys={m.selectedKeys}
+            onToggleFolderGroup={(folderSessions, checked) => {
+              m.setSelectedKeys((prev) => {
+                const next = new Set(prev);
+                for (const s of folderSessions) {
+                  if (s.alreadyImported) continue;
+                  if (checked) next.add(cliSessionKey(s));
+                  else next.delete(cliSessionKey(s));
+                }
+                return next;
+              });
+            }}
+            onToggleSession={(session) => {
+              if (session.alreadyImported) return;
+              const k = cliSessionKey(session);
+              m.setSelectedKeys((prev) => {
+                const next = new Set(prev);
+                if (next.has(k)) next.delete(k);
+                else next.add(k);
+                return next;
+              });
+            }}
+            onOpenExisting={m.openThread}
+            onCancel={closeMigrationModal}
+            onContinue={() => m.setSessionPhase("confirm")}
           />
-        ) : step === "confirm" ? (
+        ) : m.sessionPhase === "confirm" ? (
           <SessionImportConfirmStep
-            selectedGroups={selectedGroups}
-            selectedCount={selectedSessions.length}
-            repoPathsInBuild={repoPathsInBuild}
-            linkedFolders={linkedFolders}
-            grantingFolder={grantingFolder}
-            folderOverrides={folderOverrides}
-            remapOptions={remapOptions}
-            onGrantFolder={(folderPath) => void handleGrantFolder(folderPath)}
+            embedded
+            selectedGroups={m.selectedGroups}
+            selectedCount={m.selectedSessions.length}
+            repoPathsInBuild={m.repoPathsInBuild}
+            linkedFolders={m.linkedFolders}
+            grantingFolder={m.grantingFolder}
+            folderOverrides={m.folderOverrides}
+            remapOptions={m.remapOptions}
+            onGrantFolder={(folderPath) => void m.handleGrantFolder(folderPath)}
             onOverrideFolder={(groupKey, target) =>
-              setFolderOverrides((prev) => ({ ...prev, [groupKey]: target }))
+              m.setFolderOverrides((prev) => ({ ...prev, [groupKey]: target }))
             }
-            setupCount={selectedSetup.length}
-            setup={<ImportSetupConfirm items={selectedSetup} targetName={setupTargetName} />}
-            onBack={() => setStep("select")}
-            onImport={() => void handleImport()}
+            setupCount={0}
+            setup={null}
+            onBack={() => m.setSessionPhase("select")}
+            onImport={() => void m.handleImportSessionsOrSetup()}
           />
         ) : (
           <SessionImportResultStep
-            importing={step === "importing"}
-            doneCount={importProgress.done}
-            totalCount={importProgress.total}
-            results={importResults}
-            setupCount={setupResults.filter((result) => result.ok).length}
-            setup={<ImportSetupResults results={setupResults} />}
-            undoing={undoing !== null}
-            onUndo={
-              importId &&
-              (importResults.some((result) => result.ok && !result.alreadyExisted) ||
-                setupResults.some((result) => result.ok))
-                ? () => void undo(importId)
-                : undefined
-            }
-            onOpenThread={openThread}
-            onClose={() => setOpen(false)}
+            embedded
+            importing={m.sessionPhase === "importing"}
+            doneCount={m.importProgress.done}
+            totalCount={m.importProgress.total}
+            results={m.importResults}
+            setupCount={0}
+            setup={null}
+            undoing={m.undoing !== null}
+            onUndo={onUndo}
+            onOpenThread={m.openThread}
+            onClose={closeMigrationModal}
           />
-        )}
-      </DialogContent>
-    </Dialog>
+        )
+      ) : m.source === "setup" ? (
+        m.sessionPhase === "complete" || m.sessionPhase === "importing" ? (
+          <SessionImportResultStep
+            embedded
+            importing={m.sessionPhase === "importing"}
+            doneCount={m.importProgress.done}
+            totalCount={m.importProgress.total}
+            results={[]}
+            setupCount={m.setupResults.filter((r) => r.ok).length}
+            setup={<ImportSetupResults results={m.setupResults} />}
+            undoing={m.undoing !== null}
+            onUndo={onUndo}
+            onOpenThread={m.openThread}
+            onClose={closeMigrationModal}
+          />
+        ) : (
+          <div className="grid gap-3">
+            <ImportSetupList
+              preview={m.setupState.setup}
+              loading={m.setupState.setupLoading}
+              error={m.setupState.setupError}
+              selected={m.setupState.setupKeys}
+              onToggle={m.setupState.toggleSetup}
+              onTarget={m.setupState.setSetupTarget}
+              onRetry={m.setupState.lookAgain}
+            />
+            {m.setupState.selectedSetup.length > 0 ? (
+              <ImportSetupConfirm
+                items={m.setupState.selectedSetup}
+                targetName={m.setupState.setupTargetName}
+              />
+            ) : null}
+          </div>
+        )
+      ) : (
+        <Surface tone="faint" radius="md" className="p-3">
+          {m.imports.length === 0 ? (
+            <Text size="meta" tone="muted">
+              No imports recorded yet.
+            </Text>
+          ) : (
+            <EarlierImports imports={m.imports} undoing={m.undoing} onUndo={(id) => void m.undo(id)} />
+          )}
+        </Surface>
+      )}
+    </MigrationDialog>
   );
 }

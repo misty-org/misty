@@ -112,6 +112,9 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("security", "blocked", "Blocked", resource),
   section("security", "website-data", "Storage & cache"),
   section("general", "general", "Startup", { also: ["menu-bar"] }),
+  section("general", "migrations", "Migrations", {
+    builtIn: () => import("./sections/MigrationsSection"),
+  }),
   section("general", "updates", "Updates"),
   section("general", "network", "Network"),
   section("general", "browser", "Browser"),

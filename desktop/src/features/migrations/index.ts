@@ -1,0 +1,23 @@
+export {
+  dismissedMigrationCardCount,
+  dismissMigrationCard,
+  markMigrationBatchUndone,
+  MIGRATION_SURFACE_ORDER,
+  MIGRATION_SURFACES,
+  openMigrationModal,
+  closeMigrationModal,
+  recordMigrationBatch,
+  registerMigrationUndoHandler,
+  restoreAllMigrationCards,
+  restoreMigrationCard,
+  runMigrationBatchUndo,
+  useMigrationCardsStore,
+  useMigrationHistoryStore,
+  useMigrationModalStore,
+  type DismissedMigrationCards,
+  type MigrationBatchRecord,
+  type MigrationSurface,
+  type MigrationSurfaceSpec,
+  type MigrationUndoHandler,
+} from "./migration_surfaces";
+export { SidebarMigrationCard, type SidebarMigrationCardProps } from "./SidebarMigrationCard";

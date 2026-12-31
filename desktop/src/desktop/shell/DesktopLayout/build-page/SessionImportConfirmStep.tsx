@@ -15,6 +15,7 @@ import { normalizeRepositoryPath } from "./repository_registry";
 export const KEEP_ORIGINAL_TARGET = "__keep_original__";
 
 export function SessionImportConfirmStep(props: {
+  embedded?: boolean;
   selectedGroups: readonly CliSessionFolderGroup[];
   selectedCount: number;
   repoPathsInBuild: ReadonlySet<string>;
@@ -30,70 +31,77 @@ export function SessionImportConfirmStep(props: {
   onBack: () => void;
   onImport: () => void;
 }) {
+  const body = (
+    <>
+      {props.selectedCount > 0 ? (
+        <>
+          <RowGroup>
+            {props.selectedGroups.map((group) => {
+              const normalized = group.folder ? normalizeRepositoryPath(group.folder) : "";
+              const inBuild = Boolean(normalized && props.repoPathsInBuild.has(normalized));
+              const linked = Boolean(normalized && props.linkedFolders.has(normalized));
+              const countText =
+                group.sessions.length === 1 ? "1 chat" : `${group.sessions.length} chats`;
+              return (
+                <ListRow
+                  key={group.key}
+                  label={group.folderName}
+                  description={group.folder ? `${countText}, ${group.folder}` : countText}
+                  badge={
+                    inBuild ? (
+                      <Badge tone="green">In Build</Badge>
+                    ) : group.folderExists ? (
+                      <Badge tone="blue">Add to Build</Badge>
+                    ) : (
+                      <Badge tone="amber">Folder missing</Badge>
+                    )
+                  }
+                  trailing={
+                    group.folderExists && !linked ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={props.grantingFolder === normalized}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          props.onGrantFolder(normalized);
+                        }}
+                      >
+                        Allow access
+                      </Button>
+                    ) : !group.folderExists ? (
+                      <div className="w-44" onClick={(event) => event.stopPropagation()}>
+                        <OptionSelect
+                          aria-label={`Target folder for ${group.folderName}`}
+                          value={props.folderOverrides[group.key] ?? KEEP_ORIGINAL_TARGET}
+                          options={props.remapOptions}
+                          onValueChange={(value) => props.onOverrideFolder(group.key, value)}
+                        />
+                      </div>
+                    ) : undefined
+                  }
+                />
+              );
+            })}
+          </RowGroup>
+          <Text size="meta" tone="muted" wrap>
+            Known secrets are redacted before saving. Sessions imported into their original folder
+            keep their CLI session link so follow-up messages can resume in place.
+          </Text>
+        </>
+      ) : null}
+      {props.setup}
+    </>
+  );
+
+  if (props.embedded) {
+    return <div className="grid gap-3 py-1">{body}</div>;
+  }
+
   return (
     <>
-      <DialogBody className="grid gap-3 py-1">
-        {props.selectedCount > 0 ? (
-          <>
-            <RowGroup>
-              {props.selectedGroups.map((group) => {
-                const normalized = group.folder ? normalizeRepositoryPath(group.folder) : "";
-                const inBuild = Boolean(normalized && props.repoPathsInBuild.has(normalized));
-                const linked = Boolean(normalized && props.linkedFolders.has(normalized));
-                const countText =
-                  group.sessions.length === 1 ? "1 chat" : `${group.sessions.length} chats`;
-                return (
-                  <ListRow
-                    key={group.key}
-                    label={group.folderName}
-                    description={group.folder ? `${countText}, ${group.folder}` : countText}
-                    badge={
-                      inBuild ? (
-                        <Badge tone="green">In Build</Badge>
-                      ) : group.folderExists ? (
-                        <Badge tone="blue">Add to Build</Badge>
-                      ) : (
-                        <Badge tone="amber">Folder missing</Badge>
-                      )
-                    }
-                    trailing={
-                      group.folderExists && !linked ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={props.grantingFolder === normalized}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            props.onGrantFolder(normalized);
-                          }}
-                        >
-                          Allow access
-                        </Button>
-                      ) : !group.folderExists ? (
-                        <div className="w-44" onClick={(event) => event.stopPropagation()}>
-                          <OptionSelect
-                            aria-label={`Target folder for ${group.folderName}`}
-                            value={props.folderOverrides[group.key] ?? KEEP_ORIGINAL_TARGET}
-                            options={props.remapOptions}
-                            onValueChange={(value) => props.onOverrideFolder(group.key, value)}
-                          />
-                        </div>
-                      ) : undefined
-                    }
-                  />
-                );
-              })}
-            </RowGroup>
-            <Text size="meta" tone="muted" wrap>
-              Known secrets are redacted before saving. Sessions imported into their original folder
-              keep their CLI session link so follow-up messages can resume in place.
-            </Text>
-          </>
-        ) : null}
-        {props.setup}
-      </DialogBody>
-
+      <DialogBody className="grid gap-3 py-1">{body}</DialogBody>
       <DialogFooter
         start={
           <Text size="meta" tone="muted">

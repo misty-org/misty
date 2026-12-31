@@ -5,32 +5,42 @@ import { useUserStore } from "@/features/account/core";
 import { AgentJobWorker } from "@/features/agents";
 import { AgentBrowserPip } from "@/features/agents";
 import { spaceWindow, useWorkspaceStore } from "@/features/app-windows";
-import { BrowserRuntimeBridge } from "@/features/browser";
+import { BrowserMigrationDialog, BrowserRuntimeBridge } from "@/features/browser";
+import { CalendarMigrationDialog } from "@/features/calendar";
 import { commandRegistry } from "@/features/commands";
 import { recordNotification } from "@/features/notifications";
 import type { SpaceEvent } from "@/features/spaces";
 import { spaceArtifactEvent } from "@/features/spaces/artifacts";
-import { spaceArtifactsPath } from "@/features/spaces";
-import { DocumentSearchDialog, openDocumentSearchDialog } from "@/features/spaces/space_screens";
+import { spaceArtifactsPath, spaceTasksPath } from "@/features/spaces";
+import {
+  DocumentSearchDialog,
+  LibraryMigrationDialog,
+  openDocumentSearchDialog,
+  SocialMigrationDialog,
+} from "@/features/spaces/space_screens";
 import { UnsavedCloseGuard } from "@/features/sync";
 import { openWhatsNewTourDialog, WhatsNewTourDialog } from "@/features/updater/WhatsNewTourDialog";
 import { openReportProblemDialog, ReportProblemDialog } from "@/features/engine-config/performance";
 import { ambientMusic } from "@/features/app-windows/core";
 import "@/features/app-windows/core";
 import { syncNotificationPreferencesFromServer } from "@/shared/lib/notification_preferences";
+import {
+  MIGRATION_SURFACE_ORDER,
+  MIGRATION_SURFACES,
+  openMigrationModal,
+  useMigrationModalStore,
+} from "@/features/migrations";
 import { useBotEventTriggersWatcher } from "./bots/bot_event_trigger_watcher";
-import { FirstRunGuidesDialog, replayFirstRunHelp } from "./build-page/BuildOnboarding";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { DeferUntilIdle } from "./startup/DeferUntilIdle";
 import { SettingsOverlay } from "./settings/SettingsOverlays";
 import { globalScopeKey, useNavigationOwner } from "./navbar/shell_modes";
-import { BuildHistoryDialog, openBuildHistoryDialog } from "./build-page/BuildHistoryDialog";
 import { useBuildThreadsSync } from "./build-page/build_threads_sync";
 import { useAgentNews } from "./inbox/agent_news";
-import { ChatSearchDialog, openChatSearchDialog } from "./build-page/ChatSearchDialog";
 import { DraftsDialog } from "./build-page/DraftsDialog";
 import { openDraftsDialog, useDraftsSync } from "./build-page/drafts_sync";
-import { openSessionImportDialog, SessionImportDialog } from "./build-page/SessionImportDialog";
+import { SessionImportDialog } from "./build-page/SessionImportDialog";
+import { AutomationsMigrationDialog } from "./workflows/import/AutomationsMigrationDialog";
 import { BuildListKeeper } from "./build-page/list/BuildListKeeper";
 import { openShareOnXDialog, ShareOnXDialog } from "./build-page/ShareOnXDialog";
 
@@ -122,31 +132,29 @@ export function DesktopShellOverlays(props: {
     [],
   );
 
-  useEffect(
-    () =>
-      commandRegistry.register({
-        id: "workbench.import-sessions",
-        title: () => "Import from other agent tools",
-        keywords: () => ["import", "claude", "codex", "sessions", "chats", "history", "jsonl"],
-        run: () => openSessionImportDialog(),
-      }),
-    [],
-  );
+  const openMigrationSurface = useMigrationModalStore((state) => state.openSurface);
+  useEffect(() => {
+    if (openMigrationSurface !== "tasks") return;
+    const sid = spaceWindow().spaceId;
+    if (sid) requestOpenRoute(spaceTasksPath(sid));
+  }, [openMigrationSurface]);
+
+  useEffect(() => {
+    const cleanups = MIGRATION_SURFACE_ORDER.map((surfaceId) => {
+      const spec = MIGRATION_SURFACES[surfaceId];
+      return commandRegistry.register({
+        id: `migrations.${surfaceId}`,
+        title: () => spec.commandTitle,
+        keywords: () => [...spec.keywords],
+        available: () => (spec.scope === "space" ? Boolean(spaceWindow().spaceId) : true),
+        run: () => openMigrationModal(surfaceId),
+      });
+    });
+    return () => cleanups.forEach((off) => off());
+  }, []);
 
   useEffect(() => {
     const cleanups = [
-      commandRegistry.register({
-        id: "workbench.build-history",
-        title: () => "Build history",
-        keywords: () => ["history", "threads", "archive", "filter", "labels", "bulk"],
-        run: () => openBuildHistoryDialog(),
-      }),
-      commandRegistry.register({
-        id: "workbench.search-all-chats",
-        title: () => "Search all chats",
-        keywords: () => ["search", "chats", "messages", "full text", "conversations", "find"],
-        run: () => openChatSearchDialog(),
-      }),
       commandRegistry.register({
         id: "library.search-documents",
         title: () => "Search inside documents",
@@ -191,20 +199,6 @@ export function DesktopShellOverlays(props: {
         run: () => openReportProblemDialog(),
       }),
       commandRegistry.register({
-        id: "app.replay-first-run-help",
-        title: () => "Replay first-run help & guides",
-        keywords: () => [
-          "onboarding",
-          "first run",
-          "checklist",
-          "hints",
-          "help",
-          "guides",
-          "replay",
-        ],
-        run: () => replayFirstRunHelp(),
-      }),
-      commandRegistry.register({
         id: "app.toggle-ambient-music",
         title: () => "Toggle background music",
         keywords: () => ["music", "soundtrack", "ambient", "lofi", "rain", "focus", "audio"],
@@ -219,14 +213,16 @@ export function DesktopShellOverlays(props: {
       <SettingsOverlay open={props.settingsOpen} onClose={props.onCloseSettings} />
       <DraftsDialog />
       <SessionImportDialog />
-      <BuildHistoryDialog scope={scope} />
+      <AutomationsMigrationDialog />
+      <CalendarMigrationDialog />
+      <LibraryMigrationDialog />
+      <BrowserMigrationDialog />
+      <SocialMigrationDialog />
       <BuildListKeeper />
-      <ChatSearchDialog account={account || props.userId || ""} scope={scope} />
       <DocumentSearchDialog />
       <ShareOnXDialog />
       <WhatsNewTourDialog />
       <ReportProblemDialog />
-      <FirstRunGuidesDialog />
       <AgentBrowserPip />
       <UnsavedCloseGuard />
       <BrowserRuntimeBridge />

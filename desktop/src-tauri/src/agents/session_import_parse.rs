@@ -11,7 +11,6 @@ use chrono::{DateTime, Utc};
 use misty_agents::engine::redact::{clip, redact_secrets};
 pub(super) use misty_core::clock::now_ms;
 use misty_core::files::fs;
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub(super) const MAX_SESSION_FILE_BYTES: u64 = 32 * 1024 * 1024;
@@ -25,29 +24,7 @@ const MAX_TOOL_TEXT_CHARS: usize = 4_000;
 pub(super) const MAX_TITLE_CHARS: usize = 120;
 const MAX_FIRST_PROMPT_CHARS: usize = 240;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CliSessionEngine {
-    Claude,
-    Codex,
-}
-
-impl CliSessionEngine {
-    pub(super) fn as_str(self) -> &'static str {
-        match self {
-            Self::Claude => "claude",
-            Self::Codex => "codex",
-        }
-    }
-
-    pub(super) fn parse(raw: &str) -> Option<Self> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "claude" => Some(Self::Claude),
-            "codex" => Some(Self::Codex),
-            _ => None,
-        }
-    }
-}
+pub use super::transcripts::CliSessionEngine;
 
 #[derive(Clone, Debug)]
 pub(super) struct ParsedToolCall {
@@ -238,6 +215,10 @@ fn fallback_session_id_from_path(engine: CliSessionEngine, path: &Path) -> Optio
     let stem = path.file_stem()?.to_str()?;
     match engine {
         CliSessionEngine::Claude => valid_session_id(stem).then(|| stem.to_owned()),
+        CliSessionEngine::Gemini
+        | CliSessionEngine::OpenCode
+        | CliSessionEngine::Cursor
+        | CliSessionEngine::Cline => (!stem.is_empty()).then(|| stem.to_owned()),
         CliSessionEngine::Codex => {
             if let Some(rest) = stem.strip_prefix("rollout-") {
                 if rest.len() > 36 {
@@ -871,6 +852,10 @@ pub(super) fn parse_session_file(
     let parsed = match engine {
         CliSessionEngine::Claude => parse_claude_records(&records, fallback_id, ctime_ms, mtime_ms),
         CliSessionEngine::Codex => parse_codex_records(&records, fallback_id, ctime_ms, mtime_ms),
+        CliSessionEngine::Gemini
+        | CliSessionEngine::OpenCode
+        | CliSessionEngine::Cursor
+        | CliSessionEngine::Cline => None,
     };
     parsed.ok_or_else(|| "Could not parse session metadata.".to_owned())
 }

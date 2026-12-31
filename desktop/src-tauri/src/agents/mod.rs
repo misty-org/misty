@@ -7,6 +7,7 @@ pub mod file_grants;
 pub mod lent_changes;
 pub mod misty_command;
 pub mod model_guide;
+pub mod project_discovery;
 pub mod recent_folders;
 pub mod session_import;
 pub mod shared_folders;

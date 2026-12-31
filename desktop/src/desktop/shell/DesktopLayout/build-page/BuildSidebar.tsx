@@ -1,10 +1,5 @@
-import { useRef, useState } from "react";
-import {
-  NavGroupHeading,
-  Text,
-  type WorkbenchRow,
-  type WorkbenchSection,
-} from "@misty/ui";
+import { useEffect, useRef, useState } from "react";
+import { NavGroupHeading, Text, type WorkbenchRow, type WorkbenchSection } from "@misty/ui";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import type { TerminalAgentId } from "@/features/agents";
 import { useWindowSpace } from "@/features/spaces";
@@ -20,7 +15,6 @@ import {
   buildThreadRouteId,
   resolveBuildThreadHostState,
   restoreBuildThread,
-  useBuildThreadsState,
   type BuildCheckoutMode,
   type BuildThread,
 } from "./build_threads";
@@ -56,8 +50,9 @@ import {
   visitLocalFolder,
 } from "./BuildSharedSections";
 import { useBuildProjectLinks } from "./linked_projects";
+import { SidebarMigrationCard } from "@/features/migrations";
+import { discoverAgentProjects } from "@/native/session_import";
 import { BuildSidebarTools, BuildSidebarEmpty } from "./BuildSidebarTools";
-import { WorkbenchOnboarding } from "./BuildOnboarding";
 import { OtherComputers } from "./BuildRemoteFolderGroup";
 
 export function BuildSidebar({
@@ -126,13 +121,21 @@ export function BuildSidebar({
 
   const [startFrom, setStartFrom] = useState<LocalRepositoryEntry>();
   const [issueFor, setIssueFor] = useState<LocalRepositoryEntry>();
+  const [passiveProjectCount, setPassiveProjectCount] = useState(0);
 
-  const { lastThreadId } = useBuildThreadsState(scope);
-  const projectOf = (threadId: string | undefined) => {
-    const thread = unarchivedThreads.find((item) => item.id === threadId);
-    return thread && repos.find((item) => item.id === thread.folderId);
-  };
-  const targetRepo = projectOf(activeThreadId) ?? projectOf(lastThreadId) ?? repos[0];
+  useEffect(() => {
+    if (!desktop || !account || account === "local") return;
+    let active = true;
+    void discoverAgentProjects({ account })
+      .then((res) => {
+        if (active) setPassiveProjectCount(res.passiveCount);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [account, desktop, repos.length]);
+
   const bots = useBotsSidebarSection({ account, onOpen });
   const {
     activeSpaceProjects,
@@ -400,19 +403,14 @@ export function BuildSidebar({
   const foldersSection: WorkbenchSection = {
     id: "workspaces",
     title: view.group === "state" ? "Threads" : "Projects",
-    counted: false,
+    // Its rows also hold pinned threads and other groups, so only the projects are counted.
+    count: view.group === "folder" ? repos.length : null,
     tools: (
       <BuildSidebarTools
         scope={scope}
         view={view}
         archivedThreads={archivedThreads}
         archivedShared={shared.archived}
-        onNewThread={
-          targetRepo || desktop
-            ? () =>
-                targetRepo ? startThreadIn(targetRepo, "local") : dialogsRef.current?.openAdd()
-            : undefined
-        }
         onAddProject={() => dialogsRef.current?.openAdd()}
         onAddFolderElsewhere={() => void addFolderElsewhere()}
         onSelectChats={startSelecting}
@@ -473,9 +471,10 @@ export function BuildSidebar({
         ) : null}
         <WorkSidebarList workspaces={foldersSection} bots={bots.section} />
         {bots.dialogs}
-        <div className="shrink-0 px-2 pb-2 empty:hidden">
-          <WorkbenchOnboarding onOpen={onOpen} />
-        </div>
+        <SidebarMigrationCard
+          surface="agents"
+          badge={passiveProjectCount > 0 ? `${passiveProjectCount} found` : undefined}
+        />
       </ChatSelectionContext.Provider>
     </div>
   );

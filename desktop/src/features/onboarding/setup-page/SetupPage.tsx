@@ -1,4 +1,4 @@
-import { Smartphone } from "lucide-react";
+import { Bell, FolderGit2, Layers, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiSessionInvalidEvent, readAPISessionGeneration } from "@/api/client/session";
@@ -19,7 +19,16 @@ import {
 } from "@/features/app-windows";
 import type { EngineId } from "@/features/engine-config/channels";
 import { useSpacesStore } from "@/features/spaces";
-import { Button, InlineLink, PaneLoading, StepPage } from "@misty/ui";
+import { useMessageNotices } from "@/shared/lib/message_notices";
+import {
+  Button,
+  InlineLink,
+  PaneLoading,
+  RowGroup,
+  SettingsRow,
+  StepPage,
+  Switch,
+} from "@misty/ui";
 import { SpaceStep } from "./SpaceStep";
 
 const setupOwner = () =>
@@ -77,7 +86,7 @@ function AccountSetup({ reset }: { reset(): void }) {
   return <OnboardingView asksSpace={asksSpace} reset={reset} />;
 }
 
-type Step = "space" | "agents" | "phone";
+type Step = "space" | "agents" | "basics" | "phone";
 
 function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): void }) {
   const navigate = useNavigate();
@@ -87,9 +96,28 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
   // Someone who lost their last Space has the rest set up already.
   const [spaceOnly] = useState(() => asksSpace && useSetupStore.getState().welcomed);
   const [steps] = useState<Step[]>(
-    spaceOnly ? ["space"] : asksSpace ? ["space", "agents", "phone"] : ["agents", "phone"],
+    spaceOnly
+      ? ["space"]
+      : asksSpace
+        ? ["space", "agents", "basics", "phone"]
+        : ["agents", "basics", "phone"],
   );
   const [step, setStep] = useState<Step>(steps[0]!);
+
+  const noticesEnabled = useMessageNotices((state) => state.value.spaces !== "off");
+  const soundEnabled = useMessageNotices((state) => state.value.sound);
+  const setNotices = useCallback((enabled: boolean) => {
+    useMessageNotices.getState().set((current) => ({
+      ...current,
+      spaces: enabled ? "mentions" : "off",
+    }));
+  }, []);
+  const setSound = useCallback((sound: boolean) => {
+    useMessageNotices.getState().set((current) => ({
+      ...current,
+      sound,
+    }));
+  }, []);
 
   const [ready, setReady] = useState<EngineId[]>([]);
   const onEngineState = useCallback((engine: EngineId, state: EngineSetupState) => {
@@ -161,7 +189,7 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
             variant="primary"
             size="lg"
             disabled={ready.length === 0}
-            onClick={() => current() && setStep("phone")}
+            onClick={() => current() && setStep("basics")}
           >
             Continue
           </Button>
@@ -170,11 +198,73 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
         <EnginesStep onState={onEngineState} />
       </StepPage>
     );
+  if (step === "basics")
+    return (
+      <StepPage
+        {...page}
+        key="basics"
+        wide
+        onBack={() => setStep("agents")}
+        icon={<Bell />}
+        title="Notifications and basics"
+        line="Choose how Misty reaches you while agents work, and see how your workspace fits together."
+        actions={
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => current() && setStep("phone")}
+          >
+            Continue
+          </Button>
+        }
+      >
+        <div className="grid gap-4 text-left">
+          <RowGroup>
+            <SettingsRow
+              label="Desktop notifications"
+              description="Alert you when an agent asks a question, needs approval, or finishes a run."
+            >
+              <Switch
+                aria-label="Desktop notifications"
+                checked={noticesEnabled}
+                onCheckedChange={setNotices}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label="Notification sound"
+              description="Play a subtle tone when a Space mention or approval arrives."
+            >
+              <Switch
+                aria-label="Notification sound"
+                checked={soundEnabled}
+                disabled={!noticesEnabled}
+                onCheckedChange={setSound}
+              />
+            </SettingsRow>
+          </RowGroup>
+
+          <RowGroup>
+            <SettingsRow
+              label="Folders and isolated worktrees"
+              description="Open any local folder in Build, or spin up parallel branches under .worktrees without touching your main checkout."
+            >
+              <FolderGit2 aria-hidden="true" />
+            </SettingsRow>
+            <SettingsRow
+              label="Import existing tools anytime"
+              description="Use the sidebar import cards or Settings → General to bring in projects, tasks, workflows, calendars, notes, bookmarks, and channels."
+            >
+              <Layers aria-hidden="true" />
+            </SettingsRow>
+          </RowGroup>
+        </div>
+      </StepPage>
+    );
   return (
     <StepPage
       {...page}
       key="phone"
-      onBack={() => setStep("agents")}
+      onBack={() => setStep("basics")}
       icon={<Smartphone />}
       title="Use Misty on your phone"
       line="Your agents keep working on this computer, and your phone shows you what they do. Sign in there with the same account, then confirm the phone here."

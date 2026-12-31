@@ -3,7 +3,26 @@ import { engineName } from "@misty/work/engines/engine_names";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { invoke } from "./invoke";
 
-export type CliSessionEngine = "claude" | "codex";
+export type CliSessionEngine = "claude" | "codex" | "gemini" | "opencode" | "cursor" | "cline";
+
+export interface DiscoveredAgentProject {
+  path: string;
+  name: string;
+  sources: string[];
+  isGit: boolean;
+  currentBranch?: string;
+  remoteUrl?: string;
+  instructionFiles: string[];
+  worktreeCount: number;
+  folderLinked: boolean;
+  lastSeenMs: number;
+}
+
+export interface AgentProjectsDiscoverResponse {
+  projects: DiscoveredAgentProject[];
+  warnings: string[];
+  passiveCount: number;
+}
 
 export interface DiscoveredCliSession {
   engine: CliSessionEngine;
@@ -177,6 +196,19 @@ export function parseImportedTurnDocuments(documents: readonly string[]): Conver
     }
   }
   return out;
+}
+
+export async function discoverAgentProjects(options?: {
+  account?: string;
+  rootFolder?: string;
+}): Promise<AgentProjectsDiscoverResponse> {
+  if (!hasTauriInternals()) {
+    return { projects: [], warnings: [], passiveCount: 0 };
+  }
+  return invoke<AgentProjectsDiscoverResponse>("agent_projects_discover", {
+    account: options?.account ?? null,
+    rootFolder: options?.rootFolder ?? null,
+  });
 }
 
 export async function discoverCliSessions(options?: {

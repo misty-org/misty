@@ -122,17 +122,25 @@ it("shows signed-in engines as ready with no default picker", async () => {
   await waitFor(() => expect(button("Continue").disabled).toBe(false));
 });
 
-it("ends with the phone step, which can go back to the agents", async () => {
+it("walks through notifications & basics to the phone step, with back navigation", async () => {
   mocks.installed.add("claude");
   mocks.signedIn.set("claude", true);
   renderSetup();
   await waitFor(() => expect(button("Continue").disabled).toBe(false));
   fireEvent.click(button("Continue"));
+  expect(heading("Notifications and basics")).toBeTruthy();
+  const notifSwitch = screen.getByRole("switch", { name: "Desktop notifications" });
+  expect(notifSwitch).toBeTruthy();
+  fireEvent.click(notifSwitch);
+  fireEvent.click(button("Continue"));
   expect(heading("Use Misty on your phone")).toBeTruthy();
   expect(useSetupStore.getState().welcomed).toBe(false);
   fireEvent.click(button("Back"));
+  expect(heading("Notifications and basics")).toBeTruthy();
+  fireEvent.click(button("Back"));
   expect(heading("Set up your agents")).toBeTruthy();
   await waitFor(() => expect(button("Continue").disabled).toBe(false));
+  fireEvent.click(button("Continue"));
   fireEvent.click(button("Continue"));
   fireEvent.click(button("Done"));
   await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/build"));

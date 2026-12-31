@@ -17,6 +17,7 @@ export const settingsSections = [
   "blocked",
   "website-data",
   "general",
+  "migrations",
   "menu-bar",
   "updates",
   "about",
