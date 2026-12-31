@@ -1,4 +1,4 @@
-import { BrowserReloadControl, IconButton } from "@misty/ui";
+import { BrowserReloadControl, IconButton } from "@misty-ui/desktop";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 export function BrowserNavigationButtons(props: {

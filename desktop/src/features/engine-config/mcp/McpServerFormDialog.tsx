@@ -19,13 +19,13 @@ import {
   SettingsSection,
   Switch,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@/features/engine-config/channels";
-import type { TransportGroup } from "./mcp_server_draft";
+import type { TransportGroup } from "./mcpServerDraft";
 import { McpConfigTools } from "./McpConfigTools";
 import { McpRemoteFields } from "./McpRemoteFields";
 import { McpStdioFields } from "./McpStdioFields";
-import { useMcpServerForm, type McpServerFormOptions } from "./use_mcp_server_form";
+import { useMcpServerForm, type McpServerFormOptions } from "./useMcpServerForm";
 
 export function McpServerFormDialog(props: McpServerFormOptions) {
   const { editEntryId, onClose, onDelete } = props;

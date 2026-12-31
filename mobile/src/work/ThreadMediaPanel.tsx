@@ -1,5 +1,5 @@
-import { Badge, Button, Notice, RowGroup, SectionHeading, Text } from "@misty/ui-native";
-import { hostTransport } from "@misty/work/host/host_requests";
+import { Badge, Button, Notice, RowGroup, SectionHeading, Text } from "@misty-ui/mobile";
+import { hostTransport } from "@misty/work/host/hostRequests";
 import { Globe, RefreshCw, Smartphone } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Linking, View } from "react-native";

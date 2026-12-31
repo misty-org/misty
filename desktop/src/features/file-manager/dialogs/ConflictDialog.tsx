@@ -9,9 +9,9 @@ import {
   DialogTitle,
   Label,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { Resolution } from "@/features/file-access";
-import type { TakenName } from "@/features/file-manager/transfers/cloud_moves";
+import type { TakenName } from "@/features/file-manager/transfers/cloudMoves";
 import { formatBytes, formatDate } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";
 

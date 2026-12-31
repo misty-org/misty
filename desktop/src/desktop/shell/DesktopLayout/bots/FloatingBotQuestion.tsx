@@ -1,12 +1,12 @@
-import { Button, QuestionPanel } from "@misty/ui";
-import type { BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
+import { Button, QuestionPanel } from "@misty-ui/desktop";
+import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
 import { closeActionQuestion } from "@/features/agents";
 import { useBotsStore } from "@/features/sessions";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { botsPath, refreshWaiting } from "./bot_chats";
-import { useBotControllerStore } from "./bot_controller";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { botsPath, refreshWaiting } from "./botChats";
+import { useBotControllerStore } from "./botController";
 import { handOverSignIn, QuestionCard } from "./BotQuestions";
-import { computerOf, useComputers } from "./use_computers";
+import { computerOf, useComputers } from "./useComputers";
 
 /** What a Bot asks while its chat isn't on screen: the same card, over the window. */
 export default function FloatingBotQuestion({ question }: { question: BotApprovalQuestion }) {

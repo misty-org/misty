@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("@/features/spaces/members/member_pictures", () => ({ useMemberPicture: () => null }));
+vi.mock("@/features/spaces/members/memberPictures", () => ({ useMemberPicture: () => null }));
 
-import { conversationName } from "@/features/spaces/chat/sidebar/conversation_groups";
+import { conversationName } from "@/features/spaces/chat/sidebar/conversationGroups";
 import { useDirectChat } from "./DirectChat";
 
 const direct = (patch: Partial<SpaceConversation> = {}) =>

@@ -7,15 +7,15 @@ import {
   PaneLoading,
   SkippedConflictNotice,
   Text,
-} from "@misty/ui";
-import type { GitPatchDiff, WorkingDiffScope } from "@/features/agents/project_repository";
+} from "@misty-ui/desktop";
+import type { GitPatchDiff, WorkingDiffScope } from "@/features/agents/projectRepository";
 import { FileNameIcon } from "@/features/file-access";
-import { useDiffDisplay } from "@/features/settings/diff_display";
-import { InlineDiffEditor } from "@/features/agents/tool_host";
+import { useDiffDisplay } from "@/features/settings/diffDisplay";
+import { InlineDiffEditor } from "@/features/agents/toolHost";
 import { ReviewDraftButtons, useReviewDraftController } from "./ReviewDraftButtons";
-import { formatWorkingDiffDraft, type ReviewDraftMode } from "./review_draft_prompts";
-import { useFileSteps } from "./use_file_steps";
-import { useWorkingReview } from "./use_working_review";
+import { formatWorkingDiffDraft, type ReviewDraftMode } from "./reviewDraftPrompts";
+import { useFileSteps } from "./useFileSteps";
+import { useWorkingReview } from "./useWorkingReview";
 import { WorkingReviewBar } from "./WorkingReviewBar";
 
 export function WorkingTreePatches({

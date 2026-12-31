@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
-vi.mock("@/native/session_import", () => ({
+vi.mock("@/native/sessionImport", () => ({
   listImports: vi.fn(async () => []),
   undoImport: vi.fn(async () => ({ chats: [], folders: [], removed: 0, left: [] })),
 }));

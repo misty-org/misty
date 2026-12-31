@@ -1,9 +1,9 @@
 import { useWorkspaceViewFocused } from "@/features/app-windows";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { useRef, useState } from "react";
-import { PRPrivateNotes, type PRLineNote } from "@misty/ui";
+import { PRPrivateNotes, type PRLineNote } from "@misty-ui/desktop";
 import { WorkDraftDialog } from "@/features/spaces/tasks/WorkDraftDialog";
-import type { usePrivateNotes } from "./use_review_notebook";
+import type { usePrivateNotes } from "./useReviewNotebook";
 
 export function PrivateDiffNotes({
   notes,

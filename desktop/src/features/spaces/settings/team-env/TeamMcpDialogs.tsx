@@ -16,9 +16,9 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
-import { stageTeamMcpServerLocally } from "@/features/extensions/team_extensions";
+import { stageTeamMcpServerLocally } from "@/features/extensions/teamExtensions";
 import type {
   SpaceTeamMcpServer,
   SpaceTeamMcpServerInput,

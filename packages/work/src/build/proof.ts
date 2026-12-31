@@ -1,4 +1,4 @@
-import { askBuild } from "./build_requests";
+import { askBuild } from "./buildRequests";
 
 export type CheckKind = "test" | "typecheck" | "lint" | "build" | "other";
 export type ProofState = "running" | "passed" | "failed" | "timed_out" | "stopped";

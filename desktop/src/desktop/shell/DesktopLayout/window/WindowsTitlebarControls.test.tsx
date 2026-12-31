@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
-vi.mock("./use_native_maximize_button", () => ({ useNativeMaximizeButton: () => false }));
+vi.mock("./useNativeMaximizeButton", () => ({ useNativeMaximizeButton: () => false }));
 
 const { WindowsTitlebarControls } = await import("./WindowsTitlebarControls");
 

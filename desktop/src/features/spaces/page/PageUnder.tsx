@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { Link2 } from "lucide-react";
 import type * as Y from "yjs";
-import { pageFragment } from "@misty/ui/page/engine";
+import { pageFragment } from "@misty-ui/desktop/page/engine";
 import {
   Button,
   LibraryFileBlock,
@@ -12,13 +12,13 @@ import {
   PopoverHeader,
   PopoverTrigger,
   OnlyYouMark,
-} from "@misty/ui";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+} from "@misty-ui/desktop";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 import { ItemIcon } from "@/features/spaces/library/LibraryMenus";
 import { useLibrary } from "@/features/spaces/library/LibraryProvider";
-import { isShared, titleOf } from "@/features/spaces/library/library_shelf";
-import { blocksOf } from "./notebook_blocks";
-import { useLinkedFrom } from "./page_links";
+import { isShared, titleOf } from "@/features/spaces/library/libraryShelf";
+import { blocksOf } from "./notebookBlocks";
+import { useLinkedFrom } from "./pageLinks";
 
 /** The pages of a notebook that have a block on its page, as one string that only changes with them. */
 function useBlocks(doc: Y.Doc): Set<string> {
@@ -63,7 +63,7 @@ function LinkedFrom({ id }: { id: string }) {
       <Popover>
         <PopoverTrigger asChild>
           <Button variant="quiet" size="sm" icon={Link2}>
-            {`Linked from ${found.length} ${found.length === 1 ? "page" : "pages"}`}
+            {`Linked from ${found.length} ${found.length === 1 ? "note" : "notes"}`}
           </Button>
         </PopoverTrigger>
         <PopoverContent kind="panel" size="sm" align="start">

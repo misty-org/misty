@@ -1,4 +1,4 @@
-import { accountLimitMessage } from "@/api/client/account_limits";
+import { accountLimitMessage } from "@/api/client/accountLimits";
 
 export class AccountAPIError extends Error {
   name = "AccountAPIError";
@@ -82,7 +82,7 @@ export function recordAccountAPIDebugEvent(event: {
   if (!import.meta.env.DEV && import.meta.env.VITE_MISTY_DEBUG !== "1") {
     return;
   }
-  void import("@/shared/platform/client_debug").then(({ recordClientDebugEvent }) => {
+  void import("@/shared/platform/clientDebug").then(({ recordClientDebugEvent }) => {
     recordClientDebugEvent(event);
   });
 }

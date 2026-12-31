@@ -1,9 +1,9 @@
 import { Copy, Pencil, Star, StarOff, Trash2, User, Users } from "lucide-react";
-import { MenuItem, MenuSeparator, notify } from "@misty/ui";
-import type { SavedView } from "@misty/work/tasks/project_types";
-import { failed } from "./task_errors";
-import { tasksAPI } from "./tasks_api";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { MenuItem, MenuSeparator, notify } from "@misty-ui/desktop";
+import type { SavedView } from "@misty/work/tasks/projectTypes";
+import { failed } from "./taskErrors";
+import { tasksAPI } from "./tasksApi";
+import type { TasksPageState } from "./useTasksPageState";
 
 /** Makes the same view again, under a name of its own or after it was deleted. */
 export const makeAgain = (s: TasksPageState, view: SavedView, name = view.name) =>

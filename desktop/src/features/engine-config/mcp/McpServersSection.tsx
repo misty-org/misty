@@ -1,16 +1,23 @@
 import { useCallback, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { DesktopSettingsRow as Row } from "@/features/settings";
-import { directAppsAPI } from "@/api/direct_apps";
+import { directAppsAPI } from "@/api/directApps";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { Button, ConfirmDeleteDialog, ErrorState, PaneLoading, notify, useNotice } from "@misty/ui";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import {
+  Button,
+  ConfirmDeleteDialog,
+  ErrorState,
+  PaneLoading,
+  notify,
+  useNotice,
+} from "@misty-ui/desktop";
 import { mcpAPI } from "./api";
 import { copy } from "./copy";
-import { errorMessageOf } from "./error_message";
+import { errorMessageOf } from "./errorMessage";
 import type { McpConfigEntry, McpDeleteTarget, McpProbePlan } from "./types";
-import { useMcpInventory } from "./use_mcp_inventory";
-import { useMcpProbes } from "./use_mcp_probes";
+import { useMcpInventory } from "./useMcpInventory";
+import { useMcpProbes } from "./useMcpProbes";
 import { McpCliServerRow } from "./McpCliServerRow";
 import { McpManagedServerRow } from "./McpManagedServerRow";
 import { McpProbeConfirmDialog } from "./McpProbeConfirmDialog";
@@ -19,7 +26,7 @@ import { McpServerFormDialog } from "./McpServerFormDialog";
 import {
   setOnePasswordAccount,
   useOnePasswordAccount,
-} from "@/features/engine-config/onepassword_account";
+} from "@/features/engine-config/onepasswordAccount";
 
 interface WorkspaceProbeConfirm {
   entry: McpConfigEntry;

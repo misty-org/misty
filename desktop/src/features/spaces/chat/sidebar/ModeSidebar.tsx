@@ -1,6 +1,6 @@
 import { Hash, MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
-import { ChoiceGroup, FramedBar, OverflowFadeText, Separator, Text } from "@misty/ui";
+import { ChoiceGroup, FramedBar, OverflowFadeText, Separator, Text } from "@misty-ui/desktop";
 import { useSpacesStore } from "@/features/spaces";
 export type ChatsViewMode = "channels" | "dms";
 

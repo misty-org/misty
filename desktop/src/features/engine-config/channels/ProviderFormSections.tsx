@@ -11,15 +11,15 @@ import {
   Textarea,
   Surface,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { ConfigurableEngineId } from "./engines";
 import {
   CLAUDE_MODEL_SLOTS,
   isOfficialAnthropicEndpoint,
   type ClaudeModelSlot,
   type ProviderPreset,
-} from "./provider_presets";
-import type { ProviderForm } from "./use_provider_form";
+} from "./providerPresets";
+import type { ProviderForm } from "./useProviderForm";
 
 const FETCH_DATALIST_ID = "engine-channel-fetched-models";
 

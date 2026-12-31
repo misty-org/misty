@@ -20,30 +20,30 @@ import {
   RowGroup,
   SettingsRow,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useSignedInEngines } from "@/features/agents";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import type { Space } from "@/features/spaces";
 import { errorText } from "@/shared/lib/format";
-import { hasChat, OFFERED_ENGINES } from "@misty/work/engines/engine_names";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
+import { hasChat, OFFERED_ENGINES } from "@misty/work/engines/engineNames";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
 import {
   readSteps,
   writeSteps,
   type SharedAccessScope,
   type SharedWorkspace,
-} from "@misty/work/spaces/shared_workspaces";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+} from "@misty/work/spaces/sharedWorkspaces";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
 import { useSpaceWorkspaces } from "@/desktop/shell/DesktopLayout/build-page/workspaces/catalog";
 import {
   pickWorkspaceFolder,
   useWorkspaceFolders,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceFolder";
 import { SetupStepsField } from "./SetupStepsField";
 import { SharedTeamPicker } from "./SharedTeamPicker";
-import type { ProjectToShare } from "./shared_actions";
-import type { ShareSuggestion } from "./shared_native";
-import { createSharedWorkspace, useShareableChats, useShareSuggestion } from "./share_workspace";
+import type { ProjectToShare } from "./sharedActions";
+import type { ShareSuggestion } from "./sharedNative";
+import { createSharedWorkspace, useShareableChats, useShareSuggestion } from "./shareWorkspace";
 
 const anotherFolder = "folder";
 

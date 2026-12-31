@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Upload } from "lucide-react";
-import { Button, IconButton, OverflowFadeText, Text, Textarea } from "@misty/ui";
-import type { commitChoice } from "@misty/work/git/working_tree";
+import { Button, IconButton, OverflowFadeText, Text, Textarea } from "@misty-ui/desktop";
+import type { commitChoice } from "@misty/work/git/workingTree";
 
 /** The commit message under the changed files, with what stands in the way of committing. */
 export function CommitBox({

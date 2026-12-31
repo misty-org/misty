@@ -1,0 +1,44 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@/native/invoke", () => ({ invoke }));
+vi.mock("@/features/agents/personal/agentAccount", () => ({ agentAccountId: () => "acct" }));
+vi.mock("@/shared/platform/tauri", () => ({
+  safeTauriAssetUrl: (path: string, scheme: string) => `${scheme}://${path}`,
+}));
+
+import { filesAPI, imageFileUrl } from "./filesApi";
+
+beforeEach(() => invoke.mockReset().mockResolvedValue(undefined));
+
+describe("filesAPI", () => {
+  it("asks the native side for each file operation under the person's account", async () => {
+    const cases: [() => unknown, string, Record<string, unknown> | undefined][] = [
+      [
+        () => filesAPI.listDir("/p", "/root"),
+        "project_list_dir",
+        { path: "/p", gitIgnoreRoot: "/root" },
+      ],
+      [() => filesAPI.readFile("/f"), "project_read_file", { path: "/f" }],
+      [() => filesAPI.readBytes("/f"), "project_read_bytes", { path: "/f" }],
+      [() => filesAPI.writeFile("/f", "x"), "project_write_file", { path: "/f", content: "x" }],
+      [() => filesAPI.createFile("/f"), "project_create_file", { path: "/f" }],
+      [() => filesAPI.trash("/f"), "project_trash", { path: "/f" }],
+      [() => filesAPI.paste("/s", "/t"), "project_paste", { source: "/s", targetDir: "/t" }],
+      [() => filesAPI.searchText("/p", "q"), "project_search_text", { path: "/p", query: "q" }],
+      [() => filesAPI.fileIndex("/p"), "project_file_index", { path: "/p" }],
+      [() => filesAPI.htmlPreview("/p"), "project_html_preview_open", { path: "/p" }],
+      [() => filesAPI.reveal("/p"), "project_reveal", { path: "/p" }],
+    ];
+    for (const [call, command, args] of cases) {
+      invoke.mockClear();
+      await call();
+      expect(invoke).toHaveBeenCalledWith(command, { account: "acct", ...args });
+    }
+  });
+
+  it("builds a picture's address with its account and version", () => {
+    expect(imageFileUrl("/a.png")).toBe("misty-file:///a.png?account=acct");
+    expect(imageFileUrl("/a.png", 3)).toBe("misty-file:///a.png?account=acct&v=3");
+  });
+});

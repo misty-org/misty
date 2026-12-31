@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { MermaidDiagramBlock, ProseCode, Text } from "@misty/ui";
-import { safeDiagram } from "@misty/work/markdown/diagram_source";
+import { MermaidDiagramBlock, ProseCode, Text } from "@misty-ui/desktop";
+import { safeDiagram } from "@misty/work/markdown/diagramSource";
 
 /** A diagram or chart in a reply. One that would load something from the web shows as its source. */
 export function ReplyDiagram({ code }: { code: string }) {

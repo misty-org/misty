@@ -9,20 +9,20 @@ const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 
-vi.mock("./space_security", async (original) => ({
+vi.mock("./spaceSecurity", async (original) => ({
   ...(await original<object>()),
   spaceJoinRequestsAPI: { list: mocks.list, decide: mocks.decide },
 }));
-vi.mock("@/features/spaces/list/use_spaces_store", () => ({
+vi.mock("@/features/spaces/list/useSpacesStore", () => ({
   useSpacesStore: { getState: () => ({ loadMembers: mocks.loadMembers }) },
 }));
 vi.mock("./PersonFace", () => ({ PersonFace: () => null }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: mocks.notify,
 }));
 
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { JoinRequestsSection, useJoinRequests } from "./JoinRequestsSection";
 
 const team: Space = {

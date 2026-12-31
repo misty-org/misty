@@ -15,17 +15,17 @@ import {
   SearchField,
   Text,
   type CollectionItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { FileNameIcon } from "@/features/file-access";
-import { acceptsFile } from "@/features/spaces/artifacts/accepts_file";
+import { acceptsFile } from "@/features/spaces/artifacts/acceptsFile";
 import {
   artifactKind,
   artifactKindNames,
   formatArtifactBytes,
   formatArtifactDate,
-} from "./artifact_kinds";
-import type { Artifact } from "./artifact_types";
-import { useSpaceArtifacts } from "./use_space_artifacts";
+} from "./artifactKinds";
+import type { Artifact } from "./artifactTypes";
+import { useSpaceArtifacts } from "./useSpaceArtifacts";
 
 export function ArtifactPickerDialog({
   spaceId,

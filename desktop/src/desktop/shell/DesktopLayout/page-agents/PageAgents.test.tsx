@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useBrowserTabs } from "@/features/browser/place/browser_tabs";
+import { useBrowserTabs } from "@/features/browser/place/browserTabs";
 import { useSessionRegistry } from "@/features/sessions";
-import { readWorkspacePrompt } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_session_view";
+import { readWorkspacePrompt } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceSessionViewHelpers";
 import { PageAgents } from "./PageAgents";
-import { readPage } from "./page_context";
-import { useKeptPages } from "./page_agents_store";
+import { readPage } from "./pageContext";
+import { useKeptPages } from "./pageAgentsStore";
 
 const engine = vi.hoisted(() => ({
   value: { engine: null as unknown, choices: [] as unknown[], ready: true, failed: false },

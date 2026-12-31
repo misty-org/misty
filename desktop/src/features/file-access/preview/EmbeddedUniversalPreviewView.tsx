@@ -1,15 +1,15 @@
-import type { PreviewErrorComponent, PreviewResource } from "./preview_types";
+import type { PreviewErrorComponent, PreviewResource } from "./previewTypes";
 import { errorText } from "@/shared/lib/format";
 import { FileQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
-import { friendlyType, sourceExtension } from "./preview_format";
+import { friendlyType, sourceExtension } from "./previewFormat";
 import {
   audioMimeTypes,
   imageMimeTypes,
   officeExtensions,
   textExtensions,
   videoMimeTypes,
-} from "./preview_media_tables";
+} from "./previewMediaTables";
 import { PreviewAudio } from "./PreviewAudio";
 import { PreviewCode } from "./PreviewCode";
 import { PreviewMarkdown } from "./PreviewMarkdown";
@@ -25,7 +25,7 @@ import {
   ZoomControl,
   lazyTool,
   ToolSuspense,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 const PdfViewer = lazyTool(() => import("./PdfViewerView"));
 

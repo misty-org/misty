@@ -13,7 +13,7 @@ import {
   Surface,
   Text,
   cn,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   SYNC_STATE_SEVERITY,
   formatSyncTimestamp,
@@ -25,7 +25,7 @@ import {
   useSyncSummary,
   type SyncItemRecord,
   type SyncItemState,
-} from "./sync_status_store";
+} from "./syncStatusStore";
 
 const dotColorClass: Record<SyncItemState, string> = {
   synced: "bg-state-done",

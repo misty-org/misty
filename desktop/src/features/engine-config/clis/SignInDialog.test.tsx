@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SignInStarted } from "./sign_in_api";
+import type { SignInStarted } from "./signInApi";
 
 const api = vi.hoisted(() => ({
   start: vi.fn(),
@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
 }));
 const closed = vi.hoisted(() => ({ current: null as ((ok: boolean) => void) | null }));
 
-vi.mock("./sign_in_api", () => ({
+vi.mock("./signInApi", () => ({
   signInAPI: api,
   listenSignIn: vi.fn(async (_id: string, _data: unknown, onClosed: (ok: boolean) => void) => {
     closed.current = onClosed;
@@ -19,7 +19,7 @@ vi.mock("./sign_in_api", () => ({
   }),
 }));
 
-vi.mock("@/shared/lib/terminal/xterm_loader", () => ({
+vi.mock("@/shared/lib/terminal/xtermLoader", () => ({
   loadXterm: async () => ({
     Terminal: class {
       cols = 80;

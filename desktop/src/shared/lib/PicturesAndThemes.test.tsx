@@ -1,32 +1,32 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type * as UiModule from "@misty/ui";
+import type * as UiModule from "@misty-ui/desktop";
 
 type UiStorage = Parameters<typeof UiModule.setUiStorage>[0];
 
 const ui = vi.hoisted(() => ({ storage: undefined as undefined | UiStorage }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   setUiStorage: (storage: UiStorage) => {
     ui.storage = storage;
   },
 }));
 
-import { profileBannerSize } from "@misty/ui";
-import { bannerRatio, fullBannerCrop, toBannerPng } from "./banner_png";
+import { profileBannerSize } from "@misty-ui/desktop";
+import { bannerRatio, fullBannerCrop, toBannerPng } from "./bannerPng";
 import {
   decodedPictureUrl,
   showPicturePreview,
   usePicturePreview,
   usePicturePreviews,
-} from "./picture_previews";
+} from "./picturePreviews";
 import {
   computedMonoFontStack,
   DEFAULT_MONO_STACK,
   terminalFontFamily,
   terminalTheme,
 } from "./terminal/appearance";
-import { installUiStorage } from "./ui_storage";
+import { installUiStorage } from "./uiStorage";
 
 afterEach(() => {
   cleanup();

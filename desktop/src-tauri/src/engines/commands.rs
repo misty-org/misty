@@ -1,3 +1,4 @@
+use misty_agents::engine::{harness, providers, EngineKind};
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;
@@ -44,6 +45,31 @@ pub fn allow_linked_folders(db: &misty_core::storage::store::Store) {
     for folder in store::all_folders(db).unwrap_or_default() {
         misty_core::files::allow_linked_folder(&folder);
     }
+}
+
+/// Reads a command of Misty's in what the person typed, or nothing when the message is for the agent.
+#[tauri::command]
+pub fn chat_command(
+    webview: tauri::Webview,
+    text: String,
+    engine: String,
+) -> Result<Option<harness::Command>, String> {
+    person_window(&webview)?;
+    Ok(harness::command(&text, provider(&engine)))
+}
+
+/// Misty's own commands in a chat with this agent.
+#[tauri::command]
+pub fn chat_commands(
+    webview: tauri::Webview,
+    engine: String,
+) -> Result<Vec<harness::ListedCommand>, String> {
+    person_window(&webview)?;
+    Ok(harness::commands(provider(&engine)))
+}
+
+fn provider(engine: &str) -> &'static dyn harness::Provider {
+    providers::of(EngineKind::from_id(engine).unwrap_or(EngineKind::ACP))
 }
 
 #[tauri::command]

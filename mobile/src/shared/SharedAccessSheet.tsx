@@ -8,8 +8,12 @@ import {
   transferExpiryLabel,
   type QueuedInviteTarget,
   type SharedWorkspaceAccess,
-} from "@misty/work/spaces/shared_workspace_access";
-import { memberOf, type SharedAccessScope, type SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+} from "@misty/work/spaces/sharedWorkspaceAccess";
+import {
+  memberOf,
+  type SharedAccessScope,
+  type SharedWorkspace,
+} from "@misty/work/spaces/sharedWorkspaces";
 import {
   Badge,
   BottomSheet,
@@ -26,17 +30,17 @@ import {
   SectionHeading,
   SwitchRow,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { Plus, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { Face } from "@/chats/Face";
-import { me as currentMe } from "@/model/chat_store";
-import { ownerServer } from "@/model/owner_server";
+import { me as currentMe } from "@/model/chatStore";
+import { ownerServer } from "@/model/ownerServer";
 import { reasonOf } from "@/model/reason";
-import { useShared } from "@/model/shared_store";
-import { useSpace } from "@/model/space_store";
-import { useTasks } from "@/model/task_store";
+import { useShared } from "@/model/sharedStore";
+import { useSpace } from "@/model/spaceStore";
+import { useTasks } from "@/model/taskStore";
 import { say } from "@/notices/passing";
 import { nameTo, usePersonOf } from "./people";
 
@@ -202,7 +206,11 @@ export function SharedAccessSheet({
       setAccess(await accessApi.removeMember(workspace.space_id, workspace.id, memberUserId));
       void useShared.getState().load(workspace.space_id);
     } catch (reason) {
-      say({ id: `shared-access-member-err-${Date.now()}`, tone: "error", message: reasonOf(reason) });
+      say({
+        id: `shared-access-member-err-${Date.now()}`,
+        tone: "error",
+        message: reasonOf(reason),
+      });
     } finally {
       setBusy(false);
     }
@@ -215,7 +223,11 @@ export function SharedAccessSheet({
       setAccess(await accessApi.cancelInvite(workspace.space_id, workspace.id, inviteId));
       void useShared.getState().load(workspace.space_id);
     } catch (reason) {
-      say({ id: `shared-access-cancel-err-${Date.now()}`, tone: "error", message: reasonOf(reason) });
+      say({
+        id: `shared-access-cancel-err-${Date.now()}`,
+        tone: "error",
+        message: reasonOf(reason),
+      });
     } finally {
       setBusy(false);
     }
@@ -240,7 +252,9 @@ export function SharedAccessSheet({
             void useShared
               .getState()
               .setQuestionSharing(updated, !allow)
-              .catch((reason: unknown) => say({ id: notice, tone: "error", message: reasonOf(reason) })),
+              .catch((reason: unknown) =>
+                say({ id: notice, tone: "error", message: reasonOf(reason) }),
+              ),
         },
       });
     } catch (reason) {
@@ -400,7 +414,12 @@ export function SharedAccessSheet({
                       key={team.id}
                       label={team.name}
                       line={memberCountLabel(team.member_count)}
-                      end={<Badge label={isOwnerTeam ? "Owner" : team.key} tone={isOwnerTeam ? "blue" : undefined} />}
+                      end={
+                        <Badge
+                          label={isOwnerTeam ? "Owner" : team.key}
+                          tone={isOwnerTeam ? "blue" : undefined}
+                        />
+                      }
                     />
                   );
                 })}
@@ -413,7 +432,8 @@ export function SharedAccessSheet({
             <RowGroup>
               {access.members.map((member) => {
                 const person = personOf(member.user_id);
-                const label = person.name !== "Someone" ? nameTo(person) : member.username || "Someone";
+                const label =
+                  person.name !== "Someone" ? nameTo(person) : member.username || "Someone";
                 return (
                   <GroupRow
                     key={member.user_id}

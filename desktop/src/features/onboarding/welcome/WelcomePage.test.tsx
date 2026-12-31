@@ -4,9 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
-import { useServerChoice } from "@/api/deployment/server_choice";
+import { useServerChoice } from "@/api/deployment/serverChoice";
 import { useSignInSheetStore } from "@/features/account";
-import { useSetupStore } from "@/features/account/setup/use_setup_store";
+import { useSetupStore } from "@/features/account/setup/useSetupStore";
 import { WelcomePage } from "./WelcomePage";
 
 function Where() {

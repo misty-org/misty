@@ -12,15 +12,15 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   addBotCustomMetric,
   readBotCustomMetrics,
   saveBotCustomMetrics,
   type BotCustomMetric,
   type BotMetricFormula,
-} from "@/features/agents/bot_results";
-import { computeCustomMetric, type BotResultsTotals } from "./bot_results_rows";
+} from "@/features/agents/botResults";
+import { computeCustomMetric, type BotResultsTotals } from "./botResultsRows";
 
 /** The person's own metrics, worked out from the totals, and the row that adds one. */
 export function BotResultsMetrics({

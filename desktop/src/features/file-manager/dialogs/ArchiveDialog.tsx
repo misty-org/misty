@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { ArchiveView } from "@/features/file-manager/views/ArchiveView";
 import { nameOf } from "@/features/file-manager/model";
 

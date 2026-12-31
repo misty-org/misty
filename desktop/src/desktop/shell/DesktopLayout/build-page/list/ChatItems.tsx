@@ -1,9 +1,9 @@
 import { GitMerge, Gauge, StickyNote } from "lucide-react";
-import { MenuCheckItem, MenuItem, MenuSeparator } from "@misty/ui";
+import { MenuCheckItem, MenuItem, MenuSeparator } from "@misty-ui/desktop";
 import {
   updateBuildThread,
   type BuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { openChatLimit } from "./ChatLimit";
 import { writeChatNote } from "./ChatNote";
 

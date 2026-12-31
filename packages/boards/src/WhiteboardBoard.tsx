@@ -12,7 +12,7 @@ import {
   saveWhiteboard,
   type StoredElement,
   type StoredFile,
-} from "@/features/spaces/whiteboard/whiteboard_codec";
+} from "@/features/spaces/whiteboard/whiteboardCodec";
 import { makeSaver, tell, type Board, type Opening } from "./bridge";
 import type { LiveBoard } from "./live";
 

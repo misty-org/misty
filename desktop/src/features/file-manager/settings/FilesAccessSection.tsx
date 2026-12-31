@@ -1,7 +1,7 @@
-import { Button, ErrorState, PaneLoading } from "@misty/ui";
+import { Button, ErrorState, PaneLoading } from "@misty-ui/desktop";
 import { disk } from "@/features/file-access";
 import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@/features/settings";
-import { useDiskGrant } from "./use_disk_grant";
+import { useDiskGrant } from "./useDiskGrant";
 
 export function FilesAccessSection(props: SettingsContentProps) {
   const { grant, asking, check, ask, revoke } = useDiskGrant();

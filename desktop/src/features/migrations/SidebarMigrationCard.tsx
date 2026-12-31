@@ -1,11 +1,11 @@
-import { MigrationCard } from "@misty/ui";
+import { MigrationCard } from "@misty-ui/desktop";
 import {
   dismissMigrationCard,
   MIGRATION_SURFACES,
   openMigrationModal,
   useMigrationCardsStore,
   type MigrationSurface,
-} from "./migration_surfaces";
+} from "./migrationSurfaces";
 
 export interface SidebarMigrationCardProps {
   surface: MigrationSurface;

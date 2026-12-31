@@ -17,10 +17,10 @@ import { useSshHealthStore } from "@/features/remote-projects";
 import {
   addLocalRepository,
   getLocalRepositories,
-} from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+} from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
 import { RemoteFolderDialog } from "./RemoteFolderDialog";
-import { pickRemoteFolder } from "./remote_folder_pick";
-import { bindWorkspaceFolder, getWorkspaceFolders } from "./workspace_folder";
+import { pickRemoteFolder } from "./remoteFolderPick";
+import { bindWorkspaceFolder, getWorkspaceFolders } from "./workspaceFolder";
 
 const mac = {
   id: "mac",

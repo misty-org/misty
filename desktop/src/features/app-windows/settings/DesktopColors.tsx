@@ -4,7 +4,7 @@ import {
   chromeColorTokens,
   parseChromePalette,
   type ChromePalette,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
 import { appThemeChangedEvent, useAppThemeStore } from "@/features/settings";
 import { shortcutBindingMatches, isEditableShortcutTarget } from "@/features/shortcuts";

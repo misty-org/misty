@@ -15,7 +15,7 @@ ENTITLEMENTS="$TAURI_DIR/packaging/Entitlements.plist"
 HELPER_ENTITLEMENTS="$TAURI_DIR/packaging/Entitlements.helper.plist"
 
 # Ensure the SHA-256-pinned proprietary-codec CEF build is present and up to date.
-CEF_PATH="$CEF_DIR" node "$ROOT_DIR/tasks/cef_fetch.ts"
+CEF_PATH="$CEF_DIR" node "$ROOT_DIR/tasks/cefFetch.ts"
 
 CARGO_FLAGS=()
 if [[ "$PROFILE" == "release" ]]; then

@@ -1,8 +1,8 @@
-import { ChoiceGroup } from "@misty/ui";
+import { ChoiceGroup } from "@misty-ui/desktop";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
 import { booleanSetting, SwitchControl } from "@/features/settings/SettingsControls";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
-import { setSidebarSide, useDockingLayoutStore, type TabSide } from "@/shell/docking_layout";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
+import { setSidebarSide, useDockingLayoutStore, type TabSide } from "@/shell/dockingLayout";
 
 export function LaunchOnLoginRow(props: SettingsContentProps) {
   const unsupported = props.launchOnLogin?.supported === false;

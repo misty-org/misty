@@ -1,13 +1,23 @@
-import type { CalendarEventRecord } from "@misty/work/calendar/calendar_types";
-import { Badge, BottomSheet, Button, ButtonPair, GroupRow, Notice, RowGroup, SwitchRow, Text } from "@misty/ui-native";
+import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
+import {
+  Badge,
+  BottomSheet,
+  Button,
+  ButtonPair,
+  GroupRow,
+  Notice,
+  RowGroup,
+  SwitchRow,
+  Text,
+} from "@misty-ui/mobile";
 import { ArrowRightLeft, ExternalLink, FileText } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useBots } from "@/model/bot_store";
-import { useCalendar } from "@/model/calendar_store";
-import { openWebLink } from "@/model/web_link";
-import { useCalendarTimezone } from "./day_plan";
+import { useBots } from "@/model/botStore";
+import { useCalendar } from "@/model/calendarStore";
+import { openWebLink } from "@/model/webLink";
+import { useCalendarTimezone } from "./dayPlan";
 import { kindWords, repeatWords, whenWords } from "./words";
 
 /** One calendar item: what it says, and what can be done with it. */
@@ -60,7 +70,13 @@ export function ItemSheet({
               })
             }
           />
-          <Button size="lg" variant="secondary" label="Edit" disabled={Boolean(doing)} onPress={onEdit} />
+          <Button
+            size="lg"
+            variant="secondary"
+            label="Edit"
+            disabled={Boolean(doing)}
+            onPress={onEdit}
+          />
         </ButtonPair>
       }
     >
@@ -71,20 +87,48 @@ export function ItemSheet({
             <Badge label={kindWords[event.kind]} />
             {event.moved_note ? <Badge label={event.moved_note} tone="amber" /> : null}
           </View>
-          <Text size="meta" tone="muted">{[whenWords(event, timezone), freq && repeatWords[freq]].filter(Boolean).join(". ")}</Text>
-          {event.created_by_kind === "bot" ? <Text size="meta" tone="muted">{`Added by ${bot?.name ?? "a Bot"}`}</Text> : null}
-          {event.unscheduled_reason ? <Text size="meta" tone="waiting">{event.unscheduled_reason}</Text> : null}
+          <Text size="meta" tone="muted">
+            {[whenWords(event, timezone), freq && repeatWords[freq]].filter(Boolean).join(". ")}
+          </Text>
+          {event.created_by_kind === "bot" ? (
+            <Text size="meta" tone="muted">{`Added by ${bot?.name ?? "a Bot"}`}</Text>
+          ) : null}
+          {event.unscheduled_reason ? (
+            <Text size="meta" tone="waiting">
+              {event.unscheduled_reason}
+            </Text>
+          ) : null}
           {event.note ? <Text selectable>{event.note}</Text> : null}
         </View>
         <RowGroup>
           {event.kind === "event" ? null : (
-            <SwitchRow label="Done" on={event.done_at !== null} disabled={Boolean(doing)} onChange={(done) => void run("done", () => toggleSessionDone(event.id, done))} />
+            <SwitchRow
+              label="Done"
+              on={event.done_at !== null}
+              disabled={Boolean(doing)}
+              onChange={(done) => void run("done", () => toggleSessionDone(event.id, done))}
+            />
           )}
-          {event.kind === "work_session" && !event.done_at ? <GroupRow icon={ArrowRightLeft} label="Move to a free time" onPress={onMove} /> : null}
-          {event.attached_page_id ? (
-            <GroupRow icon={FileText} label="View attached page" line={pagesById[event.attached_page_id]?.title} onPress={() => onPage(event.attached_page_id)} />
+          {event.kind === "work_session" && !event.done_at ? (
+            <GroupRow icon={ArrowRightLeft} label="Move to a free time" onPress={onMove} />
           ) : null}
-          {event.link ? <GroupRow icon={ExternalLink} label="Open the link" line={event.source_site || event.link} lines={1} onPress={() => void run("link", () => openWebLink(event.link))} /> : null}
+          {event.attached_page_id ? (
+            <GroupRow
+              icon={FileText}
+              label="View attached page"
+              line={pagesById[event.attached_page_id]?.title}
+              onPress={() => onPage(event.attached_page_id)}
+            />
+          ) : null}
+          {event.link ? (
+            <GroupRow
+              icon={ExternalLink}
+              label="Open the link"
+              line={event.source_site || event.link}
+              lines={1}
+              onPress={() => void run("link", () => openWebLink(event.link))}
+            />
+          ) : null}
         </RowGroup>
       </View>
     </BottomSheet>

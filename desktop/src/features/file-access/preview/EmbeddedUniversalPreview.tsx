@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ComponentProps } from "react";
 import { fetchPreviewBytes } from "@/features/file-access/api/api";
-import { SystemErrorNotice } from "@/shared/platform/system_errors";
+import { SystemErrorNotice } from "@/shared/platform/systemErrors";
 import type { EmbeddedUniversalPreviewView as PreviewView } from "./EmbeddedUniversalPreviewView";
-import { extractDocumentText } from "./preview_document";
+import { extractDocumentText } from "./previewDocument";
 
 const EmbeddedUniversalPreviewView = lazy(() =>
   import("./EmbeddedUniversalPreviewView").then((module) => ({

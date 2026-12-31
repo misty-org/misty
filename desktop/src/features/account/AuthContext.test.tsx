@@ -1,10 +1,10 @@
-import "@/setup/feature_seams_desktop";
+import "@/setup/featureSeamsDesktop";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider, useAuth, type AuthContextValue } from "./AuthContext";
-import { NoticeViewport } from "@misty/ui";
+import { NoticeViewport } from "@misty-ui/desktop";
 import SignIn from "./pages/SignInPage";
 const mocks = vi.hoisted(() => {
   const accountA = {
@@ -85,12 +85,12 @@ const mocks = vi.hoisted(() => {
     resetAgentAccountState: vi.fn(),
   };
 });
-vi.mock("./sessions/use_account_store", () => ({
+vi.mock("./sessions/useAccountStore", () => ({
   accountFetchMe: mocks.accountFetchMe,
   accountLogout: mocks.accountLogout,
   isAccountUnauthorizedError: (error: { status?: number }) => error?.status === 401,
 }));
-vi.mock("./sessions/use_auth_token_store", () => ({
+vi.mock("./sessions/useAuthTokenStore", () => ({
   activateAccountSession: mocks.activateAccountSession,
   clearAccountAuthToken: mocks.clearAccountAuthToken,
   deactivateActiveAccount: mocks.deactivateActiveAccount,
@@ -101,7 +101,7 @@ vi.mock("./sessions/use_auth_token_store", () => ({
   setAccountSessionTransitioning: mocks.setAccountSessionTransitioning,
   updateSavedAccountSession: mocks.updateSavedAccountSession,
 }));
-vi.mock("./sessions/use_user_store", () => ({
+vi.mock("./sessions/useUserStore", () => ({
   useUserStore: mocks.useUserStore,
 }));
 vi.mock("@/features/account/native-session", () => {

@@ -1,4 +1,4 @@
-import type { NotificationSeverity } from "@misty/work/notices/phone_notices";
+import type { NotificationSeverity } from "@misty/work/notices/phoneNotices";
 
 /** 11 distinct Web Audio synthesized chimes. */
 export const CHIME_IDS = [

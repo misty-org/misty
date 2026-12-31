@@ -4,17 +4,17 @@ import { useNavigate } from "react-router-dom";
 
 import { routes } from "@/shell/routes";
 import { DesktopSettingsRow } from "@/features/settings/desktop";
-import { SystemErrorNotice } from "@/shared/platform/system_errors";
+import { SystemErrorNotice } from "@/shared/platform/systemErrors";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { Button } from "@misty/ui";
-import { onUpdateCheckRequest } from "./update_check_request";
-import { isNoReleaseError, readableUpdateError } from "./update_progress";
+import { Button } from "@misty-ui/desktop";
+import { onUpdateCheckRequest } from "./updateCheckRequest";
+import { isNoReleaseError, readableUpdateError } from "./updateProgress";
 import {
   checkSelfUpdate,
   followSelfUpdate,
   useSelfUpdate,
   type SelfUpdateState,
-} from "./self_update";
+} from "./selfUpdate";
 
 function statusOf(update: SelfUpdateState): string {
   switch (update.phase) {

@@ -1,31 +1,31 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { memo, useMemo } from "react";
-import { notify, Portal } from "@misty/ui";
+import { notify, Portal } from "@misty-ui/desktop";
 import { disk } from "@/features/file-access";
-import { enclosing, pathSegments, searchLocations, typedPath } from "./views/browser_parts";
-import { canCreateIn, canPasteIn } from "./file_actions";
-import { canDropIn, dragAcross, draggedItems } from "./transfers/file_drag";
+import { enclosing, pathSegments, searchLocations, typedPath } from "./views/browserParts";
+import { canCreateIn, canPasteIn } from "./fileActions";
+import { canDropIn, dragAcross, draggedItems } from "./transfers/fileDrag";
 import { FileInspector } from "./inspector/FileInspector";
 import { FilesListFooter } from "./FilesBottomBar";
-import { useFilesChoices } from "./settings/files_choices";
+import { useFilesChoices } from "./settings/filesChoices";
 import type { SearchSuggest } from "./search/FilesSearch";
 import { FilesSidebar } from "./sidebar/FilesSidebar";
 import { FilesActionBar, FilesNavBar, MoreRows, type FilesMoreMenu } from "./FilesToolbar";
 import { messageOf } from "./format";
-import { isMac } from "./key_labels";
+import { isMac } from "./keyLabels";
 import { browsable, parentOf, placeFolder, spotOf, type FileItem } from "./model";
-import { wantsNewTab } from "./tabs/new_tab_press";
-import { usePane } from "./pane_context";
+import { wantsNewTab } from "./tabs/newTabPress";
+import { usePane } from "./paneContext";
 import { pinFolders, pinnable } from "./sidebar/pins";
 import { QuickLook } from "./inspector/QuickLook";
 import { sourceOf } from "./sources";
-import { useBrowser } from "./store/browser_store";
-import { useTabs, useTabsStore } from "./store/tabs_store";
-import { listingKey, refreshListing } from "./store/listing_cache";
-import { cancelOperation, useUndo } from "./use_operations";
-import { useFreeSpace, usePlacesStore } from "./sidebar/use_files_places";
+import { useBrowser } from "./store/browserStore";
+import { useTabs, useTabsStore } from "./store/tabsStore";
+import { listingKey, refreshListing } from "./store/listingCache";
+import { cancelOperation, useUndo } from "./useOperations";
+import { useFreeSpace, usePlacesStore } from "./sidebar/useFilesPlaces";
 import { useTransfers } from "./transfers/transfers";
-import { useItemTrashWords } from "./trash_words";
+import { useItemTrashWords } from "./trashWords";
 
 function useSelectedItems(shown: Map<string, FileItem>): FileItem[] {
   const selected = useBrowser((state) => state.selected);

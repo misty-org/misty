@@ -1,9 +1,9 @@
 import { type ReactNode } from "react";
-import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
+import { useSidebarCollapsedStore } from "@/shell/sidebarCollapsed";
 import { layoutTabs, tabLabel } from "@/features/app-windows";
 import type { WorkspaceLayout, WorkspaceTab } from "@/features/app-windows";
-import { cn, PaneFrame } from "@misty/ui";
-import { treeKeepsLayoutWhileHidden } from "./kept_tabs";
+import { cn, PaneFrame } from "@misty-ui/desktop";
+import { treeKeepsLayoutWhileHidden } from "./keptTabs";
 
 export function WorkspaceTabPanels(props: {
   layout: WorkspaceLayout;

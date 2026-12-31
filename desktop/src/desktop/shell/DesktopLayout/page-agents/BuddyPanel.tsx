@@ -14,8 +14,8 @@ import {
   Surface,
   Text,
   cn,
-} from "@misty/ui";
-import { engineName } from "@misty/work/engines/engine_names";
+} from "@misty-ui/desktop";
+import { engineName } from "@misty/work/engines/engineNames";
 import { useAgentAccountId } from "@/features/agents";
 import {
   BuddyControls,
@@ -30,19 +30,19 @@ import { WorkspaceSessionView } from "@/desktop/shell/DesktopLayout/build-page/w
 import {
   buildThreadRouteId,
   useBuildThreads,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
-import type { RailSection } from "@/desktop/shell/DesktopLayout/navbar/use_shell_navigation";
-import { readAnyPageContext, type PageContextInput } from "./any_page_context";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
+import type { RailSection } from "@/desktop/shell/DesktopLayout/navbar/useShellNavigation";
+import { readAnyPageContext, type PageContextInput } from "./anyPageContext";
 import { AnyPageNote } from "./AnyPageNote";
 import {
   BUDDY_PANEL_DEFAULT_WIDTH,
   BUDDY_PANEL_MAX_WIDTH,
   BUDDY_PANEL_MIN_WIDTH,
   useBuddyPanel,
-} from "./buddy_panel_store";
+} from "./buddyPanelStore";
 import { NewBuddyChat } from "./NewBuddyChat";
-import { buddyWorkspaceId } from "./page_workspace";
+import { buddyWorkspaceId } from "./pageWorkspace";
 
 const MOST_LISTED = 30;
 

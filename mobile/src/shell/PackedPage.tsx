@@ -1,9 +1,9 @@
-import { Spinner, useThemeColor } from "@misty/ui-native";
+import { Spinner, useThemeColor } from "@misty-ui/mobile";
 import { Asset } from "expo-asset";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { View } from "react-native";
 import WebView from "react-native-webview";
-import { showKeyboard } from "./show_keyboard";
+import { showKeyboard } from "./showKeyboard";
 
 export interface PackedPageHandle {
   /** Calls one of the page's own functions. */
@@ -57,7 +57,9 @@ export function PackedPage<Told>({
     ref,
     () => ({
       run: (what, ...values) =>
-        web.current?.injectJavaScript(`window.misty.${what}(${values.map((value) => JSON.stringify(value ?? null)).join(", ")}); true;`),
+        web.current?.injectJavaScript(
+          `window.misty.${what}(${values.map((value) => JSON.stringify(value ?? null)).join(", ")}); true;`,
+        ),
       type: () => {
         web.current?.requestFocus();
         showKeyboard();

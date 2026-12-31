@@ -1,12 +1,12 @@
 import { Check } from "lucide-react";
 import { useEffect } from "react";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { AgentLogo, glyphSize, PaneLoading, Surface, Text } from "@misty/ui";
-import { useEngineReadiness } from "./engine_readiness";
+import { AgentLogo, glyphSize, PaneLoading, Surface, Text } from "@misty-ui/desktop";
+import { useEngineReadiness } from "./engineReadiness";
 import { EngineNextStep } from "./EngineNextStep";
 
-export { type EngineSetupState } from "./engine_readiness";
-import type { EngineSetupState } from "./engine_readiness";
+export { type EngineSetupState } from "./engineReadiness";
+import type { EngineSetupState } from "./engineReadiness";
 
 export function EngineSetupRow({
   engine,

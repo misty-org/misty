@@ -1,4 +1,4 @@
-import { accountLimitMessage } from "./account_limits";
+import { accountLimitMessage } from "./accountLimits";
 
 export class APIRequestError extends Error {
   constructor(

@@ -1,27 +1,47 @@
-import { engineName } from "@misty/work/engines/engine_names";
-import { askApp } from "@misty/work/host/app_requests";
-import type { ComputerRequests, ComputerSettingId } from "@misty/work/host/computer_requests";
-import { hostStopTurn, hostTransport } from "@misty/work/host/host_requests";
-import type { HostEngineSession, HostRunsResult } from "@misty/work/host/host_types";
-import { AgentLogo, ActionSheet, ConfirmSheet, EmptyState, Field, GroupRow, Icon, Notice, PaneLoading, RowGroup, SectionHeading, SwitchRow, type ActionRow } from "@misty/ui-native";
+import { engineName } from "@misty/work/engines/engineNames";
+import { askApp } from "@misty/work/host/appRequests";
+import type { ComputerRequests, ComputerSettingId } from "@misty/work/host/computerRequests";
+import { hostStopTurn, hostTransport } from "@misty/work/host/hostRequests";
+import type { HostEngineSession, HostRunsResult } from "@misty/work/host/hostTypes";
+import {
+  AgentLogo,
+  ActionSheet,
+  ConfirmSheet,
+  EmptyState,
+  Field,
+  GroupRow,
+  Icon,
+  Notice,
+  PaneLoading,
+  RowGroup,
+  SectionHeading,
+  SwitchRow,
+  type ActionRow,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { FolderLock, History, Monitor, Square, Unplug } from "lucide-react-native";
 import { useCallback, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { useAttempt } from "@/account/use_attempt";
+import { useAttempt } from "@/account/useAttempt";
 import { agoText } from "@/account/words";
-import { useAccount } from "@/model/account_store";
+import { useAccount } from "@/model/accountStore";
 import { useStore } from "@/model/store";
 import type { Pages } from "@/shell/pages";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import { ComputerAgents } from "./ComputerAgents";
-import { conversationOf, mergeMethods, readCap, writingStyles } from "./computer_words";
+import { conversationOf, mergeMethods, readCap, writingStyles } from "./computerWords";
 import { SettingsPage } from "./SettingsPage";
-import { useAsked } from "./use_asked";
+import { useAsked } from "./useAsked";
 
 type Answer = ComputerRequests["computer.settings"]["answer"];
 type Change = (id: ComputerSettingId, value: string | boolean | number) => void;
-type Typed = { id: ComputerSettingId; title: string; value: string; hint: string; read: (text: string) => string | number | undefined };
+type Typed = {
+  id: ComputerSettingId;
+  title: string;
+  value: string;
+  hint: string;
+  read: (text: string) => string | number | undefined;
+};
 type Picking = { label: string; rows: ActionRow[] };
 
 /** One computer: what works on it now, its agents, and its own settings. */
@@ -36,7 +56,9 @@ export function ComputerScreen({ route, navigation }: NativeStackScreenProps<Pag
     );
   return (
     <SettingsPage title={computer.name} onBack={navigation.goBack}>
-      <RowGroup note={computer.online ? undefined : "Its settings can be read and changed when it is back."}>
+      <RowGroup
+        note={computer.online ? undefined : "Its settings can be read and changed when it is back."}
+      >
         <GroupRow
           label={computer.main ? "Main computer" : "Computer"}
           icon={Monitor}
@@ -47,11 +69,21 @@ export function ComputerScreen({ route, navigation }: NativeStackScreenProps<Pag
       {computer.online ? (
         <>
           <Working id={id} />
-          <Part title="Agents"><ComputerAgents id={id} online /></Part>
+          <Part title="Agents">
+            <ComputerAgents id={id} online />
+          </Part>
           <Settings id={id} />
           <RowGroup>
-            <GroupRow label="Approvals and folders" icon={FolderLock} onPress={() => navigation.navigate("ComputerPermissions", { id })} />
-            <GroupRow label="Control log" icon={History} onPress={() => navigation.navigate("ComputerLog", { id })} />
+            <GroupRow
+              label="Approvals and folders"
+              icon={FolderLock}
+              onPress={() => navigation.navigate("ComputerPermissions", { id })}
+            />
+            <GroupRow
+              label="Control log"
+              icon={History}
+              onPress={() => navigation.navigate("ComputerLog", { id })}
+            />
           </RowGroup>
           <Access id={id} name={computer.name} />
         </>
@@ -76,12 +108,17 @@ function Working({ id }: { id: string }) {
   const conversations = useStore((state) => state.conversations);
   const [stopping, setStopping] = useState<HostEngineSession>();
   const [asked, setAsked] = useState(false);
-  const titleOf = (item: HostEngineSession) => conversationOf(item.session, conversations)?.title || engineName(item.engine);
+  const titleOf = (item: HostEngineSession) =>
+    conversationOf(item.session, conversations)?.title || engineName(item.engine);
   const working = value?.engines.filter((item) => item.open_turn);
   return (
     <Part title="Working now">
       {!working ? (
-        <PaneLoading label="Asking what is running" problem={problem} onRetry={() => void reload()} />
+        <PaneLoading
+          label="Asking what is running"
+          problem={problem}
+          onRetry={() => void reload()}
+        />
       ) : (
         <RowGroup>
           {working.length ? null : <GroupRow label="Nothing is running" />}
@@ -128,10 +165,16 @@ function Settings({ id }: { id: string }) {
   const [typed, setTyped] = useState<Typed>();
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
-  if (!value) return <PaneLoading label="Reading its settings" problem={problem} onRetry={() => void reload()} />;
+  if (!value)
+    return (
+      <PaneLoading label="Reading its settings" problem={problem} onRetry={() => void reload()} />
+    );
   const { settings, engines, keepAwake } = value;
 
-  const save = async (next: Answer, change: ComputerRequests["computer.settings.change"]["args"]) => {
+  const save = async (
+    next: Answer,
+    change: ComputerRequests["computer.settings.change"]["args"],
+  ) => {
     setValue(next);
     try {
       await askApp(id, "computer.settings.change", change);
@@ -141,12 +184,25 @@ function Settings({ id }: { id: string }) {
       throw error;
     }
   };
-  const changed = (setting: ComputerSettingId, to: string | boolean | number): Answer => ({ ...value, settings: { ...settings, [setting]: to } });
-  const change: Change = (setting, to) => void attempt(() => save(changed(setting, to), { id: setting, value: to }));
-  const pick = (label: string, setting: ComputerSettingId, choices: readonly (readonly [value: string | number, label: string, face?: ReactNode])[]) => {
+  const changed = (setting: ComputerSettingId, to: string | boolean | number): Answer => ({
+    ...value,
+    settings: { ...settings, [setting]: to },
+  });
+  const change: Change = (setting, to) =>
+    void attempt(() => save(changed(setting, to), { id: setting, value: to }));
+  const pick = (
+    label: string,
+    setting: ComputerSettingId,
+    choices: readonly (readonly [value: string | number, label: string, face?: ReactNode])[],
+  ) => {
     setPicking({
       label,
-      rows: choices.map(([to, name, face]) => ({ label: name, face, selected: settings[setting] === to, onPress: () => change(setting, to) })),
+      rows: choices.map(([to, name, face]) => ({
+        label: name,
+        face,
+        selected: settings[setting] === to,
+        onPress: () => change(setting, to),
+      })),
     });
     setOpen(true);
   };
@@ -155,12 +211,20 @@ function Settings({ id }: { id: string }) {
     setText(next.value);
     setTyping(true);
   };
-  const capRow = (setting: "agents.turn_token_cap" | "agents.turn_cost_cap", label: string, line: string, most: number, whole: boolean) => (
+  const capRow = (
+    setting: "agents.turn_token_cap" | "agents.turn_cost_cap",
+    label: string,
+    line: string,
+    most: number,
+    whole: boolean,
+  ) => (
     <GroupRow
       acts
       label={label}
       line={line}
-      value={settings[setting] ? `${whole ? "" : "$"}${settings[setting].toLocaleString()}` : "No cap"}
+      value={
+        settings[setting] ? `${whole ? "" : "$"}${settings[setting].toLocaleString()}` : "No cap"
+      }
       onPress={() =>
         type({
           id: setting,
@@ -172,7 +236,8 @@ function Settings({ id }: { id: string }) {
       }
     />
   );
-  const engine = engines.find((item) => item.id === settings["agents.default_engine"]) ?? engines[0];
+  const engine =
+    engines.find((item) => item.id === settings["agents.default_engine"]) ?? engines[0];
   const read = typed?.read(text);
   return (
     <>
@@ -185,7 +250,20 @@ function Settings({ id }: { id: string }) {
             face={engine ? <AgentLogo agent={engine.id} name={engine.name} /> : undefined}
             value={engine?.name ?? "None ready"}
             disabled={!engines.length}
-            onPress={() => pick("Default agent", "agents.default_engine", engines.map((item) => [item.id, item.name, <AgentLogo key={item.id} agent={item.id} name={item.name} />] as const))}
+            onPress={() =>
+              pick(
+                "Default agent",
+                "agents.default_engine",
+                engines.map(
+                  (item) =>
+                    [
+                      item.id,
+                      item.name,
+                      <AgentLogo key={item.id} agent={item.id} name={item.name} />,
+                    ] as const,
+                ),
+              )
+            }
           />
           <SwitchRow
             label="Send again once a usage limit resets"
@@ -198,21 +276,45 @@ function Settings({ id }: { id: string }) {
             label="Nested worker depth"
             line="How many levels of workers an agent can start. Each one needs your approval."
             value={String(settings["agents.nested_worker_max_depth"])}
-            onPress={() => pick("Nested worker depth", "agents.nested_worker_max_depth", [1, 2, 3, 4].map((depth) => [depth, String(depth)] as const))}
+            onPress={() =>
+              pick(
+                "Nested worker depth",
+                "agents.nested_worker_max_depth",
+                [1, 2, 3, 4].map((depth) => [depth, String(depth)] as const),
+              )
+            }
           />
-          {capRow("agents.turn_token_cap", "Stop a turn past this many tokens", "Claude Code and Codex.", 1e8, true)}
-          {capRow("agents.turn_cost_cap", "Stop a turn past this cost", "Claude Code, in US dollars.", 1e4, false)}
+          {capRow(
+            "agents.turn_token_cap",
+            "Stop a turn past this many tokens",
+            "Claude Code and Codex.",
+            1e8,
+            true,
+          )}
+          {capRow(
+            "agents.turn_cost_cap",
+            "Stop a turn past this cost",
+            "Claude Code, in US dollars.",
+            1e4,
+            false,
+          )}
           <SwitchRow
             label="Keep it awake"
             line="While an agent works."
             on={keepAwake}
-            onChange={(on) => void attempt(() => save({ ...value, keepAwake: on }, { keepAwake: on }))}
+            onChange={(on) =>
+              void attempt(() => save({ ...value, keepAwake: on }, { keepAwake: on }))
+            }
           />
         </RowGroup>
       </Part>
       <Part title="Worktrees and Git">
         <RowGroup>
-          <SwitchRow label="Start worktrees from the remote" on={settings["app.worktrees.start_from_remote"]} onChange={(on) => change("app.worktrees.start_from_remote", on)} />
+          <SwitchRow
+            label="Start worktrees from the remote"
+            on={settings["app.worktrees.start_from_remote"]}
+            onChange={(on) => change("app.worktrees.start_from_remote", on)}
+          />
           <GroupRow
             acts
             label="Branch prefix"
@@ -236,28 +338,49 @@ function Settings({ id }: { id: string }) {
                 "Commit messages",
                 "app.git.writing_style",
                 // Its own words are written on the computer, so it is only offered once they are used.
-                Object.entries(writingStyles).filter(([style]) => style !== "custom" || settings["app.git.writing_style"] === "custom"),
+                Object.entries(writingStyles).filter(
+                  ([style]) => style !== "custom" || settings["app.git.writing_style"] === "custom",
+                ),
               )
             }
           />
-          <SwitchRow label="Follow pull request templates" on={settings["app.git.templates"]} onChange={(on) => change("app.git.templates", on)} />
-          <SwitchRow label="Create draft pull requests" on={settings["app.git.draft"]} onChange={(on) => change("app.git.draft", on)} />
+          <SwitchRow
+            label="Follow pull request templates"
+            on={settings["app.git.templates"]}
+            onChange={(on) => change("app.git.templates", on)}
+          />
+          <SwitchRow
+            label="Create draft pull requests"
+            on={settings["app.git.draft"]}
+            onChange={(on) => change("app.git.draft", on)}
+          />
           <GroupRow
             acts
             label="Preferred merge method"
             value={mergeMethods[settings["app.git.merge"] as keyof typeof mergeMethods]}
-            onPress={() => pick("Preferred merge method", "app.git.merge", Object.entries(mergeMethods))}
+            onPress={() =>
+              pick("Preferred merge method", "app.git.merge", Object.entries(mergeMethods))
+            }
           />
         </RowGroup>
       </Part>
-      <ActionSheet open={open} onClose={() => setOpen(false)} label={picking?.label ?? ""} rows={picking?.rows ?? []} />
+      <ActionSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        label={picking?.label ?? ""}
+        rows={picking?.rows ?? []}
+      />
       <ConfirmSheet
         open={typing}
         onClose={() => setTyping(false)}
         title={typed?.title ?? ""}
         confirm="Save"
         disabled={read === undefined}
-        onConfirm={() => (typed && read !== undefined ? save(changed(typed.id, read), { id: typed.id, value: read }) : undefined)}
+        onConfirm={() =>
+          typed && read !== undefined
+            ? save(changed(typed.id, read), { id: typed.id, value: read })
+            : undefined
+        }
       >
         {(submit) => (
           <Field
@@ -283,7 +406,13 @@ function Access({ id, name }: { id: string; name: string }) {
   const [asked, setAsked] = useState(false);
   return (
     <RowGroup>
-      <GroupRow acts danger label="Turn off control from other devices" icon={Unplug} onPress={() => setAsked(true)} />
+      <GroupRow
+        acts
+        danger
+        label="Turn off control from other devices"
+        icon={Unplug}
+        onPress={() => setAsked(true)}
+      />
       <ConfirmSheet
         danger
         open={asked}

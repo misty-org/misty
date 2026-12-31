@@ -1,7 +1,7 @@
 // Scope the preference to this profile, recheck the approved local Git checkout and ask before opening.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SquareArrowOutUpRight } from "lucide-react";
-import { FavoriteEditorDialog, MenuItem, MenuSubmenu, notify } from "@misty/ui";
+import { FavoriteEditorDialog, MenuItem, MenuSubmenu, notify } from "@misty-ui/desktop";
 import {
   isAPISessionTransitioning,
   isAPISignedOut,
@@ -10,7 +10,7 @@ import {
 } from "@/api/client/session";
 import { currentProfile, currentWindowId, spaceWindow } from "@/features/app-windows";
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
-import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agentAccount";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { invoke } from "@/native/invoke";
 

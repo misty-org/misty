@@ -1,4 +1,4 @@
-import "@/setup/settings_sections";
+import "@/setup/settingsSections";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { configureAPISession } from "@/api/client/session";
@@ -7,12 +7,12 @@ import {
   followRequestTraces,
   requestTraceSnapshot,
   type RequestTrace,
-} from "@/api/client/request_traces";
-import { newClientRequestID } from "@/shared/platform/request_correlation";
+} from "@/api/client/requestTraces";
+import { newClientRequestID } from "@/shared/platform/requestCorrelation";
 import { settingsPage } from "@/features/settings/SettingsRegistry";
 import { searchSettings } from "@/features/settings";
 import { DiagnosticsSection } from "./DiagnosticsSection";
-import { traceDiagnostics } from "./trace_diagnostics";
+import { traceDiagnostics } from "./traceDiagnostics";
 
 const host = vi.hoisted(() => ({ invoke: vi.fn(), account: "a", profile: "p", spaceId: "s" }));
 vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));
@@ -21,7 +21,7 @@ vi.mock("@/features/app-windows", async (original) => ({
   useProfileWindowStore: () => host.profile,
   useSpaceWindowStore: () => host.spaceId,
 }));
-vi.mock("@/shared/lib/signed_in_account", () => ({ useSignedInUserId: () => host.account }));
+vi.mock("@/shared/lib/signedInAccount", () => ({ useSignedInUserId: () => host.account }));
 
 let observer: ReturnType<typeof followRequestTraces>;
 const sample = { cpuCount: 8, cpuPercent: 12.5, memoryUsed: 4e9, memoryTotal: 8e9 };
@@ -107,6 +107,7 @@ it("filters, inspects and copies only the generated ID, clears history and keeps
     expect(host.invoke.mock.calls).toEqual(sampled);
     expect(screen.getByText("50.0%")).toBeTruthy();
     expect(screen.queryByText(/secret|private/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Request traces" }));
     const filter = screen.getByLabelText("Filter requests");
     fireEvent.change(filter, { target: { value: "403" } });
     const table = within(screen.getByRole("table", { name: "Request details" }));
@@ -138,7 +139,7 @@ it("rejects invalid samples, permits manual retry and stops sampling on unmount"
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5_000);
   });
-  expect(screen.getByText("2 samples")).toBeTruthy();
+  expect(screen.getByText("Resource sample history (2 samples)")).toBeTruthy();
   expect(host.invoke).toHaveBeenCalledTimes(3 * sampled.length);
   unmount();
   await vi.advanceTimersByTimeAsync(15_000);

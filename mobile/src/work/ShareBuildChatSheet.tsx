@@ -4,8 +4,8 @@ import {
   type BuildChatShareState,
   type SharedBuildChatChoice,
   type SharedBuildChatLevel,
-} from "@misty/work/spaces/shared_build_chats";
-import { workingTogetherWarning } from "@misty/work/spaces/shared_build_work";
+} from "@misty/work/spaces/sharedBuildChats";
+import { workingTogetherWarning } from "@misty/work/spaces/sharedBuildWork";
 import {
   BottomSheet,
   Button,
@@ -17,14 +17,14 @@ import {
   SectionHeading,
   SwitchRow,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { Face } from "@/chats/Face";
-import { me, useChats } from "@/model/chat_store";
+import { me, useChats } from "@/model/chatStore";
 import { reasonOf } from "@/model/reason";
-import { useSharedBuildChats } from "@/model/shared_build_chats_store";
-import { useSpaces } from "@/model/space_store";
+import { useSharedBuildChats } from "@/model/sharedBuildChatsStore";
+import { useSpaces } from "@/model/spaceStore";
 import type { Conversation } from "@/model/types";
 import { say } from "@/notices/passing";
 import { usePersonOf } from "@/shared/people";
@@ -51,10 +51,7 @@ export function ShareBuildChatSheet({
   const personOf = usePersonOf();
   const { loadShare, setShare, handOver } = useSharedBuildChats.getState();
 
-  const spaceList = useMemo(
-    () => Object.values(records ?? {}).map((rec) => rec.space),
-    [records],
-  );
+  const spaceList = useMemo(() => Object.values(records ?? {}).map((rec) => rec.space), [records]);
 
   const [share, setShareState] = useState<BuildChatShareState | null>(null);
   const [pickedSpaceId, setPickedSpaceId] = useState("");
@@ -105,18 +102,23 @@ export function ShareBuildChatSheet({
 
   const members = useMemo(
     () =>
-      (effectiveSpaceId ? records?.[effectiveSpaceId]?.members ?? [] : []).filter(
+      (effectiveSpaceId ? (records?.[effectiveSpaceId]?.members ?? []) : []).filter(
         (member) => member.user_id !== me,
       ),
     [effectiveSpaceId, records],
   );
 
   const selectedIds = useMemo(() => {
-    if (!share?.shared || share.space_id !== effectiveSpaceId) return new Map<string, SharedBuildChatLevel>();
+    if (!share?.shared || share.space_id !== effectiveSpaceId)
+      return new Map<string, SharedBuildChatLevel>();
     return new Map(share.viewers.map((v) => [v.user_id, v.level]));
   }, [effectiveSpaceId, share]);
 
-  const setLevel = async (memberUserId: string, memberName: string, level?: SharedBuildChatLevel) => {
+  const setLevel = async (
+    memberUserId: string,
+    memberName: string,
+    level?: SharedBuildChatLevel,
+  ) => {
     if (!effectiveSpaceId || busy) return;
     const prevSpaceId = share?.space_id ?? effectiveSpaceId;
     const before = choicesOf(share);
@@ -304,13 +306,17 @@ export function ShareBuildChatSheet({
                           line={level ? "Can view & copy" : undefined}
                           on={Boolean(level)}
                           disabled={busy}
-                          onChange={(on) => void setLevel(member.user_id, displayName, on ? "read" : undefined)}
+                          onChange={(on) =>
+                            void setLevel(member.user_id, displayName, on ? "read" : undefined)
+                          }
                         />
                         {level ? (
                           <SwitchRow
                             label={`Hand over to ${displayName}`}
                             line="They carry on in a copy of their own"
-                            on={Boolean(share?.viewers.some((v) => v.user_id === member.user_id && v.handed))}
+                            on={Boolean(
+                              share?.viewers.some((v) => v.user_id === member.user_id && v.handed),
+                            )}
                             disabled={busy}
                             onChange={(on) => void setHanded(member.user_id, on)}
                           />
@@ -321,7 +327,9 @@ export function ShareBuildChatSheet({
                             line="Uses your agent account and limits"
                             on={level === "work"}
                             disabled={busy}
-                            onChange={(on) => void setLevel(member.user_id, displayName, on ? "work" : "read")}
+                            onChange={(on) =>
+                              void setLevel(member.user_id, displayName, on ? "work" : "read")
+                            }
                           />
                         ) : null}
                       </View>

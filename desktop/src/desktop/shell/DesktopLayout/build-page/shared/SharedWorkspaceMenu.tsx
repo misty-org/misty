@@ -19,18 +19,18 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuSubmenu,
-} from "@misty/ui";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+} from "@misty-ui/desktop";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import type { Space } from "@/features/spaces";
-import { hasChat, OFFERED_ENGINES } from "@misty/work/engines/engine_names";
-import { memberOf, type SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+import { hasChat, OFFERED_ENGINES } from "@misty/work/engines/engineNames";
+import { memberOf, type SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import {
   changeSharedWorkspace,
   mayManage,
   setSharedQuestionSharing,
   type SharedAction,
-} from "./shared_actions";
-import { sharedHere } from "./shared_native";
+} from "./sharedActions";
+import { sharedHere } from "./sharedNative";
 
 /** Everything that can be done to a shared workspace, on its row in the sidebar and in its own bar. */
 export function SharedWorkspaceMenu({

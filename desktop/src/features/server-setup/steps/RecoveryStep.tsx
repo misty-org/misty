@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Button, Checkbox, CodeBlock, Field, StepPage, Text } from "@misty/ui";
+import { Button, Checkbox, CodeBlock, Field, StepPage, Text } from "@misty-ui/desktop";
 import { Problems } from "@/features/server-setup/Problems";
-import { serverWizard } from "@/features/server-setup/server_wizard";
-import type { SetupStepProps } from "@/features/server-setup/setup_step_props";
+import { serverWizard } from "@/features/server-setup/serverWizard";
+import type { SetupStepProps } from "@/features/server-setup/setupStepProps";
 import { errorText } from "@/shared/lib/format";
 
 /** The secret is read from the server only when asked for, and gone when the page closes. */

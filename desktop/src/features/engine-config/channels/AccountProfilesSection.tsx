@@ -26,7 +26,7 @@ import {
   TagDot,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { SignInDialog } from "@/features/engine-config/clis/SignInDialog";
 import {
   ACCOUNT_PROFILES_CHANGED_EVENT,
@@ -36,7 +36,7 @@ import {
   profileToneTagColor,
   type AccountProfileView,
   type ProfileTone,
-} from "@/native/account_profiles";
+} from "@/native/accountProfiles";
 import { errorText } from "@/shared/lib/format";
 import { engineName, type ProfileCapableEngineId } from "./engines";
 

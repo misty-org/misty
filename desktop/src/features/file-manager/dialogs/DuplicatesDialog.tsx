@@ -13,11 +13,11 @@ import {
   ListRow,
   PaneLoading,
   SectionHeading,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk, type DuplicateGroup } from "@/features/file-access";
 import { countText, formatBytes, messageOf } from "@/features/file-manager/format";
 import { nameOf, parentOf } from "@/features/file-manager/model";
-import { newOpId } from "@/features/file-manager/use_operations";
+import { newOpId } from "@/features/file-manager/useOperations";
 
 export function DuplicatesDialog({
   dir,

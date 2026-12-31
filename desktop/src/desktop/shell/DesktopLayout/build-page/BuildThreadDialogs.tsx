@@ -14,18 +14,18 @@ import {
   Input,
   PaneLoading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useSessionRegistry } from "@/features/sessions";
-import { dropMachine } from "./machine/run_place";
-import { removeBuildThread, type BuildThread } from "./build_threads";
+import { dropMachine } from "./machine/runPlace";
+import { removeBuildThread, type BuildThread } from "./buildThreads";
 import { ScriptTrustDialog, type ScriptTrustPrompt } from "./ScriptTrustDialog";
-import { forgetSavedConversation } from "./workspaces/session_saving";
+import { forgetSavedConversation } from "./workspaces/sessionSaving";
 import {
   readWorktreeSettle,
   runWorktreeSettle,
   trustWorktreeSettle,
   type SettleScriptDescriptor,
-} from "./worktree_settle";
+} from "./worktreeSettle";
 import { failureText, removeWorktree } from "./worktrees";
 
 export { WorktreeBranchNameDialog } from "./WorktreeBranchDialog";

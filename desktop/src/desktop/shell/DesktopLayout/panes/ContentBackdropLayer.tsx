@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackdropIdleOverlay, cn, Surface } from "@misty/ui";
+import { BackdropIdleOverlay, cn, Surface } from "@misty-ui/desktop";
 import {
   setBrowserWebviewsSuspended,
   hydrateContentBackdrop,
   useContentBackdrop,
 } from "@/features/app-windows";
-import type { TabSide } from "@/shell/docking_layout";
+import type { TabSide } from "@/shell/dockingLayout";
 import {
   configureBackdropVideo,
   playBackdropVideo,
   readSavedBackdropTime,
   saveBackdropTime,
-} from "./backdrop_video";
-import { hasWallpaperEffects, useWallpaperEffects } from "./wallpaper_effects";
+} from "./backdropVideo";
+import { hasWallpaperEffects, useWallpaperEffects } from "./wallpaperEffects";
 import { WallpaperEffectsOverlay } from "./WallpaperEffectsOverlay";
-import { ScreensaverOffice } from "./ScreensaverOffice";
 
 const backdropMaxStrength = 0.4;
 const backdropCurve = 1.5;
@@ -418,9 +417,7 @@ export function ContentBackdropLayer({
           <WallpaperEffectsOverlay fx={fx} />
         </div>
       ) : null}
-      <BackdropIdleOverlay open={idlePaused} onResume={resumeFromIdle}>
-        {idlePaused ? <ScreensaverOffice /> : null}
-      </BackdropIdleOverlay>
+      <BackdropIdleOverlay open={idlePaused} onResume={resumeFromIdle} />
     </>
   );
 }

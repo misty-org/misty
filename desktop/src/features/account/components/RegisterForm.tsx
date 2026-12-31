@@ -1,19 +1,19 @@
-import { ButtonStack, FieldError, Text } from "@misty/ui";
+import { ButtonStack, FieldError, Text } from "@misty-ui/desktop";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/features/account/AuthContext";
-import { ConfirmEmailSent } from "@/features/account/sessions/confirm_email_sent";
+import { ConfirmEmailSent } from "@/features/account/sessions/confirmEmailSent";
 import {
   accountRegister,
   accountSignIn,
   accountWaitForConfirmation,
-} from "@/features/account/sessions/use_account_store";
-import { passwordProblem } from "@/features/account/sessions/password_rules";
+} from "@/features/account/sessions/useAccountStore";
+import { passwordProblem } from "@/features/account/sessions/passwordRules";
 import {
   emailProblem,
   usernameOf,
   usernameProblem,
-} from "@/features/account/sessions/sign_up_rules";
+} from "@/features/account/sessions/signUpRules";
 import AuthField from "./AuthField";
 import AuthSubmitButton from "./AuthSubmitButton";
 import GoogleSignInButton from "./GoogleSignInButton";

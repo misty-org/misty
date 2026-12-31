@@ -1,4 +1,4 @@
-import { BottomSheet, Button, Field, Text } from "@misty/ui-native";
+import { BottomSheet, Button, Field, Text } from "@misty-ui/mobile";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
@@ -27,7 +27,8 @@ export function MessageSheet({ to, onClose }: { to?: MessageTo; onClose: () => v
     const done = await run("send", async () => {
       const { conversations, loadList } = useStore.getState();
       // A chat the swarm just started may not be in the list here yet.
-      if (to?.conversations.some((id) => !conversations.some((item) => item.id === id))) await loadList();
+      if (to?.conversations.some((id) => !conversations.some((item) => item.id === id)))
+        await loadList();
       const failed: string[] = [];
       for (const id of to?.conversations ?? []) {
         if (sent.includes(id)) continue;
@@ -36,10 +37,17 @@ export function MessageSheet({ to, onClose }: { to?: MessageTo; onClose: () => v
           setSent((now) => [...now, id]);
         } catch (reason) {
           const title = useStore.getState().conversations.find((item) => item.id === id)?.title;
-          failed.push(`${title || "One chat"}: ${reason instanceof Error ? reason.message : String(reason)}`);
+          failed.push(
+            `${title || "One chat"}: ${reason instanceof Error ? reason.message : String(reason)}`,
+          );
         }
       }
-      if (failed.length) throw new Error([...failed, failed.length < (to?.conversations.length ?? 0) ? "The others have it." : ""].filter(Boolean).join(" "));
+      if (failed.length)
+        throw new Error(
+          [...failed, failed.length < (to?.conversations.length ?? 0) ? "The others have it." : ""]
+            .filter(Boolean)
+            .join(" "),
+        );
     });
     if (!done) return;
     setText("");
@@ -51,11 +59,33 @@ export function MessageSheet({ to, onClose }: { to?: MessageTo; onClose: () => v
       open={Boolean(to)}
       onClose={close}
       title={to?.title ?? "Message"}
-      footer={<Button size="lg" variant="primary" label="Send" busy={Boolean(doing)} disabled={!text.trim() || Boolean(doing)} className="mx-3 mt-3" onPress={() => void send()} />}
+      footer={
+        <Button
+          size="lg"
+          variant="primary"
+          label="Send"
+          busy={Boolean(doing)}
+          disabled={!text.trim() || Boolean(doing)}
+          className="mx-3 mt-3"
+          onPress={() => void send()}
+        />
+      }
     >
       <View className="gap-2 px-3 pb-1">
-        {to?.line ? <Text size="meta" tone="muted" className="px-1">{to.line}</Text> : null}
-        <Field multiline autoFocus label="Message" error={problem} value={text} onChangeText={setText} className="max-h-52 min-h-24" />
+        {to?.line ? (
+          <Text size="meta" tone="muted" className="px-1">
+            {to.line}
+          </Text>
+        ) : null}
+        <Field
+          multiline
+          autoFocus
+          label="Message"
+          error={problem}
+          value={text}
+          onChangeText={setText}
+          className="max-h-52 min-h-24"
+        />
       </View>
     </BottomSheet>
   );

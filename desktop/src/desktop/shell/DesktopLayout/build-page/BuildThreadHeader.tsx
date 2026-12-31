@@ -7,19 +7,19 @@ import {
   MenuSeparator,
   notify,
   type ActionBarItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { chatToolInfo, sidePanelShown, useSidePanel } from "@/features/agents";
 import { useShowAllSteps } from "@/features/agents/transcript";
 import { ChatRoleChangeDialog } from "@/features/agents/role-change";
-import { AutobuildDialog } from "@/features/agents/work_screens";
-import { DebateDialog } from "@/features/agents/work_screens";
-import { useFavoriteEditor } from "@/features/agents/project_repository";
+import { AutobuildDialog } from "@/features/agents/workScreens";
+import { DebateDialog } from "@/features/agents/workScreens";
+import { useFavoriteEditor } from "@/features/agents/projectRepository";
 import { spaceWindow } from "@/features/app-windows";
-import { commentDraftPort } from "@/shared/lib/comment_draft_port";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
-import { canShareBuildChat } from "@misty/work/spaces/shared_build_chats";
-import { updateBuildThread, useBuildThreads, type BuildThread } from "./build_threads";
-import { toggleBuildThreadPin } from "./build_thread_actions";
+import { commentDraftPort } from "@/shared/lib/commentDraftPort";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
+import { canShareBuildChat } from "@misty/work/spaces/sharedBuildChats";
+import { updateBuildThread, useBuildThreads, type BuildThread } from "./buildThreads";
+import { toggleBuildThreadPin } from "./buildThreadActions";
 import { ShareBuildChatDialog } from "./shared/ShareBuildChatDialog";
 import {
   DeleteBuildThreadDialog,
@@ -31,7 +31,7 @@ import { RepoScriptsDialog } from "./RepoScriptsDialog";
 import { PullRequestDialog } from "./review/PullRequestDialog";
 import { archiveChats } from "./list/ArchiveChat";
 import { CloseSplit } from "./CloseSplit";
-import { requestBuildFoldersEdit, requestWorktreeBranchEdit } from "./worktree_prefs";
+import { requestBuildFoldersEdit, requestWorktreeBranchEdit } from "./worktreePrefs";
 import { failureText, revealWorktree } from "./worktrees";
 
 /** What a thread can have open over it, one at a time. */

@@ -1,4 +1,4 @@
-import type { Swatch } from "@misty/ui-native";
+import type { Swatch } from "@misty-ui/mobile";
 
 // These go in people's files, so they are the files' own colors and not the app's.
 

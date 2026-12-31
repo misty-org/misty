@@ -16,19 +16,19 @@ import {
   WorkspaceRecentFiles,
   type WorkspaceFileTreeProps,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { FileNameIcon } from "@/features/file-access";
-import { openPathInEditor, useInstalledEditors } from "@/features/agents/tool_host";
-import { workspaceAbsolutePath } from "./workspace_files";
+import { openPathInEditor, useInstalledEditors } from "@/features/agents/toolHost";
+import { workspaceAbsolutePath } from "./workspaceFilesHelpers";
 import { EditorTabCommands } from "./EditorTabCommands";
 import { ExplorerTransferBar, handleExplorerFileDrop } from "./ExplorerTransferBar";
 import { FileGitChanges } from "./FileGitChanges";
 import { WorkspaceCodeBlock } from "./WorkspaceCodeBlock";
 import { WorkspaceFileTreeBlock } from "./WorkspaceFileTreeBlock";
-import type { createEditorMemory } from "./editor_tabs";
-import { useWorkspaceFileState } from "./use_workspace_file_state";
-import { workspaceMatches, type FileTarget } from "./workspace_files";
-import type { beginWorkspaceReview } from "./workspace_review";
+import type { createEditorMemory } from "./editorTabs";
+import { useWorkspaceFileState } from "./useWorkspaceFileState";
+import { workspaceMatches, type FileTarget } from "./workspaceFilesHelpers";
+import type { beginWorkspaceReview } from "./workspaceReview";
 
 export function WorkspaceFiles({
   commandsRef,

@@ -18,7 +18,7 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
 import {
   formatDuration,
@@ -29,8 +29,8 @@ import {
   onGoalCommand,
   openGoalDialog,
   useGoalDialogStore,
-} from "./goal_commands";
-import { goalSource, type GoalView } from "./goal_source";
+} from "./goalCommands";
+import { goalSource, type GoalView } from "./goalSource";
 
 const tellError = (message: string) => notify({ tone: "error", message });
 

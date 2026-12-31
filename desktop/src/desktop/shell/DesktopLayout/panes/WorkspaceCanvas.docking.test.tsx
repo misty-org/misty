@@ -1,9 +1,9 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
-import { tabSides } from "@/shell/docking_layout";
-import { dockingGeometry } from "./docking_geometry";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/useWorkspaceStore";
+import { tabSides } from "@/shell/dockingLayout";
+import { dockingGeometry } from "./dockingGeometry";
 import { WorkspaceCanvas } from "./WorkspaceCanvas";
 
 const lifecycle = vi.hoisted(() => ({ mount: vi.fn(), unmount: vi.fn() }));
@@ -21,7 +21,7 @@ vi.mock("./WorkspaceDockTree", async () => {
     },
   };
 });
-vi.mock("./dock_split_fit", () => ({
+vi.mock("./dockSplitFit", () => ({
   minimumForWorkspaceViews: () => ({ width: 280, height: 180 }),
 }));
 beforeEach(() => {

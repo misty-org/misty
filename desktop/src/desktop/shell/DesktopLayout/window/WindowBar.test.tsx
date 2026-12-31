@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
+import { useSidebarCollapsedStore } from "@/shell/sidebarCollapsed";
 
 vi.mock("@/features/app-windows", () => ({
   activeLayoutView: () => null,
@@ -49,7 +49,7 @@ vi.mock("@/features/shortcuts", () => ({
   useShortcutLabel: () => "⌘K",
 }));
 
-vi.mock("@/desktop/shell/DesktopLayout/navbar/space_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/spaceNavigation", () => ({
   openWorkspaceRoute: vi.fn(),
 }));
 vi.mock("@/features/agents", () => ({ useSignedInEngines: () => [] }));

@@ -1,3 +1,3 @@
-import { useSpacesStore as spacesStore } from "./list/use_spaces_store";
+import { useSpacesStore as spacesStore } from "./list/useSpacesStore";
 
 export const useSpacesStore = spacesStore;

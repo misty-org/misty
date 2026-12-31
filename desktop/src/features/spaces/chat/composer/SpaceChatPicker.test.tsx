@@ -13,8 +13,8 @@ const dialogs = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 
-vi.mock("@/shared/lib/file_pick", () => ({ pickPaths: dialogs.pickPaths }));
-vi.mock("@misty/ui", () => ({ notify: dialogs.notify }));
+vi.mock("@/shared/lib/filePick", () => ({ pickPaths: dialogs.pickPaths }));
+vi.mock("@misty-ui/desktop", () => ({ notify: dialogs.notify }));
 
 vi.mock("@/features/spaces/artifacts/ArtifactPickerDialog", () => ({
   ArtifactPickerDialog: (props: NonNullable<typeof dialogs.artifacts>) => {
@@ -62,7 +62,7 @@ describe("picking what goes with a chat message", () => {
 
   it("refuses more files than the message has room for", async () => {
     dialogs.picked = ["/a", "/b"];
-    const props = open({ pendingAttachmentCount: 4 });
+    const props = open({ pendingAttachmentCount: 9 });
     await waitFor(() =>
       expect(dialogs.notify).toHaveBeenCalledWith({
         message: "Add up to 1 more file here.",
@@ -82,7 +82,7 @@ describe("picking what goes with a chat message", () => {
   it("adds the Space's artifacts with only what the message keeps of them", () => {
     const props = open({ source: "space", pendingAttachmentCount: 2 });
     expect(dialogs.pickPaths).not.toHaveBeenCalled();
-    expect(dialogs.artifacts!.most).toBe(3);
+    expect(dialogs.artifacts!.most).toBe(8);
     expect(dialogs.artifacts!.spaceId).toBe("space-1");
     dialogs.artifacts!.onPick([
       { id: "a1", name: "Plan", mime: "text/plain", size: 4, current_version: 2, extra: true },

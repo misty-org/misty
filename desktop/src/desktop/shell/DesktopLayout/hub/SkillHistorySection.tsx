@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { History, RotateCcw } from "lucide-react";
-import { Button, CodeBlock, Text, notify } from "@misty/ui";
+import { Button, CodeBlock, Text, notify } from "@misty-ui/desktop";
 import {
   buildSimpleLineDiff,
   readSkillHistory,
   recordSkillVersion,
   type SkillVersionEntry,
-} from "./skill_store";
+} from "./skillStore";
 
 export function SkillHistorySection({
   skillId,

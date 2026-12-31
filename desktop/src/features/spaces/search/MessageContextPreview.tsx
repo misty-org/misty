@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChannelMessage, ChannelMessageText, ErrorState, PaneLoading } from "@misty/ui";
+import { ChannelMessage, ChannelMessageText, ErrorState, PaneLoading } from "@misty-ui/desktop";
 import { spaceRequest } from "@/features/spaces/api/api";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";

@@ -172,6 +172,7 @@ fn install_note(engine: &str) -> Option<&'static str> {
         "devin" => Some("Install Devin CLI from docs.devin.ai/cli."),
         "hermes" => Some("Install Hermes Agent from hermes-agent.nousresearch.com/docs."),
         "goose" => Some("Install Goose from github.com/aaif-goose/goose."),
+        "muse" => Some("Install Muse Code from dev.meta.ai/docs/muse-code."),
         "openrouter" => Some("Uses the shared OpenCode CLI binary with your OpenRouter API key."),
         "huggingface" => Some("Uses the shared OpenCode CLI binary with your Hugging Face token."),
         _ => None,

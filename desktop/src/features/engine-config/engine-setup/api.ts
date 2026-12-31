@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useCachedResource } from "@/api/cache/cached_resource";
+import { useCachedResource } from "@/api/cache/cachedResource";
 import { invoke } from "@/native/invoke";
 
 export interface EngineSettings {

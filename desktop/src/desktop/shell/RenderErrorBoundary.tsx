@@ -1,4 +1,4 @@
-import { Button, cn, Surface, Text } from "@misty/ui";
+import { Button, cn, Surface, Text } from "@misty-ui/desktop";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 export class RenderErrorBoundary extends Component<

@@ -17,14 +17,14 @@ import {
   PaneLoading,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   readHostRemotesStatus,
   removeSshRemote,
   saveSshRemote,
   validateSshTarget,
   type RemoteMachineStatus,
-} from "./ssh_hosts";
+} from "./sshHosts";
 import { failureText } from "./worktrees";
 
 /** The SSH servers the person saved, to add or take off. */

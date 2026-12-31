@@ -1,16 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Source } from "@/features/file-access";
-import type { AddedStorage } from "@/features/file-manager/settings/storage_services";
+import type { AddedStorage } from "@/features/file-manager/settings/storageServices";
 import { answer, refuse, resetNative, sent } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 const links = vi.hoisted(() => ({ openSystemExternalLink: vi.fn(async () => undefined) }));
-vi.mock("@/shared/platform/open_external_link", () => links);
+vi.mock("@/shared/platform/openExternalLink", () => links);
 
 import { AddLocationDialog } from "./AddLocationDialog";
 import { CopiesDialog } from "./CopiesDialog";
@@ -72,6 +72,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The person's own OAuth apps, which signing in to a drive needs. */
+const clients = {
+  gdriveClientId: "google-app",
+  gdriveSecretSaved: true,
+  onedriveClientId: "",
+  dropboxClientId: "dropbox-app",
+};
+
 describe("AddLocationDialog", () => {
   it("adds a folder on this computer, asking for its path first", async () => {
     answer("sources_add_folder", photos);
@@ -101,6 +109,7 @@ describe("AddLocationDialog", () => {
     const onClose = vi.fn();
     show(<AddLocationDialog onClose={onClose} />);
     fireEvent.click(screen.getByRole("radio", { name: "Cloud or NAS" }));
+    await choose("Storage", "S3 or S3-compatible");
     await screen.findByLabelText("Bucket");
     fireEvent.click(button("Add"));
     expect(await screen.findByText("Fill in bucket.")).toBeTruthy();
@@ -162,12 +171,24 @@ describe("AddLocationDialog", () => {
     ]);
   });
 
+  it("asks for the app's credentials before a sign-in without them", async () => {
+    answer("files_cloud_clients", { ...clients, gdriveClientId: "" });
+    show(<AddLocationDialog cloudOnly onClose={vi.fn()} />);
+    await screen.findByLabelText("Client ID");
+    fireEvent.click(button("Sign in"));
+    expect(
+      await screen.findByText("Enter your Client ID under OAuth app credentials first."),
+    ).toBeTruthy();
+    expect(sent("sources_cloud_sign_in")).toEqual([]);
+  });
+
   it("signs in to a cloud drive in the browser", async () => {
+    answer("files_cloud_clients", clients);
     answer("sources_cloud_sign_in", "https://accounts.example/sign-in");
     const onClose = vi.fn();
     show(<AddLocationDialog onClose={onClose} />);
     fireEvent.click(screen.getByRole("radio", { name: "Cloud or NAS" }));
-    await choose("Storage", "Google Drive");
+    await waitFor(() => expect(sent("files_cloud_clients")).toHaveLength(1));
     fireEvent.click(button("Sign in"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(links.openSystemExternalLink).toHaveBeenCalledWith("https://accounts.example/sign-in");
@@ -177,12 +198,14 @@ describe("AddLocationDialog", () => {
   });
 
   it("adds an account of one service when Settings asks for it", async () => {
+    answer("files_cloud_clients", clients);
     answer("sources_cloud_sign_in", "https://accounts.example/sign-in");
     const onClose = vi.fn();
     show(<AddLocationDialog service="dropbox" onClose={onClose} />);
     expect(screen.getByText("Add Dropbox")).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Storage" })).toBeNull();
+    await waitFor(() => expect(sent("files_cloud_clients")).toHaveLength(1));
     fireEvent.click(button("Sign in"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(sent("sources_cloud_sign_in")[0]).toEqual({

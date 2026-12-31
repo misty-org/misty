@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ respond: vi.fn(), setPermissionMode: vi.fn(), setMode: vi.fn() }));
-vi.mock("./engine_api", () => ({ respondToPlan: m.respond }));
-vi.mock("@/features/agents/plans/permission_mode", () => ({
+vi.mock("./engineApi", () => ({ respondToPlan: m.respond }));
+vi.mock("@/features/agents/plans/permissionMode", () => ({
   setPermissionMode: m.setPermissionMode,
 }));
 vi.mock("@/features/agents/plans/store", () => ({
@@ -14,7 +14,7 @@ vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
 }));
 
 import { EnginePlanReview } from "./EnginePlanReview";
-import type { ItemOf } from "@misty/work/turns/turn_item_types";
+import type { ItemOf } from "@misty/work/turns/turnItemTypes";
 
 const plan = (extra: Partial<ItemOf<"proposed_plan">> = {}): ItemOf<"proposed_plan"> => ({
   id: "item:t:proposed_plan:p1",

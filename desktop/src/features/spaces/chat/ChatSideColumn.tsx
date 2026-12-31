@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import type { FramedPageColumn } from "@misty/ui";
+import type { FramedPageColumn } from "@misty-ui/desktop";
 import type { Space } from "@/features/spaces/api/dto/entities";
-import type { SpaceConversation } from "@misty/work/spaces/conversation_types";
+import type { SpaceConversation } from "@misty/work/spaces/conversationTypes";
 import { ChatMemberList } from "./components/ChatMemberList";
+import { ChatPersonProfile, ChatPersonProfileHeader } from "./components/ChatPersonProfile";
 import { ChatPinnedHeader, ChatPinnedList } from "./components/ChatPinnedList";
-import { useChatSidePanel } from "./chat_side_panel_store";
-import { hideChatMembers } from "./sidebar/chat_sidebar_preferences";
+import { useChatSidePanel } from "./chatSidePanelStore";
+import { hideChatMembers } from "./sidebar/chatSidebarPreferences";
 
 export function chatSideColumn(props: {
   spaceId: string;
@@ -17,10 +18,37 @@ export function chatSideColumn(props: {
   membersShown: boolean;
   dm?: { group: boolean; members?: ReactNode };
   thread: FramedPageColumn | null;
+  threadsList?: FramedPageColumn | null;
+  searchPanel?: FramedPageColumn | null;
   pinnedOpen: boolean;
   closePinned?: () => void;
+  profileUserId?: string;
+  profileFallbackName?: string;
+  closeProfile?: () => void;
 }): FramedPageColumn | null {
   if (props.thread) return props.thread;
+  if (props.threadsList) return props.threadsList;
+  if (props.searchPanel) return props.searchPanel;
+  if (props.profileUserId) {
+    const closeProfile = props.closeProfile ?? useChatSidePanel.getState().closeProfile;
+    return {
+      id: "profile",
+      label: "Resize the profile",
+      width: 300,
+      narrow: "cover",
+      header: <ChatPersonProfileHeader onClose={closeProfile} />,
+      content: (
+        <ChatPersonProfile
+          spaceId={props.spaceId}
+          userId={props.profileUserId}
+          fallbackName={props.profileFallbackName}
+          currentUserId={props.currentUserId}
+          onClose={closeProfile}
+        />
+      ),
+      onClose: closeProfile,
+    };
+  }
   if (props.pinnedOpen)
     return {
       id: "pinned",

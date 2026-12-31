@@ -1,8 +1,8 @@
 import { ClipboardCheck, Footprints } from "lucide-react";
-import { IconButton, notify } from "@misty/ui";
-import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflow_skills";
+import { IconButton, notify } from "@misty-ui/desktop";
+import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflowSkills";
 import { spaceWindow } from "@/features/app-windows";
-import { commentDraftPort } from "@/shared/lib/comment_draft_port";
+import { commentDraftPort } from "@/shared/lib/commentDraftPort";
 
 /** Puts a prompt about the changed files in the chat's draft: a walkthrough, or a review. */
 export function ChangesPromptButtons({

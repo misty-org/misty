@@ -14,14 +14,14 @@ import {
   RowActions,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
+import { onArtifactChange } from "@/features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
 import { useLibrary } from "./LibraryProvider";
-import { kindName, titleOf } from "./library_shelf";
+import { kindName, titleOf } from "./libraryShelf";
 
 const RETENTION_CHOICES = [7, 14, 30, 60, 90] as const;
 const day = new Intl.DateTimeFormat([], { month: "long", day: "numeric" });

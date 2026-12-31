@@ -1,7 +1,7 @@
 import { RotateCw, Save, Search, WrapText } from "lucide-react";
-import { Button, ChoiceGroup, IconButton, Surface, Text, Tooltip } from "@misty/ui";
-import { IS_MAC } from "./editor_pane_setup";
-import type { EditorViewMode } from "./editor_view_mode";
+import { Button, ChoiceGroup, IconButton, Surface, Text, Tooltip } from "@misty-ui/desktop";
+import { IS_MAC } from "./editorPaneSetup";
+import type { EditorViewMode } from "./editorViewMode";
 
 export function FileEditorHeader({
   path,

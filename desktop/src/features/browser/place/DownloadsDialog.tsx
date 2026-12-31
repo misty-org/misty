@@ -9,13 +9,13 @@ import {
   notify,
   RowGroupSection,
   RowGroupStack,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { dayName, dayOf } from "@misty/work/time/days";
-import { useCefDownloads, type BrowserDownload } from "@/features/browser/use_cef_browser";
-import { browserStore, useBrowserTabs } from "./browser_tabs";
+import { useCefDownloads, type BrowserDownload } from "@/features/browser/useCefBrowser";
+import { browserStore, useBrowserTabs } from "./browserTabs";
 import { SavedPagesFrame } from "./SavedPagesDialog";
-import { shownAddress } from "./web_address";
-import { downloadFrom } from "./web_pages";
+import { shownAddress } from "./webAddress";
+import { downloadFrom } from "./webPages";
 
 export const revealDownload = (path: string) =>
   void revealItemsInDir(path).catch(() =>

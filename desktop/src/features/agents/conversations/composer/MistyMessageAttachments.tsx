@@ -1,10 +1,10 @@
 import { readAPIAccountId, readAPISessionGeneration } from "@/api/client/session";
-import { readAgentsImage } from "@/features/agents/agents_runtime";
+import { readAgentsImage } from "@/features/agents/agentsRuntime";
 import { formatBytes } from "@/shared/lib/format";
 import { FileText, ImageIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { MistyImageAttachment } from "@misty/work/conversation/conversation_types";
-import { ComposerImageGallery, PlaceholderIcon, Pressable, Surface, Text } from "@misty/ui";
+import type { MistyImageAttachment } from "@misty/work/conversation/conversationTypes";
+import { ComposerImageGallery, PlaceholderIcon, Pressable, Surface, Text } from "@misty-ui/desktop";
 
 const MOST_KEPT = 200;
 const owner = () => JSON.stringify([readAPIAccountId(), readAPISessionGeneration()]);

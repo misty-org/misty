@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deferred } from "@/tests/deferred";
 import { DraftDictation } from "./DraftDictation";
-import { ComposerDictationPreview } from "@misty/ui";
+import { ComposerDictationPreview } from "@misty-ui/desktop";
 
 const api = vi.hoisted(() => ({
   invoke: vi.fn(),

@@ -1,12 +1,12 @@
 import { ChevronDown, ChevronRight, LogIn, Pencil, RefreshCw, Trash2 } from "lucide-react";
-import { Badge, IconButton, MenuItem, RowTools } from "@misty/ui";
+import { Badge, IconButton, MenuItem, RowTools } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { SwitchControl } from "@/features/settings/SettingsControls";
-import { managedServerSummary } from "./mcp_server_summary";
+import { managedServerSummary } from "./mcpServerSummary";
 import { McpServerToolsPanel } from "./McpServerToolsPanel";
 import { McpStatusBadge } from "./McpStatusBadge";
 import type { McpDeleteTarget, McpManagedServer, McpSetToolEnabledRequest } from "./types";
-import type { McpProbes } from "./use_mcp_probes";
+import type { McpProbes } from "./useMcpProbes";
 
 /** A server added in Misty, with its tools under it when opened. */
 export function McpManagedServerRow({

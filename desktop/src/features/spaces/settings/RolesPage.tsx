@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { Copy, Eye, Plus, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
@@ -20,9 +20,9 @@ import {
   roleColorPresets,
   useConfirmDelete,
   type ChoiceGroupOption,
-} from "@misty/ui";
-import { rolePatch, withPermission, type RoleDraft } from "@misty/work/spaces/role_draft";
-import { movedRole, peopleWithRole, roleRights, withRole } from "@misty/work/spaces/space_rights";
+} from "@misty-ui/desktop";
+import { rolePatch, withPermission, type RoleDraft } from "@misty/work/spaces/roleDraft";
+import { movedRole, peopleWithRole, roleRights, withRole } from "@misty/work/spaces/spaceRights";
 import { useAuth } from "@/features/account";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type {
@@ -33,10 +33,11 @@ import type {
   SpaceRoleDef,
 } from "@/features/spaces/api/dto/entities";
 import { useSettingsDraftEntry } from "@/features/spaces/components/SettingsDrafts";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { permissionGroups } from "@misty/work/spaces/role_permissions";
-import { useSpaceRoles, useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { permissionGroups } from "@misty/work/spaces/rolePermissions";
+import { useSpaceRoles, useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
+import { useRolePreviewStore } from "@/features/spaces/roles/rolePreviewStore";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
 import { PersonFace } from "./PersonFace";
 
 export function useSpaceRolesState(space: Space) {
@@ -97,6 +98,18 @@ export function useSpaceRolesState(space: Space) {
     }
   };
 
+  const duplicate = async (role: SpaceRoleDef) => {
+    try {
+      const made = await spacesAPI.duplicateRole(space.id, role.id);
+      await reload();
+      notify({ message: `Duplicated "${role.name}".` });
+      return made.id;
+    } catch {
+      notify({ message: "The role couldn't be duplicated.", tone: "error" });
+      return null;
+    }
+  };
+
   const move = (role: SpaceRoleDef, by: -1 | 1) => {
     const order = movedRole(custom, role.id, by);
     if (!order) return;
@@ -137,6 +150,7 @@ export function useSpaceRolesState(space: Space) {
     editable,
     saveRole,
     create,
+    duplicate,
     move,
     reorder,
     remove,
@@ -154,6 +168,8 @@ export function SpaceRolePage(props: {
   state: SpaceRolesState;
   initialTab?: RoleTab;
   onGone: () => void;
+  onDuplicated?: (roleId: string) => void;
+  onPreviewRole?: () => void;
   bar?: (controls: { start?: ReactNode; actions?: ReactNode }) => ReactNode;
 }) {
   const { role, state } = props;
@@ -166,6 +182,7 @@ export function SpaceRolePage(props: {
 
   const name = draft.name ?? role.name;
   const color = draft.color ?? role.color;
+  const icon = draft.icon ?? role.icon ?? "";
   const hoist = draft.hoist ?? role.hoist;
   const mentionable = draft.mentionable ?? role.mentionable;
   const permissions = draft.permissions ?? role.permissions;
@@ -232,6 +249,35 @@ export function SpaceRolePage(props: {
             onChange={setTab}
           />
         ),
+        actions: (
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="quiet"
+              icon={Eye}
+              onClick={() => {
+                useRolePreviewStore.getState().startPreview(role.space_id, role.id);
+                props.onPreviewRole?.();
+              }}
+            >
+              View as role
+            </Button>
+            {editable ? (
+              <Button
+                type="button"
+                variant="secondary"
+                icon={Copy}
+                onClick={() =>
+                  void state.duplicate(role).then((id) => {
+                    if (id) props.onDuplicated?.(id);
+                  })
+                }
+              >
+                Duplicate
+              </Button>
+            ) : null}
+          </div>
+        ),
       })}
       <RowGroupStack>
         {activeTab === "permissions" ? (
@@ -282,7 +328,7 @@ export function SpaceRolePage(props: {
                 />
               </SettingsRow>
               <SettingsRow label="Color">
-                <div role="radiogroup" aria-label="Role color" className="flex flex-wrap gap-2">
+                <div role="radiogroup" aria-label="Role color" className="grid grid-cols-9 gap-2">
                   <ColorSwatch
                     radio
                     color="transparent"
@@ -313,6 +359,42 @@ export function SpaceRolePage(props: {
                       onChange={(next) => setDraft((current) => ({ ...current, color: next }))}
                     />
                   ) : null}
+                </div>
+              </SettingsRow>
+              <SettingsRow label="Icon" description="Shown beside this role's name and badges.">
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={!icon ? "secondary" : "quiet"}
+                    disabled={!editable}
+                    onClick={() => setDraft((current) => ({ ...current, icon: "" }))}
+                  >
+                    None
+                  </Button>
+                  {["🛡️", "⭐", "⚡", "🔧", "🎨", "📣", "👑", "🔥", "🧭", "💎"].map((preset) => (
+                    <Button
+                      key={preset}
+                      type="button"
+                      size="sm"
+                      variant={icon === preset ? "secondary" : "quiet"}
+                      disabled={!editable}
+                      onClick={() => setDraft((current) => ({ ...current, icon: preset }))}
+                    >
+                      {preset}
+                    </Button>
+                  ))}
+                  <Input
+                    aria-label="Custom role icon"
+                    className="w-20"
+                    maxLength={8}
+                    placeholder="Emoji"
+                    value={icon}
+                    disabled={!editable}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, icon: event.target.value }))
+                    }
+                  />
                 </div>
               </SettingsRow>
               <SettingsRow label="Listed apart in the member list">

@@ -1,13 +1,21 @@
-import { BottomSheet, ChatRow, EmptyState, Notice, SearchField, SectionHeading, SwipeRow } from "@misty/ui-native";
+import {
+  BottomSheet,
+  ChatRow,
+  EmptyState,
+  Notice,
+  SearchField,
+  SectionHeading,
+  SwipeRow,
+} from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Trash2 } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { shortTime } from "@/chats/time";
-import { useAgents } from "@/model/agent_store";
-import { useBots } from "@/model/bot_store";
-import { useChats } from "@/model/chat_store";
+import { useAgents } from "@/model/agentStore";
+import { useBots } from "@/model/botStore";
+import { useChats } from "@/model/chatStore";
 import { useStore } from "@/model/store";
-import { removeUnsent, textOfUnsent, useUnsentOf } from "@/model/unsent_store";
+import { removeUnsent, textOfUnsent, useUnsentOf } from "@/model/unsentStore";
 
 export interface MobileDraftTarget {
   localKey: string;
@@ -117,8 +125,14 @@ function OpenDraftsSheet({
   }, [items, query]);
 
   const waiting = unsent
-    .map((item) => ({ item, text: textOfUnsent(item), chat: conversations.find((chat) => chat.id === item.conversationId) }))
-    .filter(({ text, chat }) => `${chat?.title ?? ""} ${text}`.toLowerCase().includes(query.trim().toLowerCase()));
+    .map((item) => ({
+      item,
+      text: textOfUnsent(item),
+      chat: conversations.find((chat) => chat.id === item.conversationId),
+    }))
+    .filter(({ text, chat }) =>
+      `${chat?.title ?? ""} ${text}`.toLowerCase().includes(query.trim().toLowerCase()),
+    );
 
   const handleOpen = (item: MobileDraftTarget) => {
     onClose();
@@ -160,7 +174,12 @@ function OpenDraftsSheet({
           key={item.id}
           actions={[
             { label: "Copy", icon: Copy, onPress: () => void Clipboard.setStringAsync(text) },
-            { label: "Delete", icon: Trash2, danger: true, onPress: () => void removeUnsent(item.id) },
+            {
+              label: "Delete",
+              icon: Trash2,
+              danger: true,
+              onPress: () => void removeUnsent(item.id),
+            },
           ]}
         >
           {() => (

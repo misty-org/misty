@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { AutomationTimeEditor, type AutomationScheduleValue } from "@misty/ui";
+import { AutomationTimeEditor, type AutomationScheduleValue } from "@misty-ui/desktop";
 import {
   cronFromScheduleValue,
   localTimezoneName,
   previewRunsForSchedule,
   scheduleValueFromCron,
-} from "./automation_schedule_adapter";
+} from "./automationScheduleAdapter";
 
 /** When a workflow runs by itself. */
 export function ScheduleField({

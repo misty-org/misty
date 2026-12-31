@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { create } from "zustand";
-import { IconButton, Textarea, notify } from "@misty/ui";
+import { IconButton, Textarea, notify } from "@misty-ui/desktop";
 import {
   getBuildThread,
   MOST_NOTE_CHARACTERS,
   updateBuildThread,
   type BuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 
 const SAVE_AFTER_MS = 600;
 

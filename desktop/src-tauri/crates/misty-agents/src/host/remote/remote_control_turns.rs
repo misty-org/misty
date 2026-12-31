@@ -841,7 +841,7 @@ impl RemoteControl {
                         .filter(|(slug, _)| invoked_slugs.iter().any(|wanted| wanted == slug))
                         .map(|(slug, path)| (slug.clone(), path.to_string_lossy().into_owned()))
                         .collect();
-                    let turn_input = crate::engine::adapter::TurnInput {
+                    let turn_input = crate::engine::harness::TurnInput {
                         turn: crate::engine::TurnId::from(next_run_id.as_str()),
                         text: turn_text,
                         attachments: next.images,
@@ -1446,12 +1446,12 @@ impl RemoteControl {
                 resume: (params.project && !skip_resume)
                     .then(|| self.earlier_session(&session, engine_kind.id(), &folder))
                     .flatten(),
-                selection: crate::engine::adapter::Selection::new(
+                selection: crate::engine::harness::Selection::new(
                     params.model.clone(),
                     params.effort.clone(),
                     None,
                 ),
-                policy: crate::engine::adapter::RuntimePolicy::of(mode, true),
+                policy: crate::engine::harness::RuntimePolicy::of(mode, true),
                 mcp: mcp_val,
                 system: params.instructions.clone(),
                 budget_usd: None,
@@ -1493,7 +1493,7 @@ impl RemoteControl {
                 .map_err(|err| ("failed", err.to_string()))?;
         }
 
-        // 6. Build valid crate::engine::adapter::TurnInput (combining optional seed/history prefix
+        // 6. Build valid crate::engine::harness::TurnInput (combining optional seed/history prefix
         // without altering the raw `params.prompt` stored in the idempotency ledger).
         let effective_text = match params.prompt_prefix.as_deref().filter(|p| !p.is_empty()) {
             Some(prefix) => format!("{prefix}{}", params.prompt),
@@ -1503,7 +1503,7 @@ impl RemoteControl {
             Some(notes) => format!("{notes}\n\n{effective_text}"),
             None => effective_text,
         };
-        let turn_input = crate::engine::adapter::TurnInput {
+        let turn_input = crate::engine::harness::TurnInput {
             turn: crate::engine::TurnId::from(run_id.as_str()),
             text: effective_text,
             attachments: params.attachments,

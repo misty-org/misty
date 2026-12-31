@@ -1,7 +1,7 @@
-import { GroupRow, RowGroup } from "@misty/ui-native";
+import { GroupRow, RowGroup } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { KeyRound, MonitorSmartphone, ShieldCheck, Smartphone } from "lucide-react-native";
-import { useMe } from "@/model/account_store";
+import { useMe } from "@/model/accountStore";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
@@ -12,13 +12,36 @@ export function SecurityScreen({ navigation }: NativeStackScreenProps<Pages, "Se
 
   return (
     <SettingsPage title="Security" onBack={navigation.goBack}>
-      <RowGroup note={google ? "Your account signs in with Google, so Google keeps its password." : undefined}>
-        {google ? null : <GroupRow label="Password" icon={KeyRound} onPress={() => navigation.navigate("Password")} />}
-        <GroupRow label="Two-factor" icon={ShieldCheck} value={me.twoFactor ? "On" : "Off"} onPress={() => navigation.navigate("TwoFactor")} />
+      <RowGroup
+        note={
+          google ? "Your account signs in with Google, so Google keeps its password." : undefined
+        }
+      >
+        {google ? null : (
+          <GroupRow
+            label="Password"
+            icon={KeyRound}
+            onPress={() => navigation.navigate("Password")}
+          />
+        )}
+        <GroupRow
+          label="Two-factor"
+          icon={ShieldCheck}
+          value={me.twoFactor ? "On" : "Off"}
+          onPress={() => navigation.navigate("TwoFactor")}
+        />
       </RowGroup>
       <RowGroup>
-        <GroupRow label="Where you're signed in" icon={MonitorSmartphone} onPress={() => navigation.navigate("Sessions")} />
-        <GroupRow label="Sign in another device" icon={Smartphone} onPress={() => navigation.navigate("ApproveSignIn")} />
+        <GroupRow
+          label="Where you're signed in"
+          icon={MonitorSmartphone}
+          onPress={() => navigation.navigate("Sessions")}
+        />
+        <GroupRow
+          label="Sign in another device"
+          icon={Smartphone}
+          onPress={() => navigation.navigate("ApproveSignIn")}
+        />
       </RowGroup>
     </SettingsPage>
   );

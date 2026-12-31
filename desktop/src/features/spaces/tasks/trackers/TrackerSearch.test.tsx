@@ -1,16 +1,16 @@
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { TrackerPage } from "@misty/ui";
+import type { TrackerPage } from "@misty-ui/desktop";
 import { WorkbenchTrackerInbox } from "./TrackerInbox";
 import {
   followProjectCheckouts,
   useProjectRepositoryStore,
-} from "@/features/spaces/code-review/project_repository_store";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+} from "@/features/spaces/code-review/projectRepositoryStore";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 
 const trackerList = vi.hoisted(() => vi.fn());
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: { trackerList } }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: { trackerList } }));
 vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "person" }));
 
 let binding: ReturnType<typeof followProjectCheckouts>;

@@ -1,14 +1,14 @@
 import {
   transferExpiryLabel,
   type SharedWorkspaceTransfer,
-} from "@misty/work/spaces/shared_workspace_access";
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
-import { Button, ButtonPair, Notice, Text } from "@misty/ui-native";
+} from "@misty/work/spaces/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import { Button, ButtonPair, Notice, Text } from "@misty-ui/mobile";
 import { useState } from "react";
 import { View } from "react-native";
-import { me } from "@/model/chat_store";
+import { me } from "@/model/chatStore";
 import { reasonOf } from "@/model/reason";
-import { useShared } from "@/model/shared_store";
+import { useShared } from "@/model/sharedStore";
 import { say } from "@/notices/passing";
 import { nameTo, usePersonOf } from "./people";
 
@@ -83,8 +83,12 @@ export function SharedTransferBanner({
   return (
     <View className="mx-3 gap-2.5 rounded-xl bg-row-hover px-3.5 py-3">
       <View className="gap-1">
-        <Text weight="medium" tone="bright">{headline}</Text>
-        <Text size="meta" tone="muted">{detail}</Text>
+        <Text weight="medium" tone="bright">
+          {headline}
+        </Text>
+        <Text size="meta" tone="muted">
+          {detail}
+        </Text>
         {transfer.message ? <Text size="meta">{transfer.message}</Text> : null}
       </View>
       {problem ? <Notice tone="error" message={problem} /> : null}

@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import { Button, PropertyList, StepPage } from "@misty/ui";
+import { Button, PropertyList, StepPage } from "@misty-ui/desktop";
 import { ActionProgress } from "@/features/server-setup/ActionProgress";
-import { serverWizard } from "@/features/server-setup/server_wizard";
-import type { SetupStepProps } from "@/features/server-setup/setup_step_props";
-import { useServerActionStore } from "@/features/server-setup/use_server_action_store";
+import { serverWizard } from "@/features/server-setup/serverWizard";
+import type { SetupStepProps } from "@/features/server-setup/setupStepProps";
+import { useServerActionStore } from "@/features/server-setup/useServerActionStore";
 
 export function InstallStep({ page, progress, token, finish }: SetupStepProps) {
   const { address, hostname } = progress;

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { MessageSquarePlus, Play, RotateCw, Square } from "lucide-react";
+import { MessagesSquare, Play, RotateCw, Square } from "lucide-react";
 import {
   Button,
   ConfirmDeleteDialog,
@@ -22,12 +22,12 @@ import {
   Text,
   commitScrollPosition,
   notify,
-} from "@misty/ui";
-import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
-import { helperEnded, type TurnHelper } from "@misty/work/turns/turn_items";
-import { helperName } from "@misty/work/turns/turn_body";
-import { TaskParentContext, useOpenHelper } from "@/features/agents/conversations/view/open_helper";
-import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
+} from "@misty-ui/desktop";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/localRunEvents";
+import { helperEnded, type TurnHelper } from "@misty/work/turns/turnItems";
+import { helperName } from "@misty/work/turns/turnBody";
+import { TaskParentContext, useOpenHelper } from "@/features/agents/conversations/view/openHelper";
+import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
 import {
   backgroundWorkList,
   backgroundWorkStop,
@@ -35,10 +35,11 @@ import {
   listenManagedCommandEvents,
   type BackgroundStopKind,
   type BackgroundWorkSnapshot,
-} from "@/native/background_work";
-import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { threadFoldersPort } from "@/shared/lib/thread_folders_port";
-import { subagentContinuePort } from "@/shared/lib/subagent_continue_port";
+} from "@/native/backgroundWork";
+import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
+import { threadFoldersPort } from "@/shared/lib/threadFoldersPort";
+import { openHelperSideChat } from "@/features/agents/conversations/view/helperSideChat";
+import { useHasSideChat } from "@/features/agents/conversations/view/sideQuestionStore";
 import {
   CommandsMonitorsSection,
   ScheduledAndWakesSection,
@@ -46,9 +47,9 @@ import {
   TaskBody,
   WorkflowsSection,
 } from "./TasksPaneSections";
-import { backgroundWorkErrorText, type Task } from "./tasks_pane_format";
-import { useBackgroundCommands } from "./use_background_commands";
-import { useChatTasks, withTrackedSubagents } from "./use_chat_tasks";
+import { backgroundWorkErrorText, type Task } from "./tasksPaneFormat";
+import { useBackgroundCommands } from "./useBackgroundCommands";
+import { useChatTasks, withTrackedSubagents } from "./useChatTasks";
 
 export default function TasksPane({ conversationId }: { conversationId: string }) {
   const { tasks: turnTasks, background } = useChatTasks();
@@ -216,34 +217,8 @@ export default function TasksPane({ conversationId }: { conversationId: string }
       return next;
     });
 
-  const continuePort = subagentContinuePort.maybe();
-  const canContinueSubagent = Boolean(conversationId && continuePort?.canContinue(conversationId));
-
-  const handleContinueSubagent = async (task: Task) => {
-    if (!continuePort || busyKey) return;
-    const key = `continue:${task.helper.id}`;
-    setBusyKey(key);
-    try {
-      const outcome = await continuePort.continueAsChat({
-        sourceConversationId: conversationId,
-        parentRunId: task.parentId === "background" ? undefined : task.parentId,
-        helper: task.helper,
-        subagentItem: task.subagentItem,
-        childItems: task.childItems,
-        subagentSessionId: task.childSessionId,
-      });
-      if (!outcome.reused) {
-        notify({ message: outcome.note ?? "Opened subagent as its own chat." });
-      }
-    } catch (cause) {
-      notify({
-        tone: "error",
-        message: backgroundWorkErrorText(cause, "Couldn't continue subagent as chat."),
-      });
-    } finally {
-      setBusyKey(null);
-    }
-  };
+  const hasSideChat = useHasSideChat(conversationId);
+  const openSideChat = (task: Task) => openHelperSideChat(conversationId, task);
 
   const handleStopItem = async (kind: BackgroundStopKind, id: string) => {
     const key = `stop:${kind}:${id}`;
@@ -388,15 +363,14 @@ export default function TasksPane({ conversationId }: { conversationId: string }
                       Stop
                     </Button>
                   ) : null}
-                  {helperEnded(selected.helper.state) && canContinueSubagent ? (
+                  {helperEnded(selected.helper.state) && hasSideChat ? (
                     <Button
                       variant="secondary"
                       size="sm"
-                      icon={MessageSquarePlus}
-                      disabled={busyKey !== null}
-                      onClick={() => void handleContinueSubagent(selected)}
+                      icon={MessagesSquare}
+                      onClick={() => openSideChat(selected)}
                     >
-                      Continue as chat
+                      Side chat
                     </Button>
                   ) : null}
                 </div>
@@ -412,12 +386,12 @@ export default function TasksPane({ conversationId }: { conversationId: string }
                   tasks={tasks}
                   open={open}
                   busyKey={busyKey}
-                  canContinueSubagent={canContinueSubagent}
+                  hasSideChat={hasSideChat}
                   taskKey={taskKey}
                   returnTo={returnTo}
                   onToggle={toggle}
                   onStop={(kind, id) => void handleStopItem(kind, id)}
-                  onContinue={(task) => void handleContinueSubagent(task)}
+                  onSideChat={openSideChat}
                 />
                 <CommandsMonitorsSection
                   commands={commands}

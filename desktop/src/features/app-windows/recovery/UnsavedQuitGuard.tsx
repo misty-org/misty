@@ -11,11 +11,11 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { hasUnsyncedWork, requestUnsavedCloseDialog } from "@/features/sync";
-import { readQuitMode } from "./quit_mode";
-import { flushWorkspaceRecovery } from "./recovery_storage";
+import { readQuitMode } from "./quitMode";
+import { flushWorkspaceRecovery } from "./recoveryStorage";
 
 interface HeldQuit {
   unsaved: number;

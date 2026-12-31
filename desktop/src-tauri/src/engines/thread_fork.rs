@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use misty_agents::engine::adapter::{ForkInput, NativeSession};
+use misty_agents::engine::harness::{ForkInput, NativeSession};
 use misty_agents::engine::{ThreadId, TurnId};
 use serde::{Deserialize, Serialize};
 use tauri::{State, Webview};

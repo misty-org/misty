@@ -13,7 +13,7 @@ calls in its `api/` folder (or an `api.ts`) and builds them on this layer.
 
 Rules:
 
-- `api/` imports no feature and no app code (`.config/eslint.config.js` enforces it).
+- `api/` imports no feature and no app code (`.config/oxlint.json` enforces it).
 - Use `apiRequest` for the account server and `spaceRequest` (in `features/spaces/api`) for a Space.
 - A client for one feature's endpoints lives in that feature, such as `account/api`, `agents/api`,
   `devices/api`, `files/api`, `spaces/api`.

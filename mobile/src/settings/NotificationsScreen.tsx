@@ -5,20 +5,28 @@ import {
   resolveHostSeverities,
   taskNoticeChoices,
   type TaskNotices,
-} from "@misty/work/notices/phone_notices";
-import { spaceNoticeChoices, type SpaceNotices } from "@misty/work/spaces/message_notices";
-import { Button, ChoiceRow, GroupRow, Notice, RowGroup, SectionHeading, SwitchRow } from "@misty/ui-native";
+} from "@misty/work/notices/phoneNotices";
+import { spaceNoticeChoices, type SpaceNotices } from "@misty/work/spaces/messageNotices";
+import {
+  Button,
+  ChoiceRow,
+  GroupRow,
+  Notice,
+  RowGroup,
+  SectionHeading,
+  SwitchRow,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { BellOff } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { AppState, Linking, View } from "react-native";
-import { useAttempt } from "@/account/use_attempt";
-import { client, useAccount } from "@/model/account_store";
-import { chatName, useChats } from "@/model/chat_store";
-import { useDoNotDisturb } from "@/model/do_not_disturb";
-import { useNotices } from "@/model/notice_store";
+import { useAttempt } from "@/account/useAttempt";
+import { client, useAccount } from "@/model/accountStore";
+import { chatName, useChats } from "@/model/chatStore";
+import { useDoNotDisturb } from "@/model/doNotDisturb";
+import { useNotices } from "@/model/noticeStore";
 import type { Pages } from "@/shell/pages";
-import { phoneSettings, phoneWord } from "@/shell/this_phone";
+import { phoneSettings, phoneWord } from "@/shell/thisPhone";
 import { noticeAllowances, openNoticeSettings, type NoticeAllowances } from "../../modules/notices";
 import { CallSoundRows } from "./CallSoundRows";
 import { SettingsPage } from "./SettingsPage";
@@ -46,7 +54,9 @@ function usePhoneAllows() {
 }
 
 /** What reaches the lock screen: one notification for each chat, one for all agents and one for all tasks, unless the phone holds them back. */
-export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages, "Notifications">) {
+export function NotificationsScreen({
+  navigation,
+}: NativeStackScreenProps<Pages, "Notifications">) {
   const push = useAccount((state) => state.push);
   const computers = useAccount((state) => state.computers);
   const { problem: refused, attempt } = useAttempt();
@@ -76,9 +86,22 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
   const muted = [
     ...mutedSpaces.flatMap((id) => {
       const name = nameOf(id);
-      return name ? [{ id, name, line: "The whole Space", unmute: () => muteSpace(id, false) }] : [];
+      return name
+        ? [{ id, name, line: "The whole Space", unmute: () => muteSpace(id, false) }]
+        : [];
     }),
-    ...chats.flatMap((chat) => (chat.muted ? [{ id: chat.id, name: chatName(chat, people), line: nameOf(chat.spaceId), unmute: () => setMuted(chat.id, false) }] : [])),
+    ...chats.flatMap((chat) =>
+      chat.muted
+        ? [
+            {
+              id: chat.id,
+              name: chatName(chat, people),
+              line: nameOf(chat.spaceId),
+              unmute: () => setMuted(chat.id, false),
+            },
+          ]
+        : [],
+    ),
   ];
   const allowed = push === "granted";
   const quiet = useDoNotDisturb((state) => state.on);
@@ -100,15 +123,35 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
         <Notice
           className="mx-3"
           message="Misty hasn't been allowed to send notifications yet."
-          action={{ label: "Turn on", onPress: () => void attempt(async () => useAccount.setState({ push: await client.askToNotify() })) }}
+          action={{
+            label: "Turn on",
+            onPress: () =>
+              void attempt(async () => useAccount.setState({ push: await client.askToNotify() })),
+          }}
         />
       ) : push === "denied" ? (
-        <Notice className="mx-3" message={`Notifications are off for Misty in this ${phoneWord}'s settings.`} action={{ label: "Open settings", onPress: () => void Linking.openSettings() }} />
+        <Notice
+          className="mx-3"
+          message={`Notifications are off for Misty in this ${phoneWord}'s settings.`}
+          action={{ label: "Open settings", onPress: () => void Linking.openSettings() }}
+        />
       ) : null}
       {refused ? <Notice tone="error" className="mx-3" message={refused} /> : null}
-      {problem ? <Notice tone="error" className="mx-3" message={`This isn't saved yet. ${problem}`} action={{ label: "Try again", onPress: () => void save() }} /> : null}
+      {problem ? (
+        <Notice
+          tone="error"
+          className="mx-3"
+          message={`This isn't saved yet. ${problem}`}
+          action={{ label: "Try again", onPress: () => void save() }}
+        />
+      ) : null}
       <RowGroup note={quiet ? "The choices below come back when you turn this off." : undefined}>
-        <SwitchRow label="Do not disturb" line={`Silence message, task and agent notifications on this ${phoneWord}`} on={quiet} onChange={(on) => useDoNotDisturb.setState({ on })} />
+        <SwitchRow
+          label="Do not disturb"
+          line={`Silence message, task and agent notifications on this ${phoneWord}`}
+          on={quiet}
+          onChange={(on) => useDoNotDisturb.setState({ on })}
+        />
       </RowGroup>
       <View>
         <SectionHeading title="Agents & alerts by kind" />
@@ -157,12 +200,7 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
             {hasHostOverride ? (
               <GroupRow
                 label="Reset computer override"
-                end={
-                  <Button
-                    label="Use default"
-                    onPress={() => clearHostOverride(activeHostId)}
-                  />
-                }
+                end={<Button label="Use default" onPress={() => clearHostOverride(activeHostId)} />}
               />
             ) : null}
           </RowGroup>
@@ -172,7 +210,14 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
         <SectionHeading title="Space messages" />
         <RowGroup>
           {spaceNoticeChoices.map(({ value, label }) => (
-            <ChoiceRow key={value} label={label} line={spaceLines[value]} disabled={!allowed} selected={spaces === value} onPress={() => choose({ spaces: value })} />
+            <ChoiceRow
+              key={value}
+              label={label}
+              line={spaceLines[value]}
+              disabled={!allowed}
+              selected={spaces === value}
+              onPress={() => choose({ spaces: value })}
+            />
           ))}
         </RowGroup>
       </View>
@@ -180,7 +225,14 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
         <SectionHeading title="Tasks" />
         <RowGroup>
           {taskNoticeChoices.map(({ value, label }) => (
-            <ChoiceRow key={value} label={label} line={taskLines[value]} disabled={!allowed} selected={tasks === value} onPress={() => choose({ tasks: value })} />
+            <ChoiceRow
+              key={value}
+              label={label}
+              line={taskLines[value]}
+              disabled={!allowed}
+              selected={tasks === value}
+              onPress={() => choose({ tasks: value })}
+            />
           ))}
         </RowGroup>
       </View>
@@ -188,7 +240,13 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
         <SectionHeading title="Due dates" />
         <RowGroup note="Your open tasks that are due or late, once each morning.">
           {dueReminderChoices.map(({ value, label }) => (
-            <ChoiceRow key={value} label={label} disabled={!allowed} selected={due === value} onPress={() => choose({ due: value })} />
+            <ChoiceRow
+              key={value}
+              label={label}
+              disabled={!allowed}
+              selected={due === value}
+              onPress={() => choose({ due: value })}
+            />
           ))}
         </RowGroup>
       </View>
@@ -196,8 +254,16 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
         <View>
           <SectionHeading title={`On this ${phoneWord}`} />
           <RowGroup note={`These are in ${phoneSettings}.`}>
-            <GroupRow label="Sounds" value={phone.sound ? "On" : "Off"} onPress={() => void attempt(openNoticeSettings)} />
-            <GroupRow label="Count on the app icon" value={phone.count ? "On" : "Off"} onPress={() => void attempt(openNoticeSettings)} />
+            <GroupRow
+              label="Sounds"
+              value={phone.sound ? "On" : "Off"}
+              onPress={() => void attempt(openNoticeSettings)}
+            />
+            <GroupRow
+              label="Count on the app icon"
+              value={phone.count ? "On" : "Off"}
+              onPress={() => void attempt(openNoticeSettings)}
+            />
           </RowGroup>
         </View>
       ) : null}
@@ -207,7 +273,13 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
           <SectionHeading title="Muted" />
           <RowGroup>
             {muted.map(({ id, name, line, unmute }) => (
-              <GroupRow key={id} label={name} line={line} icon={BellOff} end={<Button label="Unmute" accessibilityHint={name} onPress={unmute} />} />
+              <GroupRow
+                key={id}
+                label={name}
+                line={line}
+                icon={BellOff}
+                end={<Button label="Unmute" accessibilityHint={name} onPress={unmute} />}
+              />
             ))}
           </RowGroup>
         </View>

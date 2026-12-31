@@ -8,8 +8,8 @@ import {
   Spinner,
   type TabStripGroup,
   type TabStripTab,
-} from "@misty/ui";
-import { newTab } from "./place/browser_actions";
+} from "@misty-ui/desktop";
+import { newTab } from "./place/browserActions";
 import {
   closeGroup,
   groupTab,
@@ -23,11 +23,11 @@ import {
   useBrowserTabs,
   webTab,
   type WebTab,
-} from "./place/browser_tabs";
+} from "./place/browserTabs";
 import { GroupEditor } from "./place/GroupEditor";
 import { SiteMark } from "./place/SiteMark";
 import { TabMenu } from "./place/TabMenu";
-import { closeTab, useLivePages } from "./place/web_pages";
+import { closeTab, useLivePages } from "./place/webPages";
 
 export const isWebTab = (id: string) => Boolean(webTab(id));
 

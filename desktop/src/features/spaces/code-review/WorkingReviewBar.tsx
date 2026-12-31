@@ -10,10 +10,10 @@ import {
   ListRow,
   MenuItem,
   notify,
-} from "@misty/ui";
-import { commentDraftPort } from "@/shared/lib/comment_draft_port";
+} from "@misty-ui/desktop";
+import { commentDraftPort } from "@/shared/lib/commentDraftPort";
 import type { useReviewDraftController } from "./ReviewDraftButtons";
-import type { useWorkingReview } from "./use_working_review";
+import type { useWorkingReview } from "./useWorkingReview";
 
 /** The comments written on the working tree, which go to an agent all together. */
 export function WorkingReviewBar({

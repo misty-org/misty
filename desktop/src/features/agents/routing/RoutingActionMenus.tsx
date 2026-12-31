@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Clock, Cpu } from "lucide-react";
-import type { EngineModel } from "@misty/work/engines/engine_models";
-import { supportsAccountProfiles } from "@misty/work/engines/engine_names";
-import { limitProviderForEngine, type ProviderLimits } from "@misty/work/usage/provider_usage";
+import type { EngineModel } from "@misty/work/engines/engineModels";
+import { supportsAccountProfiles } from "@misty/work/engines/engineNames";
+import { limitProviderForEngine, type ProviderLimits } from "@misty/work/usage/providerUsage";
 import {
   AgentLogo,
   Button,
@@ -14,16 +14,16 @@ import {
   MenuTrigger,
   TagDot,
   Text,
-} from "@misty/ui";
-import { engineModels } from "@/features/agents/engines/engines_api";
+} from "@misty-ui/desktop";
+import { engineModels } from "@/features/agents/engines/enginesApi";
 import {
   accountProfilesAPI,
   profileToneTagColor,
   type AccountProfileView,
-} from "@/native/account_profiles";
-import { MANUAL_WAIT_PRESETS, formatResetClockTime } from "./limit_wait_store";
-import { tierAlternativesForChat } from "./model_routing_engine";
-import { useModelRoutingConfig } from "./model_routing_store";
+} from "@/native/accountProfiles";
+import { MANUAL_WAIT_PRESETS, formatResetClockTime } from "./limitWaitStore";
+import { tierAlternativesForChat } from "./modelRoutingEngine";
+import { useModelRoutingConfig } from "./modelRoutingStore";
 import type { AgentRoutingContextValue } from "./RoutingContext";
 
 function usageSummaryForEngine(

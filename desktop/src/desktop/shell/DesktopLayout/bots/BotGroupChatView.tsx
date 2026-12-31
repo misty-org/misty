@@ -16,15 +16,15 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { createBotExchangesApi } from "@misty/work/bots/bot_exchanges_api";
-import type { BotGroupMessageRecord, BotGroupRecord } from "@misty/work/bots/bot_exchange_types";
-import { sayInBotGroup } from "@misty/work/bots/bot_errands";
+} from "@misty-ui/desktop";
+import { createBotExchangesApi } from "@misty/work/bots/botExchangesApi";
+import type { BotGroupMessageRecord, BotGroupRecord } from "@misty/work/bots/botExchangeTypes";
+import { sayInBotGroup } from "@misty/work/bots/botErrands";
 import { apiRequest } from "@/api/client/request";
-import { signHostRequest } from "@/features/account/remote_devices";
+import { signHostRequest } from "@/features/account/remoteDevices";
 import { useBotsStore } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
-import { useBotNews } from "./use_bot_news";
+import { useBotNews } from "./useBotNews";
 
 const MIN_BOTS = 2;
 const MAX_BOTS = 10;

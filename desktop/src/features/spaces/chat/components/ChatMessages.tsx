@@ -36,8 +36,12 @@ export interface SpaceChatMessagesProps {
   canManageMessages?: boolean;
   memberColors?: Map<string, string>;
   firstUnreadId?: string;
-  channel?: { name: string; private: boolean };
+  channel?: { name: string; private: boolean; topic?: string };
   welcome?: ReactNode;
+  selectingMessages?: boolean;
+  selectedMessageIds?: ReadonlySet<string>;
+  onBeginSelectMessages?: (messageId: string) => void;
+  onToggleSelectMessage?: (messageId: string) => void;
 }
 
 export { DeleteMessageDialog } from "./DeleteMessageDialog";

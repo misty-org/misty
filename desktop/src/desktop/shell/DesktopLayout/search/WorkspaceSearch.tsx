@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import type { WorkspaceView } from "@/features/app-windows";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { Dialog, DialogContent, DialogTitle } from "@misty/ui";
+import { Dialog, DialogContent, DialogTitle } from "@misty-ui/desktop";
 import { lazyPart } from "@/shared/lib/LazyPart";
-import { useScopedSearch } from "@/shared/lib/scoped_search";
-import { useSearchDialog } from "./search_store";
-import type { SearchKind } from "./search_types";
-import type { QuickOpenSource } from "./quick_open";
+import { useScopedSearch } from "@/shared/lib/scopedSearch";
+import { useSearchDialog } from "./searchStore";
+import type { SearchKind } from "./searchTypes";
+import type { QuickOpenSource } from "./quickOpen";
 
 const loadBody = () => import("./SearchBody").then((module) => module.SearchBody);
 const SearchBody = lazyPart(loadBody);

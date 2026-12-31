@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 use super::ticket::{Prepared, Ticket};
-use crate::engine::adapter::{RuntimePolicy, Selection};
+use crate::engine::harness::{RuntimePolicy, Selection};
 use crate::engine::hosted::HostedSpec;
 use crate::engine::modes::MistyMode;
 use crate::engine::{EngineKind, ThreadId};

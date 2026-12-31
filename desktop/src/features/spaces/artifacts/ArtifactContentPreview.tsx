@@ -9,17 +9,17 @@ import {
   ZoomControl,
   notify,
   type ArtifactHtmlVersionOption,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   CanvasCommentOverlay,
   type ArtifactCommentAnchor,
   type ArtifactCommentThread,
 } from "@/features/spaces/comments";
-import { artifactKind, artifactKindIcons, htmlArtifact, type ArtifactKind } from "./artifact_kinds";
-import type { Artifact } from "./artifact_types";
-import { readOwnArtifactText } from "./artifact_text_find_store";
+import { artifactKind, artifactKindIcons, htmlArtifact, type ArtifactKind } from "./artifactKinds";
+import type { Artifact } from "./artifactTypes";
+import { readOwnArtifactText } from "./artifactTextFindStore";
 import { ArtifactTextView } from "./ArtifactTextView";
-import { useArtifactContent } from "./use_artifact_content";
+import { useArtifactContent } from "./useArtifactContent";
 
 export const previewKinds = new Set<ArtifactKind>([
   "image",

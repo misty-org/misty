@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { foldCode, unfoldCode, foldAll, unfoldAll } from "@codemirror/language";
 import { selectNextOccurrence, selectSelectionMatches } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
-import { useWorkspaceReview } from "./use_workspace_review";
-import { useEditorSymbols } from "./symbols/use_editor_symbols";
+import { useWorkspaceReview } from "./useWorkspaceReview";
+import { useEditorSymbols } from "./symbols/useEditorSymbols";
 import {
   WorkspaceEditorTools,
   WorkspaceEditorChanges,
@@ -11,18 +11,18 @@ import {
   WorkspaceSymbolPicker,
   notify,
   type WorkspaceChangeSnapshot,
-} from "@misty/ui";
-import { IS_MAC } from "./editor_pane_setup";
+} from "@misty-ui/desktop";
+import { IS_MAC } from "./editorPaneSetup";
 import {
   editorPoint,
   revealPoint,
   type WorkspaceEditorBinding,
-} from "./workspace_editor_navigation";
+} from "./workspaceEditorNavigation";
 import {
   copyEditorContext,
   installWorkspaceEditorActions,
   workspaceSearchSeed,
-} from "./workspace_editor_actions";
+} from "./workspaceEditorActions";
 
 export function WorkspaceEditorCommands({
   view,

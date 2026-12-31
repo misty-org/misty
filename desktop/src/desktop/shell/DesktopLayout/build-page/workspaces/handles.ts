@@ -1,4 +1,4 @@
-import { canonicalWorkspacePath } from "@/desktop/shell/DesktopLayout/build-page/workspaces_helpers";
+import { canonicalWorkspacePath } from "@/desktop/shell/DesktopLayout/build-page/workspacesHelpers";
 
 /** Stands for something whose name holds a path that must not be told. It says nothing to anyone but this computer. */
 export async function handleOf(name: string) {

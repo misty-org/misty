@@ -12,7 +12,7 @@ import {
   Text,
   useNotice,
   type BuddyMode,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   buddyPermissionsAPI,
   buddyControls,
@@ -20,10 +20,10 @@ import {
   type BuddyPermissions,
   type BuddyConfigPatch,
   type BuddySnapshot,
-} from "./buddy_controls";
+} from "./buddyControlsHelpers";
 import { BuddyOnboarding, type BuddyOnboardingStep } from "./BuddyOnboarding";
-import { renameBuddy, useBuddyName } from "./buddy_state";
-import { formatRejection } from "./format_rejection";
+import { renameBuddy, useBuddyName } from "./buddyState";
+import { formatRejection } from "./formatRejection";
 import { WhisperServerSettings } from "./WhisperServerSettings";
 
 function Grant(props: {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Moon, RotateCcw, SlidersHorizontal, Sun } from "lucide-react";
-import { ActionBar, SettingsRow, Switch, Text, notify, useConfirmDelete } from "@misty/ui";
+import { ActionBar, SettingsRow, Switch, Text, notify, useConfirmDelete } from "@misty-ui/desktop";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
 import {
   botComputerState,
@@ -9,11 +9,11 @@ import {
   sleepBotComputer,
   wakeBotComputer,
   type BotComputerState,
-} from "@/native/bot_computer";
+} from "@/native/botComputer";
 import { errorText, formatBytes } from "@/shared/lib/format";
-import { saveBotChange } from "./bot_cards";
+import { saveBotChange } from "./botCards";
 import { BotComputerManageDialog } from "./BotOwnComputerPanels";
-import type { BotComputer } from "./use_computers";
+import type { BotComputer } from "./useComputers";
 
 function stateWords(state: BotComputerState): string {
   const doing =

@@ -8,9 +8,9 @@ import {
   QrCode,
   Surface,
   Text,
-} from "@misty/ui";
-import { platformLabel } from "./mobile_platform_label";
-import { usePhonePairing } from "./use_phone_pairing";
+} from "@misty-ui/desktop";
+import { platformLabel } from "./mobilePlatformLabel";
+import { usePhonePairing } from "./usePhonePairing";
 
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1_000));

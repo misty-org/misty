@@ -1,8 +1,8 @@
 import { MonitorUp, Video, VideoOff } from "lucide-react";
-import { CallDockCard, CallLeave, CallReactions, IconButton } from "@misty/ui";
-import { callLine } from "@misty/work/calls/call_words";
-import { callReactions } from "@misty/work/calls/call_reactions";
-import { useCallSession } from "./call_session_store";
+import { CallDockCard, CallLeave, CallReactions, IconButton } from "@misty-ui/desktop";
+import { callLine } from "@misty/work/calls/callWords";
+import { callReactions } from "@misty/work/calls/callReactions";
+import { useCallSession } from "./callSessionStore";
 
 export function CallDock() {
   const where = useCallSession((state) => state.where);

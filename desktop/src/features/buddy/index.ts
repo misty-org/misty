@@ -7,5 +7,5 @@ export {
   showBuddyChat,
   useBuddyName,
   useBuddyState,
-} from "./buddy_state";
-export { whisperServerAPI, type WhisperServerStatus } from "./buddy_controls";
+} from "./buddyState";
+export { whisperServerAPI, type WhisperServerStatus } from "./buddyControlsHelpers";

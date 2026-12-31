@@ -153,7 +153,8 @@ impl Computer {
         if let Hello::Taken = code::say_hello(caller, &tokens.access, &device_id, name).await? {
             return Err("the server didn't add this computer to the account".into());
         }
-        set_remote_control(&paths, false)?;
+        // Headless daemon sign-in enables remote_control by default so the device is immediately usable.
+        set_remote_control(&paths, true)?;
         let record = Record {
             server,
             account,

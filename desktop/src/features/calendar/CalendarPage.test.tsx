@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import type {
   CalendarChangeRecord,
   CalendarEventRecord,
   CalendarSettingsRecord,
   CalendarShortfall,
-} from "@misty/work/calendar/calendar_types";
-import type { OwnerPageRecord } from "@misty/work/pages/page_types";
+} from "@misty/work/calendar/calendarTypes";
+import type { OwnerPageRecord } from "@misty/work/pages/pageTypes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -35,15 +35,15 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("./api/calendar_api", () => ({
+vi.mock("./api/calendarApi", () => ({
   calendarAPI: mocks.calendarAPI,
   ownerPagesAPI: mocks.ownerPagesAPI,
 }));
 
 import { CalendarPage } from "./CalendarPage";
-import { useCalendarStore } from "./calendar_store";
-import type { CalendarPageProps, CalendarTask } from "./calendar_tasks";
-import { planTask } from "./plan_task";
+import { useCalendarStore } from "./calendarStore";
+import type { CalendarPageProps, CalendarTask } from "./calendarTasks";
+import { planTask } from "./planTask";
 
 const settings: CalendarSettingsRecord = {
   timezone: "UTC",
@@ -73,6 +73,9 @@ const sessionEvent: CalendarEventRecord = {
   linked_task_id: "",
   attached_page_id: "page-1",
   estimated_minutes: 90,
+  location: "",
+  color: 0,
+  reminder_minutes: -1,
   done_at: null,
   note: "Focus on methodology section",
   moved_note: "Moved from Sunday evening",
@@ -356,10 +359,8 @@ describe("CalendarPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Usable hours" }));
     const dialog = await screen.findByRole("dialog");
 
-    fireEvent.change(within(dialog).getByLabelText("Timezone"), {
-      target: { value: "America/Los_Angeles" },
-    });
-    fireEvent.blur(within(dialog).getByLabelText("Timezone"));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Time zone/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Los Angeles/ }));
 
     await waitFor(() =>
       expect(mocks.calendarAPI.updateSettings).toHaveBeenCalledWith(

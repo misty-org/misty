@@ -1,4 +1,4 @@
-import { askBuild } from "./build_requests";
+import { askBuild } from "./buildRequests";
 
 /** Where a chat's commands run: the folder itself, a worktree of it, or a small computer of its own. */
 export type RunPlace = "folder" | "worktree" | "machine";

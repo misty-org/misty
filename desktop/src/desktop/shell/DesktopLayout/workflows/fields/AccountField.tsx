@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { SearchablePicker } from "@misty/ui";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { SearchablePicker } from "@misty-ui/desktop";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 import { AccountDialog } from "./AccountDialog";
 
 /** Which of the person's accounts of a service a block uses. */

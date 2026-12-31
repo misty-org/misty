@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Builds the Docs, Sheets, Slides and Canvas engines from packages/ into ../misty-ui.
+# Builds the Docs, Sheets, Slides and Canvas engines from packages/ into ../misty-ui/desktop.
 set -euo pipefail
 command -v wasm-opt >/dev/null || { echo "Install binaryen first: it provides wasm-opt." >&2; exit 1; }
 packages="$(cd "$(dirname "$0")/../packages" && pwd)"
-ui="$(cd "$packages/../../misty-ui" && pwd)"
+ui="$(cd "$packages/../../misty-ui/desktop" && pwd)"
 export CARGO_PROFILE_RELEASE_LTO=true CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_PANIC=abort CARGO_PROFILE_RELEASE_STRIP=debuginfo
 
 # build <workspace> <crate> <optimisation level>: leaves the path of the result in $built.
 build() {
   local target="${CARGO_TARGET_DIR:-$packages/$1/target}"
   (cd "$packages/$1" && CARGO_TARGET_DIR="$target" CARGO_PROFILE_RELEASE_OPT_LEVEL="$3" \
-    cargo build --locked --release -p "$2" --lib --target wasm32-unknown-unknown)
+    cargo rustc --locked --release -p "$2" --lib --crate-type cdylib --target wasm32-unknown-unknown)
   built="$target/wasm32-unknown-unknown/release/${2//-/_}.wasm"
 }
 

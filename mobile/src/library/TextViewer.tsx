@@ -1,4 +1,4 @@
-import { IconButton, Markdown, Text } from "@misty/ui-native";
+import { IconButton, Markdown, Text } from "@misty-ui/mobile";
 import { File } from "expo-file-system";
 import { Pencil } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +11,19 @@ import { FileTools, useToolsRoom } from "./FileTools";
 const most = 200_000;
 
 /** A text file as it is written, or Markdown with its headings and lists drawn. The pencil edits its text. */
-export function TextViewer({ uri, markdown, prose, keep, onProblem }: { uri: string; markdown: boolean; /** Words, not data. */ prose: boolean; keep?: Keeper; onProblem: (error: unknown) => void }) {
+export function TextViewer({
+  uri,
+  markdown,
+  prose,
+  keep,
+  onProblem,
+}: {
+  uri: string;
+  markdown: boolean;
+  /** Words, not data. */ prose: boolean;
+  keep?: Keeper;
+  onProblem: (error: unknown) => void;
+}) {
   const [words, setWords] = useState<string>();
   const [editing, setEditing] = useState(false);
   /** How the file marks its start and ends its lines, which editing leaves alone. */
@@ -19,13 +31,19 @@ export function TextViewer({ uri, markdown, prose, keep, onProblem }: { uri: str
   const room = useToolsRoom();
   useEffect(() => {
     let wanted = true;
-    void new File(uri).text().then((text) => {
-      if (!wanted) return;
-      own.current = { mark: text.startsWith("\uFEFF") ? "\uFEFF" : "", windows: text.includes("\r\n") };
-      setWords(text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"));
-      // There is nothing to read in a new one.
-      if (!text.trim()) setEditing(true);
-    }).catch(() => wanted && onProblem(new Error("This file's text couldn't be read.")));
+    void new File(uri)
+      .text()
+      .then((text) => {
+        if (!wanted) return;
+        own.current = {
+          mark: text.startsWith("\uFEFF") ? "\uFEFF" : "",
+          windows: text.includes("\r\n"),
+        };
+        setWords(text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"));
+        // There is nothing to read in a new one.
+        if (!text.trim()) setEditing(true);
+      })
+      .catch(() => wanted && onProblem(new Error("This file's text couldn't be read.")));
     return () => {
       wanted = false;
     };
@@ -59,13 +77,25 @@ export function TextViewer({ uri, markdown, prose, keep, onProblem }: { uri: str
     );
   return (
     <View className="flex-1">
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: room }} contentContainerClassName="px-4 pt-4">
-        {markdown ? <Markdown text={text} /> : (
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: room }}
+        contentContainerClassName="px-4 pt-4"
+      >
+        {markdown ? (
+          <Markdown text={text} />
+        ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <Text mono selectable size="meta">{text}</Text>
+            <Text mono selectable size="meta">
+              {text}
+            </Text>
           </ScrollView>
         )}
-        {cut ? <Text size="meta" tone="muted" className="pt-4">The rest is too long to show here.</Text> : null}
+        {cut ? (
+          <Text size="meta" tone="muted" className="pt-4">
+            The rest is too long to show here.
+          </Text>
+        ) : null}
       </ScrollView>
       {/* A part of a file must never be saved in place of all of it. */}
       {keep && !cut ? (

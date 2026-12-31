@@ -11,4 +11,4 @@ export {
   type NotificationItem,
   type NotificationSource,
   type RecordNotificationInput,
-} from "./notification_center_store";
+} from "./notificationCenterStore";

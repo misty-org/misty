@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Field, Input, notify, RowGroupSection } from "@misty/ui";
+import { Button, Field, Input, notify, RowGroupSection } from "@misty-ui/desktop";
 import { loadMachineImage } from "@misty/work/build/machines";
 import { errorText } from "@/shared/lib/format";
 

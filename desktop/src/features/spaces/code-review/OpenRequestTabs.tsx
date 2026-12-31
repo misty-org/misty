@@ -1,6 +1,6 @@
 import { FileDiff } from "lucide-react";
-import { ChoiceGroup, TabStrip } from "@misty/ui";
-import type { ForgePullRequest } from "@/features/agents/project_repository";
+import { ChoiceGroup, TabStrip } from "@misty-ui/desktop";
+import type { ForgePullRequest } from "@/features/agents/projectRepository";
 import { PrStateIcon } from "./ForgeVisuals";
 
 export type PrDetailTab = "overview" | "files" | "guide";

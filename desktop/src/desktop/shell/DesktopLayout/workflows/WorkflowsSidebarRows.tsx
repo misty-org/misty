@@ -19,8 +19,8 @@ import {
   NavList,
   Text,
   type WorkbenchRow,
-} from "@misty/ui";
-import type { SpaceProject, SpaceProjectWorkflow } from "@misty/work/tasks/project_types";
+} from "@misty-ui/desktop";
+import type { SpaceProject, SpaceProjectWorkflow } from "@misty/work/tasks/projectTypes";
 import { tasksAPI } from "@/features/spaces";
 import { WorkRowItem } from "@/features/work/WorkSidebarList";
 import {
@@ -28,17 +28,23 @@ import {
   pushWorkflowToShared,
   shareWorkflowToProject,
   type SharedWorkflowLink,
-} from "./shared_workflows";
-import { atText } from "./run_words";
+} from "./sharedWorkflows";
+import { atText } from "./runWords";
 import {
   duplicateWorkflow,
   moveWorkflow,
   newWorkflow,
   pauseWorkflow,
   runNow,
-} from "./workflow_actions";
-import { askHost, type AccountRow, type Folder, type SecretRow, type ServiceRow, type WorkflowRow } from "./workflow_host";
-import type { WorkflowPlace, WorkflowView } from "./workflow_paths";
+} from "./workflowActions";
+import type { ServiceInfo } from "@misty/workflows";
+import {
+  askHost,
+  type Account,
+  type Folder,
+  type WorkflowRow,
+} from "./workflowHost";
+import type { WorkflowPlace, WorkflowView } from "./workflowPaths";
 
 export type NamingState = { kind: "workflow" | "folder"; id?: string; name: string };
 
@@ -46,7 +52,7 @@ type ConfirmDeleteFn = (opts: {
   title: string;
   what: string;
   onConfirm: () => Promise<void>;
-}) => Promise<void> | void;
+}) => Promise<unknown> | void;
 
 export function buildWorkflowRow(
   each: WorkflowRow,
@@ -56,7 +62,7 @@ export function buildWorkflowRow(
     activeSpaceProjects: readonly SpaceProject[];
     folders: readonly Folder[];
     sharedLinks: Record<string, SharedWorkflowLink>;
-    services?: readonly ServiceRow[];
+    services?: readonly ServiceInfo[];
     place?: WorkflowPlace;
     go(view: WorkflowView, id?: string): void;
     setNaming(next: NamingState): void;
@@ -97,11 +103,7 @@ export function buildWorkflowRow(
           label="Rename"
           onSelect={() => ctx.setNaming({ kind: "workflow", id: each.id, name: each.name })}
         />
-        <MenuItem
-          icon={Copy}
-          label="Duplicate"
-          onSelect={() => void duplicateWorkflow(each.id)}
-        />
+        <MenuItem icon={Copy} label="Duplicate" onSelect={() => void duplicateWorkflow(each.id)} />
         {sharedLink ? (
           <MenuItem
             icon={UploadCloud}
@@ -235,9 +237,9 @@ export function SharedSpaceWorkflows({
   word: string;
   activeSpaceProjects: readonly SpaceProject[];
   projectWorkflows: Record<string, readonly SpaceProjectWorkflow[]>;
-  localSecrets?: readonly SecretRow[];
-  localAccounts?: readonly AccountRow[];
-  services?: readonly ServiceRow[];
+  localSecrets?: readonly string[];
+  localAccounts?: readonly Account[];
+  services?: readonly ServiceInfo[];
   confirm: ConfirmDeleteFn;
   reloadProjectWorkflows(): Promise<void>;
 }) {
@@ -248,10 +250,7 @@ export function SharedSpaceWorkflows({
 
   return (
     <div className="mt-2 flex flex-col gap-1">
-      <NavGroupHeading
-        name={`${spaceName} workflows`}
-        className="px-(--ui-row-inset) opacity-70"
-      />
+      <NavGroupHeading name={`${spaceName} workflows`} className="px-(--ui-row-inset) opacity-70" />
       {activeSpaceProjects.map((project) => {
         const list = (projectWorkflows[project.id] ?? []).filter(({ name }) =>
           name.toLowerCase().includes(word),
@@ -259,12 +258,7 @@ export function SharedSpaceWorkflows({
         if (!list.length) return null;
         return (
           <div key={project.id} className="flex flex-col">
-            <Text
-              as="span"
-              size="micro"
-              tone="muted"
-              className="px-(--ui-row-inset) pt-1 pb-0.5"
-            >
+            <Text as="span" size="micro" tone="muted" className="px-(--ui-row-inset) pt-1 pb-0.5">
               {project.name}
             </Text>
             <NavList>

@@ -1,29 +1,37 @@
 import { useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { useDiffDisplay } from "@/features/settings/diff_display";
-import { useTurnWorkingFile } from "./use_turn_working_file";
-import { ReviewDraftContext } from "./turn_review_context";
-import { turnReviewFiles } from "@misty/work/turns/turn_review";
-import { Badge, Button, Text, Tooltip, TurnChanges, TurnReviewDialog, notify } from "@misty/ui";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
+import { useDiffDisplay } from "@/features/settings/diffDisplay";
+import { useTurnWorkingFile } from "./useTurnWorkingFile";
+import { ReviewDraftContext } from "./turnReviewContext";
+import { turnReviewFiles } from "@misty/work/turns/turnReview";
+import {
+  Badge,
+  Button,
+  Text,
+  Tooltip,
+  TurnChanges,
+  TurnReviewDialog,
+  notify,
+} from "@misty-ui/desktop";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { turnUndoPreview, type TurnUndoPreview } from "@/native/turn_undo";
+import { turnUndoPreview, type TurnUndoPreview } from "@/native/turnUndo";
 import { TurnUndoDialog } from "./TurnUndoDialog";
-import { useTurnUndoStatus } from "./turn_undo_store";
+import { useTurnUndoStatus } from "./turnUndoStore";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
-import { ProjectFolder } from "@/features/agents/progress/project_folder";
-import { projectPath } from "@misty/work/progress/tool_words";
-import { turnPhrase } from "@misty/work/progress/turn_model";
+import { ProjectFolder } from "@/features/agents/progress/projectFolder";
+import { projectPath } from "@misty/work/progress/toolWords";
+import { turnPhrase } from "@misty/work/progress/turnModel";
 import { EngineThinking } from "@/features/agents/conversations/view/engine/EngineThinking";
 import { EngineTasks } from "@/features/agents/conversations/view/engine/EngineTodos";
 import { LiveStatus } from "@/features/agents/conversations/view/status/LiveStatus";
-import { openTool } from "@/features/agents/tool_host";
+import { openTool } from "@/features/agents/toolHost";
 import { EngineMcpAppView } from "@/features/agents/connected-apps/EngineMcpAppView";
-import type { Item, ItemOf } from "@misty/work/turns/turn_item_types";
-import { cardLine, turnBody, type TurnBody } from "@misty/work/turns/turn_body";
+import type { Item, ItemOf } from "@misty/work/turns/turnItemTypes";
+import { cardLine, turnBody, type CardItem, type TurnBody } from "@misty/work/turns/turnBody";
 import { TurnApprovalCard } from "./TurnApprovalCard";
-import type { TurnView } from "@misty/work/turns/turn_view";
+import type { TurnView } from "@misty/work/turns/turnView";
 
 export const useTurnItemsView = (items: readonly Item[]) => useMemo(() => turnBody(items), [items]);
 
@@ -41,7 +49,6 @@ export function TurnItemsBody(props: {
   asks?: ReactNode;
 }) {
   const { live, view } = props;
-  const answering = props.engine ? props.engine.answering || !live : true;
   const steps = view.segments.filter((segment) => segment.kind === "steps");
   const lastSteps = steps[steps.length - 1];
   const writing = view.segments[view.segments.length - 1]?.kind === "text";
@@ -62,11 +69,16 @@ export function TurnItemsBody(props: {
   }, [view.items]);
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {!steps.length && view.thinking ? (
-        <EngineThinking text={view.thinking} answering={answering} />
-      ) : null}
       {view.segments.map((segment, index) =>
-        segment.kind === "said" ? (
+        segment.kind === "card" ? (
+          <TurnCard key={segment.key} item={segment.card!} />
+        ) : segment.kind === "thought" ? (
+          <EngineThinking
+            key={segment.key}
+            text={segment.thinking?.text ?? ""}
+            answering={!live || Boolean(segment.thinking?.over)}
+          />
+        ) : segment.kind === "said" ? (
           <Text key={segment.key} as="p" bare size="meta" tone="muted" wrap>
             {segment.text}
           </Text>
@@ -88,7 +100,10 @@ export function TurnItemsBody(props: {
             items={segment.steps ?? []}
             live={live && segment === lastSteps}
             thinking={
-              segment === steps[0] && view.thinking ? { text: view.thinking, answering } : undefined
+              segment.thinking && {
+                text: segment.thinking.text,
+                answering: !live || segment.thinking.over,
+              }
             }
           />
         ),
@@ -102,71 +117,6 @@ export function TurnItemsBody(props: {
         </div>
       ) : null}
       {props.asks}
-      {view.cards.map((item) => {
-        if (item.type === "compaction" || item.type === "checkpoint" || item.type === "handoff") {
-          return (
-            <div key={item.id} className="border-y border-edge py-1.5">
-              <Text as="p" bare size="meta" tone="muted">
-                {cardLine(item)}
-              </Text>
-            </div>
-          );
-        }
-        if (item.type === "notice") {
-          return (
-            <div key={item.id} className="rounded-md border border-edge px-3 py-2">
-              <Text as="p" bare size="meta" tone={item.level === "error" ? "danger" : "muted"}>
-                {item.message}
-              </Text>
-            </div>
-          );
-        }
-        if (item.type === "html_render") {
-          return (
-            <div key={item.id} className="overflow-hidden rounded-lg border border-edge">
-              {item.title ? (
-                <div className="border-b border-edge px-3 py-1.5">
-                  <Text as="span" bare size="meta" tone="muted">
-                    {item.title}
-                  </Text>
-                </div>
-              ) : null}
-              <iframe
-                title={item.title ?? "Inline render"}
-                sandbox="allow-scripts"
-                srcDoc={item.html}
-                style={{ height: item.height ?? 280 }}
-                className="w-full border-0 bg-transparent"
-              />
-            </div>
-          );
-        }
-        if (item.type === "secret_card") {
-          return (
-            <div
-              key={item.id}
-              className="flex items-center justify-between rounded-md border border-edge px-3 py-2"
-            >
-              <Text as="span" bare size="meta">
-                {item.label}
-              </Text>
-              <Text as="span" bare size="meta" tone="muted">
-                {item.redacted ? "••••••••" : item.reference} ({item.provider})
-              </Text>
-            </div>
-          );
-        }
-        if (item.type === "citation") {
-          return (
-            <blockquote key={item.id} className="border-l-2 border-edge pl-3">
-              <Text as="p" bare size="meta" tone="muted">
-                {cardLine(item)}
-              </Text>
-            </blockquote>
-          );
-        }
-        return null;
-      })}
       {mcpApps.map((app) => {
         const parentTool = app.parentId ? toolById.get(app.parentId) : undefined;
         return (
@@ -203,6 +153,70 @@ export function TurnItemsBody(props: {
       ) : null}
     </div>
   );
+}
+
+/** Something Misty or the agent told along the way, where it happened. */
+function TurnCard({ item }: { item: CardItem }) {
+  if (item.type === "compaction" || item.type === "checkpoint" || item.type === "handoff") {
+    return (
+      <div className="border-y border-edge py-1.5">
+        <Text as="p" bare size="meta" tone="muted">
+          {cardLine(item)}
+        </Text>
+      </div>
+    );
+  }
+  if (item.type === "notice") {
+    return (
+      <div className="rounded-md border border-edge px-3 py-2">
+        <Text as="p" bare size="meta" tone={item.level === "error" ? "danger" : "muted"}>
+          {item.message}
+        </Text>
+      </div>
+    );
+  }
+  if (item.type === "html_render") {
+    return (
+      <div className="overflow-hidden rounded-lg border border-edge">
+        {item.title ? (
+          <div className="border-b border-edge px-3 py-1.5">
+            <Text as="span" bare size="meta" tone="muted">
+              {item.title}
+            </Text>
+          </div>
+        ) : null}
+        <iframe
+          title={item.title ?? "Inline render"}
+          sandbox="allow-scripts"
+          srcDoc={item.html}
+          style={{ height: item.height ?? 280 }}
+          className="w-full border-0 bg-transparent"
+        />
+      </div>
+    );
+  }
+  if (item.type === "secret_card") {
+    return (
+      <div className="flex items-center justify-between rounded-md border border-edge px-3 py-2">
+        <Text as="span" bare size="meta">
+          {item.label}
+        </Text>
+        <Text as="span" bare size="meta" tone="muted">
+          {item.redacted ? "••••••••" : item.reference} ({item.provider})
+        </Text>
+      </div>
+    );
+  }
+  if (item.type === "citation") {
+    return (
+      <blockquote className="border-l-2 border-edge pl-3">
+        <Text as="p" bare size="meta" tone="muted">
+          {cardLine(item)}
+        </Text>
+      </blockquote>
+    );
+  }
+  return null;
 }
 
 interface ReviewProps {

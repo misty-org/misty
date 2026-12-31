@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useTranscriptScroll } from "./use_transcript_scroll";
+import { useTranscriptScroll } from "./useTranscriptScroll";
 
 function Chat({ messages = ["ask", "reply"], working = true }) {
   const { transcriptRef, showEarlier } = useTranscriptScroll({

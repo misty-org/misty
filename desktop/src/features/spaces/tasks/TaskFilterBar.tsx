@@ -1,9 +1,9 @@
 import { Plus } from "lucide-react";
-import { Button, FramedBar, MenuTrigger, SearchField, SidewaysScroll } from "@misty/ui";
+import { Button, FramedBar, MenuTrigger, SearchField, SidewaysScroll } from "@misty-ui/desktop";
 import { TaskFilterMenu, type TaskFilterProps } from "./TaskFilterMenu";
 import { subjectIcon } from "./TaskIcons";
-import { filterWords, operatorOf, operatorsFor, subjectName } from "@misty/work/tasks/task_filters";
-import { noFilter } from "@misty/work/tasks/task_view";
+import { filterWords, operatorOf, operatorsFor, subjectName } from "@misty/work/tasks/taskFilters";
+import { noFilter } from "@misty/work/tasks/taskView";
 
 /** What the list is searched for and narrowed to, each part a sentence that opens to change it. */
 export function TaskFilterBar({

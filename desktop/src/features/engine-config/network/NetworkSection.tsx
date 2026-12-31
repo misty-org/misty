@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useCachedResource } from "@/api/cache/cached_resource";
+import { useCachedResource } from "@/api/cache/cachedResource";
 import { DesktopSettingsNotice, DesktopSettingsRow } from "@/features/settings";
-import { Button, ErrorState, Input, PaneLoading, Spinner, Switch, Text } from "@misty/ui";
+import { Button, ErrorState, Input, PaneLoading, Spinner, Switch, Text } from "@misty-ui/desktop";
 import { proxyAPI, type ProxySettings } from "./api";
-import { notifyProxyChanged, useProxyStatus } from "./use_proxy_status";
+import { notifyProxyChanged, useProxyStatus } from "./useProxyStatus";
 import { errorText } from "@/shared/lib/format";
 
 const DEFAULT_PROXY_URL = "http://127.0.0.1:7890";

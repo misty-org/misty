@@ -9,9 +9,9 @@ import {
   PaneLoading,
   RowGroupStack,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { Space } from "@/features/spaces/api/dto/entities";
-import { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
+import { spaceNavigationName } from "@misty/work/spaces/spaceLifecycle";
 import { TeamApprovalRulesPanel } from "./TeamApprovalRulesPanel";
 import { TeamExtensionsPanel } from "./TeamExtensionsPanel";
 import { TeamModelGuidePanel } from "./TeamModelGuidePanel";

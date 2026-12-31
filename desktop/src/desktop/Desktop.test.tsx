@@ -6,20 +6,20 @@ const host = vi.hoisted(() => ({
   calls: [] as string[],
 }));
 
-vi.mock("@/setup/feature_seams_desktop", () => ({}));
-vi.mock("@/setup/settings_effects", () => ({}));
-vi.mock("@/setup/settings_sections", () => ({}));
+vi.mock("@/setup/featureSeamsDesktop", () => ({}));
+vi.mock("@/setup/settingsEffects", () => ({}));
+vi.mock("@/setup/settingsSections", () => ({}));
 vi.mock("@/styles/styles.css", () => ({}));
 vi.mock("@/desktop/shell/DesktopLayout", () => ({}));
-vi.mock("@/features/agents/host_agents_runtime", () => ({
+vi.mock("@/features/agents/hostAgentsRuntime", () => ({
   initializeHostAgentsRuntime: () => host.calls.push("agents"),
 }));
-vi.mock("@/shared/platform/open_external_link", () => ({
+vi.mock("@/shared/platform/openExternalLink", () => ({
   installExternalLinkRouting: () => host.calls.push("links"),
 }));
 vi.mock("@/features/settings", () => ({ applyCachedAppTheme: () => host.calls.push("theme") }));
-vi.mock("@/shared/lib/ui_storage", () => ({ installUiStorage: () => host.calls.push("storage") }));
-vi.mock("@/api/deployment/server_choice", () => ({
+vi.mock("@/shared/lib/uiStorage", () => ({ installUiStorage: () => host.calls.push("storage") }));
+vi.mock("@/api/deployment/serverChoice", () => ({
   loadServerChoice: async () => host.calls.push("server"),
 }));
 vi.mock("@/setup/AppErrorBoundary", () => ({

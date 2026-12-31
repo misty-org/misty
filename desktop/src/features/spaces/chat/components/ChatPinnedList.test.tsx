@@ -23,16 +23,16 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: notices.notify,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useChatSidePanel } from "@/features/spaces/chat/chatSidePanelStore";
 import { ChatPinnedHeader, ChatPinnedList, usePinnedMessagesSync } from "./ChatPinnedList";
-import { usePinTool } from "./pin_tool";
-import { pinnedChatKey, useIsPinned, usePinnedStore } from "./pinned_store";
+import { usePinTool } from "./pinTool";
+import { pinnedChatKey, useIsPinned, usePinnedStore } from "./pinnedStore";
 
 function message(id: string, extra: Partial<SpaceMessage> = {}): SpaceMessage {
   return {

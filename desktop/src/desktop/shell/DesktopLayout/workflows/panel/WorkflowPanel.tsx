@@ -26,29 +26,29 @@ import {
   RowTools,
   Text,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { inputsOf } from "@misty/workflows";
 import { DeployDialog } from "@/desktop/shell/DesktopLayout/workflows/DeployDialog";
 import { RunChat } from "@/desktop/shell/DesktopLayout/workflows/RunChat";
-import { chatKey, startOver } from "@/desktop/shell/DesktopLayout/workflows/run_chat";
+import { chatKey, startOver } from "@/desktop/shell/DesktopLayout/workflows/runChatHelpers";
 import { RunDialog } from "@/desktop/shell/DesktopLayout/workflows/RunDialog";
 import { VariablesDialog } from "@/desktop/shell/DesktopLayout/workflows/VariablesDialog";
 import {
   download,
   fileNameOf,
   workflowText,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowFiles";
 import {
   useEditor,
   useEditorState,
   useWorkflow,
   type PanelTab,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
-import { tidy } from "@/desktop/shell/DesktopLayout/workflows/tidy_workflow";
-import { askHost, attempt } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
-import { duplicateWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_actions";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import { tidy } from "@/desktop/shell/DesktopLayout/workflows/tidyWorkflow";
+import { askHost, attempt } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
+import { duplicateWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflowActions";
 import { BlockTab } from "./BlockTab";
 import { ChatTab } from "./ChatTab";
 import { CodeTab } from "./CodeTab";
@@ -88,6 +88,7 @@ function PanelMenu({ onVariables }: { onVariables(): void }) {
           <MenuItem
             icon={LayoutGrid}
             label="Tidy up"
+            shortcut="⇧L"
             disabled={workflow.locked}
             onSelect={() => editor.change(tidy)}
           />
@@ -139,14 +140,15 @@ export function WorkflowPanel() {
   const tab = useEditorState((state) => state.tab);
   const run = useEditorState((state) => state.run);
   const live = useList("overview").items?.workflows.find(({ id }) => id === workflow.id)?.live;
-  const [open, setOpen] = useState<"" | "variables" | "deploy" | "run">("");
+  const [open, setOpen] = useState<"" | "variables" | "deploy">("");
   const [talking, setTalking] = useState(false);
   const [given, setGiven] = useState<Record<string, unknown>>({});
   const fields = inputsOf(workflow);
+  const asking = useEditorState((state) => state.asking);
   const going = Boolean(run && !run.endedAt);
   const start = (input: Record<string, unknown>) => {
     setGiven(input);
-    setOpen("");
+    editor.setAsking(false);
     void editor.run({ input });
   };
   return (
@@ -170,25 +172,9 @@ export function WorkflowPanel() {
         <Button size="sm" variant="secondary" onClick={() => setOpen("deploy")}>
           {live ? "Live" : "Deploy"}
         </Button>
-        {going ? (
-          <Button
-            size="sm"
-            variant="primary"
-            icon={Square}
-            onClick={() => void attempt(() => askHost("cancel", { run: run!.id }))}
-          >
-            Stop
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="primary"
-            icon={Play}
-            onClick={() => (fields.length ? setOpen("run") : start({}))}
-          >
-            Run
-          </Button>
-        )}
+        <Button size="sm" variant="primary" icon={going ? Square : Play} onClick={editor.runOrStop}>
+          {going ? "Stop" : "Run"}
+        </Button>
       </FramedBar>
       {talking ? (
         <>
@@ -233,8 +219,13 @@ export function WorkflowPanel() {
       )}
       {open === "variables" ? <VariablesDialog onClose={() => setOpen("")} /> : null}
       {open === "deploy" ? <DeployDialog onClose={() => setOpen("")} /> : null}
-      {open === "run" ? (
-        <RunDialog fields={fields} values={given} onRun={start} onClose={() => setOpen("")} />
+      {asking ? (
+        <RunDialog
+          fields={fields}
+          values={given}
+          onRun={start}
+          onClose={() => editor.setAsking(false)}
+        />
       ) : null}
     </div>
   );

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { openDevicesDialog } from "@/shared/lib/devices_dialog";
+import { openDevicesDialog } from "@/shared/lib/devicesDialog";
 
 /** The page that paired a phone. A saved tab or an old link opens the Devices dialog. */
 export function MobileSettingsRedirect() {

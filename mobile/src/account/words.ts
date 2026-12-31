@@ -1,4 +1,4 @@
-import type { Session, Showing } from "@/model/account_types";
+import type { Session, Showing } from "@/model/accountTypes";
 
 const minute = 60_000;
 

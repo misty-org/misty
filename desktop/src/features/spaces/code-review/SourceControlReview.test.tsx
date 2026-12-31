@@ -4,7 +4,7 @@ import { useDevicePreferences } from "@/features/settings";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
 import { ProjectDiffsView } from "./ProjectDiffsView";
 import { SourceDraftAction } from "./SourceDraftAction";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
 
 const api = vi.hoisted(() => ({
   account: "alex",
@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   repositoryForgeAPI: { ...api, submodules: async () => [] },
 }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));

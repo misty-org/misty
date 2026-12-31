@@ -2,6 +2,7 @@ import {
   Check,
   Copy,
   CornerDownRight,
+  ListTree,
   Paperclip,
   Pencil,
   RotateCcw,
@@ -20,16 +21,16 @@ import {
   ReactionChip,
   Surface,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
-import { who } from "@misty/work/tasks/task_activity";
-import type { TaskComment } from "@misty/work/tasks/task_types";
-import type { UploadedTaskFile } from "@misty/work/tasks/task_writing";
+import { who } from "@misty/work/tasks/taskActivity";
+import type { TaskComment } from "@misty/work/tasks/taskTypes";
+import type { UploadedTaskFile } from "@misty/work/tasks/taskWriting";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { TaskTextEditor, type TaskEditorHandle } from "./TaskTextEditor";
-import { failed } from "./task_errors";
-import type { KnownTask } from "./task_editor_extensions";
-import { tasksAPI } from "./tasks_api";
+import { failed } from "./taskErrors";
+import type { KnownTask } from "./taskEditorExtensions";
+import { tasksAPI } from "./tasksApi";
 
 export const timeFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -51,6 +52,8 @@ export interface CommentContext {
   onChanged(): void;
   onEdit(comment: TaskComment, body: string): void;
   onDelete(comment: TaskComment): void;
+  /** Makes a subtask of what it says. */
+  onSubtask(comment: TaskComment): void;
 }
 
 /** Writes a comment, or a reply to one. */
@@ -257,6 +260,12 @@ function Comment({
               icon: Copy,
               label: "Copy",
               onSelect: () => void navigator.clipboard.writeText(comment.body),
+            },
+            {
+              id: "subtask",
+              icon: ListTree,
+              label: "Make a subtask",
+              onSelect: () => context.onSubtask(comment),
             },
             ...(comment.can_edit
               ? [

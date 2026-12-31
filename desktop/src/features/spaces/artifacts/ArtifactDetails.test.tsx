@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
 vi.mock("@/features/spaces/api/artifacts", () => ({
   artifactsAPI: {
@@ -22,8 +22,8 @@ vi.mock("@/features/spaces/tasks/TaskFace", () => ({
 
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { ArtifactDetails } from "./ArtifactDetails";
-import { onArtifactChange, type ArtifactChange } from "./artifact_events";
-import type { Artifact, ArtifactVersion } from "./artifact_types";
+import { onArtifactChange, type ArtifactChange } from "./artifactEvents";
+import type { Artifact, ArtifactVersion } from "./artifactTypes";
 
 const api = vi.mocked(artifactsAPI);
 

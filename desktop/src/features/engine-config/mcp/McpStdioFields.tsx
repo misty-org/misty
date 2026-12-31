@@ -1,8 +1,8 @@
 import { Plus, X } from "lucide-react";
-import { Button, Field, IconButton, Input, Text } from "@misty/ui";
-import { newArgRow } from "./mcp_server_draft";
+import { Button, Field, IconButton, Input, Text } from "@misty-ui/desktop";
+import { newArgRow } from "./mcpServerDraft";
 import { McpKeyValueRows } from "./McpKeyValueRows";
-import type { McpServerForm } from "./use_mcp_server_form";
+import type { McpServerForm } from "./useMcpServerForm";
 
 const variableWords = {
   title: "Environment variables (values sealed locally)",

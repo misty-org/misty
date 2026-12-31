@@ -1,6 +1,6 @@
-import { ToolSuspense, lazyTool } from "@misty/ui";
+import { ToolSuspense, lazyTool } from "@misty-ui/desktop";
 import { useWorkspaceViewId } from "@/features/app-windows";
-import { terminalChatKey } from "@/features/agents/context-panel/terminal/terminal_store";
+import { terminalChatKey } from "@/features/agents/context-panel/terminal/terminalStore";
 import { PaneFolder } from "./PaneFolder";
 
 const TerminalPanel = lazyTool(

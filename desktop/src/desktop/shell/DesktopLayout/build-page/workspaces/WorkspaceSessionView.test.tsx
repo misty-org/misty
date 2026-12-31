@@ -1,14 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSessionsStore } from "@/features/account";
-import { useHostsStore } from "@/features/account/remote_devices";
+import { useHostsStore } from "@/features/account/remoteDevices";
 import { useServerConversations } from "@/features/sessions";
 import { useUserStore } from "@/features/account/core";
-import { useTerminalLive } from "@/features/agents/context-panel/terminal/terminal_live";
-import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
+import { useTerminalLive } from "@/features/agents/context-panel/terminal/terminalLive";
+import { useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
 import { WorkspaceSessionView } from "./WorkspaceSessionView";
-import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
-import { clearWorkspacePrompt, stageWorkspacePrompt } from "./workspace_session_view";
+import { useWorkspaceStructuredSessionStore } from "./workspaceStructuredSessionStore";
+import { clearWorkspacePrompt, stageWorkspacePrompt } from "./workspaceSessionViewHelpers";
 
 const mocks = vi.hoisted(() => ({
   sendToEngine: vi.fn(),
@@ -19,9 +19,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/client/request", () => ({ apiRequest: mocks.request, apiResponse: vi.fn() }));
-vi.mock("@/api/account_events", () => ({ subscribeAccountEvents: () => () => undefined }));
+vi.mock("@/api/accountEvents", () => ({ subscribeAccountEvents: () => () => undefined }));
 
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: mocks.notify,
 }));
@@ -34,10 +34,10 @@ vi.mock("@/desktop/shell/DesktopLayout/build-page/WorkspaceDeviceMenu", () => ({
   WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
 }));
 
-vi.mock("@/features/agents/work_screens", () => import("@/features/agents"));
+vi.mock("@/features/agents/workScreens", () => import("@/features/agents"));
 vi.mock("@/features/agents", async () => {
   const { useTerminalLive: realUseTerminalLive } =
-    await import("@/features/agents/context-panel/terminal/terminal_live");
+    await import("@/features/agents/context-panel/terminal/terminalLive");
   return {
     useOpenQuestions: () => [],
     useActionQuestions: { setState: () => undefined },

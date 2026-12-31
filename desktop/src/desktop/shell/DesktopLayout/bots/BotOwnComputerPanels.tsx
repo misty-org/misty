@@ -26,7 +26,7 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   clearBotRefusedRequests,
   getBotEgressInfo,
@@ -38,7 +38,7 @@ import {
   type BotBrokeredSecretRule,
   type BotEgressInfo,
   type BotSetupScriptStore,
-} from "@/native/bot_computer";
+} from "@/native/botComputer";
 import { errorText } from "@/shared/lib/format";
 
 type Tab = "setup" | "refused" | "secrets";

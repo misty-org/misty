@@ -1,4 +1,14 @@
-import { afterSheet, Button, ConfirmSheet, Field, GroupRow, Press, RowGroup, Spinner, Text } from "@misty/ui-native";
+import {
+  afterSheet,
+  Button,
+  ConfirmSheet,
+  Field,
+  GroupRow,
+  Press,
+  RowGroup,
+  Spinner,
+  Text,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
@@ -10,20 +20,22 @@ import { Image, View } from "react-native";
 import { PictureSheet } from "@/account/PictureSheet";
 import { ProofSheet } from "@/account/Proof";
 import { usernameOf, usernameProblem } from "@/account/rules";
-import { useAttempt } from "@/account/use_attempt";
+import { useAttempt } from "@/account/useAttempt";
 import { longDate } from "@/account/words";
 import { PersonAvatar } from "@/chats/PersonAvatar";
-import { exported } from "@/model/account_saved";
-import { client, useAccount, useMe } from "@/model/account_store";
+import { exported } from "@/model/accountSaved";
+import { client, useAccount, useMe } from "@/model/accountStore";
 import type { Pages } from "@/shell/pages";
-import { onAndroid } from "@/shell/this_phone";
+import { onAndroid } from "@/shell/thisPhone";
 import { SettingsPage } from "./SettingsPage";
 
 /** What others see of the person, and what the account itself can do: be copied out, or be deleted. */
 export function ProfileScreen({ route, navigation }: NativeStackScreenProps<Pages, "Profile">) {
   const me = useMe();
   const setAccount = useAccount((state) => state.setAccount);
-  const [sheet, setSheet] = useState<"picture" | "username" | "export" | undefined>(route.params?.exporting ? "export" : undefined);
+  const [sheet, setSheet] = useState<"picture" | "username" | "export" | undefined>(
+    route.params?.exporting ? "export" : undefined,
+  );
   const [asked, setAsked] = useState(route.params);
   if (route.params !== asked) {
     setAsked(route.params);
@@ -37,10 +49,24 @@ export function ProfileScreen({ route, navigation }: NativeStackScreenProps<Page
     return () => clearTimeout(timer);
   }, [copied]);
   const close = () => setSheet(undefined);
-  const face = <PersonAvatar id={me.id} name={me.username} picture={me.picture} outline={me.outline} size="xl" />;
+  const face = (
+    <PersonAvatar
+      id={me.id}
+      name={me.username}
+      picture={me.picture}
+      outline={me.outline}
+      size="xl"
+    />
+  );
   const pickBanner = async () => {
     // iOS only cuts squares, so there the middle of the whole photo is used.
-    const { canceled, assets } = await launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: onAndroid, aspect: [3, 1], quality: 0.9, exif: false });
+    const { canceled, assets } = await launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: onAndroid,
+      aspect: [3, 1],
+      quality: 0.9,
+      exif: false,
+    });
     if (!canceled && assets?.[0]) setAccount(await client.setBanner(assets[0].uri));
   };
   return (
@@ -55,22 +81,66 @@ export function ProfileScreen({ route, navigation }: NativeStackScreenProps<Page
           style={{ aspectRatio: 3 }}
           onPress={() => void attempt(pickBanner)}
         >
-          {me.banner ? <Image source={{ uri: me.banner }} className="size-full" /> : <Text size="meta" tone="muted">Add a banner</Text>}
-          {busy ? <View className="absolute inset-0 items-center justify-center bg-scrim"><Spinner size="leading" color="cream-bright" /></View> : null}
+          {me.banner ? (
+            <Image source={{ uri: me.banner }} className="size-full" />
+          ) : (
+            <Text size="meta" tone="muted">
+              Add a banner
+            </Text>
+          )}
+          {busy ? (
+            <View className="absolute inset-0 items-center justify-center bg-scrim">
+              <Spinner size="leading" color="cream-bright" />
+            </View>
+          ) : null}
         </Press>
         <View className="-mt-10 items-center gap-2">
-          <Press accessibilityLabel="Edit picture" wash="rounded-full bg-control-active" className="rounded-full border-[3px] border-charcoal-bg" onPress={() => setSheet("picture")}>
+          <Press
+            accessibilityLabel="Edit picture"
+            wash="rounded-full bg-control-active"
+            className="rounded-full border-[3px] border-charcoal-bg"
+            onPress={() => setSheet("picture")}
+          >
             {face}
           </Press>
           <View className="flex-row flex-wrap justify-center gap-2">
-            <Button size="sm" variant="quiet" label="Edit picture" icon={ImageIcon} onPress={() => setSheet("picture")} />
-            {me.banner ? <Button size="sm" variant="quiet" label="Remove banner" icon={Trash2} disabled={busy} onPress={() => void attempt(async () => setAccount(await client.setBanner()))} /> : null}
+            <Button
+              size="sm"
+              variant="quiet"
+              label="Edit picture"
+              icon={ImageIcon}
+              onPress={() => setSheet("picture")}
+            />
+            {me.banner ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                label="Remove banner"
+                icon={Trash2}
+                disabled={busy}
+                onPress={() => void attempt(async () => setAccount(await client.setBanner()))}
+              />
+            ) : null}
           </View>
         </View>
-        {problem ? <Text accessibilityRole="alert" size="meta" tone="danger" className="px-6 pt-2 text-center">{problem}</Text> : null}
+        {problem ? (
+          <Text
+            accessibilityRole="alert"
+            size="meta"
+            tone="danger"
+            className="px-6 pt-2 text-center"
+          >
+            {problem}
+          </Text>
+        ) : null}
       </View>
       <RowGroup>
-        <GroupRow label="Username" icon={AtSign} value={me.username} onPress={() => setSheet("username")} />
+        <GroupRow
+          label="Username"
+          icon={AtSign}
+          value={me.username}
+          onPress={() => setSheet("username")}
+        />
         <GroupRow label="Email" icon={Mail} value={me.email} />
         <GroupRow label="Member since" icon={CalendarDays} value={longDate(me.createdAt)} />
         <GroupRow
@@ -87,8 +157,20 @@ export function ProfileScreen({ route, navigation }: NativeStackScreenProps<Page
         />
       </RowGroup>
       <RowGroup>
-        <GroupRow label="Export my data" line="Download a copy of your account information" icon={Download} acts onPress={() => setSheet("export")} />
-        <GroupRow label="Delete account" line="Removed after 30 days" icon={Trash2} danger onPress={() => navigation.navigate("DeleteAccount")} />
+        <GroupRow
+          label="Export my data"
+          line="Download a copy of your account information"
+          icon={Download}
+          acts
+          onPress={() => setSheet("export")}
+        />
+        <GroupRow
+          label="Delete account"
+          line="Removed after 30 days"
+          icon={Trash2}
+          danger
+          onPress={() => navigation.navigate("DeleteAccount")}
+        />
       </RowGroup>
       <PictureSheet
         drawn
@@ -121,7 +203,15 @@ export function ProfileScreen({ route, navigation }: NativeStackScreenProps<Page
 }
 
 /** Starts from the name as it is each time it opens. */
-function UsernameSheet({ open, now, onClose }: { open: boolean; now: string; onClose: () => void }) {
+function UsernameSheet({
+  open,
+  now,
+  onClose,
+}: {
+  open: boolean;
+  now: string;
+  onClose: () => void;
+}) {
   const setAccount = useAccount((state) => state.setAccount);
   const [name, setName] = useState(now);
   const [wasOpen, setWasOpen] = useState(open);
@@ -139,7 +229,17 @@ function UsernameSheet({ open, now, onClose }: { open: boolean; now: string; onC
       disabled={Boolean(problem) || usernameOf(name) === now}
       onConfirm={async () => setAccount(await client.rename(usernameOf(name)))}
     >
-      <Field autoFocus label="Username" value={name} onChangeText={setName} error={name && problem ? problem : undefined} autoCapitalize="none" autoCorrect={false} spellCheck={false} maxLength={30} />
+      <Field
+        autoFocus
+        label="Username"
+        value={name}
+        onChangeText={setName}
+        error={name && problem ? problem : undefined}
+        autoCapitalize="none"
+        autoCorrect={false}
+        spellCheck={false}
+        maxLength={30}
+      />
     </ConfirmSheet>
   );
 }

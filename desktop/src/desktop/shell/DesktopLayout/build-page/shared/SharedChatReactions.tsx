@@ -10,14 +10,14 @@ import {
   MenuItem,
   ReactionChip,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { spacesAPI } from "@/features/spaces";
 import { errorText, formatBytes } from "@/shared/lib/format";
-import { reactionPicker } from "@/shared/lib/reaction_picker";
+import { reactionPicker } from "@/shared/lib/reactionPicker";
 import type {
   SharedTurnAttachment,
   SharedTurnReaction,
-} from "@misty/work/spaces/shared_workspaces";
+} from "@misty/work/spaces/sharedWorkspaces";
 
 const QUICK_REACTIONS = ["👍", "❤️", "🎉", "👀", "🚀", "😄"] as const;
 

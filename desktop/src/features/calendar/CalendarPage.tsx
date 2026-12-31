@@ -1,54 +1,55 @@
 import { useMemo, useRef, useState } from "react";
 import {
   FramedPage,
-  Portal,
+  ShortcutsDialog,
   Text,
   serverNow,
   useNow,
+  type CalendarChange,
   type CalendarRange,
   type DayString,
-} from "@misty/ui";
-import { wallTimeOf } from "@misty/work/calendar/week_layout";
-import { useUnfocusedKeys } from "@/shared/hooks/use_unfocused_keys";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+} from "@misty-ui/desktop";
+import { wallTimeOf } from "@misty/work/calendar/weekLayout";
+import { useUnfocusedKeys } from "@/shared/hooks/useUnfocusedKeys";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 import { useReportPageTravel } from "@/features/app-windows";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { CalendarBar } from "./CalendarBar";
 import { CalendarDetails, CalendarOpenPage } from "./CalendarDetails";
 import { CalendarDetailsBar } from "./CalendarDetailsBar";
-import { CalendarGrid } from "./CalendarGrid";
+import { CalendarDays } from "./CalendarDays";
 import { CalendarItemEditor, CalendarItemHeader } from "./CalendarItemEditor";
 import { CalendarItemPopover } from "./CalendarItemPopover";
-import { calendarKeys } from "./calendar_keys";
-import { draftId, gridIdOf, shownCalendarItems } from "./calendar_shown_items";
-import type { CalendarPageProps, CalendarTask } from "./calendar_tasks";
+import { calendarKeys } from "./calendarKeys";
+import { colorOfKind, toneOfColor } from "./calendarKinds";
+import { calendarShortcuts } from "./calendarShortcuts";
+import { draftId, gridIdOf, shownCalendarItems } from "./calendarShownItems";
+import type { CalendarPageProps } from "./calendarTasks";
 import { CalendarRepeatDialog } from "./CalendarRepeatDialog";
-import { isFirstRepeat, repeatDayOf, splitScopesOf } from "./calendar_repeats";
-import { CalendarSearch } from "./CalendarSearch";
-import { CalendarSearchBox } from "./CalendarSearchBox";
+import { isFirstRepeat, repeatDayOf, splitScopesOf } from "./calendarRepeats";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { failed } from "./CalendarSidePanel";
-import { CalendarSidebar } from "./CalendarSidebar";
+import { CalendarSlots } from "./CalendarSlots";
 import {
   DEFAULT_CALENDAR_SETTINGS,
   buildCalendarGridView,
   shiftDayString,
   taskDueId,
-} from "./calendar_grid_adapter";
+} from "./calendarGridAdapter";
 import {
   draftFields,
   drawnFields,
   fieldsOf,
   minutesOf,
   type CalendarItemFields,
-} from "./calendar_item_fields";
-import { useCalendarStore } from "./calendar_store";
-import { calendarTitles, useCalendarLook, type CalendarLook } from "./calendar_view";
-import { useCalendarChanges } from "./use_calendar_changes";
-import { useCalendarDays } from "./use_calendar_days";
-import { newId, useCalendarDraft } from "./use_calendar_draft";
-
-const noTasks: readonly CalendarTask[] = [];
+} from "./calendarItemFields";
+import { useCalendarStore } from "./calendarStore";
+import { calendarTitles, useCalendarLook, type CalendarLook } from "./calendarView";
+import { useCalendarChanges } from "./useCalendarChanges";
+import { useCalendarDays } from "./useCalendarDays";
+import { newId, useCalendarDraft } from "./useCalendarDraft";
+import { hasCopied, useCalendarPicked } from "./useCalendarPicked";
+import { useTaskDrag } from "./useTaskDrag";
 
 /** The person's own days, with their tasks on them. */
 export function CalendarPage({
@@ -57,6 +58,7 @@ export function CalendarPage({
   sidebarHeaderSlot,
   sidebarSlot,
   onShowSidebar,
+  onToggleSidebar,
   end,
   tasks,
   spaces,
@@ -81,10 +83,13 @@ export function CalendarPage({
 
   const [look, changeLook] = useCalendarLook();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [picksDate, setPicksDate] = useState(false);
   // The occurrence pressed on the calendar, apart from the item it belongs to.
   const [pressedId, setPressedId] = useState("");
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
+  const days = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
 
   const now = useNow();
@@ -98,7 +103,6 @@ export function CalendarPage({
     canForward: useCalendarStore((state) => state.at < state.visited.length - 1),
     go: useCalendarStore((state) => state.travel),
   });
-  const month = look.view === "month";
 
   const grid = useMemo(
     () =>
@@ -111,7 +115,9 @@ export function CalendarPage({
         tasks,
         pagesById,
       }),
-    [range.from, range.days, events, settings, shortfalls, tasks, pagesById],
+    // The times in it are written as the clock is set.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [range.from, range.days, events, settings, shortfalls, tasks, pagesById, look.clock],
   );
 
   const record =
@@ -159,6 +165,10 @@ export function CalendarPage({
     closeAttachedPage();
     selectEvent(grid.eventIdByGridId[gridId] ?? gridId);
   };
+  const openFound = (eventId: string) => {
+    setPressedId("");
+    selectEvent(eventId);
+  };
   const startDraft = (fields: CalendarItemFields) => {
     leaveDraft();
     onOpenTask(null);
@@ -169,7 +179,7 @@ export function CalendarPage({
   };
   const addNew = () => {
     const visible = today >= range.from && today < shiftDayString(range.from, range.days);
-    const at = visible && !month ? today : day;
+    const at = visible && look.view !== "month" ? today : day;
     const nowMinutes = minutesOf(wallTimeOf(new Date(serverNow()).toISOString(), timezone).clock);
     const minute = at === today ? Math.min(Math.ceil(nowMinutes / 30) * 30, 23 * 60) : 10 * 60;
     startDraft(draftFields(at, minute));
@@ -202,36 +212,63 @@ export function CalendarPage({
       onDone,
     });
 
+  const picked = useCalendarPicked({
+    timezone,
+    grid,
+    openId: record ? selectedId : "",
+    remove,
+    close,
+    onDone,
+  });
+  const { inHand } = picked;
+  const { placing, drag: dragTask } = useTaskDrag({
+    root: days,
+    timezone,
+    tone: toneOfColor(colorOfKind("sessions", look.colors)),
+    onPlaceTask,
+    onDone,
+  });
+
+  const letGo = picked.ids.length ? () => picked.setChosen([]) : undefined;
   const onKey = calendarKeys({
     go,
     look,
     day,
     today,
+    onLook: changeLook,
     onNew: addNew,
     onSearch: search,
-    onClose: openTaskId ? () => onOpenTask(null) : somethingOpen ? closeTop : undefined,
+    onGoToDate: () => setPicksDate(true),
+    onToggleSidebar,
+    onShortcuts: () => setShortcutsOpen(true),
+    onClose: letGo ?? (openTaskId ? () => onOpenTask(null) : somethingOpen ? closeTop : undefined),
+    items: {
+      paste: hasCopied() ? () => picked.paste({ day, minute: null }) : undefined,
+      ...(inHand.length
+        ? {
+            copy: () => picked.copy(),
+            cut: () => picked.cut(),
+            duplicate: () => picked.duplicate(),
+            remove: () => picked.removeAll(),
+          }
+        : {}),
+    },
   });
 
   useUnfocusedKeys(root, onKey);
 
-  const isHidden = (id: CalendarLook["hidden"][number]) => look.hidden.includes(id);
-  const tasksHidden = isHidden("tasks");
   const shown = useMemo(
-    () => shownCalendarItems(grid, look.hidden, draft?.fields ?? null),
-    [grid, look.hidden, draft?.fields],
+    () =>
+      shownCalendarItems(grid, { hidden: look.hidden, colors: look.colors }, draft?.fields ?? null),
+    [grid, look.hidden, look.colors, draft?.fields],
   );
-  const toPlan = useMemo(() => {
-    if (tasksHidden) return noTasks;
-    const planned = new Set(events.map((item) => item.linked_task_id));
-    return tasks.filter((task) => task.mine && !task.due && !planned.has(task.id));
-  }, [events, tasks, tasksHidden]);
   const linkedTask = record?.linked_task_id
     ? tasks.find((task) => task.id === record.linked_task_id)
     : undefined;
   const isNew = Boolean(draft) || (record !== null && record.id === madeId);
 
   const lastDay = shiftDayString(range.from, range.days - 1);
-  const { title, tabTitle } = calendarTitles(look, day, range);
+  const { title, week, tabTitle } = calendarTitles(look, day, range);
   useWorkspaceViewTitleSafe(undefined, tabTitle);
   const itemHeader = fields ? (
     <CalendarItemHeader
@@ -252,6 +289,8 @@ export function CalendarPage({
       fields={fields}
       record={record}
       isNew={isNew}
+      timezone={timezone}
+      colors={look.colors}
       reminderMinutes={(settings ?? DEFAULT_CALENDAR_SETTINGS).reminder_minutes_before}
       pageTitle={record ? pagesById[record.attached_page_id]?.title : undefined}
       task={linkedTask && `${linkedTask.key} ${linkedTask.title}`}
@@ -286,23 +325,27 @@ export function CalendarPage({
     itemHeader
   );
 
+  const press = (item: { id: string }) => item.id !== draftId && open(item.id);
   const items = {
     timeZone: timezone,
     today,
     weekends: look.weekends,
     selectedId,
+    pickedIds: picked.ids,
+    placing,
     ...shown,
-    onOpenEvent: (item: { id: string }) => item.id !== draftId && open(item.id),
-    onOpenAllDayEvent: (item: { id: string }) => item.id !== draftId && open(item.id),
-    onSelectSession: (item: { id: string }) => item.id !== draftId && open(item.id),
-    onOpenDueItem: (item: { id: string }) => item.id !== draftId && open(item.id),
+    onOpenEvent: press,
+    onOpenAllDayEvent: press,
+    onSelectSession: press,
+    onOpenDueItem: press,
     onOpenDay: (picked: DayString) => go(picked, { view: "day" }),
     onAdd: (drawn: CalendarRange) => startDraft(drawnFields(drawn)),
     onPressEmpty: () => {
+      letGo?.();
       onOpenTask(null);
       if (somethingOpen) close();
     },
-    onReschedule: reschedule,
+    onReschedule: (moved: CalendarChange) => picked.moveTogether(moved) || reschedule(moved),
     onHold: hold,
   };
 
@@ -326,11 +369,15 @@ export function CalendarPage({
             day={day}
             today={today}
             title={title}
+            week={week}
+            picksDate={picksDate}
+            onPicksDate={setPicksDate}
             go={go}
             onLook={changeLook}
             onNew={addNew}
             onSearch={sidebarHeaderSlot ? undefined : search}
             onOpenSettings={() => setSettingsOpen(true)}
+            onShortcuts={() => setShortcutsOpen(true)}
           />
         }
         end={
@@ -363,81 +410,53 @@ export function CalendarPage({
                     go={go}
                     onOpenTask={openTask}
                     onOpen={open}
-                    onOpenFound={(id) => {
-                      setPressedId("");
-                      selectEvent(id);
-                    }}
+                    onOpenFound={openFound}
                   />
                 ),
               }
             : null)
         }
       >
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <CalendarGrid
-            items={items}
-            look={look}
-            day={day}
-            range={range}
-            grid={grid}
-            onOpen={open}
-            onGo={go}
-            onComplete={complete}
-          />
-        </div>
+        <CalendarDays
+          area={days}
+          picked={picked}
+          timezone={timezone}
+          items={items}
+          look={look}
+          day={day}
+          range={range}
+          grid={grid}
+          onLook={changeLook}
+          onOpen={open}
+          onGo={go}
+          onComplete={complete}
+          onLetGo={letGo}
+          onOpenTask={openTask}
+          onNew={(place) => startDraft(draftFields(place.day, place.minute))}
+          onShortcuts={() => setShortcutsOpen(true)}
+        />
       </FramedPage>
-      {sidebarHeaderSlot ? (
-        <Portal container={sidebarHeaderSlot}>
-          <CalendarSearchBox searchBox={searchBox} query={query} onQuery={setQuery} onJump={go} />
-        </Portal>
-      ) : null}
-      {sidebarSlot ? (
-        <Portal container={sidebarSlot}>
-          <CalendarSidebar
-            day={day}
-            today={today}
-            band={month ? undefined : { from: range.from, to: lastDay }}
-            onPick={(picked) => go(picked)}
-            hidden={look.hidden}
-            onToggle={(id) =>
-              changeLook({
-                hidden: isHidden(id)
-                  ? look.hidden.filter((other) => other !== id)
-                  : [...look.hidden, id],
-              })
-            }
-            onUsableHours={() => setSettingsOpen(true)}
-            toPlan={toPlan}
-            openTaskId={openTaskId}
-            onOpenTask={openTask}
-            onPlanTask={onPlanTask}
-            search={
-              query.trim() ? (
-                <CalendarSearch
-                  query={query}
-                  timezone={timezone}
-                  tasks={tasks}
-                  onJump={(jumped) => {
-                    go(jumped);
-                    setQuery("");
-                  }}
-                  onOpenTask={(task) => {
-                    if (task.due) go(task.due);
-                    openTask(task.id);
-                    setQuery("");
-                  }}
-                  onOpen={({ record, day: foundDay }) => {
-                    go(foundDay);
-                    setPressedId("");
-                    selectEvent(record.id);
-                    setQuery("");
-                  }}
-                />
-              ) : undefined
-            }
-          />
-        </Portal>
-      ) : null}
+      <CalendarSlots
+        header={sidebarHeaderSlot}
+        body={sidebarSlot}
+        searchBox={searchBox}
+        query={query}
+        onQuery={setQuery}
+        timezone={timezone}
+        tasks={tasks}
+        day={day}
+        today={today}
+        band={look.view === "month" ? undefined : { from: range.from, to: lastDay }}
+        look={look}
+        onLook={changeLook}
+        go={go}
+        openTaskId={openTaskId}
+        onOpenTask={openTask}
+        onOpenFound={openFound}
+        onUsableHours={() => setSettingsOpen(true)}
+        onPlanTask={onPlanTask}
+        onDragTask={dragTask}
+      />
 
       {(look.panel && !end) || openTaskId || !itemBody ? null : (
         <CalendarItemPopover
@@ -468,9 +487,14 @@ export function CalendarPage({
       <CalendarSettingsDialog
         open={settingsOpen}
         settings={settings}
+        look={look}
+        onLook={changeLook}
         onClose={() => setSettingsOpen(false)}
         onSave={updateSettings}
       />
+      {shortcutsOpen ? (
+        <ShortcutsDialog groups={calendarShortcuts} onClose={() => setShortcutsOpen(false)} />
+      ) : null}
     </div>
   );
 }

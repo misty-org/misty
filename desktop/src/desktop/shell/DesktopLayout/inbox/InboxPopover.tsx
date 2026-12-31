@@ -10,7 +10,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AgentLogo,
   BotIcon,
@@ -27,7 +27,7 @@ import {
   StateMark,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   markAllRead,
   markRead,
@@ -36,13 +36,15 @@ import {
   type NotificationItem,
 } from "@/features/notifications";
 import { useBotsStore } from "@/features/sessions";
-import { ChatAvatar } from "@/features/spaces";
+import { ChatAvatar, spaceReadEvent, spacesAPI } from "@/features/spaces";
+import type { SavedMessage, UnreadChannelSummary } from "@misty/work/spaces/dueJobsApi";
 import {
   inboxGroups,
   type InboxUpdateNotice,
   type LiveInboxActivityItem,
   type LiveInboxItem,
-} from "./inbox_items";
+} from "./inboxItems";
+import { InboxLaterList, InboxUnreadList } from "./InboxSocialLists";
 
 const removeWithUndo = (ids: readonly string[], message: string) => {
   const undo = removeNotifications(ids);
@@ -69,11 +71,13 @@ const mark = (sender: ReactNode) => (
   </span>
 );
 
-type InboxTab = "all" | "needs_you" | "working" | "done";
+type InboxTab = "all" | "needs_you" | "unread" | "later" | "working" | "done";
 
 const emptyTitle: Record<InboxTab, string> = {
   all: "You're all caught up",
   needs_you: "Nothing waiting for you",
+  unread: "All channels are read",
+  later: "Nothing saved for later",
   working: "No agents working",
   done: "No finished runs or updates",
 };
@@ -101,6 +105,58 @@ export function InboxPopover({
 }) {
   const [tab, setTab] = useState<InboxTab>("all");
   const [search, setSearch] = useState("");
+  const [unreadList, setUnreadList] = useState<UnreadChannelSummary[]>([]);
+  const [savedList, setSavedList] = useState<SavedMessage[]>([]);
+  const [loadingExtra, setLoadingExtra] = useState(false);
+
+  const loadCatchUp = useCallback(async () => {
+    setLoadingExtra(true);
+    try {
+      const [u, s] = await Promise.all([
+        spacesAPI.unreadChannels().catch(() => [] as UnreadChannelSummary[]),
+        spacesAPI.savedMessages().catch(() => [] as SavedMessage[]),
+      ]);
+      setUnreadList(u);
+      setSavedList(s);
+    } finally {
+      setLoadingExtra(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCatchUp();
+    const onRefresh = () => void loadCatchUp();
+    window.addEventListener(spaceReadEvent, onRefresh);
+    window.addEventListener("misty:space-message-event", onRefresh);
+    return () => {
+      window.removeEventListener(spaceReadEvent, onRefresh);
+      window.removeEventListener("misty:space-message-event", onRefresh);
+    };
+  }, [loadCatchUp]);
+
+  const filteredUnread = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return unreadList;
+    return unreadList.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.space_name.toLowerCase().includes(q) ||
+        (item.latest_preview ?? "").toLowerCase().includes(q),
+    );
+  }, [unreadList, search]);
+
+  const filteredSaved = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return savedList;
+    return savedList.filter(
+      (item) =>
+        item.preview.toLowerCase().includes(q) ||
+        item.sender_name.toLowerCase().includes(q) ||
+        item.channel_name.toLowerCase().includes(q) ||
+        item.space_name.toLowerCase().includes(q),
+    );
+  }, [savedList, search]);
+
   const history = useNotificationCenter((state) => state.value.items);
   const allGroups = useMemo(
     () => inboxGroups(history, live, "", working, done),
@@ -118,20 +174,34 @@ export function InboxPopover({
   );
   const searching = search.trim() !== "";
   const pinned = searching || tab !== "all" ? undefined : updateNotice;
-  const hasAny = history.length > 0 || live.length > 0 || working.length > 0 || done.length > 0;
+  const hasAny =
+    history.length > 0 ||
+    live.length > 0 ||
+    working.length > 0 ||
+    done.length > 0 ||
+    unreadList.length > 0 ||
+    savedList.length > 0;
 
   const needsYouTotal = allGroups.waiting.length + allGroups.needsYou.length;
   const workingTotal = allGroups.working.length;
   const doneTotal = allGroups.done.length + allGroups.updates.length;
 
   const showNeedsYou = tab === "all" || tab === "needs_you";
+  const showUnread = tab === "unread";
+  const showLater = tab === "later";
   const showWorking = tab === "all" || tab === "working";
   const showDone = tab === "all" || tab === "done";
 
   const visibleNeedsYou = showNeedsYou ? waiting.length + needsYou.length : 0;
   const visibleWorking = showWorking ? activeWorking.length : 0;
   const visibleDone = showDone ? recentDone.length + updates.length : 0;
-  const visibleEmpty = !pinned && !visibleNeedsYou && !visibleWorking && !visibleDone;
+  const visibleEmpty =
+    !pinned &&
+    !visibleNeedsYou &&
+    !visibleWorking &&
+    !visibleDone &&
+    (!showUnread || filteredUnread.length === 0) &&
+    (!showLater || filteredSaved.length === 0);
 
   const openRoute = (route: string) => {
     onClose();
@@ -249,6 +319,14 @@ export function InboxPopover({
             label: needsYouTotal ? `Needs you ${needsYouTotal}` : "Needs you",
           },
           {
+            value: "unread",
+            label: unreadList.length ? `Unread ${unreadList.length}` : "Unread",
+          },
+          {
+            value: "later",
+            label: savedList.length ? `Later ${savedList.length}` : "Later",
+          },
+          {
             value: "working",
             label: workingTotal ? `Working ${workingTotal}` : "Working",
           },
@@ -338,6 +416,35 @@ export function InboxPopover({
             {recentDone.map((item) => liveActivityRow(item, "done"))}
             {updates.map(savedRow)}
           </>
+        ) : null}
+
+        {showUnread ? (
+          <InboxUnreadList
+            loading={loadingExtra}
+            items={filteredUnread}
+            mark={mark}
+            openRoute={openRoute}
+            onMarkedRead={(sid, cid) =>
+              setUnreadList((current) =>
+                current.filter(
+                  (row) => !(row.space_id === sid && (row.conversation_id ?? "") === cid),
+                ),
+              )
+            }
+          />
+        ) : null}
+
+        {showLater ? (
+          <InboxLaterList
+            loading={loadingExtra}
+            items={filteredSaved}
+            mark={mark}
+            openRoute={openRoute}
+            onRemoved={(messageId) =>
+              setSavedList((current) => current.filter((row) => row.message_id !== messageId))
+            }
+            onReload={() => void loadCatchUp()}
+          />
         ) : null}
 
         {visibleEmpty ? (

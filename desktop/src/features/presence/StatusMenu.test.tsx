@@ -8,8 +8,13 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, TooltipProvider } from "@misty/ui";
-import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  TooltipProvider,
+} from "@misty-ui/desktop";
+import { useDoNotDisturb } from "@/shared/lib/doNotDisturb";
 
 type Mine = {
   chosen: "online" | "dnd" | "invisible";

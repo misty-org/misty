@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useChats, useMessages } from "@/model/chat_store";
+import { useChats, useMessages } from "@/model/chatStore";
 import { authorOf } from "./Face";
 import { FindSheet } from "./FindSheet";
 

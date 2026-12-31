@@ -1,26 +1,30 @@
-import { deviceCheckCode } from "@misty/work/devices/check_code";
-import type { DeviceConfirmationRequest } from "@misty/work/devices/device_trust_types";
-import { Button, ButtonPair, Field, GroupRow, Notice, RowGroup, Text } from "@misty/ui-native";
+import { deviceCheckCode } from "@misty/work/devices/checkCode";
+import type { DeviceConfirmationRequest } from "@misty/work/devices/deviceTrustTypes";
+import { Button, ButtonPair, Field, GroupRow, Notice, RowGroup, Text } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { View } from "react-native";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import * as engine from "../../modules/session";
 import { confirmationCode, wholeDeviceCode } from "@/account/rules";
-import { useAttempt } from "@/account/use_attempt";
+import { useAttempt } from "@/account/useAttempt";
 import { platformName } from "@/account/words";
-import { useDeviceTrust } from "@/model/device_trust_store";
-import { useWatchedDevices } from "@/model/pending_devices";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
+import { useWatchedDevices } from "@/model/pendingDevices";
 import { currentApiBase } from "@/model/server";
 import { Waiting } from "@/onboarding/Waiting";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
-const isPhone = (request: DeviceConfirmationRequest) => request.target_platform === "ios" || request.target_platform === "android";
+const isPhone = (request: DeviceConfirmationRequest) =>
+  request.target_platform === "ios" || request.target_platform === "android";
 const nameOf = (request: DeviceConfirmationRequest) => request.target_name || "New device";
 
 /** Says that a device which signed in is the person's own. Until then it can read nothing and start nothing. */
-export function ConfirmDeviceScreen({ navigation, route }: NativeStackScreenProps<Pages, "ConfirmDevice">) {
+export function ConfirmDeviceScreen({
+  navigation,
+  route,
+}: NativeStackScreenProps<Pages, "ConfirmDevice">) {
   const approveConfirmation = useDeviceTrust((state) => state.approveConfirmation);
   const refuseConfirmation = useDeviceTrust((state) => state.refuseConfirmation);
   const [request] = useWatchedDevices();
@@ -36,13 +40,18 @@ export function ConfirmDeviceScreen({ navigation, route }: NativeStackScreenProp
       await approveConfirmation(request, typed);
       if (isPhone(request)) return navigation.goBack();
       const keys = await engine.deviceKeys(currentApiBase());
-      setDone({ name: nameOf(request), check: deviceCheckCode(keys.userPresentJkt, keys.backgroundJkt) });
+      setDone({
+        name: nameOf(request),
+        check: deviceCheckCode(keys.userPresentJkt, keys.backgroundJkt),
+      });
     });
   };
   const refuse = () => {
     if (!request) return;
     setAnswer(false);
-    void attempt(() => refuseConfirmation(request.id)).then((worked) => worked && navigation.goBack());
+    void attempt(() => refuseConfirmation(request.id)).then(
+      (worked) => worked && navigation.goBack(),
+    );
   };
 
   if (done)
@@ -54,7 +63,16 @@ export function ConfirmDeviceScreen({ navigation, route }: NativeStackScreenProp
       >
         <View className="gap-5 px-3">
           <Text className="px-1">{`${done.name} now asks whether this ${phoneWord} may control it. Say yes there only if it shows this check code.`}</Text>
-          <Text selectable mono tone="bright" weight="medium" accessibilityLabel={[...(done.check ?? "")].join(" ")} adjustsFontSizeToFit numberOfLines={1} className="rounded-xl bg-row-hover py-6 text-center text-[24px] leading-[32px] tracking-[1px]">
+          <Text
+            selectable
+            mono
+            tone="bright"
+            weight="medium"
+            accessibilityLabel={[...(done.check ?? "")].join(" ")}
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            className="rounded-xl bg-row-hover py-6 text-center text-[24px] leading-[32px] tracking-[1px]"
+          >
             {done.check}
           </Text>
         </View>
@@ -64,8 +82,16 @@ export function ConfirmDeviceScreen({ navigation, route }: NativeStackScreenProp
     return (
       <SettingsPage title="Confirm a device" onBack={navigation.goBack}>
         <View className="gap-5 px-3">
-          <Text className="px-1">Every new device has to be confirmed once before it can see your account.</Text>
-          <Waiting text={route.params?.name ? `Waiting for ${route.params.name} to ask.` : "Waiting for a device to ask."} />
+          <Text className="px-1">
+            Every new device has to be confirmed once before it can see your account.
+          </Text>
+          <Waiting
+            text={
+              route.params?.name
+                ? `Waiting for ${route.params.name} to ask.`
+                : "Waiting for a device to ask."
+            }
+          />
         </View>
       </SettingsPage>
     );
@@ -75,8 +101,22 @@ export function ConfirmDeviceScreen({ navigation, route }: NativeStackScreenProp
       onBack={navigation.goBack}
       foot={
         <ButtonPair>
-          <Button size="lg" variant="danger" label="Refuse" busy={busy && answer === false} disabled={busy} onPress={refuse} />
-          <Button size="lg" variant="primary" label="Confirm" busy={busy && answer === true} disabled={busy || !wholeDeviceCode(typed)} onPress={confirm} />
+          <Button
+            size="lg"
+            variant="danger"
+            label="Refuse"
+            busy={busy && answer === false}
+            disabled={busy}
+            onPress={refuse}
+          />
+          <Button
+            size="lg"
+            variant="primary"
+            label="Confirm"
+            busy={busy && answer === true}
+            disabled={busy || !wholeDeviceCode(typed)}
+            onPress={confirm}
+          />
         </ButtonPair>
       }
     >

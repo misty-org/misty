@@ -1,10 +1,19 @@
-import { BottomSheet, Button, Notice, Text } from "@misty/ui-native";
+import { BottomSheet, Button, Notice, Text } from "@misty-ui/mobile";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { reasonOf } from "@/model/reason";
-import { usePhoneCall } from "@/model/call_store";
-import { phoneWord } from "@/shell/this_phone";
-import { canTestMicrophone, discardTest, finishTest, longestTest, onTest, pauseTest, playTest, recordTest } from "../../modules/dictation/microphone";
+import { usePhoneCall } from "@/model/callStore";
+import { phoneWord } from "@/shell/thisPhone";
+import {
+  canTestMicrophone,
+  discardTest,
+  finishTest,
+  longestTest,
+  onTest,
+  pauseTest,
+  playTest,
+  recordTest,
+} from "../../modules/dictation/microphone";
 
 type Phase = "idle" | "asking" | "recording" | "ready" | "playing";
 
@@ -94,13 +103,28 @@ function Test({ inCall }: { inCall: boolean }) {
           : `Record up to ${longestTest} seconds and play it back here. Nothing is saved, uploaded or transcribed.`;
   return (
     <View className="gap-4 px-4 pb-3">
-      <Text accessibilityLiveRegion="polite" tone="muted">{words}</Text>
+      <Text accessibilityLiveRegion="polite" tone="muted">
+        {words}
+      </Text>
       {problem ? <Notice tone="error" message={problem} /> : null}
-      <View accessible accessibilityRole="progressbar" accessibilityLabel="How loud you are" accessibilityValue={{ min: 0, max: 100, now: Math.round(level * 100) }} className="h-2 overflow-hidden rounded-full bg-control-hover">
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel="How loud you are"
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(level * 100) }}
+        className="h-2 overflow-hidden rounded-full bg-control-hover"
+      >
         <View style={{ width: `${level * 100}%` }} className="h-full rounded-full bg-state-done" />
       </View>
       {inCall || phase === "idle" || phase === "asking" ? (
-        <Button size="lg" variant="primary" label="Record" busy={phase === "asking" && !inCall} disabled={!canTestMicrophone || inCall} onPress={() => void record()} />
+        <Button
+          size="lg"
+          variant="primary"
+          label="Record"
+          busy={phase === "asking" && !inCall}
+          disabled={!canTestMicrophone || inCall}
+          onPress={() => void record()}
+        />
       ) : recording ? (
         <Button size="lg" variant="primary" label="Stop" onPress={finishTest} />
       ) : (
@@ -118,7 +142,13 @@ function Test({ inCall }: { inCall: boolean }) {
               }}
             />
           ) : (
-            <Button size="lg" variant="primary" label="Play" className="flex-1" onPress={() => void play()} />
+            <Button
+              size="lg"
+              variant="primary"
+              label="Play"
+              className="flex-1"
+              onPress={() => void play()}
+            />
           )}
         </View>
       )}

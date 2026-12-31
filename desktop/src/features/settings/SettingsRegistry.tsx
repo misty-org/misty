@@ -15,9 +15,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { lazy, type ComponentType } from "react";
-import { spaceIcons } from "@misty/ui";
+import { spaceIcons } from "@misty-ui/desktop";
 import type { SettingOwnership } from "./device-preferences/registry";
-import type { SettingsContentProps, SettingsSection } from "./settings_types";
+import type { SettingsContentProps, SettingsSection } from "./settingsTypes";
 
 /** The parts of the Hub that are made of settings blocks. */
 export type HubSettingsArea = "agents" | "storage" | "git" | "health";

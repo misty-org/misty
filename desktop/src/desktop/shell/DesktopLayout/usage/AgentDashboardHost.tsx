@@ -1,4 +1,4 @@
-import { sessionDestination } from "@/desktop/shell/DesktopLayout/build-page/workspaces/open_workspace_session";
+import { sessionDestination } from "@/desktop/shell/DesktopLayout/build-page/workspaces/openWorkspaceSession";
 import {
   useCallback,
   useEffect,
@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { notify, type DashboardAgent, type ResourceSession } from "@misty/ui";
-import { engineName } from "@misty/work/engines/engine_names";
+import { notify, type DashboardAgent, type ResourceSession } from "@misty-ui/desktop";
+import { engineName } from "@misty/work/engines/engineNames";
 import { controlResourceSession, readResourceSessions } from "@/features/agents";
 import { setBrowserWebviewsSuspended, useSpaceWindowStore } from "@/features/app-windows";
 import { useBotsStore, useSessionRegistry, type UnifiedSessionStatus } from "@/features/sessions";
@@ -18,26 +18,26 @@ import { useWindowSpace } from "@/features/spaces";
 import { claimShortcuts, shortcutBindingMatches, useShortcutHandler } from "@/features/shortcuts";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { botsPath, useBotChats } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
+import { botsPath, useBotChats } from "@/desktop/shell/DesktopLayout/bots/botChats";
 import {
   AgentDashboardContext,
   useBottomBarOpen,
-} from "@/desktop/shell/DesktopLayout/bottom-bar/bottom_bar_open_context";
+} from "@/desktop/shell/DesktopLayout/bottom-bar/bottomBarOpenContext";
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { revealDestination } from "@/desktop/shell/DesktopLayout/navbar/use_shell_navigation";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
+import { revealDestination } from "@/desktop/shell/DesktopLayout/navbar/useShellNavigation";
 import {
   buildThreadPath,
   useBuildThreads,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
-import { useWorkspaceStructuredSessionStore } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_structured_session_store";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
+import { useWorkspaceStructuredSessionStore } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceStructuredSessionStore";
 import { lazyPart } from "@/shared/lib/LazyPart";
 
 const AgentDashboard = lazyPart(() =>
-  import("./agent_dashboard_view").then((m) => m.AgentDashboard),
+  import("./agentDashboardView").then((m) => m.AgentDashboard),
 );
 
 export function AgentDashboardHost({ children }: { children: ReactNode }) {

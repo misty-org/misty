@@ -10,16 +10,16 @@ import {
   PaneLoading,
   RenameItemDialog,
   useConfirmDelete,
-} from "@misty/ui";
-import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
-import { download } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+} from "@misty-ui/desktop";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/runWords";
+import { download } from "@/desktop/shell/DesktopLayout/workflows/workflowFiles";
 import {
   addFile,
   askHost,
   attempt,
   type StoredFile,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 import { Listing, matching, Name, Quiet, sizeText } from "./Listing";
 import { DataTabs } from "./PlaceTabs";
 
@@ -54,10 +54,22 @@ export function FilesPage() {
         onOpen={(file) => void open(file)}
         selected={shown?.file.id}
         columns={[
-          { title: "Name", show: ({ name }) => <Name>{name}</Name> },
-          { title: "Size", show: ({ size }) => <Quiet>{sizeText(size)}</Quiet> },
-          { title: "Added", show: ({ createdAt }) => <Quiet>{atText(createdAt)}</Quiet> },
-          { title: "Last updated", show: ({ updatedAt }) => <Quiet>{atText(updatedAt)}</Quiet> },
+          { title: "Name", show: ({ name }) => <Name>{name}</Name>, sort: ({ name }) => name },
+          {
+            title: "Size",
+            show: ({ size }) => <Quiet>{sizeText(size)}</Quiet>,
+            sort: ({ size }) => size,
+          },
+          {
+            title: "Added",
+            show: ({ createdAt }) => <Quiet>{atText(createdAt)}</Quiet>,
+            sort: ({ createdAt }) => createdAt,
+          },
+          {
+            title: "Last updated",
+            show: ({ updatedAt }) => <Quiet>{atText(updatedAt)}</Quiet>,
+            sort: ({ updatedAt }) => updatedAt,
+          },
         ]}
         actions={
           <Button variant="primary" icon={Upload} onClick={() => input.current?.click()}>

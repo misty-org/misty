@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
-import type { BotConversation } from "@misty/work/bots/bot_conversations";
+import { TooltipProvider } from "@misty-ui/desktop";
+import type { BotConversation } from "@misty/work/bots/botConversations";
 import { useActionQuestions } from "@/features/agents";
 import { useBotsStore } from "@/features/sessions";
-import { makeBot, makeComputer, makeComputers } from "./bots.test_support";
+import { makeBot, makeComputer, makeComputers } from "./bots.testSupport";
 
 const mocks = vi.hoisted(() => ({
   computers: undefined as unknown,
@@ -21,7 +21,7 @@ vi.mock("@/features/account", async (original) => ({
   useAuth: () => ({ user: { id: "me" } }),
 }));
 vi.mock("@/features/permissions", () => ({ AgentRulesButton: () => null }));
-vi.mock("./use_computers", async (original) => ({
+vi.mock("./useComputers", async (original) => ({
   ...(await original<object>()),
   useComputers: () => mocks.computers,
 }));
@@ -32,7 +32,7 @@ vi.mock("./BotChat", () => ({
 }));
 vi.mock("./BotScreenPanel", () => ({ BotScreenPanel: () => <p>Its screen</p> }));
 vi.mock("./BotSettings", () => ({ BotSettings: () => <p>Its settings</p> }));
-vi.mock("./bot_cards", () => ({
+vi.mock("./botCards", () => ({
   createBot: mocks.create,
   changeBot: vi.fn(),
   removeBot: vi.fn(),
@@ -40,7 +40,7 @@ vi.mock("./bot_cards", () => ({
 }));
 
 const { BotsPage } = await import("./BotsPage");
-const { useBotChats } = await import("./bot_chats");
+const { useBotChats } = await import("./botChats");
 
 const chat = (id: string, bot_id: string, more: Partial<BotConversation> = {}) =>
   ({

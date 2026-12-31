@@ -16,12 +16,12 @@ import {
   RowActions,
   SidePanel,
   notify,
-} from "@misty/ui";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+} from "@misty-ui/desktop";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 import { ItemMenu } from "@/features/spaces/library/LibraryMenus";
 import { useLibraryChrome, type LibraryPanel } from "@/features/spaces/library/LibraryProvider";
 import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
-import type { RoomPerson } from "./room_presence";
+import type { RoomPerson } from "./roomPresence";
 
 export function roomTitle(name: string): string {
   return name.replace(/\.[A-Za-z0-9]+$/, "") || name;

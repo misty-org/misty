@@ -1,4 +1,4 @@
-import { useWorktreeAutoCleanupRunner } from "./worktree_auto_cleanup";
+import { useWorktreeAutoCleanupRunner } from "./worktreeAutoCleanupHelpers";
 
 export function WorktreeAutoCleanup() {
   useWorktreeAutoCleanupRunner(true);

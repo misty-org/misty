@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppWindow, Maximize2, Minimize2, RotateCw } from "lucide-react";
-import { Button, IconButton, OverflowFadeText, Surface, Text, WorkspaceOverlay } from "@misty/ui";
+import {
+  Button,
+  IconButton,
+  OverflowFadeText,
+  Surface,
+  Text,
+  WorkspaceOverlay,
+} from "@misty-ui/desktop";
 import {
   mountMcpApp,
   type McpAppDisplayMode,
@@ -10,8 +17,8 @@ import {
   type McpAppsServer,
   type McpCallToolResult,
 } from "@misty/runtime/mcp-apps";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { hostTheme } from "./app_host_theme";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { hostTheme } from "./appHostTheme";
 
 const INLINE_MIN_HEIGHT = 160;
 const INLINE_MAX_HEIGHT = 640;

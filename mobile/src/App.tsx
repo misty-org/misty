@@ -1,5 +1,11 @@
-import { Button, DiffColors, MistyMark, Notice, Text, useThemeColor } from "@misty/ui-native";
-import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, StackActions, type Route } from "@react-navigation/native";
+import { Button, DiffColors, MistyMark, Notice, Text, useThemeColor } from "@misty-ui/mobile";
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+  createNavigationContainerRef,
+  type Route,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { StatusBar } from "expo-status-bar";
 import { Lock } from "lucide-react-native";
@@ -32,19 +38,17 @@ import { HubScreen } from "./hub/HubScreen";
 import { ServerStatusScreen } from "./hub/ServerStatusScreen";
 import { FileDetailsScreen } from "./library/FileDetailsScreen";
 import { FileScreen } from "./library/FileScreen";
-import { useAccount } from "./model/account_store";
-import { useDiffLook } from "./model/diff_look";
-import "./model/forget_account";
-import { usePresenceLock } from "./model/presence_lock";
-import { useSpaces } from "./model/space_store";
+import { useAccount } from "./model/accountStore";
+import { useDiffLook } from "./model/diffLook";
+import "./model/forgetAccount";
+import { usePresenceLock } from "./model/presenceLock";
+import { useSpaces } from "./model/spaceStore";
 import { startUpdates } from "./model/updates";
 import { AccountNotices } from "./notices/AccountNotices";
 import { PhoneNotices } from "./notices/PhoneNotices";
 import { OpenedCodeLink, OpenedLinks } from "./shell/OpenedLinks";
-import { CheckEmailScreen } from "./onboarding/CheckEmailScreen";
 import { ConfirmPhoneScreen } from "./onboarding/ConfirmPhoneScreen";
 import { ComputerSignInScreen } from "./onboarding/ComputerSignInScreen";
-import { CreateAccountScreen } from "./onboarding/CreateAccountScreen";
 import { FirstSpaceScreen } from "./onboarding/FirstSpaceScreen";
 import { ForgotPasswordScreen } from "./onboarding/ForgotPasswordScreen";
 import { SecondFactorScreen } from "./onboarding/SecondFactorScreen";
@@ -97,10 +101,10 @@ import { WhatsNewScreen } from "./settings/WhatsNewScreen";
 import { besideOptions, PageBeside, PagesBeside } from "./shell/Beside";
 import { FollowPage } from "./shell/FollowPage";
 import { Home } from "./shell/Home";
-import { openStart } from "./shell/home_tab";
+import { openStart } from "./shell/homeTab";
 import { useBeside } from "./shell/opened";
 import type { Pages } from "./shell/pages";
-import { useTypingEnds } from "./shell/typing_ends";
+import { useTypingEnds } from "./shell/typingEnds";
 import { SharedBuildChatScreen } from "./shared/SharedBuildChatScreen";
 import { SharedChatScreen } from "./shared/SharedChatScreen";
 import { SharedWorkspaceScreen } from "./shared/SharedWorkspaceScreen";
@@ -111,6 +115,8 @@ import { SpaceRoleScreen } from "./spaces/SpaceRoleScreen";
 import { SpaceRolesScreen } from "./spaces/SpaceRolesScreen";
 import { SpaceScreen } from "./spaces/SpaceScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
+import { TasksPage } from "@/tasks/TasksPage";
+import { LibraryPage } from "@/library/LibraryPage";
 import { LabelsScreen } from "./teams/LabelsScreen";
 import { NewTeamScreen } from "./teams/NewTeamScreen";
 import { TeamFieldScreen } from "./teams/TeamFieldScreen";
@@ -183,14 +189,7 @@ export function App() {
     return () => watching.remove();
   }, [check, onAppStateChange]);
 
-  const confirming = useAccount((state) => Boolean(state.confirming));
-  useEffect(() => {
-    if (!ready) return;
-    if (confirming) pages.navigate("ConfirmPhone");
-    // What went wrong is said on the page it started from. Once it worked, that page is gone too.
-    else if (pages.getState()?.routes.some((route) => route.name === "ConfirmPhone")) pages.dispatch(StackActions.popTo(pages.getState()?.routes.slice().reverse().find((route) => route.name !== "ConfirmPhone" && route.name !== "Recovery")?.name ?? "Welcome"));
-  }, [confirming, ready]);
-
+  const unconfirmed = useAccount((state) => state.unconfirmed);
   useEffect(() => {
     // Whoever signs in next starts on the first page.
     if (!inside) {
@@ -198,7 +197,8 @@ export function App() {
       return;
     }
     return startUpdates();
-  }, [inside]);
+    // Once this phone is confirmed there is more to follow.
+  }, [inside, unconfirmed]);
 
   useEffect(() => {
     if (locked && inside) {
@@ -212,7 +212,10 @@ export function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <KeyboardProvider>
-          <CallHost onCallPage={page?.name === "Call"} onOpen={() => inside && !spaceless && pages.isReady() && pages.navigate("Call")}>
+          <CallHost
+            onCallPage={page?.name === "Call"}
+            onOpen={() => inside && !spaceless && pages.isReady() && pages.navigate("Call")}
+          >
             <NavigationContainer
               ref={pages}
               theme={{ ...base, colors: { ...base.colors, background } }}
@@ -225,158 +228,180 @@ export function App() {
               {open && <FollowPage route={page} />}
               {ready && (settingUp || spaceless) && account && !stop && <OpenedCodeLink />}
               <DiffColors value={diffColors}>
-              <Stack.Navigator
-                layout={(props) => <PagesBeside {...props} />}
-                screenLayout={(props) => <PageBeside {...props} />}
-                screenOptions={({ route, navigation }) => ({ headerShown: false, ...besideOptions(beside, route, navigation) })}
-              >
-                {covered ? (
-                  <Stack.Screen name="Stopped" component={StoppedScreen} />
-                ) : !account || ended ? (
-                  <>
-                    {ended ? null : <Stack.Screen name="Welcome" component={WelcomeScreen} />}
-                    <Stack.Screen name="SignIn" component={SignInScreen} />
-                    <Stack.Screen name="CreateAccount" component={CreateAccountScreen} />
-                    <Stack.Screen name="CheckEmail" component={CheckEmailScreen} options={{ gestureEnabled: false }} />
-                    <Stack.Screen name="SecondFactor" component={SecondFactorScreen} />
-                    <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-                    <Stack.Screen name="ComputerSignIn" component={ComputerSignInScreen} />
-                    <Stack.Screen name="Server" component={ServerScreen} />
-                    <Stack.Screen name="ConfirmPhone" component={ConfirmPhoneScreen} options={{ gestureEnabled: false }} />
-                    <Stack.Screen name="Recovery" component={RecoveryScreen} />
-                  </>
-                ) : settingUp ? (
-                  <>
-                    <Stack.Screen name="Setup" component={SetupScreen} />
-                    <Stack.Screen name="ApproveSignIn" component={ApproveSignInScreen} />
-                    <Stack.Screen name="ConfirmDevice" component={ConfirmDeviceScreen} />
-                    <Stack.Screen name="TwoFactor" component={TwoFactorScreen} />
-                  </>
-                ) : spaceless ? (
-                  <>
-                    {/* The app has these too. With a key of their own, one that is open doesn't stay without Home under it. */}
-                    <Stack.Screen name="FirstSpace" component={FirstSpaceScreen} />
-                    <Stack.Screen name="ApproveSignIn" navigationKey="first-space" component={ApproveSignInScreen} />
-                    <Stack.Screen name="ConfirmDevice" navigationKey="first-space" component={ConfirmDeviceScreen} />
-                    <Stack.Screen name="TwoFactor" navigationKey="first-space" component={TwoFactorScreen} />
-                  </>
-                ) : (
-                  <>
-                    <Stack.Screen name="Home" component={Home} />
-                    <Stack.Screen name="Conversation" component={ConversationScreen} />
-                    <Stack.Screen name="Bot" component={BotScreen} />
-                    <Stack.Screen name="NewBot" component={NewBotScreen} />
-                    <Stack.Screen name="BotPart" component={PartScreen} />
-                    <Stack.Screen name="BotJob" component={JobScreen} />
-                    <Stack.Screen name="BotJobFile" component={JobFileScreen} />
-                    <Stack.Screen name="BotGroups" component={GroupsScreen} />
-                    <Stack.Screen name="BotGroup" component={GroupScreen} />
-                    <Stack.Screen name="Overview" component={OverviewScreen} />
-                    <Stack.Screen name="BackgroundTasks" component={BackgroundTasksScreen} />
-                    <Stack.Screen name="ChatProof" component={ProofScreen} />
-                    <Stack.Screen name="ProofCheck" component={ProofCheckScreen} />
-                    <Stack.Screen name="ProofPicture" component={ProofPictureScreen} />
-                    <Stack.Screen name="ChatPull" component={ChatPullScreen} />
-                    <Stack.Screen name="ByItself" component={ByItselfScreen} />
-                    <Stack.Screen name="Triggers" component={TriggersScreen} />
-                    <Stack.Screen name="NewTrigger" component={NewTriggerScreen} />
-                    <Stack.Screen name="Trigger" component={TriggerScreen} />
-                    <Stack.Screen name="RunQuestion" component={RunQuestionScreen} />
-                    <Stack.Screen name="ReplyDraft" component={ReplyDraftScreen} />
-                    <Stack.Screen name="Swarms" component={SwarmsScreen} />
-                    <Stack.Screen name="Swarm" component={SwarmScreen} />
-                    <Stack.Screen name="SwarmPart" component={SwarmPartScreen} />
-                    <Stack.Screen name="ChatMachine" component={MachineScreen} />
-                    <Stack.Screen name="AgentActivityMap" component={AgentActivityMapScreen} />
-                    <Stack.Screen name="SharedWorkspace" component={SharedWorkspaceScreen} />
-                    <Stack.Screen name="SharedChat" component={SharedChatScreen} />
-                    <Stack.Screen name="SharedBuildChat" component={SharedBuildChatScreen} />
-                    <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
-                    <Stack.Screen name="Workspace" component={WorkspaceScreen} />
-                    <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />
-                    <Stack.Screen name="NewWorktree" component={NewWorktreeScreen} />
-                    <Stack.Screen name="Folder" component={FolderScreen} />
-                    <Stack.Screen name="WorkspaceFile" component={WorkspaceFileScreen} />
-                    <Stack.Screen name="Scripts" component={ScriptsScreen} />
-                    <Stack.Screen name="Cleanup" component={CleanupScreen} />
-                    <Stack.Screen name="Terminal" component={TerminalScreen} />
-                    <Stack.Screen name="Changes" component={ChangesScreen} />
-                    <Stack.Screen name="Diff" component={DiffScreen} />
-                    <Stack.Screen name="Conflict" component={ConflictScreen} />
-                    <Stack.Screen name="Commits" component={CommitsScreen} />
-                    <Stack.Screen name="Commit" component={CommitScreen} />
-                    <Stack.Screen name="PullRequests" component={PullRequestsScreen} />
-                    <Stack.Screen name="PullRequest" component={PullRequestScreen} />
-                    <Stack.Screen name="GuidedReview" component={GuidedReviewScreen} />
-                    <Stack.Screen name="Check" component={CheckScreen} />
-                    <Stack.Screen name="Inbox" component={InboxScreen} />
-                    <Stack.Screen name="Trackers" component={TrackersScreen} />
-                    <Stack.Screen name="TrackerIssue" component={TrackerIssueScreen} />
-                    <Stack.Screen name="Issues" component={IssuesScreen} />
-                    <Stack.Screen name="Issue" component={IssueScreen} />
-                    <Stack.Screen name="NewIssue" component={NewIssueScreen} />
-                    <Stack.Screen name="Chat" component={ChatScreen} />
-                    <Stack.Screen name="Call" component={CallScreen} />
-                    <Stack.Screen name="Archived" component={ArchivedScreen} />
-                    <Stack.Screen name="Thread" component={ThreadScreen} />
-                    <Stack.Screen name="ChatMembers" component={ChatMembersScreen} />
-                    <Stack.Screen name="ChatMessages" component={ChatMessagesScreen} />
-                    <Stack.Screen name="Task" component={TaskScreen} />
+                <Stack.Navigator
+                  layout={(props) => <PagesBeside {...props} />}
+                  screenLayout={(props) => <PageBeside {...props} />}
+                  screenOptions={({ route, navigation }) => ({
+                    headerShown: false,
+                    ...besideOptions(beside, route, navigation),
+                  })}
+                >
+                  {covered ? (
+                    <Stack.Screen name="Stopped" component={StoppedScreen} />
+                  ) : !account || ended ? (
+                    <>
+                      {ended ? null : <Stack.Screen name="Welcome" component={WelcomeScreen} />}
+                      <Stack.Screen name="SignIn" component={SignInScreen} />
+                      <Stack.Screen name="SecondFactor" component={SecondFactorScreen} />
+                      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+                      <Stack.Screen name="ComputerSignIn" component={ComputerSignInScreen} />
+                      <Stack.Screen name="Server" component={ServerScreen} />
+                    </>
+                  ) : settingUp ? (
+                    <>
+                      <Stack.Screen name="Setup" component={SetupScreen} />
+                      <Stack.Screen name="ApproveSignIn" component={ApproveSignInScreen} />
+                      <Stack.Screen name="ConfirmDevice" component={ConfirmDeviceScreen} />
+                      <Stack.Screen name="TwoFactor" component={TwoFactorScreen} />
+                    </>
+                  ) : spaceless ? (
+                    <>
+                      {/* The app has these too. With a key of their own, one that is open doesn't stay without Home under it. */}
+                      <Stack.Screen name="FirstSpace" component={FirstSpaceScreen} />
+                      <Stack.Screen
+                        name="ApproveSignIn"
+                        navigationKey="first-space"
+                        component={ApproveSignInScreen}
+                      />
+                      <Stack.Screen
+                        name="ConfirmDevice"
+                        navigationKey="first-space"
+                        component={ConfirmDeviceScreen}
+                      />
+                      <Stack.Screen
+                        name="TwoFactor"
+                        navigationKey="first-space"
+                        component={TwoFactorScreen}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Stack.Screen name="Home" component={Home} />
+                      <Stack.Screen name="Conversation" component={ConversationScreen} />
+                      <Stack.Screen name="Bot" component={BotScreen} />
+                      <Stack.Screen name="NewBot" component={NewBotScreen} />
+                      <Stack.Screen name="BotPart" component={PartScreen} />
+                      <Stack.Screen name="BotJob" component={JobScreen} />
+                      <Stack.Screen name="BotJobFile" component={JobFileScreen} />
+                      <Stack.Screen name="BotGroups" component={GroupsScreen} />
+                      <Stack.Screen name="BotGroup" component={GroupScreen} />
+                      <Stack.Screen name="Overview" component={OverviewScreen} />
+                      <Stack.Screen name="BackgroundTasks" component={BackgroundTasksScreen} />
+                      <Stack.Screen name="ChatProof" component={ProofScreen} />
+                      <Stack.Screen name="ProofCheck" component={ProofCheckScreen} />
+                      <Stack.Screen name="ProofPicture" component={ProofPictureScreen} />
+                      <Stack.Screen name="ChatPull" component={ChatPullScreen} />
+                      <Stack.Screen name="ByItself" component={ByItselfScreen} />
+                      <Stack.Screen name="Triggers" component={TriggersScreen} />
+                      <Stack.Screen name="NewTrigger" component={NewTriggerScreen} />
+                      <Stack.Screen name="Trigger" component={TriggerScreen} />
+                      <Stack.Screen name="RunQuestion" component={RunQuestionScreen} />
+                      <Stack.Screen name="ReplyDraft" component={ReplyDraftScreen} />
+                      <Stack.Screen name="Swarms" component={SwarmsScreen} />
+                      <Stack.Screen name="Swarm" component={SwarmScreen} />
+                      <Stack.Screen name="SwarmPart" component={SwarmPartScreen} />
+                      <Stack.Screen name="ChatMachine" component={MachineScreen} />
+                      <Stack.Screen name="AgentActivityMap" component={AgentActivityMapScreen} />
+                      <Stack.Screen name="SharedWorkspace" component={SharedWorkspaceScreen} />
+                      <Stack.Screen name="SharedChat" component={SharedChatScreen} />
+                      <Stack.Screen name="SharedBuildChat" component={SharedBuildChatScreen} />
+                      <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
+                      <Stack.Screen name="Workspace" component={WorkspaceScreen} />
+                      <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />
+                      <Stack.Screen name="NewWorktree" component={NewWorktreeScreen} />
+                      <Stack.Screen name="Folder" component={FolderScreen} />
+                      <Stack.Screen name="WorkspaceFile" component={WorkspaceFileScreen} />
+                      <Stack.Screen name="Scripts" component={ScriptsScreen} />
+                      <Stack.Screen name="Cleanup" component={CleanupScreen} />
+                      <Stack.Screen name="Terminal" component={TerminalScreen} />
+                      <Stack.Screen name="Changes" component={ChangesScreen} />
+                      <Stack.Screen name="Diff" component={DiffScreen} />
+                      <Stack.Screen name="Conflict" component={ConflictScreen} />
+                      <Stack.Screen name="Commits" component={CommitsScreen} />
+                      <Stack.Screen name="Commit" component={CommitScreen} />
+                      <Stack.Screen name="PullRequests" component={PullRequestsScreen} />
+                      <Stack.Screen name="PullRequest" component={PullRequestScreen} />
+                      <Stack.Screen name="GuidedReview" component={GuidedReviewScreen} />
+                      <Stack.Screen name="Check" component={CheckScreen} />
+                      <Stack.Screen name="Inbox" component={InboxScreen} />
+                      <Stack.Screen name="Trackers" component={TrackersScreen} />
+                      <Stack.Screen name="TrackerIssue" component={TrackerIssueScreen} />
+                      <Stack.Screen name="Issues" component={IssuesScreen} />
+                      <Stack.Screen name="Issue" component={IssueScreen} />
+                      <Stack.Screen name="NewIssue" component={NewIssueScreen} />
+                      <Stack.Screen name="Chat" component={ChatScreen} />
+                      <Stack.Screen name="Call" component={CallScreen} />
+                      <Stack.Screen name="Archived" component={ArchivedScreen} />
+                      <Stack.Screen name="Thread" component={ThreadScreen} />
+                      <Stack.Screen name="ChatMembers" component={ChatMembersScreen} />
+                      <Stack.Screen name="ChatMessages" component={ChatMessagesScreen} />
+                      <Stack.Screen name="Task" component={TaskScreen} />
+                      <Stack.Screen name="Tasks" component={TasksPage} />
+                    <Stack.Screen name="Library" component={LibraryPage} />
                     <Stack.Screen name="Teams" component={TeamsScreen} />
-                    <Stack.Screen name="NewTeam" component={NewTeamScreen} />
-                    <Stack.Screen name="Team" component={TeamScreen} />
-                    <Stack.Screen name="TeamPeople" component={TeamPeopleScreen} />
-                    <Stack.Screen name="TeamWorkflow" component={TeamWorkflowScreen} />
-                    <Stack.Screen name="TeamField" component={TeamFieldScreen} />
-                    <Stack.Screen name="TeamTemplate" component={TeamTemplateScreen} />
-                    <Stack.Screen name="Labels" component={LabelsScreen} />
-                    <Stack.Screen name="File" component={FileScreen} />
-                    <Stack.Screen name="FileDetails" component={FileDetailsScreen} />
-                    <Stack.Screen name="Settings" component={SettingsScreen} />
-                    <Stack.Screen name="Attachment" component={AttachmentScreen} />
-                    <Stack.Screen name="Space" component={SpaceScreen} />
-                    <Stack.Screen name="SpacePeople" component={SpacePeopleScreen} />
-                    <Stack.Screen name="SpaceRoles" component={SpaceRolesScreen} />
-                    <Stack.Screen name="SpaceRole" component={SpaceRoleScreen} />
-                    <Stack.Screen name="ChannelEditor" component={ChannelEditorScreen} />
-                    <Stack.Screen name="ChannelAccess" component={ChannelAccessScreen} />
-                    <Stack.Screen name="Calendar" component={CalendarScreen} />
-                    <Stack.Screen name="Hub" component={HubScreen} />
-                    <Stack.Screen name="HubAgents" component={HubAgentsScreen} />
-                    <Stack.Screen name="ServerStatus" component={ServerStatusScreen} />
-                    <Stack.Screen name="AgentRules" component={AgentRulesScreen} />
-                    <Stack.Screen name="Extensions" component={ExtensionsScreen} />
-                    <Stack.Screen name="Extension" component={ExtensionScreen} />
-                    <Stack.Screen name="ExtensionRepos" component={ExtensionReposScreen} />
-                    <Stack.Screen name="Usage" component={UsageScreen} />
-                    <Stack.Screen name="Notifications" component={NotificationsScreen} />
-                    <Stack.Screen name="Profile" component={ProfileScreen} />
-                    <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
-                    <Stack.Screen name="Status" component={StatusScreen} />
-                    <Stack.Screen name="Security" component={SecurityScreen} />
-                    <Stack.Screen name="DeviceTrust" component={DeviceTrustScreen} />
-                    <Stack.Screen name="Recovery" component={RecoveryScreen} />
-                    <Stack.Screen name="Password" component={PasswordScreen} />
-                    <Stack.Screen name="TwoFactor" component={TwoFactorScreen} />
-                    <Stack.Screen name="Sessions" component={SessionsScreen} />
-                    <Stack.Screen name="ApproveSignIn" component={ApproveSignInScreen} />
-                    <Stack.Screen name="ConfirmDevice" component={ConfirmDeviceScreen} />
-                    <Stack.Screen name="Computers" component={ComputersScreen} />
-                    <Stack.Screen name="Computer" component={ComputerScreen} />
-                    <Stack.Screen name="ComputerPermissions" component={ComputerPermissionsScreen} />
-                    <Stack.Screen name="ComputerLog" component={ComputerLogScreen} />
-                    <Stack.Screen name="ConnectComputer" component={ConnectComputerScreen} />
-                    <Stack.Screen name="Appearance" component={AppearanceScreen} />
-                    <Stack.Screen name="Blocked" component={BlockedScreen} />
-                    <Stack.Screen name="About" component={AboutScreen} />
-                    <Stack.Screen name="Accounts" component={AccountsScreen} />
-                    <Stack.Screen name="Diffs" component={DiffsScreen} />
-                    <Stack.Screen name="Storage" component={StorageScreen} />
-                    <Stack.Screen name="Licenses" component={LicensesScreen} />
-                    <Stack.Screen name="WhatsNew" component={WhatsNewScreen} />
-                  </>
-                )}
-              </Stack.Navigator>
+                      <Stack.Screen name="NewTeam" component={NewTeamScreen} />
+                      <Stack.Screen name="Team" component={TeamScreen} />
+                      <Stack.Screen name="TeamPeople" component={TeamPeopleScreen} />
+                      <Stack.Screen name="TeamWorkflow" component={TeamWorkflowScreen} />
+                      <Stack.Screen name="TeamField" component={TeamFieldScreen} />
+                      <Stack.Screen name="TeamTemplate" component={TeamTemplateScreen} />
+                      <Stack.Screen name="Labels" component={LabelsScreen} />
+                      <Stack.Screen name="File" component={FileScreen} />
+                      <Stack.Screen name="FileDetails" component={FileDetailsScreen} />
+                      <Stack.Screen name="Settings" component={SettingsScreen} />
+                      <Stack.Screen name="Attachment" component={AttachmentScreen} />
+                      <Stack.Screen name="Space" component={SpaceScreen} />
+                      <Stack.Screen name="SpacePeople" component={SpacePeopleScreen} />
+                      <Stack.Screen name="SpaceRoles" component={SpaceRolesScreen} />
+                      <Stack.Screen name="SpaceRole" component={SpaceRoleScreen} />
+                      <Stack.Screen name="ChannelEditor" component={ChannelEditorScreen} />
+                      <Stack.Screen name="ChannelAccess" component={ChannelAccessScreen} />
+                      <Stack.Screen name="Calendar" component={CalendarScreen} />
+                      <Stack.Screen name="Hub" component={HubScreen} />
+                      <Stack.Screen name="HubAgents" component={HubAgentsScreen} />
+                      <Stack.Screen name="ServerStatus" component={ServerStatusScreen} />
+                      <Stack.Screen name="AgentRules" component={AgentRulesScreen} />
+                      <Stack.Screen name="Extensions" component={ExtensionsScreen} />
+                      <Stack.Screen name="Extension" component={ExtensionScreen} />
+                      <Stack.Screen name="ExtensionRepos" component={ExtensionReposScreen} />
+                      <Stack.Screen name="Usage" component={UsageScreen} />
+                      <Stack.Screen name="Notifications" component={NotificationsScreen} />
+                      <Stack.Screen name="Profile" component={ProfileScreen} />
+                      <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
+                      <Stack.Screen name="Status" component={StatusScreen} />
+                      <Stack.Screen name="Security" component={SecurityScreen} />
+                      <Stack.Screen name="DeviceTrust" component={DeviceTrustScreen} />
+                      <Stack.Screen name="ConfirmPhone" component={ConfirmPhoneScreen} />
+                      <Stack.Screen
+                        name="ComputerSignIn"
+                        navigationKey="inside"
+                        component={ComputerSignInScreen}
+                      />
+                      <Stack.Screen name="Recovery" component={RecoveryScreen} />
+                      <Stack.Screen name="Password" component={PasswordScreen} />
+                      <Stack.Screen name="TwoFactor" component={TwoFactorScreen} />
+                      <Stack.Screen name="Sessions" component={SessionsScreen} />
+                      <Stack.Screen name="ApproveSignIn" component={ApproveSignInScreen} />
+                      <Stack.Screen name="ConfirmDevice" component={ConfirmDeviceScreen} />
+                      <Stack.Screen name="Computers" component={ComputersScreen} />
+                      <Stack.Screen name="Computer" component={ComputerScreen} />
+                      <Stack.Screen
+                        name="ComputerPermissions"
+                        component={ComputerPermissionsScreen}
+                      />
+                      <Stack.Screen name="ComputerLog" component={ComputerLogScreen} />
+                      <Stack.Screen name="ConnectComputer" component={ConnectComputerScreen} />
+                      <Stack.Screen name="Appearance" component={AppearanceScreen} />
+                      <Stack.Screen name="Blocked" component={BlockedScreen} />
+                      <Stack.Screen name="About" component={AboutScreen} />
+                      <Stack.Screen name="Accounts" component={AccountsScreen} />
+                      <Stack.Screen name="Diffs" component={DiffsScreen} />
+                      <Stack.Screen name="Storage" component={StorageScreen} />
+                      <Stack.Screen name="Licenses" component={LicensesScreen} />
+                      <Stack.Screen name="WhatsNew" component={WhatsNewScreen} />
+                    </>
+                  )}
+                </Stack.Navigator>
               </DiffColors>
               {ready && inside && <AccountNotices />}
             </NavigationContainer>

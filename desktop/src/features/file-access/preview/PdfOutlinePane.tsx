@@ -1,5 +1,5 @@
-import { Pressable, Text } from "@misty/ui";
-import type { PdfOutlineItem } from "./pdf_outline";
+import { Pressable, Text } from "@misty-ui/desktop";
+import type { PdfOutlineItem } from "./pdfOutline";
 
 export function PdfOutlinePane({
   outline,

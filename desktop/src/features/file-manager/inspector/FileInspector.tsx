@@ -15,8 +15,8 @@ import {
   Text,
   TreeRow,
   type PropertyListItem,
-} from "@misty/ui";
-import { liveAgentName } from "@/shared/lib/live_agents_port";
+} from "@misty-ui/desktop";
+import { liveAgentName } from "@/shared/lib/liveAgentsPort";
 import { FileVersions } from "./FileVersions";
 import { disk, type AgentChange, type FileInfo, type FolderSize } from "@/features/file-access";
 import { FilePreview } from "./FilePreview";
@@ -38,8 +38,8 @@ import {
   type FilesPlace,
 } from "@/features/file-manager/model";
 import { sourceOf } from "@/features/file-manager/sources";
-import { useListing } from "@/features/file-manager/store/listing_cache";
-import { newOpId } from "@/features/file-manager/use_operations";
+import { useListing } from "@/features/file-manager/store/listingCache";
+import { newOpId } from "@/features/file-manager/useOperations";
 
 const SETTLE_MS = 150;
 

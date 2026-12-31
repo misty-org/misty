@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { clearCachedResources } from "@/api/cache/cached_resource";
-import { refreshCliStatus } from "./clis/use_cli_version_status";
+import { clearCachedResources } from "@/api/cache/cachedResource";
+import { refreshCliStatus } from "./clis/useCliVersionStatus";
 import {
   ENGINE_IDS,
   ENGINE_NAMES,

@@ -9,12 +9,12 @@ import {
   StateMark,
   StepPage,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Problems } from "@/features/server-setup/Problems";
-import type { TokenPermission } from "@/features/server-setup/server_wizard";
-import type { SetupStepProps } from "@/features/server-setup/setup_step_props";
-import { useServerCheck } from "@/features/server-setup/use_server_check";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
+import type { TokenPermission } from "@/features/server-setup/serverWizard";
+import type { SetupStepProps } from "@/features/server-setup/setupStepProps";
+import { useServerCheck } from "@/features/server-setup/useServerCheck";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
 
 function Permissions({
   title,

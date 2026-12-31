@@ -9,13 +9,13 @@ import {
   DialogTitle,
   Field,
   Input,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { accountExtras, type ServiceInfo } from "@misty/workflows";
 import {
   askHost,
   attempt,
   type Account,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
 
 /** Connects an account of a service, or puts a new key in one. What is typed is sealed on this computer. */
 export function AccountDialog({

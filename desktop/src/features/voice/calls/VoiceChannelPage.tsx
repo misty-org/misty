@@ -1,19 +1,35 @@
 import { useEffect, useRef, useState } from "react";
-import { Volume2 } from "lucide-react";
+import { MessageSquare, Pencil, Volume2, X } from "lucide-react";
 import {
+  Button,
   ChannelHeader,
   ErrorState,
+  FramedBar,
   FramedPage,
+  IconButton,
+  Input,
   lazyTool,
-  ToolSuspense,
+  notify,
   PaneLoading,
-} from "@misty/ui";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Text,
+  ToolSuspense,
+  type FramedPageColumn,
+} from "@misty-ui/desktop";
 import { useWorkspaceViewShown, useWorkspaceViewTitle } from "@/features/app-windows";
-import { useSpaceConversations, watchVoicePresence } from "@/features/spaces";
-import { useSignedInUserId } from "@/shared/lib/signed_in_account";
-import { useCallStore } from "@misty/work/calls/call_store";
-import { useCallSession } from "./call_session_store";
-import { joinVoiceChannel } from "@misty/work/calls/voice_channels";
+import {
+  spacesAPI,
+  useSpaceConversations,
+  useSpacesStore,
+  watchVoicePresence,
+} from "@/features/spaces";
+import { SpaceChatEntry } from "@/features/spaces/spaceScreens";
+import { useSignedInUserId } from "@/shared/lib/signedInAccount";
+import { useCallStore } from "@misty/work/calls/callStore";
+import { useCallSession } from "./callSessionStore";
+import { joinVoiceChannel } from "@misty/work/calls/voiceChannels";
 import { VoiceLobby } from "./VoiceLobby";
 
 const LazyCallStageView = lazyTool(() =>
@@ -29,9 +45,11 @@ export function VoiceChannelPage({
   channelId: string;
   workspaceTabId?: string;
 }) {
-  const { conversations } = useSpaceConversations(spaceId);
+  const { conversations, upsert } = useSpaceConversations(spaceId);
+  const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));
   const shown = useWorkspaceViewShown();
-  const name = conversations.find((item) => item.id === channelId)?.title ?? "Voice channel";
+  const channel = conversations.find((item) => item.id === channelId);
+  const name = channel?.title ?? "Voice channel";
   const userId = useSignedInUserId();
   const here = useCallStore(
     (state) =>
@@ -43,6 +61,9 @@ export function VoiceChannelPage({
   const fullscreen = useCallSession((state) => state.fullscreen);
   const [joining, setJoining] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [statusDraft, setStatusDraft] = useState(channel?.voice_status ?? "");
   const joiningRef = useRef(false);
   const lastStart = useRef({ video: false, muted: false });
 
@@ -53,6 +74,9 @@ export function VoiceChannelPage({
     setJoining(false);
     joiningRef.current = false;
   }, [spaceId, channelId]);
+  useEffect(() => {
+    setStatusDraft(channel?.voice_status ?? "");
+  }, [channel?.voice_status, channelId]);
 
   const join = (start: { video: boolean; muted: boolean }) => {
     if (!shown || !userId || joiningRef.current) return;
@@ -67,8 +91,133 @@ export function VoiceChannelPage({
     });
   };
 
+  const commitStatus = async (nextRaw: string) => {
+    const next = nextRaw.trim();
+    const prev = channel?.voice_status ?? "";
+    setStatusOpen(false);
+    if (next === prev) return;
+    try {
+      const updated = await spacesAPI.setVoiceChannelStatus(spaceId, channelId, next);
+      upsert(updated);
+      notify({
+        message: next ? "Channel status updated." : "Channel status cleared.",
+        action: {
+          label: "Undo",
+          onSelect: () => {
+            void spacesAPI
+              .setVoiceChannelStatus(spaceId, channelId, prev)
+              .then(upsert)
+              .catch(() => undefined);
+          },
+        },
+      });
+    } catch (error) {
+      setStatusDraft(prev);
+      notify({
+        message: error instanceof Error ? error.message : "Could not update channel status.",
+        tone: "error",
+      });
+    }
+  };
+
+  const chatColumn: FramedPageColumn | null = chatOpen
+    ? {
+        id: "voice-chat",
+        label: "Resize voice channel chat",
+        width: 360,
+        narrow: "cover",
+        touch: "push",
+        onClose: () => setChatOpen(false),
+        header: (
+          <FramedBar
+            start={
+              <Text as="h2" size="control" weight="semibold" tone="bright">
+                Channel chat
+              </Text>
+            }
+          >
+            <IconButton label="Close channel chat" onClick={() => setChatOpen(false)}>
+              <X />
+            </IconButton>
+          </FramedBar>
+        ),
+        content: (
+          <SpaceChatEntry
+            panel
+            spaceId={spaceId}
+            spaceName={space?.name ?? "Space"}
+            conversationId={channelId}
+          />
+        ),
+      }
+    : null;
+
   return (
-    <FramedPage toolbar={<ChannelHeader icon={Volume2} name={name} />}>
+    <FramedPage
+      autoSaveId={`voice-channel:${channelId}`}
+      end={chatColumn}
+      toolbar={
+        <ChannelHeader
+          icon={Volume2}
+          name={name}
+          topic={channel?.voice_status || undefined}
+          end={
+            <div className="flex items-center gap-1">
+              <Popover open={statusOpen} onOpenChange={setStatusOpen}>
+                <PopoverTrigger asChild>
+                  <Button type="button" variant="quiet" size="sm" icon={Pencil}>
+                    {channel?.voice_status ? "Edit status" : "Set status"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end">
+                  <form
+                    className="flex w-72 flex-col gap-2 p-1"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void commitStatus(statusDraft);
+                    }}
+                  >
+                    <Text size="meta" weight="medium" tone="bright">
+                      Voice channel status
+                    </Text>
+                    <Input
+                      autoFocus
+                      maxLength={120}
+                      placeholder="What are you talking about?"
+                      value={statusDraft}
+                      onChange={(event) => setStatusDraft(event.target.value)}
+                      onBlur={() => void commitStatus(statusDraft)}
+                    />
+                    {channel?.voice_status ? (
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          variant="quiet"
+                          size="sm"
+                          onClick={() => {
+                            setStatusDraft("");
+                            void commitStatus("");
+                          }}
+                        >
+                          Clear status
+                        </Button>
+                      </div>
+                    ) : null}
+                  </form>
+                </PopoverContent>
+              </Popover>
+              <IconButton
+                label={chatOpen ? "Hide channel chat" : "Open channel chat"}
+                aria-pressed={chatOpen}
+                onClick={() => setChatOpen((open) => !open)}
+              >
+                <MessageSquare />
+              </IconButton>
+            </div>
+          }
+        />
+      }
+    >
       {here && ready ? (
         fullscreen ? null : (
           <ToolSuspense label="Opening the call" what="the call">

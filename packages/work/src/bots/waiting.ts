@@ -1,7 +1,7 @@
-import type { ServerRequest } from "../conversation/conversations_api";
-import { wireList, wireOf, wireText } from "../wire_fields";
-import type { BotApprovalQuestion } from "./bot_job_types";
-import { botQuestionOf } from "./bot_wire";
+import type { ServerRequest } from "../conversation/conversationsApi";
+import { wireList, wireOf, wireText } from "../wireFields";
+import type { BotApprovalQuestion } from "./botJobTypes";
+import { botQuestionOf } from "./botWire";
 
 /** The account event that says something new waits for the owner, or no longer does. */
 export const waitingTopic = "waiting";

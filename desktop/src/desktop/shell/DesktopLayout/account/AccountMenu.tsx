@@ -7,8 +7,8 @@ import {
   useUserStore,
 } from "@/features/account";
 import { useStatusStore } from "@/features/presence";
-import { reportSystemError } from "@/shared/platform/system_errors";
-import { isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
+import { reportSystemError } from "@/shared/platform/systemErrors";
+import { isMistyCloud, useServerChoice } from "@/api/deployment/serverChoice";
 import { openOnWebsite } from "@/features/account";
 import { routes } from "@/shell";
 import { useNativeSessionStore } from "@/features/account";
@@ -26,7 +26,7 @@ import {
   Spinner,
   Surface,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { ShortcutText } from "@/features/shortcuts/Runtime";
 import { Check, CreditCard, FilePenLine, LogOut, Plus, Repeat2, Settings } from "lucide-react";
 import { useState } from "react";
@@ -35,7 +35,7 @@ import { useShallow } from "zustand/react/shallow";
 import { emailName, initialsForProfile } from "@/features/account";
 import { AccountAvatar } from "@/desktop/shell/DesktopLayout/navbar/NavRail";
 import { StatusSubmenu, useMyShownPresence } from "@/features/presence";
-import { openDraftsDialog } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
+import { openDraftsDialog } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useSessionDraft";
 
 function Initials(props: { children: string }) {
   return (

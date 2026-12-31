@@ -3,16 +3,16 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { routes } from "@/shell/routes";
 import { useAuth } from "@/features/account";
 import { reserveMistyUpdate } from "@/features/app-windows";
-import { useAppUpdateRequired } from "@/api/client/app_version";
-import { Button, Progress, StepPage, Text } from "@misty/ui";
-import { readableUpdateError } from "./update_progress";
+import { useAppUpdateRequired } from "@/api/client/appVersion";
+import { Button, Progress, StepPage, Text } from "@misty-ui/desktop";
+import { readableUpdateError } from "./updateProgress";
 import {
   downloadSelfUpdate,
   followSelfUpdate,
   installSelfUpdate,
   selfUpdatePercent,
   useSelfUpdate,
-} from "./self_update";
+} from "./selfUpdate";
 
 export function UpdatePage() {
   const update = useSelfUpdate();

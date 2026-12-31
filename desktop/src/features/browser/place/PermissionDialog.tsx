@@ -1,4 +1,11 @@
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@misty/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@misty-ui/desktop";
 import { answerAsk, askTitle, usePermissionAsks } from "./permissions";
 
 /** Asks for the open page. A page in the background waits until its tab is shown. */

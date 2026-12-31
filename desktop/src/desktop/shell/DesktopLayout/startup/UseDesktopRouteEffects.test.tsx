@@ -8,8 +8,8 @@ import {
   workspaceSurfaceFromRoute,
 } from "@/features/app-windows";
 import { configureStartupPreference } from "@/shell";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
-import { useDesktopRouteEffects } from "./use_desktop_route_effects";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/useWorkspaceStore";
+import { useDesktopRouteEffects } from "./useDesktopRouteEffects";
 
 function Host({ previous, openSettings }: { previous: string; openSettings: () => void }) {
   const location = useLocation();

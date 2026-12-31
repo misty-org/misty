@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { RowGroupLabel, Text } from "@misty/ui";
+import { RowGroupLabel, Text } from "@misty-ui/desktop";
 import {
   DesktopSettingsSection as Section,
   WorktreesSection,
@@ -10,9 +10,9 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import { WorktreeAutoCleanupSection } from "./WorktreeAutoCleanupSection";
-import type { RepoWorktreeGroup } from "./worktree_inventory";
+import type { RepoWorktreeGroup } from "./worktreeInventory";
 import { WorktreeManagerPanel } from "./WorktreeManagerPanel";
 
 export function WorktreesSettingsPage(props: SettingsContentProps) {

@@ -1,9 +1,9 @@
-import type { beginWorkspaceReview } from "./workspace_review";
-import { useWorkspaceDisk } from "./use_workspace_disk";
+import type { beginWorkspaceReview } from "./workspaceReview";
+import { useWorkspaceDisk } from "./useWorkspaceDisk";
 import { WorkspaceFileConflict } from "./WorkspaceFileConflict";
-import { workspaceDocuments } from "./workspace_documents";
-import { markdownSourceLinks } from "./markdown_source_links";
-import { workspaceSymbols } from "./workspace_symbols";
+import { workspaceDocuments } from "./workspaceDocuments";
+import { markdownSourceLinks } from "./markdownSourceLinks";
+import { workspaceSymbols } from "./workspaceSymbols";
 import {
   useWorkspaceDrafts,
   type EditorOwner,
@@ -13,11 +13,11 @@ import {
   editFile,
   changeOnDisk,
   saveFile,
-} from "./workspace_drafts";
-import { keepAgentEdits, undoAgentEdits } from "./agent_reviews";
-import { isDataset, type EditorTarget } from "./editor_tabs";
+} from "./workspaceDrafts";
+import { keepAgentEdits, undoAgentEdits } from "./agentReviews";
+import { isDataset, type EditorTarget } from "./editorTabs";
 import { WorkspaceFileDataset } from "./WorkspaceFileDataset";
-import type { useWorkspaceTabs } from "./use_workspace_tabs";
+import type { useWorkspaceTabs } from "./useWorkspaceTabs";
 import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import {
@@ -30,15 +30,15 @@ import {
   Text,
   type DatasetViews,
   ToolSuspense,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useAgentReview, type FileReviewActions } from "./UseAgentReview";
 import { EmbeddedUniversalPreview } from "@/features/file-access";
 import {
   isHtmlFile,
   isMarkdownFile,
   WorkspaceSourcePreview,
-} from "@/features/agents/project_repository";
-import { workspaceAbsolutePath } from "./workspace_files";
+} from "@/features/agents/projectRepository";
+import { workspaceAbsolutePath } from "./workspaceFilesHelpers";
 
 const WorkspaceMarkdownDocument = lazy(() => import("./WorkspaceMarkdownDocument"));
 const AUTOSAVE_PREF_KEY = "misty.files.autosave";

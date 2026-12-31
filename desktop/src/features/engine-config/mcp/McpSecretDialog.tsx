@@ -15,11 +15,11 @@ import {
   Text,
   isOnePasswordAccount,
   type OnePasswordCheck,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   setOnePasswordAccount,
   useOnePasswordAccount,
-} from "@/features/engine-config/onepassword_account";
+} from "@/features/engine-config/onepasswordAccount";
 import {
   apiSessionInvalidEvent,
   isAPISessionTransitioning,
@@ -33,7 +33,7 @@ import {
   planSecretServer,
   type SecretServer,
   type Destination,
-} from "./secret_reference";
+} from "./secretReference";
 import type { McpInventory } from "./types";
 
 export function McpSecretDialog({

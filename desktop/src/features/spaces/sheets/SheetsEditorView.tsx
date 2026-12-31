@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { PaneLoading, ToolSuspense, lazyTool } from "@misty/ui";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import { PaneLoading, ToolSuspense, lazyTool } from "@misty-ui/desktop";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 import { ArtifactCommentsHost } from "@/features/spaces/comments/ArtifactCommentsHost";
 import { OfficePresenceOverlay } from "@/features/spaces/rooms/OfficePresenceOverlay";
-import { useOfficeFile } from "@/features/spaces/rooms/use_office_file";
+import { useOfficeFile } from "@/features/spaces/rooms/useOfficeFile";
 
 const loadSheetsEditor = async () => ({
-  default: (await import("@misty/ui/sheets")).SheetsEditor,
+  default: (await import("@misty-ui/desktop/sheets")).SheetsEditor,
 });
 const LazySheetsEditor = lazyTool(loadSheetsEditor);
 

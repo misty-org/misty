@@ -1,11 +1,18 @@
 import { Layers, ListFilter, PanelRight, Search } from "lucide-react";
-import { Button, ChoiceGroup, FramedBar, IconButton, MenuTrigger, SidewaysScroll } from "@misty/ui";
-import { viewListsFinished } from "@misty/work/tasks/task_display";
-import { filterCount } from "@misty/work/tasks/task_view";
+import {
+  Button,
+  ChoiceGroup,
+  FramedBar,
+  IconButton,
+  MenuTrigger,
+  SidewaysScroll,
+} from "@misty-ui/desktop";
+import { viewListsFinished } from "@misty/work/tasks/taskDisplay";
+import { filterCount } from "@misty/work/tasks/taskView";
 import { TaskDisplayMenu } from "./TaskDisplayMenu";
 import { TaskFilterMenu, type TaskFilterProps } from "./TaskFilterMenu";
-import { failed } from "./task_errors";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { failed } from "./taskErrors";
+import type { TasksPageState } from "./useTasksPageState";
 
 export interface ViewBarProps {
   s: TasksPageState;

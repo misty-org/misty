@@ -10,8 +10,8 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
-import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
+} from "@misty-ui/desktop";
+import type { ConversationTurn } from "@misty/work/conversation/savedTurns";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import {
   ensureReadAloudProbed,
@@ -19,7 +19,7 @@ import {
   toggleReadAloud,
   useIsReadingMessage,
   useReadAloudAvailable,
-} from "./read_aloud";
+} from "./readAloud";
 import {
   closeSideQuestion,
   executeSideQuestion,
@@ -30,7 +30,7 @@ import {
   type SideExchange,
   type SideHistoryTurn,
   type SideQuestionCommand,
-} from "./side_question_store";
+} from "./sideQuestionStore";
 
 export {
   closeSideQuestion,
@@ -95,6 +95,8 @@ export function SideQuestionPanel({
   const readAloudId = latestAnswered ? `side:${latestAnswered.id}` : "";
   const readingSide = useIsReadingMessage(readAloudId);
 
+  useEffect(() => useSideQuestionStore.getState().addPanel(conversationId), [conversationId]);
+
   useEffect(() => {
     if (session?.open) ensureReadAloudProbed();
   }, [session?.open]);
@@ -104,7 +106,7 @@ export function SideQuestionPanel({
       abortRef.current?.abort();
       abortRef.current = null;
     };
-  }, [conversationId]);
+  }, [conversationId, session?.sideConversationId]);
 
   useEffect(() => {
     if (!session?.open) return;
@@ -116,7 +118,12 @@ export function SideQuestionPanel({
     if (session?.open && !session.pendingQuestion && !session.exchanges.length) {
       requestAnimationFrame(() => inputRef.current?.focus());
     }
-  }, [session?.exchanges.length, session?.open, session?.pendingQuestion]);
+  }, [
+    session?.exchanges.length,
+    session?.open,
+    session?.pendingQuestion,
+    session?.sideConversationId,
+  ]);
 
   const ask = useCallback(
     async (rawQuestion: string) => {
@@ -223,7 +230,7 @@ export function SideQuestionPanel({
       radius="xl"
       raised
       role="region"
-      aria-label="Side question"
+      aria-label="Side chat"
       className="flex min-w-0 flex-col gap-2.5 p-3"
       onKeyDown={handlePanelKeyDown}
     >
@@ -232,9 +239,14 @@ export function SideQuestionPanel({
           <Text as="span" bare tone="muted" className="flex shrink-0 items-center">
             <MessagesSquare aria-hidden="true" />
           </Text>
-          <Text as="span" bare size="control" weight="medium" tone="bright">
-            Side question
+          <Text as="span" bare size="control" weight="medium" tone="bright" className="shrink-0">
+            Side chat
           </Text>
+          {session.helper ? (
+            <Text as="span" bare size="caption" tone="muted" className="truncate">
+              {session.helper.title}
+            </Text>
+          ) : null}
           {session.mode === "forked" ? <Badge tone="blue">Forked</Badge> : null}
           {mainWorking ? (
             <Text as="span" bare size="caption" tone="muted">
@@ -301,8 +313,9 @@ export function SideQuestionPanel({
         </div>
       ) : (
         <Text as="p" bare size="meta" tone="muted" wrap className="m-0">
-          Ask a quick side question using this conversation as context without disturbing the main
-          agent.
+          {session.helper
+            ? "Ask about what this helper did without disturbing the main agent."
+            : "Ask a quick side question using this conversation as context without disturbing the main agent."}
         </Text>
       )}
 

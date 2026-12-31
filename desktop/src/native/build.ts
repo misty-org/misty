@@ -1,5 +1,5 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { setBuildHere, type BuildArea } from "@misty/work/build/build_requests";
+import { setBuildHere, type BuildArea } from "@misty/work/build/buildRequests";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { invoke } from "./invoke";
 

@@ -1,8 +1,8 @@
 import { LogIn } from "lucide-react";
-import { Badge, Button, Field, Input, OptionSelect, Text } from "@misty/ui";
+import { Badge, Button, Field, Input, OptionSelect, Text } from "@misty-ui/desktop";
 import { McpKeyValueRows } from "./McpKeyValueRows";
 import type { McpAuthMode } from "./types";
-import type { McpServerForm } from "./use_mcp_server_form";
+import type { McpServerForm } from "./useMcpServerForm";
 
 const headerWords = {
   title: "Custom headers (values sealed locally)",

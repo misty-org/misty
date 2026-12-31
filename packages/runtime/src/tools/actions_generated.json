@@ -4269,6 +4269,10 @@
                 "linked_task_id": {
                   "type": "string"
                 },
+                "location": {
+                  "description": "Where it is",
+                  "type": "string"
+                },
                 "moved_note": {
                   "type": "string"
                 },
@@ -4314,6 +4318,10 @@
                     "freq"
                   ],
                   "type": "object"
+                },
+                "reminder_minutes": {
+                  "description": "How long before the start to remind the owner. 0 is never. Left out, it is as their settings say",
+                  "type": "integer"
                 },
                 "revision": {
                   "description": "The one you read. The change is refused when there is a newer one",

@@ -1,11 +1,25 @@
-import { BellOff, LogOut, Settings2, UserPlus, UsersRound } from "lucide-react";
+import { Bell, BellOff, LogOut, Settings2, UserPlus, UsersRound } from "lucide-react";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import type { ReactNode } from "react";
-import { DropdownMenuSeparator, MenuCheckItem, MenuItem, ProfileCardGroup } from "@misty/ui";
-import { setMutedWithNotice, useMessageNotices } from "@/shared/lib/message_notices";
-import { canManageSpaceLifecycle } from "@misty/work/spaces/space_lifecycle";
-import { spaceSettingsPages } from "@misty/work/spaces/space_settings_pages";
-import { spaceCan } from "@/features/spaces/roles/use_space_roles";
+import {
+  DropdownMenuSeparator,
+  MenuCheckItem,
+  MenuItem,
+  MenuSeparator,
+  MenuSubmenu,
+  ProfileCardGroup,
+} from "@misty-ui/desktop";
+import {
+  MUTE_DURATIONS,
+  isOverrideMuted,
+  setMutedWithNotice,
+  setTargetNoticeLevel,
+  spaceNoticeKey,
+  useMessageNotices,
+} from "@/shared/lib/messageNotices";
+import { canManageSpaceLifecycle } from "@misty/work/spaces/spaceLifecycle";
+import { spaceSettingsPages } from "@misty/work/spaces/spaceSettingsPages";
+import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
 import type { SpaceDialog } from "./SpaceDialogs";
 
 export function SpaceMenuGroup(props: { card?: boolean; first?: boolean; children: ReactNode }) {
@@ -24,7 +38,14 @@ export function SpaceSettingsItems(props: {
   card?: boolean;
 }) {
   const { space, onDialog, card } = props;
-  const muted = useMessageNotices((state) => state.value.muted.includes(space.id));
+  const noticeKey = spaceNoticeKey(space.id);
+  const muted = useMessageNotices(
+    (state) =>
+      state.value.muted.includes(space.id) || isOverrideMuted(state.value.overrides?.[noticeKey]),
+  );
+  const spaceLevel = useMessageNotices(
+    (state) => state.value.overrides?.[noticeKey]?.level ?? "default",
+  );
   const later = (run: () => void) => () => window.setTimeout(run, 0);
   const pages = spaceSettingsPages(space);
   const canInvite = spaceCan(space, "space.invite");
@@ -58,12 +79,46 @@ export function SpaceSettingsItems(props: {
         </SpaceMenuGroup>
       ) : null}
       <SpaceMenuGroup card={card} first={!hasOwn}>
-        <MenuCheckItem
-          icon={<BellOff />}
-          label="Mute notifications"
-          checked={muted}
-          onSelect={() => setMutedWithNotice(space.id, !muted, "this Space")}
-        />
+        <MenuSubmenu icon={Bell} label="Notifications">
+          {(
+            [
+              { value: "default", label: "Use default" },
+              { value: "all", label: "All messages" },
+              { value: "mentions", label: "Mentions only" },
+              { value: "off", label: "Nothing" },
+            ] as const
+          ).map((option) => (
+            <MenuCheckItem
+              key={option.value}
+              label={option.label}
+              checked={spaceLevel === option.value}
+              closeOnSelect
+              onCheckedChange={() => setTargetNoticeLevel(noticeKey, option.value, space.name)}
+            />
+          ))}
+        </MenuSubmenu>
+        {muted ? (
+          <MenuItem
+            icon={<Bell />}
+            label="Unmute Space"
+            onSelect={() => setMutedWithNotice(space.id, false, "this Space")}
+          />
+        ) : (
+          <MenuSubmenu icon={BellOff} label="Mute Space">
+            {MUTE_DURATIONS.map((dur) => (
+              <MenuItem
+                key={dur.label}
+                label={`For ${dur.label}`}
+                onSelect={() => setMutedWithNotice(space.id, true, space.name, dur.ms, dur.label)}
+              />
+            ))}
+            <MenuSeparator />
+            <MenuItem
+              label="Until I turn it back on"
+              onSelect={() => setMutedWithNotice(space.id, true, space.name)}
+            />
+          </MenuSubmenu>
+        )}
         {canLeave ? (
           <MenuItem
             icon={<LogOut />}

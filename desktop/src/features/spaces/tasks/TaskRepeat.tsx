@@ -14,7 +14,7 @@ import {
   SearchablePicker,
   Segment,
   SegmentTrack,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   everyFrequency,
   recurrenceWords,
@@ -24,7 +24,7 @@ import {
   weekdayNames,
   type Frequency,
 } from "@misty/work/tasks/recurrence";
-import type { TaskRecurrence } from "@misty/work/tasks/task_types";
+import type { TaskRecurrence } from "@misty/work/tasks/taskTypes";
 
 function RepeatDialog({
   start,

@@ -23,9 +23,9 @@ import {
   formatShortDuration,
   notify,
   type CalendarDueItem,
-} from "@misty/ui";
-import type { CalendarChangeRecord } from "@misty/work/calendar/calendar_types";
-import type { OwnerPageRecord } from "@misty/work/pages/page_types";
+} from "@misty-ui/desktop";
+import type { CalendarChangeRecord } from "@misty/work/calendar/calendarTypes";
+import type { OwnerPageRecord } from "@misty/work/pages/pageTypes";
 import { errorText } from "@/shared/lib/format";
 
 const dueFormat = new Intl.DateTimeFormat(undefined, {

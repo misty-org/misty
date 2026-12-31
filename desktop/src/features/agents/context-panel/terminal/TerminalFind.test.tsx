@@ -2,11 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { Terminal, type IBufferRange } from "@xterm/xterm";
 import { SearchAddon } from "@xterm/addon-search";
 import { afterEach, expect, it, vi } from "vitest";
-import { apiMocks, xtermMocks } from "./terminal_view.fixture";
+import { apiMocks, xtermMocks } from "./terminalView.fixture";
 import { TerminalFind } from "./TerminalFind";
 import { TerminalView } from "./TerminalView";
 import { clearTerminalSessionState } from "./sessions";
-import { searchTerminal, terminalSearchColors, validTerminalQuery } from "./terminal_search";
+import { searchTerminal, terminalSearchColors, validTerminalQuery } from "./terminalSearch";
 
 const id = "mode-terminal-find";
 afterEach(() => {

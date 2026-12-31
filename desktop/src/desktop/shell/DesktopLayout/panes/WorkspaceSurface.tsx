@@ -11,21 +11,21 @@ import {
   type WorkspaceView,
 } from "@/features/app-windows";
 import { RenderErrorBoundary } from "@/desktop/shell/RenderErrorBoundary";
-import { BotIcon, WaitingAgents, type WaitingAgentSuggestion } from "@misty/ui";
+import { BotIcon, WaitingAgents, type WaitingAgentSuggestion } from "@misty-ui/desktop";
 import { NoSpaces, useSpacesStore } from "@/features/spaces";
 import { useBotsStore } from "@/features/sessions";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { botsPath } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { botsPath } from "@/desktop/shell/DesktopLayout/bots/botChats";
 import {
   buildThreadPath,
   useBuildThreads,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { engineIcon } from "@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspaceEngineIcon";
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { loadSpaceSurface } from "./workspace_surface_loaders";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
+import { loadSpaceSurface } from "./workspaceSurfaceLoaders";
 import { ShellPage } from "@/desktop/shell/DesktopLayout/ShellPage";
 import { useTabFaces } from "./UseTabFaces";
 

@@ -10,9 +10,9 @@ import {
   RowGroupSection,
   RowTools,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
-import { portErrorText, type ForwardedPortEntry } from "./use_port_forwards";
+import { portErrorText, type ForwardedPortEntry } from "./usePortForwards";
 
 /** Forwards a port of an SSH host to this computer. */
 export function PortForwardForm({ onStarted }: { onStarted(): Promise<void> }) {

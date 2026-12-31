@@ -13,10 +13,10 @@ vi.mock("@/native/sandbox", () => ({
   sandboxPermissionsList: mocks.list,
   sandboxPermissionSet: mocks.set,
 }));
-vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: mocks.confirm }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
+vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: mocks.confirm }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 
-import { clearCachedResources } from "@/api/cache/cached_resource";
+import { clearCachedResources } from "@/api/cache/cachedResource";
 import { SandboxPermissionsSection } from "./SandboxPermissionsSection";
 
 const rows = (downloads: boolean) => [

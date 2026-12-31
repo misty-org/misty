@@ -1,13 +1,22 @@
-import { GroupRow, RowGroup } from "@misty/ui-native";
+import { GroupRow, RowGroup } from "@misty-ui/mobile";
 import { PersonAvatar } from "@/chats/PersonAvatar";
-import type { SavedAccount } from "@/model/account_saved";
+import type { SavedAccount } from "@/model/accountSaved";
 import { mistyCloud, serverName } from "@/model/servers";
 
 /** Who it is, and on which server when it isn't Misty's own. */
-export const accountLine = ({ account, server }: SavedAccount) => (server === mistyCloud ? account.email : `${account.email} · ${serverName(server)}`);
+export const accountLine = ({ account, server }: SavedAccount) =>
+  server === mistyCloud ? account.email : `${account.email} · ${serverName(server)}`;
 
 /** The accounts this phone is signed in to but doesn't have open. */
-export function OtherAccounts({ accounts, opening, onPress }: { accounts: readonly SavedAccount[]; /** The one that is being opened. */ opening?: string; onPress: (saved: SavedAccount) => void }) {
+export function OtherAccounts({
+  accounts,
+  opening,
+  onPress,
+}: {
+  accounts: readonly SavedAccount[];
+  /** The one that is being opened. */ opening?: string;
+  onPress: (saved: SavedAccount) => void;
+}) {
   if (!accounts.length) return null;
   return (
     <RowGroup>
@@ -17,7 +26,9 @@ export function OtherAccounts({ accounts, opening, onPress }: { accounts: readon
           <GroupRow
             key={id}
             acts
-            face={<PersonAvatar id={id} name={username} picture={picture} outline={outline} size="sm" />}
+            face={
+              <PersonAvatar id={id} name={username} picture={picture} outline={outline} size="sm" />
+            }
             label={username}
             line={accountLine(saved)}
             lines={1}

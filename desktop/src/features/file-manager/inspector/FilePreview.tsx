@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { EmptyState, ErrorState, PaneLoading } from "@misty/ui";
+import { EmptyState, ErrorState, PaneLoading } from "@misty-ui/desktop";
 import { EmbeddedUniversalPreview, previewKind, type PreviewText } from "@/features/file-access";
 import { ArchiveView } from "@/features/file-manager/views/ArchiveView";
-import { mimeFromName } from "./file_mime";
+import { mimeFromName } from "./fileMime";
 import { thumbnailFor } from "@/features/file-manager/views/FileItems";
 import { isArchive, messageOf } from "@/features/file-manager/format";
 import { isOnlineOnly, localPath, type FileItem } from "@/features/file-manager/model";

@@ -8,7 +8,9 @@ rust-version.workspace = true
 publish = false
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+# Native builds link this crate as an `rlib` only. WASM builds in
+# `tasks/build_engines.sh` pass `--crate-type cdylib` via `cargo rustc`.
+crate-type = ["rlib"]
 
 # Skip the optional wasm-opt post-pass: modern Rust emits bulk-memory ops that
 # some cached wasm-opt binaries reject. The demo does not need size-optimization.

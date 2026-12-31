@@ -1,19 +1,37 @@
-import { ActionSheet, BottomSheet, Button, ChoiceRow, Field, GroupRow, Icon, Notice, Press, RowGroup, Text } from "@misty/ui-native";
+import {
+  ActionSheet,
+  BottomSheet,
+  Button,
+  ChoiceRow,
+  Field,
+  GroupRow,
+  Icon,
+  Notice,
+  Press,
+  RowGroup,
+  Text,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Clock, SmilePlus } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { useAttempt } from "@/account/use_attempt";
+import { useAttempt } from "@/account/useAttempt";
 import { showingNames } from "@/account/words";
 import { EmojiChoice } from "@/chats/EmojiChoice";
 import { clock, isSameDay } from "@/chats/time";
-import { client, useAccount } from "@/model/account_store";
-import type { Showing, Status } from "@/model/account_types";
+import { client, useAccount } from "@/model/accountStore";
+import type { Showing, Status } from "@/model/accountTypes";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
 type ClearAfter = "never" | "30m" | "1h" | "4h" | "today";
-const clearNames: Record<ClearAfter, string> = { never: "Don't clear", "30m": "In 30 minutes", "1h": "In 1 hour", "4h": "In 4 hours", today: "Today" };
+const clearNames: Record<ClearAfter, string> = {
+  never: "Don't clear",
+  "30m": "In 30 minutes",
+  "1h": "In 1 hour",
+  "4h": "In 4 hours",
+  today: "Today",
+};
 const hour = 60 * 60_000;
 function clearsAt(after: ClearAfter) {
   if (after === "never") return undefined;
@@ -54,7 +72,13 @@ export function StatusScreen({ navigation }: NativeStackScreenProps<Pages, "Stat
       {problem ? <Notice tone="error" className="mx-3" message={problem} /> : null}
       <RowGroup>
         {(["online", "dnd", "invisible"] as const).map((showing) => (
-          <ChoiceRow key={showing} label={showingNames[showing]} line={lines[showing]} selected={status.showing === showing} onPress={() => void save({ ...status, showing })} />
+          <ChoiceRow
+            key={showing}
+            label={showingNames[showing]}
+            line={lines[showing]}
+            selected={status.showing === showing}
+            onPress={() => void save({ ...status, showing })}
+          />
         ))}
       </RowGroup>
       <View className="gap-3">
@@ -66,7 +90,13 @@ export function StatusScreen({ navigation }: NativeStackScreenProps<Pages, "Stat
             className="mt-[26px] size-[49.5px] items-center justify-center rounded-lg bg-row-active"
             onPress={() => setPicking("emoji")}
           >
-            {emoji ? <Text allowFontScaling={false} className="text-[24px] leading-[32px]">{emoji}</Text> : <Icon icon={SmilePlus} color="cream-muted" />}
+            {emoji ? (
+              <Text allowFontScaling={false} className="text-[24px] leading-[32px]">
+                {emoji}
+              </Text>
+            ) : (
+              <Icon icon={SmilePlus} color="cream-muted" />
+            )}
           </Press>
           <View className="min-w-0 flex-1">
             <Field
@@ -76,12 +106,22 @@ export function StatusScreen({ navigation }: NativeStackScreenProps<Pages, "Stat
               onChangeText={setText}
               maxLength={128}
               returnKeyType="done"
-              hint={status.clearsAt && typed === status.text && emoji === status.emoji ? `Clears ${isSameDay(status.clearsAt, Date.now()) ? "at" : "tomorrow at"} ${clock(status.clearsAt)}` : undefined}
+              hint={
+                status.clearsAt && typed === status.text && emoji === status.emoji
+                  ? `Clears ${isSameDay(status.clearsAt, Date.now()) ? "at" : "tomorrow at"} ${clock(status.clearsAt)}`
+                  : undefined
+              }
             />
           </View>
         </View>
         <RowGroup>
-          <GroupRow label="Clear after" icon={Clock} value={clearNames[after]} disabled={!worded} onPress={() => setPicking("after")} />
+          <GroupRow
+            label="Clear after"
+            icon={Clock}
+            value={clearNames[after]}
+            disabled={!worded}
+            onPress={() => setPicking("after")}
+          />
         </RowGroup>
         <View className="flex-row justify-end gap-2 px-3">
           {status.text || status.emoji ? (
@@ -104,7 +144,14 @@ export function StatusScreen({ navigation }: NativeStackScreenProps<Pages, "Stat
             label="Save"
             busy={busy}
             disabled={!changed}
-            onPress={() => void save({ ...status, text: typed, emoji, clearsAt: worded ? clearsAt(after) : undefined }).then((done) => done && setAfter("never"))}
+            onPress={() =>
+              void save({
+                ...status,
+                text: typed,
+                emoji,
+                clearsAt: worded ? clearsAt(after) : undefined,
+              }).then((done) => done && setAfter("never"))
+            }
           />
         </View>
       </View>
@@ -112,7 +159,11 @@ export function StatusScreen({ navigation }: NativeStackScreenProps<Pages, "Stat
         open={picking === "after"}
         onClose={() => setPicking(undefined)}
         label="Clear after"
-        rows={(Object.keys(clearNames) as ClearAfter[]).map((value) => ({ label: clearNames[value], selected: after === value, onPress: () => setAfter(value) }))}
+        rows={(Object.keys(clearNames) as ClearAfter[]).map((value) => ({
+          label: clearNames[value],
+          selected: after === value,
+          onPress: () => setAfter(value),
+        }))}
       />
       <BottomSheet
         full

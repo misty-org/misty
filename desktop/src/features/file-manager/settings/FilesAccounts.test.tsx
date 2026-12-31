@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -11,7 +11,7 @@ import {
   sent,
 } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 vi.mock(
@@ -44,7 +44,7 @@ vi.mock("@/features/settings/SettingsControls", () => ({
   ),
 }));
 
-vi.mock("@/shared/platform/open_external_link", () => ({
+vi.mock("@/shared/platform/openExternalLink", () => ({
   openSystemExternalLink: vi.fn(async () => undefined),
 }));
 
@@ -59,8 +59,8 @@ import {
   FilesGoogleDriveSection,
   FilesSftpSection,
 } from "./FilesProviderSections";
-import { useLeftOutStore } from "@/features/file-manager/views/left_out";
-import { forgetFailedSignIn } from "./sign_ins";
+import { useLeftOutStore } from "@/features/file-manager/views/leftOut";
+import { forgetFailedSignIn } from "./signIns";
 
 const props = { working: false } as SettingsContentProps;
 const show = (node: ReactNode) =>

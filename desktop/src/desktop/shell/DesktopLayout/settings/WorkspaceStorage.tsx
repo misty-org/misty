@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { WorkspaceStoragePanel, type WorkspaceStorageRow } from "@misty/ui";
+import { WorkspaceStoragePanel, type WorkspaceStorageRow } from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
-import { hostOf } from "@misty/work/project/remote_folder";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+import { hostOf } from "@misty/work/project/remoteFolder";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
 import { useSpaceWorkspaces } from "@/desktop/shell/DesktopLayout/build-page/workspaces/catalog";
-import { useWorkspaceFolders } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder";
+import { useWorkspaceFolders } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceFolder";
 
 type Entry = { id: string; name: string; archived?: boolean; folder: string };
 type Result = WorkspaceStorageRow["result"];

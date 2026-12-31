@@ -16,13 +16,13 @@ import {
   SettingsRow,
   SettingsSection,
   Text,
-} from "@misty/ui";
-import { pageWords, type RulePage } from "@misty/work/permissions/page_rules";
+} from "@misty-ui/desktop";
+import { pageWords, type RulePage } from "@misty/work/permissions/pageRules";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { ApprovalDecisionLog } from "./ApprovalDecisionLog";
 import { AutoPolicySection } from "./AutoPolicySection";
 import { PageRuleRows, PlaceRuleRows, RuleNotes } from "./RuleRows";
-import { usePermissionDocuments } from "./use_permission_documents";
+import { usePermissionDocuments } from "./usePermissionDocuments";
 
 /** One document of a page: a Space's, or the owner's own when it has no Space. */
 export interface RuleSide {

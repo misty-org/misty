@@ -16,14 +16,14 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   importBrowserCookies,
   listCookieBrowserSources,
   type CookieBrowserSource,
   type CookieImportResult,
   type ProfileCookieImportMeta,
-} from "./browser_profiles";
+} from "./browserProfiles";
 
 const FILE_SOURCE_ID = "file:cookies";
 

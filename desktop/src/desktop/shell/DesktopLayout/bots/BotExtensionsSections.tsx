@@ -1,31 +1,31 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Mark, SettingsRow, SettingsSection, Switch, hasMark, notify } from "@misty/ui";
-import { directAppsAPI, listenDirectApps } from "@/api/direct_apps";
-import type { catalogRows } from "@/features/agents/skill_library";
+import { Mark, SettingsRow, SettingsSection, Switch, hasMark, notify } from "@misty-ui/desktop";
+import { directAppsAPI, listenDirectApps } from "@/api/directApps";
+import type { catalogRows } from "@/features/agents/skillLibrary";
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
-import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "@/features/engine-config/mcp_directory";
-import { engineLabel, useMcpInventory } from "@/features/engine-config/mcp_inventory";
+import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "@/features/engine-config/mcpDirectory";
+import { engineLabel, useMcpInventory } from "@/features/engine-config/mcpInventory";
 import {
   loadExtensionHubState,
   saveExtensionInstall,
   type AddedExtensionRepo,
   type ExtensionBinding,
   type ExtensionHubState,
-} from "@/features/extensions/github_repos";
+} from "@/features/extensions/githubRepos";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
-import { hubRoute, openHubSection } from "@/shared/lib/hub_route";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { markForEngine, markForMcp } from "@/desktop/shell/DesktopLayout/hub/brand_helpers";
-import { extensionsChanged, readLocalSkills } from "@/desktop/shell/DesktopLayout/hub/hub_sources";
+import { hubRoute, openHubSection } from "@/shared/lib/hubRoute";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { markForEngine, markForMcp } from "@/desktop/shell/DesktopLayout/hub/brandHelpers";
+import { extensionsChanged, readLocalSkills } from "@/desktop/shell/DesktopLayout/hub/hubSources";
 import {
   BOT_SCOPE_ALL,
   isSkillAssignedToBot,
   managedSourceLabel,
   toggleBotInSkillScope,
   type ManagedSkillRecord,
-} from "@/desktop/shell/DesktopLayout/hub/skill_management";
-import { changeBot } from "./bot_cards";
+} from "@/desktop/shell/DesktopLayout/hub/skillManagement";
+import { changeBot } from "./botCards";
 
 type LoadedHubState = ExtensionHubState & {
   managedSkills?: ManagedSkillRecord[];

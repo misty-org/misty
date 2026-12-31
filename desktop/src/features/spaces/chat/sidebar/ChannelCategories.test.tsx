@@ -5,7 +5,7 @@ import type {
   SpaceChannelCategory,
   SpaceConversation,
 } from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -22,15 +22,18 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
+vi.mock("@misty-ui/desktop", async (original) => ({
+  ...(await original<object>()),
+  notify: ui.notify,
+}));
 
-import { Button } from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
+import { Button } from "@misty-ui/desktop";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
 import { ChannelCategoryList, ChannelHeadingTools, ChannelList } from "./ChannelCategories";
-import { channelLayout } from "@misty/work/spaces/channel_layout";
-import { useCollapsedCategories } from "./collapsed_categories";
-import { useSpaceConversations } from "./use_space_conversations";
+import { channelLayout } from "@misty/work/spaces/channelLayout";
+import { useCollapsedCategories } from "./collapsedCategories";
+import { useSpaceConversations } from "./useSpaceConversations";
 
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
   ({
@@ -185,7 +188,9 @@ describe("channel categories in the sidebar", () => {
     api.createConversation.mockResolvedValue(channel("ideas", { category_id: "fun" }));
     const { onCreated } = await show();
     fireEvent.click(within(section("Fun")).getByRole("button", { name: "Create channel" }));
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "ideas" } });
+    fireEvent.change(await screen.findByRole("textbox", { name: /^name$/i }), {
+      target: { value: "ideas" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "ideas" })),

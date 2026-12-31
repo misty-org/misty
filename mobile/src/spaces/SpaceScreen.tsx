@@ -1,28 +1,51 @@
-import { avatarOutline } from "@misty/work/spaces/avatar_decoration";
-import type { SpaceSecurity } from "@misty/work/spaces/security_api";
-import { canManageSpaceLifecycle } from "@misty/work/spaces/space_lifecycle";
-import { canDeleteSpace, canEditSpace, canManageSecurity } from "@misty/work/spaces/space_settings_pages";
-import { roleRights, spaceCan } from "@misty/work/spaces/space_rights";
-import { Button, ConfirmSheet, Field, GroupRow, Notice, Press, RowGroup, SectionHeading, SwitchRow } from "@misty/ui-native";
+import { avatarOutline } from "@misty/work/spaces/avatarDecoration";
+import type { SpaceSecurity } from "@misty/work/spaces/securityApi";
+import { canManageSpaceLifecycle } from "@misty/work/spaces/spaceLifecycle";
+import {
+  canDeleteSpace,
+  canEditSpace,
+  canManageSecurity,
+} from "@misty/work/spaces/spaceSettingsPages";
+import { roleRights, spaceCan } from "@misty/work/spaces/spaceRights";
+import {
+  Button,
+  ConfirmSheet,
+  Field,
+  GroupRow,
+  Notice,
+  Press,
+  RowGroup,
+  SectionHeading,
+  SwitchRow,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { BellOff, Cpu, LogOut, PencilLine, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react-native";
+import {
+  BellOff,
+  Cpu,
+  LogOut,
+  PencilLine,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PictureSheet } from "@/account/PictureSheet";
-import { useAccount } from "@/model/account_store";
+import { useAccount } from "@/model/accountStore";
 import { useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
-import { useNotices } from "@/model/notice_store";
-import { useShared } from "@/model/shared_store";
-import { spaceApi, useSpaces } from "@/model/space_store";
-import { useWorkspaceList } from "@/model/workspace_store";
+import { useNotices } from "@/model/noticeStore";
+import { useShared } from "@/model/sharedStore";
+import { spaceApi, useSpaces } from "@/model/spaceStore";
+import { useWorkspaceList } from "@/model/workspaceStore";
 import { NameSheet } from "@/shell/NameSheet";
 import type { Pages } from "@/shell/pages";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import { InviteSheet } from "./InviteSheet";
-import { needsSecondFactor } from "./second_factor";
-import { setSpaceOutline, setSpacePicture } from "./space_picture";
+import { needsSecondFactor } from "./secondFactor";
+import { setSpaceOutline, setSpacePicture } from "./spacePicture";
 import { SpaceFace } from "./SpaceFace";
 import { SpacePage } from "./SpacePage";
 import { TeamEnvironmentSheet } from "./TeamEnvironmentSheet";
@@ -32,7 +55,9 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
   const { id } = route.params;
   const { change } = useSpaces.getState();
   const { bottom } = useSafeAreaInsets();
-  const [sheet, setSheet] = useState<"name" | "picture" | "invite" | "team-env" | "leave" | "delete">();
+  const [sheet, setSheet] = useState<
+    "name" | "picture" | "invite" | "team-env" | "leave" | "delete"
+  >();
   const [typed, setTyped] = useState("");
   const muted = useNotices((state) => state.mutedSpaces.includes(id));
   const close = () => setSheet(undefined);
@@ -41,35 +66,87 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
   return (
     <SpacePage spaceId={id} title="Space settings" onBack={navigation.goBack}>
       {({ space, members, roles }) => (
-        <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-3 pt-3" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="w-full max-w-3xl self-center gap-3 pt-3"
+          contentContainerStyle={{ paddingBottom: bottom + 18 }}
+        >
           <View className="items-center gap-2 pb-1">
             {canEditSpace(space) ? (
               <>
-                <Press accessibilityLabel="Edit Space picture" wash="rounded-[22px] bg-control-active" onPress={() => setSheet("picture")}>
+                <Press
+                  accessibilityLabel="Edit Space picture"
+                  wash="rounded-[22px] bg-control-active"
+                  onPress={() => setSheet("picture")}
+                >
                   <SpaceFace space={space} size="xl" />
                 </Press>
-                <Button size="sm" variant="quiet" label="Edit picture" onPress={() => setSheet("picture")} />
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  label="Edit picture"
+                  onPress={() => setSheet("picture")}
+                />
               </>
             ) : (
               <SpaceFace space={space} size="xl" />
             )}
           </View>
           <RowGroup>
-            <GroupRow icon={PencilLine} label="Name" value={space.name} acts onPress={canEditSpace(space) ? () => setSheet("name") : undefined} />
-            <GroupRow icon={Users} label="People" value={String(members.length)} onPress={() => navigation.navigate("SpacePeople", { id })} />
+            <GroupRow
+              icon={PencilLine}
+              label="Name"
+              value={space.name}
+              acts
+              onPress={canEditSpace(space) ? () => setSheet("name") : undefined}
+            />
+            <GroupRow
+              icon={Users}
+              label="People"
+              value={String(members.length)}
+              onPress={() => navigation.navigate("SpacePeople", { id })}
+            />
             {spaceCan(space, "roles.manage") || spaceCan(space, "channels.manage") ? (
-              <GroupRow icon={ShieldCheck} label="Roles and channels" value={String(roleRights(space, roles, []).custom.length)} onPress={() => navigation.navigate("SpaceRoles", { id })} />
+              <GroupRow
+                icon={ShieldCheck}
+                label="Roles and channels"
+                value={String(roleRights(space, roles, []).custom.length)}
+                onPress={() => navigation.navigate("SpaceRoles", { id })}
+              />
             ) : null}
-            {spaceCan(space, "space.invite") ? <GroupRow icon={UserPlus} label="Invite people" acts onPress={() => setSheet("invite")} /> : null}
+            {spaceCan(space, "space.invite") ? (
+              <GroupRow
+                icon={UserPlus}
+                label="Invite people"
+                acts
+                onPress={() => setSheet("invite")}
+              />
+            ) : null}
             <GroupRow icon={Cpu} label="Team agents" acts onPress={() => setSheet("team-env")} />
           </RowGroup>
           <RowGroup>
-            <SwitchRow icon={BellOff} label="Mute this Space" line={`On this ${phoneWord}, for every chat in it`} on={muted} onChange={(on) => useNotices.getState().muteSpace(id, on)} />
+            <SwitchRow
+              icon={BellOff}
+              label="Mute this Space"
+              line={`On this ${phoneWord}, for every chat in it`}
+              on={muted}
+              onChange={(on) => useNotices.getState().muteSpace(id, on)}
+            />
           </RowGroup>
-          {canManageSecurity(space) ? <Security spaceId={id} onTurnOn={() => navigation.navigate("TwoFactor")} /> : null}
+          {canManageSecurity(space) ? (
+            <Security spaceId={id} onTurnOn={() => navigation.navigate("TwoFactor")} />
+          ) : null}
           {canManageSpaceLifecycle(space, "leave") || canDeleteSpace(space) ? (
             <RowGroup>
-              {canManageSpaceLifecycle(space, "leave") ? <GroupRow icon={LogOut} label="Leave Space" danger acts onPress={() => setSheet("leave")} /> : null}
+              {canManageSpaceLifecycle(space, "leave") ? (
+                <GroupRow
+                  icon={LogOut}
+                  label="Leave Space"
+                  danger
+                  acts
+                  onPress={() => setSheet("leave")}
+                />
+              ) : null}
               {canDeleteSpace(space) ? (
                 <GroupRow
                   icon={Trash2}
@@ -84,7 +161,15 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
               ) : null}
             </RowGroup>
           ) : null}
-          <NameSheet open={sheet === "name"} onClose={close} title="Rename Space" start={space.name} confirm="Rename" limit={64} onConfirm={(name) => change(() => spaceApi.rename(id, name))} />
+          <NameSheet
+            open={sheet === "name"}
+            onClose={close}
+            title="Rename Space"
+            start={space.name}
+            confirm="Rename"
+            limit={64}
+            onConfirm={(name) => change(() => spaceApi.rename(id, name))}
+          />
           <PictureSheet
             open={sheet === "picture"}
             onClose={close}
@@ -126,7 +211,13 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
               gone();
             }}
           >
-            <Field label="Space name" value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} />
+            <Field
+              label="Space name"
+              value={typed}
+              onChangeText={setTyped}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
           </ConfirmSheet>
         </ScrollView>
       )}
@@ -135,12 +226,26 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
 }
 
 const rows: { key: keyof SpaceSecurity; label: string; line: string }[] = [
-  { key: "require_second_factor", label: "Require two-factor authentication", line: "Members without it can’t open this Space until they turn it on" },
-  { key: "approve_joins", label: "Approve joins", line: "Someone who accepts an invitation waits until an admin lets them in" },
+  {
+    key: "require_second_factor",
+    label: "Require two-factor authentication",
+    line: "Members without it can’t open this Space until they turn it on",
+  },
+  {
+    key: "approve_joins",
+    label: "Approve joins",
+    line: "Someone who accepts an invitation waits until an admin lets them in",
+  },
 ];
 
 /** Who can open the Space. Each switch is saved as it is changed. */
-function Security({ spaceId, onTurnOn }: { spaceId: string; /** Opens two-factor for their own account. */ onTurnOn: () => void }) {
+function Security({
+  spaceId,
+  onTurnOn,
+}: {
+  spaceId: string;
+  /** Opens two-factor for their own account. */ onTurnOn: () => void;
+}) {
   const twoFactor = useAccount((state) => state.account?.twoFactor);
   const [settings, setSettings] = useState<SpaceSecurity>();
   const [unread, setUnread] = useState<string>();
@@ -160,14 +265,25 @@ function Security({ spaceId, onTurnOn }: { spaceId: string; /** Opens two-factor
   return (
     <View>
       <SectionHeading title="Security" />
-      {wrong ? <Notice tone="error" message={wrong} action={problem ? undefined : { label: "Try again", onPress: () => void load() }} className="mx-3 mb-2" /> : null}
+      {wrong ? (
+        <Notice
+          tone="error"
+          message={wrong}
+          action={problem ? undefined : { label: "Try again", onPress: () => void load() }}
+          className="mx-3 mb-2"
+        />
+      ) : null}
       {settings ? (
         <RowGroup>
           {rows.map(({ key, ...row }) => (
             <SwitchRow
               key={key}
               {...row}
-              line={first && key === "require_second_factor" ? "Turn it on for your own account first" : row.line}
+              line={
+                first && key === "require_second_factor"
+                  ? "Turn it on for your own account first"
+                  : row.line
+              }
               on={settings[key]}
               disabled={Boolean(doing) || (first && key === "require_second_factor")}
               onChange={(on) =>
@@ -175,7 +291,9 @@ function Security({ spaceId, onTurnOn }: { spaceId: string; /** Opens two-factor
                   try {
                     setSettings(await spaceApi.security.set(spaceId, { ...settings, [key]: on }));
                   } catch (reason) {
-                    throw needsSecondFactor(reason) ? new Error("Turn on two-factor authentication for your account first.") : reason;
+                    throw needsSecondFactor(reason)
+                      ? new Error("Turn on two-factor authentication for your account first.")
+                      : reason;
                   }
                 })
               }
@@ -183,7 +301,9 @@ function Security({ spaceId, onTurnOn }: { spaceId: string; /** Opens two-factor
           ))}
         </RowGroup>
       ) : null}
-      {first ? <Button label="Turn on two-factor" className="mx-3 mt-2 self-start" onPress={onTurnOn} /> : null}
+      {first ? (
+        <Button label="Turn on two-factor" className="mx-3 mt-2 self-start" onPress={onTurnOn} />
+      ) : null}
     </View>
   );
 }

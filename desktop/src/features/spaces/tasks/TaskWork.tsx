@@ -1,23 +1,23 @@
 import { useState } from "react";
 import { GitCompareArrows, Link2, Play, Plus } from "lucide-react";
-import { Button, InlineLink, SidewaysScroll, Text, cn } from "@misty/ui";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
-import { tasksAPI } from "./tasks_api";
+import { Button, InlineLink, SidewaysScroll, Text, cn } from "@misty-ui/desktop";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { tasksAPI } from "./tasksApi";
 import { WorkDraftDialog } from "./WorkDraftDialog";
-import { taskPrompt } from "@misty/work/tasks/task_prompt";
+import { taskPrompt } from "@misty/work/tasks/taskPrompt";
 import { TaskConversation } from "./TaskConversation";
 import { TaskDocumentsSection } from "./TaskDocumentsSection";
 import { TaskProperties } from "./TaskProperties";
 import { TaskFiles, TaskRelations, TaskSubtasks } from "./TaskSections";
 import { AddLinkDialog, TaskLinks } from "./TaskLinks";
 import { TaskDescription, TaskTitleField } from "./TaskWriting";
-import { uploadTaskFiles } from "./task_files";
+import { uploadTaskFiles } from "./taskFiles";
 import type {
   SpaceTask,
   TaskChange,
   TaskDetail,
   TaskRelationKind,
-} from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskTypes";
 import type { TaskViewProps } from "./TaskPanel";
 
 export function TaskWork({
@@ -218,6 +218,10 @@ export function TaskWork({
         onFollow={props.onFollow}
         onFiles={files}
         onPosted={load}
+        onSubtask={(name, description) =>
+          props.onCreateSubtask(current, name, description).then(load)
+        }
+        onDescription={(description) => change({ description }).then(load)}
         knownTasks={props.taskKeys}
         onOpenTask={(task) => props.onOpenTask(task.id)}
       />

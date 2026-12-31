@@ -1,8 +1,8 @@
 import { UserPlus, X } from "lucide-react";
 import { useCallback, useState } from "react";
 
-import { Button, IconButton, Surface, Text } from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { Button, IconButton, Surface, Text } from "@misty-ui/desktop";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { SpaceDialogs, type SpaceDialog } from "./space-row/SpaceDialogs";
 
 export function SpaceSetupCards({

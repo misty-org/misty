@@ -1,7 +1,7 @@
 export const navigatorMotionClass =
   "duration-[var(--shell-motion-duration,150ms)] ease-[var(--shell-motion-easing,cubic-bezier(0.16,1,0.3,1))] motion-reduce:transition-none";
 
-export { markSlotClass } from "@/shared/lib/mark_slot";
+export { markSlotClass } from "@/shared/lib/markSlot";
 
 export { sidebarMarkSlotClass, faceSlotClass, chatSectionClass } from "@/features/spaces/sidebar";
 

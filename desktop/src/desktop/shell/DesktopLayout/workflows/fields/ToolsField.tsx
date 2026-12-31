@@ -11,12 +11,12 @@ import {
   SearchablePicker,
   Surface,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { BlockForm, ServiceInfo, ToolChoice } from "@misty/workflows";
 import { BlockIcon } from "@/desktop/shell/DesktopLayout/workflows/BlockIcon";
-import { newId } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
-import { serviceForm } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { newId } from "@/desktop/shell/DesktopLayout/workflows/workflowGraph";
+import { serviceForm } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 import { FormFields } from "./FormFields";
 import { ReferenceText } from "./ReferenceText";
 

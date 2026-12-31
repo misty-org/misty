@@ -1,8 +1,8 @@
 import { EngineSection } from "@/features/agents";
-import { ChannelsSection } from "@/features/engine-config/channels_section";
+import { ChannelsSection } from "@/features/engine-config/channelsSection";
 import { ClisSection } from "@/features/engine-config/clis";
 import { SettingsPageScope } from "@/features/settings";
-import type { HubSection as HubSectionId } from "@/shared/lib/hub_route";
+import type { HubSection as HubSectionId } from "@/shared/lib/hubRoute";
 import { HubColumn, HubSection } from "./HubColumn";
 import { HubSettingsBlocks } from "./HubSettings";
 

@@ -1,9 +1,9 @@
-import type { MemoryPlaceKind } from "@misty/work/memory/memory_types";
-import { GroupRow, RowGroup } from "@misty/ui-native";
+import type { MemoryPlaceKind } from "@misty/work/memory/memoryTypes";
+import { GroupRow, RowGroup } from "@misty-ui/mobile";
 import { ShieldCheck } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { usePermissions } from "@/model/permission_store";
-import { findPlaceRule, placeRuleSummary, type MatchedPlaceRule } from "./place_rules";
+import { usePermissions } from "@/model/permissionStore";
+import { findPlaceRule, placeRuleSummary, type MatchedPlaceRule } from "./placeRules";
 import { PlaceRuleSheet } from "./RuleRows";
 
 export { findPlaceRule, placeRuleSummary, type MatchedPlaceRule };

@@ -1,17 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import {
   archiveBuildThread,
   createBuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { ExternalTrackerPanel } from "./ExternalTrackerPanel";
-import { linkedTrackerThread } from "./task_workspace";
+import { linkedTrackerThread } from "./taskWorkspace";
 import {
   trackerLookup,
   trackedIssues,
   type TrackerStatus,
-} from "@misty/work/git/tracker_references";
+} from "@misty/work/git/trackerReferences";
 
 const host = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -20,7 +20,7 @@ const host = vi.hoisted(() => ({
   visit: vi.fn(),
 }));
 vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: host.open }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: host.open }));
 const scope = JSON.stringify(["person", "profile", "w", "a"]);
 const pane = (owner = scope) => (
   <TooltipProvider>

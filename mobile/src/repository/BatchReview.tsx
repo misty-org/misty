@@ -1,15 +1,17 @@
-import { Button, ConfirmSheet, Notice, RowGroup, SwitchRow, Text } from "@misty/ui-native";
+import { Button, ConfirmSheet, Notice, RowGroup, SwitchRow, Text } from "@misty-ui/mobile";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { phoneWord } from "@/shell/this_phone";
-import { postBatch, setBatch, unstage, type Review, type ReviewPlace } from "./review_store";
+import { phoneWord } from "@/shell/thisPhone";
+import { postBatch, setBatch, unstage, type Review, type ReviewPlace } from "./reviewStore";
 
 type Props = { place: ReviewPlace; review: Review };
-const waiting = (count: number) => (count === 1 ? "1 comment isn’t posted yet" : `${count} comments aren’t posted yet`);
+const waiting = (count: number) =>
+  count === 1 ? "1 comment isn’t posted yet" : `${count} comments aren’t posted yet`;
 
 /** Whether comments on a merge request can be held and posted together. */
-export const canBatch = ({ place, review }: Props) => place.pull.open && Boolean(review.snapshot?.gitlab);
+export const canBatch = ({ place, review }: Props) =>
+  place.pull.open && Boolean(review.snapshot?.gitlab);
 
 /** The comments that are waiting to go out together, over a file they can be on. */
 export function BatchBar({ place, review }: Props) {
@@ -20,10 +22,22 @@ export function BatchBar({ place, review }: Props) {
   return (
     <View className="gap-2 border-b-[0.5px] border-charcoal-border px-3 py-2">
       {problem ? <Notice tone="error" message={problem} /> : null}
-      <Text size="meta" tone="muted" className="px-1">{waiting(staged.length)}</Text>
+      <Text size="meta" tone="muted" className="px-1">
+        {waiting(staged.length)}
+      </Text>
       <View className="flex-row justify-end gap-2">
-        <Button variant="quiet" label="Clear" disabled={Boolean(doing)} onPress={() => setClearing(true)} />
-        <Button variant="primary" label={`Submit review (${staged.length})`} busy={Boolean(doing)} onPress={() => void run("submit", () => postBatch(place))} />
+        <Button
+          variant="quiet"
+          label="Clear"
+          disabled={Boolean(doing)}
+          onPress={() => setClearing(true)}
+        />
+        <Button
+          variant="primary"
+          label={`Submit review (${staged.length})`}
+          busy={Boolean(doing)}
+          onPress={() => void run("submit", () => postBatch(place))}
+        />
       </View>
       <ConfirmSheet
         open={clearing}

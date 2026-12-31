@@ -9,7 +9,7 @@ import {
   SettingsSection,
   Switch,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { SpaceTeamMcpServer } from "@/features/team-environment";
 
 export function TeamMcpServersSection({

@@ -1,9 +1,9 @@
 import { createElement, isValidElement } from "react";
-import { NavList, NavRow, OverflowFadeText, StateMark, Text } from "@misty/ui";
-import type { HubPart } from "@/shared/lib/hub_route";
+import { NavList, NavRow, OverflowFadeText, StateMark, Text } from "@misty-ui/desktop";
+import type { HubPart } from "@/shared/lib/hubRoute";
 import { useSpacesConnection } from "@/features/spaces";
 import { useSyncStatusStore, useSyncSummary } from "@/features/sync";
-import { hubParts } from "./hub_parts";
+import { hubParts } from "./hubParts";
 
 /** Vertical Hub navigation rail in the FramedPage start column. */
 export function HubSidebar({ part, onPart }: { part: HubPart; onPart(part: HubPart): void }) {

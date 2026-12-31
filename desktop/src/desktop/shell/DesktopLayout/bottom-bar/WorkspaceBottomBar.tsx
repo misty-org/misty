@@ -6,7 +6,7 @@ import { AgentDashboardHost } from "@/desktop/shell/DesktopLayout/usage/AgentDas
 import { ProxyStatus } from "./ServerStatusItems";
 import { UsageVisibilityOptions } from "./StatusUsage";
 import { RotateCcw } from "lucide-react";
-import { BottomBarModeContext } from "./bottom_bar_open_context";
+import { BottomBarModeContext } from "./bottomBarOpenContext";
 import {
   MenuCheckItem,
   MenuSeparator,
@@ -16,14 +16,14 @@ import {
   CustomizableBar,
   type BarItem,
   type BarLayout,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { BottomBarOpenContext, bottomBarItems } from "./BottomBarItems";
 import {
   bottomBarDefaults,
   bottomBarItemIds,
   useBottomBar,
   type BottomBarItemId,
-} from "./bottom_bar_store";
+} from "./bottomBarStore";
 
 type Side = "start" | "end";
 

@@ -26,12 +26,12 @@ import {
   TableRow,
   Text,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { Workflow } from "@misty/workflows";
-import { atText } from "./run_words";
-import { isUnfinished, useEditor, useEditorState, useWorkflow } from "./workflow_editor";
-import { asWorkflow } from "./workflow_graph";
-import { askHost, attempt, onWorkflowEvent, type Version } from "./workflow_host";
+import { atText } from "./runWords";
+import { isUnfinished, useEditor, useEditorState, useWorkflow } from "./workflowEditor";
+import { asWorkflow } from "./workflowGraph";
+import { askHost, attempt, onWorkflowEvent, type Version } from "./workflowHost";
 
 /** The versions of the workflow and which one is live. */
 export function DeployDialog({ onClose }: { onClose(): void }) {

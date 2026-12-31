@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useSpacesStore } from "@/features/spaces/core";
 import { useAgentAccountId } from "@/features/agents";
 import { startProfileWindow, switchSpaceWindow, useSpaceWindowStore } from "@/features/app-windows";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
 
 /** The Space a new window opens in. */
 const lastSpace = createDeviceSettingMap<string>({

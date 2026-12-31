@@ -1,4 +1,4 @@
-import { ConfirmSheet, Field } from "@misty/ui-native";
+import { ConfirmSheet, Field } from "@misty-ui/mobile";
 import { useState } from "react";
 
 /** Asks for a name: of something new, or another one for something that has one. */
@@ -32,8 +32,27 @@ export function NameSheet({
   }
   const typed = name.trim();
   return (
-    <ConfirmSheet open={open} onClose={onClose} title={title} confirm={confirm} disabled={!typed || (!keeps && typed === start)} onConfirm={() => onConfirm(typed)}>
-      {(submit) => <Field label="Name" value={name} onChangeText={setName} placeholder={placeholder} maxLength={limit} autoFocus selectTextOnFocus returnKeyType="done" onSubmitEditing={submit} />}
+    <ConfirmSheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      confirm={confirm}
+      disabled={!typed || (!keeps && typed === start)}
+      onConfirm={() => onConfirm(typed)}
+    >
+      {(submit) => (
+        <Field
+          label="Name"
+          value={name}
+          onChangeText={setName}
+          placeholder={placeholder}
+          maxLength={limit}
+          autoFocus
+          selectTextOnFocus
+          returnKeyType="done"
+          onSubmitEditing={submit}
+        />
+      )}
     </ConfirmSheet>
   );
 }

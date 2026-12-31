@@ -1,12 +1,12 @@
-import { putTurns, saveConversation } from "@misty/work/conversation/conversations_api";
+import { putTurns, saveConversation } from "@misty/work/conversation/conversationsApi";
 import {
   compactTurn,
   turnIsOver,
   turnStartedAt,
   type ConversationTurn,
-} from "@misty/work/conversation/saved_turns";
-import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engine_names";
-import { itemEvent } from "@misty/work/turns/recorded_items";
+} from "@misty/work/conversation/savedTurns";
+import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engineNames";
+import { itemEvent } from "@misty/work/turns/recordedItems";
 import {
   AgentLogo,
   BottomSheet,
@@ -17,17 +17,17 @@ import {
   OptionRow,
   SectionHeading,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { useAgents } from "@/model/agent_store";
+import { useAgents } from "@/model/agentStore";
 import { useDoing } from "@/model/asked";
 import { server } from "@/model/server";
 import { blankConversation, useStore } from "@/model/store";
-import { newId } from "@/model/turn_events";
+import { newId } from "@/model/turnEvents";
 import type { Conversation } from "@/model/types";
-import { useWorkspaces } from "@/model/workspace_store";
+import { useWorkspaces } from "@/model/workspaceStore";
 import type { PagesNavigation } from "@/shell/pages";
 import { WorkspaceOptions } from "@/workspaces/WorkspaceOptions";
 
@@ -43,7 +43,9 @@ function cloneTurnsUpTo(
   targetConversationId: string,
   targetWorkspaceId: string,
 ): ConversationTurn[] {
-  const cutoff = atTurn ? turns.findIndex((item) => item.run.id === atTurn.run.id) : turns.length - 1;
+  const cutoff = atTurn
+    ? turns.findIndex((item) => item.run.id === atTurn.run.id)
+    : turns.length - 1;
   const chosen = (cutoff >= 0 ? turns.slice(0, cutoff + 1) : [...turns]).filter((turn) =>
     turnIsOver(turn.status),
   );
@@ -57,7 +59,11 @@ function cloneTurnsUpTo(
         workspace_id: targetWorkspaceId,
       },
       events: turn.events.map((event) => {
-        if (event.kind === itemEvent && event.payload.item && typeof event.payload.item === "object") {
+        if (
+          event.kind === itemEvent &&
+          event.payload.item &&
+          typeof event.payload.item === "object"
+        ) {
           return {
             ...event,
             run_id: clonedRunId,
@@ -114,9 +120,7 @@ export function ForkConversationSheet({
   const agents = useAgents((state) => state.agents[computer?.id ?? ""]);
   const missing = (id: EngineId) =>
     agents?.value?.find((agent) => agent.id === id)?.installed === false;
-  const engine = missing(pickedEngine)
-    ? OFFERED_ENGINES.find((id) => !missing(id))
-    : pickedEngine;
+  const engine = missing(pickedEngine) ? OFFERED_ENGINES.find((id) => !missing(id)) : pickedEngine;
 
   useEffect(() => {
     if (open && computer?.online) void useAgents.getState().loadAgents(computer.id);
@@ -230,7 +234,9 @@ export function ForkConversationSheet({
           <OptionRow
             key={id}
             label={ENGINE_NAMES[id]}
-            detail={missing(id) ? `Not installed on ${computer?.name ?? "that computer"}` : undefined}
+            detail={
+              missing(id) ? `Not installed on ${computer?.name ?? "that computer"}` : undefined
+            }
             disabled={missing(id)}
             mark={<AgentLogo agent={id} />}
             selected={id === engine}

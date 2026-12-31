@@ -1,11 +1,19 @@
-import { typedRepository } from "@misty/work/tasks/team_source";
-import { Button, ButtonPair, ChoiceGroup, Field, FormBody, Notice, PageHeader } from "@misty/ui-native";
+import { typedRepository } from "@misty/work/tasks/teamSource";
+import {
+  Button,
+  ButtonPair,
+  ChoiceGroup,
+  Field,
+  FormBody,
+  Notice,
+  PageHeader,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useChats } from "@/model/chat_store";
-import { tasksApi, useTasks } from "@/model/task_store";
+import { useChats } from "@/model/chatStore";
+import { tasksApi, useTasks } from "@/model/taskStore";
 import type { Pages } from "@/shell/pages";
 
 type Source = "blank" | "github" | "url";
@@ -32,7 +40,11 @@ export function NewTeamScreen({ navigation }: NativeStackScreenProps<Pages, "New
     setTried(true);
     if (!ready || found?.problem) return;
     void run("create", async () => {
-      const team = await tasksApi.createTeam(spaceId, { name: called, description: description.trim() || undefined, repository_url: found?.url });
+      const team = await tasksApi.createTeam(spaceId, {
+        name: called,
+        description: description.trim() || undefined,
+        repository_url: found?.url,
+      });
       await useTasks.getState().load();
       useTasks.getState().show(team.id);
       navigation.popToTop();
@@ -48,13 +60,28 @@ export function NewTeamScreen({ navigation }: NativeStackScreenProps<Pages, "New
           <>
             {problem ? <Notice tone="error" message={problem} /> : null}
             <ButtonPair>
-              <Button size="lg" variant="quiet" label="Cancel" disabled={Boolean(doing)} onPress={navigation.goBack} />
-              <Button size="lg" variant="primary" label="Create" busy={Boolean(doing)} disabled={!ready} onPress={create} />
+              <Button
+                size="lg"
+                variant="quiet"
+                label="Cancel"
+                disabled={Boolean(doing)}
+                onPress={navigation.goBack}
+              />
+              <Button
+                size="lg"
+                variant="primary"
+                label="Create"
+                busy={Boolean(doing)}
+                disabled={!ready}
+                onPress={create}
+              />
             </ButtonPair>
           </>
         }
       >
-        <View className="px-3"><ChoiceGroup label="Start from" value={source} options={sources} onChange={setSource} /></View>
+        <View className="px-3">
+          <ChoiceGroup label="Start from" value={source} options={sources} onChange={setSource} />
+        </View>
         {found ? (
           <View className="px-3">
             <Field
@@ -72,8 +99,24 @@ export function NewTeamScreen({ navigation }: NativeStackScreenProps<Pages, "New
             />
           </View>
         ) : null}
-        <View className="px-3"><Field label="Name" value={name} onChangeText={setName} placeholder={found?.name || "Storefront"} maxLength={80} /></View>
-        <View className="px-3"><Field multiline label="Description (optional)" value={description} onChangeText={setDescription} maxLength={4000} /></View>
+        <View className="px-3">
+          <Field
+            label="Name"
+            value={name}
+            onChangeText={setName}
+            placeholder={found?.name || "Storefront"}
+            maxLength={80}
+          />
+        </View>
+        <View className="px-3">
+          <Field
+            multiline
+            label="Description (optional)"
+            value={description}
+            onChangeText={setDescription}
+            maxLength={4000}
+          />
+        </View>
       </FormBody>
     </View>
   );

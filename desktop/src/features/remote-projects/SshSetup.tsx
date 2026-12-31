@@ -11,8 +11,8 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
-import { installSshProjectHost, type RemoteTargetHealth } from "./remote_project_transport";
+} from "@misty-ui/desktop";
+import { installSshProjectHost, type RemoteTargetHealth } from "./remoteProjectTransport";
 
 /** Whether Misty has to be set up or updated on this server before anything opens there. */
 export const needsSshSetup = ({ sshProbe }: RemoteTargetHealth): boolean =>

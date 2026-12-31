@@ -7,8 +7,8 @@ import {
   Prose,
   ProseCode,
   type CodeLanguage as BlockLanguage,
-} from "@misty/ui";
-import { codeLanguage } from "@/shared/lib/highlight/code_languages";
+} from "@misty-ui/desktop";
+import { codeLanguage } from "@/shared/lib/highlight/codeLanguages";
 
 // Each token is an element, so a very long file stays in one color instead of freezing the pane.
 const COLORED_MAX = 60_000;
@@ -33,7 +33,7 @@ function useTokens(code: string, language: string | undefined) {
   useEffect(() => {
     if (!language || code.length > COLORED_MAX) return;
     let live = true;
-    void import("@/shared/lib/highlight/shiki_highlighter")
+    void import("@/shared/lib/highlight/shikiHighlighter")
       .then(({ tokenize }) => tokenize(code, language))
       .then(
         (lines) => live && setColored({ code, language, lines }),

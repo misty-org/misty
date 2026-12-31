@@ -8,11 +8,11 @@ import {
   Surface,
   Text,
   Tooltip,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { BotResultsDashboard } from "@/desktop/shell/DesktopLayout/bots/BotResultsDashboard";
-import { atText, runState, tookText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
-import type { Run } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { openChat } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+import { atText, runState, tookText } from "@/desktop/shell/DesktopLayout/workflows/runWords";
+import type { Run } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { openChat } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
 
 const parts = [
   { key: "done", label: "Done", fill: "bg-tone-green" },

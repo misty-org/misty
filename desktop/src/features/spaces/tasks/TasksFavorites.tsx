@@ -1,12 +1,18 @@
 import { StarOff } from "lucide-react";
-import { MenuItem, TagDot, TaskStatusMark, usePointerReorder, type MenuIcon } from "@misty/ui";
+import {
+  MenuItem,
+  TagDot,
+  TaskStatusMark,
+  usePointerReorder,
+  type MenuIcon,
+} from "@misty-ui/desktop";
 import { cycleName } from "@misty/work/tasks/cycles";
-import type { TaskFavorite } from "@misty/work/tasks/project_types";
-import { sameScope, type TaskScope } from "./task_scope";
+import type { TaskFavorite } from "@misty/work/tasks/projectTypes";
+import { sameScope, type TaskScope } from "./taskScope";
 import { PlaceRow, PlaceSection } from "./TasksSidebarRow";
 import { CycleIcon, ProjectMark, TeamMark, ViewMark } from "./ToneIcon";
-import type { TaskPageActions } from "./use_task_page_actions";
-import type { TasksPageState } from "./use_tasks_page_state";
+import type { TaskPageActions } from "./useTaskPageActions";
+import type { TasksPageState } from "./useTasksPageState";
 
 interface FavoriteRow {
   favorite: TaskFavorite;

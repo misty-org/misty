@@ -175,6 +175,11 @@ fn calendar_items() -> Value {
                     "additionalProperties": true,
                 },
                 "link": { "type": "string" },
+                "location": text("Where it is"),
+                "reminder_minutes": {
+                    "type": "integer",
+                    "description": "How long before the start to remind the owner. 0 is never. Left out, it is as their settings say",
+                },
                 "source_site": { "type": "string" },
                 "source_id": { "type": "string" },
                 "linked_due_id": text("The due_item a work_session is for"),

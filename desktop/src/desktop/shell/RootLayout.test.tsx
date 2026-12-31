@@ -34,13 +34,13 @@ vi.mock("@/features/settings", () => ({ useDocumentAppAppearance: () => undefine
 vi.mock("@/setup/ShortcutRuntime", () => ({ ShortcutRuntime: () => null }));
 vi.mock("@/features/agents", () => ({ HostAlerts: () => null }));
 vi.mock("@/features/app-windows", () => ({ TrayVisibility: () => null }));
-vi.mock("@/shared/hooks/use_app_zoom", () => ({ useAppZoom: () => host.zoom }));
+vi.mock("@/shared/hooks/useAppZoom", () => ({ useAppZoom: () => host.zoom }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.tauri }));
 vi.mock("@/shared/platform/os", () => ({
   platform: () => "macos",
   browserAvailable: () => true,
 }));
-vi.mock("@/routing/deep_links", () => ({ installMistyDeepLinkHandler: host.install }));
+vi.mock("@/routing/deepLinks", () => ({ installMistyDeepLinkHandler: host.install }));
 
 const { RootLayout } = await import("./RootLayout");
 

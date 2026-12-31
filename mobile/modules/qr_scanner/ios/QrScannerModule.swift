@@ -372,11 +372,11 @@ private final class CameraUnavailable: Exception, @unchecked Sendable {
 }
 
 private final class ScanFailed: Exception, @unchecked Sendable {
-  private let message: String
-  init(_ message: String) {
-    self.message = message
+  private let said: String
+  init(_ said: String) {
+    self.said = said
     super.init()
   }
   override var code: String { "ERR_QR_SCAN_FAILED" }
-  override var reason: String { message }
+  override var reason: String { said }
 }

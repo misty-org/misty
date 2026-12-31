@@ -1,12 +1,12 @@
-import { createHostConnection, hostMessageTypes, type HostStreamHandlers } from "@misty/work/host/host_connection";
-import { setHostTransport, type HostTransport } from "@misty/work/host/host_requests";
+import { createHostConnection, hostMessageTypes, type HostStreamHandlers } from "@misty/work/host/hostConnection";
+import { setHostTransport, type HostTransport } from "@misty/work/host/hostRequests";
 import { Refused } from "@misty/work/host/refused";
-import { createLiveConnection, type LiveSocket, type LiveState } from "@misty/work/realtime/live_connection";
-import type { SpaceEvent } from "@misty/work/realtime/live_types";
+import { createLiveConnection, type LiveSocket, type LiveState } from "@misty/work/realtime/liveConnection";
+import type { SpaceEvent } from "@misty/work/realtime/liveTypes";
 import { AppState } from "react-native";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { useAccount } from "./account_store";
+import { useAccount } from "./accountStore";
 import { keptOnPhone } from "./kept";
 import { currentApiBase, server, ServerError, signHostProof } from "./server";
 

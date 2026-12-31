@@ -10,7 +10,7 @@ import {
   CommandSeparator,
   Popover,
   PopoverContent,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { TaskPeople } from "./TaskFace";
 import { DateCondition } from "./TaskDateCondition";
 import { optionIcon, subjectIcon } from "./TaskIcons";
@@ -30,14 +30,14 @@ import {
   subjectName,
   type FilterFrom,
   type FilterOption,
-} from "@misty/work/tasks/task_filters";
+} from "@misty/work/tasks/taskFilters";
 import {
   fieldSubject,
   setSubject,
   type FilterSubject,
   type TaskFilter,
-} from "@misty/work/tasks/task_view";
-import type { TeamSetup, SpaceTask } from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskView";
+import type { TeamSetup, SpaceTask } from "@misty/work/tasks/taskTypes";
 
 export interface TaskFilterProps {
   filter: TaskFilter;

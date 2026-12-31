@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, ButtonStack, Field, Input, PaneLoading } from "@misty/ui";
-import { claimServer } from "@misty/work/account/server_info";
+import { Button, ButtonStack, Field, Input, PaneLoading } from "@misty-ui/desktop";
+import { claimServer } from "@misty/work/account/serverInfo";
 import { apiRequest } from "@/api/client/request";
-import { chooseServer, currentAPIBase } from "@/api/deployment/server_choice";
+import { chooseServer, currentAPIBase } from "@/api/deployment/serverChoice";
 import { OwnerCodeForm, useAuth } from "@/features/account";
 import { errorText } from "@/shared/lib/format";
 import { Problems } from "./Problems";
-import { serverWizard } from "./server_wizard";
+import { serverWizard } from "./serverWizard";
 
 /** The one-time code from the server. Without SSH, the person runs a command there and types it. */
 function useOwnerCode(address: string) {

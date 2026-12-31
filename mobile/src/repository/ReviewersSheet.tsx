@@ -1,16 +1,46 @@
-import { combineReviewers, isTeam, loginKey, reviewerCandidateKey, type ReviewerCatalog, type ReviewerPerson } from "@misty/ui/review";
-import { askApp } from "@misty/work/host/app_requests";
-import type { ForgePullRequest } from "@misty/work/git/repository_types";
-import { Avatar, BottomSheet, Button, ButtonPair, Notice, OptionRow, SearchField, SectionHeading, Spinner, Text } from "@misty/ui-native";
+import {
+  combineReviewers,
+  isTeam,
+  loginKey,
+  reviewerCandidateKey,
+  type ReviewerCatalog,
+  type ReviewerPerson,
+} from "@misty-ui/shared/review";
+import { askApp } from "@misty/work/host/appRequests";
+import type { ForgePullRequest } from "@misty/work/git/repositoryTypes";
+import {
+  Avatar,
+  BottomSheet,
+  Button,
+  ButtonPair,
+  Notice,
+  OptionRow,
+  SearchField,
+  SectionHeading,
+  Spinner,
+  Text,
+} from "@misty-ui/mobile";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { askWorkspace, useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
 import { useWorkspace } from "./AskedPage";
-import { providerOf } from "./forge_item";
+import { providerOf } from "./forgeItem";
 
 /** Asks people to review a pull request, or takes that back. */
-export function ReviewersSheet({ open, pull, headSha, workspaceId, onClose }: { open: boolean; pull: ForgePullRequest; headSha: string; workspaceId: string; onClose: () => void }) {
+export function ReviewersSheet({
+  open,
+  pull,
+  headSha,
+  workspaceId,
+  onClose,
+}: {
+  open: boolean;
+  pull: ForgePullRequest;
+  headSha: string;
+  workspaceId: string;
+  onClose: () => void;
+}) {
   const { computer } = useWorkspace(workspaceId);
   const [catalog, setCatalog] = useState<ReviewerCatalog>();
   const [unread, setUnread] = useState<string>();
@@ -25,7 +55,13 @@ export function ReviewersSheet({ open, pull, headSha, workspaceId, onClose }: { 
       setUnread(undefined);
       try {
         const page = (before?.page ?? 0) + 1;
-        const found = await askApp(computerId, "pulls.reviewers", { workspace: workspaceId, number, url, headSha, page });
+        const found = await askApp(computerId, "pulls.reviewers", {
+          workspace: workspaceId,
+          number,
+          url,
+          headSha,
+          page,
+        });
         setCatalog(combineReviewers({ author, provider }, page, found, before));
       } catch (reason) {
         setCatalog(undefined);
@@ -50,7 +86,12 @@ export function ReviewersSheet({ open, pull, headSha, workspaceId, onClose }: { 
     if (!catalog || !viewer || doing) return;
     void run(reviewerCandidateKey(person), async () => {
       try {
-        await askWorkspace(workspaceId, "pulls.reviewer", { number, url, headSha, change: { viewer, expected: catalog.requested, person, page, action } });
+        await askWorkspace(workspaceId, "pulls.reviewer", {
+          number,
+          url,
+          headSha,
+          change: { viewer, expected: catalog.requested, person, page, action },
+        });
       } finally {
         await read();
       }
@@ -78,28 +119,71 @@ export function ReviewersSheet({ open, pull, headSha, workspaceId, onClose }: { 
       onClose={onClose}
       title="Reviewers"
       footer={
-        <ButtonPair className="px-3 pt-2">{[
-          ...(catalog?.hasMore && catalog.page < 100 ? [<Button key="more" size="lg" variant="quiet" label="Load more" disabled={Boolean(doing)} onPress={() => void read(catalog)} />] : []),
-          <Button key="done" size="lg" variant="secondary" label="Done" onPress={onClose} />,
-        ]}</ButtonPair>
+        <ButtonPair className="px-3 pt-2">
+          {[
+            ...(catalog?.hasMore && catalog.page < 100
+              ? [
+                  <Button
+                    key="more"
+                    size="lg"
+                    variant="quiet"
+                    label="Load more"
+                    disabled={Boolean(doing)}
+                    onPress={() => void read(catalog)}
+                  />,
+                ]
+              : []),
+            <Button key="done" size="lg" variant="secondary" label="Done" onPress={onClose} />,
+          ]}
+        </ButtonPair>
       }
     >
-      <SearchField label={catalog?.teamsAvailable ? "Find a person or team" : "Find a person"} value={query} onChangeText={setQuery} className="mx-3 mb-2" />
+      <SearchField
+        label={catalog?.teamsAvailable ? "Find a person or team" : "Find a person"}
+        value={query}
+        onChangeText={setQuery}
+        className="mx-3 mb-2"
+      />
       {problem ? <Notice tone="error" message={problem} className="mx-3 mb-2" /> : null}
       {unread ? (
-        <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void read() }} className="mx-3" />
+        <Notice
+          tone="error"
+          message={unread}
+          action={{ label: "Try again", onPress: () => void read() }}
+          className="mx-3"
+        />
       ) : !catalog ? (
-        <View className="items-center py-6"><Spinner label="Reading the reviewers" /></View>
+        <View className="items-center py-6">
+          <Spinner label="Reading the reviewers" />
+        </View>
       ) : (
         <>
-          {catalog.viewer ? null : <Notice message={`Sign in to ${provider} on the computer to ask for reviews.`} className="mx-3 mb-2" />}
-          {provider === "GitHub" && catalog.teamsAvailable === false ? <Notice message="GitHub couldn’t list this repository’s teams. The ones already asked are still shown." className="mx-3 mb-2" /> : null}
+          {catalog.viewer ? null : (
+            <Notice
+              message={`Sign in to ${provider} on the computer to ask for reviews.`}
+              className="mx-3 mb-2"
+            />
+          )}
+          {provider === "GitHub" && catalog.teamsAvailable === false ? (
+            <Notice
+              message="GitHub couldn’t list this repository’s teams. The ones already asked are still shown."
+              className="mx-3 mb-2"
+            />
+          ) : null}
           {asked.length ? <SectionHeading title="Asked to review" /> : null}
           {asked.map((person) => row(person, 1, true))}
           {more.length ? <SectionHeading title="Can be asked" /> : null}
           {more.map(({ person, page }) => row(person, page, false))}
-          {asked.length || more.length ? null : <Text tone="muted" className="p-6 text-center">Nobody matches.</Text>}
-          {catalog.viewer ? <Text size="meta" tone="muted" className="px-4 pt-3">They are asked by @{catalog.viewer.login}, and {provider} may notify them.</Text> : null}
+          {asked.length || more.length ? null : (
+            <Text tone="muted" className="p-6 text-center">
+              Nobody matches.
+            </Text>
+          )}
+          {catalog.viewer ? (
+            <Text size="meta" tone="muted" className="px-4 pt-3">
+              They are asked by @{catalog.viewer.login}, and {provider} may notify them.
+            </Text>
+          ) : null}
         </>
       )}
     </BottomSheet>

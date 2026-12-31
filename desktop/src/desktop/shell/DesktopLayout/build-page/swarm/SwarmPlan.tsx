@@ -18,9 +18,9 @@ import {
   Text,
   useConfirmDelete,
   type ActionBarItem,
-} from "@misty/ui";
-import { formatTokens } from "@misty/work/conversation/chat_usage";
-import { agentIdOf, engineName } from "@misty/work/engines/engine_names";
+} from "@misty-ui/desktop";
+import { formatTokens } from "@misty/work/conversation/chatUsage";
+import { agentIdOf, engineName } from "@misty/work/engines/engineNames";
 import {
   arrangeSwarm,
   removeSwarmPart,
@@ -30,8 +30,8 @@ import {
   type SwarmDetails,
   type SwarmPart,
 } from "@misty/work/build/swarms";
-import { partMark, partWords } from "./swarm_words";
-import { useSavedText, useSwarmAction, useSwarmRead, type SwarmPlace } from "./use_swarms";
+import { partMark, partWords } from "./swarmWords";
+import { useSavedText, useSwarmAction, useSwarmRead, type SwarmPlace } from "./useSwarms";
 
 const over = (part: SwarmPart) =>
   ["done", "blocked", "failed", "stopped", "idle", "held"].includes(part.state);

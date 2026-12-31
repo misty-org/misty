@@ -16,9 +16,9 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { TagDot, tagToneName } from "@misty/ui";
+import { TagDot, tagToneName } from "@misty-ui/desktop";
 import type { Album, Places, Source, SourcePlaces } from "@/features/file-access";
-import { pathSegments } from "@/features/file-manager/views/browser_parts";
+import { pathSegments } from "@/features/file-manager/views/browserParts";
 import type { FilesPlace } from "@/features/file-manager/model";
 
 export const listIcons = {

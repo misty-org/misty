@@ -26,7 +26,7 @@ import {
   ContextMenuTrigger,
   MenuItem,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { browserAvailable } from "@/shared/platform/os";
 import { isMacPlatform, isPathUnder, probePath } from "./links";
 import {
@@ -35,10 +35,10 @@ import {
   openTerminalUrlInBrowser,
   resolveTerminalPath,
   resolveTerminalUrl,
-} from "./open_target";
-import type { Direction } from "./tile_layout";
-import { filesAPI } from "@/features/agents/context-panel/files/files_api";
-import { TerminalDraftAccess } from "./terminal_selection";
+} from "./openTarget";
+import type { Direction } from "./tileLayout";
+import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
+import { TerminalDraftAccess } from "./terminalSelection";
 
 const revealLabel = () =>
   isMacPlatform()

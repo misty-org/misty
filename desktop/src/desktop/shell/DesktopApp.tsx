@@ -3,7 +3,7 @@ import { RouterProvider } from "react-router-dom";
 import { router } from "@/routing/RouteConfig";
 import { UnsavedQuitGuard } from "@/features/app-windows";
 import { NativeWindowSetup } from "./NativeWindowSetup";
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 import { ConfirmActionHost } from "@/setup/ConfirmActionHost";
 import { settingsBoolean, useSettingsStore } from "@/features/settings";
 

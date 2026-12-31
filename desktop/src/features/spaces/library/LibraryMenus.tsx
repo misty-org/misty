@@ -21,13 +21,13 @@ import {
   MenuSeparator,
   MenuSubmenu,
   Text,
-} from "@misty/ui";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { DOC_TYPE_LIST, docTypeMeta } from "@/features/spaces/artifacts/doc_types";
-import { roomOf } from "@/features/spaces/rooms/room_kinds";
+} from "@misty-ui/desktop";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { DOC_TYPE_LIST, docTypeMeta } from "@/features/spaces/artifacts/docTypes";
+import { roomOf } from "@/features/spaces/rooms/roomKinds";
 import { useLibrary } from "./LibraryProvider";
-import { newKinds, type NewPlace } from "./library_new";
-import { isShared, kindOf, titleOf } from "./library_shelf";
+import { newKinds, type NewPlace } from "./libraryNew";
+import { isShared, kindOf, titleOf } from "./libraryShelf";
 
 export const ItemIcon = ({ item }: { item: Artifact }) => {
   const typed = docTypeMeta(item.doc_type);

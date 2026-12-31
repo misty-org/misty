@@ -10,17 +10,17 @@ import {
   CallTile,
   LobbyFaces,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useMemberPicture, useSpacesStore, useVoicePresence } from "@/features/spaces";
-import { useSignedInUserId } from "@/shared/lib/signed_in_account";
-import { personInitials } from "@/shared/lib/person_initials";
-import { personTone } from "@/shared/lib/person_tone";
-import { useCallAudio } from "@misty/work/calls/call_audio";
+import { useSignedInUserId } from "@/shared/lib/signedInAccount";
+import { personInitials } from "@/shared/lib/personInitials";
+import { personTone } from "@/shared/lib/personTone";
+import { useCallAudio } from "@misty/work/calls/callAudio";
 import { MicrophoneMenu } from "./CallAudioControls";
 import { DeviceChoices } from "./DeviceChoices";
-import { whoIsHere } from "@misty/work/calls/call_words";
+import { whoIsHere } from "@misty/work/calls/callWords";
 import { OwnCallFace, useOwnCallName } from "./OwnCallFace";
-import { useSavedCamera } from "./call_devices";
+import { useSavedCamera } from "./callDevices";
 
 const nobody: string[] = [];
 

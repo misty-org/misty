@@ -7,18 +7,18 @@ import {
   Text,
   Textarea,
   type SourceControlToolStatus,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
 import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@/features/settings";
 import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { sourceControlValues } from "@/features/settings/source_control";
+import { sourceControlValues } from "@/features/settings/sourceControl";
 import {
   maxInstructions,
   readInstructions,
   saveInstructions,
   useInstructionScope,
   type InstructionKind,
-} from "./source_instructions";
+} from "./sourceInstructions";
 
 function LocalTools() {
   const [status, setStatus] = useState<SourceControlToolStatus>();

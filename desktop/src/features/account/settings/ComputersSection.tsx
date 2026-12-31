@@ -9,20 +9,20 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, MenuItem, PaneLoading, Text, notify } from "@misty/ui";
+import { Button, MenuItem, PaneLoading, Text, notify } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { DeviceEnvironmentDialog } from "./DeviceEnvironmentDialog";
 import { EnvironmentSyncDialog } from "./EnvironmentSyncPanel";
 import { AddComputerDialog } from "./AddComputerDialog";
 import { ManageHostDialog } from "./ManageHostDialog";
 import { RemoveDeviceDialog, type RemovableDeviceTarget } from "./RemoveDeviceDialog";
-import type { AccountDeviceRow } from "@/features/account/api/account_types";
+import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
 import {
   computerDevicesOf,
   installRemoteControlRealtime,
   useHostsStore,
-} from "@/features/account/devices/remote_control";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
+} from "@/features/account/devices/remoteControl";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
 import { LiveHostPanel, useLiveHost } from "@/features/account/devices/LiveHost";
 import { errorText } from "@/shared/lib/format";
 

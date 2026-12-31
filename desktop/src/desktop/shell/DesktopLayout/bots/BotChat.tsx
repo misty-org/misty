@@ -7,14 +7,14 @@ import {
   ComposerStatusRow,
   composerScrollClass,
   notify,
-} from "@misty/ui";
-import type { BotFactData, BotJobRecord } from "@misty/work/bots/bot_job_types";
-import { mentionOf } from "@misty/work/bots/bot_mentions";
-import { isWakePrompt } from "@misty/work/conversation/went_on";
-import { botRunId, type QueuedMessage } from "@misty/work/host/queued_messages";
+} from "@misty-ui/desktop";
+import type { BotFactData, BotJobRecord } from "@misty/work/bots/botJobTypes";
+import { mentionOf } from "@misty/work/bots/botMentions";
+import { isWakePrompt } from "@misty/work/conversation/wentOn";
+import { botRunId, type QueuedMessage } from "@misty/work/host/queuedMessages";
 import { useOpenQuestions } from "@/features/agents";
 import { ChatFind, botChatFindKey } from "@/features/chat-find";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import {
   AgentConversationTranscript,
   ChatEndedNote,
@@ -25,24 +25,24 @@ import {
   useWaitingAgents,
   type TurnAnswers,
 } from "@/features/agents/transcript";
-import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
+import { AgentWorkspaceFrame } from "@/features/agents/workScreens";
 import type { StoredBotRecord } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { errorText } from "@/shared/lib/format";
-import { useChatFiles } from "@/desktop/shell/DesktopLayout/build-page/workspaces/chat_files";
+import { useChatFiles } from "@/desktop/shell/DesktopLayout/build-page/workspaces/chatFiles";
 import { useChatReply } from "@/desktop/shell/DesktopLayout/build-page/workspaces/UseChatReply";
-import { useSetSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
-import { useTranscriptScroll } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_transcript_scroll";
+import { useSetSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useSessionDraft";
+import { useTranscriptScroll } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useTranscriptScroll";
 import { WorkspacePromptQueue } from "@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspacePromptQueue";
-import { changeBot } from "./bot_cards";
-import { refreshWaiting } from "./bot_chats";
-import { useBotControllerStore } from "./bot_controller";
-import { buildBotThread, shownPrompt } from "./bot_thread_transcript";
+import { changeBot } from "./botCards";
+import { refreshWaiting } from "./botChats";
+import { useBotControllerStore } from "./botController";
+import { buildBotThread, shownPrompt } from "./botThreadTranscript";
 import { BotComposer } from "./BotComposer";
 import { BotJobCards } from "./BotJobCards";
 import { BotMentionReply } from "./BotMentionReply";
 import { QuestionCard } from "./BotQuestions";
-import { offlineLine, useBotChat } from "./use_bot_chat";
+import { offlineLine, useBotChat } from "./useBotChat";
 import { useBotComposer } from "./UseBotComposer";
 import {
   BotSimpleBubbleTranscript,
@@ -50,8 +50,8 @@ import {
   extractNextSteps,
 } from "./BotChatEnhancements";
 import { AgentProposalAndSecretCards } from "@/features/agents/transcript";
-import { AgentVoiceCallBar } from "@/features/agents/voice_calls";
-import type { BotComputer } from "./use_computers";
+import { AgentVoiceCallBar } from "@/features/agents/voiceCalls";
+import type { BotComputer } from "./useComputers";
 
 /** A Bot asks through its own question cards, so no turn takes an answer in place. */
 const noAnswers: TurnAnswers = {

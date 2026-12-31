@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { dockLeaves, useWorkspaceStore, type WorkspacePane } from "@/features/app-windows";
 import { liftPanePresentation } from "@/features/app-windows";
-import { usePointerDrag } from "@misty/ui";
+import { usePointerDrag } from "@misty-ui/desktop";
 import { paneViewLabel } from "@/features/app-windows";
 import { usePaneSwapMode, type PaneSwapDirection } from "@/features/app-windows";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { cn, Portal, Surface } from "@misty/ui";
+import { cn, Portal, Surface } from "@misty-ui/desktop";
 
 const arrowDirections: Record<string, PaneSwapDirection> = {
   ArrowLeft: "left",

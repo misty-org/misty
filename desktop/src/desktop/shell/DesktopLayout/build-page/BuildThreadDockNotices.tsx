@@ -9,24 +9,24 @@ import {
 } from "@/features/agents/transcript";
 import { MachineLine } from "./machine/MachineLine";
 import { SharedChatTypingBar } from "./shared/SharedChatTypingBar";
-import { updateBuildThread, type BuildThread } from "./build_threads";
+import { updateBuildThread, type BuildThread } from "./buildThreads";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
-import { AgentVoiceCallBar } from "@/features/agents/voice_calls";
-import { showWorkspaceShell } from "./workspaces/workspace_terminals";
+import { AgentVoiceCallBar } from "@/features/agents/voiceCalls";
+import { showWorkspaceShell } from "./workspaces/workspaceTerminals";
 import { RoutingCountdownCard } from "@/features/agents/routing";
 import { LowUsageBanner } from "@/desktop/shell/DesktopLayout/bottom-bar/LowUsageBanner";
 import { BuildAgentReadinessBanner } from "./BuildAgentReadinessBanner";
 import { LoopBar } from "./composer/LoopBar";
 import { SwarmBar } from "./swarm/SwarmBar";
 import { ChatLimitBar } from "./list/ChatLimit";
-import type { useBuildThreadSender } from "./use_build_thread_send";
+import type { useBuildThreadSender } from "./useBuildThreadSend";
 import { ThreadDeviceNotices } from "./workspaces/ChatDeviceNotices";
 import { ChatQuestions } from "./workspaces/ChatQuestions";
 import { runRemoteSideQuestion } from "./workspaces/UseChatReply";
-import type { useWorkspaceAgentLauncher } from "./workspaces/use_workspace_agent_launcher";
-import type { useWorkspaceStructuredSession } from "./workspaces/use_workspace_structured_session";
-import type { workspaceAgentProfile } from "./workspaces/workspace_agent_profile";
-import { localPlatformInfo } from "./workspaces/workspace_session_support";
+import type { useWorkspaceAgentLauncher } from "./workspaces/useWorkspaceAgentLauncher";
+import type { useWorkspaceStructuredSession } from "./workspaces/useWorkspaceStructuredSession";
+import type { workspaceAgentProfile } from "./workspaces/workspaceAgentProfile";
+import { localPlatformInfo } from "./workspaces/workspaceSessionSupport";
 import { WorkspacePromptQueue } from "./workspaces/WorkspacePromptQueue";
 
 /** What stands between a thread's messages and its composer: questions, bars, the queue and notices. */

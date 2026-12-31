@@ -1,18 +1,31 @@
-import { afterSheet, ActionSheet, ConfirmSheet, Field, FileKindMark, Icon } from "@misty/ui-native";
+import { afterSheet, ActionSheet, ConfirmSheet, Field, FileKindMark, Icon } from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
-import { Clock, Info, Library, Lock, MessageSquare, PencilLine, Plus, Share, ShieldCheck, Trash2, Upload, UsersRound } from "lucide-react-native";
+import {
+  Clock,
+  Info,
+  Library,
+  Lock,
+  MessageSquare,
+  PencilLine,
+  Plus,
+  Share,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  UsersRound,
+} from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { reasonOf } from "@/model/reason";
-import { latest, useLibrary, versionCount } from "@/model/library_store";
-import type { LibraryFile } from "@/model/library_types";
-import { usePermissions } from "@/model/permission_store";
+import { latest, useLibrary, versionCount } from "@/model/libraryStore";
+import type { LibraryFile } from "@/model/libraryTypes";
+import { usePermissions } from "@/model/permissionStore";
 import { findPlaceRule, placeRuleSummary } from "@/permissions/PlaceRuleRow";
 import { PlaceRuleSheet } from "@/permissions/RuleRows";
 import type { PagesNavigation } from "@/shell/pages";
-import { useAccount } from "@/model/account_store";
-import { useSpaces } from "@/model/space_store";
+import { useAccount } from "@/model/accountStore";
+import { useSpaces } from "@/model/spaceStore";
 import { ArtifactCommentsSheet } from "./ArtifactCommentsSheet";
 import { changeOf } from "./access";
 import { contentsOf } from "./contents";
@@ -22,7 +35,8 @@ import { useLibraryRights } from "./rights";
 import { shelfOf } from "./shelf";
 import { uploadVersion } from "./upload";
 
-export type FileStep = "menu" | "comments" | "new" | "access" | "move" | "ask" | "rename" | "trash" | "rules";
+export type FileStep =
+  "menu" | "comments" | "new" | "access" | "move" | "ask" | "rename" | "trash" | "rules";
 
 /** Hands a copy to another app, under the name it has in the Library. */
 export async function shareFile(file: LibraryFile, version = latest(file)) {
@@ -54,13 +68,18 @@ export function FileSheets({
   const mine = useAccount((state) => state.account?.id);
   const space = useSpaces((state) => state.records?.[file.spaceId]?.space?.name) ?? "this Space";
   const documents = usePermissions((state) => state.documents[file.spaceId]);
-  const shelf = useMemo(() => shelfOf(files.filter((item) => item.spaceId === file.spaceId)), [file.spaceId, files]);
+  const shelf = useMemo(
+    () => shelfOf(files.filter((item) => item.spaceId === file.spaceId)),
+    [file.spaceId, files],
+  );
   /** A change that needs a yes. */
   const [asking, setAsking] = useState<ReturnType<typeof changeOf>>();
   useEffect(() => {
     if (file.open && step === "menu") void usePermissions.getState().load(file.spaceId);
   }, [file.open, file.spaceId, step]);
-  const placeRule = file.open ? findPlaceRule(documents, "page", file.id, file.notebookId) : undefined;
+  const placeRule = file.open
+    ? findPlaceRule(documents, "page", file.id, file.notebookId)
+    : undefined;
   const close = () => onStep(undefined);
   // iOS won't raise a sheet while another is leaving, so a step waits for the menu to go.
   const next = (to: FileStep) => afterSheet(() => onStep(to));
@@ -86,32 +105,83 @@ export function FileSheets({
         onClose={close}
         label={titleOf(file.name)}
         rows={[
-          ...(file.notebook && canWrite ? [{ label: "New page in it", icon: Plus, onPress: () => next("new") }] : []),
+          ...(file.notebook && canWrite
+            ? [{ label: "New page in it", icon: Plus, onPress: () => next("new") }]
+            : []),
           { label: "Comments", icon: MessageSquare, onPress: () => next("comments") },
-          { label: "Details", icon: Info, onPress: () => navigation.navigate("FileDetails", { id: file.id }) },
-          { label: "Activity", icon: Clock, detail: String(versionCount(file)), onPress: () => navigation.navigate("FileDetails", { id: file.id, tab: "activity" }) },
+          {
+            label: "Details",
+            icon: Info,
+            onPress: () => navigation.navigate("FileDetails", { id: file.id }),
+          },
+          {
+            label: "Activity",
+            icon: Clock,
+            detail: String(versionCount(file)),
+            onPress: () => navigation.navigate("FileDetails", { id: file.id, tab: "activity" }),
+          },
           ...(file.createdBy === mine
-            ? [{ label: "Who can see it", icon: file.open ? UsersRound : Lock, detail: file.open ? "Shared" : "Only you", onPress: () => next("access") }]
+            ? [
+                {
+                  label: "Who can see it",
+                  icon: file.open ? UsersRound : Lock,
+                  detail: file.open ? "Shared" : "Only you",
+                  onPress: () => next("access"),
+                },
+              ]
             : []),
           ...(placeRule
-            ? [{ label: "Agent permissions", icon: ShieldCheck, detail: placeRuleSummary(placeRule.document, placeRule.place), onPress: () => next("rules") }]
+            ? [
+                {
+                  label: "Agent permissions",
+                  icon: ShieldCheck,
+                  detail: placeRuleSummary(placeRule.document, placeRule.place),
+                  onPress: () => next("rules"),
+                },
+              ]
             : []),
           ...(canWrite && !file.notebook && (others.length || book)
-            ? [{ label: "Move to a notebook", icon: Library, detail: book ? titleOf(book.name) : undefined, onPress: () => next("move") }]
+            ? [
+                {
+                  label: "Move to a notebook",
+                  icon: Library,
+                  detail: book ? titleOf(book.name) : undefined,
+                  onPress: () => next("move"),
+                },
+              ]
             : []),
-          ...(page ? [] : [{ label: "Share a copy", icon: Share, onPress: () => later(() => shareFile(file)) }]),
+          ...(page
+            ? []
+            : [
+                { label: "Share a copy", icon: Share, onPress: () => later(() => shareFile(file)) },
+              ]),
           ...(canWrite
             ? [
-                ...(page ? [] : [{ label: "Upload new version", icon: Upload, onPress: () => later(() => uploadVersion(file)) }]),
+                ...(page
+                  ? []
+                  : [
+                      {
+                        label: "Upload new version",
+                        icon: Upload,
+                        onPress: () => later(() => uploadVersion(file)),
+                      },
+                    ]),
                 { label: "Rename", icon: PencilLine, onPress: () => next("rename") },
               ]
             : []),
-          ...(canWrite && canDelete(file) ? [{ label: "Move to Trash", icon: Trash2, danger: true, onPress: () => next("trash") }] : []),
+          ...(canWrite && canDelete(file)
+            ? [{ label: "Move to Trash", icon: Trash2, danger: true, onPress: () => next("trash") }]
+            : []),
         ]}
       />
       <ArtifactCommentsSheet file={file} open={step === "comments"} onClose={close} />
       {file.notebook ? (
-        <NewFileSheet open={step === "new"} notebook={file} onClose={close} onAdded={(id) => navigation.push("File", { id })} />
+        <NewFileSheet
+          open={step === "new"}
+          notebook={file}
+          onClose={close}
+          onAdded={(id) => navigation.push("File", { id })}
+        />
       ) : null}
       <ActionSheet
         open={step === "access"}
@@ -125,7 +195,12 @@ export function FileSheets({
             selected: file.shared === true,
             onPress: () => file.shared || change({ shared: true }),
           },
-          { label: "Only you", icon: Lock, selected: !file.shared, onPress: () => void (file.shared && change({ shared: false })) },
+          {
+            label: "Only you",
+            icon: Lock,
+            selected: !file.shared,
+            onPress: () => void (file.shared && change({ shared: false })),
+          },
         ]}
       />
       <ActionSheet
@@ -140,7 +215,13 @@ export function FileSheets({
             onPress: () => change({ notebook: item }),
           })),
           ...(book
-            ? [{ label: "No notebook", face: <Icon icon={Library} size="detail" color="cream-muted" />, onPress: () => change({ notebook: null, shared: file.open === true }) }]
+            ? [
+                {
+                  label: "No notebook",
+                  face: <Icon icon={Library} size="detail" color="cream-muted" />,
+                  onPress: () => change({ notebook: null, shared: file.open === true }),
+                },
+              ]
             : []),
         ]}
       />
@@ -176,7 +257,9 @@ export function FileSheets({
           spaceId={file.spaceId}
           document={placeRule.document}
           place={step === "rules" ? placeRule.place : undefined}
-          onEdit={(edit) => void usePermissions.getState().change(file.spaceId, placeRule.document.page, edit)}
+          onEdit={(edit) =>
+            void usePermissions.getState().change(file.spaceId, placeRule.document.page, edit)
+          }
           onClose={close}
         />
       ) : null}
@@ -184,11 +267,38 @@ export function FileSheets({
   );
 }
 
-function RenameSheet({ open, name, onClose, onRename }: { open: boolean; name: string; onClose: () => void; onRename: (name: string) => Promise<void> }) {
+function RenameSheet({
+  open,
+  name,
+  onClose,
+  onRename,
+}: {
+  open: boolean;
+  name: string;
+  onClose: () => void;
+  onRename: (name: string) => Promise<void>;
+}) {
   const [title, setTitle] = useState(titleOf(name));
   return (
-    <ConfirmSheet open={open} onClose={onClose} title="Rename" confirm="Rename" disabled={!title.trim()} onConfirm={() => onRename(renamed(name, title))}>
-      {(submit) => <Field autoFocus selectTextOnFocus label="Name" value={title} onChangeText={setTitle} onSubmitEditing={submit} returnKeyType="done" />}
+    <ConfirmSheet
+      open={open}
+      onClose={onClose}
+      title="Rename"
+      confirm="Rename"
+      disabled={!title.trim()}
+      onConfirm={() => onRename(renamed(name, title))}
+    >
+      {(submit) => (
+        <Field
+          autoFocus
+          selectTextOnFocus
+          label="Name"
+          value={title}
+          onChangeText={setTitle}
+          onSubmitEditing={submit}
+          returnKeyType="done"
+        />
+      )}
     </ConfirmSheet>
   );
 }

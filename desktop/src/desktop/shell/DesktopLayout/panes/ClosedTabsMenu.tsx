@@ -8,7 +8,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuSubmenu,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   closedItemViews,
   pageOfRoute,

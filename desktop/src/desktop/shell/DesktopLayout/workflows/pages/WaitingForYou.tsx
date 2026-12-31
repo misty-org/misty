@@ -12,14 +12,14 @@ import {
   Switch,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { MissedKey, MissedStart, ReplyDraft } from "@misty/work/build/triggers";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { ApprovalCard } from "@/desktop/shell/DesktopLayout/workflows/ApprovalCard";
-import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
-import { openChat } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
-import { askHost, attempt } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/runWords";
+import { openChat } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
+import { askHost, attempt } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 
 const keyOf = ({ workflowId, block, key }: MissedStart): MissedKey => ({ workflowId, block, key });
 

@@ -17,7 +17,7 @@ import {
   Text,
   notify,
   type MigrationSourceItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   closeMigrationModal,
   markMigrationBatchUndone,
@@ -25,21 +25,21 @@ import {
   registerMigrationUndoHandler,
   useMigrationModalStore,
 } from "@/features/migrations";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import { invoke } from "@/native/invoke";
 import { errorText } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { askBuilder } from "@/desktop/shell/DesktopLayout/workflows/panel/builder";
-import { freeWorkflowName } from "@/desktop/shell/DesktopLayout/workflows/workflow_actions";
-import { editorFor } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
-import { createWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
-import { askHost } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+import { freeWorkflowName } from "@/desktop/shell/DesktopLayout/workflows/workflowActions";
+import { editorFor } from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import { createWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflowFiles";
+import { askHost } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
 import {
   buildAiTranslationPrompt,
   buildDraftFromExternalWorkflow,
@@ -48,15 +48,10 @@ import {
   type DiscoveredLocalSchedule,
   type ParsedExternalWorkflow,
   type WebhookReplacementMode,
-} from "./external_workflow_parser";
+} from "./externalWorkflowParser";
 
 type AutomationSourceId =
-  | "n8n"
-  | "zapier"
-  | "make"
-  | "github-actions"
-  | "local-schedules"
-  | "misty";
+  "n8n" | "zapier" | "make" | "github-actions" | "local-schedules" | "misty";
 
 const AUTOMATION_SOURCES: readonly MigrationSourceItem[] = [
   {
@@ -290,8 +285,7 @@ export function AutomationsMigrationDialog() {
   ];
 
   const canConfirm =
-    !lastBatchId &&
-    (source === "local-schedules" ? selectedScheduleIds.size > 0 : Boolean(parsed));
+    !lastBatchId && (source === "local-schedules" ? selectedScheduleIds.size > 0 : Boolean(parsed));
 
   return (
     <MigrationDialog
@@ -355,7 +349,8 @@ export function AutomationsMigrationDialog() {
             ) : localSchedules.length === 0 ? (
               <Surface tone="faint" radius="md" className="p-3">
                 <Text size="meta" tone="muted">
-                  No local cron jobs, LaunchAgents, systemd timers, or scheduled GitHub Actions found.
+                  No local cron jobs, LaunchAgents, systemd timers, or scheduled GitHub Actions
+                  found.
                 </Text>
               </Surface>
             ) : (
@@ -445,7 +440,8 @@ export function AutomationsMigrationDialog() {
                           Translate blocks with workflow builder
                         </Text>
                         <Text size="meta" tone="muted" wrap>
-                          Uses only the scrubbed specification (zero keys or tokens) to map steps to native Misty blocks.
+                          Uses only the scrubbed specification (zero keys or tokens) to map steps to
+                          native Misty blocks.
                         </Text>
                       </div>
                       <Switch
@@ -486,7 +482,8 @@ export function AutomationsMigrationDialog() {
         {lastBatchId ? (
           <Surface tone="faint" radius="md" className="p-3">
             <Text size="meta" tone="bright" wrap>
-              Saved {createdIds.length} local draft{createdIds.length === 1 ? "" : "s"}. Review the setup checklist and deploy when ready.
+              Saved {createdIds.length} local draft{createdIds.length === 1 ? "" : "s"}. Review the
+              setup checklist and deploy when ready.
             </Text>
           </Surface>
         ) : null}

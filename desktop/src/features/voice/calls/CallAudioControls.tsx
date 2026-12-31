@@ -1,8 +1,8 @@
 import { Headphones, HeadphoneOff, Mic, MicOff } from "lucide-react";
-import { CallControl, MenuCheckItem, MenuSeparator } from "@misty/ui";
+import { CallControl, MenuCheckItem, MenuSeparator } from "@misty-ui/desktop";
 import { DeviceChoices } from "./DeviceChoices";
-import { useCallAudio } from "@misty/work/calls/call_audio";
-import type { LiveCallAudio } from "@misty/work/calls/call_store";
+import { useCallAudio } from "@misty/work/calls/callAudio";
+import type { LiveCallAudio } from "@misty/work/calls/callStore";
 
 type AudioDevices = Pick<
   LiveCallAudio,

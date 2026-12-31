@@ -1,13 +1,13 @@
-import "@/setup/settings_sections";
+import "@/setup/settingsSections";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useDevicePreferences as store, setSettingsStaging } from "./device-preferences/store";
-import type { DevicePreferencesState } from "./device-preferences/setting_resolution";
+import type { DevicePreferencesState } from "./device-preferences/settingResolution";
 import { projectPreferences, portableValues } from "./device-preferences/registry";
 import { SettingsPageScope } from "./device-preferences/SettingScope";
 import { WorktreesSection } from "./sections/WorktreesSection";
 import { searchSettings } from "./components/SettingsSearchResults";
-import { useWorktreeDefaults } from "./worktree_defaults";
+import { useWorktreeDefaults } from "./worktreeDefaults";
 
 const disk = vi.hoisted(() => new Map<string, DevicePreferencesState>());
 vi.mock("./device-preferences/persistence", () => ({
@@ -22,7 +22,7 @@ vi.mock("./device-preferences/persistence", () => ({
     return next;
   },
 }));
-vi.mock("./preferences/use_settings_store", () => ({
+vi.mock("./preferences/useSettingsStore", () => ({
   useSettingsStore: {
     getState: () => ({ applyPreferenceValues: vi.fn(), previewPreferenceValues: vi.fn() }),
   },

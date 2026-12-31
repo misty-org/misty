@@ -2,7 +2,7 @@ import { browserAvailable } from "@/shared/platform/os";
 import { Maximize2, Minimize2, Plus } from "lucide-react";
 import { useContext, useState } from "react";
 import { useShortcutLabel } from "@/features/shortcuts";
-import { registerPanelMenu } from "./use_panel_shortcuts";
+import { registerPanelMenu } from "./usePanelShortcuts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,28 +15,28 @@ import {
   ToolSuspense,
   Toolkit,
   lazyTool,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { AgentProfile } from "@/shared/schemas";
 import { useWorkspaceViewId } from "@/features/app-windows";
 import {
   browserPageScope,
   useBrowserPages,
 } from "@/features/agents/agent-browser/AgentBrowserTabs";
-import { setBrowserExpanded } from "@/features/agents/agent-browser/agent_browser_store";
+import { setBrowserExpanded } from "@/features/agents/agent-browser/agentBrowserStore";
 import { newTab } from "@/features/browser";
 import { isWebTab, moveWebTab, useWebTabs } from "@/features/browser/WebTabs";
-import { chatKey } from "@/features/agents/conversations/state/draft_chat";
+import { chatKey } from "@/features/agents/conversations/state/draftChat";
 import {
   terminalChatKey,
   terminalTabTitle,
   useTerminalStore,
   type TerminalTab,
-} from "./terminal/terminal_store";
-import { terminalAPI, type KeptTerminal } from "./terminal/terminal_api";
-import { useTerminalLive } from "./terminal/terminal_live";
+} from "./terminal/terminalStore";
+import { terminalAPI, type KeptTerminal } from "./terminal/terminalApi";
+import { useTerminalLive } from "./terminal/terminalLive";
 import { KeptTerminals, terminalWorkers } from "./terminal/KeptTerminals";
-import { useChangeTotals, useChatChanges } from "./chat_activity_api";
-import { chatToolInfo, paneOrder } from "./chat_tools";
+import { useChangeTotals, useChatChanges } from "./chatActivityApi";
+import { chatToolInfo, paneOrder } from "./chatToolsHelpers";
 import { CoveringPanelClose } from "./CoveringPanelClose";
 import { useToolShortcuts } from "./ChatTools";
 import {
@@ -45,8 +45,8 @@ import {
   useSidePanel,
   type ChatPane,
   type PaneTab,
-} from "./side_panel_store";
-import { WorkspaceToolsContext } from "./workspace_tools";
+} from "./sidePanelStore";
+import { WorkspaceToolsContext } from "./workspaceTools";
 
 const ChangesPane = lazyTool(() => import("./panes/ChangesPane"));
 const BuildPullRequestsPane = lazyTool(() => import("./panes/BuildPullRequestsPane"));

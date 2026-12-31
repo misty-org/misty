@@ -1,13 +1,13 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ChatChanges } from "@/features/agents/context-panel/chat_activity_api";
-import { useEditorReveal } from "@/features/agents/context-panel/editor/editor_reveal";
-import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
-import type { Item } from "@misty/work/turns/turn_item_types";
-import { TurnReviewOwner } from "./turn_review_context";
-import { turnReviewFiles } from "@misty/work/turns/turn_review";
-import { useTurnWorkingFile } from "./use_turn_working_file";
+import type { ChatChanges } from "@/features/agents/context-panel/chatActivityApi";
+import { useEditorReveal } from "@/features/agents/context-panel/editor/editorReveal";
+import { useFilesStore } from "@/features/agents/context-panel/files/filesStore";
+import type { Item } from "@misty/work/turns/turnItemTypes";
+import { TurnReviewOwner } from "./turnReviewContext";
+import { turnReviewFiles } from "@misty/work/turns/turnReview";
+import { useTurnWorkingFile } from "./useTurnWorkingFile";
 
 const { changes, pane, state, readFile } = vi.hoisted(() => ({
   changes: vi.fn(),
@@ -24,20 +24,20 @@ const { changes, pane, state, readFile } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/features/agents/context-panel/chat_activity_api", () => ({
+vi.mock("@/features/agents/context-panel/chatActivityApi", () => ({
   chatActivityAPI: { changes },
 }));
-vi.mock("@/features/agents/context-panel/files/files_api", () => ({ filesAPI: { readFile } }));
-vi.mock("@/features/agents/context-panel/side_panel_store", () => ({
+vi.mock("@/features/agents/context-panel/files/filesApi", () => ({ filesAPI: { readFile } }));
+vi.mock("@/features/agents/context-panel/sidePanelStore", () => ({
   useSidePanel: { getState: () => ({ open: pane }) },
 }));
-vi.mock("@/features/agents/context-panel/project_api", () => ({ errorText: String }));
+vi.mock("@/features/agents/context-panel/projectApi", () => ({ errorText: String }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/features/agents/personal/agent_account", () => ({
+vi.mock("@/features/agents/personal/agentAccount", () => ({
   useAgentAccountId: () => state.account,
   agentAccountId: () => state.account,
 }));
-vi.mock("@/features/agents/shared-folders/chat_folder", () => {
+vi.mock("@/features/agents/shared-folders/chatFolder", () => {
   const getState = () => ({
     byConversation: { thread: { path: state.folder, kind: "chat" } },
     failed: {},

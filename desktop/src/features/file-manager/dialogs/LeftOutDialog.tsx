@@ -11,10 +11,10 @@ import {
   FieldError,
   ListRow,
   RowGroupSection,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { sourcesAPI, type Source } from "@/features/file-access";
 import { messageOf } from "@/features/file-manager/format";
-import { leftOutFix, whyLeftOut, type LeftOut } from "@/features/file-manager/views/left_out";
+import { leftOutFix, whyLeftOut, type LeftOut } from "@/features/file-manager/views/leftOut";
 import { nameOf, parentOf } from "@/features/file-manager/model";
 
 export function LeftOutDialog({

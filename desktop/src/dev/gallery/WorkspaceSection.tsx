@@ -8,7 +8,7 @@ import {
   Text,
   TreeRow,
   type TabStripTab,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Cloud, FileCode, Folder, GitBranch, Pencil, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { GalleryRow, GallerySection } from "./GalleryLayout";

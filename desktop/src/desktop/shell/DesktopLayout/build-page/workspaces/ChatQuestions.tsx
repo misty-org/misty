@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { MessageCircleQuestion } from "lucide-react";
-import { BackButton, Button, ComposerStatusRow, Text } from "@misty/ui";
+import { BackButton, Button, ComposerStatusRow, Text } from "@misty-ui/desktop";
 import { OwnerQuestion, useActionQuestions, useOpenQuestions } from "@/features/agents";
 import { useWorkspaceViewShown } from "@/features/app-windows";
-import { refreshWaiting, useBotChats } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
+import { refreshWaiting, useBotChats } from "@/desktop/shell/DesktopLayout/bots/botChats";
 
 /** What the agent of this chat asks its owner, wherever the agent runs, one question at a time. */
 export function ChatQuestions({ conversationId, name }: { conversationId: string; name: string }) {

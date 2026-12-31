@@ -1,18 +1,36 @@
-import { FaceStack, SectionHeading, Surface, Text, notify, useConfirmDelete } from "@misty/ui";
-import { said, who } from "@misty/work/tasks/task_activity";
+import { useState } from "react";
+import {
+  Button,
+  FaceStack,
+  SectionHeading,
+  Surface,
+  Text,
+  notify,
+  useConfirmDelete,
+} from "@misty-ui/desktop";
+import { doer, said, who } from "@misty/work/tasks/taskActivity";
 import type {
   SpaceTask,
   TaskActivity,
   TaskComment,
   TaskDetail,
   TaskLabel,
-} from "@misty/work/tasks/task_types";
-import type { UploadedTaskFile } from "@misty/work/tasks/task_writing";
+} from "@misty/work/tasks/taskTypes";
+import type { UploadedTaskFile } from "@misty/work/tasks/taskWriting";
 import { CommentComposer, CommentThread, timeFormat, type CommentContext } from "./TaskComments";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
-import { failed } from "./task_errors";
-import type { KnownTask } from "./task_editor_extensions";
-import { tasksAPI } from "./tasks_api";
+import { TaskTextHistory } from "./TaskTextHistory";
+import { failed } from "./taskErrors";
+import type { KnownTask } from "./taskEditorExtensions";
+import { tasksAPI } from "./tasksApi";
+
+/** A comment's first line, plain enough to be a title. */
+const titleOf = (body: string) =>
+  (body.split("\n").find((line) => line.trim()) ?? "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^[\s>#*+-]+|[*`~]+/g, "")
+    .trim()
+    .slice(0, 240);
 
 type Item = { at: string; activity?: TaskActivity; comment?: TaskComment };
 
@@ -28,6 +46,8 @@ export function TaskConversation({
   onFollow,
   onFiles,
   onPosted,
+  onSubtask,
+  onDescription,
   knownTasks,
   onOpenTask,
 }: {
@@ -44,7 +64,11 @@ export function TaskConversation({
   onFollow(followed: boolean): void;
   onFiles(files: File[]): Promise<UploadedTaskFile[]>;
   onPosted(): void;
+  onSubtask(title: string, description?: string): Promise<unknown>;
+  /** Puts an earlier description back. */
+  onDescription(description: string): Promise<unknown>;
 }) {
+  const [showsTexts, setShowsTexts] = useState(false);
   const { confirm, dialog } = useConfirmDelete();
   const known = new Set(detail.comments.map((comment) => comment.id));
   // A reply whose comment is gone stands on its own.
@@ -77,6 +101,14 @@ export function TaskConversation({
     onFiles,
     onChanged: onPosted,
     onEdit: (comment, body) => void edit(comment, body),
+    onSubtask: (comment) => {
+      const title = titleOf(comment.body);
+      const more = comment.body.trim() !== title;
+      void onSubtask(title || "Comment", more ? comment.body : undefined).then(
+        () => notify({ message: "Subtask added" }),
+        failed("The subtask couldn't be made."),
+      );
+    },
     onDelete: (comment) => {
       const answered = detail.comments.some(({ parent_id }) => parent_id === comment.id);
       void confirm({
@@ -88,6 +120,20 @@ export function TaskConversation({
         },
       });
     },
+  };
+  const restore = (description: string) => {
+    const before = task.description;
+    void onDescription(description).then(
+      () =>
+        notify({
+          message: "Description restored",
+          action: {
+            label: "Undo",
+            onSelect: () => void onDescription(before).catch(() => undefined),
+          },
+        }),
+      () => undefined,
+    );
   };
   // The server's list is a moment behind the person's own press.
   const followers = detail.subscriber_ids.filter((id) => id !== me);
@@ -137,8 +183,13 @@ export function TaskConversation({
             <div key={`a${activity.id}`} className="flex min-h-5 items-center gap-2">
               <TaskPersonFace userId={activity.actor_user_id} people={people} size="glyph" />
               <Text size="meta" tone="muted" className="min-w-0 flex-1">
-                {`${who(people, activity.actor_user_id, activity.actor_github)} ${said(activity, people, labels)}`}
+                {`${doer(people, activity)} ${said(activity, people, labels)}`}
               </Text>
+              {activity.kind === "description" ? (
+                <Button variant="quiet" size="sm" onClick={() => setShowsTexts(true)}>
+                  Earlier text
+                </Button>
+              ) : null}
               <Text size="meta" tone="muted" className="shrink-0">
                 {timeFormat.format(new Date(activity.created_at))}
               </Text>
@@ -149,6 +200,17 @@ export function TaskConversation({
       <Surface tone="card" edge="hairline" radius="xl" className="p-3" data-task-field="comment">
         <CommentComposer context={context} />
       </Surface>
+      {showsTexts ? (
+        <TaskTextHistory
+          spaceId={spaceId}
+          taskId={task.id}
+          people={people}
+          knownTasks={knownTasks}
+          onOpenTask={onOpenTask}
+          onRestore={restore}
+          onClose={() => setShowsTexts(false)}
+        />
+      ) : null}
       {dialog}
     </section>
   );

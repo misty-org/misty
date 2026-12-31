@@ -2,8 +2,8 @@ import { useInRouterContext, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { useFocusedPageTravel, useFocusedPaneHistory } from "@/features/app-windows";
-import { IconButton } from "@misty/ui";
-import { requestRendererReload } from "@/desktop/shell/DesktopLayout/startup/renderer_reload";
+import { IconButton } from "@misty-ui/desktop";
+import { requestRendererReload } from "@/desktop/shell/DesktopLayout/startup/rendererReload";
 
 function NavButtons(props: {
   canBack: boolean;

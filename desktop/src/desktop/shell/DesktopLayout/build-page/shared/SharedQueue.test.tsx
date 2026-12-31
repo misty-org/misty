@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { testMember, testTurn, testWorkspace } from "./shared.test_fixtures";
+import { testMember, testTurn, testWorkspace } from "./shared.testFixtures";
 import { SharedQueue } from "./SharedQueue";
 
 const server = vi.hoisted(() => ({ order: vi.fn(), cancel: vi.fn() }));
-vi.mock("./shared_api", () => ({ sharedWorkspacesAPI: server }));
+vi.mock("./sharedApi", () => ({ sharedWorkspacesAPI: server }));
 const store = vi.hoisted(() => ({ order: vi.fn(), load: vi.fn() }));
-vi.mock("./shared_store", () => ({ keepQueueOrder: store.order, loadSharedQueue: store.load }));
-vi.mock("./shared_people", () => ({
+vi.mock("./sharedStore", () => ({ keepQueueOrder: store.order, loadSharedQueue: store.load }));
+vi.mock("./sharedPeople", () => ({
   useSpacePeople: () => ({ nameOf: (id: string) => (id === "ana" ? "Ana" : "Ben") }),
 }));
 vi.mock("./SharedFaces", () => ({ SharedFace: () => null }));

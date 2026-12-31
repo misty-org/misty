@@ -17,8 +17,8 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { MenuItem, MenuSeparator, MenuSubmenu, notify, TabGroupDot } from "@misty/ui";
-import { addFavorite, removeFavorite } from "./browser_actions";
+import { MenuItem, MenuSeparator, MenuSubmenu, notify, TabGroupDot } from "@misty-ui/desktop";
+import { addFavorite, removeFavorite } from "./browserActions";
 import {
   addTab,
   groupTab,
@@ -28,8 +28,8 @@ import {
   useBrowserTabs,
   type WebTab,
   type WebTabGroup,
-} from "./browser_tabs";
-import { closeTab, reloadPage, toggleMute, useLivePage } from "./web_pages";
+} from "./browserTabs";
+import { closeTab, reloadPage, toggleMute, useLivePage } from "./webPages";
 
 const groupName = (group: WebTabGroup) => group.title || "Unnamed group";
 

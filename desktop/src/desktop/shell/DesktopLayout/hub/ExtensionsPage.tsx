@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GitBranch, Plug, Plus, RefreshCw, ScrollText } from "lucide-react";
 import {
   ChoiceGroup,
@@ -19,7 +19,7 @@ import {
   Text,
   type CollectionFilterGroup,
   type FramedPageColumn,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { AddSkillDialog } from "./AddSkillDialog";
 import { ExtensionDetailDialog } from "./ExtensionDetailDialog";
 import { ExtensionInspector } from "./ExtensionInspector";
@@ -30,10 +30,10 @@ import {
   type ExtensionHub,
   type HubTab,
   type UnifiedExtensionItem,
-} from "./extension_items";
-import { extensionViews, type ExtensionView } from "./hub_parts";
+} from "./extensionItems";
+import { extensionViews, type ExtensionView } from "./hubParts";
 import { SkillChangeReviewDialog, SkillGovernanceTrigger } from "./SkillStoreExtras";
-import { loadAllPendingSkillChanges, readPendingSkillChanges } from "./skill_store";
+import { loadAllPendingSkillChanges, readPendingSkillChanges } from "./skillStore";
 
 type KindFilter = "all" | "skill" | "mcp";
 
@@ -98,6 +98,15 @@ export function ExtensionsPage({
     !readOnly && hub.createSkill && hub.importLocalSkills && hub.importNpxSkills,
   );
 
+  // The hub is a new object on every render, and putting the inspector up renders again, so what it
+  // does is read from here and only what it shows puts it up anew.
+  const latestHub = useRef(hub);
+  useLayoutEffect(() => {
+    latestHub.current = hub;
+  });
+  const { bots, busyId, readSkillContent } = hub;
+  const canSetSkillBots = Boolean(hub.setSkillBots);
+
   // Sync docked right-hand inspector with FramedPage's end column.
   useEffect(() => {
     if (!onInspectorChange) return;
@@ -115,20 +124,33 @@ export function ExtensionsPage({
       content: (
         <ExtensionInspector
           item={selected}
-          bots={hub.bots}
-          busy={hub.busyId === selected.id}
+          bots={bots}
+          busy={busyId === selected.id}
           readOnly={readOnly}
           onClose={() => setSelectedId(null)}
-          onToggleEngine={(engineId, enabled) => hub.toggleEngine(selected.id, engineId, enabled)}
-          onToggleBot={(botId, enabled) => hub.toggleBot(selected.id, botId, enabled)}
-          onSetSkillBots={
-            hub.setSkillBots ? (bots) => hub.setSkillBots!(selected.id, bots) : undefined
+          onToggleEngine={(engineId, enabled) =>
+            latestHub.current.toggleEngine(selected.id, engineId, enabled)
           }
-          onReadContent={hub.readSkillContent}
+          onToggleBot={(botId, enabled) => latestHub.current.toggleBot(selected.id, botId, enabled)}
+          onSetSkillBots={
+            canSetSkillBots
+              ? (next) => latestHub.current.setSkillBots?.(selected.id, next)
+              : undefined
+          }
+          onReadContent={readSkillContent}
         />
       ),
     });
-  }, [hub, listed, onInspectorChange, readOnly, selected]);
+  }, [
+    bots,
+    busyId,
+    canSetSkillBots,
+    listed,
+    onInspectorChange,
+    readOnly,
+    readSkillContent,
+    selected,
+  ]);
 
   useEffect(() => () => onInspectorChange?.(null), [onInspectorChange]);
 

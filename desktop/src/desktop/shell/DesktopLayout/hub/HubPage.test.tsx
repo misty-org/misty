@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ListedExtension } from "@misty/work/extensions/extension_requests";
+import type { ListedExtension } from "@misty/work/extensions/extensionRequests";
 import type { UnifiedDevice } from "@/features/account";
-import type { AddedExtensionRepo, ExtensionHubState } from "@/features/extensions/github_repos";
+import type { AddedExtensionRepo, ExtensionHubState } from "@/features/extensions/githubRepos";
 
 const hub = vi.hoisted(() => ({
   load: vi.fn(),
@@ -18,22 +18,22 @@ const hub = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/features/extensions/github_repos", () => ({
+vi.mock("@/features/extensions/githubRepos", () => ({
   fetchAndScanGitHubRepo: hub.scan,
   loadExtensionHubState: hub.load,
   removeExtensionRepo: vi.fn(async () => {}),
   saveExtensionInstall: hub.saveInstall,
   saveExtensionRepo: hub.saveRepo,
 }));
-vi.mock("@/features/sessions/desktop_persistence", () => ({
+vi.mock("@/features/sessions/desktopPersistence", () => ({
   desktopBotsPersistence: { list: vi.fn(async () => []) },
 }));
 
-vi.mock("@misty/work/host/app_requests", async (original) => ({
+vi.mock("@misty/work/host/appRequests", async (original) => ({
   ...(await original<object>()),
   askApp: hub.ask,
 }));
-vi.mock("./hub_device", async (original) => ({
+vi.mock("./hubDevice", async (original) => ({
   ...(await original<object>()),
   useHubDevices: () => hub.devices,
 }));
@@ -145,8 +145,7 @@ it("turns an installed extension off for one engine", async () => {
     "installed",
   );
   fireEvent.click(await screen.findByRole("button", { name: "Review" }));
-  const dialog = await screen.findByRole("dialog");
-  fireEvent.click(within(dialog).getByRole("switch", { name: "Enable Review for Codex" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Enable Review for Codex" }));
 
   expect(hub.saveInstall).toHaveBeenCalledWith({
     extensionId: "acme/tools:review",
@@ -165,7 +164,8 @@ it("won't add a repo the scan blocks", async () => {
     },
   });
   open({}, "installed");
-  fireEvent.click(screen.getByRole("button", { name: "Add GitHub repo" }));
+  fireEvent.keyDown(screen.getByRole("button", { name: "Add extension" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Add GitHub repo" }));
   const dialog = await screen.findByRole("dialog");
   fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "acme/tools" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Scan repo" }));
@@ -177,10 +177,7 @@ it("won't add a repo the scan blocks", async () => {
 it("opens each part at its own address", () => {
   openAt("/hub?part=health");
   expect(screen.getByText("Settings health")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Device/ })).toBeNull();
-  expect(screen.queryByRole("radio", { name: "Devices" })).toBeNull();
-  expect(screen.queryByRole("radio", { name: "Server" })).toBeNull();
-  fireEvent.click(screen.getByRole("radio", { name: "Agents" }));
+  fireEvent.click(screen.getByRole("button", { name: "Agents" }));
   expect(screen.getByTestId("at").textContent).toBe("/hub?part=agents");
 });
 
@@ -191,8 +188,7 @@ it("shows another computer's extensions and changes them there", async () => {
   );
   openAt("/hub?part=extensions");
   fireEvent.click(await screen.findByRole("button", { name: "Lint" }));
-  const dialog = await screen.findByRole("dialog");
-  fireEvent.click(within(dialog).getByRole("switch", { name: "Enable Lint for Codex" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Enable Lint for Codex" }));
   await waitFor(() =>
     expect(hub.ask).toHaveBeenCalledWith("studio", "extensions.change", {
       id: "handle-1",
@@ -209,8 +205,6 @@ it("only shows what an offline computer had, and says why", async () => {
   expect(
     await screen.findByText("Studio is offline. This is what it had when it was last online."),
   ).toBeTruthy();
-  expect(
-    (screen.getByRole("button", { name: "Add GitHub repo" }) as HTMLButtonElement).disabled,
-  ).toBe(true);
+  expect(screen.queryByRole("button", { name: "Add extension" })).toBeNull();
   expect(hub.ask).not.toHaveBeenCalled();
 });

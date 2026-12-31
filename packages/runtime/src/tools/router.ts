@@ -1,5 +1,5 @@
 import { isPermanentlyDisallowed } from "./catalog.js";
-import { decodeToolInput } from "./structured_input.js";
+import { decodeToolInput } from "./structuredInput.js";
 import type { JsonSchema, ToolResult } from "../standard.js";
 import type { AgentCaller } from "../types.js";
 

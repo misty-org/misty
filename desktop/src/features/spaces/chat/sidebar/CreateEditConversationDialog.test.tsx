@@ -5,7 +5,7 @@ import type {
   SpaceConversation,
   SpaceRoleDef,
 } from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -32,7 +32,10 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
 vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: auth.id ? { id: auth.id } : null }),
 }));
-vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
+vi.mock("@misty-ui/desktop", async (original) => ({
+  ...(await original<object>()),
+  notify: ui.notify,
+}));
 vi.mock("@/features/agents", () => ({
   mistyEngine: "misty",
   openAgentsHub: agents.openHub,
@@ -42,8 +45,8 @@ vi.mock("@/features/agents", () => ({
   useEnginesList: () => ({ data: agents.engines, loading: false }),
 }));
 
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
@@ -89,7 +92,7 @@ function show(props: Partial<Parameters<typeof CreateEditConversationDialog>[0]>
   return { onSaved, onOpenChange };
 }
 
-const nameField = () => screen.getByRole("textbox");
+const nameField = () => screen.getByRole("textbox", { name: /^name$/i });
 
 beforeEach(() => {
   Element.prototype.scrollIntoView ??= () => undefined;

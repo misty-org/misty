@@ -1,4 +1,4 @@
-import { cachedRequest } from "@/api/cache/cached_request";
+import { cachedRequest } from "@/api/cache/cachedRequest";
 import { httpRequest } from "@/api/client/http";
 import {
   notifyAPISessionInvalid,
@@ -6,11 +6,11 @@ import {
   readAPISessionGeneration,
 } from "@/api/client/session";
 import { resolveAPIBase } from "@/api/deployment/api";
-import { desktopOs } from "@/shared/platform/desktop_os";
-import { addRequestCorrelation } from "@/shared/platform/request_correlation";
-import type { OwnerCodeAccount, ServerCapabilities } from "@misty/work/account/server_info";
-import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatar_decoration";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { desktopOs } from "@/shared/platform/desktopOs";
+import { addRequestCorrelation } from "@/shared/platform/requestCorrelation";
+import type { OwnerCodeAccount, ServerCapabilities } from "@misty/work/account/serverInfo";
+import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatarDecoration";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
 import type {
   AccountDeviceRow,
   AccountMeResponse,
@@ -18,7 +18,7 @@ import type {
   LoginResponse,
   ServerAlert,
   SetupKeyResponse,
-} from "./account_types";
+} from "./accountTypes";
 import {
   AccountAPIError,
   errorMessage,
@@ -170,6 +170,31 @@ export const accountAPI = {
     }),
   updateUsername: (username: string) =>
     requestJson<{ username: string }>("PUT", "/me/username", { username }),
+  updateProfile: (patch: {
+    display_name?: string;
+    about_me?: string;
+    pronouns?: string;
+    share_activity?: boolean;
+  }) =>
+    requestJson<{
+      display_name: string;
+      about_me: string;
+      pronouns: string;
+      share_activity: boolean;
+    }>("PUT", "/me/profile", patch),
+  setActivity: (activity: "" | "In a call" | "Working in Build") =>
+    requestJson<{ activity: string }>("PUT", "/me/activity", { activity }),
+  getPersonNote: (userId: string) =>
+    requestJson<{ user_id: string; note: string }>(
+      "GET",
+      `/me/person-notes/${encodeURIComponent(userId)}`,
+    ).then((res) => res.note ?? ""),
+  setPersonNote: (userId: string, note: string) =>
+    requestJson<{ user_id: string; note: string }>(
+      "PUT",
+      `/me/person-notes/${encodeURIComponent(userId)}`,
+      { note },
+    ).then((res) => res.note ?? ""),
   updateBuddyName: (buddyName: string) =>
     requestJson<{ buddy_name: string }>("PUT", "/me/buddy-name", { buddy_name: buddyName }),
   avatar: async (version?: number) => {

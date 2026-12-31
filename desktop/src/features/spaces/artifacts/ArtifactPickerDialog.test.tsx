@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
 vi.mock("@/features/spaces/api/artifacts", () => ({ artifactsAPI: { list: vi.fn() } }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { ArtifactPickerDialog } from "./ArtifactPickerDialog";
-import type { Artifact } from "./artifact_types";
-import { resetSpaceArtifacts } from "./use_space_artifacts";
+import type { Artifact } from "./artifactTypes";
+import { resetSpaceArtifacts } from "./useSpaceArtifacts";
 
 const api = vi.mocked(artifactsAPI);
 

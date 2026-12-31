@@ -1,2 +1,2 @@
-export { useCommands } from "./use_commands";
-export { commandRegistry } from "./command_registry";
+export { useCommands } from "./useCommands";
+export { commandRegistry } from "./commandRegistry";

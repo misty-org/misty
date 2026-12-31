@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { dispatchShortcutEvent, registerShortcutHandler } from "@/features/shortcuts";
 import { useChatToolShortcuts } from "./ChatTools";
 import { ChatSidePanelHeader } from "./ChatSidePanel";
-import { sidePanelShown, useSidePanel } from "./side_panel_store";
+import { sidePanelShown, useSidePanel } from "./sidePanelStore";
 
 const host = vi.hoisted(() => ({ list: vi.fn(), closePage: vi.fn(), pinned: true }));
 vi.mock("@/shared/shortcuts/bindings", async (original) => ({
@@ -20,8 +20,8 @@ vi.mock("@/features/agents/agent-browser/AgentBrowserTabs", () => ({
     close: host.closePage,
   }),
 }));
-vi.mock("./terminal/terminal_api", () => ({ terminalAPI: { list: host.list } }));
-vi.mock("./chat_activity_api", () => ({
+vi.mock("./terminal/terminalApi", () => ({ terminalAPI: { list: host.list } }));
+vi.mock("./chatActivityApi", () => ({
   useChatChanges: () => ({ data: [] }),
   useChangeTotals: () => ({ files: 0 }),
 }));

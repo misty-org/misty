@@ -17,6 +17,7 @@
 //! blindly resent (no engine has an idempotent approval key).
 
 use crate::engines::support::db::Db;
+use misty_agents::engine::EngineKind;
 pub use misty_core::clock::now_ms;
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
@@ -188,6 +189,15 @@ pub struct PlanReview {
     pub created_at: i64,
     pub updated_at: i64,
     pub superseded_by: Option<i64>,
+}
+
+/// The plan's first line, or the agent's name where it has none.
+pub(crate) fn plan_title(plan: &str, kind: EngineKind) -> String {
+    plan.lines()
+        .map(|line| line.trim_start_matches('#').trim())
+        .find(|line| !line.is_empty())
+        .map(|line| line.chars().take(80).collect())
+        .unwrap_or_else(|| format!("{} plan", kind.display_name()))
 }
 
 pub fn content_hash(content: &str) -> String {

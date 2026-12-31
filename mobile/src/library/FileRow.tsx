@@ -1,9 +1,9 @@
-import { ChatRow, FileCard, FileKindMark, Icon, IconButton } from "@misty/ui-native";
+import { ChatRow, FileCard, FileKindMark, Icon, IconButton } from "@misty-ui/mobile";
 import { Image } from "expo-image";
 import { ChevronDown, ChevronRight, Lock } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
-import { changedAt, latest, versionCount } from "@/model/library_store";
-import type { LibraryFile } from "@/model/library_types";
+import { changedAt, latest, versionCount } from "@/model/libraryStore";
+import type { LibraryFile } from "@/model/libraryTypes";
 import { useCover } from "./contents";
 import { agoText, kindName, kindOf, titleOf } from "./kinds";
 import { useNamed } from "./rights";
@@ -17,12 +17,21 @@ type Props = {
   onLongPress?: () => void;
 };
 
-const useSaver = (file: LibraryFile) => useNamed(file.updatedBy ?? latest(file).savedBy)?.split(" ")[0] ?? "Someone";
+const useSaver = (file: LibraryFile) =>
+  useNamed(file.updatedBy ?? latest(file).savedBy)?.split(" ")[0] ?? "Someone";
 
-const pagesText = (count: number) => (count ? `${count} ${count === 1 ? "page" : "pages"}` : "No pages yet");
+const pagesText = (count: number) =>
+  count ? `${count} ${count === 1 ? "page" : "pages"}` : "No pages yet";
 const onlyYou = <Icon icon={Lock} size="detail" color="cream-muted" />;
 
-export function FileRow({ file, pages, inside, unfolded, onUnfold, ...press }: Props & {
+export function FileRow({
+  file,
+  pages,
+  inside,
+  unfolded,
+  onUnfold,
+  ...press
+}: Props & {
   /** It is listed under its notebook. */
   inside?: boolean;
   unfolded?: boolean;
@@ -34,7 +43,13 @@ export function FileRow({ file, pages, inside, unfolded, onUnfold, ...press }: P
     <ChatRow
       face={<FileKindMark bare={inside} kind={kindOf(file.name)} emoji={file.icon} />}
       name={titleOf(file.name)}
-      line={inside ? undefined : pages === undefined ? `${kindName(file.name)}, ${versionCount(file) > 1 ? "changed" : "added"} by ${saver === "You" ? "you" : saver}` : pagesText(pages)}
+      line={
+        inside
+          ? undefined
+          : pages === undefined
+            ? `${kindName(file.name)}, ${versionCount(file) > 1 ? "changed" : "added"} by ${saver === "You" ? "you" : saver}`
+            : pagesText(pages)
+      }
       when={inside || onUnfold ? undefined : agoText(changedAt(file))}
       hint={file.open ? undefined : "only you"}
       end={file.open ? undefined : onlyYou}
@@ -45,7 +60,11 @@ export function FileRow({ file, pages, inside, unfolded, onUnfold, ...press }: P
   return (
     <View className="flex-row items-center">
       <View className="min-w-0 flex-1">{row}</View>
-      <IconButton label={unfolded ? "Hide its pages" : "Show its pages"} icon={unfolded ? ChevronDown : ChevronRight} onPress={onUnfold} />
+      <IconButton
+        label={unfolded ? "Hide its pages" : "Show its pages"}
+        icon={unfolded ? ChevronDown : ChevronRight}
+        onPress={onUnfold}
+      />
     </View>
   );
 }
@@ -62,7 +81,17 @@ export function FileTile({ file, pages, className, ...press }: Props & { classNa
       line={pages === undefined ? `${saver}, ${agoText(changedAt(file))}` : pagesText(pages)}
       end={file.open ? undefined : onlyYou}
       hint={file.open ? undefined : "only you"}
-      cover={cover ? <Image source={cover} contentFit="cover" contentPosition="top left" transition={160} style={StyleSheet.absoluteFill} /> : undefined}
+      cover={
+        cover ? (
+          <Image
+            source={cover}
+            contentFit="cover"
+            contentPosition="top left"
+            transition={160}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : undefined
+      }
       className={className}
       {...press}
     />

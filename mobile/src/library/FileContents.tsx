@@ -1,8 +1,8 @@
-import { EmptyState, Spinner } from "@misty/ui-native";
+import { EmptyState, Spinner } from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { onAndroid } from "@/shell/this_phone";
+import { onAndroid } from "@/shell/thisPhone";
 import { OfficeFile } from "../../modules/office";
 import { BoardViewer, type BoardPlace, type FileRoom } from "./BoardViewer";
 import { shownAs } from "./contents";
@@ -51,7 +51,8 @@ export function FileContents({
   const [problem, setProblem] = useState<string>();
   const [slow, setSlow] = useState(false);
   const flush = keep?.flush;
-  const fail = (error: unknown) => setProblem(error instanceof Error ? error.message : "This file couldn't be opened.");
+  const fail = (error: unknown) =>
+    setProblem(error instanceof Error ? error.message : "This file couldn't be opened.");
 
   useEffect(() => {
     if (shown === "none") return;
@@ -73,7 +74,9 @@ export function FileContents({
       wanted = false;
       clearTimeout(timer);
       // The last change goes into the open file and is saved from it, so it closes after that.
-      void Promise.resolve(flush?.()).then(() => office?.close()).catch(() => undefined);
+      void Promise.resolve(flush?.())
+        .then(() => office?.close())
+        .catch(() => undefined);
     };
   }, [contents, flush, name, shown]);
 
@@ -81,28 +84,67 @@ export function FileContents({
   // Another page can open the same file next, and has to find the last change in it.
   useEffect(() => navigation.addListener("blur", () => void flush?.()), [flush, navigation]);
 
-  if (shown === "none") return <EmptyState title="Misty can't show this kind of file yet" action={share} />;
+  if (shown === "none")
+    return <EmptyState title="Misty can't show this kind of file yet" action={share} />;
   if (problem) return <EmptyState title={problem} action={share} />;
-  if (!open) return <View className="flex-1 items-center justify-center">{slow ? <Spinner label="Opening" size="leading" /> : null}</View>;
+  if (!open)
+    return (
+      <View className="flex-1 items-center justify-center">
+        {slow ? <Spinner label="Opening" size="leading" /> : null}
+      </View>
+    );
   switch (open.as) {
     case "docs":
       return <DocViewer doc={open.office as OfficeFile<"docs">} keep={keep} />;
     case "sheets":
-      return <SheetViewer book={open.office as OfficeFile<"sheets">} plain={/\.[ct]sv$/i.test(name)} keep={keep} />;
+      return (
+        <SheetViewer
+          book={open.office as OfficeFile<"sheets">}
+          plain={/\.[ct]sv$/i.test(name)}
+          keep={keep}
+        />
+      );
     case "slides":
-      return <SlidesViewer deck={open.office as OfficeFile<"slides">} format={/\.(ppsx|potx)$/i.exec(name)?.[1]?.toLowerCase() ?? "pptx"} keep={keep} />;
+      return (
+        <SlidesViewer
+          deck={open.office as OfficeFile<"slides">}
+          format={/\.(ppsx|potx)$/i.exec(name)?.[1]?.toLowerCase() ?? "pptx"}
+          keep={keep}
+        />
+      );
     case "pdf":
       return <PdfViewer uri={open.uri} name={`pdf-${pictures}`} onProblem={fail} />;
     case "image":
       return <ImageViewer uri={open.uri} name={titleOf(name)} />;
     case "page":
     case "whiteboard":
-      return <BoardViewer board={board ?? { id: name, title: titleOf(name), library: () => [] }} room={room} uri={open.uri} kind={open.as} keep={keep} onProblem={fail} />;
+      return (
+        <BoardViewer
+          board={board ?? { id: name, title: titleOf(name), library: () => [] }}
+          room={room}
+          uri={open.uri}
+          kind={open.as}
+          keep={keep}
+          onProblem={fail}
+        />
+      );
     case "video":
       return <VideoViewer uri={open.uri} />;
     case "webm":
-      return onAndroid ? <VideoViewer uri={open.uri} /> : <WebmViewer uri={open.uri} onProblem={fail} />;
+      return onAndroid ? (
+        <VideoViewer uri={open.uri} />
+      ) : (
+        <WebmViewer uri={open.uri} onProblem={fail} />
+      );
     default:
-      return <TextViewer uri={open.uri} markdown={open.as === "markdown"} prose={/\.(md|markdown|txt)$/i.test(name)} keep={keep} onProblem={fail} />;
+      return (
+        <TextViewer
+          uri={open.uri}
+          markdown={open.as === "markdown"}
+          prose={/\.(md|markdown|txt)$/i.test(name)}
+          keep={keep}
+          onProblem={fail}
+        />
+      );
   }
 }

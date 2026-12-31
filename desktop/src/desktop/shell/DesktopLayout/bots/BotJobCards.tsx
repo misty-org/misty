@@ -11,26 +11,26 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
-import { recordedFactsOf } from "@misty/work/bots/bot_change";
-import { factsWith, type BotFactData, type BotJobRecord } from "@misty/work/bots/bot_job_types";
-import { firstBotCard } from "@misty/work/bots/bot_setup";
-import { whenText } from "@misty/work/bots/schedule_times";
-import { trustedDevice } from "@misty/work/devices/device_rows";
-import { useHostsStore } from "@/features/account/remote_devices";
+} from "@misty-ui/desktop";
+import { recordedFactsOf } from "@misty/work/bots/botChange";
+import { factsWith, type BotFactData, type BotJobRecord } from "@misty/work/bots/botJobTypes";
+import { firstBotCard } from "@misty/work/bots/botSetup";
+import { whenText } from "@misty/work/bots/scheduleTimes";
+import { trustedDevice } from "@misty/work/devices/deviceRows";
+import { useHostsStore } from "@/features/account/remoteDevices";
 import { AgentAvatar } from "@/features/agents";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { errorText } from "@/shared/lib/format";
-import { askHost } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { showAgentChat } from "./agent_chat";
-import { changeBot, createBot } from "./bot_cards";
-import { botsPath } from "./bot_chats";
+import { askHost } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { showAgentChat } from "./agentChat";
+import { changeBot, createBot } from "./botCards";
+import { botsPath } from "./botChats";
 import { BotChangeCard } from "./BotChangeCard";
 import { BotJobReportCard } from "./BotJobReportCard";
-import { installedAgentsOn } from "./use_computers";
+import { installedAgentsOn } from "./useComputers";
 
 const timeText = (at: string) =>
   new Date(at).toLocaleString(undefined, {

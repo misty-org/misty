@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SimulatorSection } from "./DeviceHubSection";
-import type { SimulatorDevice } from "@/features/devices/api/simulators_api";
+import type { SimulatorDevice } from "@/features/devices/api/simulatorsApi";
 
 const host = vi.hoisted(() => ({
   invoke: vi.fn(),

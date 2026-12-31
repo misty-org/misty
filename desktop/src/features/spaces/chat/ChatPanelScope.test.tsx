@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { ChatPanelScope } from "./ChatPanelScope";
-import { useScopedChatPanel } from "./chat_side_panel_store";
+import { useScopedChatPanel } from "./chatSidePanelStore";
 import { ChatThreadHeader } from "./components/ChatThreadColumn";
 
 afterEach(cleanup);

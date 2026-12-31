@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
-import { createUiMemory, notify, reorderIds } from "@misty/ui";
+import { createUiMemory, notify, reorderIds } from "@misty-ui/desktop";
 import {
   disk,
   sourcesAPI,
@@ -8,7 +8,7 @@ import {
   type SourcePlaces,
   type Volume,
 } from "@/features/file-access";
-import { pickPaths } from "@/shared/lib/file_pick";
+import { pickPaths } from "@/shared/lib/filePick";
 import { messageOf } from "@/features/file-manager/format";
 import { localPath, type FileItem } from "@/features/file-manager/model";
 

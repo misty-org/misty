@@ -11,8 +11,8 @@ import {
   IconButton,
   Input,
   Textarea,
-} from "@misty/ui";
-import type { ProjectChange } from "@misty/work/tasks/project_types";
+} from "@misty-ui/desktop";
+import type { ProjectChange } from "@misty/work/tasks/projectTypes";
 import { ChipRow } from "./TaskDraftChips";
 import { TaskTextEditor } from "./TaskTextEditor";
 import { ProjectIcon, ToneIcon, iconNamed } from "./ToneIcon";
@@ -24,9 +24,9 @@ import {
   type ProjectField,
 } from "./places/ProjectFacts";
 import { DraftMilestones } from "./places/MilestoneFields";
-import { inTeam } from "./task_scope";
-import { tasksAPI } from "./tasks_api";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { inTeam } from "./taskScope";
+import { tasksAPI } from "./tasksApi";
+import type { TasksPageState } from "./useTasksPageState";
 
 /** What a new project starts with, such as the team it is made in. */
 export type NewProjectStart = Partial<ProjectFactsOf>;

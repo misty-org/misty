@@ -1,14 +1,61 @@
-import { writtenHref } from "@misty/work/tasks/task_writing";
-import { ActionSheet, afterSheet, ConfirmSheet, EditBar, EditBarGap, Field, IconButton, Notice, readingWidth, SuggestionRows, usePaneWidth, type ActionRow } from "@misty/ui-native";
-import { AtSign, Bold, Braces, Code, Columns2, Heading, Image, Italic, Link, List, ListChecks, ListOrdered, Pilcrow, Plus, Rows2, SquareCode, Strikethrough, Table, TextQuote, Trash2 } from "lucide-react-native";
+import { writtenHref } from "@misty/work/tasks/taskWriting";
+import {
+  ActionSheet,
+  afterSheet,
+  ConfirmSheet,
+  EditBar,
+  EditBarGap,
+  Field,
+  IconButton,
+  Notice,
+  readingWidth,
+  SuggestionRows,
+  usePaneWidth,
+  type ActionRow,
+} from "@misty-ui/mobile";
+import {
+  AtSign,
+  Bold,
+  Braces,
+  Code,
+  Columns2,
+  Heading,
+  Image,
+  Italic,
+  Link,
+  List,
+  ListChecks,
+  ListOrdered,
+  Pilcrow,
+  Plus,
+  Rows2,
+  SquareCode,
+  Strikethrough,
+  Table,
+  TextQuote,
+  Trash2,
+} from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { Face } from "@/chats/Face";
 import { askedFor, withMention } from "@/chats/mention";
 import { heading, markLines, wrap, type Written } from "@/library/edit/markdown";
-import { me, useChats } from "@/model/chat_store";
-import { changeTable, codeAt, codeBlock, linkAt, newTable, pictureAt, placeInTable, putWords, setLanguage, setLink, setPicture, type TableChange } from "./marks";
-import type { Writing } from "./use_writing";
+import { me, useChats } from "@/model/chatStore";
+import {
+  changeTable,
+  codeAt,
+  codeBlock,
+  linkAt,
+  newTable,
+  pictureAt,
+  placeInTable,
+  putWords,
+  setLanguage,
+  setLink,
+  setPicture,
+  type TableChange,
+} from "./marks";
+import type { Writing } from "./useWriting";
 
 const tableRows: { change: TableChange; label: string; danger?: boolean; column?: boolean }[] = [
   { change: "row-above", label: "Row above" },
@@ -23,14 +70,29 @@ const tableRows: { change: TableChange; label: string; danger?: boolean; column?
 /** People to finish a name after an @ with, over the field it is typed in. */
 export function PeopleToMention({ writing, spaceId }: { writing: Writing; spaceId: string }) {
   const people = useChats((state) => state.people);
-  const members = useChats((state) => state.spaces.find((space) => space.id === spaceId)?.memberIds);
+  const members = useChats(
+    (state) => state.spaces.find((space) => space.id === spaceId)?.memberIds,
+  );
   const { text, start, end } = writing.written;
   const asked = start === end ? askedFor(text.slice(0, start)) : undefined;
   if (asked === undefined || !members) return null;
-  const found = people.filter((person) => members.includes(person.id) && !person.ownerId && person.id !== me && person.name.toLowerCase().includes(asked)).slice(0, 4);
+  const found = people
+    .filter(
+      (person) =>
+        members.includes(person.id) &&
+        !person.ownerId &&
+        person.id !== me &&
+        person.name.toLowerCase().includes(asked),
+    )
+    .slice(0, 4);
   return (
     <SuggestionRows
-      items={found.map((person) => ({ id: person.id, mark: <Face person={person} size="sm" presence />, label: person.name, line: person.line }))}
+      items={found.map((person) => ({
+        id: person.id,
+        mark: <Face person={person} size="sm" presence />,
+        label: person.name,
+        line: person.line,
+      }))}
       onPick={(id) => {
         const picked = found.find((person) => person.id === id);
         if (!picked) return;
@@ -44,7 +106,17 @@ export function PeopleToMention({ writing, spaceId }: { writing: Writing; spaceI
 }
 
 /** The tools for a field of Markdown, over the keyboard. What the caret is in, such as a table, brings its own. */
-export function WritingBar({ writing, files, problem, onRetry }: { writing: Writing; /** Rows that put files in the words, where they can be. */ files?: readonly ActionRow[]; /** Why a file couldn't be put in. */ problem?: string; onRetry?: () => void }) {
+export function WritingBar({
+  writing,
+  files,
+  problem,
+  onRetry,
+}: {
+  writing: Writing;
+  /** Rows that put files in the words, where they can be. */ files?: readonly ActionRow[];
+  /** Why a file couldn't be put in. */ problem?: string;
+  onRetry?: () => void;
+}) {
   const [sheet, setSheet] = useState<"blocks" | "table" | "picture" | "ask">();
   /** What the sheet with a field asks for. It keeps its words while it slides away. */
   const [about, setAbout] = useState<"caption" | "language" | "link">("link");
@@ -61,8 +133,17 @@ export function WritingBar({ writing, files, problem, onRetry }: { writing: Writ
     close();
     afterSheet(writing.focus);
   };
-  const tool = (label: string, icon: typeof Bold, make: (written: Written) => Written, active?: boolean) => <IconButton label={label} icon={icon} active={active} onPress={() => change(make)} />;
-  const block = (label: string, icon: typeof Bold, make: (written: Written) => Written): ActionRow => ({
+  const tool = (
+    label: string,
+    icon: typeof Bold,
+    make: (written: Written) => Written,
+    active?: boolean,
+  ) => <IconButton label={label} icon={icon} active={active} onPress={() => change(make)} />;
+  const block = (
+    label: string,
+    icon: typeof Bold,
+    make: (written: Written) => Written,
+  ): ActionRow => ({
     label,
     icon,
     onPress: () => {
@@ -78,17 +159,41 @@ export function WritingBar({ writing, files, problem, onRetry }: { writing: Writ
   const resize = (label: string, share: number | null): ActionRow => ({
     label,
     selected: picture && picture.width === (share && Math.round((width - 32) * share)),
-    onPress: () => picture && change((now) => setPicture(now, picture, share && Math.round((width - 32) * share), picture.caption)),
+    onPress: () =>
+      picture &&
+      change((now) =>
+        setPicture(now, picture, share && Math.round((width - 32) * share), picture.caption),
+      ),
   });
   return (
     <View>
-      {problem ? <Notice tone="error" message={problem} action={onRetry && { label: "Try again", onPress: onRetry }} className="mx-3 mb-1" /> : null}
+      {problem ? (
+        <Notice
+          tone="error"
+          message={problem}
+          action={onRetry && { label: "Try again", onPress: onRetry }}
+          className="mx-3 mb-1"
+        />
+      ) : null}
       <EditBar label="Format text">
         <IconButton label="Add a block" icon={Plus} onPress={() => setSheet("blocks")} />
-        {table ? <IconButton active label="Table" icon={Table} onPress={() => setSheet("table")} /> : null}
-        {picture ? <IconButton active label="Picture" icon={Image} onPress={() => setSheet("picture")} /> : null}
-        {code ? <IconButton active label={code.language ? `Code language, ${code.language}` : "Code language"} icon={Braces} onPress={() => ask("language", code.language)} /> : null}
-        {tool("Mention someone", AtSign, (now) => putWords(now, !now.start || /\s/.test(now.text[now.start - 1]!) ? "@" : " @"))}
+        {table ? (
+          <IconButton active label="Table" icon={Table} onPress={() => setSheet("table")} />
+        ) : null}
+        {picture ? (
+          <IconButton active label="Picture" icon={Image} onPress={() => setSheet("picture")} />
+        ) : null}
+        {code ? (
+          <IconButton
+            active
+            label={code.language ? `Code language, ${code.language}` : "Code language"}
+            icon={Braces}
+            onPress={() => ask("language", code.language)}
+          />
+        ) : null}
+        {tool("Mention someone", AtSign, (now) =>
+          putWords(now, !now.start || /\s/.test(now.text[now.start - 1]!) ? "@" : " @"),
+        )}
         <EditBarGap />
         {tool("Heading", Heading, heading)}
         {tool("Bulleted list", List, (now) => markLines(now, "bullet"))}
@@ -100,7 +205,12 @@ export function WritingBar({ writing, files, problem, onRetry }: { writing: Writ
         {tool("Italic", Italic, (now) => wrap(now, "_"))}
         {tool("Strikethrough", Strikethrough, (now) => wrap(now, "~~"))}
         {tool("Code", Code, (now) => wrap(now, "`"))}
-        <IconButton label="Link" icon={Link} active={Boolean(linkAt(written).href)} onPress={() => ask("link", linkAt(written).href)} />
+        <IconButton
+          label="Link"
+          icon={Link}
+          active={Boolean(linkAt(written).href)}
+          onPress={() => ask("link", linkAt(written).href)}
+        />
       </EditBar>
       <ActionSheet
         open={sheet === "blocks"}
@@ -122,13 +232,32 @@ export function WritingBar({ writing, files, problem, onRetry }: { writing: Writ
         open={sheet === "table"}
         onClose={close}
         label="Table"
-        rows={tableRows.filter(({ change }) => table !== "heading" || (change !== "row-above" && change !== "delete-row")).map(({ change: how, label, danger, column }) => ({ ...block(label, danger ? Trash2 : column ? Columns2 : Rows2, (now) => changeTable(now, how)), danger }))}
+        rows={tableRows
+          .filter(
+            ({ change }) =>
+              table !== "heading" || (change !== "row-above" && change !== "delete-row"),
+          )
+          .map(({ change: how, label, danger, column }) => ({
+            ...block(label, danger ? Trash2 : column ? Columns2 : Rows2, (now) =>
+              changeTable(now, how),
+            ),
+            danger,
+          }))}
       />
       <ActionSheet
         open={sheet === "picture"}
         onClose={close}
         label="Picture"
-        rows={[resize("Small", 0.25), resize("Medium", 0.5), resize("Large", 1), resize("Original size", null), { label: "Caption", onPress: () => afterSheet(() => ask("caption", picture?.caption ?? "")) }]}
+        rows={[
+          resize("Small", 0.25),
+          resize("Medium", 0.5),
+          resize("Large", 1),
+          resize("Original size", null),
+          {
+            label: "Caption",
+            onPress: () => afterSheet(() => ask("caption", picture?.caption ?? "")),
+          },
+        ]}
       />
       <ConfirmSheet
         open={sheet === "ask"}
@@ -136,16 +265,41 @@ export function WritingBar({ writing, files, problem, onRetry }: { writing: Writ
         title={about === "caption" ? "Caption" : about === "language" ? "Code language" : "Link"}
         confirm="Save"
         onConfirm={() => {
-          if (about === "link") change((now) => setLink(now, writtenHref(typed).replace(/\s/g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")));
-          else if (about === "language" && code) change((now) => setLanguage(now, code.line, typed.trim().replace(/[\s`]/g, "").toLowerCase()));
-          else if (about === "caption" && picture) change((now) => setPicture(now, picture, picture.width, typed.replace(/\s+/g, " ")));
+          if (about === "link")
+            change((now) =>
+              setLink(
+                now,
+                writtenHref(typed)
+                  .replace(/\s/g, "%20")
+                  .replace(/\(/g, "%28")
+                  .replace(/\)/g, "%29"),
+              ),
+            );
+          else if (about === "language" && code)
+            change((now) =>
+              setLanguage(now, code.line, typed.trim().replace(/[\s`]/g, "").toLowerCase()),
+            );
+          else if (about === "caption" && picture)
+            change((now) => setPicture(now, picture, picture.width, typed.replace(/\s+/g, " ")));
         }}
       >
         {(submit) => (
           <Field
             autoFocus
-            label={about === "caption" ? "Caption (optional)" : about === "language" ? "Language" : "Address"}
-            hint={about === "language" ? "Such as python or swift. Without one it is plain text." : about === "link" ? "Without one, the link is taken off." : undefined}
+            label={
+              about === "caption"
+                ? "Caption (optional)"
+                : about === "language"
+                  ? "Language"
+                  : "Address"
+            }
+            hint={
+              about === "language"
+                ? "Such as python or swift. Without one it is plain text."
+                : about === "link"
+                  ? "Without one, the link is taken off."
+                  : undefined
+            }
             value={typed}
             onChangeText={setTyped}
             autoCapitalize={about === "caption" ? "sentences" : "none"}
@@ -169,5 +323,9 @@ function plain({ text, start }: Written): Written {
   if (!mark) return { text, start, end: start };
   const taken = mark[0].length - mark[1]!.length;
   const caret = Math.max(from, start - taken);
-  return { text: text.slice(0, from) + mark[1] + text.slice(from + mark[0].length), start: caret, end: caret };
+  return {
+    text: text.slice(0, from) + mark[1] + text.slice(from + mark[0].length),
+    start: caret,
+    end: caret,
+  };
 }

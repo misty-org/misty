@@ -9,7 +9,7 @@ import {
   sent,
 } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 vi.mock(
@@ -21,7 +21,7 @@ vi.mock("@/shared/platform/tauri", () => ({
   safeTauriAssetUrl: (path: string) => path,
 }));
 const notices = vi.hoisted(() => ({ notify: vi.fn() }));
-vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), ...notices }));
+vi.mock("@misty-ui/desktop", async (original) => ({ ...(await original<object>()), ...notices }));
 
 import {
   canPause,
@@ -41,7 +41,7 @@ import {
   runOperation,
   stepUndo,
   useUndo,
-} from "@/features/file-manager/use_operations";
+} from "@/features/file-manager/useOperations";
 
 const hooks = () => ({ started: vi.fn(), ended: vi.fn() });
 const transfer = (opId: string, more: Partial<Transfer> = {}): Transfer => ({

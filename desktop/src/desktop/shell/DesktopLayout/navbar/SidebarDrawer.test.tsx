@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
-import { useSidebarWidthStore } from "@/shell/sidebar_width";
+import { useSidebarCollapsedStore } from "@/shell/sidebarCollapsed";
+import { useSidebarWidthStore } from "@/shell/sidebarWidth";
 
 const native = vi.hoisted(() => ({
   tauri: false,

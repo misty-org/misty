@@ -5,7 +5,7 @@ import {
   type DeviceHubProps,
   type HubDevice,
   type SimulatorContext,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   apiSessionInvalidEvent,
   readAPIAccountId,
@@ -24,13 +24,13 @@ import {
   simulatorsAPI,
   type SimulatorDevice,
   type SimulatorAction,
-} from "@/features/devices/api/simulators_api";
+} from "@/features/devices/api/simulatorsApi";
 import {
   isPreviewTarget,
   startSimulatorStream,
   streamCapable,
-} from "@/features/devices/api/simulator_stream";
-import { checkedAction, deviceRow, localTargets } from "./device_controls";
+} from "@/features/devices/api/simulatorStream";
+import { checkedAction, deviceRow, localTargets } from "./deviceControls";
 import { SimulatorExtraControlsBar } from "./SimulatorSettingsDrawer";
 
 interface HubState {

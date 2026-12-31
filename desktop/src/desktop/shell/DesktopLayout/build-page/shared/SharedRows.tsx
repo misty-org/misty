@@ -1,18 +1,18 @@
 import { Archive, Users } from "lucide-react";
-import { MenuItem, MenuSeparator, MenuSubmenu, type WorkbenchRow } from "@misty/ui";
+import { MenuItem, MenuSeparator, MenuSubmenu, type WorkbenchRow } from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
 import type { WorkspaceView } from "@/features/app-windows";
 import type { Space } from "@/features/spaces";
-import { openWorkPage } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+import { openWorkPage } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import { OpenElsewhere } from "@/desktop/shell/DesktopLayout/build-page/ProjectRow";
 import { SharedWorkspaceMenu } from "./SharedWorkspaceMenu";
 import { MemberFaces } from "./SharedFaces";
-import { useSharedDialogs, type SharedAction } from "./shared_actions";
-import { sharedRouteOf, sharedWorkspacePath } from "./shared_route";
-import { useSharedStore } from "./shared_store";
-import { useSharedWaitingIds } from "./shared_waiting";
-import { useSharedWorkspaces } from "./use_shared_workspaces";
+import { useSharedDialogs, type SharedAction } from "./sharedActions";
+import { sharedRouteOf, sharedWorkspacePath } from "./sharedRoute";
+import { useSharedStore } from "./sharedStore";
+import { useSharedWaitingIds } from "./sharedWaiting";
+import { useSharedWorkspaces } from "./useSharedWorkspaces";
 
 type Open = (view: WorkspaceView) => void;
 

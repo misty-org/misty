@@ -25,15 +25,15 @@ import {
   PaneLoading,
   Text,
   notify,
-} from "@misty/ui";
-import { newTab } from "./browser_actions";
+} from "@misty-ui/desktop";
+import { newTab } from "./browserActions";
 import {
   requestRemoteBrowserFrame,
   sendRemoteBrowserAction,
   useOtherComputerBrowserTabs,
   type RemoteBrowserFrame,
   type RemoteBrowserTabRecord,
-} from "./remote_browser_tabs";
+} from "./remoteBrowserTabs";
 
 export function RemoteBrowserTabsDialog({ open, onClose }: { open: boolean; onClose(): void }) {
   const { tabs, active, loading, error, otherOnlineHosts, setActive, refresh } =

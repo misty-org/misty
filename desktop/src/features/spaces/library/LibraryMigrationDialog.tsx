@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Upload } from "lucide-react";
-import { csvToRows, markdownToRows, newPage } from "@misty/ui/page";
+import { csvToRows, markdownToRows, newPage } from "@misty-ui/desktop/page";
 import {
   Badge,
   Button,
@@ -15,7 +15,7 @@ import {
   Text,
   notify,
   type MigrationSourceItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   closeMigrationModal,
   markMigrationBatchUndone,
@@ -25,15 +25,15 @@ import {
 } from "@/features/migrations";
 import { spaceNavigationName, useWindowSpace } from "@/features/spaces";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
-import { savePage } from "@/features/spaces/page/page_codec";
-import { roomKinds } from "@/features/spaces/rooms/room_kinds";
+import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
+import { savePage } from "@/features/spaces/page/pageCodec";
+import { roomKinds } from "@/features/spaces/rooms/roomKinds";
 import { errorText } from "@/shared/lib/format";
 import {
   parseNotionZipExport,
   prepareLocalLibraryFiles,
   type PreparedLibraryNode,
-} from "./library_migration";
+} from "./libraryMigration";
 
 type LibrarySourceId = "obsidian" | "notion" | "local-files";
 

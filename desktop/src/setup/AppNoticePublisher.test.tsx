@@ -6,7 +6,7 @@ const host = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 
-vi.mock("@/shared/platform/system_errors", () => ({ reportSystemError: host.report }));
+vi.mock("@/shared/platform/systemErrors", () => ({ reportSystemError: host.report }));
 vi.mock("@/features/settings", async () => {
   const { create } = await import("zustand");
   return {
@@ -16,7 +16,7 @@ vi.mock("@/features/settings", async () => {
     })),
   };
 });
-vi.mock("@misty/ui", async (importOriginal) => ({
+vi.mock("@misty-ui/desktop", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   notify: host.notify,
 }));

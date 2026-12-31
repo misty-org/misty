@@ -15,11 +15,11 @@ import {
   Text,
   type CollectionColumn,
   type CollectionItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { formatBytes, formatDate } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";
-import { PaneContext } from "@/features/file-manager/pane_context";
-import { canDoAgain, doAgain } from "./transfer_again";
+import { PaneContext } from "@/features/file-manager/paneContext";
+import { canDoAgain, doAgain } from "./transferAgain";
 import {
   canPause,
   canResume,
@@ -31,7 +31,7 @@ import {
   watchTransfers,
   type Transfer,
 } from "./transfers";
-import { usePlacesStore } from "@/features/file-manager/sidebar/use_files_places";
+import { usePlacesStore } from "@/features/file-manager/sidebar/useFilesPlaces";
 
 const states = [
   { value: "all", label: "All" },

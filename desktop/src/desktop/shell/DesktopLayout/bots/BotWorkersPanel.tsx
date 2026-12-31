@@ -16,21 +16,21 @@ import {
   PaneLoading,
   Text,
   notify,
-} from "@misty/ui";
-import { recordedFactsOf } from "@misty/work/bots/bot_change";
-import { createBotJobsApi } from "@misty/work/bots/bot_jobs_api";
-import { factsWith, type BotFactData, type BotJobState } from "@misty/work/bots/bot_job_types";
+} from "@misty-ui/desktop";
+import { recordedFactsOf } from "@misty/work/bots/botChange";
+import { createBotJobsApi } from "@misty/work/bots/botJobsApi";
+import { factsWith, type BotFactData, type BotJobState } from "@misty/work/bots/botJobTypes";
 import { apiRequest } from "@/api/client/request";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
 import {
   backgroundWorkList,
   backgroundWorkStop,
   type BackgroundStopKind,
-} from "@/native/background_work";
+} from "@/native/backgroundWork";
 import { openRouteInNewWindow } from "@/features/app-windows";
-import { showAgentChat, showChatOf } from "./agent_chat";
-import { botsPath } from "./bot_chats";
+import { showAgentChat, showChatOf } from "./agentChat";
+import { botsPath } from "./botChats";
 
 type WorkerStatus = "running" | "completed" | "failed" | "stopped";
 

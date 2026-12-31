@@ -1,6 +1,6 @@
 import { useCallback } from "react";
-import { useBots } from "@/model/bot_store";
-import { useDeviceTrust } from "@/model/device_trust_store";
+import { useBots } from "@/model/botStore";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
 import { useStore } from "@/model/store";
 
 /** The name of a computer or phone of the owner, from its ID. */

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   EyeOff,
   Hand,
   Headphones,
   HeadphoneOff,
+  LayoutGrid,
   Maximize,
   Mic,
   MicOff,
@@ -15,9 +15,6 @@ import {
   VideoOff,
 } from "lucide-react";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Button,
   CallBar,
   CallControl,
@@ -25,60 +22,26 @@ import {
   CallReactions,
   CallStage,
   CallTile,
-  FloatingPip,
   IconButton,
-  MenuCheckItem,
   MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
   notify,
   Text,
   ToolbarDivider,
   ZoomControl,
-  ViewportLayer,
-} from "@misty/ui";
-import { useMemberPicture, useSpaceCan } from "@/features/spaces";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { personTone } from "@/shared/lib/person_tone";
-import { personInitials } from "@/shared/lib/person_initials";
+} from "@misty-ui/desktop";
+import { peekSpaceConversation, useSpaceCan, useSpaceConversations } from "@/features/spaces";
+import { useSavedCameraBackground } from "./callDevices";
 import { OwnCallFace, useOwnCallName } from "./OwnCallFace";
-import { useCallSession } from "./call_session_store";
-import type { CallPerson, CallVideo, ScreenSharePreset } from "@misty/work/calls/call_types";
-import { CallFullscreenFrame } from "./CallFullscreenFrame";
-import { DeviceChoices } from "./DeviceChoices";
+import { useCallStore } from "@misty/work/calls/callStore";
+import { useCallSession } from "./callSessionStore";
+import type { CallPerson, CallVideo, ScreenSharePreset } from "@misty/work/calls/callTypes";
 import { MicrophoneMenu, SpeakerMenu } from "./CallAudioControls";
-import { callReactions } from "@misty/work/calls/call_reactions";
+import { callReactions } from "@misty/work/calls/callReactions";
+import { CallCameraMenu, CallScreenShareMenu } from "./CallScreenShareMenu";
 import { CallPersonMenu } from "./CallPersonMenu";
-import { featured, useCallStage } from "@misty/work/calls/call_stage_order";
-
-const playing = new Map<CallVideo, HTMLVideoElement>();
-
-function TrackVideo({ track }: { track: CallVideo; self?: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    track.attach(element);
-    playing.set(track, element);
-    return () => {
-      track.detach(element);
-      if (playing.get(track) === element) playing.delete(track);
-    };
-  }, [track]);
-  return <video ref={ref} autoPlay playsInline muted aria-hidden="true" />;
-}
-
-function Face({ person, name }: { person: CallPerson; name: string }) {
-  const face = useCallSession((state) => state.faceOf(person.id));
-  const picture = useMemberPicture(person.id, face?.avatar_version ?? 0);
-  return (
-    <Avatar size="xl" tone={personTone(person.id)} outline={avatarOutline(face?.avatar_decoration)}>
-      {picture ? <AvatarImage src={picture} alt="" /> : null}
-      <AvatarFallback>{personInitials(name)}</AvatarFallback>
-    </Avatar>
-  );
-}
+import { CallFace as Face, CallTrackVideo as TrackVideo, playing } from "./CallWindows";
+export { CallFullscreen, CallMiniPlayer, CallWindows } from "./CallWindows";
+import { featured, useCallStage } from "@misty/work/calls/callStageOrder";
 
 const zoomLevels = [1, 1.5, 2, 3];
 
@@ -91,6 +54,8 @@ export function CallStageView() {
   const devicesOpen = useCallSession((state) => state.devicesOpen);
   const screenZoom = useCallSession((state) => state.screenZoom);
   const [selectedSharerId, setSelectedSharerId] = useState<string | null>(null);
+  const [watchAllScreens, setWatchAllScreens] = useState(false);
+  const bgPref = useSavedCameraBackground((state) => state.value);
   const [screenPreset, setScreenPreset] = useState<Required<ScreenSharePreset>>({
     resolution: "1080p",
     fps: 30,
@@ -101,7 +66,22 @@ export function CallStageView() {
   const live = Boolean(where?.live);
   const canShow = where?.canShow ?? true;
   const voiceSpaceId = where?.voiceSpaceId;
-  const moderator = useSpaceCan(voiceSpaceId ?? "", "members.remove");
+  const activeChannelId = useCallStore((state) => state.active?.place.channelId ?? "");
+  const voiceChannelId = activeChannelId;
+  const channelPerm =
+    voiceSpaceId && voiceChannelId
+      ? peekSpaceConversation(voiceSpaceId, voiceChannelId)?.permissions
+      : undefined;
+  const { conversations } = useSpaceConversations(voiceSpaceId ?? "");
+  const otherVoiceChannels = conversations
+    .filter((c) => c.kind === "voice" && c.id !== voiceChannelId && !c.archived_at)
+    .map((c) => ({ id: c.id, title: c.title }));
+  const spaceModerator = useSpaceCan(voiceSpaceId ?? "", "voice.mute");
+  const spaceDeafen = useSpaceCan(voiceSpaceId ?? "", "voice.deafen");
+  const spaceMove = useSpaceCan(voiceSpaceId ?? "", "voice.move");
+  const moderator = channelPerm ? channelPerm.includes("voice.mute") : spaceModerator;
+  const canDeafen = channelPerm ? channelPerm.includes("voice.deafen") : spaceDeafen;
+  const canMove = channelPerm ? channelPerm.includes("voice.move") : spaceMove;
   const everyone = controls?.people ?? [];
   const stage = useCallStage(everyone, pinned, selectedSharerId);
   const { people, sharers, sharer, rest } = stage;
@@ -109,6 +89,9 @@ export function CallStageView() {
   useEffect(() => {
     useCallSession.getState().setScreenZoom(1);
   }, [sharerId]);
+  useEffect(() => {
+    if (sharers.length <= 1 && watchAllScreens) setWatchAllScreens(false);
+  }, [sharers.length, watchAllScreens]);
   if (!controls) return null;
   const { pin, setFullscreen, setDevicesOpen, setScreenZoom } = useCallSession.getState();
   const label = (person: CallPerson) =>
@@ -139,15 +122,75 @@ export function CallStageView() {
             focused={focused}
             onFocus={() => pin(focused ? null : person.id)}
             moderator={moderator && Boolean(voiceSpaceId)}
+            canDeafen={canDeafen && Boolean(voiceSpaceId)}
+            canMove={canMove && Boolean(voiceSpaceId)}
+            moveChannels={otherVoiceChannels}
           />
         ) : undefined
       }
     />
   );
 
+  const popOutScreen = (track: CallVideo | undefined) => {
+    if (!track) return;
+    const element = playing.get(track);
+    if (element && document.pictureInPictureEnabled) {
+      void element
+        .requestPictureInPicture()
+        .catch(() => notify({ message: "Could not pop out screen.", tone: "error" }));
+    }
+  };
+
   let focus: ReactNode;
   if (stage.focus?.kind === "person") focus = tile(stage.focus.person, true);
-  else if (sharer && stage.focus?.kind === "screen")
+  else if (watchAllScreens && sharers.length > 1) {
+    focus = (
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+        {sharers.map((item) => (
+          <CallTile
+            key={item.id}
+            name={`${label(item)}’s screen`}
+            fit="contain"
+            picture={item.screen ? <TrackVideo track={item.screen} self={false} /> : undefined}
+            actions={
+              <>
+                {item.screen &&
+                typeof document !== "undefined" &&
+                document.pictureInPictureEnabled ? (
+                  <IconButton label="Pop out screen" onClick={() => popOutScreen(item.screen)}>
+                    <PictureInPicture2 />
+                  </IconButton>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setSelectedSharerId(item.id);
+                    setWatchAllScreens(false);
+                  }}
+                >
+                  Focus
+                </Button>
+                <IconButton label="Stop watching" onClick={() => controls.watch(item.id, false)}>
+                  <EyeOff />
+                </IconButton>
+              </>
+            }
+          >
+            {!item.screen ? (
+              <div className="grid justify-items-center gap-2">
+                <Text size="meta" tone="muted">{`${label(item)} is sharing`}</Text>
+                <Button size="sm" variant="primary" onClick={() => controls.watch(item.id, true)}>
+                  Watch
+                </Button>
+              </div>
+            ) : undefined}
+          </CallTile>
+        ))}
+      </div>
+    );
+  } else if (sharer && stage.focus?.kind === "screen")
     focus = (
       <CallTile
         name={`${label(sharer)}’s screen`}
@@ -156,8 +199,23 @@ export function CallStageView() {
         picture={sharer.screen ? <TrackVideo track={sharer.screen} self={false} /> : undefined}
         actions={
           <>
-            {sharers.length > 1
-              ? sharers.map((item) => (
+            {sharers.length > 1 ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  icon={LayoutGrid}
+                  onClick={() => {
+                    for (const item of sharers) {
+                      if (!item.watching) controls.watch(item.id, true);
+                    }
+                    setWatchAllScreens(true);
+                  }}
+                >
+                  Watch all
+                </Button>
+                {sharers.map((item) => (
                   <Button
                     key={item.id}
                     size="sm"
@@ -166,8 +224,16 @@ export function CallStageView() {
                   >
                     {label(item)}
                   </Button>
-                ))
-              : null}
+                ))}
+              </>
+            ) : null}
+            {sharer.screen &&
+            typeof document !== "undefined" &&
+            document.pictureInPictureEnabled ? (
+              <IconButton label="Pop out screen" onClick={() => popOutScreen(sharer.screen)}>
+                <PictureInPicture2 />
+              </IconButton>
+            ) : null}
             <ZoomControl
               value={`${Math.round(screenZoom * 100)}%`}
               canZoomOut={screenZoom > zoomLevels[0]}
@@ -268,10 +334,10 @@ export function CallStageView() {
               menuOpen={devicesOpen === "camera"}
               onMenuOpenChange={(open) => setDevicesOpen(open ? "camera" : null)}
               menu={
-                <DeviceChoices
-                  kind="videoinput"
-                  value={controls.activeDevice("videoinput")}
-                  onPick={(deviceId) => controls.pickDevice("videoinput", deviceId)}
+                <CallCameraMenu
+                  activeDevice={controls.activeDevice("videoinput")}
+                  onPickDevice={(deviceId) => controls.pickDevice("videoinput", deviceId)}
+                  bgPref={bgPref}
                 />
               }
             >
@@ -283,45 +349,7 @@ export function CallStageView() {
               disabled={!live}
               onClick={() => controls.toggleScreen(screenPreset)}
               menuLabel="Screen share settings"
-              menu={
-                <>
-                  <MenuRadioGroup
-                    value={screenPreset.resolution}
-                    onValueChange={(value) =>
-                      setScreenPreset((current) => ({
-                        ...current,
-                        resolution: value as Required<ScreenSharePreset>["resolution"],
-                      }))
-                    }
-                  >
-                    <MenuRadioItem value="720p" label="720p" />
-                    <MenuRadioItem value="1080p" label="1080p" />
-                    <MenuRadioItem value="1440p" label="1440p" />
-                  </MenuRadioGroup>
-                  <MenuSeparator />
-                  <MenuRadioGroup
-                    value={String(screenPreset.fps)}
-                    onValueChange={(value) =>
-                      setScreenPreset((current) => ({
-                        ...current,
-                        fps: Number(value) as Required<ScreenSharePreset>["fps"],
-                      }))
-                    }
-                  >
-                    <MenuRadioItem value="15" label="15 fps" />
-                    <MenuRadioItem value="30" label="30 fps" />
-                    <MenuRadioItem value="60" label="60 fps" />
-                  </MenuRadioGroup>
-                  <MenuSeparator />
-                  <MenuCheckItem
-                    label="Share audio"
-                    checked={screenPreset.audio}
-                    onCheckedChange={(checked) =>
-                      setScreenPreset((current) => ({ ...current, audio: checked }))
-                    }
-                  />
-                </>
-              }
+              menu={<CallScreenShareMenu preset={screenPreset} onChange={setScreenPreset} />}
             >
               <MonitorUp />
             </CallControl>
@@ -353,83 +381,5 @@ export function CallStageView() {
         <CallLeave onClick={controls.leave} />
       </CallBar>
     </div>
-  );
-}
-
-const exitFullscreen = () => useCallSession.getState().setFullscreen(false);
-
-export function CallFullscreen() {
-  const fullscreen = useCallSession((state) => state.fullscreen);
-  const where = useCallSession((state) => state.where);
-  if (!fullscreen || !where) return null;
-  return (
-    <CallFullscreenFrame title={where.title} onExit={exitFullscreen}>
-      <CallStageView />
-    </CallFullscreenFrame>
-  );
-}
-
-export function CallMiniPlayer() {
-  const where = useCallSession((state) => state.where);
-  const controls = useCallSession((state) => state.controls);
-  const pinned = useCallSession((state) => state.pinned);
-  const fullscreen = useCallSession((state) => state.fullscreen);
-  const corner = useCallSession((state) => state.pipCorner);
-  const location = useLocation();
-  if (!where || !controls || fullscreen || where.isHome(location)) return null;
-  const video = featured(controls.people, pinned);
-  const other =
-    controls.people.find((person) => !person.self && person.speaking) ??
-    controls.people.find((person) => !person.self);
-  const self = controls.people.find((person) => person.self);
-  let face: ReactNode = null;
-  if (other) face = <Face person={other} name={other.name} />;
-  else if (self) face = <OwnCallFace id={self.id} />;
-  const isSelfVideo = Boolean(self && video && video === self.camera);
-  const picture = video ? (
-    <TrackVideo track={video} self={isSelfVideo} />
-  ) : face ? (
-    <span>
-      <span className="grid size-full place-items-center">{face}</span>
-    </span>
-  ) : (
-    <span />
-  );
-  return (
-    <div className="pointer-events-auto">
-      <FloatingPip
-        label="Call"
-        picture={picture}
-        caption={where.title}
-        corner={corner}
-        onCornerChange={useCallSession.getState().setPipCorner}
-        onOpen={where.open}
-        openLabel="Go back to the call"
-        actions={
-          <>
-            <IconButton
-              label={controls.micOn ? "Mute" : "Unmute"}
-              aria-pressed={!controls.micOn}
-              onClick={controls.toggleMic}
-            >
-              {controls.micOn ? <Mic /> : <MicOff />}
-            </IconButton>
-            <CallLeave onClick={controls.leave} />
-          </>
-        }
-      />
-    </div>
-  );
-}
-
-/** The call on the whole screen, or in the corner of any page but its own. */
-export function CallWindows() {
-  return (
-    <>
-      <CallFullscreen />
-      <ViewportLayer layer="chrome" passthrough>
-        <CallMiniPlayer />
-      </ViewportLayer>
-    </>
   );
 }

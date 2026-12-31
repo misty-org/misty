@@ -1,10 +1,10 @@
-import { Text, OptionSelect, SettingsRow, SettingsSection } from "@misty/ui";
+import { Text, OptionSelect, SettingsRow, SettingsSection } from "@misty-ui/desktop";
 import { folderPlace, type MachineSize, type RunPlace } from "@misty/work/build/machines";
-import { diskPathOf } from "@misty/work/project/remote_folder";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
-import { OWN_COMPUTER_LINE, sizeWords, TOO_BIG } from "./machine_words";
-import { changeFolderPlace, placeName, type FolderPlace } from "./run_place";
-import { folderHost, tellFailure, useMachineRead, useMachineSizes } from "./use_machine";
+import { diskPathOf } from "@misty/work/project/remoteFolder";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
+import { OWN_COMPUTER_LINE, sizeWords, TOO_BIG } from "./machineWords";
+import { changeFolderPlace, placeName, type FolderPlace } from "./runPlace";
+import { folderHost, tellFailure, useMachineRead, useMachineSizes } from "./useMachine";
 
 export function useFolderPlace(folderPath: string, on: boolean) {
   const { host, refused } = folderHost(folderPath, useCurrentDeviceId());

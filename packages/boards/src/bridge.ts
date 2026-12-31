@@ -1,5 +1,5 @@
-import type { FileKind } from "@misty/work/files/file_kinds";
-import type { RoomPerson } from "@misty/work/realtime/room_people";
+import type { FileKind } from "@misty/work/files/fileKinds";
+import type { RoomPerson } from "@misty/work/realtime/roomPeople";
 
 /** What can be made from inside a page. */
 export type NewKind = "page" | "docs" | "sheets" | "slides" | "whiteboard";

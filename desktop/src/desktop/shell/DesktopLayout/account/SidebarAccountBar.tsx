@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
-import { inwardSide, OverlaySideProvider } from "@misty/ui";
-import { RailAccountContext } from "./rail_account_context";
+import { inwardSide, OverlaySideProvider } from "@misty-ui/desktop";
+import { RailAccountContext } from "./railAccountContext";
 
 export { RailAccountContext };
 

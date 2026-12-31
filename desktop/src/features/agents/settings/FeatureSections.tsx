@@ -1,13 +1,13 @@
-import { useCachedResource } from "@/api/cache/cached_resource";
+import { useCachedResource } from "@/api/cache/cachedResource";
 import {
   agentsDeviceSnapshot,
   forgetFolder,
   shareFolder,
-} from "@/features/agents/personal/use_agents_store";
+} from "@/features/agents/personal/useAgentsStore";
 import { shareFolderWarning } from "@/features/agents/plans/AgentFolderMenu";
-import { confirmAction } from "@/shared/lib/confirm_action";
+import { confirmAction } from "@/shared/lib/confirmAction";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { Button, PaneLoading, useNotice } from "@misty/ui";
+import { Button, PaneLoading, useNotice } from "@misty-ui/desktop";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { AgentSitesSection } from "./AgentSitesSection";

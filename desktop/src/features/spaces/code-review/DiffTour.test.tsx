@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { useDevicePreferences } from "@/features/settings";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
 
 const api = vi.hoisted(() => ({
   profile: "work",
@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({
   MistyMarkdown: () => null,

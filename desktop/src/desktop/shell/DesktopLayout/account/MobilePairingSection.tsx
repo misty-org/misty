@@ -1,6 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Smartphone, Trash2 } from "lucide-react";
-import { Button, Field, Input, PaneLoading, RowGroupStack, Surface, Text, notify } from "@misty/ui";
+import {
+  Button,
+  Field,
+  Input,
+  PaneLoading,
+  RowGroupStack,
+  Surface,
+  Text,
+  notify,
+} from "@misty-ui/desktop";
 import {
   deviceCodePlaceholder,
   formatDeviceCode,
@@ -10,7 +19,7 @@ import {
   useUserStore,
 } from "@/features/account";
 import { errorText } from "@/shared/lib/format";
-import { platformLabel } from "./mobile_platform_label";
+import { platformLabel } from "./mobilePlatformLabel";
 import { PhoneQrCard } from "./PhoneQrCard";
 
 export function MobilePairingSection() {
@@ -65,8 +74,7 @@ export function MobilePairingSection() {
           </Text>
         </div>
         <Text size="meta" tone="muted" wrap>
-          If you chose Show code on your phone instead of scanning a QR code, enter the 8-letter
-          code shown there.
+          If your phone shows a code, enter it here.
         </Text>
         <form className="flex items-end gap-2" onSubmit={handleApproveSubmit}>
           <div className="min-w-0 flex-1">

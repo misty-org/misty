@@ -2312,7 +2312,7 @@ mod filter_value_order_tests {
 /// The filter menu's "Sort A→Z", checked at the seam the browser cannot be
 /// asked about here: which block gets sorted, and whether the heading survives.
 ///
-/// `filterSortRange` in misty-ui's `sheets/src/editor.dialogs.ts` is arithmetic
+/// `filterSortRange` in misty-ui's `desktop/sheets/src/editor.dialogs.ts` is arithmetic
 /// over three bindings' JSON, and `sortFilterColumn` hands the result to
 /// `session_sort_range_multi` with `hasHeader` true. Every one of those calls
 /// is reproduced below, in order and with the same arguments, so the range the
@@ -2339,7 +2339,7 @@ mod filter_sort_range_tests {
     }
 
     /// `filterSortRange(col)`, transcribed from misty-ui's
-    /// `sheets/src/editor.dialogs.ts`.
+    /// `desktop/sheets/src/editor.dialogs.ts`.
     fn filter_sort_range(col: u32) -> Option<(u32, u32, u32, u32)> {
         let regions: serde_json::Value =
             serde_json::from_str(&session_filter_regions(0)).expect("regions are json");

@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { Space } from "@/features/spaces/api/dto/entities";
-import { spaceCan } from "@/features/spaces/roles/use_space_roles";
-import type { SpaceSettingsPage } from "@misty/work/spaces/space_settings_pages";
+import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import type { SpaceSettingsPage } from "@misty/work/spaces/spaceSettingsPages";
 import { LeaveSpaceDialog } from "@/features/spaces/components/SpaceLifecycleDialogs";
-import { useSpaceLifecycleActions } from "@/features/spaces/components/use_space_lifecycle_actions";
+import { useSpaceLifecycleActions } from "@/features/spaces/components/useSpaceLifecycleActions";
 
 const SpaceSettings = lazy(() =>
   import("@/features/spaces/settings/SpaceSettings").then((module) => ({

@@ -1,9 +1,9 @@
 import { isValidElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { InlineLink, Prose, ProseTable, Tooltip } from "@misty/ui";
-import { codeLanguage } from "@/shared/lib/highlight/code_languages";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { InlineLink, Prose, ProseTable, Tooltip } from "@misty-ui/desktop";
+import { codeLanguage } from "@/shared/lib/highlight/codeLanguages";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { PreviewProseCode } from "./PreviewCode";
 
 const inlineImage = (url: string) => /^(?:data|blob):/i.test(url.trim());

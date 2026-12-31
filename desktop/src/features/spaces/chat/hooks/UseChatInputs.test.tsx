@@ -1,11 +1,11 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import type { SpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
-import { useChatSuggestions } from "./use_chat_suggestions";
-import { useComposerInput } from "./use_composer_input";
-import { useJumpToMessage } from "./use_jump_to_message";
-import { useMessageDeleteTarget } from "./use_message_delete_target";
+import type { SpaceChatDraft } from "@/features/spaces/chat/composer/useSpaceChatDraft";
+import { useChatSuggestions } from "./useChatSuggestions";
+import { useComposerInput } from "./useComposerInput";
+import { useJumpToMessage } from "./useJumpToMessage";
+import { useMessageDeleteTarget } from "./useMessageDeleteTarget";
 
 afterEach(cleanup);
 

@@ -1,10 +1,10 @@
 import { act, renderHook, cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { invokeShortcutCommand, canInvokeShortcutCommand } from "@/features/shortcuts";
-import { useFileCommands } from "./use_file_commands";
+import { useFileCommands } from "./useFileCommands";
 
 const current = vi.hoisted(() => ({ source: undefined as unknown }));
-vi.mock("./workspace_file_target", () => ({ useFileTarget: { getState: () => current } }));
+vi.mock("./workspaceFileTarget", () => ({ useFileTarget: { getState: () => current } }));
 
 const run = (id: string) => invokeShortcutCommand("workspace." + id);
 const owner = {

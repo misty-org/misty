@@ -1,15 +1,15 @@
 import type { ComponentProps } from "react";
-import { notify } from "@misty/ui";
+import { notify } from "@misty-ui/desktop";
 import {
   uploadFiles,
   wordsFor,
   type ChatFile,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chat_files";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chatFiles";
 import { ThreadComposer } from "@/desktop/shell/DesktopLayout/build-page/workspaces/ThreadComposer";
 import type { useChatReply } from "@/desktop/shell/DesktopLayout/build-page/workspaces/UseChatReply";
-import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
+import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useSessionDraft";
 import { errorText } from "@/shared/lib/format";
-import type { useBotChat } from "./use_bot_chat";
+import type { useBotChat } from "./useBotChat";
 import { useBotSlashMenu } from "./UseBotSlashMenu";
 
 /**

@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { spacesAPI } from "@/features/spaces/api/api";
-import type { SpacesStore } from "@/features/spaces/list/spaces_store_types";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import type { SpacesStore } from "@/features/spaces/list/spacesStoreTypes";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { SpaceChat } from "./SpaceChat";
 import type { SpaceChatThreadProps } from "./components/SpaceChatThread";
 

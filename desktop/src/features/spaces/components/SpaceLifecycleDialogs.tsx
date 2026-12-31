@@ -10,8 +10,8 @@ import {
   FieldError,
   Input,
   Text,
-} from "@misty/ui";
-import type { SpaceLifecycleActions } from "./use_space_lifecycle_actions";
+} from "@misty-ui/desktop";
+import type { SpaceLifecycleActions } from "./useSpaceLifecycleActions";
 
 export function DeleteSpaceDialog({
   spaceName,

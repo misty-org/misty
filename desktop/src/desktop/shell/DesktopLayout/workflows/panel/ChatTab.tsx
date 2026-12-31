@@ -6,11 +6,11 @@ import {
   StateMark,
   Surface,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { PreviewMarkdown } from "@/features/file-access";
 import { AgentPicker } from "@/desktop/shell/DesktopLayout/workflows/AgentPicker";
-import { useEditor, useEditorState } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { useEditor, useEditorState } from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 import { askBuilder, useTalks, type Said } from "./builder";
 
 const nothing: Said[] = [];

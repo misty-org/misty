@@ -1,10 +1,10 @@
-import { Button, ChoiceRow, Field, RowGroup, StepPage } from "@misty/ui-native";
+import { Button, ChoiceRow, Field, RowGroup, StepPage } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { View } from "react-native";
 import { serverAddress } from "@/account/rules";
-import { useAttempt } from "@/account/use_attempt";
-import { client, useAccount } from "@/model/account_store";
+import { useAttempt } from "@/account/useAttempt";
+import { client, useAccount } from "@/model/accountStore";
 import { mistyCloud, serverName } from "@/model/servers";
 import type { Pages } from "@/shell/pages";
 
@@ -28,13 +28,32 @@ export function ServerScreen({ navigation }: NativeStackScreenProps<Pages, "Serv
       onBack={navigation.goBack}
       title="Choose a server"
       line="Your account and Spaces are kept there."
-      actions={<Button size="lg" variant="primary" label="Continue" busy={busy} disabled={own && !address} onPress={() => void save()} />}
+      actions={
+        <Button
+          size="lg"
+          variant="primary"
+          label="Continue"
+          busy={busy}
+          disabled={own && !address}
+          onPress={() => void save()}
+        />
+      }
     >
       <View className="gap-5">
         <View className="-mx-3">
           <RowGroup>
-            <ChoiceRow label={mistyCloud} line="Run by Misty" selected={!own} onPress={() => setOwn(false)} />
-            <ChoiceRow label="Your own server" line="Run by you or your company" selected={own} onPress={() => setOwn(true)} />
+            <ChoiceRow
+              label={mistyCloud}
+              line="Run by Misty"
+              selected={!own}
+              onPress={() => setOwn(false)}
+            />
+            <ChoiceRow
+              label="Your own server"
+              line="Run by you or your company"
+              selected={own}
+              onPress={() => setOwn(true)}
+            />
           </RowGroup>
         </View>
         {own ? (

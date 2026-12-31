@@ -7,16 +7,16 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { Badge, IconButton, MenuItem, RowTools } from "@misty/ui";
+import { Badge, IconButton, MenuItem, RowTools } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { SwitchControl } from "@/features/settings/SettingsControls";
 import { mcpAPI } from "./api";
 import { copy } from "./copy";
-import { cliEntrySummary } from "./mcp_server_summary";
+import { cliEntrySummary } from "./mcpServerSummary";
 import { McpServerToolsPanel } from "./McpServerToolsPanel";
 import { McpStatusBadge } from "./McpStatusBadge";
 import type { McpConfigEntry, McpDeleteTarget, McpSetToolEnabledRequest } from "./types";
-import type { McpProbes } from "./use_mcp_probes";
+import type { McpProbes } from "./useMcpProbes";
 
 /** A server from an engine's own config file, with its tools under it when opened. */
 export function McpCliServerRow({

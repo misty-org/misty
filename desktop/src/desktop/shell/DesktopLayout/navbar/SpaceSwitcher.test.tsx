@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MenuItem, ProfileCardGroup, TooltipProvider } from "@misty/ui";
+import { MenuItem, ProfileCardGroup, TooltipProvider } from "@misty-ui/desktop";
 import { SpaceSwitcher, useSpaceSwitcher } from "./SpaceSwitcher";
 
 const world = vi.hoisted(() => ({
@@ -62,7 +62,7 @@ vi.mock("@/features/spaces/sidebar", async () => ({
     return new Map([["work", 2]]);
   },
 }));
-vi.mock("@/shell/shell_navigation_port", () => ({
+vi.mock("@/shell/shellNavigationPort", () => ({
   shellSwitchSpace: world.switchTo,
 }));
 

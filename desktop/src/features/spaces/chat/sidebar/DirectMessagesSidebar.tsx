@@ -11,7 +11,7 @@ import {
   RowTools,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
 
 import {
@@ -24,11 +24,14 @@ import {
   useSpacesStore,
   type SpaceConversation,
 } from "@/features/spaces";
-import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
-import { directConversations } from "./direct_conversations";
+import { noticesMuted, useMessageNotices } from "@/shared/lib/messageNotices";
+import { directConversations } from "./directConversations";
 import type { ChatPerson } from "./PersonFace";
 import { SidebarDirectChannel } from "./SidebarDirectChannel";
 import { StartGroup } from "./StartGroup";
+import { useGroupPicture } from "./GroupSettingsDialog";
+import { useSpaceSidebarPrefs } from "./useSidebarPrefs";
+import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
 
 import { SpaceSidebarLayout } from "./SpaceSidebarLayout";
 
@@ -100,10 +103,30 @@ export function DirectMessagesSidebar({
   };
 
   const direct = useMemo(() => directConversations(conversations), [conversations]);
+  const sidebarPrefs = useSpaceSidebarPrefs(spaceId ?? "");
+  const favoriteSet = useMemo(
+    () => new Set(sidebarPrefs.prefs.favorites),
+    [sidebarPrefs.prefs.favorites],
+  );
   const openId = new URLSearchParams(route.split("?")[1] ?? "").get("conversation");
+  const shownDirect = useMemo(
+    () =>
+      sidebarPrefs.prefs.hide_muted && spaceId
+        ? direct.filter((dm) => dm.id === openId || !noticesMuted(notices, spaceId, dm.id))
+        : direct,
+    [direct, sidebarPrefs.prefs.hide_muted, spaceId, openId, notices],
+  );
+  const favoriteDirect = useMemo(
+    () => shownDirect.filter((dm) => favoriteSet.has(dm.id)),
+    [shownDirect, favoriteSet],
+  );
+  const nonFavoriteDirect = useMemo(
+    () => shownDirect.filter((dm) => !favoriteSet.has(dm.id)),
+    [shownDirect, favoriteSet],
+  );
   const sections = (["direct", "group"] as const).map((kind) => ({
     kind,
-    items: direct.filter((dm) => channelAudience(dm) === kind),
+    items: nonFavoriteDirect.filter((dm) => channelAudience(dm) === kind),
   }));
 
   const row = (dm: SpaceConversation) => {
@@ -139,7 +162,7 @@ export function DirectMessagesSidebar({
         {menu(
           <NavRow current={here} muted={muted} className="gap-(--ui-row-gap)" onClick={onOpen}>
             <span className={sidebarMarkSlotClass}>
-              <Users aria-hidden="true" />
+              <GroupRowFace spaceId={spaceId} conversation={dm} name={conversationName(dm, me)} />
             </span>
             <NavRowLabel bright={unread > 0 || here} className="min-w-0 flex-1">
               {conversationName(dm, me)}
@@ -162,51 +185,59 @@ export function DirectMessagesSidebar({
               action={{ label: "Try again", onClick: retry }}
             />
           ) : (
-            sections.map(({ kind, items }) => {
-              if (!items.length && kind === "group") return null;
-              const shown = expanded[kind];
-              const label = kind === "direct" ? "Direct messages" : "Groups";
-              const unread = items.reduce((n, dm) => n + (dm.unread_count ?? 0), 0);
-              return (
-                <section key={kind} className={chatSectionClass} aria-label={label}>
-                  <NavGroupHeading
-                    name={label}
-                    className="group/row"
-                    collapsible={{
-                      open: shown,
-                      onToggle: () => setExpanded((v) => ({ ...v, [kind]: !v[kind] })),
-                    }}
-                  >
-                    {!shown && unread > 0 ? (
-                      <CountMark count={unread} label={unread + " unread"} />
-                    ) : null}
-                    <RowTools reveal="always">
-                      <IconButton
-                        label={kind === "direct" ? "New message" : "New group"}
-                        onClick={() => setCreating(true)}
-                      >
-                        <Plus />
-                      </IconButton>
-                    </RowTools>
-                  </NavGroupHeading>
-                  {shown && !items.length && (
-                    <div className="flex flex-col items-start gap-2 px-2 py-1">
-                      <Text size="meta" tone="muted" wrap>
-                        {people.length
-                          ? "Start a conversation with someone in this Space."
-                          : "Invite people to your Space to start a direct message."}
-                      </Text>
-                      {people.length > 0 && (
-                        <Button variant="primary" onClick={() => setCreating(true)}>
-                          New message
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                  {shown && items.map(row)}
+            <>
+              {favoriteDirect.length > 0 ? (
+                <section className={chatSectionClass} aria-label="Pinned">
+                  <NavGroupHeading name="Pinned" />
+                  {favoriteDirect.map(row)}
                 </section>
-              );
-            })
+              ) : null}
+              {sections.map(({ kind, items }) => {
+                if (!items.length && kind === "group") return null;
+                const shown = expanded[kind];
+                const label = kind === "direct" ? "Direct messages" : "Groups";
+                const unread = items.reduce((n, dm) => n + (dm.unread_count ?? 0), 0);
+                return (
+                  <section key={kind} className={chatSectionClass} aria-label={label}>
+                    <NavGroupHeading
+                      name={label}
+                      className="group/row"
+                      collapsible={{
+                        open: shown,
+                        onToggle: () => setExpanded((v) => ({ ...v, [kind]: !v[kind] })),
+                      }}
+                    >
+                      {!shown && unread > 0 ? (
+                        <CountMark count={unread} label={unread + " unread"} />
+                      ) : null}
+                      <RowTools reveal="always">
+                        <IconButton
+                          label={kind === "direct" ? "New message" : "New group"}
+                          onClick={() => setCreating(true)}
+                        >
+                          <Plus />
+                        </IconButton>
+                      </RowTools>
+                    </NavGroupHeading>
+                    {shown && !items.length && (
+                      <div className="flex flex-col items-start gap-2 px-2 py-1">
+                        <Text size="meta" tone="muted" wrap>
+                          {people.length
+                            ? "Start a conversation with someone in this Space."
+                            : "Invite people to your Space to start a direct message."}
+                        </Text>
+                        {people.length > 0 && (
+                          <Button variant="primary" onClick={() => setCreating(true)}>
+                            New message
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    {shown && items.map(row)}
+                  </section>
+                );
+              })}
+            </>
           )}
         </div>
         {creating && (
@@ -221,4 +252,20 @@ export function DirectMessagesSidebar({
       </div>
     </SpaceSidebarLayout>
   );
+}
+
+function GroupRowFace({
+  spaceId,
+  conversation,
+  name,
+}: {
+  spaceId: string;
+  conversation: SpaceConversation;
+  name: string;
+}) {
+  const picture = useGroupPicture(spaceId, conversation.id, conversation.avatar_version ?? 0);
+  if (picture) {
+    return <ChatAvatar id={conversation.id} name={name} size="xs" src={picture} />;
+  }
+  return <Users aria-hidden="true" />;
 }

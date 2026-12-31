@@ -8,19 +8,19 @@ import {
   type TrackerProblem,
   type TrackerState,
   type TrackerScan,
-} from "@misty/ui";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
-import { trackerProvider } from "@misty/work/tasks/team_source";
+} from "@misty-ui/desktop";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
+import { trackerProvider } from "@misty/work/tasks/teamSource";
 import { useAgentAccountId } from "@/features/agents";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
-import { useProjectRepositoryStore } from "@/features/spaces/code-review/project_repository_store";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
+import { useProjectRepositoryStore } from "@/features/spaces/code-review/projectRepositoryStore";
 import {
   appendTrackerPage,
   type TrackerResult,
   type LocalTrackerTarget as TrackerTarget,
-} from "@misty/work/git/tracker_pages";
-import { useTrackerViews } from "./use_tracker_views";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+} from "@misty/work/git/trackerPages";
+import { useTrackerViews } from "./useTrackerViews";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 
 interface InboxProps {
   spaceId: string;

@@ -15,9 +15,9 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { useAgentReviewStore, type AgentReview } from "@misty/work/project/agent_review_store";
-import { appendWorkDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/work_draft";
+} from "@misty-ui/desktop";
+import { useAgentReviewStore, type AgentReview } from "@misty/work/project/agentReviewStore";
+import { appendWorkDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workDraft";
 import { FileNameIcon } from "@/features/file-access";
 import {
   keepAgentEdits,
@@ -25,9 +25,9 @@ import {
   reviewsIn,
   undoAgentEdits,
   watchRunsElsewhere,
-} from "./agent_reviews";
-import type { EditorOwner } from "./workspace_drafts";
-import { useFileTarget } from "./workspace_file_target";
+} from "./agentReviews";
+import type { EditorOwner } from "./workspaceDrafts";
+import { useFileTarget } from "./workspaceFileTarget";
 
 const what = (review: AgentReview) =>
   review.base === null

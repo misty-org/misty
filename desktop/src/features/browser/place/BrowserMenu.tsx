@@ -41,16 +41,16 @@ import {
   notify,
   Pressable,
   Text,
-} from "@misty/ui";
-import { useBrowserProfiles } from "@/features/browser/settings/browser_profiles";
-import { appearanceOptions, pageAppearance } from "@/features/browser/settings/browser_display";
+} from "@misty-ui/desktop";
+import { useBrowserProfiles } from "@/features/browser/settings/browserProfiles";
+import { appearanceOptions, pageAppearance } from "@/features/browser/settings/browserDisplay";
 import { openSettings } from "@/features/settings";
 import { invokeShortcutCommand, ShortcutText } from "@/features/shortcuts";
-import { pageLabel } from "@/features/browser/webviews/page_label";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { pageLabel } from "@/features/browser/webviews/pageLabel";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { newPrivateTab, newTab, openFavorite, toggleBookmark } from "./browser_actions";
-import { addTab, reopenTab, useBrowserLibrary, useBrowserTabs, type WebTab } from "./browser_tabs";
+import { newPrivateTab, newTab, openFavorite, toggleBookmark } from "./browserActions";
+import { addTab, reopenTab, useBrowserLibrary, useBrowserTabs, type WebTab } from "./browserTabs";
 import { ExtensionIcon } from "./ExtensionIcon";
 import {
   addExtension,
@@ -59,15 +59,15 @@ import {
   storeAddress,
   useExtensions,
 } from "./extensions";
-import { useFindRequest } from "./find_request";
+import { useFindRequest } from "./findRequest";
 import {
   startElementPick,
   startPageAnnotation,
   stopElementPick,
   usePageAnnotate,
-} from "./page_annotate_store";
+} from "./pageAnnotateStore";
 import { SiteMark } from "./SiteMark";
-import { setViewportAppearance, toggleViewportBar, useTabViewport } from "./viewport_store";
+import { setViewportAppearance, toggleViewportBar, useTabViewport } from "./viewportStore";
 import {
   downloadFrom,
   inspectPage,
@@ -77,7 +77,7 @@ import {
   stepZoom,
   useLivePage,
   zoomLevels,
-} from "./web_pages";
+} from "./webPages";
 
 const recentLimit = 8;
 const failed = (message: string) => () => notify({ message, tone: "error" });

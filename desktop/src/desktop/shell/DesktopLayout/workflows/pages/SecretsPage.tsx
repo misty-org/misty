@@ -24,9 +24,9 @@ import {
   Textarea,
   notify,
   useConfirmDelete,
-} from "@misty/ui";
-import { askHost, attempt } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+} from "@misty-ui/desktop";
+import { askHost, attempt } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 import { Listing, matching, Name, Quiet } from "./Listing";
 import { SignInTabs } from "./PlaceTabs";
 import {
@@ -35,7 +35,7 @@ import {
   upsertSecretMetadata,
   type LocalSecretMetadata,
   type SecretEnvironment,
-} from "@/features/agents/secret_metadata";
+} from "@/features/agents/secretMetadata";
 
 const ENVIRONMENTS: readonly { value: SecretEnvironment; label: string }[] = [
   { value: "default", label: "Default" },

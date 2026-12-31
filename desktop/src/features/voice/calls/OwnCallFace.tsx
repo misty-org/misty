@@ -1,8 +1,8 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@misty/ui";
+import { Avatar, AvatarFallback, AvatarImage } from "@misty-ui/desktop";
 import { useAccountAvatarUrl, useUserStore } from "@/features/account";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { personInitials } from "@/shared/lib/person_initials";
-import { personTone } from "@/shared/lib/person_tone";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
+import { personInitials } from "@/shared/lib/personInitials";
+import { personTone } from "@/shared/lib/personTone";
 
 export function useOwnCallName(): string {
   return useUserStore((state) => state.me?.username ?? "");

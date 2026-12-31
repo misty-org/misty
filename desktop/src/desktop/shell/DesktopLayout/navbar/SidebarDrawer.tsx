@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { sidebarWidthMin, useSidebarWidthStore } from "@/shell/sidebar_width";
-import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
+import { sidebarWidthMin, useSidebarWidthStore } from "@/shell/sidebarWidth";
+import { useSidebarCollapsedStore } from "@/shell/sidebarCollapsed";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
@@ -9,12 +9,12 @@ import {
   trafficLightRestY,
 } from "@/native/runtime";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
-import { cn, Surface } from "@misty/ui";
-import { designPx } from "@misty/ui";
+import { cn, Surface } from "@misty-ui/desktop";
+import { designPx } from "@misty-ui/desktop";
 import {
   dockingMotion,
   windowToolbarCenter,
-} from "@/desktop/shell/DesktopLayout/panes/docking_geometry";
+} from "@/desktop/shell/DesktopLayout/panes/dockingGeometry";
 
 const lightsInset = 2;
 

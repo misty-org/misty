@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ upload: vi.fn(), session: 0 }));
 vi.mock("@/features/spaces/api/api", () => ({ spacesAPI: { uploadLibraryPath: api.upload } }));
 vi.mock("@/api/client/session", () => ({ readAPISessionGeneration: () => api.session }));
-import { useSpaceChatDraft } from "./use_space_chat_draft";
+import { useSpaceChatDraft } from "./useSpaceChatDraft";
 afterEach(() => {
   cleanup();
   api.session++;

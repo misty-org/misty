@@ -6,10 +6,10 @@ import {
   WorkingTreeToolbar,
   type GitBranchChange,
   type WorkingTreeToolbarProps,
-} from "@misty/ui";
-import { repositoryForgeAPI, type GitRepoStatus } from "@/features/agents/project_repository";
+} from "@misty-ui/desktop";
+import { repositoryForgeAPI, type GitRepoStatus } from "@/features/agents/projectRepository";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 import { publishable } from "./publishable";
 
 // The personal publication surface is loaded only for a known local repository

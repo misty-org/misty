@@ -4,10 +4,10 @@ import {
   useDevicePreferences,
   useSettingsStore,
 } from "@/features/settings";
-import { AgentLogo, EmptyState } from "@misty/ui";
+import { AgentLogo, EmptyState } from "@misty-ui/desktop";
 import { DropdownControl } from "@/features/settings/SettingsControls";
-import { openHubSection } from "@/shared/lib/hub_route";
-import { setDefaultEngine, useDefaultEngine } from "./default_engine";
+import { openHubSection } from "@/shared/lib/hubRoute";
+import { setDefaultEngine, useDefaultEngine } from "./defaultEngine";
 
 export function EngineSection() {
   const { engine, choices, ready } = useDefaultEngine();

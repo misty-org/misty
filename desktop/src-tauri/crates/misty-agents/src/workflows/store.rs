@@ -352,6 +352,21 @@ impl Store {
 
     // Runs
 
+    /// Whether the run before this one that also started by itself failed.
+    pub(crate) fn failed_before(&self, workflow: &str, run: &str) -> Done<bool> {
+        self.db()
+            .query_row(
+                "SELECT status FROM runs WHERE workflow_id = ?1 AND id <> ?2 AND ended_at IS NOT NULL
+                   AND trigger NOT IN ('manual', 'chat', 'workflow')
+                 ORDER BY started_at DESC LIMIT 1",
+                [workflow, run],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(text)
+            .map(|status| status.as_deref() == Some("failed"))
+    }
+
     pub(crate) fn add_run(&self, run: &NewRun<'_>) -> Done<()> {
         self.run(
             "INSERT INTO runs (id, workflow_id, workflow_name, version, body, trigger, from_block, conversation, status,

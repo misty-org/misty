@@ -2,12 +2,14 @@
 //! (`~/.codex/sessions/**/*.jsonl`) session logs, plus conversion into Misty `ConversationTurn`
 //! JSON documents with secret redaction.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::{DateTime, Utc};
+use misty_agents::engine::providers::claude::steps::{changes_steps, whole_list, Steps};
+use misty_agents::engine::items::{TodoStatus, TodoStep};
 use misty_agents::engine::redact::{clip, redact_secrets};
 pub(super) use misty_core::clock::now_ms;
 use misty_core::files::fs;
@@ -16,7 +18,7 @@ use serde_json::{json, Value};
 pub(super) const MAX_SESSION_FILE_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_JSONL_LINES: usize = 25_000;
 const MAX_TURNS_PER_SESSION: usize = 400;
-const MAX_TOOLS_PER_TURN: usize = 80;
+const MAX_TOOLS_PER_TURN: usize = 200;
 const MAX_PROMPT_CHARS: usize = 32_000;
 const MAX_REPLY_CHARS: usize = 64_000;
 const MAX_REASONING_CHARS: usize = 16_000;
@@ -36,12 +38,29 @@ pub(super) struct ParsedToolCall {
     pub(super) timestamp_ms: i64,
 }
 
+/// What a turn holds, in the order it happened. The numbers are places in the turn's own lists.
 #[derive(Clone, Debug)]
+pub(super) enum ParsedPart {
+    Said(usize),
+    Thought(usize),
+    Tool(usize),
+    /// The person wrote this while the agent worked.
+    Told(String),
+    Compacted {
+        before: Option<u64>,
+        after: Option<u64>,
+    },
+}
+
+#[derive(Clone, Debug, Default)]
 pub(super) struct ParsedTurn {
     pub(super) prompt: String,
     pub(super) assistant_parts: Vec<String>,
     pub(super) reasoning_parts: Vec<String>,
     pub(super) tools: Vec<ParsedToolCall>,
+    pub(super) order: Vec<ParsedPart>,
+    /// The agent's list of steps as this turn left it, when the turn changed it.
+    pub(super) steps: Option<(Vec<TodoStep>, Option<String>)>,
     pub(super) model: Option<String>,
     pub(super) started_at_ms: i64,
     pub(super) completed_at_ms: i64,
@@ -58,6 +77,63 @@ pub(super) struct ParsedSession {
     pub(super) updated_at_ms: i64,
     pub(super) turns: Vec<ParsedTurn>,
     pub(super) is_subagent: bool,
+}
+
+impl ParsedTurn {
+    fn new(prompt: String, at_ms: i64) -> Self {
+        Self {
+            prompt,
+            started_at_ms: at_ms,
+            completed_at_ms: at_ms,
+            ..Self::default()
+        }
+    }
+
+    fn say(&mut self, text: String) {
+        self.order
+            .push(ParsedPart::Said(self.assistant_parts.len()));
+        self.assistant_parts.push(text);
+    }
+
+    fn think(&mut self, text: String) {
+        self.order
+            .push(ParsedPart::Thought(self.reasoning_parts.len()));
+        self.reasoning_parts.push(text);
+    }
+
+    fn call(&mut self, tool: ParsedToolCall) {
+        if self.tools.len() < MAX_TOOLS_PER_TURN {
+            self.order.push(ParsedPart::Tool(self.tools.len()));
+            self.tools.push(tool);
+        }
+    }
+
+    fn list(&mut self, steps: Vec<TodoStep>, head: Option<&str>) {
+        let steps = steps
+            .into_iter()
+            .map(|step| TodoStep {
+                id: sanitize_text(&step.id, 128),
+                text: sanitize_text(&step.text, MAX_TITLE_CHARS * 4),
+                ..step
+            })
+            .collect();
+        let head = head.map(|head| sanitize_text(head, MAX_TITLE_CHARS * 4));
+        self.steps = Some((steps, head));
+    }
+
+    fn compacted(&mut self, before: Option<u64>, after: Option<u64>) {
+        self.order.push(ParsedPart::Compacted { before, after });
+    }
+
+    fn parts(&self) -> Vec<ParsedPart> {
+        if !self.order.is_empty() {
+            return self.order.clone();
+        }
+        let tools = (0..self.tools.len()).map(ParsedPart::Tool);
+        let thoughts = (0..self.reasoning_parts.len()).map(ParsedPart::Thought);
+        let said = (0..self.assistant_parts.len()).map(ParsedPart::Said);
+        tools.chain(thoughts).chain(said).collect()
+    }
 }
 
 fn system_time_ms(time: SystemTime) -> i64 {
@@ -166,7 +242,9 @@ fn is_internal_wrapper_prompt(text: &str) -> bool {
     if trimmed.is_empty() {
         return true;
     }
-    const PREFIXES: [&str; 11] = [
+    const PREFIXES: [&str; 13] = [
+        "<task-notification>",
+        "<agent-message ",
         "<local-command-caveat>",
         "<local-command-stdout>",
         "<local-command-stderr>",
@@ -282,6 +360,8 @@ pub(super) fn parse_claude_records(
     let mut turns: Vec<ParsedTurn> = Vec::new();
     let mut seen_tool_ids: HashSet<String> = HashSet::new();
     let mut seen_assistant_chunks: HashSet<(String, String)> = HashSet::new();
+    let mut steps = Steps::default();
+    let mut step_calls: HashMap<String, (String, Value)> = HashMap::new();
 
     for record in records {
         if record.get("isSidechain").and_then(Value::as_bool) == Some(true) {
@@ -330,8 +410,42 @@ pub(super) fn parse_claude_records(
                     summary_title = Some(summary);
                 }
             }
+            "system" => {
+                if record["subtype"] == "compact_boundary" {
+                    let told = &record["compactMetadata"];
+                    if let Some(current) = turns.last_mut() {
+                        current.compacted(told["preTokens"].as_u64(), told["postTokens"].as_u64());
+                    }
+                }
+            }
+            "attachment" => {
+                let told = &record["attachment"];
+                let by_person = told["commandMode"]
+                    .as_str()
+                    .is_none_or(|mode| mode == "prompt")
+                    && told["origin"]["kind"]
+                        .as_str()
+                        .is_none_or(|kind| kind == "human");
+                if told["type"] != "queued_command" || told["isMeta"] == true || !by_person {
+                    continue;
+                }
+                let text = extract_text_from_content(&told["prompt"]);
+                if is_internal_wrapper_prompt(&text) {
+                    continue;
+                }
+                if let Some(current) = turns.last_mut() {
+                    current
+                        .order
+                        .push(ParsedPart::Told(sanitize_text(&text, MAX_PROMPT_CHARS)));
+                }
+            }
             "user" => {
-                if record.get("isMeta").and_then(Value::as_bool) == Some(true) {
+                let kind = record["origin"]["kind"].as_str();
+                // Claude Code writes these itself. The turn before them goes on.
+                if record.get("isMeta").and_then(Value::as_bool) == Some(true)
+                    || record["isCompactSummary"] == true
+                    || kind.is_some_and(|kind| kind != "human")
+                {
                     continue;
                 }
                 let ts = parse_timestamp_ms(record.get("timestamp")).unwrap_or(mtime_ms);
@@ -360,6 +474,30 @@ pub(super) fn parse_claude_records(
                             .unwrap_or_default();
                         let cleaned = sanitize_text(&raw_result, MAX_TOOL_TEXT_CHARS);
                         if let Some(current) = turns.last_mut() {
+                            if let Some((name, input)) = step_calls.remove(tool_use_id) {
+                                current.completed_at_ms = current.completed_at_ms.max(ts);
+                                if is_error {
+                                    current.call(ParsedToolCall {
+                                        id: tool_use_id.to_owned(),
+                                        name,
+                                        arguments: sanitize_json_value(input, 0),
+                                        result: None,
+                                        error: Some(cleaned),
+                                        timestamp_ms: ts,
+                                    });
+                                    continue;
+                                }
+                                // Claude Code's note about the result belongs to the only one in a record.
+                                let words = Value::from(raw_result);
+                                let noted = record
+                                    .get("toolUseResult")
+                                    .filter(|note| note.is_object() && blocks.len() == 1)
+                                    .unwrap_or(&words);
+                                if steps.apply(&name, &input, noted) {
+                                    current.list(steps.list().to_vec(), steps.head());
+                                }
+                                continue;
+                            }
                             if let Some(tool) =
                                 current.tools.iter_mut().find(|t| t.id == tool_use_id)
                             {
@@ -385,15 +523,7 @@ pub(super) fn parse_claude_records(
                     continue;
                 }
                 if turns.len() < MAX_TURNS_PER_SESSION {
-                    turns.push(ParsedTurn {
-                        prompt: sanitize_text(&text, MAX_PROMPT_CHARS),
-                        assistant_parts: Vec::new(),
-                        reasoning_parts: Vec::new(),
-                        tools: Vec::new(),
-                        model: None,
-                        started_at_ms: ts,
-                        completed_at_ms: ts,
-                    });
+                    turns.push(ParsedTurn::new(sanitize_text(&text, MAX_PROMPT_CHARS), ts));
                 }
             }
             "assistant" => {
@@ -427,9 +557,7 @@ pub(super) fn parse_claude_records(
                     if !trimmed.is_empty()
                         && seen_assistant_chunks.insert((msg_id.clone(), trimmed.to_owned()))
                     {
-                        current
-                            .assistant_parts
-                            .push(sanitize_text(trimmed, MAX_REPLY_CHARS));
+                        current.say(sanitize_text(trimmed, MAX_REPLY_CHARS));
                     }
                 } else if let Some(blocks) = message.get("content").and_then(Value::as_array) {
                     for block in blocks {
@@ -441,9 +569,7 @@ pub(super) fn parse_claude_records(
                                         && seen_assistant_chunks
                                             .insert((msg_id.clone(), trimmed.to_owned()))
                                     {
-                                        current
-                                            .assistant_parts
-                                            .push(sanitize_text(trimmed, MAX_REPLY_CHARS));
+                                        current.say(sanitize_text(trimmed, MAX_REPLY_CHARS));
                                     }
                                 }
                             }
@@ -453,16 +579,11 @@ pub(super) fn parse_claude_records(
                                 {
                                     let trimmed = thinking.trim();
                                     if !trimmed.is_empty() {
-                                        current
-                                            .reasoning_parts
-                                            .push(sanitize_text(trimmed, MAX_REASONING_CHARS));
+                                        current.think(sanitize_text(trimmed, MAX_REASONING_CHARS));
                                     }
                                 }
                             }
                             "tool_use" => {
-                                if current.tools.len() >= MAX_TOOLS_PER_TURN {
-                                    continue;
-                                }
                                 let tool_id = block
                                     .get("id")
                                     .and_then(Value::as_str)
@@ -475,11 +596,17 @@ pub(super) fn parse_claude_records(
                                 }
                                 let name =
                                     block.get("name").and_then(Value::as_str).unwrap_or("tool");
-                                let arguments = sanitize_json_value(
-                                    block.get("input").cloned().unwrap_or(Value::Null),
-                                    0,
-                                );
-                                current.tools.push(ParsedToolCall {
+                                let input = block.get("input").cloned().unwrap_or(Value::Null);
+                                if name == "TodoWrite" {
+                                    current.list(whole_list(&input), None);
+                                    continue;
+                                }
+                                if changes_steps(name) {
+                                    step_calls.insert(tool_id, (name.to_owned(), input));
+                                    continue;
+                                }
+                                let arguments = sanitize_json_value(input, 0);
+                                current.call(ParsedToolCall {
                                     id: tool_id,
                                     name: sanitize_text(name, 128),
                                     arguments,
@@ -524,6 +651,64 @@ pub(super) fn parse_claude_records(
     })
 }
 
+/// Codex writes each thought down twice, once as it was told and once with the model's answer.
+fn codex_thought(turn: &mut ParsedTurn, raw: &str) {
+    let text = sanitize_text(raw.trim(), MAX_REASONING_CHARS);
+    if !text.is_empty() && !turn.reasoning_parts.contains(&text) {
+        turn.think(text);
+    }
+}
+
+fn codex_plan(args: &Value) -> Vec<TodoStep> {
+    args["plan"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(at, step)| {
+            Some(TodoStep {
+                id: format!("plan-{at}"),
+                text: step["step"].as_str()?.trim().to_owned(),
+                status: match step["status"].as_str() {
+                    Some("completed") => TodoStatus::Completed,
+                    Some("in_progress") => TodoStatus::Running,
+                    _ => TodoStatus::Pending,
+                },
+                note: None,
+                depth: 0,
+            })
+        })
+        .collect()
+}
+
+/// What a Codex call answered, as words, and whether it failed. Older versions wrap a command's output in JSON.
+fn codex_output(output: &Value) -> (String, bool) {
+    let wrapped = output
+        .as_str()
+        .filter(|text| text.starts_with('{'))
+        .and_then(|text| serde_json::from_str::<Value>(text).ok());
+    if let Some(wrapped) = wrapped.as_ref().filter(|told| told["output"].is_string()) {
+        let failed = wrapped["metadata"]["exit_code"]
+            .as_i64()
+            .is_some_and(|code| code != 0);
+        return (
+            wrapped["output"].as_str().unwrap_or_default().to_owned(),
+            failed,
+        );
+    }
+    if let Some(text) = output.as_str() {
+        return (text.to_owned(), false);
+    }
+    let words = extract_text_from_content(output);
+    let text = match words.is_empty() && !output.is_null() && !output.is_array() {
+        true => output["content"]
+            .as_str()
+            .map_or_else(|| output.to_string(), str::to_owned),
+        false => words,
+    };
+    (text, output["success"] == false)
+}
+
 pub(super) fn parse_codex_records(
     records: &[Value],
     fallback_id: Option<String>,
@@ -553,15 +738,7 @@ pub(super) fn parse_codex_records(
             }
         }
         if turns.len() < MAX_TURNS_PER_SESSION {
-            turns.push(ParsedTurn {
-                prompt: clean,
-                assistant_parts: Vec::new(),
-                reasoning_parts: Vec::new(),
-                tools: Vec::new(),
-                model: None,
-                started_at_ms: ts,
-                completed_at_ms: ts,
-            });
+            turns.push(ParsedTurn::new(clean, ts));
         }
     };
 
@@ -582,7 +759,7 @@ pub(super) fn parse_codex_records(
             {
                 return;
             }
-            current.assistant_parts.push(clean);
+            current.say(clean);
             current.completed_at_ms = current.completed_at_ms.max(ts);
             if let Some(m) = model {
                 current.model = Some(m.clone());
@@ -668,13 +845,8 @@ pub(super) fn parse_codex_records(
                     }
                     "agent_reasoning" => {
                         if let Some(text) = payload.get("text").and_then(Value::as_str) {
-                            let trimmed = text.trim();
-                            if !trimmed.is_empty() {
-                                if let Some(current) = turns.last_mut() {
-                                    current
-                                        .reasoning_parts
-                                        .push(sanitize_text(trimmed, MAX_REASONING_CHARS));
-                                }
+                            if let Some(current) = turns.last_mut() {
+                                codex_thought(current, text);
                             }
                         }
                     }
@@ -700,20 +872,31 @@ pub(super) fn parse_codex_records(
                     }
                     "reasoning" => {
                         if let Some(summary) = payload.get("summary").and_then(Value::as_array) {
-                            let joined: Vec<&str> = summary
-                                .iter()
-                                .filter_map(|item| item.get("text").and_then(Value::as_str))
-                                .map(str::trim)
-                                .filter(|s| !s.is_empty())
-                                .collect();
-                            if !joined.is_empty() {
-                                if let Some(current) = turns.last_mut() {
-                                    current.reasoning_parts.push(sanitize_text(
-                                        &joined.join("\n"),
-                                        MAX_REASONING_CHARS,
-                                    ));
+                            if let Some(current) = turns.last_mut() {
+                                for text in summary
+                                    .iter()
+                                    .filter_map(|item| item.get("text").and_then(Value::as_str))
+                                {
+                                    codex_thought(current, text);
                                 }
                             }
+                        }
+                    }
+                    "web_search_call" => {
+                        let action = &payload["action"];
+                        let id = payload["id"].as_str().map(str::to_owned);
+                        if let (Some(current), true) = (turns.last_mut(), action.is_object()) {
+                            let id =
+                                id.unwrap_or_else(|| format!("search_{}", current.tools.len()));
+                            current.call(ParsedToolCall {
+                                id,
+                                name: "web_search".into(),
+                                arguments: sanitize_json_value(action.clone(), 0),
+                                result: None,
+                                error: None,
+                                timestamp_ms: ts,
+                            });
+                            current.completed_at_ms = current.completed_at_ms.max(ts);
                         }
                     }
                     "function_call" | "custom_tool_call" | "local_shell_call" => {
@@ -721,9 +904,6 @@ pub(super) fn parse_codex_records(
                         let Some(current) = turns.last_mut() else {
                             continue;
                         };
-                        if current.tools.len() >= MAX_TOOLS_PER_TURN {
-                            continue;
-                        }
                         let call_id = payload
                             .get("call_id")
                             .or_else(|| payload.get("id"))
@@ -755,9 +935,21 @@ pub(super) fn parse_codex_records(
                                 .unwrap_or_else(|_| Value::String(s.clone())),
                             other => other,
                         };
-                        current.tools.push(ParsedToolCall {
+                        if name == "update_plan" {
+                            let head = parsed_args["explanation"].as_str().map(str::to_owned);
+                            current.list(codex_plan(&parsed_args), head.as_deref());
+                            continue;
+                        }
+                        // Codex keeps the server a tool belongs to beside its name.
+                        let name = match payload["namespace"].as_str() {
+                            Some(of) if of.starts_with("mcp__") && !name.starts_with("mcp__") => {
+                                format!("{}__{name}", of.trim_end_matches('_'))
+                            }
+                            _ => name.to_owned(),
+                        };
+                        current.call(ParsedToolCall {
                             id: call_id,
-                            name: sanitize_text(name, 128),
+                            name: sanitize_text(&name, 128),
                             arguments: sanitize_json_value(parsed_args, 0),
                             result: None,
                             error: None,
@@ -767,18 +959,17 @@ pub(super) fn parse_codex_records(
                     }
                     "function_call_output" | "custom_tool_call_output" => {
                         let call_id = payload.get("call_id").and_then(Value::as_str).unwrap_or("");
-                        let raw_out = payload
-                            .get("output")
-                            .map(|v| {
-                                v.as_str()
-                                    .map(str::to_owned)
-                                    .unwrap_or_else(|| v.to_string())
-                            })
-                            .unwrap_or_default();
+                        let (raw_out, failed) = codex_output(&payload["output"]);
                         let cleaned = sanitize_text(&raw_out, MAX_TOOL_TEXT_CHARS);
                         if let Some(current) = turns.last_mut() {
                             if let Some(tool) = current.tools.iter_mut().find(|t| t.id == call_id) {
-                                if !cleaned.is_empty() {
+                                if failed {
+                                    tool.error = Some(if cleaned.is_empty() {
+                                        "Tool failed".into()
+                                    } else {
+                                        cleaned
+                                    });
+                                } else if !cleaned.is_empty() {
                                     tool.result = Some(cleaned);
                                 }
                                 current.completed_at_ms = current.completed_at_ms.max(ts);
@@ -786,6 +977,11 @@ pub(super) fn parse_codex_records(
                         }
                     }
                     _ => {}
+                }
+            }
+            "compacted" => {
+                if let Some(current) = turns.last_mut() {
+                    current.compacted(None, None);
                 }
             }
             "message" => {
@@ -901,57 +1097,108 @@ pub(super) fn build_conversation_turn_json(
     }));
     seq += 1;
 
-    for tool in &turn.tools {
-        let mut payload = json!({
-            "item_id": tool.id,
-            "tool": tool.name,
-            "arguments": tool.arguments,
-        });
-        if let Some(result) = &tool.result {
-            payload["result"] = json!(result);
-        }
-        if let Some(error) = &tool.error {
-            payload["error"] = json!(error);
-        }
+    let mut tell = |kind: &str, at: &str, payload: Value| {
         events.push(json!({
             "run_id": run_id,
             "seq": seq,
-            "kind": "tool_call",
-            "timestamp": iso_from_ms(tool.timestamp_ms),
+            "kind": kind,
+            "timestamp": at,
             "payload": payload,
         }));
         seq += 1;
+    };
+    let mut at = started_iso.clone();
+    let mut said: Vec<String> = Vec::new();
+    let mut words_left = MAX_REPLY_CHARS;
+    let mut thoughts_left = MAX_REASONING_CHARS;
+    for (place, part) in turn.parts().into_iter().enumerate() {
+        match part {
+            ParsedPart::Tool(which) => {
+                let Some(tool) = turn.tools.get(which) else {
+                    continue;
+                };
+                at = iso_from_ms(tool.timestamp_ms);
+                let mut payload = json!({
+                    "item_id": tool.id,
+                    "tool": tool.name,
+                    "arguments": tool.arguments,
+                });
+                if let Some(result) = &tool.result {
+                    payload["result"] = json!(result);
+                }
+                if let Some(error) = &tool.error {
+                    payload["error"] = json!(error);
+                }
+                tell("tool_call", &at, payload);
+            }
+            ParsedPart::Thought(which) => {
+                let text = turn.reasoning_parts.get(which).map(String::as_str);
+                let text = clip(text.unwrap_or_default(), thoughts_left);
+                if text.trim().is_empty() {
+                    continue;
+                }
+                thoughts_left -= text.chars().count();
+                tell(
+                    "reasoning_delta",
+                    &at,
+                    json!({ "item_id": format!("thought-{place}"), "delta": text }),
+                );
+            }
+            ParsedPart::Said(which) => {
+                let text = turn.assistant_parts.get(which).map(String::as_str);
+                let text = clip(text.unwrap_or_default(), words_left);
+                if text.trim().is_empty() {
+                    continue;
+                }
+                words_left -= text.chars().count();
+                tell(
+                    "message",
+                    &at,
+                    json!({ "item_id": format!("answer-{place}"), "text": text }),
+                );
+                said.push(text);
+            }
+            ParsedPart::Told(text) => tell(
+                "item",
+                &at,
+                json!({ "item": {
+                    "id": format!("{run_id}-told-{place}"),
+                    "type": "user_message",
+                    "status": "completed",
+                    "text": text,
+                    "attachments": [],
+                    "intent": "steer",
+                } }),
+            ),
+            ParsedPart::Compacted { before, after } => tell(
+                "item",
+                &at,
+                json!({ "item": {
+                    "id": format!("{run_id}-compacted-{place}"),
+                    "type": "compaction",
+                    "status": "completed",
+                    "beforeTokens": before,
+                    "afterTokens": after,
+                } }),
+            ),
+        }
+    }
+    if let Some((steps, head)) = turn.steps.as_ref().filter(|(steps, _)| !steps.is_empty()) {
+        tell(
+            "item",
+            &completed_iso,
+            json!({ "item": {
+                "id": format!("{run_id}-steps"),
+                "type": "todo_list",
+                "status": "completed",
+                "steps": steps,
+                "explanation": head,
+            } }),
+        );
     }
 
-    let reasoning_joined = turn.reasoning_parts.join("\n\n");
-    if !reasoning_joined.trim().is_empty() {
-        events.push(json!({
-            "run_id": run_id,
-            "seq": seq,
-            "kind": "reasoning_delta",
-            "timestamp": completed_iso,
-            "payload": {
-                "delta": clip(&reasoning_joined, MAX_REASONING_CHARS),
-            },
-        }));
-        seq += 1;
-    }
-
-    let reply_text = clip(&turn.assistant_parts.join("\n\n"), MAX_REPLY_CHARS);
-    if !reply_text.trim().is_empty() {
-        events.push(json!({
-            "run_id": run_id,
-            "seq": seq,
-            "kind": "message",
-            "timestamp": completed_iso,
-            "payload": {
-                "item_id": "answer",
-                "text": reply_text,
-            },
-        }));
-        seq += 1;
-    }
-
+    // The window keeps the parts in place only while the whole answer is exactly what they hold.
+    let reply_text = said.join("\n\n");
     let mut completed_payload = json!({ "text": reply_text });
     if let Some(model) = &turn.model {
         completed_payload["model"] = json!(model);

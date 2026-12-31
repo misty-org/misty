@@ -1,4 +1,4 @@
-import { askBuild } from "./build_requests";
+import { askBuild } from "./buildRequests";
 
 export type PullState = "open" | "draft" | "merged" | "closed";
 /** Checks that couldn't be read are `unreadable`. They never count as passing. */

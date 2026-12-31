@@ -11,7 +11,7 @@ import {
   type Output,
   type Workflow,
 } from "@misty/workflows";
-import { blocksBefore } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
+import { blocksBefore } from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
 
 /** Something a text can point at: what an earlier block answered, a variable or a secret. */
 export interface Reference {

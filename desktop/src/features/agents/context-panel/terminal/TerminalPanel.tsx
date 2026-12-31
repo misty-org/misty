@@ -21,25 +21,25 @@ import {
   SplitPanes,
   TerminalPaneBar,
   type SplitPanesHandle,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { claimShortcuts } from "@/features/shortcuts";
 import {
   terminalPanes,
   terminalsInTabs,
   useTerminalStore,
   type TerminalTab,
-} from "./terminal_store";
-import { terminalAPI } from "./terminal_api";
+} from "./terminalStore";
+import { terminalAPI } from "./terminalApi";
 import {
   activatePane,
   activePaneId,
   cycleTerminal,
   paneSizes,
   rememberPaneSizes,
-} from "./terminal_groups";
-import { chatTerminalKey, isTerminalFindKey, scrollTerminalKey } from "./mode_keys";
+} from "./terminalGroups";
+import { chatTerminalKey, isTerminalFindKey, scrollTerminalKey } from "./modeKeys";
 import { isMacPlatform } from "./links";
-import { useTerminalLive } from "./terminal_live";
+import { useTerminalLive } from "./terminalLive";
 import { TerminalView } from "./TerminalView";
 import "./terminal.css";
 

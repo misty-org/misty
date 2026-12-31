@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { MenuCheckItem, MenuItem, MenuSeparator, TagDot, tagToneName } from "@misty/ui";
+import { MenuCheckItem, MenuItem, MenuSeparator, TagDot, tagToneName } from "@misty-ui/desktop";
 import type { FinderTag } from "@/features/file-access";
-import type { FileActions } from "@/features/file-manager/file_actions";
-import { FINDER_COLORS } from "@/features/file-manager/views/finder_colors";
+import type { FileActions } from "@/features/file-manager/fileActions";
+import { FINDER_COLORS } from "@/features/file-manager/views/finderColors";
 import type { FileItem } from "@/features/file-manager/model";
 
 /** The tags a menu gives items or takes off them. It stays open, so several can go one by one. */

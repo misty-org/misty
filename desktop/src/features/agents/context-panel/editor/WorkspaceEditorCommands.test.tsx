@@ -2,7 +2,7 @@ import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
-import type { EditorSymbols } from "./symbols/symbol_query";
+import type { EditorSymbols } from "./symbols/symbolQuery";
 import { FileEditor } from "./EditorPane";
 
 const app = vi.hoisted(() => ({
@@ -23,17 +23,17 @@ vi.mock("@/features/app-windows", () => ({
   useWorkspaceViewId: () => "pane",
   useSpaceWindowStore: () => "space",
 }));
-vi.mock("@/features/agents/personal/agent_account", () => ({ useAgentAccountId: () => "person" }));
-vi.mock("@/features/agents/context-panel/files/files_store", () => ({
+vi.mock("@/features/agents/personal/agentAccount", () => ({ useAgentAccountId: () => "person" }));
+vi.mock("@/features/agents/context-panel/files/filesStore", () => ({
   fileName: (file: string) => file.split("/").pop(),
   useFilesStore: (pick: (input: unknown) => unknown) =>
     pick({ saveFile: app.chatSave, setFileDirty: app.chatDirty }),
 }));
-vi.mock("@/features/agents/context-panel/project_api", () => ({ errorText: String }));
+vi.mock("@/features/agents/context-panel/projectApi", () => ({ errorText: String }));
 vi.mock("./HtmlPreview", () => ({ HtmlPreview: () => null }));
 vi.mock("./FilePreviewPane", () => ({ FilePreviewPane: () => null }));
 vi.mock("./MarkdownPreview", () => ({ MarkdownPreview: () => null }));
-vi.mock("./editor_settings", () => ({ useEditorWordWrap: () => false }));
+vi.mock("./editorSettings", () => ({ useEditorWordWrap: () => false }));
 vi.mock("@/features/shortcuts", () => ({ claimShortcuts: app.claim }));
 
 const originalText = "red blue red\ngreen\nend";

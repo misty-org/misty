@@ -17,7 +17,7 @@ import {
   Surface,
   Switch,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   disk,
   sourcesAPI,
@@ -26,15 +26,15 @@ import {
   type CloudRequest,
   type SftpServerKey,
 } from "@/features/file-access";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
 import { messageOf } from "@/features/file-manager/format";
 import {
   serviceNamed,
   services,
   type AddedStorage,
   type StorageService,
-} from "@/features/file-manager/settings/storage_services";
-import { startSignIn, type FailedSignIn } from "@/features/file-manager/settings/sign_ins";
+} from "@/features/file-manager/settings/storageServices";
+import { startSignIn, type FailedSignIn } from "@/features/file-manager/settings/signIns";
 import { SftpTrustDialog } from "./SftpTrustDialog";
 
 type Kind = "folder" | "cloud";

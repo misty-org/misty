@@ -1,26 +1,26 @@
 import { Fragment, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { Badge, Text } from "@misty/ui";
+import { Badge, Text } from "@misty-ui/desktop";
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "@misty/work/conversation/conversation_types";
-import { conversationTurns } from "@misty/work/conversation/conversation_turns";
+} from "@misty/work/conversation/conversationTypes";
+import { conversationTurns } from "@misty/work/conversation/conversationTurns";
 import { AgentMessage } from "./AgentMessage";
 import { AgentWelcome } from "./AgentWelcome";
 import type { AgentProfile } from "@/shared/schemas";
 import { NewMessagesDivider, SummarizedDivider } from "./AgentTranscriptParts";
-import { useOlderOutline, type OlderMessages } from "./older_outline";
-import { useNewLine } from "./read_position";
-import { waitingAgentsLabel } from "@/features/agents/runs/threads/waiting_agents";
-import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
-import { useChatFindStore } from "@/features/chat-find/find_store";
-import { AllStepsContext } from "./all_steps";
+import { useOlderOutline, type OlderMessages } from "./olderOutline";
+import { useNewLine } from "./readPosition";
+import { waitingAgentsLabel } from "@/features/agents/runs/threads/waitingAgents";
+import { useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
+import { useChatFindStore } from "@/features/chat-find/findStore";
+import { AllStepsContext } from "./allSteps";
 import { buildMinimapItems, ChatTurnMinimap, MINIMAP_MIN_TURNS } from "./ChatTurnMinimap";
 import {
   estimateMessageRowHeight,
   usePaintedChatRows,
   type PaintedChatRow,
-} from "./use_painted_chat_rows";
+} from "./usePaintedChatRows";
 
 // Without `shrink-0` a long chat shrinks to its scroller and spills past the room kept for the composer.
 const transcriptClass = [

@@ -10,15 +10,15 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   OverflowFadeText,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useAgentAccountId } from "@/features/agents";
 import { useSessionRegistry, type AgentSession } from "@/features/sessions";
 import { WorkspaceSessionView } from "@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspaceSessionView";
 import { NewPageChat } from "./NewPageChat";
 import { PageNote } from "./PageNote";
-import { usePageAgents } from "./page_agents_store";
-import { readPage } from "./page_context";
-import { agentsPageName, pageWorkspaceId, type AgentsPage } from "./page_workspace";
+import { usePageAgents } from "./pageAgentsStore";
+import { readPage } from "./pageContext";
+import { agentsPageName, pageWorkspaceId, type AgentsPage } from "./pageWorkspace";
 
 const mostListed = 30;
 

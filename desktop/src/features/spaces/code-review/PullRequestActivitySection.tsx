@@ -1,6 +1,6 @@
-import { Badge, SectionHeading, Surface, Text, type ForgeKind } from "@misty/ui";
-import { relativeTime } from "@misty/work/git/forge_words";
-import type { ForgePrReviewComment } from "@/features/agents/project_repository";
+import { Badge, SectionHeading, Surface, Text, type ForgeKind } from "@misty-ui/desktop";
+import { relativeTime } from "@misty/work/git/forgeWords";
+import type { ForgePrReviewComment } from "@/features/agents/projectRepository";
 import { ForgeMarkdown, ForgeUserAvatar } from "./ForgeVisuals";
 import { ReviewDraftButtons } from "./ReviewDraftButtons";
 

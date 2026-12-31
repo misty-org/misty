@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button, Checkbox, FieldError, PaneLoading, Surface, Text, Textarea } from "@misty/ui";
+import {
+  Button,
+  Checkbox,
+  FieldError,
+  PaneLoading,
+  Surface,
+  Text,
+  Textarea,
+} from "@misty-ui/desktop";
 import type { TurnTruncatePreview } from "./AgentMessageActions";
 
 export interface InlineMessageEditorProps {

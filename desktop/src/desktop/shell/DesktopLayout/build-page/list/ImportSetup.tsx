@@ -12,15 +12,15 @@ import {
   RowGroup,
   SectionHeading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type {
   ImportSummary,
   SetupItem,
   SetupKind,
   SetupPreview,
   SetupResult,
-} from "@/native/session_import";
-import { importSummaryText } from "./undo_import";
+} from "@/native/sessionImport";
+import { importSummaryText } from "./undoImport";
 
 const KINDS: readonly { kind: SetupKind; title: string }[] = [
   { kind: "skill", title: "Skills" },

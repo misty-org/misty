@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useWorkspaceDisk } from "./use_workspace_disk";
-import type { EditorOwner } from "./workspace_drafts";
+import { useWorkspaceDisk } from "./useWorkspaceDisk";
+import type { EditorOwner } from "./workspaceDrafts";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/native/invoke", () => ({ invoke }));
@@ -9,7 +9,7 @@ vi.mock("@/features/app-windows", () => ({
   setWorkspaceFileDirty: vi.fn(),
   useWorkspaceViewFocused: () => true,
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isChatEditorDirty: () => false,
   hasPendingChatEditsIn: () => false,
 }));

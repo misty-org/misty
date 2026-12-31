@@ -1,7 +1,7 @@
-import { Button } from "@misty/ui-native";
+import { Button } from "@misty-ui/mobile";
 import { SwitchAccounts } from "@/account/SwitchAccounts";
-import { client, useAccount } from "@/model/account_store";
-import { usePresenceLock } from "@/model/presence_lock";
+import { client, useAccount } from "@/model/accountStore";
+import { usePresenceLock } from "@/model/presenceLock";
 import { SpaceStep } from "./SpaceStep";
 
 /** Everything in Misty is in a Space, so someone who is in none makes or joins one before anything else opens. */

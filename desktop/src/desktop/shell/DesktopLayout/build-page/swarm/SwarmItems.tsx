@@ -1,5 +1,5 @@
 import { MessageSquarePlus, Pause, Pin, PinOff, Play, Square, Ungroup } from "lucide-react";
-import { MenuItem, MenuSeparator, MenuSubmenu } from "@misty/ui";
+import { MenuItem, MenuSeparator, MenuSubmenu } from "@misty-ui/desktop";
 import {
   addSwarmChat,
   arrangeSwarm,
@@ -10,8 +10,8 @@ import {
   takeSwarmApart,
   type SwarmBrief,
 } from "@misty/work/build/swarms";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import type { SwarmPlace, useSwarmAction } from "./use_swarms";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import type { SwarmPlace, useSwarmAction } from "./useSwarms";
 
 type Act = ReturnType<typeof useSwarmAction>["act"];
 

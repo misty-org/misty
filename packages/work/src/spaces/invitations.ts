@@ -1,6 +1,6 @@
-import type { createSpaceMembersAPI } from "./members_api";
-import type { SpaceJoinRequest } from "./security_api";
-import type { SpaceInvitation } from "./space_types";
+import type { createSpaceMembersAPI } from "./membersApi";
+import type { SpaceJoinRequest } from "./securityApi";
+import type { SpaceInvitation } from "./spaceTypes";
 
 export function invitationName(invitation: SpaceInvitation): string {
   return invitation.invited_user_name || invitation.invited_email;

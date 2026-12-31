@@ -9,7 +9,10 @@ const model = vi.hoisted(() => ({
   notify: vi.fn(),
   getUserMedia: vi.fn(),
 }));
-vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: model.notify }));
+vi.mock("@misty-ui/desktop", async (original) => ({
+  ...(await original<object>()),
+  notify: model.notify,
+}));
 vi.mock("@/features/app-windows", () => ({
   useWorkspaceViewShown: () => model.shown,
   useWorkspaceViewTitle: vi.fn(),
@@ -21,15 +24,15 @@ vi.mock("@/features/spaces", () => ({
   useMemberPicture: () => undefined,
   watchVoicePresence: () => () => undefined,
 }));
-vi.mock("@/shared/lib/signed_in_account", () => ({ useSignedInUserId: () => "me" }));
-vi.mock("@misty/work/calls/call_audio", () => ({
+vi.mock("@/shared/lib/signedInAccount", () => ({ useSignedInUserId: () => "me" }));
+vi.mock("@misty/work/calls/callAudio", () => ({
   useCallAudio: () => ({ micOn: true, toggleMic: vi.fn() }),
 }));
 vi.mock("./CallAudioControls", () => ({ MicrophoneMenu: () => null }));
-vi.mock("./call_devices", () => ({ useSavedCamera: () => model.camera }));
+vi.mock("./callDevices", () => ({ useSavedCamera: () => model.camera }));
 vi.mock("./DeviceChoices", () => ({ DeviceChoices: () => null }));
 vi.mock("./OwnCallFace", () => ({ OwnCallFace: () => null, useOwnCallName: () => "You" }));
-vi.mock("@misty/work/calls/voice_channels", () => ({ joinVoiceChannel: model.join }));
+vi.mock("@misty/work/calls/voiceChannels", () => ({ joinVoiceChannel: model.join }));
 
 const originalMedia = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
 const lobby = (channelId = "room") => <VoiceChannelPage spaceId="space" channelId={channelId} />;

@@ -16,7 +16,7 @@ import {
   OptionSelect,
   RowGroupSection,
   RowGroupStack,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   disk,
   type MergePolicy,

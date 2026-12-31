@@ -1,7 +1,7 @@
 // Inspection only for linked folders. Startup and app update controls live in Settings -> General.
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { Button, PaneLoading, Text } from "@misty/ui";
+import { Button, PaneLoading, Text } from "@misty-ui/desktop";
 import {
   DesktopSettingsRow as Row,
   DesktopSettingsSection as Section,
@@ -11,14 +11,14 @@ import {
 import { terminalAPI } from "@/features/agents";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
-import { hubSectionRoute } from "@/shared/lib/hub_route";
+import { hubSectionRoute } from "@/shared/lib/hubRoute";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   globalScopeKey,
   navigationKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { workspaceThreadPath } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_thread";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
+import { workspaceThreadPath } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceThread";
 import { WorkspaceStorage } from "./WorkspaceStorage";
 
 type OpenResource = SettingsContentProps["onOpenResource"];

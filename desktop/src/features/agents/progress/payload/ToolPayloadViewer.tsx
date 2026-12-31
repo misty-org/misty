@@ -9,9 +9,9 @@ import {
   Text,
   type CodeDiffLine,
   type CodeDiffLineKind,
-} from "@misty/ui";
-import { argsText, commandOf, resultText } from "@misty/work/progress/tool_result";
-import { isEngineTool, toolKind, toolParts, type ToolKind } from "@misty/work/progress/tool_words";
+} from "@misty-ui/desktop";
+import { argsText, commandOf, resultText } from "@misty/work/progress/toolResult";
+import { isEngineTool, toolKind, toolParts, type ToolKind } from "@misty/work/progress/toolWords";
 import {
   computeDiffLines,
   isEditToolName,
@@ -19,7 +19,7 @@ import {
   parsePatchLines,
   type DiffLine,
   type EditArgs,
-} from "@misty/work/progress/edit_line_stats";
+} from "@misty/work/progress/editLineStats";
 
 interface ToolPayloadViewerProps {
   toolName: string;

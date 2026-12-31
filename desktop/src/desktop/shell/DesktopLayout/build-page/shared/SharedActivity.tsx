@@ -1,14 +1,14 @@
 import { FolderGit2, GitBranch } from "lucide-react";
-import { ActivityPanel, ActivityRow, ActivitySection, OverflowFadeText } from "@misty/ui";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { ActivityPanel, ActivityRow, ActivitySection, OverflowFadeText } from "@misty-ui/desktop";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import { PlaceRules } from "@/features/permissions";
 import type {
   SharedMember,
   SharedTurn,
   SharedWorkspace,
-} from "@misty/work/spaces/shared_workspaces";
+} from "@misty/work/spaces/sharedWorkspaces";
 import { SharedFace } from "./SharedFaces";
-import { byPresence, useSpacePeople } from "./shared_people";
+import { byPresence, useSpacePeople } from "./sharedPeople";
 
 /** A remote as people write it, without how it is reached or who signs in to it. */
 export const remoteName = (url: string) =>

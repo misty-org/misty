@@ -1,8 +1,16 @@
 import { useState } from "react";
 import { CalendarDays, Diamond, Plus, X } from "lucide-react";
-import { IconButton, Input, ListRow, RowGroup, SectionHeading, TaskChip, Text } from "@misty/ui";
-import type { ProjectMilestone } from "@misty/work/tasks/project_types";
-import { plainDay } from "@misty/work/tasks/task_dates";
+import {
+  IconButton,
+  Input,
+  ListRow,
+  RowGroup,
+  SectionHeading,
+  TaskChip,
+  Text,
+} from "@misty-ui/desktop";
+import type { ProjectMilestone } from "@misty/work/tasks/projectTypes";
+import { plainDay } from "@misty/work/tasks/taskDates";
 import { TaskDatePicker } from "@/features/spaces/tasks/TaskPickers";
 
 /** A milestone without an id is a new one. */

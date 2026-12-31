@@ -1,9 +1,9 @@
-import { Button, EmptyState, GroupRow, Notice, PaneLoading, RowGroup } from "@misty/ui-native";
+import { Button, EmptyState, GroupRow, Notice, PaneLoading, RowGroup } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { PersonAvatar } from "@/chats/PersonAvatar";
-import { useAttempt, useLoad } from "@/account/use_attempt";
-import { client, useAccount } from "@/model/account_store";
+import { useAttempt, useLoad } from "@/account/useAttempt";
+import { client, useAccount } from "@/model/accountStore";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
@@ -17,7 +17,9 @@ export function BlockedScreen({ navigation }: NativeStackScreenProps<Pages, "Blo
     setId(person);
     void attempt(async () => {
       await client.unblock(person);
-      useAccount.setState((state) => ({ blocked: state.blocked?.filter((item) => item.id !== person) }));
+      useAccount.setState((state) => ({
+        blocked: state.blocked?.filter((item) => item.id !== person),
+      }));
     });
   };
   return (
@@ -31,8 +33,23 @@ export function BlockedScreen({ navigation }: NativeStackScreenProps<Pages, "Blo
             <GroupRow
               key={person.id}
               label={person.username}
-              face={<PersonAvatar id={person.id} name={person.username} picture={person.picture} size="sm" />}
-              end={<Button label="Unblock" accessibilityHint={person.username} busy={busy && id === person.id} disabled={busy} onPress={() => unblock(person.id)} />}
+              face={
+                <PersonAvatar
+                  id={person.id}
+                  name={person.username}
+                  picture={person.picture}
+                  size="sm"
+                />
+              }
+              end={
+                <Button
+                  label="Unblock"
+                  accessibilityHint={person.username}
+                  busy={busy && id === person.id}
+                  disabled={busy}
+                  onPress={() => unblock(person.id)}
+                />
+              }
             />
           ))}
         </RowGroup>

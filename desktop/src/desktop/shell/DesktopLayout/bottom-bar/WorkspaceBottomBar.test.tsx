@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useContext } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
 vi.mock("@/features/agents", () => ({
   readDeviceState: () => new Promise(() => undefined),
@@ -13,8 +13,8 @@ vi.mock("./StatusUsage", () => ({ UsageVisibilityOptions: () => <span>Provider o
 const opened = vi.hoisted(() => [] as unknown[]);
 
 vi.mock("./BottomBarItems", async () => {
-  const { bottomBarItemIds } = await import("./bottom_bar_store");
-  const { BottomBarOpenContext } = await import("./bottom_bar_open_context");
+  const { bottomBarItemIds } = await import("./bottomBarStore");
+  const { BottomBarOpenContext } = await import("./bottomBarOpenContext");
   return {
     BottomBarOpenContext,
     bottomBarItems: Object.fromEntries(
@@ -37,9 +37,9 @@ vi.mock("./BottomBarItems", async () => {
 });
 
 const { WorkspaceBottomBar } = await import("./WorkspaceBottomBar");
-const { bottomBarDefaults, useBottomBar } = await import("./bottom_bar_store");
+const { bottomBarDefaults, useBottomBar } = await import("./bottomBarStore");
 
-const { BottomBarModeContext } = await import("./bottom_bar_open_context");
+const { BottomBarModeContext } = await import("./bottomBarOpenContext");
 function show(mode: "workbench" | "humans" = "humans") {
   return render(
     <TooltipProvider>

@@ -17,7 +17,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 
-const { useNativeMaximizeButton } = await import("./use_native_maximize_button");
+const { useNativeMaximizeButton } = await import("./useNativeMaximizeButton");
 
 const realPlatform = navigator.platform;
 

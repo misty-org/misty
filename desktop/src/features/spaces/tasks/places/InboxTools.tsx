@@ -22,7 +22,7 @@ import {
   Switch,
   TaskStatusMark,
   type MenuIcon,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   defaultInboxLook,
   inboxChoices,
@@ -31,12 +31,12 @@ import {
   type InboxFrom,
   type InboxLook,
   type InboxSubject,
-} from "@misty/work/tasks/inbox_look";
-import { who } from "@misty/work/tasks/task_activity";
-import type { TaskPriority, TaskStatus } from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/inboxLook";
+import { who } from "@misty/work/tasks/taskActivity";
+import type { TaskPriority, TaskStatus } from "@misty/work/tasks/taskTypes";
 import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
 import { ProjectMark } from "@/features/spaces/tasks/ToneIcon";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 
 const subjectIcons: Record<InboxSubject, LucideIcon> = {
   kind: Activity,

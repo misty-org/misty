@@ -11,7 +11,7 @@ import {
   Pressable,
   Text,
   cn,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   formatSyncTimestamp,
   retrySyncItem,
@@ -19,7 +19,7 @@ import {
   useSyncItemStatus,
   useSyncStatusStore,
   type SyncItemState,
-} from "./sync_status_store";
+} from "./syncStatusStore";
 
 const dotColorClass: Record<SyncItemState, string> = {
   synced: "bg-state-done/70",

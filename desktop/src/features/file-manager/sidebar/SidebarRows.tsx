@@ -17,13 +17,13 @@ import {
   TagDot,
   Text,
   tagToneName,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk, type FinderTag } from "@/features/file-access";
 import { messageOf } from "@/features/file-manager/format";
-import { isMac } from "@/features/file-manager/key_labels";
+import { isMac } from "@/features/file-manager/keyLabels";
 import { samePlace, type FilesPlace } from "@/features/file-manager/model";
-import { goPress, type GoTo } from "@/features/file-manager/tabs/new_tab_press";
-import { refreshPlaces } from "./use_files_places";
+import { goPress, type GoTo } from "@/features/file-manager/tabs/newTabPress";
+import { refreshPlaces } from "./useFilesPlaces";
 
 export function PlaceRow({
   place,

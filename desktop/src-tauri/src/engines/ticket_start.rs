@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use misty_agents::engine::adapter::{NativeSession, RuntimePolicy, Selection};
+use misty_agents::engine::harness::{NativeSession, RuntimePolicy, Selection};
 use misty_agents::engine::engine::AcpFlavor;
 use misty_agents::engine::hosted::HostedSpec;
 use misty_agents::engine::items::Attachment;

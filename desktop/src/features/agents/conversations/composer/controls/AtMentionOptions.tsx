@@ -7,19 +7,19 @@ import {
   MessageSquare,
   Terminal,
 } from "lucide-react";
-import type { SuggestionItem } from "@misty/ui";
+import type { SuggestionItem } from "@misty-ui/desktop";
 import {
   fileReference,
   withFileReference,
   type FileTrigger,
-} from "@misty/work/composer/file_references";
+} from "@misty/work/composer/fileReferences";
 import { pageLabel, type useBrowserTabs } from "@/features/browser";
 import { FileNameIcon } from "@/features/file-access";
 import type { useSessionRegistry } from "@/features/sessions";
 import {
   terminalTabTitle,
   type TerminalTab,
-} from "@/features/agents/context-panel/terminal/terminal_store";
+} from "@/features/agents/context-panel/terminal/terminalStore";
 import {
   formatMentionToken,
   matchScore,
@@ -31,8 +31,8 @@ import {
   type AtMentionCategory,
   type AtMentionChat,
   type AtMentionReference,
-} from "./at_mention_references";
-import type { RepoData } from "./use_mention_sources";
+} from "./atMentionReferences";
+import type { RepoData } from "./useMentionSources";
 
 type MentionIcon = Parameters<typeof SuggestionItem>[0]["icon"];
 export interface MentionOption {

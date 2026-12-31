@@ -1,16 +1,16 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { settleDeviceSettings } from "@/tests/fake_device_settings";
-import { useSetupStore } from "@/features/account/setup/use_setup_store";
+import { settleDeviceSettings } from "@/tests/fakeDeviceSettings";
+import { useSetupStore } from "@/features/account/setup/useSetupStore";
 
 const db = await vi.hoisted(async () =>
-  (await import("@/tests/fake_device_settings")).fakeDeviceSettings(),
+  (await import("@/tests/fakeDeviceSettings")).fakeDeviceSettings(),
 );
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: db.invoke }));
+vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: db.invoke }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => false }));
 async function restart() {
   vi.resetModules();
-  const { useSetupStore: fresh } = await import("@/features/account/setup/use_setup_store");
+  const { useSetupStore: fresh } = await import("@/features/account/setup/useSetupStore");
   await settleDeviceSettings();
   return fresh;
 }

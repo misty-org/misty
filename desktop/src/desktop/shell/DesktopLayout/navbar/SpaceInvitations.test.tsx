@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
 const spaces = vi.hoisted(() => ({
   invitations: [] as { id: string; space_id: string; space_name: string; inviter_name?: string }[],
@@ -22,7 +22,7 @@ vi.mock("@/features/spaces", () => ({
 vi.mock("@/features/account", () => ({
   useUserStore: { getState: () => ({ me: { second_factor: spaces.secondFactor } }) },
 }));
-vi.mock("@/shell/shell_navigation_port", () => ({ shellSwitchSpace: spaces.switchTo }));
+vi.mock("@/shell/shellNavigationPort", () => ({ shellSwitchSpace: spaces.switchTo }));
 
 const { SpaceInvitations } = await import("@/features/spaces/components/SpaceInvitations");
 

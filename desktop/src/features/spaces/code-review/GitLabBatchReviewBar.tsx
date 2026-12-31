@@ -1,5 +1,12 @@
 import { Trash2 } from "lucide-react";
-import { Button, Checkbox, IconButton, OverflowFadeText, Text, type PRLineDraft } from "@misty/ui";
+import {
+  Button,
+  Checkbox,
+  IconButton,
+  OverflowFadeText,
+  Text,
+  type PRLineDraft,
+} from "@misty-ui/desktop";
 
 export function GitLabBatchReviewBar({
   batchMode,

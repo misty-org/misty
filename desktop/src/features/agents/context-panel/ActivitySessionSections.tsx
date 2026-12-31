@@ -21,18 +21,18 @@ import {
   Meter,
   OverflowFadeText,
   Spinner,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { AgentProfile } from "@/shared/schemas";
-import { mistyEngine } from "@misty/work/engines/engine_models";
-import { useEnginesList } from "@/features/agents/engines/engines_api";
-import { useChatChoices } from "@/features/agents/conversations/composer/controls/composer_choices";
-import { effortLabel } from "@misty/work/engines/engine_models";
-import { helperEnded } from "@misty/work/turns/turn_items";
-import { useChatUsage, useContextBreakdown, useLatestTurn } from "./chat_session";
-import { limitName, useEngineLimits } from "./engine_limits";
-import { formatTokens, usageFacts } from "@misty/work/conversation/chat_usage";
+import { mistyEngine } from "@misty/work/engines/engineModels";
+import { useEnginesList } from "@/features/agents/engines/enginesApi";
+import { useChatChoices } from "@/features/agents/conversations/composer/controls/composerChoices";
+import { effortLabel } from "@misty/work/engines/engineModels";
+import { helperEnded } from "@misty/work/turns/turnItems";
+import { useChatUsage, useContextBreakdown, useLatestTurn } from "./chatSession";
+import { limitName, useEngineLimits } from "./engineLimits";
+import { formatTokens, usageFacts } from "@misty/work/conversation/chatUsage";
 import { useOverviewRead } from "./OverviewReads";
-import { openMemory } from "./side_panel_store";
+import { openMemory } from "./sidePanelStore";
 
 const usageIcons: Record<string, LucideIcon> = {
   tokens: ArrowDownUp,

@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { AboutSection, LicensesSection } from "./AboutSection";
-import { decodeThirdPartyLicenseManifest } from "./api/license_manifest";
+import { decodeThirdPartyLicenseManifest } from "./api/licenseManifest";
 
 const world = vi.hoisted(() => ({ suspend: vi.fn(), open: vi.fn(async (_url: string) => {}) }));
 vi.mock("@/features/app-windows", () => ({ setBrowserWebviewsSuspended: world.suspend }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: world.open }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: world.open }));
 vi.mock("@/features/settings/desktop", () => ({
   DesktopSettingsRow: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

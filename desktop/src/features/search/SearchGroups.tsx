@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { shortAgo } from "@/features/agents";
-import { markSlotClass } from "@/shared/lib/mark_slot";
-import { markParts, type Part } from "@misty/work/search/search_rank";
-import type { SearchHit } from "./search_types";
+import { markSlotClass } from "@/shared/lib/markSlot";
+import { markParts, type Part } from "@misty/work/search/searchRank";
+import type { SearchHit } from "./searchTypes";
 import {
   useNow,
   CommandPaletteGroup,
@@ -14,7 +14,7 @@ import {
   OverflowFadeText,
   PaneLoading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 export function Marked({ parts }: { parts: Part[] }) {
   return (
@@ -65,13 +65,7 @@ export function SearchGroups({
       ) : null}
       {groups.map(([heading, list]) => (
         <CommandPaletteGroup key={heading} className="mb-1">
-          <Text
-            as="div"
-            bare
-            size="caption"
-            tone="muted"
-            className="px-2 pt-1.5 pb-1 font-medium"
-          >
+          <Text as="div" bare size="caption" tone="muted" className="px-2 pt-1.5 pb-1 font-medium">
             {heading}
           </Text>
           {list.map((hit) => (

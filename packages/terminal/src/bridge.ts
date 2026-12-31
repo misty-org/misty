@@ -1,4 +1,4 @@
-import type { Held } from "@misty/work/keys/held_keys";
+import type { Held } from "@misty/work/keys/heldKeys";
 
 /** The keys a phone's keyboard doesn't have. */
 export type TerminalKey =

@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use misty_agents::engine::acp::client_policy;
+use misty_agents::engine::providers::acp::client_policy;
 use misty_agents::engine::engine::{AcpFlavor, EngineKind};
 use misty_agents::engine::gate::{GateAsk, GateVerdict};
 use misty_agents::engine::hosted::HostedSpec;

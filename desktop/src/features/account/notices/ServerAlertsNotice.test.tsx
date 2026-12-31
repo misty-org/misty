@@ -8,15 +8,15 @@ vi.mock("@/features/account/api/api", async () => {
   const { AccountAPIError } = await import("@/features/account/api/responses");
   return { accountAPI: { serverAlerts: mocks.alerts }, AccountAPIError };
 });
-vi.mock("@misty/ui", () => ({
+vi.mock("@misty-ui/desktop", () => ({
   useNotice: (show: boolean, options: Held) => {
     if (show) mocks.shown.push(options);
   },
 }));
 
 import { AccountAPIError } from "@/features/account/api/responses";
-import { AuthContext } from "@/features/account/sessions/auth_state";
-import type { AuthContextValue } from "@/features/account/sessions/auth_session";
+import { AuthContext } from "@/features/account/sessions/authState";
+import type { AuthContextValue } from "@/features/account/sessions/authSession";
 import { ServerAlertsNotice } from "./ServerAlertsNotice";
 
 const alert = {

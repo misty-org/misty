@@ -11,19 +11,19 @@ import {
   FieldError,
   Input,
   SearchablePicker,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { fetchBranch, linkPull, pullChoices, type PullChoice } from "@misty/work/build/fixes";
 import {
   createBuildThread,
   type BuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import type { LocalRepositoryEntry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import type { LocalRepositoryEntry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
 import {
   addRepoWorktree,
   failureText,
   listWorktrees,
 } from "@/desktop/shell/DesktopLayout/build-page/worktrees";
-import { tellFailure } from "./use_review";
+import { tellFailure } from "./useReview";
 
 /** Opens a branch in a folder of its own, or finds where it is open already. */
 async function checkoutOf(account: string, repo: string, branch: string) {

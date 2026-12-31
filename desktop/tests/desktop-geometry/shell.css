@@ -1,6 +1,6 @@
 @import "tailwindcss" source(none);
-@import "@misty/ui/styles.css";
-@import "@misty/ui/desktop.css";
+@import "@misty-ui/desktop/styles.css";
+@import "@misty-ui/desktop/desktop.css";
 @source "./";
 @source "../../src/desktop/shell/DesktopLayout/account/SidebarAccountBar.tsx";
 @source "../../src/desktop/shell/DesktopLayout/navbar/SidebarDrawer.tsx";

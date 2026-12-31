@@ -1,14 +1,14 @@
-import { said, who } from "@misty/work/tasks/task_activity";
-import type { TaskComment, TaskDetail } from "@misty/work/tasks/task_types";
-import { ActionSheet, ActivityComment, ActivityLine, afterSheet, ConfirmSheet, Markdown, SectionHeading, Text, type MarkdownProps } from "@misty/ui-native";
+import { doer, said, who } from "@misty/work/tasks/taskActivity";
+import type { TaskComment, TaskDetail } from "@misty/work/tasks/taskTypes";
+import { ActionSheet, ActivityComment, ActivityLine, afterSheet, ConfirmSheet, Markdown, SectionHeading, Text, type MarkdownProps } from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Pencil, Trash2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Face } from "@/chats/Face";
 import { shortTime } from "@/chats/time";
-import { useChats } from "@/model/chat_store";
-import { useTaskPeople, useTasks } from "@/model/task_store";
+import { useChats } from "@/model/chatStore";
+import { useTaskPeople, useTasks } from "@/model/taskStore";
 import { ActivityMark } from "../ActivityMark";
 import { TaskFace } from "../TaskFace";
 
@@ -33,7 +33,7 @@ export function Activity({ detail, words, onPerson, editingId, onEdit }: { detai
       <SectionHeading title="Activity" />
       {items.length ? null : <Text tone="muted" className="px-4 py-2">No activity yet</Text>}
       {items.map(({ id, at, entry, comment }) => {
-        if (entry) return <ActivityLine key={id} mark={<ActivityMark entry={entry} />} name={who(everyone, entry.actor_user_id, entry.actor_github)} text={said(entry, everyone, labels)} when={shortTime(at)} />;
+        if (entry) return <ActivityLine key={id} mark={<ActivityMark entry={entry} />} name={doer(everyone, entry)} text={said(entry, everyone, labels)} when={shortTime(at)} />;
         if (!comment) return null;
         const person = people.find((item) => item.id === comment.author_user_id);
         const name = who(everyone, comment.author_user_id);

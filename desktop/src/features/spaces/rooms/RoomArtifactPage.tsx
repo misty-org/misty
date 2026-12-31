@@ -1,15 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { EmptyState, PaneLoading } from "@misty/ui";
+import { EmptyState, PaneLoading } from "@misty-ui/desktop";
 import { useWorkspaceViewTitle } from "@/features/app-windows";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact, onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
+import { announceArtifact, onArtifactChange } from "@/features/spaces/artifacts/artifactEvents";
 import {
   getPendingArtifact,
   isPendingArtifactId,
   peekArtifact,
-} from "@/features/spaces/artifacts/artifact_handoff";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { roomKinds, type RoomKind } from "./room_kinds";
+} from "@/features/spaces/artifacts/artifactHandoff";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { roomKinds, type RoomKind } from "./roomKinds";
 import { roomTitle } from "./RoomBar";
 
 type Opened =

@@ -1,11 +1,11 @@
-import { Checkbox, Field, Input, Label, OptionSelect } from "@misty/ui";
+import { Checkbox, Field, Input, Label, OptionSelect } from "@misty-ui/desktop";
 import {
   dateOptions,
   letterOptions,
   places,
   type At,
   type StepsForm,
-} from "@misty/work/files/rename_steps";
+} from "@misty/work/files/renameSteps";
 import { useId } from "react";
 
 function Tick({

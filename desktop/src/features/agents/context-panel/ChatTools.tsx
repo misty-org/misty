@@ -3,13 +3,13 @@ import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
 import {
   setBrowserExpanded,
   useAgentBrowser,
-} from "@/features/agents/agent-browser/agent_browser_store";
-import { chatKey } from "@/features/agents/conversations/state/draft_chat";
-import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
-import { useOpenHelper } from "@/features/agents/conversations/view/open_helper";
-import { usePanelShortcuts } from "./use_panel_shortcuts";
-import { chatToolInfo } from "./chat_tools";
-import { openMemory, useSidePanel, type ChatPane, type ChatTool } from "./side_panel_store";
+} from "@/features/agents/agent-browser/agentBrowserStore";
+import { chatKey } from "@/features/agents/conversations/state/draftChat";
+import { useBrowserLog } from "@/features/agents/browser-log/browserLogStore";
+import { useOpenHelper } from "@/features/agents/conversations/view/openHelper";
+import { usePanelShortcuts } from "./usePanelShortcuts";
+import { chatToolInfo } from "./chatToolsHelpers";
+import { openMemory, useSidePanel, type ChatPane, type ChatTool } from "./sidePanelStore";
 
 export function useToolShortcuts(): Record<Exclude<ChatTool, "memory"> | "toolkit", string> {
   return {

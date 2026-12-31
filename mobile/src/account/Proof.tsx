@@ -1,9 +1,9 @@
-import { ConfirmSheet, Icon, PasswordField, Text } from "@misty/ui-native";
+import { ConfirmSheet, Icon, PasswordField, Text } from "@misty-ui/mobile";
 import { Check } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { client, useMe } from "@/model/account_store";
-import type { Proof } from "@/model/account_types";
+import { client, useMe } from "@/model/accountStore";
+import type { Proof } from "@/model/accountTypes";
 import { GoogleButton } from "./GoogleButton";
 
 type ProofFieldProps = {
@@ -39,9 +39,17 @@ export function ProofField({ proof, onProof, error, disabled, onBusy, onSubmit }
           <Text className="min-w-0 flex-1">Google confirmed it’s you</Text>
         </View>
       ) : (
-        <GoogleButton disabled={disabled} onBusy={onBusy} act={async (turn) => onProof(await client.proveWithGoogle(turn))} />
+        <GoogleButton
+          disabled={disabled}
+          onBusy={onBusy}
+          act={async (turn) => onProof(await client.proveWithGoogle(turn))}
+        />
       )}
-      {error ? <Text accessibilityRole="alert" size="meta" tone="danger" className="px-1">{error}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" size="meta" tone="danger" className="px-1">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -101,7 +109,9 @@ export function ProofSheet({
       {(submit) => (
         <>
           {children}
-          {open ? <ProofField proof={proof} onProof={setProof} onBusy={setBusy} onSubmit={submit} /> : null}
+          {open ? (
+            <ProofField proof={proof} onProof={setProof} onBusy={setBusy} onSubmit={submit} />
+          ) : null}
         </>
       )}
     </ConfirmSheet>

@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { GalleryVerticalEnd, Images, Pencil, Trash2 } from "lucide-react";
-import { MenuItem, MenuSeparator, NavList, RenameItemDialog, useConfirmDelete } from "@misty/ui";
+import {
+  MenuItem,
+  MenuSeparator,
+  NavList,
+  RenameItemDialog,
+  useConfirmDelete,
+} from "@misty-ui/desktop";
 import { albumsAPI, type Album } from "@/features/file-access";
 import type { FilesPlace } from "@/features/file-manager/model";
-import type { GoTo } from "@/features/file-manager/tabs/new_tab_press";
+import type { GoTo } from "@/features/file-manager/tabs/newTabPress";
 import { everyPhoto } from "./photos";
 import { NewTabItem, PlaceRow, RowWithMenu } from "@/features/file-manager/sidebar/SidebarRows";
-import { createAlbum, useAlbums } from "./use_albums";
-import { usePlacesStore } from "@/features/file-manager/sidebar/use_files_places";
+import { createAlbum, useAlbums } from "./useAlbums";
+import { usePlacesStore } from "@/features/file-manager/sidebar/useFilesPlaces";
 
 function AlbumRow({
   album,

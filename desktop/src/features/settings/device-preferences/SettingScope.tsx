@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { resolveSetting } from "./setting_resolution";
+import { resolveSetting } from "./settingResolution";
 import { settingDefinitions } from "./registry";
 import type { SettingOwnership } from "./registry";
 import { useDevicePreferences } from "./store";

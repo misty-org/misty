@@ -1,4 +1,4 @@
-import { Badge, Button, Input, OptionSelect } from "@misty/ui";
+import { Badge, Button, Input, OptionSelect } from "@misty-ui/desktop";
 import { useCallback, useEffect, useState } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
 import {
@@ -6,8 +6,8 @@ import {
   type WhisperServerMode,
   type WhisperServerProtocol,
   type WhisperServerStatus,
-} from "./buddy_controls";
-import { formatRejection } from "./format_rejection";
+} from "./buddyControlsHelpers";
+import { formatRejection } from "./formatRejection";
 
 export function WhisperServerSettings(props: { onError: (message: string) => void }) {
   const [whisper, setWhisper] = useState<WhisperServerStatus | null>(null);

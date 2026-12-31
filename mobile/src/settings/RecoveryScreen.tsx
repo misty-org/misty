@@ -7,16 +7,16 @@ import {
   Notice,
   SectionHeading,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Clock, ShieldCheck } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useDeviceTrust } from "@/model/device_trust_store";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
 import type { Pages } from "@/shell/pages";
-import { phoneName, phoneWord } from "@/shell/this_phone";
+import { phoneName, phoneWord } from "@/shell/thisPhone";
 import { SettingsPage } from "./SettingsPage";
 
 function formatRemaining(readyAtIso: string, nowMs: number): string {
@@ -55,9 +55,7 @@ export function RecoveryScreen({ navigation }: NativeStackScreenProps<Pages, "Re
   }, []);
 
   const waitingRecovery = recoveries.find((item) => item.state === "waiting");
-  const isReady = waitingRecovery
-    ? Date.parse(waitingRecovery.ready_at) <= nowMs
-    : false;
+  const isReady = waitingRecovery ? Date.parse(waitingRecovery.ready_at) <= nowMs : false;
   const errorBanner = actionProblem ?? problem;
 
   return (
@@ -134,7 +132,8 @@ export function RecoveryScreen({ navigation }: NativeStackScreenProps<Pages, "Re
         <View className="gap-4 px-3">
           <SectionHeading title="Lost your last trusted device?" />
           <Text size="meta" tone="muted" className="px-1">
-            If you no longer have access to any confirmed computer or phone, enter one of your two-factor backup codes to start a 24-hour recovery hold for this {phoneWord}.
+            If you no longer have access to any confirmed computer or phone, enter one of your
+            two-factor backup codes to start a 24-hour recovery hold for this {phoneWord}.
           </Text>
           <Field
             label="Backup code"
@@ -161,7 +160,9 @@ export function RecoveryScreen({ navigation }: NativeStackScreenProps<Pages, "Re
               void run("start", async () => {
                 await startRecovery(backupCode, deviceName);
                 setBackupCode("");
-                setNotice("24-hour recovery started. Come back once the timer finishes to complete it.");
+                setNotice(
+                  "24-hour recovery started. Come back once the timer finishes to complete it.",
+                );
               })
             }
           />

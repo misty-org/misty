@@ -11,17 +11,17 @@ import {
   notify,
   PaneLoading,
   StepPage,
-} from "@misty/ui";
-import { chooseServer, isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
+} from "@misty-ui/desktop";
+import { chooseServer, isMistyCloud, useServerChoice } from "@/api/deployment/serverChoice";
 import { serverHost, useFinishSignIn } from "@/features/account";
 import { errorText } from "@/shared/lib/format";
 import { routes } from "@/shell/routes";
-import { findServer } from "./api/find_server";
+import { findServer } from "./api/findServer";
 import { OwnerAccount } from "./OwnerAccount";
 import { Problems } from "./Problems";
 import { ServerSetup } from "./ServerSetup";
-import { setupName, setupPlace, unfinishedSetup } from "./setup_steps";
-import { useServerWizardStore } from "./use_server_wizard_store";
+import { setupName, setupPlace, unfinishedSetup } from "./setupSteps";
+import { useServerWizardStore } from "./useServerWizardStore";
 
 type View = { at: "choose" | "address" | "setup" } | { at: "owner"; apiBase: string };
 

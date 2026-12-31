@@ -40,24 +40,24 @@ import {
 } from "lucide-react";
 import { platform } from "@/shared/platform/os";
 import { TagRows } from "./sidebar/TagRows";
-import { useAlbums } from "./views/use_albums";
+import { useAlbums } from "./views/useAlbums";
 import { useEffect, useState } from "react";
-import { MenuItem, MenuSeparator, MenuSubmenu } from "@misty/ui";
+import { MenuItem, MenuSeparator, MenuSubmenu } from "@misty-ui/desktop";
 import { type FinderTag } from "@/features/file-access";
-import { desktopOs } from "@/shared/platform/desktop_os";
-import type { FileActions } from "./file_actions";
-import { useFilesChoices } from "./settings/files_choices";
+import { desktopOs } from "@/shared/platform/desktopOs";
+import type { FileActions } from "./fileActions";
+import { useFilesChoices } from "./settings/filesChoices";
 import { countText, isArchive, isPictured } from "./format";
-import { isMac, keys } from "./key_labels";
+import { isMac, keys } from "./keyLabels";
 import { albumRef, localPath, placeInside, spotOf, type FileItem } from "./model";
 import { DiskOpenWithItems } from "./OpenWithItems";
-import { otherPaneTakes, sendToOther } from "./other_pane";
-import { targetsOf, usePane } from "./pane_context";
+import { otherPaneTakes, sendToOther } from "./otherPane";
+import { targetsOf, usePane } from "./paneContext";
 import { askUnpin, pinFolders, pinnable, pinOf, type Pin } from "./sidebar/pins";
 import { sourceOf } from "./sources";
-import { useTabs, useTabsStore } from "./store/tabs_store";
-import { useItemTrashWords } from "./trash_words";
-import { usePlacesStore } from "./sidebar/use_files_places";
+import { useTabs, useTabsStore } from "./store/tabsStore";
+import { useItemTrashWords } from "./trashWords";
+import { usePlacesStore } from "./sidebar/useFilesPlaces";
 
 export interface MenuContext {
   macos: boolean;

@@ -4,7 +4,7 @@
 //! The browser editor opens and saves in a Web Worker so the page stays
 //! responsive. A worker has its own WebAssembly instance and its own memory —
 //! without `SharedArrayBuffer`, which needs cross-origin isolation the static
-//! host cannot send (see misty-ui's `sheets/src/macro.worker.ts`), nothing can
+//! host cannot send (see misty-ui's `desktop/sheets/src/macro.worker.ts`), nothing can
 //! be shared — so the model has to cross as bytes, and the side that installs
 //! it pays to read them on **its** thread. Read as one snapshot that is one
 //! long call: 128 ms for 250,000 cells, measured, on the thread the grid is

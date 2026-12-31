@@ -3,8 +3,8 @@ import {
   memberCountLabel,
   transferExpiryLabel,
   type SharedWorkspaceTransfer,
-} from "@misty/work/spaces/shared_workspace_access";
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+} from "@misty/work/spaces/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import {
   BottomSheet,
   Button,
@@ -18,16 +18,16 @@ import {
   RowGroup,
   SectionHeading,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { Face } from "@/chats/Face";
-import { me } from "@/model/chat_store";
-import { ownerServer } from "@/model/owner_server";
+import { me } from "@/model/chatStore";
+import { ownerServer } from "@/model/ownerServer";
 import { reasonOf } from "@/model/reason";
-import { useShared } from "@/model/shared_store";
-import { useSpace } from "@/model/space_store";
-import { useTasks } from "@/model/task_store";
+import { useShared } from "@/model/sharedStore";
+import { useSpace } from "@/model/spaceStore";
+import { useTasks } from "@/model/taskStore";
 import { say } from "@/notices/passing";
 import { nameTo, usePersonOf } from "./people";
 
@@ -107,9 +107,7 @@ export function SharedTransferSheet({
   const chosenTeam = teams.find((item) => item.id === pickedTeamId);
   const hasSelection = kind === "person" ? Boolean(chosenMember) : Boolean(chosenTeam);
   const destinationName =
-    kind === "person"
-      ? chosenMember?.name || "Chosen person"
-      : chosenTeam?.name || "Chosen team";
+    kind === "person" ? chosenMember?.name || "Chosen person" : chosenTeam?.name || "Chosen team";
 
   const sendRequest = async () => {
     if (!hasSelection || busy) return;
@@ -120,7 +118,10 @@ export function SharedTransferSheet({
         ...(kind === "person" ? { to_user_id: pickedUserId } : { to_team_id: pickedTeamId }),
         ...(message.trim() ? { message: message.trim() } : {}),
       });
-      say({ id: `transfer-sent-${workspace.id}`, message: `Transfer request sent to ${destinationName}` });
+      say({
+        id: `transfer-sent-${workspace.id}`,
+        message: `Transfer request sent to ${destinationName}`,
+      });
       void useShared.getState().load(workspace.space_id);
       void useShared.getState().loadSpaceTransfers(workspace.space_id);
       onChanged?.();
@@ -139,7 +140,10 @@ export function SharedTransferSheet({
     try {
       if (action === "accept") {
         await accessApi.acceptTransfer(workspace.space_id, pending.id);
-        say({ id: `transfer-accept-${pending.id}`, message: `Ownership of “${workspace.name}” transferred` });
+        say({
+          id: `transfer-accept-${pending.id}`,
+          message: `Ownership of “${workspace.name}” transferred`,
+        });
       } else if (action === "decline") {
         await accessApi.declineTransfer(workspace.space_id, pending.id);
         say({ id: `transfer-decline-${pending.id}`, message: "Transfer request declined" });
@@ -249,30 +253,24 @@ export function SharedTransferSheet({
       open={open}
       onClose={busy ? () => {} : onClose}
       title={
-        pending
-          ? "Pending transfer"
-          : step === "review"
-            ? "Review transfer"
-            : "Transfer ownership"
+        pending ? "Pending transfer" : step === "review" ? "Review transfer" : "Transfer ownership"
       }
       full
       footer={footer}
     >
       {!transfers ? (
         <View className="py-8">
-          <PaneLoading label="Loading transfer status" problem={loadProblem} onRetry={() => void reload()} />
+          <PaneLoading
+            label="Loading transfer status"
+            problem={loadProblem}
+            onRetry={() => void reload()}
+          />
         </View>
       ) : pending ? (
         <View className="gap-4 pb-4">
           <RowGroup>
-            <GroupRow
-              label="Requested by"
-              value={pendingFrom}
-            />
-            <GroupRow
-              label="New owner"
-              value={pendingTarget}
-            />
+            <GroupRow label="Requested by" value={pendingFrom} />
+            <GroupRow label="New owner" value={pendingTarget} />
             <GroupRow
               label="Acceptance window"
               value={transferExpiryLabel(pending.expires_at, now)}
@@ -285,9 +283,7 @@ export function SharedTransferSheet({
               label="Access changes"
               line={`Once accepted, access narrows to ${pendingTarget}. People outside lose access until re-invited.`}
             />
-            {pending.message ? (
-              <GroupRow label="Note" line={pending.message} />
-            ) : null}
+            {pending.message ? <GroupRow label="Note" line={pending.message} /> : null}
           </RowGroup>
           {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
         </View>

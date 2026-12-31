@@ -1,6 +1,6 @@
-import { UnassignedFace } from "@misty/ui-native";
+import { UnassignedFace } from "@misty-ui/mobile";
 import { Face } from "@/chats/Face";
-import { useChats } from "@/model/chat_store";
+import { useChats } from "@/model/chatStore";
 
 /** Whoever has a task, or the dashed ring of nobody. */
 export function TaskFace({ personId, size = "xs" }: { personId?: string; size?: "xs" | "sm" }) {

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { buildInlineReviewComments, matchingThread } from "@misty/work/git/inline_threads";
+import { buildInlineReviewComments, matchingThread } from "@misty/work/git/inlineThreads";
 
 const api = vi.hoisted(() => ({
   session: 1,
@@ -18,7 +18,7 @@ vi.mock("@/api/client/session", async (load) => ({
   ...(await load<object>()),
   readAPISessionGeneration: () => api.session,
 }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
 // Exercise the actual controls, parser and grouped line annotations without

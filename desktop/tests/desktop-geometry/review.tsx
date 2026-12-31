@@ -11,7 +11,7 @@ import {
   IconButton,
   TabStrip,
   TooltipProvider,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import "./shell.css";
 
 const names = ["src/very/long/directory/main.ts", "src/other.ts"];

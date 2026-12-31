@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Disclosure, RowGroupStack } from "@misty/ui";
+import { Disclosure, RowGroupStack } from "@misty-ui/desktop";
 import type { ChatPull } from "@misty/work/build/fixes";
 import type { ChatProof } from "@misty/work/build/proof";
 import { PullRequestControls, useChatPull } from "./PullRequestControls";
 import { ProofSection, useChatProof } from "./ProofSection";
-import { pullBadge } from "./pull_words";
-import { useReviewChat } from "./use_review";
+import { pullBadge } from "./pullWords";
+import { useReviewChat } from "./useReview";
 
 function pullPart(data: ChatPull | undefined): string {
   if (!data?.pull) return "Pull request";

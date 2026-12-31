@@ -1,4 +1,4 @@
-import { Crown, Link2, LogOut, ShieldCheck, XCircle } from "lucide-react";
+import { Ban, Clock, Crown, Link2, LogOut, ShieldCheck, XCircle } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
@@ -21,10 +21,10 @@ import {
   Text,
   notify,
   useConfirmDelete,
-} from "@misty/ui";
-import { memberLine, roleRights, withRole } from "@misty/work/spaces/space_rights";
+} from "@misty-ui/desktop";
+import { memberLine, roleRights, withRole } from "@misty/work/spaces/spaceRights";
 import { useAuth } from "@/features/account";
-import { useNow } from "@/shared/hooks/use_now";
+import { useNow } from "@/shared/hooks/useNow";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type {
   Space,
@@ -32,19 +32,24 @@ import type {
   SpaceMember,
   SpaceRoleDef,
 } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { canManageSpaceLifecycle } from "@misty/work/spaces/space_lifecycle";
-import { spaceCan, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { canManageSpaceLifecycle } from "@misty/work/spaces/spaceLifecycle";
+import { spaceCan, useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
 import { InviteDialog } from "./InviteDialog";
 import { JoinRequestsSection, useJoinRequests } from "./JoinRequestsSection";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
+import { SpaceInviteLinksSection } from "./SpaceOnboardingPages";
+import {
+  BanMemberDialog,
+  TimeoutMemberDialog,
+} from "@/features/spaces/moderation/ModerationDialogs";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
 import { PersonFace } from "./PersonFace";
 import {
   expiresLine,
   invitationName,
   reloadSpaceInvitations,
   useSpaceInvitations,
-} from "./space_people";
+} from "./spacePeople";
 
 export function SpacePeoplePage({
   space,
@@ -60,6 +65,8 @@ export function SpacePeoplePage({
   const [query, setQuery] = useState("");
   const [inviting, setInviting] = useState(false);
   const [transferTo, setTransferTo] = useState<SpaceMember | null>(null);
+  const [banTarget, setBanTarget] = useState<SpaceMember | null>(null);
+  const [timeoutTarget, setTimeoutTarget] = useState<SpaceMember | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
   const joinRequests = useJoinRequests(space);
   const waiting = joinRequests.requests.length > 0;
@@ -82,7 +89,10 @@ export function SpacePeoplePage({
 
   const needle = query.trim().toLowerCase();
   const filtered = members?.filter(
-    (member) => !needle || member.name.toLowerCase().includes(needle),
+    (member) =>
+      !needle ||
+      member.name.toLowerCase().includes(needle) ||
+      Boolean(member.username?.toLowerCase().includes(needle)),
   );
 
   return (
@@ -122,6 +132,20 @@ export function SpacePeoplePage({
                   roles={roles ?? []}
                   me={member.user_id === user?.id}
                   onRemove={remove}
+                  onBan={setBanTarget}
+                  onTimeout={setTimeoutTarget}
+                  onClearTimeout={(target) => {
+                    void spacesAPI
+                      .setMemberTimeout(space.id, target.user_id, { duration_seconds: 0 })
+                      .then(() => useSpacesStore.getState().loadMembers(space.id))
+                      .then(() => notify({ message: `Removed timeout for ${target.name}.` }))
+                      .catch(() =>
+                        notify({
+                          message: `Could not clear timeout for ${target.name}.`,
+                          tone: "error",
+                        }),
+                      );
+                  }}
                   onTransfer={setTransferTo}
                 />
               ))
@@ -137,6 +161,24 @@ export function SpacePeoplePage({
       </RowGroupStack>
       {canInvite ? <InviteDialog space={space} open={inviting} onOpenChange={setInviting} /> : null}
       <TransferDialog space={space} member={transferTo} onClose={() => setTransferTo(null)} />
+      {banTarget ? (
+        <BanMemberDialog
+          spaceId={space.id}
+          userId={banTarget.user_id}
+          memberName={banTarget.name}
+          open={Boolean(banTarget)}
+          onOpenChange={(open) => !open && setBanTarget(null)}
+        />
+      ) : null}
+      {timeoutTarget ? (
+        <TimeoutMemberDialog
+          spaceId={space.id}
+          userId={timeoutTarget.user_id}
+          memberName={timeoutTarget.name}
+          open={Boolean(timeoutTarget)}
+          onOpenChange={(open) => !open && setTimeoutTarget(null)}
+        />
+      ) : null}
       {confirmDialog}
     </>
   );
@@ -182,46 +224,49 @@ export function SpaceInvitationsPage({
           </Button>
         ) : undefined,
       })}
-      <SettingsSection data-space-settings="invitations">
-        {invitations.loading && !invitations.data ? (
-          <PaneLoading label="Loading invitations" inline />
-        ) : shownInvitations.length ? (
-          shownInvitations.map((invitation) => (
-            <PersonRow
-              key={invitation.id}
-              face={
-                <PersonFace
-                  id={invitation.invited_user_id ?? invitation.id}
-                  name={invitationName(invitation)}
-                  noPresence
-                />
-              }
-              name={invitationName(invitation)}
-              line={expiresLine(invitation.expires_at, now)}
-              menu={
-                <>
-                  {invitation.by_account ? null : (
-                    <MenuItem
-                      icon={Link2}
-                      label="Copy a new link"
-                      onSelect={() => copyNewLink(invitation)}
-                    />
-                  )}
-                  <MenuItem
-                    icon={XCircle}
-                    label="Cancel invitation"
-                    onSelect={() => cancelInvitation(invitation)}
+      <RowGroupStack>
+        <SpaceInviteLinksSection space={space} />
+        <SettingsSection title="Email and username invitations" data-space-settings="invitations">
+          {invitations.loading && !invitations.data ? (
+            <PaneLoading label="Loading invitations" inline />
+          ) : shownInvitations.length ? (
+            shownInvitations.map((invitation) => (
+              <PersonRow
+                key={invitation.id}
+                face={
+                  <PersonFace
+                    id={invitation.invited_user_id ?? invitation.id}
+                    name={invitationName(invitation)}
+                    noPresence
                   />
-                </>
-              }
-            />
-          ))
-        ) : (
-          <Text as="p" size="meta" tone="muted" className="px-3 py-2.5">
-            No pending invitations
-          </Text>
-        )}
-      </SettingsSection>
+                }
+                name={invitationName(invitation)}
+                line={expiresLine(invitation.expires_at, now)}
+                menu={
+                  <>
+                    {invitation.by_account ? null : (
+                      <MenuItem
+                        icon={Link2}
+                        label="Copy a new link"
+                        onSelect={() => copyNewLink(invitation)}
+                      />
+                    )}
+                    <MenuItem
+                      icon={XCircle}
+                      label="Cancel invitation"
+                      onSelect={() => cancelInvitation(invitation)}
+                    />
+                  </>
+                }
+              />
+            ))
+          ) : (
+            <Text as="p" size="meta" tone="muted" className="px-3 py-2.5">
+              No pending invitations
+            </Text>
+          )}
+        </SettingsSection>
+      </RowGroupStack>
       {canInvite ? <InviteDialog space={space} open={inviting} onOpenChange={setInviting} /> : null}
     </>
   );
@@ -234,6 +279,9 @@ function MemberPerson(props: {
   roles: SpaceRoleDef[];
   me: boolean;
   onRemove: (member: SpaceMember) => void;
+  onBan: (member: SpaceMember) => void;
+  onTimeout: (member: SpaceMember) => void;
+  onClearTimeout: (member: SpaceMember) => void;
   onTransfer: (member: SpaceMember) => void;
 }) {
   const { space, member, me } = props;
@@ -243,6 +291,11 @@ function MemberPerson(props: {
   const canTransfer =
     !owner && space.role === "owner" && canManageSpaceLifecycle(space, "transfer");
   const canRemove = !owner && !me && spaceCan(space, "members.remove");
+  const canBan = !owner && !me && spaceCan(space, "members.ban");
+  const canTimeout = !owner && !me && spaceCan(space, "members.timeout");
+  const isTimedOut = Boolean(
+    member.timed_out_until && new Date(member.timed_out_until).getTime() > Date.now(),
+  );
 
   const toggle = (roleId: string, on: boolean) => {
     const next = withRole(member.role_ids, roleId, on);
@@ -255,7 +308,7 @@ function MemberPerson(props: {
   };
 
   const menu =
-    canRoles || canTransfer || canRemove ? (
+    canRoles || canTransfer || canRemove || canBan || canTimeout ? (
       <>
         {canRoles ? (
           <MenuSubmenu icon={ShieldCheck} label="Roles" width="sm">
@@ -272,9 +325,20 @@ function MemberPerson(props: {
             ))}
           </MenuSubmenu>
         ) : null}
-        {canRoles && (canTransfer || canRemove) ? <MenuSeparator /> : null}
+        {canRoles && (canTransfer || canRemove || canBan || canTimeout) ? <MenuSeparator /> : null}
         {canTransfer ? (
           <MenuItem icon={Crown} label="Make owner" onSelect={() => props.onTransfer(member)} />
+        ) : null}
+        {canTimeout ? (
+          isTimedOut ? (
+            <MenuItem
+              icon={Clock}
+              label="Remove timeout"
+              onSelect={() => props.onClearTimeout(member)}
+            />
+          ) : (
+            <MenuItem icon={Clock} label="Time out" onSelect={() => props.onTimeout(member)} />
+          )
         ) : null}
         {canRemove ? (
           <MenuItem
@@ -284,8 +348,14 @@ function MemberPerson(props: {
             onSelect={() => props.onRemove(member)}
           />
         ) : null}
+        {canBan ? (
+          <MenuItem icon={Ban} label="Ban from Space" danger onSelect={() => props.onBan(member)} />
+        ) : null}
       </>
     ) : undefined;
+
+  const baseLine = memberLine(member, props.roles, me);
+  const shownLine = isTimedOut ? (baseLine ? `${baseLine}, Timed out` : "Timed out") : baseLine;
 
   return (
     <PersonRow
@@ -300,7 +370,7 @@ function MemberPerson(props: {
         />
       }
       name={member.name}
-      line={memberLine(member, props.roles, me)}
+      line={shownLine}
       menu={menu}
     />
   );

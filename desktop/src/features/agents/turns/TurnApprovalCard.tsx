@@ -1,8 +1,14 @@
 import { useState } from "react";
-import { approvalChoices, ApprovalActions, ApprovalCard, ApprovalWarnings, Input } from "@misty/ui";
-import type { ApprovalDecision, ItemOf } from "@misty/work/turns/turn_item_types";
-import { requestWords } from "@misty/work/turns/turn_body";
-import { useTurnAnswers } from "./turn_answers";
+import {
+  approvalChoices,
+  ApprovalActions,
+  ApprovalCard,
+  ApprovalWarnings,
+  Input,
+} from "@misty-ui/desktop";
+import type { ApprovalDecision, ItemOf } from "@misty/work/turns/turnItemTypes";
+import { requestWords } from "@misty/work/turns/turnBody";
+import { useTurnAnswers } from "./turnAnswers";
 
 export function TurnApprovalCard(props: { runId: string; item: ItemOf<"approval_request"> }) {
   return <ApprovalRequest key={JSON.stringify([props.runId, props.item.requestId])} {...props} />;

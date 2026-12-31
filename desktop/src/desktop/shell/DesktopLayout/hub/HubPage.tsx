@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bug } from "lucide-react";
-import { Button, FramedPage, type FramedPageColumn } from "@misty/ui";
-import { hubRoute, type HubPart } from "@/shared/lib/hub_route";
+import { Button, FramedPage, type FramedPageColumn } from "@misty-ui/desktop";
+import { hubRoute, type HubPart } from "@/shared/lib/hubRoute";
 import { openReportProblemDialog } from "@/features/engine-config/performance/ReportProblemDialog";
-import type { DeviceSection } from "@/shared/lib/devices_dialog";
+import type { DeviceSection } from "@/shared/lib/devicesDialog";
 import { DeviceAgents } from "./DeviceAgents";
 import { DeviceExtensions } from "./DeviceExtensions";
 import { DevicePicker } from "./DevicePicker";
@@ -15,8 +15,8 @@ import { HubExtensions } from "./HubExtensions";
 import { HubServer } from "./HubServer";
 import { HubSettings } from "./HubSettings";
 import { HubSidebar } from "./HubSidebar";
-import { useHubDevices } from "./hub_device";
-import { hubPlace, type ExtensionView } from "./hub_parts";
+import { useHubDevices } from "./hubDevice";
+import { hubPlace, type ExtensionView } from "./hubParts";
 
 const partTitles: Record<HubPart, string> = {
   extensions: "Extensions",

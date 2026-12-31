@@ -1,6 +1,6 @@
 import { useCallback, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { notify } from "@misty/ui";
-import { appendFormattedDraft, ReviewDraftContext } from "./turn_review_context";
+import { notify } from "@misty-ui/desktop";
+import { appendFormattedDraft, ReviewDraftContext } from "./turnReviewContext";
 
 /**
  * Provides turn-diff review note drafting into the open thread's unsent composer draft.

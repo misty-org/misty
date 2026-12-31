@@ -2,8 +2,8 @@ import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useChatReadReceipts } from "./use_chat_read_receipts";
-import { isChatOnScreen, isWindowViewing, showChat, useWindowViewing } from "./window_viewing";
+import { useChatReadReceipts } from "./useChatReadReceipts";
+import { isChatOnScreen, isWindowViewing, showChat, useWindowViewing } from "./windowViewing";
 
 const api = vi.hoisted(() => ({
   threads: vi.fn(),

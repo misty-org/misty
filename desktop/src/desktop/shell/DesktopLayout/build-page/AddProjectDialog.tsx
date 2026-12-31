@@ -15,11 +15,11 @@ import {
   ProjectSourcePicker,
   Spinner,
   type ProjectSource,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
-import { typedRepository } from "@misty/work/tasks/team_source";
-import { addLocalRepository, type LocalRepositoryEntry } from "./repository_registry";
-import { pickWorkspaceDirectory } from "./workspaces_helpers";
+import { typedRepository } from "@misty/work/tasks/teamSource";
+import { addLocalRepository, type LocalRepositoryEntry } from "./repositoryRegistry";
+import { pickWorkspaceDirectory } from "./workspacesHelpers";
 import { failureText } from "./worktrees";
 
 type Step = Exclude<ProjectSource, "local">;

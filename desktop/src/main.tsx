@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { requireDesktopHost } from "@/setup/require_desktop_host";
-import { showStartupFailure } from "@/setup/startup_failure";
+import { requireDesktopHost } from "@/setup/requireDesktopHost";
+import { showStartupFailure } from "@/setup/startupFailure";
 
 const view: unknown = Reflect.get(window, "__MISTY_VIEW__");
 

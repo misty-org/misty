@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { accountAPI, AccountAPIError } from "@/features/account/api/api";
-import type { ServerAlert } from "@/features/account/api/account_types";
-import { useNotice } from "@misty/ui";
-import { useAuth } from "@/features/account/sessions/auth_state";
+import type { ServerAlert } from "@/features/account/api/accountTypes";
+import { useNotice } from "@misty-ui/desktop";
+import { useAuth } from "@/features/account/sessions/authState";
 
 const refreshEvery = 5 * 60 * 1000;
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { FindSheet } from "@/chats/FindSheet";
 import { useStore } from "@/model/store";
-import { readTurn } from "@/model/turn_reading";
+import { readTurn } from "@/model/turnReading";
 import type { Conversation } from "@/model/types";
 
 /** How many older turn pages one press loads. */

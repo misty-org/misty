@@ -1,13 +1,23 @@
-import type { DiffRow, PRLineDraft, PRLineNote } from "@misty/ui/review";
-import { Badge, Button, ConfirmSheet, Field, IconButton, Markdown, Notice, Press, Text } from "@misty/ui-native";
+import type { DiffRow, PRLineDraft, PRLineNote } from "@misty-ui/shared/review";
+import {
+  Badge,
+  Button,
+  ConfirmSheet,
+  Field,
+  IconButton,
+  Markdown,
+  Notice,
+  Press,
+  Text,
+} from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import { Byline } from "./Byline";
-import { changeThread, dropNotes, unstage, type Review, type ReviewPlace } from "./review_store";
+import { changeThread, dropNotes, unstage, type Review, type ReviewPlace } from "./reviewStore";
 
 /** Something under a line: a thread, a note of one's own, or a comment that isn't posted yet. */
 type Hanging =
@@ -17,10 +27,15 @@ type Hanging =
 
 const lineKey = (left: boolean, line: number) => `${left ? "old" : "new"}${line}`;
 const copy = (text: string) => void Clipboard.setStringAsync(text);
-const lines = ({ left, line, startLine }: PRLineDraft) => `${left ? "Original" : "Modified"} ${startLine ? `lines ${startLine}–${line}` : `line ${line}`}`;
+const lines = ({ left, line, startLine }: PRLineDraft) =>
+  `${left ? "Original" : "Modified"} ${startLine ? `lines ${startLine}–${line}` : `line ${line}`}`;
 
 /** What is written on a file, by the line each hangs from. `rest` is on lines that aren't shown. */
-export function hangingNotes(rows: readonly DiffRow[], path: string, { notes = [], kept, staged }: Pick<Review, "notes" | "kept" | "staged">) {
+export function hangingNotes(
+  rows: readonly DiffRow[],
+  path: string,
+  { notes = [], kept, staged }: Pick<Review, "notes" | "kept" | "staged">,
+) {
   // An unchanged line is one row with a number on both sides, so a comment on the old side goes there too.
   const shown = new Map<string, string>();
   for (const row of rows) {
@@ -49,7 +64,10 @@ export function hangingNotes(rows: readonly DiffRow[], path: string, { notes = [
     }
   }
   for (const note of kept) if (note.path === path) put(note, { kind: "kept", key: note.id, note });
-  staged.forEach((draft, index) => draft.path === path && put(draft, { kind: "staged", key: `staged-${index}`, draft }));
+  staged.forEach(
+    (draft, index) =>
+      draft.path === path && put(draft, { kind: "staged", key: `staged-${index}`, draft }),
+  );
   return { places, rest };
 }
 
@@ -60,25 +78,51 @@ export function LineNotes({ place, items }: { place: ReviewPlace; items: readonl
         item.kind === "thread" ? (
           <Thread key={item.key} place={place} notes={item.notes} />
         ) : item.kind === "kept" ? (
-          <Own key={item.key} note={item.note} label="Private note" onRemove={() => dropNotes(place, [item.note])} />
+          <Own
+            key={item.key}
+            note={item.note}
+            label="Private note"
+            onRemove={() => dropNotes(place, [item.note])}
+          />
         ) : (
-          <Own key={item.key} note={item.draft} label="Not posted yet" onRemove={() => unstage(place, [item.draft])} />
+          <Own
+            key={item.key}
+            note={item.draft}
+            label="Not posted yet"
+            onRemove={() => unstage(place, [item.draft])}
+          />
         ),
       )}
     </View>
   );
 }
 
-function Own({ note, label, onRemove }: { note: PRLineDraft; label: string; onRemove: () => void }) {
+function Own({
+  note,
+  label,
+  onRemove,
+}: {
+  note: PRLineDraft;
+  label: string;
+  onRemove: () => void;
+}) {
   const [removing, setRemoving] = useState(false);
   return (
     <View className="gap-1 rounded-xl border-[0.5px] border-charcoal-border-strong bg-charcoal-card py-1 pr-1 pl-3">
       <View className="flex-row items-center gap-2">
         <Badge label={label} tone="amber" className="self-center" />
-        <Text size="caption" tone="muted" className="flex-1">{lines(note)}</Text>
-        <IconButton label={`Remove note on line ${note.line}`} icon={Trash2} onPress={() => setRemoving(true)} />
+        <Text size="caption" tone="muted" className="flex-1">
+          {lines(note)}
+        </Text>
+        <IconButton
+          label={`Remove note on line ${note.line}`}
+          icon={Trash2}
+          onPress={() => setRemoving(true)}
+        />
       </View>
-      <Text selectable size="meta" className="pr-2 pb-2">{note.body}</Text>
+      <Text selectable size="meta" className="pr-2 pb-2">
+        {note.body}
+      </Text>
       <ConfirmSheet
         open={removing}
         onClose={() => setRemoving(false)}
@@ -111,7 +155,9 @@ function Thread({ place, notes }: { place: ReviewPlace; notes: readonly PRLineNo
         className="min-h-10 flex-row items-center gap-2 px-3 py-1.5"
         onPress={() => setOpen(!open)}
       >
-        <Text oneLine size="caption" tone="muted" className="min-w-0 flex-1">{open ? lines(root) : `${root.author}: ${root.body.split("\n")[0]}`}</Text>
+        <Text oneLine size="caption" tone="muted" className="min-w-0 flex-1">
+          {open ? lines(root) : `${root.author}: ${root.body.split("\n")[0]}`}
+        </Text>
         {resolved ? <Badge label="Resolved" tone="green" className="self-center" /> : null}
       </Press>
       {open ? (
@@ -152,7 +198,13 @@ function Thread({ place, notes }: { place: ReviewPlace; notes: readonly PRLineNo
           setBody("");
         }}
       >
-        <Field label="Reply" multiline value={body} onChangeText={setBody} className="max-h-48 min-h-24" />
+        <Field
+          label="Reply"
+          multiline
+          value={body}
+          onChangeText={setBody}
+          className="max-h-48 min-h-24"
+        />
       </ConfirmSheet>
     </View>
   );

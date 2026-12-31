@@ -1,8 +1,8 @@
-import { Button, ButtonPair, Icon, StepPage, Text } from "@misty/ui-native";
+import { Button, ButtonPair, Icon, StepPage, Text } from "@misty-ui/mobile";
 import { AtSign, Bell, Bot, MessageCircle, ShieldCheck, SquareCheck } from "lucide-react-native";
 import { View } from "react-native";
-import { useAttempt } from "@/account/use_attempt";
-import { client, useAccount } from "@/model/account_store";
+import { useAttempt } from "@/account/useAttempt";
+import { client, useAccount } from "@/model/accountStore";
 import type { StepProps } from "./SetupScreen";
 
 const sent = [
@@ -17,7 +17,8 @@ const sent = [
 export function NotificationsStep({ onDone, ...step }: StepProps) {
   const { busy, problem, attempt } = useAttempt();
   const ask = async () => {
-    if (await attempt(async () => useAccount.setState({ push: await client.askToNotify() }))) onDone();
+    if (await attempt(async () => useAccount.setState({ push: await client.askToNotify() })))
+      onDone();
   };
   return (
     <StepPage
@@ -28,7 +29,13 @@ export function NotificationsStep({ onDone, ...step }: StepProps) {
       actions={
         <ButtonPair>
           <Button size="lg" variant="quiet" label="Not now" disabled={busy} onPress={onDone} />
-          <Button size="lg" variant="primary" label="Turn on" busy={busy} onPress={() => void ask()} />
+          <Button
+            size="lg"
+            variant="primary"
+            label="Turn on"
+            busy={busy}
+            onPress={() => void ask()}
+          />
         </ButtonPair>
       }
     >
@@ -36,10 +43,16 @@ export function NotificationsStep({ onDone, ...step }: StepProps) {
         {sent.map(({ icon, text }) => (
           <View key={text} accessible className="flex-row items-center gap-3">
             <Icon icon={icon} color="cream-muted" />
-            <Text size="body" className="min-w-0 flex-1">{text}</Text>
+            <Text size="body" className="min-w-0 flex-1">
+              {text}
+            </Text>
           </View>
         ))}
-        {problem ? <Text size="meta" tone="danger">{problem}</Text> : null}
+        {problem ? (
+          <Text size="meta" tone="danger">
+            {problem}
+          </Text>
+        ) : null}
       </View>
     </StepPage>
   );

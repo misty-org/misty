@@ -4,12 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ choose: vi.fn(), state: vi.fn(), forget: vi.fn() }));
 vi.mock("@/features/account", async () => ({
-  ...(await vi.importActual<object>("@/features/account/setup/server_address")),
+  ...(await vi.importActual<object>("@/features/account/setup/serverAddress")),
   OwnerCodeForm: ({ codeHint }: { codeHint: string }) => <p>{codeHint}</p>,
   useAuth: () => ({ user: null, logout: vi.fn() }),
   useFinishSignIn: () => vi.fn(),
 }));
-vi.mock("@/api/deployment/server_choice", () => ({
+vi.mock("@/api/deployment/serverChoice", () => ({
   chooseServer: mocks.choose,
   currentAPIBase: () => "",
   isMistyCloud: () => true,
@@ -17,12 +17,12 @@ vi.mock("@/api/deployment/server_choice", () => ({
     read({ choice: { mode: "server", url: "https://api.example.com/v1" } }),
 }));
 vi.mock("./ServerSetup", () => ({ ServerSetup: () => <p>The checklist</p> }));
-vi.mock("./server_wizard", () => ({
+vi.mock("./serverWizard", () => ({
   serverWizard: { state: mocks.state, forget: mocks.forget },
 }));
 
 import { ServerSetupPage } from "./ServerSetupPage";
-import { useServerWizardStore } from "./use_server_wizard_store";
+import { useServerWizardStore } from "./useServerWizardStore";
 
 const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
 const show = (state?: object) =>

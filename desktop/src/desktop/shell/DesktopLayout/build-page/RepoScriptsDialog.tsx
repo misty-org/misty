@@ -14,9 +14,9 @@ import {
   PaneLoading,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
-import { trustScriptConfig } from "./script_trust";
+import { trustScriptConfig } from "./scriptTrust";
 import { failureText } from "./worktrees";
 
 export interface OsScriptOverride {

@@ -14,8 +14,8 @@ import {
   glyphSize,
   notify,
   useConfirmDelete,
-} from "@misty/ui";
-import { resetLabel } from "@misty/ui/usage";
+} from "@misty-ui/desktop";
+import { resetLabel } from "@misty-ui/shared/usage";
 import {
   LOW_USAGE_THRESHOLD_PERCENT,
   earliestAvailableResetCredit,
@@ -24,9 +24,9 @@ import {
   limitProviderForEngine,
   windowLabel,
   type ProviderLimits,
-} from "@misty/work/usage/provider_usage";
+} from "@misty/work/usage/providerUsage";
 import type { TerminalAgentId } from "@/features/agents";
-import { useComposerChoices } from "@/features/agents/composer_controls";
+import { useComposerChoices } from "@/features/agents/composerControls";
 import {
   channelsAPI,
   type ChannelView,
@@ -38,12 +38,12 @@ import {
   accountProfilesAPI,
   notifyAccountProfilesChanged,
   type AccountProfileView,
-} from "@/native/account_profiles";
-import { codexUseReset } from "@/native/codex_reset";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
-import { openHubSection } from "@/shared/lib/hub_route";
+} from "@/native/accountProfiles";
+import { codexUseReset } from "@/native/codexReset";
+import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { openHubSection } from "@/shared/lib/hubRoute";
 import { engineIcon, updateLocalUsageSnapshot, useLocalUsageSnapshots } from "./StatusUsage";
-import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 
 const MAX_DISMISSED_KEYS = 40;
 

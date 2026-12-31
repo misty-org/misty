@@ -483,8 +483,8 @@ impl RemoteControl {
                 .ok_or_else(|| format!("{} isn't installed", engine.display_name()))?,
             env: crate::engine::run_env::usual_run_env(),
             resume: None,
-            selection: crate::engine::adapter::Selection::new(model, None, None),
-            policy: crate::engine::adapter::RuntimePolicy::of(
+            selection: crate::engine::harness::Selection::new(model, None, None),
+            policy: crate::engine::harness::RuntimePolicy::of(
                 crate::engine::modes::MistyMode::Supervised,
                 true,
             ),

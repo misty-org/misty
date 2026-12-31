@@ -22,17 +22,17 @@ import {
   Spinner,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { addMachineRepository } from "@misty/work/build/machines";
-import { diskPathOf } from "@misty/work/project/remote_folder";
+import { diskPathOf } from "@misty/work/project/remoteFolder";
 import { disk } from "@/features/file-access";
-import { reloadFolderGrants } from "@/features/agents/tool_host";
+import { reloadFolderGrants } from "@/features/agents/toolHost";
 import { invoke } from "@/native/invoke";
-import type { BuildCheckoutMode, BuildExtraFolder, BuildThread } from "./build_threads";
-import { updateBuildThread } from "./build_threads";
+import type { BuildCheckoutMode, BuildExtraFolder, BuildThread } from "./buildThreads";
+import { updateBuildThread } from "./buildThreads";
 import { FolderRunPlace } from "./machine/FolderRunPlace";
-import { useMachineChat } from "./machine/use_machine";
-import { useRepositoryRegistry } from "./repository_registry";
+import { useMachineChat } from "./machine/useMachine";
+import { useRepositoryRegistry } from "./repositoryRegistry";
 import {
   addRepoWorktreeUnique,
   failureText,

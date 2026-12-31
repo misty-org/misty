@@ -7,11 +7,11 @@ import {
   MenuSeparator,
   RenameItemDialog,
   useConfirmDelete,
-} from "@misty/ui";
-import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
-import { askHost, type KnowledgeBase } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+} from "@misty-ui/desktop";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/runWords";
+import { askHost, type KnowledgeBase } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
 import { Listing, matching, Name, Quiet } from "./Listing";
 import { DataTabs } from "./PlaceTabs";
 
@@ -34,10 +34,22 @@ export function KnowledgePage() {
         onSearch={setSearch}
         onOpen={({ id }) => open(id)}
         columns={[
-          { title: "Name", show: ({ name }) => <Name>{name}</Name> },
-          { title: "Documents", show: ({ documents }) => <Quiet>{documents}</Quiet> },
-          { title: "Created", show: ({ createdAt }) => <Quiet>{atText(createdAt)}</Quiet> },
-          { title: "Last updated", show: ({ updatedAt }) => <Quiet>{atText(updatedAt)}</Quiet> },
+          { title: "Name", show: ({ name }) => <Name>{name}</Name>, sort: ({ name }) => name },
+          {
+            title: "Documents",
+            show: ({ documents }) => <Quiet>{documents}</Quiet>,
+            sort: ({ documents }) => documents,
+          },
+          {
+            title: "Created",
+            show: ({ createdAt }) => <Quiet>{atText(createdAt)}</Quiet>,
+            sort: ({ createdAt }) => createdAt,
+          },
+          {
+            title: "Last updated",
+            show: ({ updatedAt }) => <Quiet>{atText(updatedAt)}</Quiet>,
+            sort: ({ updatedAt }) => updatedAt,
+          },
         ]}
         actions={
           <Button variant="primary" icon={Plus} onClick={() => setNaming("new")}>

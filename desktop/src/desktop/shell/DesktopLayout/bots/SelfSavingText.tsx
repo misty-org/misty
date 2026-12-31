@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Input, Textarea } from "@misty/ui";
+import { Input, Textarea } from "@misty-ui/desktop";
 
 /** A field that saves itself when it is left, or on Enter when it is one line. */
 export function SelfSavingText({

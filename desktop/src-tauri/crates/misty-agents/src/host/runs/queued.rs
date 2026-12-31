@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::engine::harness;
 use crate::engine::items::Attachment;
 use futures_util::StreamExt as _;
 use misty_core::protocol::{HostError, HostEvent, Reply};
@@ -46,6 +47,24 @@ const MAX_AGE_SECS: u64 = 15 * 24 * 60 * 60;
 const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
 /// How many conversations' next messages start at the same moment.
 const STARTS_AT_ONCE: usize = 8;
+
+/// The command of Misty's that a message to a Bot is. Only what its owner typed can be one.
+fn misty_command(message: &Queued, text: &str) -> Option<harness::Command> {
+    let typed = message
+        .origin_kind
+        .as_deref()
+        .is_none_or(|kind| kind == "user");
+    let any = crate::engine::providers::of(crate::engine::EngineKind::ACP);
+    harness::command(text, any).filter(|_| typed)
+}
+
+/// What a Bot is told for a message. The commands that need a chat of Build reach it as they are.
+fn said_to_bot(message: &Queued, text: String) -> String {
+    match misty_command(message, &text) {
+        Some(harness::Command::Tell { text }) => text,
+        _ => text,
+    }
+}
 
 fn is_bot_queue_op(op: &str) -> bool {
     matches!(op, BOT_MESSAGE | BOT_JOB | BOT_DELEGATE | BOT_ANSWER)
@@ -422,6 +441,11 @@ impl RemoteControl {
                 }
                 continue;
             }
+            // It doesn't wait behind the messages before it.
+            if self.is_target_busy(&message.session_id) && self.stops_bot(message) {
+                self.stop_bot_now(message).await;
+                continue;
+            }
             if !seen.insert(message.session_id.as_str()) {
                 self.read_queue_after_turn(&message.session_id);
                 continue;
@@ -462,6 +486,32 @@ impl RemoteControl {
             .await;
     }
 
+    /// Whether the owner typed `/stop` to a Bot. Its signature is checked first, as this ends a job.
+    fn stops_bot(&self, message: &Queued) -> bool {
+        message.op == BOT_MESSAGE
+            && self
+                .check_queued(message)
+                .ok()
+                .and_then(|args| serde_json::from_value::<BotMessage>(args).ok())
+                .filter(|asked| asked.bot_of(message).is_ok())
+                .and_then(|asked| misty_command(message, &asked.text))
+                == Some(harness::Command::Stop)
+    }
+
+    /// Ends the job that works in this conversation, and what it started.
+    async fn stop_bot_now(self: &Arc<Self>, message: &Queued) {
+        let session = &message.session_id;
+        if let Some(job) = self.active_jobs.for_session(session) {
+            let job_id = lock(&job).job_id.clone();
+            self.stop_job(&job_id, "owner_stop").await;
+        }
+        let by = self.owner_actor_id(&message.from_device_id);
+        if let Ok(stopped) = self.engines.stop(session, by, false) {
+            let _ = stopped.await;
+        }
+        let _ = self.finish_queued(&message.id, None).await;
+    }
+
     /// "Tell it now": the job that works in this conversation stops its turn and hears the message next. The message
     /// stays in the queue until then, so one that comes too late becomes a job of its own.
     async fn tell_now(&self, message: &Queued) -> Result<(), Problem> {
@@ -488,7 +538,10 @@ impl RemoteControl {
         let others: Vec<PathBuf> = others.into_iter().map(|(_, path)| path).collect();
         let told = crate::host::bots::bot_jobs::PendingUserMessage {
             id: message.id.clone(),
-            text: crate::engine::attached_files::with_attached_files(asked.text, &others),
+            text: crate::engine::attached_files::with_attached_files(
+                said_to_bot(message, asked.text),
+                &others,
+            ),
             images: images.into_iter().map(|(image, _)| image).collect(),
         };
         if self.active_jobs.tell(session, &bot_id, told) {
@@ -920,8 +973,17 @@ impl RemoteControl {
             return self.start_bot_delegate_message(message).await;
         }
         let args = self.take_queued(message).await?;
-        let asked: BotMessage = serde_json::from_value(args)
+        let mut asked: BotMessage = serde_json::from_value(args)
             .map_err(|_| refused("This computer can't read that message."))?;
+        if message.op == BOT_MESSAGE {
+            // Nothing works here anymore, so there is nothing to stop.
+            if self.stops_bot(message) {
+                self.finish_queued(&message.id, None).await?;
+                self.read_queue();
+                return Ok(BotStartOutcome::Started);
+            }
+            asked.text = said_to_bot(message, asked.text);
+        }
 
         // Fetch & verify signed Bot card BEFORE running (FAIL CLOSED). Authoritative
         // provider/model/instructions/mode come strictly from the verified signed card —

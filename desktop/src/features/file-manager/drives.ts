@@ -1,4 +1,4 @@
-import { usePlacesStore } from "./sidebar/use_files_places";
+import { usePlacesStore } from "./sidebar/useFilesPlaces";
 
 const WINDOWS_DRIVE = /^(?:[A-Za-z]:|\\\\[^\\/]+[\\/][^\\/]+)/;
 

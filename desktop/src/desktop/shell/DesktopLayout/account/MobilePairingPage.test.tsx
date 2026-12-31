@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock("@/shared/lib/agent_control_port", () => ({
+vi.mock("@/shared/lib/agentControlPort", () => ({
   agentControlPort: {
     maybe: () =>
       mocks.hasAgentControl

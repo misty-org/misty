@@ -1,9 +1,9 @@
-import type { AccountMeResponse } from "@/features/account/api/account_types";
-import { useAccountAvatarUrl } from "@/features/account/hooks/use_account_avatar_url";
+import type { AccountMeResponse } from "@/features/account/api/accountTypes";
+import { useAccountAvatarUrl } from "@/features/account/hooks/useAccountAvatarUrl";
 import { useAccountPictureEditor } from "@/features/account/hooks/UseAccountPictureEditor";
-import { Avatar, AvatarFallback, AvatarImage, FaceEdit } from "@misty/ui";
+import { Avatar, AvatarFallback, AvatarImage, FaceEdit } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
 
 export function AccountPictureRow({ account }: { account: AccountMeResponse }) {
   const editor = useAccountPictureEditor();

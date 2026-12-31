@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { useLayoutEffect, useRef } from "react";
 import { afterEach, expect, it } from "vitest";
 import { workspaceSurfaceFromRoute, type WorkspaceView } from "@/features/app-windows";
-import { useShownTab } from "./use_shown_tab";
+import { useShownTab } from "./useShownTab";
 
 const view = (id: string, route = "/calendar") =>
   ({ ...workspaceSurfaceFromRoute(route)!, id }) as unknown as WorkspaceView;

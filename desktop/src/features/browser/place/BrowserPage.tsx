@@ -1,19 +1,19 @@
 import { Globe, PanelRight } from "lucide-react";
 import { useRef, useState } from "react";
-import { EmptyState } from "@misty/ui";
-import { newTab } from "./browser_actions";
+import { EmptyState } from "@misty-ui/desktop";
+import { newTab } from "./browserActions";
 import { BrowserSearch } from "./BrowserSearch";
-import { useBrowserTabs } from "./browser_tabs";
+import { useBrowserTabs } from "./browserTabs";
 import { ExtensionPopup } from "./ExtensionPopup";
 import { AddExtensionDialog } from "./ExtensionsDialog";
-import { useFindRequest } from "./find_request";
+import { useFindRequest } from "./findRequest";
 import { PermissionDialog } from "./PermissionDialog";
 import { HistoryDialog } from "./SavedPagesDialog";
-import { useBrowserPlace } from "./use_browser_place";
-import { useBrowserShortcuts } from "./use_browser_shortcuts";
-import { useWebPageEvents } from "./use_web_page_events";
+import { useBrowserPlace } from "./useBrowserPlace";
+import { useBrowserShortcuts } from "./useBrowserShortcuts";
+import { useWebPageEvents } from "./useWebPageEvents";
 import { WebPage } from "./WebPage";
-import { useLivePage } from "./web_pages";
+import { useLivePage } from "./webPages";
 
 /**
  * The Browser page: the open web page, filling its pane. Its tabs are in the sidebar, and are the

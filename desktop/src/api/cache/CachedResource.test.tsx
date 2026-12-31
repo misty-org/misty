@@ -2,8 +2,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { writeAPICache } from "./api_cache";
-import { setCachedResource, useCachedResource, type CachedResource } from "./cached_resource";
+import { writeAPICache } from "./apiCache";
+import { setCachedResource, useCachedResource, type CachedResource } from "./cachedResource";
 
 let container: HTMLDivElement;
 let root: Root;

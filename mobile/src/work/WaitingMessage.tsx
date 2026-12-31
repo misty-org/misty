@@ -1,6 +1,15 @@
-import type { QueuedMessage } from "@misty/work/host/queued_messages";
-import { ActionSheet, IconButton, Text } from "@misty/ui-native";
-import { ArrowDown, ArrowUp, ArrowUpToLine, CornerDownRight, Ellipsis, Monitor, Pencil, X } from "lucide-react-native";
+import type { QueuedMessage } from "@misty/work/host/queuedMessages";
+import { ActionSheet, IconButton, Text } from "@misty-ui/mobile";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpToLine,
+  CornerDownRight,
+  Ellipsis,
+  Monitor,
+  Pencil,
+  X,
+} from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { Asked } from "./Turn";
@@ -31,23 +40,37 @@ export function WaitingMessage({
 }) {
   const [open, setOpen] = useState(false);
   const refused = message.state === "refused";
-  const why = refused ? (message.refusal ?? `${computer} didn’t take this.`) : `Waiting for ${working ? "the agent to finish" : computer}`;
+  const why = refused
+    ? (message.refusal ?? `${computer} didn’t take this.`)
+    : `Waiting for ${working ? "the agent to finish" : computer}`;
   return (
     <View className="gap-1">
-      <View className="opacity-70"><Asked text={message.text} files={message.attachments} /></View>
+      <View className="opacity-70">
+        <Asked text={message.text} files={message.attachments} />
+      </View>
       <View className="flex-row items-center justify-end gap-1">
-        <Text size="caption" tone={refused ? "danger" : "muted"} className="shrink">{why}</Text>
-        {message.state === "taken" ? null : <IconButton label="Message options" icon={Ellipsis} onPress={() => setOpen(true)} />}
+        <Text size="caption" tone={refused ? "danger" : "muted"} className="shrink">
+          {why}
+        </Text>
+        {message.state === "taken" ? null : (
+          <IconButton label="Message options" icon={Ellipsis} onPress={() => setOpen(true)} />
+        )}
       </View>
       <ActionSheet
         open={open}
         onClose={() => setOpen(false)}
         label="Message options"
         rows={[
-          ...(onSendNow ? [{ label: "Tell it now", icon: CornerDownRight, onPress: onSendNow }] : []),
-          ...(onChooseDevice ? [{ label: "Choose another device", icon: Monitor, onPress: onChooseDevice }] : []),
+          ...(onSendNow
+            ? [{ label: "Tell it now", icon: CornerDownRight, onPress: onSendNow }]
+            : []),
+          ...(onChooseDevice
+            ? [{ label: "Choose another device", icon: Monitor, onPress: onChooseDevice }]
+            : []),
           { label: "Edit", icon: Pencil, onPress: onEdit },
-          ...(onMove.front ? [{ label: "Move to front", icon: ArrowUpToLine, onPress: onMove.front }] : []),
+          ...(onMove.front
+            ? [{ label: "Move to front", icon: ArrowUpToLine, onPress: onMove.front }]
+            : []),
           ...(onMove.up ? [{ label: "Move up", icon: ArrowUp, onPress: onMove.up }] : []),
           ...(onMove.down ? [{ label: "Move down", icon: ArrowDown, onPress: onMove.down }] : []),
           { label: "Remove message", icon: X, danger: true, onPress: onCancel },

@@ -40,19 +40,19 @@ import {
   taskPriorities,
   taskPriorityName,
   dayLabel,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { cycleOptions, estimateOptions, milestoneOptions, projectOptions } from "./WorkOptions";
 import {
   statusChoiceChange,
   statusChoiceValue,
   statusChoices,
-} from "@misty/work/tasks/task_columns";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
-import { laterChoices } from "@misty/work/tasks/inbox_words";
-import { taskBranch, taskLink, taskMarkdown } from "@misty/work/tasks/task_copy";
-import { dueChoices } from "@misty/work/tasks/task_moves";
-import { taskPrompt } from "@misty/work/tasks/task_prompt";
+} from "@misty/work/tasks/taskColumns";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
+import { laterChoices } from "@misty/work/tasks/inboxWords";
+import { taskBranch, taskLink, taskMarkdown } from "@misty/work/tasks/taskCopy";
+import { dueChoices } from "@misty/work/tasks/taskMoves";
+import { taskPrompt } from "@misty/work/tasks/taskPrompt";
 import type {
   TeamSetup,
   SpaceTeam,
@@ -60,7 +60,7 @@ import type {
   TaskChange,
   TaskLabel,
   TaskPriority,
-} from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskTypes";
 
 export function PriorityMenuItems({
   value,

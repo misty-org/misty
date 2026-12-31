@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
 const outside = vi.hoisted(() => ({ tokenize: vi.fn(), openExternalLink: vi.fn() }));
-vi.mock("@/shared/lib/highlight/shiki_highlighter", () => ({ tokenize: outside.tokenize }));
-vi.mock("@/shared/platform/open_external_link", () => ({
+vi.mock("@/shared/lib/highlight/shikiHighlighter", () => ({ tokenize: outside.tokenize }));
+vi.mock("@/shared/platform/openExternalLink", () => ({
   openExternalLink: outside.openExternalLink,
 }));
 

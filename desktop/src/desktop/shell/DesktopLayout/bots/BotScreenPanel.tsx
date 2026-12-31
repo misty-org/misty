@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Hand, Lock, MonitorOff } from "lucide-react";
-import { Button, ChoiceGroup, EmptyState, Text, notify } from "@misty/ui";
+import { Button, ChoiceGroup, EmptyState, Text, notify } from "@misty-ui/desktop";
 import { localPageKey, useLocalPageGeometry } from "@/features/agents";
 import { useBrowserRuntimeStore } from "@/features/app-windows";
 import { usePresentedPageHost } from "@/features/browser";
@@ -9,11 +9,11 @@ import {
   captureBotWatchFrame,
   takeOverBotBrowser,
   type BotWatchFrame,
-} from "@/native/agent_control";
+} from "@/native/agentControl";
 import { errorText } from "@/shared/lib/format";
 import { browserAvailable } from "@/shared/platform/os";
 import { BotComputerScreen } from "./BotComputerScreen";
-import type { BotComputer } from "./use_computers";
+import type { BotComputer } from "./useComputers";
 
 /** The real page, for the owner to click and type in. */
 function LivePage({ tabId }: { tabId: string }) {

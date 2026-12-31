@@ -1,9 +1,9 @@
 import { usePictureEditor } from "@/shared/hooks/UsePictureEditor";
-import { avatarOutline, type AvatarDecoration } from "@/shared/lib/avatar_decoration";
+import { avatarOutline, type AvatarDecoration } from "@/shared/lib/avatarDecoration";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { Space } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { spaceCan } from "@/features/spaces/roles/use_space_roles";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
 import { seedSpacePicture, useSpacePicture } from "./SpaceAvatar";
 
 export function canChangeSpacePicture(space: Space): boolean {

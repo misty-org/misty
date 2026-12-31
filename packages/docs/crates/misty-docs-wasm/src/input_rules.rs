@@ -8,7 +8,7 @@
 //! `toggleList`) would be two undo steps, and the first Undo would leave a list
 //! item with its marker already gone.
 //!
-//! The host (misty-ui's `docs/src/input_rules.ts`) decides WHEN a marker was
+//! The host (misty-ui's `desktop/docs/src/input_rules.ts`) decides WHEN a marker was
 //! typed; this module only performs the conversion, and refuses anything it
 //! cannot do faithfully rather than half-doing it.
 //!

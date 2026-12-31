@@ -1,18 +1,14 @@
-import { putTurns, saveConversation } from "@misty/work/conversation/conversations_api";
+import { putTurns, saveConversation } from "@misty/work/conversation/conversationsApi";
 import {
   compactTurn,
   turnIsOver,
   turnStartedAt,
   type ConversationTurn,
   type TurnStatus,
-} from "@misty/work/conversation/saved_turns";
-import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engine_names";
-import type {
-  SharedChat,
-  SharedTurn,
-  SharedWorkspace,
-} from "@misty/work/spaces/shared_workspaces";
-import { itemEvent } from "@misty/work/turns/recorded_items";
+} from "@misty/work/conversation/savedTurns";
+import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engineNames";
+import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import { itemEvent } from "@misty/work/turns/recordedItems";
 import {
   AgentLogo,
   BottomSheet,
@@ -23,17 +19,17 @@ import {
   OptionRow,
   SectionHeading,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
-import { useAgents } from "@/model/agent_store";
+import { useAgents } from "@/model/agentStore";
 import { useDoing } from "@/model/asked";
-import { me } from "@/model/chat_store";
+import { me } from "@/model/chatStore";
 import { server } from "@/model/server";
-import { chatOrder, turnOfShared } from "@/model/shared_turns";
+import { chatOrder, turnOfShared } from "@/model/sharedTurns";
 import { blankConversation, useStore } from "@/model/store";
-import { newId } from "@/model/turn_events";
+import { newId } from "@/model/turnEvents";
 import type { Conversation } from "@/model/types";
 import type { PagesNavigation } from "@/shell/pages";
 import { usePersonOf } from "./people";
@@ -58,7 +54,8 @@ function snapshotSharedTurns(params: {
   targetWorkspaceId: string;
   provenance?: string;
 }): ConversationTurn[] {
-  const { workspace, chat, turns, nameOf, targetConversationId, targetWorkspaceId, provenance } = params;
+  const { workspace, chat, turns, nameOf, targetConversationId, targetWorkspaceId, provenance } =
+    params;
   const ordered = chatOrder(turns);
   const chatName = chat?.title.trim() || "Chat";
   const header =
@@ -77,7 +74,11 @@ function snapshotSharedTurns(params: {
     const prompt = index === 0 ? (attributed ? `${header}\n\n${attributed}` : header) : attributed;
     const status = terminalStatus(base.status);
     const events = base.events.map((event) => {
-      if (event.kind === itemEvent && event.payload.item && typeof event.payload.item === "object") {
+      if (
+        event.kind === itemEvent &&
+        event.payload.item &&
+        typeof event.payload.item === "object"
+      ) {
         return {
           ...event,
           run_id: clonedRunId,
@@ -160,7 +161,8 @@ export function CopySharedChatSheet({
     [onlineComputers],
   );
   const onlineWorkspaces = useMemo(
-    () => allWorkspaces.filter((item) => !item.leftSpace && onlineComputerById.has(item.computerId)),
+    () =>
+      allWorkspaces.filter((item) => !item.leftSpace && onlineComputerById.has(item.computerId)),
     [allWorkspaces, onlineComputerById],
   );
 
@@ -197,9 +199,7 @@ export function CopySharedChatSheet({
   const agents = useAgents((state) => state.agents[targetComputer?.id ?? ""]);
   const missing = (id: EngineId) =>
     agents?.value?.find((agent) => agent.id === id)?.installed === false;
-  const engine = missing(pickedEngine)
-    ? OFFERED_ENGINES.find((id) => !missing(id))
-    : pickedEngine;
+  const engine = missing(pickedEngine) ? OFFERED_ENGINES.find((id) => !missing(id)) : pickedEngine;
 
   useEffect(() => {
     if (open && targetComputer?.online) {
@@ -257,7 +257,13 @@ export function CopySharedChatSheet({
         );
       }
       const nextConversation: Conversation = {
-        ...blankConversation(copiedId, targetWorkspace.id, targetWorkspace.computerId, engine, finalTitle),
+        ...blankConversation(
+          copiedId,
+          targetWorkspace.id,
+          targetWorkspace.computerId,
+          engine,
+          finalTitle,
+        ),
         ...(saved ?? {}),
         engine_id: engine,
         turns: clonedTurns,
@@ -310,8 +316,8 @@ export function CopySharedChatSheet({
               onChangeText={setTitle}
             />
             <Text size="meta" tone="muted">
-              Starts a private personal conversation on your computer seeded with a snapshot of
-              this shared chat. Nothing you do there is shared back.
+              Starts a private personal conversation on your computer seeded with a snapshot of this
+              shared chat. Nothing you do there is shared back.
             </Text>
           </FormBody>
 

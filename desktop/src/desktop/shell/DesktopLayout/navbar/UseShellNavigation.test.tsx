@@ -11,9 +11,9 @@ import {
 } from "@/features/app-windows";
 import { detectShortcutPlatform, dispatchShortcutEvent } from "@/features/shortcuts";
 import type { SpaceConversation } from "@/features/spaces";
-import { spaceChatPath } from "@/features/spaces/chat/chat_route";
-import type { ShellMode } from "./shell_modes";
-import { useShellNavigation } from "./use_shell_navigation";
+import { spaceChatPath } from "@/features/spaces/chat/chatRoute";
+import type { ShellMode } from "./shellModes";
+import { useShellNavigation } from "./useShellNavigation";
 
 const world = vi.hoisted(() => ({
   account: "",

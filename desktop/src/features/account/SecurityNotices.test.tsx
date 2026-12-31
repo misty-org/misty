@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AccountEvent } from "@/api/account_event_model";
+import type { AccountEvent } from "@/api/accountEventModel";
 
 const mocks = vi.hoisted(() => ({
   listener: null as null | ((event: AccountEvent) => void),
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   refreshUser: vi.fn(async () => null),
 }));
 
-vi.mock("@/api/account_events", () => ({
+vi.mock("@/api/accountEvents", () => ({
   subscribeAccountEvents: (_account: string, listener: (event: AccountEvent) => void) => {
     mocks.listener = listener;
     return () => {
@@ -20,7 +20,7 @@ vi.mock("@/api/account_events", () => ({
     };
   },
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: mocks.notify,
 }));
@@ -28,10 +28,10 @@ vi.mock("@/features/app-windows", () => ({ isLinkTargetWindow: async () => mocks
 vi.mock("@/features/settings", () => ({ openSettings: mocks.openSettings }));
 vi.mock("@/features/account/api/api", () => ({ accountAPI: { sessions: mocks.sessions } }));
 
-import { AuthContext } from "./sessions/auth_state";
-import type { AuthContextValue } from "./sessions/auth_session";
+import { AuthContext } from "./sessions/authState";
+import type { AuthContextValue } from "./sessions/authSession";
 import { SecurityNotices } from "./SecurityNotices";
-import { useSessionsStore } from "./settings/sessions_store";
+import { useSessionsStore } from "./settings/sessionsStore";
 
 const session = (id: string, current: boolean) => ({
   id,

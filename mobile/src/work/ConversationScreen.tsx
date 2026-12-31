@@ -1,18 +1,21 @@
-import { parseBotWorkspaceId } from "@misty/work/bots/bot_identity";
-import { EmptyState, PageHeader, PaneLoading } from "@misty/ui-native";
+import { parseBotWorkspaceId } from "@misty/work/bots/botIdentity";
+import { EmptyState, PageHeader, PaneLoading } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { BotThread } from "@/bots/BotThread";
-import { useOpenQuestions } from "@/bots/open_questions";
+import { useOpenQuestions } from "@/bots/openQuestions";
 import { QuestionBlock } from "@/bots/QuestionBlock";
-import { useBots } from "@/model/bot_store";
+import { useBots } from "@/model/botStore";
 import { useStore } from "@/model/store";
 import type { Conversation } from "@/model/types";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { Transcript } from "./Transcript";
 
-export function ConversationScreen({ route, navigation }: NativeStackScreenProps<Pages, "Conversation">) {
+export function ConversationScreen({
+  route,
+  navigation,
+}: NativeStackScreenProps<Pages, "Conversation">) {
   const { id } = route.params;
   const conversation = useStore((state) => state.conversations.find((item) => item.id === id));
   const botId = parseBotWorkspaceId(conversation?.workspace_id ?? "");
@@ -20,14 +23,22 @@ export function ConversationScreen({ route, navigation }: NativeStackScreenProps
   const [looked, setLooked] = useState<string>();
   const unknown = !conversation;
   useEffect(() => {
-    if (unknown) void useStore.getState().loadList().finally(() => setLooked(id));
+    if (unknown)
+      void useStore
+        .getState()
+        .loadList()
+        .finally(() => setLooked(id));
   }, [id, unknown]);
   return (
     <View className="flex-1 bg-charcoal-bg">
       {!conversation ? (
         <>
           <PageHeader title="Conversation" onBack={navigation.goBack} />
-          {looked === id ? <EmptyState title="This conversation was archived" /> : <PaneLoading label="Opening the conversation" />}
+          {looked === id ? (
+            <EmptyState title="This conversation was archived" />
+          ) : (
+            <PaneLoading label="Opening the conversation" />
+          )}
         </>
       ) : botId ? (
         <BotThread key={id} id={botId} conversation={conversation} navigation={navigation} />
@@ -39,8 +50,22 @@ export function ConversationScreen({ route, navigation }: NativeStackScreenProps
 }
 
 /** What an agent asks through the rules of a page is answered here too, before it goes on. */
-function AgentThread({ conversation, navigation }: { conversation: Conversation; navigation: PagesNavigation }) {
+function AgentThread({
+  conversation,
+  navigation,
+}: {
+  conversation: Conversation;
+  navigation: PagesNavigation;
+}) {
   const questions = useBots((state) => state.questions);
-  const [question] = useOpenQuestions(questions.filter((item) => !item.bot_id && item.session_id === conversation.id));
-  return <Transcript conversation={conversation} navigation={navigation} ask={question && <QuestionBlock key={question.id} question={question} />} />;
+  const [question] = useOpenQuestions(
+    questions.filter((item) => !item.bot_id && item.session_id === conversation.id),
+  );
+  return (
+    <Transcript
+      conversation={conversation}
+      navigation={navigation}
+      ask={question && <QuestionBlock key={question.id} question={question} />}
+    />
+  );
 }

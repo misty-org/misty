@@ -6,8 +6,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@misty/ui";
-import type { RepeatScope } from "./calendar_repeats";
+} from "@misty-ui/desktop";
+import type { RepeatScope } from "./calendarRepeats";
 
 /** Asks how much of a repeating item is moved, resized or deleted. Closing it changes nothing. */
 export function CalendarRepeatDialog(props: {

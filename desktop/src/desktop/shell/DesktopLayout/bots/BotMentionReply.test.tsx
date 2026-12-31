@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BotMentionReply } from "./BotMentionReply";
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), publish: vi.fn(), update: vi.fn() }));
-vi.mock("@misty/work/bots/bots_api", async (original) => ({
+vi.mock("@misty/work/bots/botsApi", async (original) => ({
   ...(await original<object>()),
   listOwnerBotMentions: mocks.list,
   publishOwnerBotMention: mocks.publish,

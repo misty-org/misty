@@ -1,16 +1,34 @@
-import { Button, IconButton, KeyboardPage, TextField, usePaneWidth } from "@misty/ui-native";
+import { Button, IconButton, KeyboardPage, TextField, usePaneWidth } from "@misty-ui/mobile";
 import * as Haptics from "expo-haptics";
 import { StatusBar } from "expo-status-bar";
 import { Play } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Keyboard, Modal, PixelRatio, Pressable, View, useWindowDimensions, type TextInputInstance, type ViewInstance } from "react-native";
+import {
+  FlatList,
+  Keyboard,
+  Modal,
+  PixelRatio,
+  Pressable,
+  View,
+  useWindowDimensions,
+  type TextInputInstance,
+  type ViewInstance,
+} from "react-native";
 import type { OfficeFile, SlideShape } from "../../modules/office";
 import { useEditFrame } from "./edit/frame";
-import { useFreshKeyboard } from "./edit/fresh_keyboard";
+import { useFreshKeyboard } from "./edit/freshKeyboard";
 import { KeyboardInput, type KeyboardHandle } from "./edit/KeyboardInput";
 import type { Keeper } from "./edit/keeper";
-import { fromField, spotOf, toCount, useSlideWriter, wordAt, type Scene, type SlideWriter } from "./edit/slide_writer";
-import { useSortedKeys } from "./edit/next_words";
+import {
+  fromField,
+  spotOf,
+  toCount,
+  useSlideWriter,
+  wordAt,
+  type Scene,
+  type SlideWriter,
+} from "./edit/slideWriter";
+import { useSortedKeys } from "./edit/nextWords";
 import { SlideMarks, within, type Box } from "./edit/SlideMarks";
 import { SlideTools } from "./edit/SlideTools";
 import { FileTools, useToolsRoom } from "./FileTools";
@@ -20,7 +38,15 @@ import type { ZoomHandle } from "./ZoomList";
 const gap = 13.5;
 
 /** A deck as its slides in order with their notes. A tap edits a slide where it is, and Play shows it across the whole phone. */
-export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides">; /** What it is saved as. */ format: string; keep?: Keeper }) {
+export function SlidesViewer({
+  deck,
+  format,
+  keep,
+}: {
+  deck: OfficeFile<"slides">;
+  /** What it is saved as. */ format: string;
+  keep?: Keeper;
+}) {
   const writer = useSlideWriter(deck, format, keep);
   const { info, scene, choose, act, ask, nameOf } = writer;
   const { width, height, slides } = info;
@@ -39,8 +65,14 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
   /** Counts the cells that were tapped. Each has a field of its own, and Enter goes on in it. */
   const [cellTaps, setCellTaps] = useState(0);
   const room = useToolsRoom();
-  const draw = useCallback((index: number, pixels: number, to: string) => deck.drawPage(index, pixels, to), [deck]);
-  const pages = useMemo(() => slides.map(({ notes, hidden }) => ({ width, height, note: notes, hidden })), [height, slides, width]);
+  const draw = useCallback(
+    (index: number, pixels: number, to: string) => deck.drawPage(index, pixels, to),
+    [deck],
+  );
+  const pages = useMemo(
+    () => slides.map(({ notes, hidden }) => ({ width, height, note: notes, hidden })),
+    [height, slides, width],
+  );
 
   const list = useRef<ZoomHandle>(null);
   const area = useRef<ViewInstance>(null);
@@ -63,22 +95,47 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
     void choose({});
     void keep?.flush();
   };
-  useEditFrame(editing, { canUndo: info.canUndo, canRedo: info.canRedo, undo: writer.undo, redo: writer.redo, done });
+  useEditFrame(editing, {
+    canUndo: info.canUndo,
+    canRedo: info.canRedo,
+    undo: writer.undo,
+    redo: writer.redo,
+    done,
+  });
 
   // Keeps what is written between the header and the keyboard.
   const caret = words?.caret;
-  const spot = still ? undefined : caret ? `${at} ${caret.join()} ${tall}` : cell && shape ? `${at} ${shape.node} ${cell.row} ${tall}` : undefined;
+  const spot = still
+    ? undefined
+    : caret
+      ? `${at} ${caret.join()} ${tall}`
+      : cell && shape
+        ? `${at} ${shape.node} ${cell.row} ${tall}`
+        : undefined;
   useEffect(() => {
     if (!spot || !shape) return;
     const table = shape.table;
-    const from = caret ? Math.min(caret[1], caret[3]) : shape.y + shape.height * (table?.rows[cell?.row ?? 0] ?? 0);
-    const to = caret ? Math.max(caret[1], caret[3]) : shape.y + shape.height * (table?.rows[(cell?.row ?? 0) + 1] ?? 1);
+    const from = caret
+      ? Math.min(caret[1], caret[3])
+      : shape.y + shape.height * (table?.rows[cell?.row ?? 0] ?? 0);
+    const to = caret
+      ? Math.max(caret[1], caret[3])
+      : shape.y + shape.height * (table?.rows[(cell?.row ?? 0) + 1] ?? 1);
     edited.current?.measureInWindow((_x, top, _w, high) =>
       area.current?.measureInWindow((_left, start, _wide, long) => {
         const first = top + (from / height) * high;
         const last = top + (to / height) * high;
-        const by = first < start + 9 ? first - start - 27 : last > start + long - 18 ? last - start - long + 36 : 0;
-        if (by) list.current?.scrollToOffset({ offset: Math.max(0, view.current.y + by), animated: true });
+        const by =
+          first < start + 9
+            ? first - start - 27
+            : last > start + long - 18
+              ? last - start - long + 36
+              : 0;
+        if (by)
+          list.current?.scrollToOffset({
+            offset: Math.max(0, view.current.y + by),
+            animated: true,
+          });
       }),
     );
     // It follows the caret, not every change around it.
@@ -86,13 +143,25 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
   }, [spot]);
 
   /** Where a tap in a shape writes: a word on the second tap, everything on the third. */
-  const writeAt = async (index: number, target: SlideShape, x: number, y: number, count: number) => {
+  const writeAt = async (
+    index: number,
+    target: SlideShape,
+    x: number,
+    y: number,
+    count: number,
+  ) => {
     const { part, node, length } = target;
     const land = async () => {
-      const answer = (await ask("text_offset_near", { slide: index, part, node, x, y })) as { offset?: number } | undefined;
+      const answer = (await ask("text_offset_near", { slide: index, part, node, x, y })) as
+        { offset?: number } | undefined;
       const place = answer?.offset ?? length ?? 0;
-      let next = await choose({ at: index, node, range: count === 3 ? { start: 0, end: length ?? 0 } : { start: place, end: place } });
-      if (count === 2 && next?.words) next = await choose({ at: index, node, range: wordAt(next.words.text, place) });
+      let next = await choose({
+        at: index,
+        node,
+        range: count === 3 ? { start: 0, end: length ?? 0 } : { start: place, end: place },
+      });
+      if (count === 2 && next?.words)
+        next = await choose({ at: index, node, range: wordAt(next.words.text, place) });
       return next?.words && spotOf(index, node, next.words);
     };
     if (keyboard.current) await keyboard.current.move(land);
@@ -114,23 +183,46 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
     // What is chosen already gets the tap first, even behind something else.
     const slop = 9 / scale;
     const front = [...current.parts.shapes].reverse();
-    const hit = chosen && within(chosen, { x, y }) ? chosen : (front.find((item) => within(item, { x, y })) ?? front.find((item) => within(item, { x, y }, slop)));
+    const hit =
+      chosen && within(chosen, { x, y })
+        ? chosen
+        : (front.find((item) => within(item, { x, y })) ??
+          front.find((item) => within(item, { x, y }, slop)));
     if (!hit) return void choose({ at: index });
     if (hit.table) {
       const part = within(hit, { x, y }, slop)!;
-      const row = Math.max(0, hit.table.rows.findLastIndex((edge) => edge <= part.y));
-      const col = Math.max(0, hit.table.cols.findLastIndex((edge) => edge <= part.x));
-      const next = await choose({ at: index, node: hit.node, cell: hit.node === chosen?.node ? { row: Math.min(row, hit.table.rows.length - 2), col: Math.min(col, hit.table.cols.length - 2) } : undefined });
+      const row = Math.max(
+        0,
+        hit.table.rows.findLastIndex((edge) => edge <= part.y),
+      );
+      const col = Math.max(
+        0,
+        hit.table.cols.findLastIndex((edge) => edge <= part.x),
+      );
+      const next = await choose({
+        at: index,
+        node: hit.node,
+        cell:
+          hit.node === chosen?.node
+            ? {
+                row: Math.min(row, hit.table.rows.length - 2),
+                col: Math.min(col, hit.table.cols.length - 2),
+              }
+            : undefined,
+      });
       if (next?.cell) setCellTaps((taps) => taps + 1);
       return;
     }
     // An empty place has nothing to choose it for but writing.
-    if (hit.length !== null && (hit.node === chosen?.node || (hit.placeholder && hit.length === 0))) return void writeAt(index, hit, x, y, count);
+    if (hit.length !== null && (hit.node === chosen?.node || (hit.placeholder && hit.length === 0)))
+      return void writeAt(index, hit, x, y, count);
     void choose({ at: index, node: hit.node });
   };
   const hold = async (index: number, x: number, y: number) => {
     const current = scene?.at === index ? scene : await choose({ at: index });
-    const hit = current && [...current.parts.shapes].reverse().find((item) => item.length && within(item, { x, y }));
+    const hit =
+      current &&
+      [...current.parts.shapes].reverse().find((item) => item.length && within(item, { x, y }));
     if (!hit) return;
     void Haptics.selectionAsync();
     await writeAt(index, hit, x, y, 2);
@@ -138,7 +230,14 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
   const place = (box: Box) =>
     act(
       "set_transform",
-      { node: shape!.node, x: Math.round(box.x), y: Math.round(box.y), cx: Math.round(box.width), cy: Math.round(box.height), rotation: Math.round(shape!.rotation * 60_000) },
+      {
+        node: shape!.node,
+        x: Math.round(box.x),
+        y: Math.round(box.y),
+        cx: Math.round(box.width),
+        cy: Math.round(box.height),
+        rotation: Math.round(shape!.rotation * 60_000),
+      },
       () => ({ at, node: shape!.node, cell }),
     );
   /** Takes one end of the selection to a point, and never past the other. */
@@ -146,10 +245,18 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
     const { at, shape, words } = writer.latest.current ?? {};
     if (!shape || !words) return;
     const { part, node } = shape;
-    const { offset } = ((await ask("text_offset_near", { slide: at, part, node, ...to })) ?? {}) as { offset?: number };
+    const { offset } = ((await ask("text_offset_near", { slide: at, part, node, ...to })) ??
+      {}) as { offset?: number };
     if (offset === undefined) return;
     const { start, end: stop } = words;
-    await choose({ at, node, range: end === "start" ? { start: Math.min(offset, stop - 1), end: stop } : { start, end: Math.max(offset, start + 1) } });
+    await choose({
+      at,
+      node,
+      range:
+        end === "start"
+          ? { start: Math.min(offset, stop - 1), end: stop }
+          : { start, end: Math.max(offset, start + 1) },
+    });
   };
 
   const write = async (start: number, end: number, text: string) => {
@@ -161,14 +268,22 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
     const to = toCount(shown, end);
     const put = fromField(text);
     const next = from + [...put].length;
-    const after = await act(put ? "text_insert" : "text_delete", { slide: at, part, node, start: from, end: to, text: put, typing: true }, () => ({ at, node, range: { start: next, end: next } }));
+    const after = await act(
+      put ? "text_insert" : "text_delete",
+      { slide: at, part, node, start: from, end: to, text: put, typing: true },
+      () => ({ at, node, range: { start: next, end: next } }),
+    );
     return after?.words && spotOf(at, node, after.words);
   };
   const select = async (start: number, end: number) => {
     const { at, shape, words } = writer.latest.current ?? {};
     if (at === undefined || !shape || !words) return undefined;
     const shown = spotOf(at, shape.node, words).text;
-    const after = await choose({ at, node: shape.node, range: { start: toCount(shown, start), end: toCount(shown, end) } });
+    const after = await choose({
+      at,
+      node: shape.node,
+      range: { start: toCount(shown, start), end: toCount(shown, end) },
+    });
     return after?.words && spotOf(at, shape.node, after.words);
   };
 
@@ -186,16 +301,32 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
                 first={cell}
                 onEnter={(from, to, text) => {
                   const next = { at, node: shape.node, cell: to };
-                  return text === undefined ? choose(next) : act("set_table_cell_text", { node: shape.node, ...from, text }, () => next);
+                  return text === undefined
+                    ? choose(next)
+                    : act("set_table_cell_text", { node: shape.node, ...from, text }, () => next);
                 }}
-                onLeave={(from, text) => act("set_table_cell_text", { slide: scene.at, node: shape.node, ...from, text })}
+                onLeave={(from, text) =>
+                  act("set_table_cell_text", { slide: scene.at, node: shape.node, ...from, text })
+                }
               />
             ) : null}
             <SlideTools
               writer={writer}
               scene={scene}
-              onSheet={(open) => (open ? keyboard.current?.blur() : setTimeout(() => keyboard.current?.focus(), 300))}
-              onSlide={(index) => setTimeout(() => list.current?.scrollToIndex({ index: Math.min(index, slides.length), viewPosition: 0.3, animated: true }), 120)}
+              onSheet={(open) =>
+                open ? keyboard.current?.blur() : setTimeout(() => keyboard.current?.focus(), 300)
+              }
+              onSlide={(index) =>
+                setTimeout(
+                  () =>
+                    list.current?.scrollToIndex({
+                      index: Math.min(index, slides.length),
+                      viewPosition: 0.3,
+                      animated: true,
+                    }),
+                  120,
+                )
+              }
             />
           </>
         ) : undefined
@@ -211,7 +342,9 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
           gap={gap}
           room={room}
           still={still}
-          onTap={(index, x, y) => (keep ? void tap(index, x * width, y * height) : setShowing(index))}
+          onTap={(index, x, y) =>
+            keep ? void tap(index, x * width, y * height) : setShowing(index)
+          }
           onHold={keep && ((index, x, y) => void hold(index, x * width, y * height))}
           onPage={setPage}
           onView={(now) => {
@@ -221,8 +354,16 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
           onRest={editing ? (now) => now && setZoom(now.zoom) : undefined}
           over={(index) =>
             scene?.at === index ? (
-              <View ref={edited} pointerEvents="box-none" style={{ position: "absolute", left: 0, top: 0, right: 0, height: height * scale }}>
-                <View pointerEvents="none" style={{ borderRadius: 5, borderWidth: 1 / zoom }} className="absolute inset-0 border-tone-blue opacity-50" />
+              <View
+                ref={edited}
+                pointerEvents="box-none"
+                style={{ position: "absolute", left: 0, top: 0, right: 0, height: height * scale }}
+              >
+                <View
+                  pointerEvents="none"
+                  style={{ borderRadius: 5, borderWidth: 1 / zoom }}
+                  className="absolute inset-0 border-tone-blue opacity-50"
+                />
                 <SlideMarks
                   scene={scene}
                   scale={scale}
@@ -238,16 +379,43 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
         />
         {editing ? null : (
           <FileTools words={`${Math.min(page + 1, slides.length)} of ${slides.length}`}>
-            <IconButton label="Play" icon={Play} onPress={() => setShowing(Math.min(page, slides.length - 1))} />
+            <IconButton
+              label="Play"
+              icon={Play}
+              onPress={() => setShowing(Math.min(page, slides.length - 1))}
+            />
           </FileTools>
         )}
       </View>
       {scene && shape && words ? (
-        <KeyboardInput ref={keyboard} onWork={keep?.hold} label="Words on the slide" spot={spotOf(scene.at, shape.node, words)} onReplace={write} onSelect={select} onBack={async () => spotOf(scene.at, shape.node, words)} />
+        <KeyboardInput
+          ref={keyboard}
+          onWork={keep?.hold}
+          label="Words on the slide"
+          spot={spotOf(scene.at, shape.node, words)}
+          onReplace={write}
+          onSelect={select}
+          onBack={async () => spotOf(scene.at, shape.node, words)}
+        />
       ) : null}
-      <Modal visible={showing !== undefined} animationType="fade" supportedOrientations={["portrait"]} statusBarTranslucent navigationBarTranslucent onShow={() => setShown(true)} onRequestClose={stop}>
+      <Modal
+        visible={showing !== undefined}
+        animationType="fade"
+        supportedOrientations={["portrait"]}
+        statusBarTranslucent
+        navigationBarTranslucent
+        onShow={() => setShown(true)}
+        onRequestClose={stop}
+      >
         {shown ? <StatusBar hidden /> : null}
-        <Show nameOf={nameOf} slides={slides} shape={width / height} first={showing ?? 0} draw={draw} onClose={stop} />
+        <Show
+          nameOf={nameOf}
+          slides={slides}
+          shape={width / height}
+          first={showing ?? 0}
+          draw={draw}
+          onClose={stop}
+        />
       </Modal>
     </KeyboardPage>
   );
@@ -383,7 +551,13 @@ function Show({
           style={{ width, height, alignItems: "center", justifyContent: "center" }}
         >
           <View style={{ width: across, height: across / shape, transform: [{ rotate: "90deg" }] }}>
-            <PagePicture name={nameOf(item)} index={item} width={Math.round(across * PixelRatio.get())} ratio={shape} draw={draw} />
+            <PagePicture
+              name={nameOf(item)}
+              index={item}
+              width={Math.round(across * PixelRatio.get())}
+              ratio={shape}
+              draw={draw}
+            />
           </View>
         </Pressable>
       )}

@@ -12,7 +12,7 @@ import {
   type NoticeAction,
   type SectionHeadingAction,
   useNotice,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { X } from "lucide-react";
 import {
   Children,

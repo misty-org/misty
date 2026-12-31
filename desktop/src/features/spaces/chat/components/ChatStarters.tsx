@@ -1,4 +1,4 @@
-import { Text } from "@misty/ui";
+import { Text } from "@misty-ui/desktop";
 import type { SpaceChatStarter } from "./ChatMessages";
 
 export function ChatStarters({ onStarter }: { onStarter?: (starter: SpaceChatStarter) => void }) {

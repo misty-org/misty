@@ -1,5 +1,5 @@
 import { Hammer } from "lucide-react";
-import { Surface, Text } from "@misty/ui";
+import { Surface, Text } from "@misty-ui/desktop";
 
 /** A message that says what someone has started on. */
 export function ClaimCard({ work }: { work: string }) {

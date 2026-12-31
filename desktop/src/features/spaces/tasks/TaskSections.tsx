@@ -28,14 +28,14 @@ import {
   SectionHeading,
   TaskRow,
   TaskStatusMark,
-} from "@misty/ui";
-import { pickFiles } from "@/shared/lib/file_pick";
+} from "@misty-ui/desktop";
+import { pickFiles } from "@/shared/lib/filePick";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
-import { failed } from "./task_errors";
-import { tasksAPI } from "./tasks_api";
+import { failed } from "./taskErrors";
+import { tasksAPI } from "./tasksApi";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { taskFacts } from "./TaskFacts";
-import { isImageType } from "@misty/work/tasks/task_writing";
+import { isImageType } from "@misty/work/tasks/taskWriting";
 import {
   relationKind,
   type SpaceTask,
@@ -43,7 +43,7 @@ import {
   type TaskLabel,
   type TaskRelation,
   type TaskRelationKind,
-} from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskTypes";
 
 export function TaskSubtasks({
   subtasks,

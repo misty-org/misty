@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deferred } from "@/tests/deferred";
 import { IssueDialog } from "./IssueDialog";
-import type { IssueTemplates } from "@misty/work/git/issue_draft";
-import { issueTemplateSource } from "./issue_templates";
+import type { IssueTemplates } from "@misty/work/git/issueDraft";
+import { issueTemplateSource } from "./issueTemplates";
 
 const fixture = vi.hoisted(() => ({
   account: "person",
@@ -18,7 +18,7 @@ const fixture = vi.hoisted(() => ({
   onCreated: vi.fn(),
   onClose: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   repositoryForgeAPI: { createIssue: fixture.createIssue },
 }));
 vi.mock("@/features/agents", () => ({

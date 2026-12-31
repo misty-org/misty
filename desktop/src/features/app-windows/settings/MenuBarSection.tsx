@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { OptionSelect, notify } from "@misty/ui";
+import { OptionSelect, notify } from "@misty-ui/desktop";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
 import { SwitchControl } from "@/features/settings/SettingsControls";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
-import { trayIconLabel, useTrayHidden } from "@/shared/lib/tray_hidden";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
+import { trayIconLabel, useTrayHidden } from "@/shared/lib/trayHidden";
 import {
   QUIT_MODE_OPTIONS,
   readQuitMode,
   writeQuitMode,
   type AppQuitMode,
-} from "@/features/app-windows/recovery/quit_mode";
+} from "@/features/app-windows/recovery/quitMode";
 
 export function MenuBarSection(props: SettingsContentProps) {
   const hidden = useTrayHidden((state) => state.value);

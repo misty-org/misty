@@ -11,11 +11,11 @@ const mocks = vi.hoisted(() => ({
   secondFactor: true,
 }));
 
-vi.mock("./space_security", async (original) => ({
+vi.mock("./spaceSecurity", async (original) => ({
   ...(await original<object>()),
   spaceSecurityAPI: { get: mocks.get, set: mocks.set },
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: mocks.notify,
 }));
@@ -28,7 +28,7 @@ vi.mock("@/features/account", () => ({
     select({ me: { second_factor: mocks.secondFactor } }),
 }));
 
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { APIRequestError } from "@/api/client/errors";
 import { useSettingsDraftsHost } from "@/features/spaces/components/SettingsDrafts";
 import { SpaceSecuritySection } from "./SpaceSecuritySection";

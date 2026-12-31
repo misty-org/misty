@@ -13,8 +13,8 @@ import {
   Strikethrough,
 } from "lucide-react";
 import { useState } from "react";
-import { FormatBar, FormatBarGap, FormatButton, Input } from "@misty/ui";
-import { writtenHref } from "@misty/work/tasks/task_writing";
+import { FormatBar, FormatBarGap, FormatButton, Input } from "@misty-ui/desktop";
+import { writtenHref } from "@misty/work/tasks/taskWriting";
 
 export function FormatTools({ editor }: { editor: Editor }) {
   const [linking, setLinking] = useState<string | null>(null);

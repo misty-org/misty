@@ -8,7 +8,7 @@ import {
   OverflowFadeText,
   Separator,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   allLayoutViews,
   pageOfRoute,
@@ -17,9 +17,9 @@ import {
   type WorkspaceView,
 } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
-import { globalPagePath } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { revealPage } from "@/desktop/shell/DesktopLayout/navbar/use_shell_navigation";
-import { useWorkflowsWaiting } from "@/desktop/shell/DesktopLayout/workflows/workflows_waiting";
+import { globalPagePath } from "@/desktop/shell/DesktopLayout/navbar/shellModes";
+import { revealPage } from "@/desktop/shell/DesktopLayout/navbar/useShellNavigation";
+import { useWorkflowsWaiting } from "@/desktop/shell/DesktopLayout/workflows/workflowsWaiting";
 
 /**
  * Top sidebar header for Build — always displays the active Space's name (falling back to "Build"

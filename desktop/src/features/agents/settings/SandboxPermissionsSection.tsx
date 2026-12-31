@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useCachedResource } from "@/api/cache/cached_resource";
+import { useCachedResource } from "@/api/cache/cachedResource";
 import { downloadsGrantId, sandboxPermissionSet, sandboxPermissionsList } from "@/native/sandbox";
-import { confirmAction } from "@/shared/lib/confirm_action";
-import { Button, ErrorState, PaneLoading, useNotice } from "@misty/ui";
+import { confirmAction } from "@/shared/lib/confirmAction";
+import { Button, ErrorState, PaneLoading, useNotice } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { SwitchControl } from "@/features/settings/SettingsControls";

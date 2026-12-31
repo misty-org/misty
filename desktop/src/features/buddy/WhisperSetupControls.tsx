@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Input, OptionSelect, Surface, Text } from "@misty/ui";
+import { Badge, Button, Input, OptionSelect, Surface, Text } from "@misty-ui/desktop";
 import { openSettings } from "@/features/settings";
 import {
   whisperServerAPI,
   type WhisperServerMode,
   type WhisperServerProtocol,
   type WhisperServerStatus,
-} from "./buddy_controls";
-import { formatRejection } from "./format_rejection";
+} from "./buddyControlsHelpers";
+import { formatRejection } from "./formatRejection";
 
 export interface WhisperSetupControlsProps {
   /** Called whenever status changes so parent summaries stay live. */

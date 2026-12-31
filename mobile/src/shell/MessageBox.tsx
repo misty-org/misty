@@ -1,21 +1,28 @@
-import { MessageComposer, type MessageComposerProps } from "@misty/ui-native";
+import { MessageComposer, type MessageComposerProps } from "@misty-ui/mobile";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { reasonOf } from "@/model/reason";
-import { usePhoneCall } from "@/model/call_store";
+import { usePhoneCall } from "@/model/callStore";
 import { canDictate, dictate, type Dictation } from "../../modules/dictation";
 
 /** Puts what was said where the caret is, with a space where words would run together. */
 export function insertSaid(text: string, at: number, said: string) {
   const [left, right] = [text.slice(0, at), text.slice(at)];
-  return left + (/[\p{L}\p{N}.,!?]$/u.test(left) ? " " : "") + said + (/^[\p{L}\p{N}]/u.test(right) ? " " : "") + right;
+  return (
+    left +
+    (/[\p{L}\p{N}.,!?]$/u.test(left) ? " " : "") +
+    said +
+    (/^[\p{L}\p{N}]/u.test(right) ? " " : "") +
+    right
+  );
 }
 
 const longest = 5 * 60_000;
 
 /** Waits out the moment in which Android still counts the app as away after its question about the microphone. */
 const isAway = async () => {
-  for (let tries = 0; tries < 10 && AppState.currentState === "background"; tries++) await new Promise((done) => setTimeout(done, 100));
+  for (let tries = 0; tries < 10 && AppState.currentState === "background"; tries++)
+    await new Promise((done) => setTimeout(done, 100));
   return AppState.currentState === "background";
 };
 
@@ -23,7 +30,12 @@ const isAway = async () => {
 let current: Dictation | undefined;
 
 /** Every message box of the app: what is typed in it can also be said. */
-export function MessageBox({ value, onChangeText, onCaret, ...props }: Omit<MessageComposerProps, "dictation">) {
+export function MessageBox({
+  value,
+  onChangeText,
+  onCaret,
+  ...props
+}: Omit<MessageComposerProps, "dictation">) {
   const [phase, setPhase] = useState<"idle" | "starting" | "listening" | "finishing">("idle");
   const [words, setWords] = useState("");
   const [problem, setProblem] = useState<string>();
@@ -48,7 +60,10 @@ export function MessageBox({ value, onChangeText, onCaret, ...props }: Omit<Mess
   };
   useEffect(() => {
     // Nothing is listened to that the person can't see. While it starts, the question about the microphone may be what is in front.
-    const away = AppState.addEventListener("change", (state) => state === "background" && !starting.current && cancel());
+    const away = AppState.addEventListener(
+      "change",
+      (state) => state === "background" && !starting.current && cancel(),
+    );
     return () => {
       away.remove();
       cancel();
@@ -111,7 +126,17 @@ export function MessageBox({ value, onChangeText, onCaret, ...props }: Omit<Mess
         onCaret?.(at, start);
       }}
       // A call has the microphone already.
-      dictation={canDictate && !inCall ? { phase, words, problem, onToggle: phase === "listening" ? finish : () => void start(), onCancel: cancel } : undefined}
+      dictation={
+        canDictate && !inCall
+          ? {
+              phase,
+              words,
+              problem,
+              onToggle: phase === "listening" ? finish : () => void start(),
+              onCancel: cancel,
+            }
+          : undefined
+      }
     />
   );
 }

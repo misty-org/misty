@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { handOverSignIn, QuestionCard } from "./BotQuestions";
-import { makeBot, makeQuestion } from "./bots.test_support";
-import type { BotComputer } from "./use_computers";
+import { makeBot, makeQuestion } from "./bots.testSupport";
+import type { BotComputer } from "./useComputers";
 
 const mocks = vi.hoisted(() => ({
   answer: vi.fn(),
@@ -14,12 +14,12 @@ vi.mock("@/features/account", async (original) => ({
   ...(await original<object>()),
   useAuth: () => ({ user: { id: "me" } }),
 }));
-vi.mock("@/features/account/remote_devices", async (original) => ({
+vi.mock("@/features/account/remoteDevices", async (original) => ({
   ...(await original<object>()),
   answerQuestion: mocks.answer,
 }));
-vi.mock("./bot_cards", () => ({ changeBot: mocks.change }));
-vi.mock("@/native/agent_control", () => ({
+vi.mock("./botCards", () => ({ changeBot: mocks.change }));
+vi.mock("@/native/agentControl", () => ({
   openBotSiteSignIn: mocks.open,
   finishBotSiteSignIn: mocks.finish,
 }));

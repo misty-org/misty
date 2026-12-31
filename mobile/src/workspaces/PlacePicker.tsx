@@ -1,5 +1,5 @@
-import type { PlaceFolder } from "@misty/work/workspaces/workspace_requests";
-import { EmptyState, Icon, OptionRow, PaneLoading, Text } from "@misty/ui-native";
+import type { PlaceFolder } from "@misty/work/workspaces/workspaceRequests";
+import { EmptyState, Icon, OptionRow, PaneLoading, Text } from "@misty-ui/mobile";
 import { CornerLeftUp, Folder, FolderGit2 } from "lucide-react-native";
 import { View } from "react-native";
 import { useAsked } from "@/model/asked";
@@ -14,14 +14,37 @@ export const placeOf = (trail: Trail) => {
 export const trailText = (trail: Trail) => trail.map((item) => item.name).join(" / ");
 
 /** Goes through a computer's folders, starting from the ones its owner linked. The open folder is the picked one. */
-export function PlacePicker({ computer, trail, onChange }: { computer: Computer; trail: Trail; onChange: (trail: Trail) => void }) {
+export function PlacePicker({
+  computer,
+  trail,
+  onChange,
+}: {
+  computer: Computer;
+  trail: Trail;
+  onChange: (trail: Trail) => void;
+}) {
   const place = placeOf(trail);
-  const { answer, problem, reload } = useAsked(computer.online ? computer.id : undefined, "workspaces.folders", place ? { place } : {});
-  if (!computer.online) return <Text tone="muted" className="px-4">{`${computer.name} is asleep or offline. Its folders are read from it, so it has to be awake.`}</Text>;
+  const { answer, problem, reload } = useAsked(
+    computer.online ? computer.id : undefined,
+    "workspaces.folders",
+    place ? { place } : {},
+  );
+  if (!computer.online)
+    return (
+      <Text
+        tone="muted"
+        className="px-4"
+      >{`${computer.name} is asleep or offline. Its folders are read from it, so it has to be awake.`}</Text>
+    );
   return (
     <View>
       {trail.length ? (
-        <OptionRow label={trailText(trail)} detail="Go up" mark={<Icon icon={CornerLeftUp} color="cream-muted" />} onPress={() => onChange(trail.slice(0, -1))} />
+        <OptionRow
+          label={trailText(trail)}
+          detail="Go up"
+          mark={<Icon icon={CornerLeftUp} color="cream-muted" />}
+          onPress={() => onChange(trail.slice(0, -1))}
+        />
       ) : null}
       {answer ? (
         answer.folders.length ? (
@@ -35,7 +58,9 @@ export function PlacePicker({ computer, trail, onChange }: { computer: Computer;
             />
           ))
         ) : trail.length ? (
-          <Text tone="muted" className="px-4 py-2">No folders in here.</Text>
+          <Text tone="muted" className="px-4 py-2">
+            No folders in here.
+          </Text>
         ) : (
           <EmptyState title={`No folders are linked on ${computer.name} yet`} />
         )
@@ -43,7 +68,11 @@ export function PlacePicker({ computer, trail, onChange }: { computer: Computer;
         <PaneLoading label="Reading the folders" problem={problem} onRetry={() => void reload()} />
       )}
       {trail.length ? null : (
-        <Text size="meta" tone="muted" className="px-4 pt-2">{`These are the folders you linked to Misty on ${computer.name}. To link another, open it in Misty there once.`}</Text>
+        <Text
+          size="meta"
+          tone="muted"
+          className="px-4 pt-2"
+        >{`These are the folders you linked to Misty on ${computer.name}. To link another, open it in Misty there once.`}</Text>
       )}
     </View>
   );

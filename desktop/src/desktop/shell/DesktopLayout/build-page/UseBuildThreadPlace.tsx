@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { PublishRepositoryNow, usePublishableBranch } from "@/features/spaces/space_screens";
-import { updateBuildThread } from "./build_threads";
+import { PublishRepositoryNow, usePublishableBranch } from "@/features/spaces/spaceScreens";
+import { updateBuildThread } from "./buildThreads";
 import { buildPlaceSegments } from "./BuildPlaceSegments";
-import { canInitializeGit, initializeGit } from "./git_setup";
+import { canInitializeGit, initializeGit } from "./gitSetup";
 
 /** Where a thread works, for the line under its composer, and the dialog that publishes its branch. */
 export function useBuildThreadPlace({

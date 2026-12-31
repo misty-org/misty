@@ -1,16 +1,16 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
-import type { BotConversation } from "@misty/work/bots/bot_conversations";
+import { TooltipProvider } from "@misty-ui/desktop";
+import type { BotConversation } from "@misty/work/bots/botConversations";
 import { useBotsStore } from "@/features/sessions";
-import { makeBot } from "./bots.test_support";
+import { makeBot } from "./bots.testSupport";
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   split: vi.fn(),
   route: undefined as string | undefined,
 }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/space_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/spaceNavigation", () => ({
   openWorkPage: mocks.open,
   openWorkspaceRouteIn: mocks.split,
 }));
@@ -18,10 +18,10 @@ vi.mock("@/features/app-windows", async (original) => ({
   ...(await original<object>()),
   activeLayoutView: () => ({ route: mocks.route }),
 }));
-vi.mock("./bot_cards", () => ({ removeBot: vi.fn(), saveBotChange: vi.fn() }));
+vi.mock("./botCards", () => ({ removeBot: vi.fn(), saveBotChange: vi.fn() }));
 
 const { BotsSidebar } = await import("./BotsSidebar");
-const { useBotChats } = await import("./bot_chats");
+const { useBotChats } = await import("./botChats");
 
 const chat = (id: string, bot_id: string, more: Partial<BotConversation> = {}) =>
   ({

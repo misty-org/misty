@@ -9,7 +9,7 @@ import {
   ModelPicker,
   type ActionBarItem,
   type ActionBarMode,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { TerminalAgentId } from "@/features/agents";
 import {
   chatEffort,
@@ -18,9 +18,9 @@ import {
   useEngineLastModels,
   useEngineSpeed,
   useModelEfforts,
-} from "@/features/agents/composer_controls";
+} from "@/features/agents/composerControls";
 import { registerModelShortcuts } from "@/features/shortcuts";
-import { openHubSection } from "@/shared/lib/hub_route";
+import { openHubSection } from "@/shared/lib/hubRoute";
 import {
   effortLabel,
   effortNote,
@@ -28,16 +28,16 @@ import {
   shownModel,
   usablePick,
   type EngineModel,
-} from "@misty/work/engines/engine_models";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
-import type { BuildThread } from "./build_threads";
+} from "@misty/work/engines/engineModels";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
+import type { BuildThread } from "./buildThreads";
 import {
   decodeChoice,
   encodeChoice,
   pickerCatalog,
   useAllEngineModels,
   type EngineOption,
-} from "./engine_model_catalog";
+} from "./engineModelCatalog";
 
 /** Build's one picker over every installed agent's models, at the end of the composer's bar. */
 export function useBuildComposerExtras({

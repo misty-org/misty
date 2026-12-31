@@ -15,12 +15,13 @@ import {
   RowGroup,
   SectionHeading,
   notify,
-} from "@misty/ui";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { linkHost, linkHref } from "@misty/work/tasks/task_links";
-import { failed } from "./task_errors";
-import { tasksAPI } from "./tasks_api";
-import { type SpaceTask, type TaskLink } from "@misty/work/tasks/task_types";
+} from "@misty-ui/desktop";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { linkHost, linkHref } from "@misty/work/tasks/taskLinks";
+import { failed } from "./taskErrors";
+import { tasksAPI } from "./tasksApi";
+import { type SpaceTask, type TaskLink } from "@misty/work/tasks/taskTypes";
 
 export function AddLinkDialog({
   onAdd,
@@ -125,22 +126,32 @@ export function TaskLinks({
       />
       {links.length ? (
         <RowGroup>
-          {links.map((link) => (
-            <ListRow
-              key={link.id}
-              label={link.title || linkHost(link.url)}
-              description={link.title ? linkHost(link.url) : undefined}
-              onOpen={() => void openExternalLink(link.url)}
-              menu={
-                <>
-                  <MenuItem icon={Copy} label="Copy link" onSelect={() => copy(link)} />
-                  {editable ? (
-                    <MenuItem icon={Trash2} label="Remove" danger onSelect={() => remove(link)} />
-                  ) : null}
-                </>
-              }
-            />
-          ))}
+          {links.map((link) => {
+            const isMistyRoute = link.url.startsWith("misty://route/");
+            const displayHost = isMistyRoute ? "Misty message" : linkHost(link.url);
+            return (
+              <ListRow
+                key={link.id}
+                label={link.title || displayHost}
+                description={link.title ? displayHost : undefined}
+                onOpen={() => {
+                  if (isMistyRoute) {
+                    requestOpenRoute(link.url.slice("misty://route".length));
+                  } else {
+                    void openExternalLink(link.url);
+                  }
+                }}
+                menu={
+                  <>
+                    <MenuItem icon={Copy} label="Copy link" onSelect={() => copy(link)} />
+                    {editable ? (
+                      <MenuItem icon={Trash2} label="Remove" danger onSelect={() => remove(link)} />
+                    ) : null}
+                  </>
+                }
+              />
+            );
+          })}
         </RowGroup>
       ) : null}
     </section>

@@ -7,14 +7,14 @@ vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
     <div dangerouslySetInnerHTML={{ __html: props.children }} />
   ),
 }));
-vi.mock("@/features/agents/context-panel/files/files_api", () => ({
+vi.mock("@/features/agents/context-panel/files/filesApi", () => ({
   imageFileUrl: (path: string) => `misty-file://${path}`,
   imageBlobUrl: async (path: string) => `blob:${path}`,
 }));
-vi.mock("@/features/agents/context-panel/files/files_store", () => ({
+vi.mock("@/features/agents/context-panel/files/filesStore", () => ({
   useFilesStore: { getState: () => ({ openFile: m.openFile }) },
 }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: m.openLink }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: m.openLink }));
 
 import { MarkdownPreview } from "./MarkdownPreview";
 

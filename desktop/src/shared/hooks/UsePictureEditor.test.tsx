@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as UiModule from "@misty/ui";
+import type * as UiModule from "@misty-ui/desktop";
 
 const ui = vi.hoisted(() => ({
   notify: vi.fn(),
@@ -15,7 +15,7 @@ const ui = vi.hoisted(() => ({
       },
 }));
 
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   notify: ui.notify,
   PictureEditorDialog: (props: NonNullable<typeof ui.dialog>) => {
@@ -25,10 +25,10 @@ vi.mock("@misty/ui", async (original) => ({
 }));
 
 const picks = vi.hoisted(() => ({ pickFile: vi.fn() }));
-vi.mock("@/shared/lib/file_pick", () => ({ pickFile: picks.pickFile }));
+vi.mock("@/shared/lib/filePick", () => ({ pickFile: picks.pickFile }));
 
-import { usePicturePreview } from "@/shared/lib/picture_previews";
-import { MAX_PICTURE_BYTES } from "@/shared/lib/square_png";
+import { usePicturePreview } from "@/shared/lib/picturePreviews";
+import { MAX_PICTURE_BYTES } from "@/shared/lib/squarePng";
 import { usePictureEditor } from "./UsePictureEditor";
 
 type Props = {

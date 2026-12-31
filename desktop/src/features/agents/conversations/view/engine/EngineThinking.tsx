@@ -1,9 +1,9 @@
 import { useId } from "react";
-import { Text, ToolBody, ToolList, ToolRow } from "@misty/ui";
-import { plainLine } from "@misty/work/progress/step_view";
+import { Text, ToolBody, ToolList, ToolRow } from "@misty-ui/desktop";
+import { plainLine } from "@misty/work/progress/stepView";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { Fold } from "@/features/agents/progress/WorkGroup";
-import { useStepFold } from "@/features/agents/conversations/view/all_steps";
+import { useStepFold } from "@/features/agents/conversations/view/allSteps";
 
 /** What an agent thought, on its own while its turn has no steps. */
 export function EngineThinking(props: { text: string; answering: boolean }) {

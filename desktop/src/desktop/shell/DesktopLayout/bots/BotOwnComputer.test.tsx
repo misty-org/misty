@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BotOwnComputer } from "./BotOwnComputer";
-import { makeBot } from "./bots.test_support";
-import type { BotComputer } from "./use_computers";
+import { makeBot } from "./bots.testSupport";
+import type { BotComputer } from "./useComputers";
 
 const mocks = vi.hoisted(() => ({
   state: vi.fn(),
@@ -10,12 +10,12 @@ const mocks = vi.hoisted(() => ({
   reset: vi.fn(),
   save: vi.fn(),
 }));
-vi.mock("@/native/bot_computer", () => ({
+vi.mock("@/native/botComputer", () => ({
   botComputerState: mocks.state,
   prepareBotComputer: mocks.prepare,
   resetBotComputer: mocks.reset,
 }));
-vi.mock("./bot_cards", () => ({ saveBotChange: mocks.save }));
+vi.mock("./botCards", () => ({ saveBotChange: mocks.save }));
 
 const here = { id: "mini", name: "Mac mini", here: true, online: true, engines: [] } as BotComputer;
 const state = (more: object = {}) => ({

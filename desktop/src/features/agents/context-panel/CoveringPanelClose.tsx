@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { IconButton } from "@misty/ui";
+import { IconButton } from "@misty-ui/desktop";
 
 /**
  * The way back to the chat from a panel that covers it. Beside the chat it isn't drawn: the chat's

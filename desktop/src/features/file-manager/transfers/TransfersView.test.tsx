@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answer, flush, resetNative, sent } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 vi.mock(
@@ -15,7 +15,7 @@ vi.mock("@/shared/platform/tauri", () => ({
   safeTauriAssetUrl: (path: string) => path,
 }));
 
-import { PaneContext, type PaneAPI } from "@/features/file-manager/pane_context";
+import { PaneContext, type PaneAPI } from "@/features/file-manager/paneContext";
 import { useTransfers, type Transfer } from "./transfers";
 import { TransfersView } from "./TransfersView";
 

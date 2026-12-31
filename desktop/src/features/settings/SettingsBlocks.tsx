@@ -1,13 +1,13 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { ErrorState, PaneLoading, RowGroupStack } from "@misty/ui";
+import { ErrorState, PaneLoading, RowGroupStack } from "@misty-ui/desktop";
 import { useAppStore } from "@/shell";
 import { DesktopSettingsSection, TitledSettingsSection } from "./components/DesktopSettingsUI";
 import { SettingsPageScope } from "./device-preferences/SettingScope";
 import { blockIfUnsaved, useDevicePreferences } from "./device-preferences/store";
-import { useSettingsStore } from "./preferences/use_settings_store";
+import { useSettingsStore } from "./preferences/useSettingsStore";
 import { settingsAreas, settingsRegistry, type SettingsArea } from "./SettingsRegistry";
-import type { SettingsContentProps } from "./settings_types";
+import type { SettingsContentProps } from "./settingsTypes";
 
 /** What every block of settings reads and changes. `onOpen` leaves for another page. */
 export function useSettingsControls(onOpen: (path: string) => void): SettingsContentProps {

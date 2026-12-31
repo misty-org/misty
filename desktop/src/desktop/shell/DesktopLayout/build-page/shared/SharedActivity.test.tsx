@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { memberLine, remoteName } from "./SharedActivity";
-import { testMember, testTurn } from "./shared.test_fixtures";
+import { testMember, testTurn } from "./shared.testFixtures";
 
 vi.mock("./SharedFaces", () => ({ SharedFace: () => null }));
-vi.mock("./shared_people", () => ({ byPresence: vi.fn(), useSpacePeople: vi.fn() }));
+vi.mock("./sharedPeople", () => ({ byPresence: vi.fn(), useSpacePeople: vi.fn() }));
 
 it("names a remote without how it is reached or who signs in to it", () => {
   expect(remoteName("https://example.org/team/shop.git")).toBe("example.org/team/shop");

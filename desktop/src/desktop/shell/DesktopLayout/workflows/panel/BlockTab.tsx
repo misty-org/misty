@@ -8,7 +8,7 @@ import {
   Input,
   PaneLoading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { isTrigger, type Block } from "@misty/workflows";
 import { BlockIcon } from "@/desktop/shell/DesktopLayout/workflows/BlockIcon";
 import { FormFields } from "@/desktop/shell/DesktopLayout/workflows/fields/FormFields";
@@ -24,9 +24,9 @@ import {
   useEditor,
   useEditorState,
   useWorkflow,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
-import { changeBlock, renameBlock } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import { changeBlock, renameBlock } from "@/desktop/shell/DesktopLayout/workflows/workflowGraph";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 
 /** The settings of the block that is selected. */
 export function BlockTab() {

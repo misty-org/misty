@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deferred } from "@/tests/deferred";
 import { ProjectPullRequestsView } from "@/features/spaces/code-review/ProjectPullRequestsView";
 import { ProjectIssuesView } from "@/features/spaces/code-review/ProjectIssuesView";
-import { trackerFieldLookup } from "./tracker_field_lookup";
-import type { ItemFieldPage } from "@misty/ui";
+import { trackerFieldLookup } from "./trackerFieldLookup";
+import type { ItemFieldPage } from "@misty-ui/desktop";
 
 const api = vi.hoisted(() => ({
   profile: "desktop",
@@ -24,7 +24,7 @@ const api = vi.hoisted(() => ({
   open: vi.fn(),
   invalidate: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/agents", () => ({
   MistyMarkdown: () => null,
   useAgentAccountId: () => api.account,

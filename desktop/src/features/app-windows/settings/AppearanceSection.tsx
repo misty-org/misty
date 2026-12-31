@@ -10,14 +10,14 @@ import {
   writeWallpaperEffects,
   type DensityPreset,
   type WallpaperEffects,
-} from "./appearance_extras";
+} from "./appearanceExtras";
 import {
   listInstalledFonts,
   readTypographyPrefs,
   writeTypographyPrefs,
   type TerminalCursorStyle,
   type TypographyPreferences,
-} from "./typography_prefs";
+} from "./typographyPrefs";
 import {
   appZoomToStoredScale,
   appZoomMax,
@@ -25,9 +25,9 @@ import {
   appZoomStep,
   setAppZoom,
   useAppZoomValue,
-} from "@/shared/hooks/use_app_zoom";
+} from "@/shared/hooks/useAppZoom";
 import { useEffect, useRef, useState } from "react";
-import { Button, FileInput, Input, Switch, Text } from "@misty/ui";
+import { Button, FileInput, Input, Switch, Text } from "@misty-ui/desktop";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
 import {
   ChoiceControl,
@@ -35,7 +35,7 @@ import {
   SliderControl,
   stringSetting,
 } from "@/features/settings/SettingsControls";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
 import {
   clearContentBackdrop,
   hydrateContentBackdrop,
@@ -44,7 +44,7 @@ import {
   setContentBackdropOpacity,
   triggerScreensaverPreview,
   useContentBackdrop,
-} from "./content_backdrop_store";
+} from "./contentBackdropStore";
 
 export function AppearanceSection(props: SettingsContentProps) {
   const [colors, setColors] = useState(false);

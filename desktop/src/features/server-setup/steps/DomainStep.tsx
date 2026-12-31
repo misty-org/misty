@@ -1,10 +1,18 @@
 import { useState } from "react";
-import { Button, Disclosure, Field, InlineLink, Input, PaneLoading, StepPage } from "@misty/ui";
+import {
+  Button,
+  Disclosure,
+  Field,
+  InlineLink,
+  Input,
+  PaneLoading,
+  StepPage,
+} from "@misty-ui/desktop";
 import { parseServerAddress } from "@/features/account";
 import { Problems } from "@/features/server-setup/Problems";
-import type { SetupStepProps } from "@/features/server-setup/setup_step_props";
-import { useServerCheck } from "@/features/server-setup/use_server_check";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
+import type { SetupStepProps } from "@/features/server-setup/setupStepProps";
+import { useServerCheck } from "@/features/server-setup/useServerCheck";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
 
 const cloudflareUrl = "https://dash.cloudflare.com/";
 

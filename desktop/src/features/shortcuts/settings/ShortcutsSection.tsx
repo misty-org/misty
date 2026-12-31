@@ -1,7 +1,14 @@
 import type { UpdateShortcutRequest } from "@/native/ipc";
-import { Button, EmptyState, notify, OptionSelect, PaneLoading, SearchField } from "@misty/ui";
+import {
+  Button,
+  EmptyState,
+  notify,
+  OptionSelect,
+  PaneLoading,
+  SearchField,
+} from "@misty-ui/desktop";
 import { useEffect, useMemo, useState } from "react";
-import { buddyHotkeysAPI, type BuddyHotkeyConfig } from "@/native/buddy_hotkeys";
+import { buddyHotkeysAPI, type BuddyHotkeyConfig } from "@/native/buddyHotkeys";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   DesktopSettingsRow as SettingsRow,
@@ -9,11 +16,11 @@ import {
   SettingsPageBar,
 } from "@/features/settings";
 import { booleanSetting, SwitchControl } from "@/features/settings/SettingsControls";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
 import { ShortcutCommandRow, type ShortcutConflict } from "./ShortcutCommandRow";
-import { findShortcutConflict, groupShortcutsByCategory } from "./shortcut_settings_model";
-import { settingsDisabledControlClass } from "@/features/settings/settings_constants";
-import { confirmAction } from "@/shared/lib/confirm_action";
+import { findShortcutConflict, groupShortcutsByCategory } from "./shortcutSettingsModel";
+import { settingsDisabledControlClass } from "@/features/settings/settingsConstants";
+import { confirmAction } from "@/shared/lib/confirmAction";
 
 interface PendingConflict {
   commandId: string;

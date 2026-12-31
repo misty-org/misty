@@ -17,28 +17,28 @@ import {
   LibraryMigrationDialog,
   openDocumentSearchDialog,
   SocialMigrationDialog,
-} from "@/features/spaces/space_screens";
+} from "@/features/spaces/spaceScreens";
 import { UnsavedCloseGuard } from "@/features/sync";
 import { openWhatsNewTourDialog, WhatsNewTourDialog } from "@/features/updater/WhatsNewTourDialog";
 import { openReportProblemDialog, ReportProblemDialog } from "@/features/engine-config/performance";
 import { ambientMusic } from "@/features/app-windows/core";
 import "@/features/app-windows/core";
-import { syncNotificationPreferencesFromServer } from "@/shared/lib/notification_preferences";
+import { syncNotificationPreferencesFromServer } from "@/shared/lib/notificationPreferences";
 import {
   MIGRATION_SURFACE_ORDER,
   MIGRATION_SURFACES,
   openMigrationModal,
   useMigrationModalStore,
 } from "@/features/migrations";
-import { useBotEventTriggersWatcher } from "./bots/bot_event_trigger_watcher";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+import { useBotEventTriggersWatcher } from "./bots/botEventTriggerWatcher";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 import { DeferUntilIdle } from "./startup/DeferUntilIdle";
 import { SettingsOverlay } from "./settings/SettingsOverlays";
-import { globalScopeKey, useNavigationOwner } from "./navbar/shell_modes";
-import { useBuildThreadsSync } from "./build-page/build_threads_sync";
-import { useAgentNews } from "./inbox/agent_news";
+import { globalScopeKey, useNavigationOwner } from "./navbar/shellModes";
+import { useBuildThreadsSync } from "./build-page/buildThreadsSync";
+import { useAgentNews } from "./inbox/agentNews";
 import { DraftsDialog } from "./build-page/DraftsDialog";
-import { openDraftsDialog, useDraftsSync } from "./build-page/drafts_sync";
+import { openDraftsDialog, useDraftsSync } from "./build-page/draftsSync";
 import { SessionImportDialog } from "./build-page/SessionImportDialog";
 import { AutomationsMigrationDialog } from "./workflows/import/AutomationsMigrationDialog";
 import { BuildListKeeper } from "./build-page/list/BuildListKeeper";

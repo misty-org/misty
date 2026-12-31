@@ -5,8 +5,8 @@ const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/native/invoke", () => ({ invoke }));
 
 import { TurnApprovalCard } from "./TurnApprovalCard";
-import { TurnAnswersContext, type TurnAnswers } from "./turn_answers";
-import type { ItemOf } from "@misty/work/turns/turn_item_types";
+import { TurnAnswersContext, type TurnAnswers } from "./turnAnswers";
+import type { ItemOf } from "@misty/work/turns/turnItemTypes";
 
 const item: ItemOf<"approval_request"> = {
   id: "item:run1:approval_request:abc",

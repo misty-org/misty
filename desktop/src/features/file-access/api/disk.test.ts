@@ -9,7 +9,7 @@ import {
   sent,
 } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 vi.mock(

@@ -1,8 +1,8 @@
-import { FaceStack, type AvatarSize } from "@misty/ui";
+import { FaceStack, type AvatarSize } from "@misty-ui/desktop";
 import { ChatAvatar, useMemberPicture, useSpacesStore } from "@/features/spaces";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
-import { byPresence, useSpacePeople } from "./shared_people";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import { byPresence, useSpacePeople } from "./sharedPeople";
 
 /** One person's face, at the size of the row it stands in. */
 export function SharedFace({

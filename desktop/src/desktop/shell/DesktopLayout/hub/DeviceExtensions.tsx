@@ -1,9 +1,9 @@
-import { SettingsRow, SettingsSection, Switch } from "@misty/ui";
+import { SettingsRow, SettingsSection, Switch } from "@misty-ui/desktop";
 import type { UnifiedDevice } from "@/features/account";
 import { ExtensionsPage } from "./ExtensionsPage";
 import { HubColumn } from "./HubColumn";
 import type { ExtensionsPartProps } from "./HubExtensions";
-import { useDeviceExtensions } from "./use_device_extensions";
+import { useDeviceExtensions } from "./useDeviceExtensions";
 
 /** Another computer's skills and MCP servers, and what can be changed there from here. */
 export function DeviceExtensions({

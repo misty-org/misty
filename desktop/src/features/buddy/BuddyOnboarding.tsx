@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   buddyPermissionsAPI,
@@ -19,7 +19,7 @@ import {
   type BuddyPermissions,
   type ScreenRecordingCheck,
   type WhisperServerStatus,
-} from "./buddy_controls";
+} from "./buddyControlsHelpers";
 import type { BuddyAppDragActions, BuddyAppIdentity } from "./BuddyAppDrag";
 import {
   AccessibilityStep,

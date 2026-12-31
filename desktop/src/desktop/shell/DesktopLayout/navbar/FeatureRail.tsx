@@ -1,14 +1,14 @@
 import { browserAvailable } from "@/shared/platform/os";
 import { CalendarDays, Folder, Globe, Hammer, MessagesSquare, Waypoints } from "lucide-react";
-import { AppRail, RailAudioControls, spaceIcons, type AppRailItem } from "@misty/ui";
+import { AppRail, RailAudioControls, spaceIcons, type AppRailItem } from "@misty-ui/desktop";
 import { useSpaceWindowStore, type WorkspaceView } from "@/features/app-windows";
 import { spaceArtifactsPath } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
 import { useShellUnread } from "@/desktop/shell/DesktopLayout/bottom-bar/StatusActions";
 import { NowPlayingButton } from "@/desktop/shell/DesktopLayout/bottom-bar/NowPlayingButton";
-import { useBotsCount } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
-import { useWorkflowsWaiting } from "@/desktop/shell/DesktopLayout/workflows/workflows_waiting";
+import { useBotsCount } from "@/desktop/shell/DesktopLayout/bots/botChats";
+import { useWorkflowsWaiting } from "@/desktop/shell/DesktopLayout/workflows/workflowsWaiting";
 import { CallAudioControls } from "@/features/voice";
 import {
   globalPagePath,
@@ -16,8 +16,8 @@ import {
   useRailPins,
   useStatusBarVisibility,
   type ShellMode,
-} from "./shell_modes";
-import { revealPage, type RailSection } from "./use_shell_navigation";
+} from "./shellModes";
+import { revealPage, type RailSection } from "./useShellNavigation";
 
 const autoHideRail = createDeviceSettingMap<boolean>({
   scope: "shell.workbench-rail-auto-hide.v1",

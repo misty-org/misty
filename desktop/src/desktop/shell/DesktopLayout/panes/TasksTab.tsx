@@ -1,13 +1,13 @@
 import type { Space } from "@/features/spaces";
-import { UnifiedTasksPage } from "@/features/spaces/space_screens";
+import { UnifiedTasksPage } from "@/features/spaces/spaceScreens";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { useBuildThreadsState } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import { useBuildThreadsState } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { useWorkspaceCatalog } from "@/desktop/shell/DesktopLayout/build-page/workspaces/catalog";
 import {
   openCheckoutChanges,
   repositoryWorkspaceActions,
   taskWorkspaceActions,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/task_workspace";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/taskWorkspace";
 
 /** Tasks, with what opens or starts the Build thread of a task, an issue or a pull request. */
 export function TasksTab({

@@ -1,16 +1,16 @@
 // One local document swap replaces the SQLite savepoint. Never perform a launch, stop or
 // delivery inside the callback.
-import { followUpPlan, quotedPreviousAnswer } from "./worker_follow_up";
-import type { WorkerArchive } from "./worker_output";
+import { followUpPlan, quotedPreviousAnswer } from "./workerFollowUp";
+import type { WorkerArchive } from "./workerOutput";
 import type { Command, MessageType, TaskStatus, WorkerPlacement } from "./contract";
 import {
   appendModelSelectionGuideToContext,
   workerSelection,
   type WorkerSelection,
-} from "./worker_selection";
-import { buildOrchestrationTaskDisplayMetadata } from "./orchestration_task_display";
-import { abbreviateOrchestrationTasks } from "./orchestration_task_summary";
-import { describeMutationRequestState } from "./orchestration_mutation_request";
+} from "./workerSelection";
+import { buildOrchestrationTaskDisplayMetadata } from "./orchestrationTaskDisplay";
+import { abbreviateOrchestrationTasks } from "./orchestrationTaskSummary";
+import { describeMutationRequestState } from "./orchestrationMutationRequest";
 import { LocalToolRejected } from "@/features/agents/tools/host";
 
 export interface Task {

@@ -24,7 +24,7 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: notices.notify,
 }));
@@ -35,11 +35,11 @@ vi.mock("@/shared/hooks/UsePictureEditor", () => ({
   },
 }));
 
-import { TooltipProvider } from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { TooltipProvider } from "@misty-ui/desktop";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import { IconButton } from "@misty/ui";
+import { IconButton } from "@misty-ui/desktop";
 import { useSettingsDraftsHost } from "@/features/spaces/components/SettingsDrafts";
 import { SpaceDangerSection, SpaceGeneralSection } from "./OverviewPage";
 

@@ -1,5 +1,5 @@
-import { Pressable, Surface, Text } from "@misty/ui";
-import { showView, type AgentBrowserChat, type AgentViewStatus } from "./agent_browser_store";
+import { Pressable, Surface, Text } from "@misty-ui/desktop";
+import { showView, type AgentBrowserChat, type AgentViewStatus } from "./agentBrowserStore";
 
 export const statusWord: Record<AgentViewStatus, string> = {
   working: "Working",

@@ -18,7 +18,7 @@ import {
   SuggestionItem,
   SuggestionList,
   type CollectionItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   Activity,
   Bot,

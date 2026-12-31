@@ -1,5 +1,5 @@
-export type * from "@misty/work/spaces/member_types";
-export type * from "@misty/work/spaces/role_types";
-export type * from "@misty/work/spaces/conversation_types";
+export type * from "@misty/work/spaces/memberTypes";
+export type * from "@misty/work/spaces/roleTypes";
+export type * from "@misty/work/spaces/conversationTypes";
 export type * from "./core";
 export type * from "./library";

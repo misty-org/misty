@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, PersonRow, RowGroupSection, notify } from "@misty/ui";
+import { Button, PersonRow, RowGroupSection, notify } from "@misty-ui/desktop";
 import { requestLine } from "@misty/work/spaces/invitations";
 import type { Space, SpaceEvent } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { spaceCan } from "@/features/spaces/roles/use_space_roles";
-import { onWindowFocus } from "@/shared/platform/window_focus";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { spaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import { onWindowFocus } from "@/shared/platform/windowFocus";
 import { PersonFace } from "./PersonFace";
-import { spaceJoinRequestsAPI, type SpaceJoinRequest } from "./space_security";
+import { spaceJoinRequestsAPI, type SpaceJoinRequest } from "./spaceSecurity";
 
 export function canAnswerJoinRequests(space: Space) {
   return spaceCan(space, "members.remove");

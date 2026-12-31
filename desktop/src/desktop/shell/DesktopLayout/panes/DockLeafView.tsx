@@ -1,8 +1,8 @@
 import { DockDropPreview } from "./DockDropPreview";
 import { panePlacement } from "@/features/app-windows";
-import { keepsLayoutWhileHidden } from "./kept_tabs";
+import { keepsLayoutWhileHidden } from "./keptTabs";
 import { allLayoutViews } from "@/features/app-windows";
-import { usePointerDropTarget } from "@misty/ui";
+import { usePointerDropTarget } from "@misty-ui/desktop";
 import {
   dockLeaves,
   findDockLeaf,
@@ -14,11 +14,11 @@ import {
   type WorkspacePane,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { cn, Surface, Text } from "@misty/ui";
+import { cn, Surface, Text } from "@misty-ui/desktop";
 import { memo, useRef, useState, type DragEvent } from "react";
 import { EmptyWorkspacePane, WorkspaceSurface } from "./WorkspaceSurface";
 import { LockedPageCover } from "./DockingMode";
-import { useShownTab } from "./use_shown_tab";
+import { useShownTab } from "./useShownTab";
 import {
   dockRouteFits,
   dockSplitFits,
@@ -26,8 +26,8 @@ import {
   dropZoneLabels,
   dropZoneRect,
   nearestSide,
-} from "./dock_split_fit";
-import { openWorkspaceRouteAt } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+} from "./dockSplitFit";
+import { openWorkspaceRouteAt } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import type { WorkspaceDockTreeProps } from "./WorkspaceDockTree";
 
 const viewDragType = "application/x-misty-workspace-tab";

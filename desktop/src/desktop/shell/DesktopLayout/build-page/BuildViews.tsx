@@ -2,7 +2,7 @@ import type { WorkspaceView } from "@/features/app-windows";
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import { BuildSidebar } from "./BuildSidebar";
 
 type Open = (view: WorkspaceView) => void;

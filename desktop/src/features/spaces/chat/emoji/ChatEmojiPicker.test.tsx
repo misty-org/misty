@@ -1,7 +1,7 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
-import type { EmojiSection, EmojiSkinTones } from "@misty/ui";
+import type { EmojiSection, EmojiSkinTones } from "@misty-ui/desktop";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as UiModule from "@misty/ui";
+import type * as UiModule from "@misty-ui/desktop";
 
 const picker = vi.hoisted(() => ({
   props: null as null | {
@@ -13,7 +13,7 @@ const picker = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   EmojiPicker: (props: NonNullable<typeof picker.props> & { children?: React.ReactNode }) => {
     picker.props = props;
@@ -22,7 +22,7 @@ vi.mock("@misty/ui", async (original) => ({
 }));
 
 import { ChatEmojiPicker, isJumbo } from "./ChatEmojiPicker";
-import { emojiCategoryLabels, useFrequentEmoji, useSkinTone } from "./emoji_data";
+import { emojiCategoryLabels, useFrequentEmoji, useSkinTone } from "./emojiData";
 
 const current = () => picker.props!;
 

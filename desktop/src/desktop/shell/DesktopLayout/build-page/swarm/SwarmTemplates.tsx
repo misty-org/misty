@@ -1,5 +1,5 @@
 import { Trash2 } from "lucide-react";
-import { IconButton, Input, RowItem, RowTools, SettingsSection, Text } from "@misty/ui";
+import { IconButton, Input, RowItem, RowTools, SettingsSection, Text } from "@misty-ui/desktop";
 import {
   removeSwarmTemplate,
   restoreSwarmTemplate,
@@ -7,8 +7,8 @@ import {
   swarmTemplates,
   type SwarmTemplate,
 } from "@misty/work/build/swarms";
-import { counted } from "./swarm_words";
-import { useSavedText, useSwarmAction, useSwarmRead } from "./use_swarms";
+import { counted } from "./swarmWords";
+import { useSavedText, useSwarmAction, useSwarmRead } from "./useSwarms";
 
 /** The templates on a computer, read again when one changes. */
 export const useSwarmTemplates = (host: string | null, on: boolean) =>

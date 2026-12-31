@@ -1,16 +1,24 @@
-import { ActionSheet, afterSheet, ConfirmSheet, GroupRow, Notice, RowGroup, SectionHeading } from "@misty/ui-native";
+import {
+  ActionSheet,
+  afterSheet,
+  ConfirmSheet,
+  GroupRow,
+  Notice,
+  RowGroup,
+  SectionHeading,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ArrowLeftRight, LogOut, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { accountLine, OtherAccounts } from "@/account/OtherAccounts";
-import { useAttempt } from "@/account/use_attempt";
+import { useAttempt } from "@/account/useAttempt";
 import { PersonAvatar } from "@/chats/PersonAvatar";
-import type { SavedAccount } from "@/model/account_saved";
-import { useAccount, useMe } from "@/model/account_store";
-import { openAccount, signOutOther } from "@/model/switch_account";
+import type { SavedAccount } from "@/model/accountSaved";
+import { useAccount, useMe } from "@/model/accountStore";
+import { openAccount, signOutOther } from "@/model/switchAccount";
 import type { Pages } from "@/shell/pages";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import { SettingsPage } from "./SettingsPage";
 
 /** The accounts on this phone. One is open at a time, and nothing of the others shows in it. */
@@ -31,7 +39,15 @@ export function AccountsScreen({ navigation }: NativeStackScreenProps<Pages, "Ac
       {problem ? <Notice tone="error" className="mx-3" message={problem} /> : null}
       <RowGroup>
         <GroupRow
-          face={<PersonAvatar id={me.id} name={me.username} picture={me.picture} outline={me.outline} size="sm" />}
+          face={
+            <PersonAvatar
+              id={me.id}
+              name={me.username}
+              picture={me.picture}
+              outline={me.outline}
+              size="sm"
+            />
+          }
           label={me.username}
           line={accountLine({ account: me, server })}
           lines={1}
@@ -52,7 +68,14 @@ export function AccountsScreen({ navigation }: NativeStackScreenProps<Pages, "Ac
         </View>
       ) : null}
       <RowGroup note="Misty starts again when you switch. Notifications come only for the account that is open, and a call you’re in ends.">
-        <GroupRow label="Add another account" icon={Plus} acts busy={opening === "new"} disabled={Boolean(opening)} onPress={() => open()} />
+        <GroupRow
+          label="Add another account"
+          icon={Plus}
+          acts
+          busy={opening === "new"}
+          disabled={Boolean(opening)}
+          onPress={() => open()}
+        />
       </RowGroup>
       <ActionSheet
         open={sheet === "held"}
@@ -61,8 +84,17 @@ export function AccountsScreen({ navigation }: NativeStackScreenProps<Pages, "Ac
         rows={
           held
             ? [
-                { label: `Switch to ${held.account.username}`, icon: ArrowLeftRight, onPress: () => open(held.account.id) },
-                { label: "Sign out", icon: LogOut, danger: true, onPress: () => afterSheet(() => setSheet("leave")) },
+                {
+                  label: `Switch to ${held.account.username}`,
+                  icon: ArrowLeftRight,
+                  onPress: () => open(held.account.id),
+                },
+                {
+                  label: "Sign out",
+                  icon: LogOut,
+                  danger: true,
+                  onPress: () => afterSheet(() => setSheet("leave")),
+                },
               ]
             : []
         }

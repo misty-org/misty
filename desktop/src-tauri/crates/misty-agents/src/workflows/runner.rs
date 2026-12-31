@@ -144,6 +144,10 @@ impl Inner {
         let inner = self.clone();
         let id = id.to_owned();
         let workflow_id = start.workflow["id"].as_str().unwrap_or_default().to_owned();
+        let start_name = start.workflow["name"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
         let trigger = start.trigger;
         self.runtime.spawn(async move {
             let ended = drive(&inner, &id, start, &cancel).await;
@@ -151,6 +155,28 @@ impl Inner {
             let _ = inner
                 .store
                 .end_run(&id, status, &ended["output"], ended["error"].as_str());
+            // Nobody watches a run that started by itself, so the first one that fails is said.
+            let by_itself = !matches!(trigger, "manual" | "chat" | "workflow");
+            if status == "failed"
+                && by_itself
+                && !inner.store.failed_before(&workflow_id, &id).unwrap_or(true)
+            {
+                let name = start_name.trim();
+                let why = ended["error"]
+                    .as_str()
+                    .unwrap_or("It stopped unexpectedly.");
+                inner.outside.notify(
+                    &format!(
+                        "{} failed",
+                        if name.is_empty() {
+                            "An automation"
+                        } else {
+                            name
+                        }
+                    ),
+                    &why.chars().take(200).collect::<String>(),
+                );
+            }
             if trigger == "schedule" && !workflow_id.is_empty() {
                 if status == "failed" {
                     if let Ok((failures, name)) =

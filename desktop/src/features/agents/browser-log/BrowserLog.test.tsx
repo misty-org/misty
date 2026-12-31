@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ rows: vi.fn(), picture: vi.fn(), watch: vi.fn() }));
-vi.mock("./browser_log_api", () => ({ browserLogAPI: api }));
+vi.mock("./browserLogApi", () => ({ browserLogAPI: api }));
 
 import { BrowserLog } from "./BrowserLog";
 

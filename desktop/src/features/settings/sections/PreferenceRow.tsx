@@ -1,9 +1,9 @@
-import { PaneLoading } from "@misty/ui";
+import { PaneLoading } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings/components/DesktopSettingsUI";
 import { definitionById, fromLegacy } from "@/features/settings/device-preferences/registry";
 import { useDevicePreferences } from "@/features/settings/device-preferences/store";
 import { ChoiceControl, SwitchControl, TextControl } from "@/features/settings/SettingsControls";
-import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
+import { useSettingsStore } from "@/features/settings/preferences/useSettingsStore";
 
 export function PreferenceRow({ id, description }: { id: string; description?: string }) {
   const d = definitionById.get(id)!;

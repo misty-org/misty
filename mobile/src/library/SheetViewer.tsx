@@ -1,13 +1,25 @@
-import { Button, IconButton, KeyboardPage, Press, Text, TextField, cn } from "@misty/ui-native";
+import { Button, IconButton, KeyboardPage, Press, Text, TextField, cn } from "@misty-ui/mobile";
 import { Plus } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
-import { sheetCell, sheetGrid, type OfficeFile, type SheetCell, type SheetGrid } from "../../modules/office";
+import {
+  Keyboard,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+  type TextInputInstance,
+} from "react-native";
+import {
+  sheetCell,
+  sheetGrid,
+  type OfficeFile,
+  type SheetCell,
+  type SheetGrid,
+} from "../../modules/office";
 import { useEditFrame } from "./edit/frame";
-import { useFreshKeyboard } from "./edit/fresh_keyboard";
-import { cellClipboard } from "./edit/cell_clipboard";
+import { useFreshKeyboard } from "./edit/freshKeyboard";
+import { cellClipboard } from "./edit/cellClipboard";
 import type { Keeper } from "./edit/keeper";
-import { useSortedKeys } from "./edit/next_words";
+import { useSortedKeys } from "./edit/nextWords";
 import { SheetTabMenu, SheetTools } from "./edit/SheetTools";
 import { SheetGridView, columnName, type Cells } from "./SheetGridView";
 
@@ -15,11 +27,21 @@ import { SheetGridView, columnName, type Cells } from "./SheetGridView";
 type Here = { row: number; col: number; endRow: number; input?: string };
 
 /** A workbook, one sheet at a time. Tapping a cell picks it, and tapping it again types in it. */
-export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">; plain: boolean; keep?: Keeper }) {
+export function SheetViewer({
+  book,
+  plain,
+  keep,
+}: {
+  book: OfficeFile<"sheets">;
+  plain: boolean;
+  keep?: Keeper;
+}) {
   const [info, setInfo] = useState(book.opened);
   const [chosen, setSheet] = useState(info.sheets[0]?.index ?? 0);
   // Undo can take away the sheet that is open.
-  const sheet = info.sheets.some((item) => item.index === chosen) ? chosen : (info.sheets[0]?.index ?? 0);
+  const sheet = info.sheets.some((item) => item.index === chosen)
+    ? chosen
+    : (info.sheets[0]?.index ?? 0);
   const [shown, setShown] = useState<{ sheet: number; grid: SheetGrid }>();
   const [cell, showCell] = useState<SheetCell>();
   /** The cell the field is on, for a key that comes before it is shown. */
@@ -47,7 +69,9 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
 
   useEffect(() => {
     let wanted = true;
-    void sheetGrid(book, sheet).then((grid) => wanted && setShown({ sheet, grid })).catch(() => undefined);
+    void sheetGrid(book, sheet)
+      .then((grid) => wanted && setShown({ sheet, grid }))
+      .catch(() => undefined);
     return () => {
       wanted = false;
     };
@@ -55,7 +79,10 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
 
   /** The file isn't closed before this is done, even when the page is left first. */
   const hold = <Work extends Promise<unknown>>(work: Work) => keep?.hold(work) ?? work;
-  const save = useCallback(() => keep?.changed(async (uri) => (await book.save("save", uri)).size), [book, keep]);
+  const save = useCallback(
+    () => keep?.changed(async (uri) => (await book.save("save", uri)).size),
+    [book, keep],
+  );
   /** One step after another, so a formula never reads a cell that is still being written. */
   const inLine = <Answer,>(work: () => Promise<Answer>): Promise<Answer | undefined> => {
     const done = line.current.then(async () => {
@@ -95,7 +122,8 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
         return inLine(async () => {
           const { next, extra } = await change(action, payload);
           const on = here.current;
-          if (on?.input !== undefined && next.sheets.some((item) => item.index === sheet)) await read(sheet, on.row, on.col);
+          if (on?.input !== undefined && next.sheets.some((item) => item.index === sheet))
+            await read(sheet, on.row, on.col);
           return extra;
         });
       })(),
@@ -125,7 +153,14 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
     // Typed before the cell was read, it goes behind what the cell already has.
     return {
       input,
-      write: async () => change("setCell", { sheet, row, col, input: known === undefined ? (await sheetCell(book, sheet, row, col)).input + input : input }),
+      write: async () =>
+        change("setCell", {
+          sheet,
+          row,
+          col,
+          input:
+            known === undefined ? (await sheetCell(book, sheet, row, col)).input + input : input,
+        }),
     };
   };
   /** Puts what was typed in its cell. When the sheet won't have it, it stays in the field to be corrected. */
@@ -180,8 +215,15 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
   const tap = (row: number, col: number) => {
     // While a formula waits for a value, a tapped cell is that value.
     const formula = words.current;
-    if (typing && formula?.startsWith("=") && /[=(,+\-*/^&<>:]\s*$/.test(formula)) return setTyped(`${formula}${columnName(col)}${row + 1}`);
-    const again = !moving && cell && row >= cell.row && row <= cell.endRow && col >= cell.col && col <= cell.endCol;
+    if (typing && formula?.startsWith("=") && /[=(,+\-*/^&<>:]\s*$/.test(formula))
+      return setTyped(`${formula}${columnName(col)}${row + 1}`);
+    const again =
+      !moving &&
+      cell &&
+      row >= cell.row &&
+      row <= cell.endRow &&
+      col >= cell.col &&
+      col <= cell.endCol;
     if (again && keep) {
       setPicked({ row: cell.row, col: cell.col, endRow: cell.endRow, endCol: cell.endCol });
       return field.current?.focus();
@@ -190,13 +232,26 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
   };
   /** Holding one of the picked cells keeps them all picked. */
   const pickHeld = (row: number, col: number) => {
-    if (picked && row >= picked.row && row <= picked.endRow && col >= picked.col && col <= picked.endCol) return;
+    if (
+      picked &&
+      row >= picked.row &&
+      row <= picked.endRow &&
+      col >= picked.col &&
+      col <= picked.endCol
+    )
+      return;
     Keyboard.dismiss();
     void goTo(row, col);
   };
   const ask = (action: string, payload?: Record<string, unknown>) =>
-    hold((async () => ((await enter()) ? inLine(async () => (await book.act(action, payload)).extra) : undefined))());
-  const clipboard = keep && picked && cellClipboard({ session: book.session, sheet, picked, act, ask });
+    hold(
+      (async () =>
+        (await enter())
+          ? inLine(async () => (await book.act(action, payload)).extra)
+          : undefined)(),
+    );
+  const clipboard =
+    keep && picked && cellClipboard({ session: book.session, sheet, picked, act, ask });
   const pickCells = (cells: Cells) => {
     const first = !cell || cells.row !== picked?.row || cells.col !== picked.col;
     if (first) void goTo(cells.row, cells.col, setCell);
@@ -226,7 +281,8 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
       else {
         const made = next.sheets.find((item) => !known.has(item.name));
         if (made) setSheet(made.index);
-        else if (action === "deleteSheet") setSheet(next.sheets[Math.min(payload!.index as number, next.sheets.length - 1)]!.index);
+        else if (action === "deleteSheet")
+          setSheet(next.sheets[Math.min(payload!.index as number, next.sheets.length - 1)]!.index);
       }
     });
   };
@@ -256,11 +312,16 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
       foot={
         cell || tabs || problem ? (
           <View className="border-t-[0.5px] border-charcoal-border pt-2">
-            {problem ? <Text size="meta" tone="danger" className="px-4 pb-1">{problem}</Text> : null}
+            {problem ? (
+              <Text size="meta" tone="danger" className="px-4 pb-1">
+                {problem}
+              </Text>
+            ) : null}
             {cell ? (
               <View className="flex-row items-center gap-2 px-3">
                 <Text weight="medium" tone="muted" className="min-w-9 text-center tabular-nums">
-                  {place(cell.row, cell.col)}{many ? `:${place(picked.endRow, picked.endCol)}` : ""}
+                  {place(cell.row, cell.col)}
+                  {many ? `:${place(picked.endRow, picked.endCol)}` : ""}
                 </Text>
                 {keep ? (
                   <TextField
@@ -282,21 +343,45 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
                     className="min-w-0 flex-1"
                   />
                 ) : (
-                  <Text selectable className="min-w-0 flex-1 py-2">{cell.input || "Empty"}</Text>
+                  <Text selectable className="min-w-0 flex-1 py-2">
+                    {cell.input || "Empty"}
+                  </Text>
                 )}
                 {typing ? (
-                  <Button size="lg" variant="primary" label="Enter" onPress={() => void enter().then((entered) => entered && Keyboard.dismiss())} />
+                  <Button
+                    size="lg"
+                    variant="primary"
+                    label="Enter"
+                    onPress={() => void enter().then((entered) => entered && Keyboard.dismiss())}
+                  />
                 ) : cell.formula ? (
-                  <Text weight="medium" tone="bright" className="max-w-32 tabular-nums" oneLine>{cell.display}</Text>
+                  <Text weight="medium" tone="bright" className="max-w-32 tabular-nums" oneLine>
+                    {cell.display}
+                  </Text>
                 ) : null}
               </View>
             ) : null}
             {keep && cell && picked && grid && !typing ? (
-              <SheetTools session={book.session} sheet={sheet} grid={grid} cell={cell} picked={picked} plain={plain} act={act} ask={ask} />
+              <SheetTools
+                session={book.session}
+                sheet={sheet}
+                grid={grid}
+                cell={cell}
+                picked={picked}
+                plain={plain}
+                act={act}
+                ask={ask}
+              />
             ) : null}
             {tabs && !typing ? (
               <View className="min-h-9 flex-row items-center gap-1 px-3">
-                <ScrollView ref={tabRow} horizontal showsHorizontalScrollIndicator={false} className="flex-1" contentContainerClassName="gap-1">
+                <ScrollView
+                  ref={tabRow}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  className="flex-1"
+                  contentContainerClassName="gap-1"
+                >
                   {info.sheets.map(({ index, name }) => {
                     const selected = index === sheet;
                     return (
@@ -308,17 +393,34 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
                         accessibilityHint={selected && keep ? "Opens the sheet's menu" : undefined}
                         accessibilityState={{ selected }}
                         // A sheet that was just made shows its tab, however many there are.
-                        onLayout={({ nativeEvent: { layout } }) => selected && tabRow.current?.scrollTo({ x: Math.max(0, layout.x - 72), animated: true })}
+                        onLayout={({ nativeEvent: { layout } }) =>
+                          selected &&
+                          tabRow.current?.scrollTo({
+                            x: Math.max(0, layout.x - 72),
+                            animated: true,
+                          })
+                        }
                         wash="rounded-lg bg-row-active"
-                        className={cn("min-h-9 justify-center rounded-lg px-3", selected && "bg-control-hover")}
+                        className={cn(
+                          "min-h-9 justify-center rounded-lg px-3",
+                          selected && "bg-control-hover",
+                        )}
                         onPress={() => (selected ? keep && setMenu(index) : void open(index))}
                       >
-                        <Text weight="medium" tone={selected ? "bright" : "muted"}>{name}</Text>
+                        <Text weight="medium" tone={selected ? "bright" : "muted"}>
+                          {name}
+                        </Text>
                       </Press>
                     );
                   })}
                 </ScrollView>
-                {keep && !plain ? <IconButton label="Add a sheet" icon={Plus} onPress={() => void actOnSheets("addSheet", {})} /> : null}
+                {keep && !plain ? (
+                  <IconButton
+                    label="Add a sheet"
+                    icon={Plus}
+                    onPress={() => void actOnSheets("addSheet", {})}
+                  />
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -348,7 +450,12 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
           />
         ) : null}
       </View>
-      <SheetTabMenu at={menu} sheets={info.sheets} onClose={() => setMenu(undefined)} act={actOnSheets} />
+      <SheetTabMenu
+        at={menu}
+        sheets={info.sheets}
+        onClose={() => setMenu(undefined)}
+        act={actOnSheets}
+      />
     </KeyboardPage>
   );
 }

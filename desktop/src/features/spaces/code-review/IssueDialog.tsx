@@ -20,10 +20,10 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { formatForgeError } from "@misty/work/git/forge_words";
-import { desktopOs } from "@/shared/platform/desktop_os";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
+} from "@misty-ui/desktop";
+import { formatForgeError } from "@misty/work/git/forgeWords";
+import { desktopOs } from "@/shared/platform/desktopOs";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
 import { IssueTemplatePicker } from "./IssueTemplatePicker";
 import {
   issueMade,
@@ -32,9 +32,9 @@ import {
   startedIssue,
   type IssueTemplate,
   type IssueTemplates,
-} from "@misty/work/git/issue_draft";
-import { issueTemplateSource } from "./issue_templates";
-import { reviewThreadOwner } from "./inline_review_threads";
+} from "@misty/work/git/issueDraft";
+import { issueTemplateSource } from "./issueTemplates";
+import { reviewThreadOwner } from "./inlineReviewThreads";
 import { ForgeLabelBadge, ForgeMarkdown } from "./ForgeVisuals";
 
 export function issueSubmitShortcut(event: KeyboardEvent, eitherModifier = false) {

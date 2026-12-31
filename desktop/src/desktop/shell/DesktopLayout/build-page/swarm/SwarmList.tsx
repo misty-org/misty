@@ -12,12 +12,12 @@ import {
   StateMark,
   Text,
   type StateMarkKind,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { arrangeSwarm, type ListedSwarm } from "@misty/work/build/swarms";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { SwarmItems } from "./SwarmItems";
-import { swarmLine, swarmMark } from "./swarm_words";
-import { useSwarmAction, useSwarms } from "./use_swarms";
+import { swarmLine, swarmMark } from "./swarmWords";
+import { useSwarmAction, useSwarms } from "./useSwarms";
 
 const NONE: readonly ListedSwarm[] = [];
 

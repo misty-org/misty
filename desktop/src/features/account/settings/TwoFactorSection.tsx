@@ -19,12 +19,12 @@ import {
   Text,
   WordGrid,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { accountAPI } from "@/features/account/api/api";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
 import { errorText } from "@/shared/lib/format";
-import { useSessionsStore } from "./sessions_store";
+import { useSessionsStore } from "./sessionsStore";
 
 const groupedSecret = (secret: string) => secret.match(/.{1,4}/g)?.join(" ") ?? secret;
 const sixDigits = (code: string) => /^\d{6}$/.test(code.replace(/\s/g, ""));

@@ -36,7 +36,7 @@
 //! into a worker is then a web app change with no engine change at all.
 //!
 //! Until that happens the main thread drives it in slices, the way misty-ui's
-//! `docs/src/background_measure.ts` already measures the rest of a long
+//! `desktop/docs/src/background_measure.ts` already measures the rest of a long
 //! document between frames, and `cancel()` stops it at the next slice boundary.
 //!
 //! # Complexity

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Copy, Globe, Plus, Trash2 } from "lucide-react";
-import { ListRow, MenuItem, RowGroup, SectionHeading, Text } from "@misty/ui";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { linkHost } from "@misty/work/tasks/task_links";
-import type { TaskResource } from "@misty/work/tasks/project_types";
+import { ListRow, MenuItem, RowGroup, SectionHeading, Text } from "@misty-ui/desktop";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { linkHost } from "@misty/work/tasks/taskLinks";
+import type { TaskResource } from "@misty/work/tasks/projectTypes";
 import { AddLinkDialog } from "@/features/spaces/tasks/TaskLinks";
-import { failed } from "@/features/spaces/tasks/task_errors";
-import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
-import type { TaskPageActions } from "@/features/spaces/tasks/use_task_page_actions";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { failed } from "@/features/spaces/tasks/taskErrors";
+import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
+import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 
 /** The links pinned to a Space, a team or a project. */
 export function Resources({

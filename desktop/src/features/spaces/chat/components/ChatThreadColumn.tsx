@@ -1,47 +1,43 @@
-import { Fragment, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { RefreshCw, Smile, X } from "lucide-react";
-import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { Fragment, useMemo, useState, type FormEvent } from "react";
+import type {
+  MessageAttachment,
+  SpaceMember,
+  SpaceMessage,
+  SpaceMessageArtifact,
+  SpaceThread,
+} from "@/features/spaces/api/dto/entities";
+import type { MentionableAgent } from "@misty/work/spaces/messageList";
+import type { MistyPickerSource } from "@/features/file-access";
 import {
   Button,
-  PaneLoading,
   ChannelDivider,
-  ChannelMessage,
-  ChannelMessageText,
-  ComposerDock,
+  Checkbox,
+  composerDockClass,
   composerScrollClass,
-  FramedBar,
-  IconButton,
-  isOutgoingConversationMessage,
-  TypingLine,
-  MessageComposer,
-  MessageComposerSend,
+  Label,
+  notify,
+  PaneLoading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
+import { spacesAPI } from "@/features/spaces/api/api";
 import {
   buildChatDisplayRows,
   memberOutlineFor,
   useMemberAvatarUrls,
   useMemberOutlines,
 } from "./ChatDisplay";
-import { ChatAvatar } from "./ChatAvatar";
-import { Span } from "./ChatMessageParts";
-import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
-import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
-import { useChatScroll } from "@/shared/hooks/use_chat_scroll";
-import { useSpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
+import { DeleteMessageDialog } from "./ChatMessages";
+import { spansToText } from "./messageText";
+import { useChatScroll } from "@/shared/hooks/useChatScroll";
+import { useSpaceChatDraft } from "@/features/spaces/chat/composer/useSpaceChatDraft";
+import { SpaceChatComposer } from "@/features/spaces/chat/composer/SpaceChatComposer";
+import { useChatSuggestions } from "@/features/spaces/chat/hooks/useChatSuggestions";
+import { useComposerInput } from "@/features/spaces/chat/hooks/useComposerInput";
+import type { useSpaceChatTyping } from "@/features/spaces/chat/hooks/useSpaceChatTyping";
 import { useUserStore } from "@/features/account/core";
+import { ThreadMessageRow } from "./ThreadMessageRow";
+export { ChatThreadHeader } from "./ChatThreadHeader";
 
-const MAX_REPLY_LENGTH = 3000;
-
-const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const fullDateTime = new Intl.DateTimeFormat(undefined, {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 const longDate = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
   month: "long",
@@ -49,122 +45,144 @@ const longDate = new Intl.DateTimeFormat(undefined, {
   year: "numeric",
 });
 
-export function ChatThreadHeader({
-  channelName,
-  onClose,
-}: {
-  channelName: string;
-  onClose?: () => void;
-}) {
-  const storeClose = useScopedChatPanel((panel) => panel.closeThread);
-  return (
-    <FramedBar
-      start={
-        <>
-          <Text as="h2" size="control" weight="semibold" tone="bright" className="min-w-0 shrink">
-            Thread
-          </Text>
-          <Text size="control" tone="muted" className="min-w-0 flex-1">
-            {channelName}
-          </Text>
-        </>
-      }
-    >
-      <IconButton label="Close thread" onClick={onClose ?? storeClose}>
-        <X />
-      </IconButton>
-    </FramedBar>
-  );
-}
+export type ThreadSendPayload =
+  | string
+  | {
+      text: string;
+      attachments?: MessageAttachment[];
+      artifacts?: SpaceMessageArtifact[];
+      alsoSendToChannel?: boolean;
+    };
 
 function ChatThreadReplyComposer({
   spaceId,
+  conversationId,
   threadId,
   channelName,
+  isPrivate,
+  currentUserId,
+  members,
+  agents,
+  roles,
+  canWrite,
+  canUpload,
+  replies,
   typingLabel,
   onTypingInput,
   onStopTyping,
   onSend,
+  onEditLast,
 }: {
   spaceId: string;
+  conversationId: string;
   threadId: string;
   channelName: string;
+  isPrivate: boolean;
+  currentUserId?: string;
+  members: SpaceMember[];
+  agents: MentionableAgent[];
+  roles: readonly { id: string; name: string; color: string }[];
+  canWrite: boolean;
+  canUpload: boolean;
+  replies: SpaceMessage[];
   typingLabel: string;
   onTypingInput: (text: string) => void;
   onStopTyping: () => void;
-  onSend(text: string): Promise<void>;
+  onSend(payload: ThreadSendPayload): Promise<void>;
+  onEditLast?: () => void;
 }) {
-  const { text, setText } = useSpaceChatDraft(spaceId, `thread:${threadId}`);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  const form = useRef<HTMLFormElement>(null);
+  const draft = useSpaceChatDraft(spaceId, `thread:${threadId}`, conversationId);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerSource, setPickerSource] = useState<MistyPickerSource>("files");
+  const [alsoSendToChannel, setAlsoSendToChannel] = useState(false);
+  const suggestions = useChatSuggestions({
+    spaceId,
+    members,
+    agents,
+    currentUserId,
+    roles,
+  });
+  const openPicker = (source: MistyPickerSource) => {
+    setPickerSource(source);
+    setPickerOpen(true);
+  };
+  const input = useComposerInput({
+    draft,
+    suggestions,
+    canWriteMessages: canWrite,
+    canUploadAttachments: canUpload,
+    openPicker,
+  });
+  const typingAdapter: ReturnType<typeof useSpaceChatTyping> = {
+    label: typingLabel,
+    names: [],
+    onTextInput: onTypingInput,
+    stop: onStopTyping,
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const value = text;
-    if (!value.trim()) return;
-    setText("");
+    if (draft.isEmpty || draft.attachmentUploading) return;
+    const text = draft.text;
+    const attachments = draft.pendingAttachments;
+    const artifacts = draft.selectedArtifacts;
+    const mirror = !isPrivate && alsoSendToChannel;
+    draft.reset();
+    setAlsoSendToChannel(false);
     onStopTyping();
-    void onSend(value);
+    if (attachments.length === 0 && artifacts.length === 0 && !mirror) {
+      void onSend(text);
+    } else {
+      void onSend({ text, attachments, artifacts, alsoSendToChannel: mirror });
+    }
   };
-  const focusEnd = () =>
-    requestAnimationFrame(() => {
-      const area = textarea.current;
-      if (!area) return;
-      area.focus();
-      area.setSelectionRange(area.value.length, area.value.length);
-    });
   return (
-    <ComposerDock aria-label="Reply composer">
-      <TypingLine label={typingLabel || undefined} />
-      <form ref={form} onSubmit={submit}>
-        <MessageComposer
-          variant="dock"
-          inputRef={textarea}
-          inputProps={{
-            "aria-label": "Reply",
-            maxLength: MAX_REPLY_LENGTH,
-            value: text,
-            placeholder: `Reply in ${channelName}`,
-            onChange: (event) => {
-              setText(event.target.value);
-              onTypingInput(event.target.value);
-            },
-            onKeyDown: (event) => {
-              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                if (!event.repeat) form.current?.requestSubmit();
-              }
-            },
-          }}
-          end={
-            <>
-              <ChatEmojiPicker
-                side="top"
-                align="end"
-                open={emojiOpen}
-                onOpenChange={setEmojiOpen}
-                onSelect={(emoji) => {
-                  setText((current) => current + emoji);
-                  focusEnd();
-                }}
-              >
-                <IconButton label="Emoji" aria-pressed={emojiOpen}>
-                  <Smile />
-                </IconButton>
-              </ChatEmojiPicker>
-              <MessageComposerSend type="submit" label="Send reply" disabled={!text.trim()} />
-            </>
-          }
-        />
-      </form>
-    </ComposerDock>
+    <div className="flex flex-col">
+      {!isPrivate ? (
+        <div className="flex items-center gap-2 px-4 pt-1.5">
+          <Checkbox
+            id={`also-send-${threadId}`}
+            checked={alsoSendToChannel}
+            onCheckedChange={(value) => setAlsoSendToChannel(value === true)}
+          />
+          <Label htmlFor={`also-send-${threadId}`} className="cursor-pointer">
+            <Text size="meta" tone="muted">
+              {`Also send to ${channelName}`}
+            </Text>
+          </Label>
+        </div>
+      ) : null}
+      <SpaceChatComposer
+        spaceId={spaceId}
+        conversationId={conversationId}
+        threadRootId={threadId}
+        canWrite={canWrite}
+        canUpload={canUpload}
+        isConversation={Boolean(conversationId)}
+        draft={draft}
+        suggestions={suggestions}
+        input={input}
+        typing={typingAdapter}
+        messages={replies}
+        pickerOpen={pickerOpen}
+        pickerSource={pickerSource}
+        onOpenPicker={openPicker}
+        onClosePicker={() => setPickerOpen(false)}
+        onSubmit={submit}
+        onEditLast={onEditLast}
+        placeholder={`Reply in ${channelName}`}
+        inputLabel="Reply"
+        inputRole={suggestions.open ? "combobox" : "textbox"}
+        sendLabel="Send reply"
+      />
+    </div>
   );
 }
 
 export function ChatThreadColumn({
   spaceId,
+  conversationId = "",
   threadId,
+  thread,
   root,
   replies,
   loading,
@@ -172,18 +190,33 @@ export function ChatThreadColumn({
   hasOlder,
   error,
   canWrite,
+  canUpload = true,
+  canReact = true,
+  canManageMessages = false,
+  canManageThreads = false,
+  isOwner = false,
   typingLabel,
   channelName,
   currentUserId,
+  members = [],
+  agents = [],
+  roles = [],
+  myRoleIds,
   memberColors,
   onTypingInput,
   onStopTyping,
   onLoadOlder,
   onSend,
   onRetry,
+  onUpdateReply,
+  onDeleteReply,
+  onToggleReaction,
+  onThreadUpdated,
 }: {
   spaceId: string;
+  conversationId?: string;
   threadId: string;
+  thread?: SpaceThread;
   root: SpaceMessage | undefined;
   replies: SpaceMessage[];
   loading: boolean;
@@ -191,15 +224,28 @@ export function ChatThreadColumn({
   hasOlder: boolean;
   error: string;
   canWrite: boolean;
+  canUpload?: boolean;
+  canReact?: boolean;
+  canManageMessages?: boolean;
+  canManageThreads?: boolean;
+  isOwner?: boolean;
   typingLabel: string;
   channelName: string;
   currentUserId?: string;
+  members?: SpaceMember[];
+  agents?: MentionableAgent[];
+  roles?: readonly { id: string; name: string; color: string }[];
+  myRoleIds?: string[];
   memberColors?: Map<string, string>;
   onTypingInput: (text: string) => void;
   onStopTyping: () => void;
   onLoadOlder: () => Promise<boolean>;
-  onSend(text: string): Promise<void>;
+  onSend(payload: ThreadSendPayload): Promise<void>;
   onRetry?: (message: SpaceMessage) => void;
+  onUpdateReply?: (message: SpaceMessage, nextText: string) => Promise<SpaceMessage>;
+  onDeleteReply?: (message: SpaceMessage) => Promise<void>;
+  onToggleReaction?: (message: SpaceMessage, emoji: string, reacted: boolean) => Promise<void>;
+  onThreadUpdated?: (next: SpaceThread) => void;
 }) {
   const accountUserId = useUserStore((state) => state.me?.id || state.accountId);
   const viewerUserId = currentUserId ?? accountUserId;
@@ -208,67 +254,102 @@ export function ChatThreadColumn({
   const outlines = useMemberOutlines(spaceId, everyone);
   const rows = useMemo(() => buildChatDisplayRows(everyone), [everyone]);
   const replyRows = root ? rows.slice(1) : rows;
+  const [editingId, setEditingId] = useState("");
+  const [editingText, setEditingText] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [deletingMessage, setDeletingMessage] = useState<SpaceMessage | null>(null);
+
   const scroll = useChatScroll({
     memoryKey: `thread:${spaceId}:${threadId}`,
     ready: !loading,
     size: everyone.length,
     loadOlder: hasOlder ? onLoadOlder : undefined,
   });
-  const entry = (message: SpaceMessage, grouped: boolean): ReactNode => {
-    const outgoing = isOutgoingConversationMessage(
-      {
-        role: "human",
-        userId: message.sender_user_id,
-      },
-      viewerUserId,
-    );
-    const failed = message.local_delivery_state === "failed";
-    const avatarUrl = message.origin?.author_avatar_url || avatars.get(message.sender_user_id);
-    return (
-      <ChannelMessage
-        key={message.id}
-        outgoing={outgoing}
-        data-message-id={message.id}
-        data-delivery={message.local_delivery_state}
-        name={message.sender_name}
-        color={memberColors?.get(message.sender_user_id)}
-        grouped={grouped}
-        avatar={
-          <ChatAvatar
-            id={message.sender_user_id || message.sender_name}
-            name={message.sender_name}
-            src={avatarUrl || undefined}
-            size="lg"
-            outline={memberOutlineFor(outlines, message)}
-          />
-        }
-        time={time.format(new Date(message.created_at))}
-        timeFull={fullDateTime.format(new Date(message.created_at))}
-        dateTime={message.created_at}
-        pending={message.local_delivery_state === "sending"}
-        after={
-          failed ? (
-            <div role="status" className="flex min-w-0 max-w-full items-center gap-1">
-              <Text size="caption" tone="failed">
-                Not sent
-              </Text>
-              {onRetry && (
-                <Button variant="quiet" icon={RefreshCw} onClick={() => onRetry(message)}>
-                  Retry
-                </Button>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
-        <ChannelMessageText failed={failed}>
-          {message.content.map((span, index) => (
-            <Span key={index} span={span} />
-          ))}
-        </ChannelMessageText>
-      </ChannelMessage>
-    );
+
+  const beginEdit = (message: SpaceMessage) => {
+    setEditingId(message.id);
+    setEditingText(spansToText(message.content));
   };
+  const cancelEdit = () => {
+    setEditingId("");
+    setEditingText("");
+  };
+  const saveEdit = async (message: SpaceMessage) => {
+    if (!onUpdateReply || editSaving || !editingText.trim()) return;
+    setEditSaving(true);
+    try {
+      await onUpdateReply(message, editingText);
+      cancelEdit();
+    } catch (err) {
+      notify({
+        message: err instanceof Error ? err.message : "Could not save your edit.",
+        tone: "error",
+      });
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const threadState = thread?.state ?? "open";
+  const isClosed = threadState === "closed" || threadState === "locked";
+  const canReopen =
+    threadState === "locked"
+      ? isOwner || canManageThreads
+      : isOwner ||
+        canManageThreads ||
+        Boolean(viewerUserId && root?.sender_user_id === viewerUserId);
+
+  const reopenThread = async () => {
+    try {
+      const res = await spacesAPI.updateThread(spaceId, threadId, { state: "open" });
+      onThreadUpdated?.(res.thread);
+      notify({ message: "Thread reopened." });
+    } catch (err) {
+      notify({
+        message: err instanceof Error ? err.message : "Could not reopen this thread.",
+        tone: "error",
+      });
+    }
+  };
+
+  const renderMessage = (message: SpaceMessage, grouped: boolean) => (
+    <ThreadMessageRow
+      key={message.id}
+      spaceId={spaceId}
+      message={message}
+      grouped={grouped}
+      viewerUserId={viewerUserId}
+      avatarUrl={message.origin?.author_avatar_url || avatars.get(message.sender_user_id)}
+      avatarOutline={memberOutlineFor(outlines, message)}
+      color={memberColors?.get(message.sender_user_id)}
+      myRoleIds={myRoleIds}
+      canWrite={canWrite && !isClosed}
+      canReact={canReact && !isClosed}
+      canManageMessages={canManageMessages}
+      isOwner={isOwner}
+      editing={editingId === message.id}
+      editingText={editingText}
+      editSaving={editSaving}
+      onBeginEdit={beginEdit}
+      onEditTextChange={setEditingText}
+      onSaveEdit={(target) => void saveEdit(target)}
+      onCancelEdit={cancelEdit}
+      onToggleReaction={
+        onToggleReaction
+          ? (target, emoji, reacted) =>
+              void onToggleReaction(target, emoji, reacted).catch((err) =>
+                notify({
+                  message: err instanceof Error ? err.message : "Could not update reaction.",
+                  tone: "error",
+                }),
+              )
+          : undefined
+      }
+      onDelete={onDeleteReply ? (target) => setDeletingMessage(target) : undefined}
+      onRetry={onRetry}
+    />
+  );
+
   const replyCount = root ? (root.reply_count ?? replies.length) : 0;
   return (
     <section aria-label="Thread" className="flex min-h-0 flex-1 flex-col">
@@ -282,7 +363,7 @@ export function ChatThreadColumn({
             <div className="px-4">
               <ChannelDivider label={longDate.format(new Date(root.created_at))} kind="date" />
             </div>
-            {entry(root, false)}
+            {renderMessage(root, false)}
             <div className="px-4">
               <ChannelDivider label={replyCount === 1 ? "1 reply" : `${replyCount} replies`} />
             </div>
@@ -301,7 +382,7 @@ export function ChatThreadColumn({
                 <ChannelDivider label={longDate.format(new Date(message.created_at))} kind="date" />
               </div>
             ) : null}
-            {entry(message, compact && index > 0)}
+            {renderMessage(message, compact && index > 0)}
           </Fragment>
         ))}
         {error && !loading ? (
@@ -310,17 +391,68 @@ export function ChatThreadColumn({
           </Text>
         ) : null}
       </div>
-      {canWrite && root ? (
+      {isClosed && root ? (
+        <div className={composerDockClass}>
+          <div className="flex items-center justify-center gap-3 py-3">
+            <Text size="control" tone="muted">
+              {threadState === "locked" ? "This thread is locked." : "This thread is closed."}
+            </Text>
+            {canReopen ? (
+              <Button type="button" variant="secondary" onClick={() => void reopenThread()}>
+                {threadState === "locked" ? "Unlock" : "Reopen"}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : canWrite && root ? (
         <ChatThreadReplyComposer
           spaceId={spaceId}
+          conversationId={conversationId}
           threadId={threadId}
           channelName={channelName}
+          isPrivate={Boolean(thread?.is_private)}
+          currentUserId={viewerUserId}
+          members={members}
+          agents={agents}
+          roles={roles}
+          canWrite={canWrite}
+          canUpload={canUpload}
+          replies={replies}
           typingLabel={typingLabel}
           onTypingInput={onTypingInput}
           onStopTyping={onStopTyping}
           onSend={onSend}
+          onEditLast={() => {
+            const mine = [...replies]
+              .reverse()
+              .find(
+                (message) =>
+                  message.sender_kind === "person" &&
+                  message.sender_user_id === viewerUserId &&
+                  !message.local_delivery_state,
+              );
+            if (mine) beginEdit(mine);
+          }}
         />
       ) : null}
+
+      <DeleteMessageDialog
+        open={Boolean(deletingMessage)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingMessage(null);
+        }}
+        onConfirm={() => {
+          if (!deletingMessage || !onDeleteReply) return;
+          const target = deletingMessage;
+          setDeletingMessage(null);
+          void onDeleteReply(target).catch((err) =>
+            notify({
+              message: err instanceof Error ? err.message : "Could not delete this message.",
+              tone: "error",
+            }),
+          );
+        }}
+      />
     </section>
   );
 }

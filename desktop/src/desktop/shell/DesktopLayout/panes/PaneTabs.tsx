@@ -24,7 +24,7 @@ import {
   TabStrip,
   cn,
   type TabStripTab,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   activeLayoutView,
   dockLeaves,
@@ -49,17 +49,17 @@ import {
   buildThreadRouteId,
   useBuildThreads,
   useBuildThreadsState,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { startDefaultBuildThread } from "@/desktop/shell/DesktopLayout/build-page/start_default_thread";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { startDefaultBuildThread } from "@/desktop/shell/DesktopLayout/build-page/startDefaultThread";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import {
   openWorkspaceRouteIn,
   openWorkspaceRouteInTab,
-} from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+} from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import { ClosedTabMenuItems, RecentlyClosedCommandSection } from "./ClosedTabsMenu";
 import { BotRows, ChannelRows, HubRows, NewTabPopover } from "./NewTabPopover";
 import { useTabFaces } from "./UseTabFaces";

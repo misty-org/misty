@@ -10,14 +10,14 @@ import {
   PinnedMessageCard,
   PinnedMessageList,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
-import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import { useScopedChatPanel } from "@/features/spaces/chat/chatSidePanelStore";
 import { ChatAvatar } from "./ChatAvatar";
 import { memberOutlineFor, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
-import { spansToText } from "./message_text";
-import { pinnedChatKey, useCanPin, usePinnedStore } from "./pinned_store";
+import { FormattedMessageContent } from "./ChatMessageParts";
+import { pinnedChatKey, useCanPin, usePinnedStore } from "./pinnedStore";
 
 const noMessages: SpaceMessage[] = [];
 
@@ -172,7 +172,7 @@ export function ChatPinnedList({
           onJump={() => jump(message)}
           onUnpin={canPin ? () => unpin(message) : undefined}
         >
-          {spansToText(message.content)}
+          <FormattedMessageContent spans={message.content} />
         </PinnedMessageCard>
       ))}
     </PinnedMessageList>

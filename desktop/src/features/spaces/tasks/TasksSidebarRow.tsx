@@ -11,9 +11,9 @@ import {
   RowTools,
   Tooltip,
   type MenuIcon,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { chatSectionClass, sidebarMarkSlotClass } from "@/features/spaces/sidebar";
-import { sidebarParts } from "./tasks_sidebar";
+import { sidebarParts } from "./tasksSidebarHelpers";
 
 /** A place in the sidebar, as a channel stands in the Chats page's. */
 export function PlaceRow({

@@ -1,4 +1,4 @@
-import { worktreePrefix } from "@misty/work/workspaces/worktree_names";
+import { worktreePrefix } from "@misty/work/workspaces/worktreeNames";
 import definitions from "./definitions.json";
 export type SettingOwnership = "device" | "resource";
 type SettingsPlatform = "desktop";

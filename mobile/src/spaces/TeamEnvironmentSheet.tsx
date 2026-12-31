@@ -11,14 +11,14 @@ import {
   RowGroup,
   SectionHeading,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { Cpu, History, ScrollText, Server, ShieldCheck } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
 import { server } from "@/model/server";
-import { useSpace } from "@/model/space_store";
+import { useSpace } from "@/model/spaceStore";
 
 type Tab = "policy" | "extensions" | "guide";
 
@@ -207,7 +207,13 @@ export function TeamEnvironmentSheet({
     );
 
   return (
-    <BottomSheet open={open} onClose={onClose} title={`Team environment, ${spaceName}`} full footer={footer}>
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={`Team environment, ${spaceName}`}
+      full
+      footer={footer}
+    >
       <View className="gap-3 pb-4">
         <View className="px-3">
           <ChoiceGroup
@@ -235,7 +241,11 @@ export function TeamEnvironmentSheet({
                 <GroupRow
                   icon={ShieldCheck}
                   label="Current revision"
-                  value={env.approval_policy.revision > 0 ? `Rev #${env.approval_policy.revision}` : "Default"}
+                  value={
+                    env.approval_policy.revision > 0
+                      ? `Rev #${env.approval_policy.revision}`
+                      : "Default"
+                  }
                   line={
                     env.approval_policy.updated_at
                       ? `Updated by ${env.approval_policy.updated_by_name || "Space admin"}, ${formatDate(env.approval_policy.updated_at)}`
@@ -259,7 +269,10 @@ export function TeamEnvironmentSheet({
                   }
                 />
                 {env.approval_policy.plain_policy.environment ? (
-                  <GroupRow label="Environment" line={env.approval_policy.plain_policy.environment} />
+                  <GroupRow
+                    label="Environment"
+                    line={env.approval_policy.plain_policy.environment}
+                  />
                 ) : null}
                 {env.approval_policy.plain_policy.notes ? (
                   <GroupRow label="Notes" line={env.approval_policy.plain_policy.notes} />
@@ -391,7 +404,9 @@ export function TeamEnvironmentSheet({
               <RowGroup>
                 <GroupRow
                   label="Current guide"
-                  line={env.model_guide.content.trim() || "No Space model-selection guide is set yet."}
+                  line={
+                    env.model_guide.content.trim() || "No Space model-selection guide is set yet."
+                  }
                 />
               </RowGroup>
             )}

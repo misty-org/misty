@@ -1,9 +1,9 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@misty/ui";
+import { Avatar, AvatarFallback, AvatarImage } from "@misty-ui/desktop";
 import { useAccountAvatarUrl } from "@/features/account";
 import { useUserStore } from "@/features/account/core";
-import { personTone } from "@/shared/lib/person_tone";
-import { personInitials } from "@/shared/lib/person_initials";
-import type { MessageAuthor } from "@misty/work/conversation/conversation_types";
+import { personTone } from "@/shared/lib/personTone";
+import { personInitials } from "@/shared/lib/personInitials";
+import type { MessageAuthor } from "@misty/work/conversation/conversationTypes";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "short" });

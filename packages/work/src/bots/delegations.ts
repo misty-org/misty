@@ -1,4 +1,4 @@
-import type { BotExchangeRecord, BotExchangeState } from "./bot_exchange_types";
+import type { BotExchangeRecord, BotExchangeState } from "./botExchangeTypes";
 
 export const exchangeStates: Record<
   BotExchangeState,

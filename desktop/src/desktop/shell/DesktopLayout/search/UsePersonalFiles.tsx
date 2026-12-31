@@ -14,10 +14,10 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { disk, FileNameIcon, type FileEntry, type Places } from "@/features/file-access";
 import { parentOf, type FilesPlace } from "@/features/file-manager/model";
-import { showInFiles } from "@/features/file-manager/show_in_files";
+import { showInFiles } from "@/features/file-manager/showInFiles";
 import { fieldScore } from "@/features/search";
 import { icon } from "./SearchIcons";
-import type { SearchHit } from "./search_types";
+import type { SearchHit } from "./searchTypes";
 
 const GROUP = "On this computer";
 /** Its own, as a newer search with the same limit would end the one in Files. */

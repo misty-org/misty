@@ -1,18 +1,6 @@
 import "@xyflow/react/dist/base.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ClipboardPaste,
-  Copy,
-  Hand,
-  LayoutGrid,
-  Maximize,
-  MousePointer2,
-  Play,
-  Power,
-  Redo2,
-  Trash2,
-  Undo2,
-} from "lucide-react";
+import { Hand, Maximize, MousePointer2, Plus, Redo2, Undo2 } from "lucide-react";
 import {
   Background,
   Panel,
@@ -24,28 +12,34 @@ import {
 } from "@xyflow/react";
 import {
   ContextMenu,
-  ContextMenuContent,
   ContextMenuTrigger,
   IconButton,
-  MenuItem,
-  MenuSeparator,
+  RenameItemDialog,
+  ShortcutsDialog,
   Surface,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { isTrigger, type Workflow } from "@misty/workflows";
+import { BlockPicker } from "./BlockPicker";
+import { CanvasFind } from "./CanvasFind";
+import { CanvasMenu } from "./CanvasMenu";
+import { canvasShortcuts } from "./canvasShortcuts";
 import { BlockCard, cardOf, ContainerCard, NoteCard, type BlockNode } from "./WorkflowBlockCard";
 import { WorkflowEdge } from "./WorkflowEdge";
-import { useEditor, useEditorState, useWorkflow } from "./workflow_editor";
+import { useEditor, useEditorState, useWorkflow } from "./workflowEditor";
 import {
+  addAfter,
+  addAt,
   addBlock,
   blockWidth,
-  changeBlock,
   connect,
   containerAt,
   dropBlocks,
   mayConnect,
+  nudge,
   placeOf,
-} from "./workflow_graph";
-import { tidy } from "./tidy_workflow";
+  renameBlock,
+} from "./workflowGraph";
+import { tidy } from "./tidyWorkflow";
 
 const nodeTypes = { block: BlockCard, container: ContainerCard, note: NoteCard };
 const edgeTypes = { line: WorkflowEdge };
@@ -102,6 +96,7 @@ function Bar({ hand, onHand }: { hand: boolean; onHand(hand: boolean): void }) {
   const editor = useEditor();
   const undo = useEditorState((state) => state.past.length > 0);
   const redo = useEditorState((state) => state.future.length > 0);
+  const locked = useEditorState((state) => Boolean(state.workflow?.locked));
   const { fitView } = useReactFlow();
   return (
     <Surface
@@ -112,7 +107,16 @@ function Bar({ hand, onHand }: { hand: boolean; onHand(hand: boolean): void }) {
       className="flex items-center gap-0.5 p-1"
     >
       <IconButton
+        label="Add a block"
+        shortcut="A"
+        disabled={locked}
+        onClick={() => editor.startAdding({})}
+      >
+        <Plus />
+      </IconButton>
+      <IconButton
         label={hand ? "Select with a drag" : "Move with a drag"}
+        shortcut={hand ? "V" : "H"}
         aria-pressed={hand}
         onClick={() => onHand(!hand)}
       >
@@ -126,6 +130,7 @@ function Bar({ hand, onHand }: { hand: boolean; onHand(hand: boolean): void }) {
       </IconButton>
       <IconButton
         label="Show everything"
+        shortcut="⇧1"
         onClick={() => void fitView({ duration: 200, padding: 40, maxZoom: 1 })}
       >
         <Maximize />
@@ -143,8 +148,16 @@ export function WorkflowCanvas() {
   const [lines, setLines] = useState<readonly string[]>([]);
   const [hand, setHand] = useState(true);
   const [target, setTarget] = useState("");
+  const [renaming, setRenaming] = useState("");
+  const [finding, setFinding] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const adding = useEditorState((state) => state.adding);
+  // Where the pointer was last, so a block that is added or a menu that opened lands there.
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const menuAt = useRef<{ x: number; y: number } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const { screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  const { screenToFlowPosition, flowToScreenPosition, fitView, getZoom, setCenter } =
+    useReactFlow();
   const { locked } = workflow;
 
   useEffect(() => setNodes((now) => nodesOf(workflow, selected, now)), [workflow, selected]);
@@ -218,29 +231,82 @@ export function WorkflowCanvas() {
     editor.removeSelected();
   };
 
+  const fit = (ids?: readonly string[]) =>
+    void fitView({
+      duration: 200,
+      padding: 40,
+      maxZoom: 1,
+      ...(ids?.length ? { nodes: ids.map((id) => ({ id })) } : {}),
+    });
+  const showBlock = (id: string) => {
+    const { x, y } = placeOf(workflowRef.current, id);
+    void setCenter(x + blockWidth / 2, y + 60, { duration: 200, zoom: Math.max(getZoom(), 0.7) });
+  };
+  const tidyUp = () => {
+    editor.change(tidy);
+    // The blocks have to be drawn in their new places first.
+    setTimeout(() => fit(), 50);
+  };
+  const addHere = (where = pointer.current) => {
+    const box = frame.current?.getBoundingClientRect();
+    const at = where ?? (box && { x: box.left + box.width / 2, y: box.top + 120 });
+    editor.startAdding(at ? { at: screenToFlowPosition(at) } : {});
+  };
+  const rename = (id: string | undefined) => {
+    if (id && !locked && !workflow.blocks[id]?.locked) setRenaming(id);
+  };
+
+  const commands: Record<string, () => void> = {
+    z: editor.undo,
+    c: editor.copySelected,
+    x: editor.cutSelected,
+    v: editor.paste,
+    d: () => editor.duplicate(selected),
+    a: () => editor.select(Object.keys(workflow.blocks)),
+    f: () => setFinding(true),
+    enter: editor.runOrStop,
+  };
+  const shifted: Record<string, () => void> = { z: editor.redo, f: () => fit() };
+  const letters: Record<string, () => void> = {
+    delete: remove,
+    backspace: remove,
+    escape: () => {
+      setLines([]);
+      editor.select([]);
+    },
+    f2: () => rename(selected.at(-1)),
+    a: () => addHere(),
+    e: () => editor.setBlocks(selected, "enabled"),
+    l: () => editor.setBlocks(selected, "locked"),
+    h: () => setHand(true),
+    v: () => setHand(false),
+    "?": () => setShortcuts(true),
+  };
+  const moves: Record<string, { x: number; y: number }> = {
+    arrowup: { x: 0, y: -1 },
+    arrowdown: { x: 0, y: 1 },
+    arrowleft: { x: -1, y: 0 },
+    arrowright: { x: 1, y: 0 },
+  };
+
   const onKeyDown = (event: React.KeyboardEvent) => {
     const at = event.target as HTMLElement;
-    if (at.closest("input, textarea, [contenteditable=true]")) return;
-    const command = event.metaKey || event.ctrlKey;
+    if (at.closest("input, textarea, [contenteditable=true], [role=dialog], [role=menu]")) return;
+    if (event.altKey) return;
     const key = event.key.toLowerCase();
-    const act =
-      key === "delete" || key === "backspace"
-        ? remove
-        : !command
-          ? undefined
-          : key === "z"
-            ? event.shiftKey
-              ? editor.redo
-              : editor.undo
-            : key === "c"
-              ? editor.copySelected
-              : key === "v"
-                ? editor.paste
-                : key === "d"
-                  ? () => editor.duplicate(selected)
-                  : key === "a"
-                    ? () => editor.select(Object.keys(workflow.blocks))
-                    : undefined;
+    const command = event.metaKey || event.ctrlKey;
+    let act: (() => void) | undefined;
+    if (command) act = (event.shiftKey ? shifted : commands)[key];
+    else if (event.shiftKey && event.code === "Digit1") act = () => fit();
+    else if (event.shiftKey && event.code === "Digit2") act = () => fit(selected);
+    else if (event.shiftKey && key === "l") act = tidyUp;
+    else if (moves[key]) {
+      const by = moves[key];
+      const far = event.shiftKey ? 24 : 4;
+      if (selected.length)
+        act = () =>
+          editor.change((now) => nudge(now, selected, { x: by.x * far, y: by.y * far }), "nudge");
+    } else if (!event.shiftKey || key === "?") act = letters[key];
     if (!act) return;
     event.preventDefault();
     event.stopPropagation();
@@ -272,128 +338,160 @@ export function WorkflowCanvas() {
     });
   };
 
-  const block = workflow.blocks[target];
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>
-        <div
-          ref={frame}
-          data-testid="workflow-canvas"
-          className="relative min-h-0 min-w-0 flex-1 bg-pane"
-          onKeyDown={onKeyDown}
-          onDragOver={(event) => {
-            if (!event.dataTransfer.types.includes(blockDrag) || locked) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "copy";
-          }}
-          onDrop={onDrop}
-        >
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={(changes) => {
-              const next = new Set(lines);
-              for (const change of changes.getByType("select"))
-                if (change.selected) next.add(change.id);
-                else next.delete(change.id);
-              setLines([...next]);
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <div
+            ref={frame}
+            data-testid="workflow-canvas"
+            // It takes focus from a click, so its keys work without a block being selected.
+            tabIndex={-1}
+            className="relative min-h-0 min-w-0 flex-1 bg-pane outline-none"
+            onPointerDownCapture={(event) => {
+              pointer.current = { x: event.clientX, y: event.clientY };
+              if (!event.currentTarget.contains(document.activeElement))
+                event.currentTarget.focus({ preventScroll: true });
             }}
-            onConnect={(line) =>
-              editor.change((now) =>
-                connect(now, {
+            onPointerMove={(event) => {
+              pointer.current = { x: event.clientX, y: event.clientY };
+            }}
+            onPointerLeave={() => {
+              pointer.current = null;
+            }}
+            onKeyDown={onKeyDown}
+            onDragOver={(event) => {
+              if (!event.dataTransfer.types.includes(blockDrag) || locked) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "copy";
+            }}
+            onDrop={onDrop}
+          >
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={(changes) => {
+                const next = new Set(lines);
+                for (const change of changes.getByType("select"))
+                  if (change.selected) next.add(change.id);
+                  else next.delete(change.id);
+                setLines([...next]);
+              }}
+              onConnect={(line) =>
+                editor.change((now) =>
+                  connect(now, {
+                    source: line.source,
+                    target: line.target,
+                    sourceHandle: line.sourceHandle ?? "source",
+                  }),
+                )
+              }
+              onConnectEnd={(event, { fromHandle, toNode }) => {
+                // A line let go over nothing asks which block it leads to.
+                if (locked || toNode || fromHandle?.type !== "source") return;
+                const end = "changedTouches" in event ? event.changedTouches[0] : event;
+                if (!end) return;
+                editor.startAdding({
+                  at: screenToFlowPosition({ x: end.clientX, y: end.clientY }),
+                  after: { source: fromHandle.nodeId, sourceHandle: fromHandle.id ?? "source" },
+                });
+              }}
+              isValidConnection={(line) =>
+                mayConnect(workflow, {
                   source: line.source,
                   target: line.target,
                   sourceHandle: line.sourceHandle ?? "source",
-                }),
-              )
-            }
-            isValidConnection={(line) =>
-              mayConnect(workflow, {
-                source: line.source,
-                target: line.target,
-                sourceHandle: line.sourceHandle ?? "source",
-              })
-            }
-            onNodeDragStop={(_, __, moved) =>
-              editor.change((now) =>
-                dropBlocks(
-                  now,
-                  moved.map(({ id, position }) => ({ id, position })),
-                ),
-              )
-            }
-            onNodeContextMenu={(_, node) => {
-              setTarget(node.id);
-              if (!selected.includes(node.id)) editor.select([node.id]);
-            }}
-            onPaneContextMenu={() => setTarget("")}
-            nodesDraggable={!locked}
-            nodesConnectable={!locked}
-            panOnDrag={hand ? true : [1]}
-            selectionOnDrag={!hand}
-            selectionMode={SelectionMode.Partial}
-            panOnScroll
-            deleteKeyCode={null}
-            connectionRadius={32}
-            minZoom={0.1}
-            maxZoom={2}
-            fitView
-            fitViewOptions={{ padding: 40, maxZoom: 1 }}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background gap={24} size={1.5} color="var(--color-charcoal-border)" />
-            <Panel position="bottom-left">
-              <Bar hand={hand} onHand={setHand} />
-            </Panel>
-          </ReactFlow>
-        </div>
-      </ContextMenuTrigger>
-      <ContextMenuContent>
-        {block ? (
-          <>
-            {block.type === "note" ? null : (
-              <>
-                <MenuItem
-                  icon={Play}
-                  label={isTrigger(block.type) ? "Run" : "Run up to here"}
-                  onSelect={() =>
-                    void editor.run(
-                      isTrigger(block.type) ? { from: block.id } : { until: block.id },
-                    )
-                  }
-                />
-                <MenuItem
-                  icon={Power}
-                  label={block.enabled ? "Turn off" : "Turn on"}
-                  onSelect={() =>
-                    editor.change((now) => changeBlock(now, block.id, { enabled: !block.enabled }))
-                  }
-                />
-                <MenuSeparator />
-              </>
-            )}
-            <MenuItem icon={Copy} label="Copy" shortcut="⌘C" onSelect={editor.copySelected} />
-            <MenuItem
-              icon={LayoutGrid}
-              label="Duplicate"
-              shortcut="⌘D"
-              onSelect={() => editor.duplicate(selected)}
-            />
-            <MenuItem icon={Trash2} label="Delete" danger disabled={locked} onSelect={remove} />
-          </>
-        ) : (
-          <>
-            <MenuItem icon={Undo2} label="Undo" shortcut="⌘Z" onSelect={editor.undo} />
-            <MenuItem icon={Redo2} label="Redo" shortcut="⇧⌘Z" onSelect={editor.redo} />
-            <MenuSeparator />
-            <MenuItem icon={ClipboardPaste} label="Paste" shortcut="⌘V" onSelect={editor.paste} />
-            <MenuItem icon={LayoutGrid} label="Tidy up" onSelect={() => editor.change(tidy)} />
-          </>
-        )}
-      </ContextMenuContent>
-    </ContextMenu>
+                })
+              }
+              onNodeDragStop={(_, __, moved) =>
+                editor.change((now) =>
+                  dropBlocks(
+                    now,
+                    moved.map(({ id, position }) => ({ id, position })),
+                  ),
+                )
+              }
+              onNodeContextMenu={(_, node) => {
+                setTarget(node.id);
+                if (!selected.includes(node.id)) editor.select([node.id]);
+              }}
+              onPaneContextMenu={(event) => {
+                menuAt.current = { x: event.clientX, y: event.clientY };
+                setTarget("");
+              }}
+              nodesDraggable={!locked}
+              nodesConnectable={!locked}
+              panOnDrag={hand ? true : [1]}
+              selectionOnDrag={!hand}
+              selectionMode={SelectionMode.Partial}
+              panOnScroll
+              deleteKeyCode={null}
+              connectionRadius={32}
+              minZoom={0.1}
+              maxZoom={2}
+              fitView
+              fitViewOptions={{ padding: 40, maxZoom: 1 }}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background gap={24} size={1.5} color="var(--color-charcoal-border)" />
+              <Panel position="bottom-left">
+                <Bar hand={hand} onHand={setHand} />
+              </Panel>
+            </ReactFlow>
+            {finding ? (
+              <CanvasFind
+                onShow={showBlock}
+                onClose={() => {
+                  setFinding(false);
+                  frame.current?.focus({ preventScroll: true });
+                }}
+              />
+            ) : null}
+          </div>
+        </ContextMenuTrigger>
+        <CanvasMenu
+          target={target}
+          onRename={rename}
+          onRemove={remove}
+          onAdd={() => addHere(menuAt.current)}
+          onFind={() => setFinding(true)}
+          onTidy={tidyUp}
+          onFit={() => fit()}
+          onShortcuts={() => setShortcuts(true)}
+        />
+      </ContextMenu>
+      {adding ? (
+        <BlockPicker
+          after={Boolean(adding.after || adding.edge)}
+          onClose={() => editor.startAdding(null)}
+          onPick={({ type, name }) =>
+            editor.change((now) => {
+              const last = editor.store.getState().selected.at(-1);
+              const made =
+                adding.at || adding.after || adding.edge
+                  ? addAt(now, { type, name }, adding)
+                  : addAfter(now, { type, name }, last);
+              requestAnimationFrame(() => editor.select([made.id], "editor"));
+              return made.workflow;
+            })
+          }
+        />
+      ) : null}
+      {renaming && workflow.blocks[renaming] ? (
+        <RenameItemDialog
+          key={renaming}
+          title="Rename block"
+          initialName={workflow.blocks[renaming].name}
+          onConfirm={async (name) => editor.change((now) => renameBlock(now, renaming, name))}
+          onClose={() => setRenaming("")}
+        />
+      ) : null}
+      {shortcuts ? (
+        <ShortcutsDialog groups={canvasShortcuts} onClose={() => setShortcuts(false)} />
+      ) : null}
+    </>
   );
 }

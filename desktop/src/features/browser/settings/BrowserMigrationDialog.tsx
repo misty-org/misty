@@ -17,7 +17,7 @@ import {
   Text,
   notify,
   type MigrationSourceItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   closeMigrationModal,
   markMigrationBatchUndone,
@@ -25,7 +25,7 @@ import {
   registerMigrationUndoHandler,
   useMigrationModalStore,
 } from "@/features/migrations";
-import { changeLibrary } from "@/features/browser/place/browser_tabs";
+import { changeLibrary } from "@/features/browser/place/browserTabs";
 import { invoke } from "@/native/invoke";
 import { errorText } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -36,12 +36,12 @@ import {
   type BrowserProfileDataResponse,
   type DiscoveredBrowserProfile,
   type ImportedBrowserBookmark,
-} from "./browser_migration";
+} from "./browserMigration";
 import {
   importBrowserCookies,
   listCookieBrowserSources,
   type CookieBrowserSource,
-} from "./browser_profiles";
+} from "./browserProfiles";
 
 const HTML_FALLBACK_ID = "__netscape_html__";
 

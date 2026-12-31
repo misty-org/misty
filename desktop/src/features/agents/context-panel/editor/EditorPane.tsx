@@ -3,14 +3,14 @@ import { EditorSelection } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button, PaneLoading, Text, WorkspaceHtmlPreview } from "@misty/ui";
-import { errorText } from "@/features/agents/context-panel/project_api";
-import type { FileContent } from "@/features/agents/context-panel/files/files_api";
-import { fileName, useFilesStore } from "@/features/agents/context-panel/files/files_store";
+import { Button, PaneLoading, Text, WorkspaceHtmlPreview } from "@misty-ui/desktop";
+import { errorText } from "@/features/agents/context-panel/projectApi";
+import type { FileContent } from "@/features/agents/context-panel/files/filesApi";
+import { fileName, useFilesStore } from "@/features/agents/context-panel/files/filesStore";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
-import { useEditorReveal } from "./editor_reveal";
-import { editorBinding, useEditorScope, privateEditorKey, privateOrHandled } from "./editor_scope";
-import { useEditorWordWrap } from "./editor_settings";
+import { useEditorReveal } from "./editorReveal";
+import { editorBinding, useEditorScope, privateEditorKey, privateOrHandled } from "./editorScope";
+import { useEditorWordWrap } from "./editorSettings";
 import { FilePreviewPane } from "./FilePreviewPane";
 import {
   EditorSearchPanel,
@@ -21,17 +21,17 @@ import {
   clearEditorSearchQuery,
   createEditorSearchExtensions,
   type EditorSearchKeymapActions,
-} from "./editor_search";
+} from "./editorSearch";
 import {
   canPreviewFile,
   isHtmlFile,
   isMarkdownFile,
   opensInPreview,
   type EditorViewMode,
-} from "./editor_view_mode";
-import { useDocumentTheme } from "./use_document_theme";
-import { useFileLanguage } from "./use_file_language";
-import { useEditorNavigation, type WorkspaceEditorBinding } from "./workspace_editor_navigation";
+} from "./editorViewMode";
+import { useDocumentTheme } from "./useDocumentTheme";
+import { useFileLanguage } from "./useFileLanguage";
+import { useEditorNavigation, type WorkspaceEditorBinding } from "./workspaceEditorNavigation";
 import { WorkspaceEditorCommands } from "./WorkspaceEditorCommands";
 import {
   BASIC_SETUP,
@@ -40,7 +40,7 @@ import {
   IS_MAC,
   LINE_SELECTION,
   PANEL_THEME,
-} from "./editor_pane_setup";
+} from "./editorPaneSetup";
 import { FileEditorHeader } from "./FileEditorHeader";
 import { HtmlPreview } from "./HtmlPreview";
 import { MarkdownPreview } from "./MarkdownPreview";
@@ -78,7 +78,7 @@ export default function EditorPane({ path }: { path: string }) {
   );
 }
 
-export type { WorkspaceEditorBinding } from "./workspace_editor_navigation";
+export type { WorkspaceEditorBinding } from "./workspaceEditorNavigation";
 
 export function FileEditor({
   workspace: input,

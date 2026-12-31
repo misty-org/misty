@@ -1,21 +1,21 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/platform/native_invoke", () => ({
+vi.mock("@/shared/platform/nativeInvoke", () => ({
   invoke: vi.fn(() => new Promise(() => undefined)),
 }));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(() => Promise.resolve()) }));
-vi.mock("@misty/work/calls/call_store", async () => {
+vi.mock("@misty/work/calls/callStore", async () => {
   const { create } = await import("zustand");
   return { useCallStore: create(() => ({ audio: null as unknown })) };
 });
 
-import { RailAudioControls } from "@misty/ui";
-import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audio_devices";
+import { RailAudioControls } from "@misty-ui/desktop";
+import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audioDevices";
 import { CallAudioControls } from "./CallAudioControls";
-import { savedCallDevice, useSavedCallAudio, useSavedNoiseReduction } from "./call_devices";
-import { provideCalls, type CallHome } from "@misty/work/calls/call_home";
-import { useCallStore } from "@misty/work/calls/call_store";
+import { savedCallDevice, useSavedCallAudio, useSavedNoiseReduction } from "./callDevices";
+import { provideCalls, type CallHome } from "@misty/work/calls/callHome";
+import { useCallStore } from "@misty/work/calls/callStore";
 
 provideCalls({
   audio: useSavedCallAudio,

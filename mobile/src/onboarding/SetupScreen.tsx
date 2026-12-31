@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAccount } from "@/model/account_store";
+import { useAccount } from "@/model/accountStore";
 import { ComputerStep } from "./ComputerStep";
 import { NotificationsStep } from "./NotificationsStep";
 import { SpaceStep } from "./SpaceStep";

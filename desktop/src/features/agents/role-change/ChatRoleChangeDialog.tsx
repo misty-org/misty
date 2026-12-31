@@ -19,15 +19,15 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+} from "@misty-ui/desktop";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 import {
   changeChatRole,
   getChatRole,
   undoChatRoleChange,
   type ChatRoleKind,
   type ChatRoleRecord,
-} from "./chat_role_change";
+} from "./chatRoleChange";
 
 export interface ParentThreadChoice {
   id: string;

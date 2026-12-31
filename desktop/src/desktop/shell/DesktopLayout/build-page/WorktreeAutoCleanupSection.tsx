@@ -14,17 +14,17 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   DesktopSettingsRow as Row,
   DesktopSettingsSection as Section,
   useWorktreeDefaults,
 } from "@/features/settings";
-import { worktreePrefix } from "@misty/work/workspaces/worktree_names";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
-import { useRepositoryRegistry, type LocalRepositoryEntry } from "./repository_registry";
-import { runAutoCleanupPass } from "./worktree_auto_cleanup";
-import type { RepoWorktreeGroup } from "./worktree_inventory";
+import { worktreePrefix } from "@misty/work/workspaces/worktreeNames";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
+import { useRepositoryRegistry, type LocalRepositoryEntry } from "./repositoryRegistry";
+import { runAutoCleanupPass } from "./worktreeAutoCleanupHelpers";
+import type { RepoWorktreeGroup } from "./worktreeInventory";
 import {
   clearWorktreeCleanupHistory,
   normalizeRepoKey,
@@ -33,7 +33,7 @@ import {
   useRepoWorktreePrefixes,
   useWorktreeAutoCleanupSettings,
   useWorktreeCleanupHistory,
-} from "./worktree_prefs";
+} from "./worktreePrefs";
 import { failureText } from "./worktrees";
 
 const PRESET_DAYS = ["7", "14", "30", "60", "90"] as const;

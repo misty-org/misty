@@ -1,4 +1,4 @@
-import { ChoiceRow } from "@misty/ui-native";
+import { ChoiceRow } from "@misty-ui/mobile";
 import { Bluetooth, Headphones, Smartphone, Volume2 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { create } from "zustand";

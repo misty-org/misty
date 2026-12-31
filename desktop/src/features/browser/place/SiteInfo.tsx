@@ -17,9 +17,9 @@ import {
   Popover,
   PopoverContent,
   Text,
-} from "@misty/ui";
-import { confirmAction } from "@/shared/lib/confirm_action";
-import type { WebTab } from "./browser_tabs";
+} from "@misty-ui/desktop";
+import { confirmAction } from "@/shared/lib/confirmAction";
+import type { WebTab } from "./browserTabs";
 import {
   clearSiteData,
   listSiteSettings,
@@ -28,7 +28,7 @@ import {
   type SettingValue,
   type SiteSetting,
 } from "./permissions";
-import { reloadPage, useLivePage } from "./web_pages";
+import { reloadPage, useLivePage } from "./webPages";
 
 const rows: Record<string, { label: string; icon: LucideIcon }> = {
   camera: { label: "Camera", icon: Camera },

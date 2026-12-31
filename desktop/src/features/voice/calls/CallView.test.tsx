@@ -3,7 +3,10 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
-vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
+vi.mock("@misty-ui/desktop", async (original) => ({
+  ...(await original<object>()),
+  notify: ui.notify,
+}));
 const spaces = vi.hoisted(() => ({ can: false }));
 vi.mock("@/features/spaces", async (original) => ({
   ...(await original<object>()),
@@ -15,14 +18,14 @@ vi.mock("@/features/account", () => ({
   useUserStore: (select: (state: { me: { id: string; username: string } }) => unknown) =>
     select({ me: { id: "me", username: "Mia" } }),
 }));
-vi.mock("./call_devices", async (original) => ({
+vi.mock("./callDevices", async (original) => ({
   ...(await original<object>()),
   useCallDevices: () => [],
 }));
 
 import { CallFullscreen, CallMiniPlayer, CallStageView } from "./CallView";
-import { useCallSession, type CallWhere } from "./call_session_store";
-import type { CallControls, CallPerson, CallVideo } from "@misty/work/calls/call_types";
+import { useCallSession, type CallWhere } from "./callSessionStore";
+import type { CallControls, CallPerson, CallVideo } from "@misty/work/calls/callTypes";
 
 const video = () =>
   ({ attach: vi.fn(), detach: vi.fn() }) as unknown as CallVideo & {

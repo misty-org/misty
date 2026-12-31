@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
-import { PaneLoading } from "@misty/ui";
+import { PaneLoading } from "@misty-ui/desktop";
 import type { Space } from "@/features/spaces/api/dto/core";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 import { TaskPanel } from "./TaskPanel";
 import { taskViews } from "./TaskViewSetup";
 import { TasksDialogs } from "./TasksDialogs";
-import { useTaskPageActions } from "./use_task_page_actions";
-import { useTaskPageGroups } from "./use_task_page_groups";
-import { useTasksPageState } from "./use_tasks_page_state";
+import { useTaskPageActions } from "./useTaskPageActions";
+import { useTaskPageGroups } from "./useTaskPageGroups";
+import { useTasksPageState } from "./useTasksPageState";
 
 const nothing = () => undefined;
 

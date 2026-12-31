@@ -1,10 +1,10 @@
-import { EmptyState, FormBody, IconButton, PageHeader } from "@misty/ui-native";
+import { EmptyState, FormBody, IconButton, PageHeader } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RefreshCw } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBots, useBotSync } from "@/model/bot_store";
+import { useBots, useBotSync } from "@/model/botStore";
 import type { Pages } from "@/shell/pages";
 import { AuditPart } from "./AuditPart";
 import { ExchangesPart } from "./ExchangesPart";
@@ -26,7 +26,14 @@ export function PartScreen({ route, navigation }: NativeStackScreenProps<Pages, 
   };
   return (
     <View className="flex-1 bg-charcoal-bg">
-      <PageHeader title={titles[part]} line={bot?.name} onBack={navigation.goBack} actions={bot ? <IconButton label="Refresh" icon={RefreshCw} onPress={refresh} /> : undefined} />
+      <PageHeader
+        title={titles[part]}
+        line={bot?.name}
+        onBack={navigation.goBack}
+        actions={
+          bot ? <IconButton label="Refresh" icon={RefreshCw} onPress={refresh} /> : undefined
+        }
+      />
       {!bot ? (
         <EmptyState title="This Bot was deleted" />
       ) : (

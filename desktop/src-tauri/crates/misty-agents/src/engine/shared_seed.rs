@@ -63,17 +63,6 @@ pub fn sharing_problem(engine: EngineKind) -> Option<String> {
     })
 }
 
-/// The context sizes agents start with, for when no turn has said it yet.
-fn usual_context(engine: EngineKind) -> u64 {
-    match engine {
-        EngineKind::Claude => 200_000,
-        EngineKind::Codex => 256_000,
-        EngineKind::GEMINI | EngineKind::AGY => 1_000_000,
-        EngineKind::GROK => 256_000,
-        _ => 128_000,
-    }
-}
-
 /// How many characters of a shared chat this agent may start with. What it said about its own context in an earlier
 /// turn counts more than what is usual.
 pub fn seed_budget(engine: EngineKind, turns: &[SharedTurn]) -> usize {
@@ -88,7 +77,10 @@ pub fn seed_budget(engine: EngineKind, turns: &[SharedTurn]) -> usize {
                 .find_map(|event| event["payload"]["usage"]["contextWindow"].as_u64())
         })
         .filter(|window| *window > 0);
-    let window = usize::try_from(said.unwrap_or_else(|| usual_context(engine))).unwrap_or(0);
+    let window = usize::try_from(
+        said.unwrap_or_else(|| crate::engine::providers::of(engine).usual_context()),
+    )
+    .unwrap_or(0);
     (window / CONTEXT_SHARE)
         .saturating_mul(CHARS_PER_TOKEN)
         .clamp(LEAST_BUDGET, MOST_BUDGET)

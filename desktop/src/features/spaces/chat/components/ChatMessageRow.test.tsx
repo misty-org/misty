@@ -25,11 +25,11 @@ vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   isJumbo: () => false,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { usePinnedStore } from "./pinned_store";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { usePinnedStore } from "./pinnedStore";
 import { MessageRow } from "./ChatMessageRow";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
-import { handlers, message } from "./chat_message_list.test_support";
+import { handlers, message } from "./chatMessageList.testSupport";
 
 beforeEach(() => {
   api.personAvatar.mockRejectedValue(new Error("none"));

@@ -13,8 +13,8 @@ vi.mock("@/api/client/session", () => ({
   readAPISessionGeneration: () => mocks.generation,
   isAPISessionTransitioning: () => false,
 }));
-vi.mock("./workspace_recovery_platform", () => ({ nativeWorkspaceRecoveryEnabled: () => true }));
-vi.mock("./native_workspace_recovery", () => ({
+vi.mock("./workspaceRecoveryPlatform", () => ({ nativeWorkspaceRecoveryEnabled: () => true }));
+vi.mock("./nativeWorkspaceRecovery", () => ({
   restoreNativeWorkspace: mocks.restore,
   continueWithTemporaryWorkspace: mocks.temporary,
   useWorkspaceRecoveryState: create(() => ({
@@ -24,8 +24,8 @@ vi.mock("./native_workspace_recovery", () => ({
     issue: "Disk unavailable" as string | null,
   })),
 }));
-import { useWorkspaceRecoveryState } from "./native_workspace_recovery";
-import { useWorkspaceRecoveryRetry } from "./use_workspace_recovery_retry";
+import { useWorkspaceRecoveryState } from "./nativeWorkspaceRecovery";
+import { useWorkspaceRecoveryRetry } from "./useWorkspaceRecoveryRetry";
 function View() {
   useWorkspaceRecoveryRetry("a");
   return (

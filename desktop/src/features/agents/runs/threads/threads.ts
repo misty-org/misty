@@ -49,6 +49,8 @@ export type ThreadNews =
   /** Everything of a thread that isn't over. */
   | { type: "queue"; thread: string; tickets: ThreadTicket[] }
   | { type: "removed"; ticket: string; thread: string }
+  /** Something that went on in the background of a turn that is over ended too. */
+  | { type: "step_ended"; ticket: string; thread: string }
   /** The host is there again, and anything may have happened meanwhile. */
   | { type: "connected" }
   /** A turn that began without this app can be followed now. */

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { WorkbenchItem } from "@misty/ui";
+import type { WorkbenchItem } from "@misty-ui/desktop";
 import { LinkRepositoryDialog, NewTeamDialog } from "./NewTeamDialog";
 import { NewProjectDialog } from "./NewProjectDialog";
 import { NewTaskDialog } from "./NewTaskDialog";
@@ -16,12 +16,12 @@ import {
 import { JumpDialog, TaskShortcutsDialog } from "./TaskShortcuts";
 import { ViewDialog } from "./ViewDialog";
 import { WorkDraftDialog } from "./WorkDraftDialog";
-import { lastMadeIn } from "./task_scope";
-import { tasksAPI } from "./tasks_api";
-import type { TaskPageActions } from "./use_task_page_actions";
-import type { TasksPageState } from "./use_tasks_page_state";
-import { taskPrompt } from "@misty/work/tasks/task_prompt";
-import type { SpaceTeam, SpaceTask } from "@misty/work/tasks/task_types";
+import { lastMadeIn } from "./taskScope";
+import { tasksAPI } from "./tasksApi";
+import type { TaskPageActions } from "./useTaskPageActions";
+import type { TasksPageState } from "./useTasksPageState";
+import { taskPrompt } from "@misty/work/tasks/taskPrompt";
+import type { SpaceTeam, SpaceTask } from "@misty/work/tasks/taskTypes";
 
 const jumps = {
   team: { title: "Open a team", of: teamPlaces },

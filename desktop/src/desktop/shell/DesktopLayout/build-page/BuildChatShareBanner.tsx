@@ -1,9 +1,9 @@
 import { Eye } from "lucide-react";
-import { Badge, Button, Text } from "@misty/ui";
-import { formatViewerNames } from "@misty/work/spaces/shared_build_chats";
+import { Badge, Button, Text } from "@misty-ui/desktop";
+import { formatViewerNames } from "@misty/work/spaces/sharedBuildChats";
 import { SharedBuildFaces, SharedBuildHistory } from "./shared/SharedBuildTogether";
 import { SharedFace } from "./shared/SharedFaces";
-import type { useBuildChatSharing } from "./use_build_chat_sharing";
+import type { useBuildChatSharing } from "./useBuildChatSharing";
 
 /** Over a shared chat: who it is shared with, and the way to change or end that. */
 export function BuildChatShareBanner({

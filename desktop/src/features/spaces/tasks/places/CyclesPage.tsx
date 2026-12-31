@@ -9,13 +9,13 @@ import {
   RingMeter,
   RowGroupSection,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { cycleDays, cycleName, cyclesInOrder, shareOf } from "@misty/work/tasks/cycles";
-import type { TeamCycle } from "@misty/work/tasks/project_types";
+import type { TeamCycle } from "@misty/work/tasks/projectTypes";
 import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
 import { CycleIcon } from "@/features/spaces/tasks/ToneIcon";
-import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
 /** How much of a cycle is done, as a ring and its count. */
@@ -110,7 +110,7 @@ export function CyclesPage({ s, lead }: { s: TasksPageState; lead?: ReactNode })
           fieldLabel="Name"
           initialName={renaming.name || cycleName(renaming)}
           onConfirm={async (name) => {
-            await tasksAPI.renameCycle(s.place, renaming.id, name);
+            await tasksAPI.updateCycle(s.place, renaming.id, { name });
             work.reload(["cycles"]);
           }}
           onClose={() => setRenaming(null)}

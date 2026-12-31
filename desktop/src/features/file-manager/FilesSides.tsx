@@ -12,11 +12,11 @@ import {
   Surface,
   TabStrip,
   type SplitPanesHandle,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { ShortcutText, useShortcutLabel } from "@/features/shortcuts";
 import type { FrameSlots } from "./FilesFrame";
 import { FilesPane, NO_SLOTS, type PaneSlots } from "./FilesPane";
-import { typedPath } from "./views/browser_parts";
+import { typedPath } from "./views/browserParts";
 import { PlaceIcon, placeName } from "./sidebar/PlaceIcon";
 import {
   EVEN_SPLIT,
@@ -25,9 +25,9 @@ import {
   useTabsStore,
   type FilesSide,
   type FilesTab,
-} from "./store/tabs_store";
-import { useAlbums } from "./views/use_albums";
-import { usePlacesStore } from "./sidebar/use_files_places";
+} from "./store/tabsStore";
+import { useAlbums } from "./views/useAlbums";
+import { usePlacesStore } from "./sidebar/useFilesPlaces";
 
 const LEAST_SHARE = 25;
 

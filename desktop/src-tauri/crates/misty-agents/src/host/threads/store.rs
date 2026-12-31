@@ -10,6 +10,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, Transact
 use serde_json::Value;
 
 use super::ticket::{Setup, State, Ticket, Work, WrittenBy};
+use super::transcript::with_steps_cut_off;
 
 const COLUMNS: &str =
     "id, account, thread, engine, folder, state, why, held, position, written_by, device,
@@ -487,6 +488,18 @@ impl TicketStore {
         })
     }
 
+    /// Changes what a turn that is over says, and nothing about its ticket.
+    pub(crate) fn change_document(&self, ticket: &Ticket, document: &str) -> Result<(), String> {
+        self.write(|db| {
+            db.execute(
+                "UPDATE conversation_turns SET document = ?4, change = change + 1
+                 WHERE account = ?1 AND conversation = ?2 AND id = ?3 AND document <> ?4",
+                params![ticket.account, ticket.thread, ticket.id, document],
+            )
+            .map(|_| ())
+        })
+    }
+
     /// Takes back the turn of a ticket that didn't start after all.
     pub(crate) fn unsave_turn(&self, ticket: &Ticket) -> Result<(), String> {
         self.write(|db| {
@@ -667,6 +680,35 @@ impl TicketStore {
         let mut turns: Vec<SavedTurn> = rows.collect::<rusqlite::Result<_>>().map_err(text)?;
         turns.reverse();
         Ok(turns)
+    }
+
+    /// Ends what still went on in the background of turns that were over when this program last ended. Its agents'
+    /// programs are gone with it.
+    pub(crate) fn cut_off_steps(&self) -> Result<(), String> {
+        self.write(|db| {
+            let left: Vec<(String, String, String, String)> = db
+                .prepare(
+                    r#"SELECT c.account, c.conversation, c.id, c.document
+                       FROM tickets t JOIN conversation_turns c
+                         ON c.account = t.account AND c.conversation = t.thread AND c.id = t.id
+                       WHERE t.state IN ('done', 'failed', 'stopped', 'unknown')
+                         AND instr(c.document, '"status":"running"') > 0"#,
+                )?
+                .query_map([], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+            for (account, thread, id, document) in left {
+                if let Some(document) = with_steps_cut_off(&document) {
+                    db.execute(
+                        "UPDATE conversation_turns SET document = ?4, change = change + 1
+                         WHERE account = ?1 AND conversation = ?2 AND id = ?3",
+                        params![account, thread, id, document],
+                    )?;
+                }
+            }
+            Ok(())
+        })
     }
 
     pub(crate) fn tidy_up(&self) -> Result<(), String> {

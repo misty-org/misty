@@ -21,12 +21,12 @@ import {
   PaneLoading,
   Surface,
   Text,
-} from "@misty/ui";
-import { pageFromState } from "@misty/ui/page";
+} from "@misty-ui/desktop";
+import { pageFromState } from "@misty-ui/desktop/page";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { readPageFile } from "@/features/spaces/page/page_codec";
-import { roomOf } from "@/features/spaces/rooms/room_kinds";
-import type { Artifact, ArtifactVersion } from "./artifact_types";
+import { readPageFile } from "@/features/spaces/page/pageCodec";
+import { roomOf } from "@/features/spaces/rooms/roomKinds";
+import type { Artifact, ArtifactVersion } from "./artifactTypes";
 
 function extractYjsPlainText(doc: Y.Doc): string {
   const title = String(doc.getMap<unknown>("meta").get("title") ?? "").trim();

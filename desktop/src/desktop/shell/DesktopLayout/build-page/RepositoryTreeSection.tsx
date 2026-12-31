@@ -1,7 +1,7 @@
-import { notify } from "@misty/ui";
+import { notify } from "@misty-ui/desktop";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { readWorkspaceFolder } from "./workspaces/workspace_folder";
-import { addLocalRepository } from "./repository_registry";
+import { readWorkspaceFolder } from "./workspaces/workspaceFolder";
+import { addLocalRepository } from "./repositoryRegistry";
 import { failureText } from "./worktrees";
 
 export async function admitLocalFolder(account: string, scope: string, rawPath: string) {

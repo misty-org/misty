@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Button, CodeBlock, PaneLoading, StepPage, Text } from "@misty/ui";
+import { Button, CodeBlock, PaneLoading, StepPage, Text } from "@misty-ui/desktop";
 import { Problems } from "@/features/server-setup/Problems";
 import { ServerAddressField } from "@/features/server-setup/ServerAddressField";
-import { serverWizard } from "@/features/server-setup/server_wizard";
-import type { SetupStepProps } from "@/features/server-setup/setup_step_props";
-import { useServerAddress } from "@/features/server-setup/use_server_address";
+import { serverWizard } from "@/features/server-setup/serverWizard";
+import type { SetupStepProps } from "@/features/server-setup/setupStepProps";
+import { useServerAddress } from "@/features/server-setup/useServerAddress";
 import { errorText } from "@/shared/lib/format";
 
 /** The key a provider asks for, so this computer can sign in to the new server. */

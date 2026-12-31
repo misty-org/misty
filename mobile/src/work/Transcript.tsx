@@ -1,28 +1,53 @@
-import { expandWorkflowSkillPrompt } from "@misty/work/composer/workflow_skills";
-import { detectChatDeviceMarkers } from "@misty/work/conversation/device_markers";
-import { withReplyQuote } from "@misty/work/conversation/reply_quote";
-import { engineName } from "@misty/work/engines/engine_names";
-import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
-import type { PlanAnswer, RequestAnswer } from "@misty/work/host/host_types";
-import type { QueuedMessage } from "@misty/work/host/queued_messages";
-import { planTitle } from "@misty/work/plans/plan_review";
-import { canShareBuildChat, formatViewerNames, type SharedBuildChatViewer } from "@misty/work/spaces/shared_build_chats";
-import { planWaiting, questionWaiting } from "@misty/work/turns/turn_view";
-import { afterSheet, BottomSheet, Button, ComposerContext, EmptyState, IconButton, KeyboardPage, Notice, OptionRow, PageHeader, PaneLoading, Text, keyboardDismissMode } from "@misty/ui-native";
+import { expandWorkflowSkillPrompt } from "@misty/work/composer/workflowSkills";
+import { detectChatDeviceMarkers } from "@misty/work/conversation/deviceMarkers";
+import { withReplyQuote } from "@misty/work/conversation/replyQuote";
+import { engineName } from "@misty/work/engines/engineNames";
+import type { ConversationTurn } from "@misty/work/conversation/savedTurns";
+import type { PlanAnswer, RequestAnswer } from "@misty/work/host/hostTypes";
+import type { QueuedMessage } from "@misty/work/host/queuedMessages";
+import { planTitle } from "@misty/work/plans/planReview";
+import {
+  canShareBuildChat,
+  formatViewerNames,
+  type SharedBuildChatViewer,
+} from "@misty/work/spaces/sharedBuildChats";
+import { planWaiting, questionWaiting } from "@misty/work/turns/turnView";
+import {
+  afterSheet,
+  BottomSheet,
+  Button,
+  ComposerContext,
+  EmptyState,
+  IconButton,
+  KeyboardPage,
+  Notice,
+  OptionRow,
+  PageHeader,
+  PaneLoading,
+  Text,
+  keyboardDismissMode,
+} from "@misty-ui/mobile";
 import { Ellipsis, FileDiff } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ScrollView, View, type TextInputInstance } from "react-native";
-import { useAgents, useAgentSettings } from "@/model/agent_store";
-import { currentSpaceId } from "@/model/chat_store";
-import { useDeviceTrust } from "@/model/device_trust_store";
-import { fileOfSent, useDraftFiles } from "@/model/draft_files";
-import { useOnScreen } from "@/model/on_screen";
-import { useSharedBuildChats } from "@/model/shared_build_chats_store";
-import { useTogether } from "@/model/shared_build_work";
+import { useAgents, useAgentSettings } from "@/model/agentStore";
+import { currentSpaceId } from "@/model/chatStore";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
+import { fileOfSent, useDraftFiles } from "@/model/draftFiles";
+import { useOnScreen } from "@/model/onScreen";
+import { useSharedBuildChats } from "@/model/sharedBuildChatsStore";
+import { useTogether } from "@/model/sharedBuildWork";
 import { usePlace, useStore, type Message } from "@/model/store";
-import { readTurn } from "@/model/turn_reading";
+import { readTurn } from "@/model/turnReading";
 import type { Conversation } from "@/model/types";
-import { filesOfUnsent, removeUnsent, retryUnsent, textOfUnsent, useUnsentOf, type Unsent } from "@/model/unsent_store";
+import {
+  filesOfUnsent,
+  removeUnsent,
+  retryUnsent,
+  textOfUnsent,
+  useUnsentOf,
+  type Unsent,
+} from "@/model/unsentStore";
 import { SharedBuildHistory } from "@/shared/SharedBuildFoot";
 import type { PagesNavigation } from "@/shell/pages";
 import { KeptWorkspace } from "@/workspaces/KeptWorkspace";
@@ -35,7 +60,7 @@ import { ForceStop } from "./ForceStop";
 import { ForkConversationSheet } from "./ForkConversationSheet";
 import { Turn } from "./Turn";
 import { UnsentMessage } from "./UnsentMessage";
-import { useFollowing } from "./use_following";
+import { useFollowing } from "./useFollowing";
 import { WaitingMessage } from "./WaitingMessage";
 
 const shownAtOnce = 20;
@@ -74,12 +99,31 @@ function sharedWords(viewers: readonly SharedBuildChatViewer[]) {
 }
 
 /** A conversation as it is read and written: its turns, what waits, and the message box. */
-export function Transcript({ conversation, navigation, ask: asks, bot }: { conversation: Conversation; navigation: PagesNavigation; /** What Misty itself has to ask, before anything else. */ ask?: ReactNode; bot?: BotLook }) {
+export function Transcript({
+  conversation,
+  navigation,
+  ask: asks,
+  bot,
+}: {
+  conversation: Conversation;
+  navigation: PagesNavigation;
+  /** What Misty itself has to ask, before anything else. */ ask?: ReactNode;
+  bot?: BotLook;
+}) {
   const { id, turns, queued } = conversation;
   const { workspace, computer } = usePlace(conversation);
   const kept = Boolean(workspace?.leftSpace);
-  const { load, loadOlder, answer, send, unsend, moveWaitingToDevice, steerWaiting, reorder, stop } =
-    useStore.getState();
+  const {
+    load,
+    loadOlder,
+    answer,
+    send,
+    unsend,
+    moveWaitingToDevice,
+    steerWaiting,
+    reorder,
+    stop,
+  } = useStore.getState();
   const trustedDevices = useDeviceTrust((state) => state.devices);
   /** The run that was asked to stop and hasn't yet, and whether its process is being ended. */
   const [stopping, setStopping] = useState<{ runId: string; forced?: boolean }>();
@@ -96,7 +140,12 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
   const [reassigningMessage, setReassigningMessage] = useState<QueuedMessage | null>(null);
   const [forkTurn, setForkTurn] = useState<ConversationTurn | null>(null);
   const [switchPrompt, setSwitchPrompt] = useState<string | null>(null);
-  const agentSettings = useAgentSettings(id, (!bot && computer?.id) || "", conversation.engine_id, id);
+  const agentSettings = useAgentSettings(
+    id,
+    (!bot && computer?.id) || "",
+    conversation.engine_id,
+    id,
+  );
   const canShare =
     !bot &&
     canShareBuildChat({
@@ -105,19 +154,29 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
       startedBy: conversation.started_by,
       archived: Boolean(conversation.archived_at),
     });
-  const shareState = useSharedBuildChats((state) => (canShare ? state.shareBySession[id] : undefined));
+  const shareState = useSharedBuildChats((state) =>
+    canShare ? state.shareBySession[id] : undefined,
+  );
   const { together } = useTogether(id, Boolean(shareState?.shared), false);
 
   useOnScreen("conversation", id);
   useEffect(() => void load(id), [id, load]);
   useEffect(() => {
-    if (canShare) void useSharedBuildChats.getState().loadShare(id).catch(() => undefined);
+    if (canShare)
+      void useSharedBuildChats
+        .getState()
+        .loadShare(id)
+        .catch(() => undefined);
   }, [canShare, id]);
 
   const last = turns.at(-1);
   // The server can have one already while its answer never came.
-  const unsent = useUnsentOf(id).filter((item) => !queued.some((message) => message.id === item.id));
-  const following = useFollowing(`${turns.length}:${last?.nextSeq ?? 0}:${queued.length}:${unsent.length}`);
+  const unsent = useUnsentOf(id).filter(
+    (item) => !queued.some((message) => message.id === item.id),
+  );
+  const following = useFollowing(
+    `${turns.length}:${last?.nextSeq ?? 0}:${queued.length}:${unsent.length}`,
+  );
   const reading = last && readTurn(last);
   const live = Boolean(reading?.live);
   const name = computer?.name ?? "Its computer";
@@ -126,7 +185,9 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
   const question = live ? reading?.view?.questions.find(questionWaiting) : undefined;
   const plan = live && planWaiting(reading?.view?.plan) ? reading?.view?.plan : undefined;
   const review = plan?.review.state === "waiting" ? plan.review.requestId : undefined;
-  const unreachable = asleep ? `${name} is asleep or offline. You can answer when it’s back.` : undefined;
+  const unreachable = asleep
+    ? `${name} is asleep or offline. You can answer when it’s back.`
+    : undefined;
 
   const attempt = useCallback(async (work: () => Promise<void>) => {
     setProblem(undefined);
@@ -158,7 +219,8 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
   );
 
   const openFile = useCallback(
-    (runId: string, path: string) => navigation.navigate("Diff", { conversationId: id, runId, path }),
+    (runId: string, path: string) =>
+      navigation.navigate("Diff", { conversationId: id, runId, path }),
     [id, navigation],
   );
   const openChanges = useCallback(
@@ -208,7 +270,9 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
     afterSheet(() => input.current?.focus());
   };
 
-  const waiting = queued.filter((message) => message.state === "waiting").map((message) => message.id);
+  const waiting = queued
+    .filter((message) => message.state === "waiting")
+    .map((message) => message.id);
   const swap = (at: number, to: number) => {
     const other = waiting[to];
     const moved = waiting[at];
@@ -219,7 +283,10 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
   const toFront = (at: number) => {
     const moved = waiting[at];
     // For the second one, moving up is the same.
-    return at > 1 && moved ? () => void attempt(() => reorder(id, [moved, ...waiting.filter((other) => other !== moved)])) : undefined;
+    return at > 1 && moved
+      ? () =>
+          void attempt(() => reorder(id, [moved, ...waiting.filter((other) => other !== moved)]))
+      : undefined;
   };
 
   const showEarlier = async () => {
@@ -238,7 +305,10 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
     following.leave();
     setShown((now) => Math.max(now, turns.length - at));
     // Turns that weren't drawn yet are given a moment to find their place.
-    setTimeout(() => following.scrollTo((places.current.get(runId) ?? 0) - 12), turns.length - at > shown ? 400 : 60);
+    setTimeout(
+      () => following.scrollTo((places.current.get(runId) ?? 0) - 12),
+      turns.length - at > shown ? 400 : 60,
+    );
   };
 
   const running = live ? last?.run.id : undefined;
@@ -253,17 +323,35 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
     if (running) setStopping({ runId: running, forced: true });
   };
   // Nothing says it stopped until its computer does.
-  const stopNotice = reading?.view?.unresponsive && !asked?.forced ? (
-    <ForceStop agent={bot?.name ?? engineName(conversation.engine_id)} onForce={force} />
-  ) : asked ? (
-    <Notice
-      message={asleep ? `Stopping when ${name} answers` : asked.forced ? `Force stopping on ${name}` : "Stopping"}
-      action={asleep || asked.forced ? undefined : { label: "Force stop", onPress: () => void attempt(force) }}
-      className="mx-3"
-    />
-  ) : null;
-  const markers = detectChatDeviceMarkers(turns, (device) => trustedDevices.find((item) => item.device_id === device)?.name || device);
-  const moved = markers.markerText ?? (markers.offlineBranchDevice ? `Continued offline on ${markers.offlineBranchDevice}` : undefined);
+  const stopNotice =
+    reading?.view?.unresponsive && !asked?.forced ? (
+      <ForceStop agent={bot?.name ?? engineName(conversation.engine_id)} onForce={force} />
+    ) : asked ? (
+      <Notice
+        message={
+          asleep
+            ? `Stopping when ${name} answers`
+            : asked.forced
+              ? `Force stopping on ${name}`
+              : "Stopping"
+        }
+        action={
+          asleep || asked.forced
+            ? undefined
+            : { label: "Force stop", onPress: () => void attempt(force) }
+        }
+        className="mx-3"
+      />
+    ) : null;
+  const markers = detectChatDeviceMarkers(
+    turns,
+    (device) => trustedDevices.find((item) => item.device_id === device)?.name || device,
+  );
+  const moved =
+    markers.markerText ??
+    (markers.offlineBranchDevice
+      ? `Continued offline on ${markers.offlineBranchDevice}`
+      : undefined);
   const quote = useCallback(
     (text: string) => {
       const { drafts, write } = useAgents.getState();
@@ -276,7 +364,12 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
   const ask =
     (bot ? undefined : asks) ??
     (approval ? (
-      <ApprovalAsk key={approval.requestId} item={approval} unreachable={unreachable} onAnswer={say(approval.requestId)} />
+      <ApprovalAsk
+        key={approval.requestId}
+        item={approval}
+        unreachable={unreachable}
+        onAnswer={say(approval.requestId)}
+      />
     ) : question ? (
       <QuestionAsk
         key={question.requestId}
@@ -301,10 +394,16 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
                 <IconButton
                   label="Changes in the workspace"
                   icon={FileDiff}
-                  onPress={() => navigation.navigate("Changes", { workspaceId: conversation.workspace_id })}
+                  onPress={() =>
+                    navigation.navigate("Changes", { workspaceId: conversation.workspace_id })
+                  }
                 />
               )}
-              <IconButton label="Conversation actions" icon={Ellipsis} onPress={() => setStep("menu")} />
+              <IconButton
+                label="Conversation actions"
+                icon={Ellipsis}
+                onPress={() => setStep("menu")}
+              />
             </>
           }
         />
@@ -317,41 +416,53 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
             {stopNotice}
             {bot ? asks : null}
             {bot?.next}
-            {ask ?? bot?.closed ?? (workspace?.leftSpace ? (
-              <KeptWorkspace workspace={workspace} className="mx-3" />
-            ) : (
-              <>
-                {asleep && !bot ? (
-                  <Text size="meta" tone="muted" className="px-5">
-                    {`${name} is asleep or offline. What you send waits for it.`}
-                  </Text>
-                ) : null}
-                <WorkComposer
-                  key={changing ? "plan" : "message"}
-                  draft={changing ? `${id}/plan` : id}
-                  conversationId={id}
-                  computer={computer}
-                  engine={conversation.engine_id}
-                  workspaceId={conversation.workspace_id}
-                  bot={Boolean(bot)}
-                  plain={changing}
-                  autoFocus={changing}
-                  inputRef={input}
-                  prompt={changing ? "What should change?" : bot ? (live ? `${bot.name} reads this when it is done` : `Message ${bot.name}`) : turns.length ? "Reply" : "What should it do?"}
-                  context={
-                    changing && plan ? (
-                      <ComposerContext
-                        label="Changes to"
-                        text={planTitle(plan.markdown)}
-                        onCancel={() => setChanging(false)}
-                      />
-                    ) : undefined
-                  }
-                  onStop={(bot ? bot.onStop : live && !asleep) ? handleStop : undefined}
-                  onSend={submit}
-                />
-              </>
-            ))}
+            {ask ??
+              bot?.closed ??
+              (workspace?.leftSpace ? (
+                <KeptWorkspace workspace={workspace} className="mx-3" />
+              ) : (
+                <>
+                  {asleep && !bot ? (
+                    <Text size="meta" tone="muted" className="px-5">
+                      {`${name} is asleep or offline. What you send waits for it.`}
+                    </Text>
+                  ) : null}
+                  <WorkComposer
+                    key={changing ? "plan" : "message"}
+                    draft={changing ? `${id}/plan` : id}
+                    conversationId={id}
+                    computer={computer}
+                    engine={conversation.engine_id}
+                    workspaceId={conversation.workspace_id}
+                    bot={Boolean(bot)}
+                    plain={changing}
+                    autoFocus={changing}
+                    inputRef={input}
+                    prompt={
+                      changing
+                        ? "What should change?"
+                        : bot
+                          ? live
+                            ? `${bot.name} reads this when it is done`
+                            : `Message ${bot.name}`
+                          : turns.length
+                            ? "Reply"
+                            : "What should it do?"
+                    }
+                    context={
+                      changing && plan ? (
+                        <ComposerContext
+                          label="Changes to"
+                          text={planTitle(plan.markdown)}
+                          onCancel={() => setChanging(false)}
+                        />
+                      ) : undefined
+                    }
+                    onStop={(bot ? bot.onStop : live && !asleep) ? handleStop : undefined}
+                    onSend={submit}
+                  />
+                </>
+              ))}
           </View>
         }
       >
@@ -363,7 +474,11 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
           />
         ) : null}
         {!conversation.loaded && !unsent.length && (conversation.problem || !turns.length) ? (
-          <PaneLoading label="Loading the conversation" problem={conversation.problem} onRetry={() => void load(id)} />
+          <PaneLoading
+            label="Loading the conversation"
+            problem={conversation.problem}
+            onRetry={() => void load(id)}
+          />
         ) : !turns.length && !unsent.length && (bot || !queued.length) ? (
           <EmptyState title={bot?.name ?? "Nothing here yet"} line={bot?.intro} />
         ) : (
@@ -376,49 +491,71 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
           >
             <SharedBuildHistory together={together} />
             {turns.length > shown || conversation.earlier ? (
-              <Button variant="quiet" label="Show earlier messages" className="self-center" busy={older} onPress={() => void showEarlier()} />
+              <Button
+                variant="quiet"
+                label="Show earlier messages"
+                className="self-center"
+                busy={older}
+                onPress={() => void showEarlier()}
+              />
             ) : null}
             {turns.slice(-shown).map((turn) => {
               const newest = turn === last;
               return (
-                <View key={turn.run.id} className="gap-4" onLayout={({ nativeEvent }) => void places.current.set(turn.run.id, nativeEvent.layout.y)}>
-                <Turn
-                  turn={turn}
-                  onFile={bot ? undefined : openFile}
-                  paused={newest && asleep && live && !ask && !plan ? `Waiting for ${name} to come back` : undefined}
-                  onRetry={newest && !live && !queued.length && !kept && !bot?.closed ? again : undefined}
-                  onSwitchModel={
-                    newest &&
-                    !live &&
-                    !queued.length &&
-                    !kept &&
-                    !bot &&
-                    !asleep &&
-                    conversation.engine_id !== "gemini" &&
-                    agentSettings.model.list.length > 1
-                      ? setSwitchPrompt
-                      : undefined
+                <View
+                  key={turn.run.id}
+                  className="gap-4"
+                  onLayout={({ nativeEvent }) =>
+                    void places.current.set(turn.run.id, nativeEvent.layout.y)
                   }
-                  onQuote={kept || bot?.closed ? undefined : quote}
-                  onFork={bot || kept ? undefined : () => setForkTurn(turn)}
-                  onReview={bot || kept ? undefined : openChanges}
-                  workspaceId={bot ? undefined : conversation.workspace_id}
-                  plan={
-                    newest && review && !asleep
-                      ? {
-                          busy: deciding,
-                          onApprove: () => void decide(review, { plan: "approve" }),
-                          onChange: () => setChanging(true),
-                          onEdit: (note) => decide(review, { plan: "keep_planning", note }),
-                        }
-                      : undefined
-                  }
-                />
-                {bot?.after(turn.run.id)}
+                >
+                  <Turn
+                    turn={turn}
+                    onFile={bot ? undefined : openFile}
+                    paused={
+                      newest && asleep && live && !ask && !plan
+                        ? `Waiting for ${name} to come back`
+                        : undefined
+                    }
+                    onRetry={
+                      newest && !live && !queued.length && !kept && !bot?.closed ? again : undefined
+                    }
+                    onSwitchModel={
+                      newest &&
+                      !live &&
+                      !queued.length &&
+                      !kept &&
+                      !bot &&
+                      !asleep &&
+                      conversation.engine_id !== "gemini" &&
+                      agentSettings.model.list.length > 1
+                        ? setSwitchPrompt
+                        : undefined
+                    }
+                    onQuote={kept || bot?.closed ? undefined : quote}
+                    onFork={bot || kept ? undefined : () => setForkTurn(turn)}
+                    onReview={bot || kept ? undefined : openChanges}
+                    workspaceId={bot ? undefined : conversation.workspace_id}
+                    plan={
+                      newest && review && !asleep
+                        ? {
+                            busy: deciding,
+                            onApprove: () => void decide(review, { plan: "approve" }),
+                            onChange: () => setChanging(true),
+                            onEdit: (note) => decide(review, { plan: "keep_planning", note }),
+                          }
+                        : undefined
+                    }
+                  />
+                  {bot?.after(turn.run.id)}
                 </View>
               );
             })}
-            {moved && !bot ? <Text size="meta" tone="muted" className="text-center">{moved}</Text> : null}
+            {moved && !bot ? (
+              <Text size="meta" tone="muted" className="text-center">
+                {moved}
+              </Text>
+            ) : null}
             {(bot ? [] : queued).map((message) => {
               const at = waiting.indexOf(message.id);
               return (
@@ -461,7 +598,13 @@ export function Transcript({ conversation, navigation, ask: asks, bot }: { conve
         onClose={() => (bot ? bot.onFound() : setFinding(false))}
         onPick={goTo}
       />
-      <ConversationMenu conversation={conversation} step={step} onStep={setStep} onFind={() => setFinding(true)} onGone={navigation.goBack} />
+      <ConversationMenu
+        conversation={conversation}
+        step={step}
+        onStep={setStep}
+        onFind={() => setFinding(true)}
+        onGone={navigation.goBack}
+      />
       <DeviceSheet
         open={Boolean(reassigningMessage)}
         onClose={() => setReassigningMessage(null)}

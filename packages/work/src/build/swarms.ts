@@ -1,6 +1,6 @@
-import type { RequestAnswer } from "../host/host_types";
-import type { ApprovalOption, Question, RequestKind } from "../turns/turn_item_types";
-import { askBuild } from "./build_requests";
+import type { RequestAnswer } from "../host/hostTypes";
+import type { ApprovalOption, Question, RequestKind } from "../turns/turnItemTypes";
+import { askBuild } from "./buildRequests";
 import type { MachineSize } from "./machines";
 
 /** The chat that plans has this name wherever one of a swarm's chats is named. */

@@ -1,6 +1,6 @@
 import { useRef } from "react";
-import { Input, Popover, PopoverAnchor, PopoverContent, TabGroupSwatches } from "@misty/ui";
-import { updateGroup, useBrowserTabs } from "./browser_tabs";
+import { Input, Popover, PopoverAnchor, PopoverContent, TabGroupSwatches } from "@misty-ui/desktop";
+import { updateGroup, useBrowserTabs } from "./browserTabs";
 
 /** Names and colors a tab group, beneath its chip or its label in the sidebar. Changes show as they are made. */
 export function GroupEditor({ id, onClose }: { id: string; onClose(): void }) {

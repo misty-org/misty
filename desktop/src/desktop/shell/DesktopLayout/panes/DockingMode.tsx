@@ -11,7 +11,7 @@ import {
   type WorkspacePane,
 } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { Button, cn, Surface, Text, usePointerDrag } from "@misty/ui";
+import { Button, cn, Surface, Text, usePointerDrag } from "@misty-ui/desktop";
 
 const openPopup = ["menu", "dialog", "alertdialog", "listbox"]
   .map((role) => `[role="${role}"][data-state="open"]`)

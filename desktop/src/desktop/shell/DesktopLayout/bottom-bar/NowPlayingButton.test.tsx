@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { workspaceSurfaceFromRoute } from "@/features/app-windows";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/useWorkspaceStore";
 
 type Page = {
   key: string;

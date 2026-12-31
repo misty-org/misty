@@ -15,19 +15,19 @@ import {
   PaneLoading,
   RowGroupLabel,
   StateMark,
-} from "@misty/ui";
-import { inboxNarrowed } from "@misty/work/tasks/inbox_look";
-import { inboxLine, inboxTitle, inboxUnread } from "@misty/work/tasks/inbox_words";
-import type { InboxItem } from "@misty/work/tasks/project_types";
-import { who } from "@misty/work/tasks/task_activity";
-import type { SpaceTask } from "@misty/work/tasks/task_types";
+} from "@misty-ui/desktop";
+import { inboxNarrowed } from "@misty/work/tasks/inboxLook";
+import { inboxLine, inboxTitle, inboxUnread } from "@misty/work/tasks/inboxWords";
+import type { InboxItem } from "@misty/work/tasks/projectTypes";
+import { who } from "@misty/work/tasks/taskActivity";
+import type { SpaceTask } from "@misty/work/tasks/taskTypes";
 import { LaterMenuItems } from "@/features/spaces/tasks/TaskMenus";
 import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
 import { TaskPage, type TaskViewProps } from "@/features/spaces/tasks/TaskPanel";
 import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
-import { inboxActions, type InboxActions } from "@/features/spaces/tasks/inbox_actions";
-import type { TaskPageActions } from "@/features/spaces/tasks/use_task_page_actions";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { inboxActions, type InboxActions } from "@/features/spaces/tasks/inboxActions";
+import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { InboxTools } from "./InboxTools";
 import { ProjectGlance } from "./ProjectGlance";
 

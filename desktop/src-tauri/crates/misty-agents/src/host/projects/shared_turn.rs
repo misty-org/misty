@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use crate::engine::adapter::{RequestAnswer, RuntimePolicy, Selection, TurnInput};
+use crate::engine::harness::{RequestAnswer, RuntimePolicy, Selection, TurnInput};
 use crate::engine::hosted::HostedSpec;
 use crate::engine::modes::MistyMode;
 use crate::engine::redact::{clip, redact_secrets};
@@ -242,7 +242,7 @@ fn agent_args(engine: EngineKind) -> Vec<String> {
             "-c".to_owned(),
             "features.web_search_request=false".to_owned(),
         ],
-        EngineKind::GROK => crate::engine::acp::grok::SANDBOX_ARGS
+        EngineKind::GROK => crate::engine::providers::grok::SANDBOX_ARGS
             .iter()
             .map(|s| (*s).to_owned())
             .collect(),

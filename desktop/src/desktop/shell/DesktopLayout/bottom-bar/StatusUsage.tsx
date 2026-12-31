@@ -12,7 +12,7 @@ import {
   useConfirmDelete,
   type UsageDisplay,
   type UsageProvider,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   canCheck,
   checkExplanation,
@@ -22,7 +22,7 @@ import {
   limitProviderNames as providerNames,
   providerUsage,
   type ResetCredit,
-} from "@misty/work/usage/provider_usage";
+} from "@misty/work/usage/providerUsage";
 import {
   cachedUsageLimits,
   checkCliUsage,
@@ -33,11 +33,11 @@ import {
 } from "@/features/engine-config/usage";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { openSettings } from "@/features/settings";
-import { codexUseReset } from "@/native/codex_reset";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
-import { openHubSection } from "@/shared/lib/hub_route";
+import { codexUseReset } from "@/native/codexReset";
+import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { openHubSection } from "@/shared/lib/hubRoute";
 import { lazyPart } from "@/shared/lib/LazyPart";
-import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 
 const RunUsageDashboard = lazyPart(() =>
   import("@/desktop/shell/DesktopLayout/usage/RunUsageDashboard").then((m) => m.RunUsageDashboard),

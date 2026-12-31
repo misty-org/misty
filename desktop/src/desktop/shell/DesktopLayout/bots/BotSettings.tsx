@@ -15,26 +15,26 @@ import {
   SettingsRow,
   SettingsSection,
   Text,
-} from "@misty/ui";
-import type { BotCardVersionRecord, BotPermissionMode } from "@misty/work/bots/bot_card_types";
+} from "@misty-ui/desktop";
+import type { BotCardVersionRecord, BotPermissionMode } from "@misty/work/bots/botCardTypes";
 import {
   cardTeams,
   formatDollarsCents,
   formatWorkingTime,
   isBypassRisky,
-} from "@misty/work/bots/bot_card_words";
-import { cardFolderNames } from "@misty/work/bots/bot_answers";
-import { createBotJobsApi } from "@misty/work/bots/bot_jobs_api";
-import type { BotDailyUsage } from "@misty/work/bots/bot_job_types";
-import { botEngines } from "@misty/work/bots/bot_setup";
-import { listCardVersions } from "@misty/work/bots/bots_api";
+} from "@misty/work/bots/botCardWords";
+import { cardFolderNames } from "@misty/work/bots/botAnswers";
+import { createBotJobsApi } from "@misty/work/bots/botJobsApi";
+import type { BotDailyUsage } from "@misty/work/bots/botJobTypes";
+import { botEngines } from "@misty/work/bots/botSetup";
+import { listCardVersions } from "@misty/work/bots/botsApi";
 import { apiRequest } from "@/api/client/request";
-import { useEngineModels } from "@/features/agents/composer_controls";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { useEngineModels } from "@/features/agents/composerControls";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import { useSpacesStore } from "@/features/spaces";
 import type { StoredBotRecord } from "@/features/sessions";
-import { removeBot, saveBotChange, type BotChange } from "./bot_cards";
-import { botsPath } from "./bot_chats";
+import { removeBot, saveBotChange, type BotChange } from "./botCards";
+import { botsPath } from "./botChats";
 import { BotAuditLogPanel } from "./BotAuditLogPanel";
 import { BotExchangesPanel } from "./BotExchangesPanel";
 import { BotServicesSection, BotSkillsSection } from "./BotExtensionsSections";
@@ -45,7 +45,7 @@ import { BotMascotEditor } from "./BotMascotEditor";
 import { BotEventTriggersSection } from "./BotEventTriggersSection";
 import { Reach } from "./BotReach";
 import { SelfSavingText } from "./SelfSavingText";
-import { computerOf, computerPickerOptions, type Computers } from "./use_computers";
+import { computerOf, computerPickerOptions, type Computers } from "./useComputers";
 
 export type BotSettingsTab = "about" | "websites" | "bots" | "log";
 

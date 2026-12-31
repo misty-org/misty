@@ -1,17 +1,41 @@
-import { ActionSheet, Button, ConfirmSheet, GroupRow, Notice, PaneLoading, RowGroup, SectionHeading, Text } from "@misty/ui-native";
+import {
+  ActionSheet,
+  Button,
+  ConfirmSheet,
+  GroupRow,
+  Notice,
+  PaneLoading,
+  RowGroup,
+  SectionHeading,
+  Text,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Globe, LogOut, Monitor, MonitorSmartphone, Smartphone, SquareTerminal } from "lucide-react-native";
+import {
+  Globe,
+  LogOut,
+  Monitor,
+  MonitorSmartphone,
+  Smartphone,
+  SquareTerminal,
+} from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { useLoad } from "@/account/use_attempt";
+import { useLoad } from "@/account/useAttempt";
 import { activeText, sessionName, sessionPlace } from "@/account/words";
-import { client, useAccount } from "@/model/account_store";
-import type { Session } from "@/model/account_types";
+import { client, useAccount } from "@/model/accountStore";
+import type { Session } from "@/model/accountTypes";
 import type { Pages } from "@/shell/pages";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import { SettingsPage } from "./SettingsPage";
 
-const iconOf = ({ platform, commandLine }: Session) => (commandLine ? SquareTerminal : platform === "ios" || platform === "android" ? Smartphone : platform === "web" ? Globe : Monitor);
+const iconOf = ({ platform, commandLine }: Session) =>
+  commandLine
+    ? SquareTerminal
+    : platform === "ios" || platform === "android"
+      ? Smartphone
+      : platform === "web"
+        ? Globe
+        : Monitor;
 
 /** Everywhere the account is signed in, with a way to end each. */
 export function SessionsScreen({ navigation }: NativeStackScreenProps<Pages, "Sessions">) {
@@ -28,11 +52,16 @@ export function SessionsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
   // One device can hold several sessions, such as the app and a terminal. This phone's own name comes first.
   const devices = new Map<string, string>();
   for (const item of sessions ?? [])
-    if (item.deviceId && (!devices.has(item.deviceId) || item.current)) devices.set(item.deviceId, `${sessionName(item)}${item.current ? " (this device)" : ""}`);
+    if (item.deviceId && (!devices.has(item.deviceId) || item.current))
+      devices.set(item.deviceId, `${sessionName(item)}${item.current ? " (this device)" : ""}`);
   const fits = (item: Session) => !device || item.deviceId === device;
   const everyOther = sessions?.filter((item) => !item.current) ?? [];
-  const others = sessions?.filter((item) => !item.current && fits(item)).sort((a, b) => b.lastUsedAt - a.lastUsedAt) ?? [];
-  const drop = (gone: (item: Session) => boolean) => useAccount.setState((state) => ({ sessions: state.sessions?.filter((item) => !gone(item)) }));
+  const others =
+    sessions
+      ?.filter((item) => !item.current && fits(item))
+      .sort((a, b) => b.lastUsedAt - a.lastUsedAt) ?? [];
+  const drop = (gone: (item: Session) => boolean) =>
+    useAccount.setState((state) => ({ sessions: state.sessions?.filter((item) => !gone(item)) }));
   return (
     <SettingsPage title="Where you're signed in" onBack={navigation.goBack}>
       {!sessions ? (
@@ -40,15 +69,32 @@ export function SessionsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
       ) : (
         <>
           {said ? <Notice className="mx-3" message={said} /> : null}
-          {problem ? <Notice tone="error" className="mx-3" message={problem} action={{ label: "Try again", onPress: retry }} /> : null}
+          {problem ? (
+            <Notice
+              tone="error"
+              className="mx-3"
+              message={problem}
+              action={{ label: "Try again", onPress: retry }}
+            />
+          ) : null}
           {devices.size > 1 || device ? (
             <RowGroup>
-              <GroupRow acts label="Device" icon={MonitorSmartphone} value={device ? (devices.get(device) ?? "Unavailable device") : "All devices"} onPress={() => setFiltering(true)} />
+              <GroupRow
+                acts
+                label="Device"
+                icon={MonitorSmartphone}
+                value={device ? (devices.get(device) ?? "Unavailable device") : "All devices"}
+                onPress={() => setFiltering(true)}
+              />
             </RowGroup>
           ) : null}
           {here && fits(here) ? (
             <RowGroup>
-              <GroupRow label={sessionName(here)} line={[`This ${phoneWord}`, sessionPlace(here)].filter(Boolean).join(" · ")} icon={iconOf(here)} />
+              <GroupRow
+                label={sessionName(here)}
+                line={[`This ${phoneWord}`, sessionPlace(here)].filter(Boolean).join(" · ")}
+                icon={iconOf(here)}
+              />
             </RowGroup>
           ) : null}
           {others.length ? (
@@ -60,7 +106,9 @@ export function SessionsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
                     <GroupRow
                       key={item.id}
                       label={sessionName(item)}
-                      line={[sessionPlace(item), activeText(item.lastUsedAt)].filter(Boolean).join(" · ")}
+                      line={[sessionPlace(item), activeText(item.lastUsedAt)]
+                        .filter(Boolean)
+                        .join(" · ")}
                       icon={iconOf(item)}
                       end={
                         <Button
@@ -78,11 +126,19 @@ export function SessionsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
               </View>
             </>
           ) : device && !(here && fits(here)) ? (
-            <Text tone="muted" className="px-6 text-center">No active sessions on that device</Text>
+            <Text tone="muted" className="px-6 text-center">
+              No active sessions on that device
+            </Text>
           ) : null}
           {!device && everyOther.length ? (
             <RowGroup>
-              <GroupRow label="Sign out everywhere else" icon={LogOut} danger acts onPress={() => setAsking("others")} />
+              <GroupRow
+                label="Sign out everywhere else"
+                icon={LogOut}
+                danger
+                acts
+                onPress={() => setAsking("others")}
+              />
             </RowGroup>
           ) : null}
         </>
@@ -93,7 +149,11 @@ export function SessionsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         label="Filter sessions by device"
         rows={[
           { label: "All devices", selected: !device, onPress: () => setDevice(undefined) },
-          ...[...devices].map(([value, label]) => ({ label, selected: device === value, onPress: () => setDevice(value) })),
+          ...[...devices].map(([value, label]) => ({
+            label,
+            selected: device === value,
+            onPress: () => setDevice(value),
+          })),
         ]}
       />
       <ConfirmSheet
@@ -114,13 +174,21 @@ export function SessionsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         danger
         open={asking === "others"}
         onClose={close}
-        title={everyOther.length === 1 ? "Sign out of 1 other session?" : `Sign out of ${everyOther.length} other sessions?`}
+        title={
+          everyOther.length === 1
+            ? "Sign out of 1 other session?"
+            : `Sign out of ${everyOther.length} other sessions?`
+        }
         body="Every other device has to sign in again to reach your account."
         confirm="Sign out"
         onConfirm={async () => {
           const count = everyOther.length;
           await client.endOtherSessions();
-          setSaid(count === 1 ? "1 other session was signed out." : `${count} other sessions were signed out.`);
+          setSaid(
+            count === 1
+              ? "1 other session was signed out."
+              : `${count} other sessions were signed out.`,
+          );
           drop((item) => !item.current);
         }}
       />

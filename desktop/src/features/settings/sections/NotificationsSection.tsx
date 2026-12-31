@@ -1,14 +1,19 @@
 import type { ReactNode } from "react";
-import { spaceNoticeChoices } from "@misty/work/spaces/message_notices";
+import { TimeField } from "@misty-ui/desktop";
+import { spaceNoticeChoices } from "@misty/work/spaces/messageNotices";
 import {
   DesktopSettingsRow as Row,
   DesktopSettingsSection,
 } from "@/features/settings/components/DesktopSettingsUI";
 import { ChoiceControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
-import { useMessageNotices } from "@/shared/lib/message_notices";
-import { dueReminderChoices } from "@misty/work/notices/phone_notices";
-import { useTaskNotices, type DueReminder } from "@/shared/lib/task_notices";
+import { useDoNotDisturb } from "@/shared/lib/doNotDisturb";
+import {
+  setGlobalNoticePrefs,
+  setQuietHours,
+  useMessageNotices,
+} from "@/shared/lib/messageNotices";
+import { dueReminderChoices } from "@misty/work/notices/phoneNotices";
+import { useTaskNotices, type DueReminder } from "@/shared/lib/taskNotices";
 import { PreferenceRow } from "./PreferenceRow";
 import { SoundPreviews } from "./SoundPreviews";
 
@@ -17,8 +22,8 @@ export function NotificationsSection({ alertKinds }: { alertKinds?: ReactNode })
   const changeTasks = (next: Partial<typeof tasks>) =>
     useTaskNotices.getState().set((current) => ({ ...current, ...next }));
   const prefs = useMessageNotices((state) => state.value);
-  const change = (next: Partial<typeof prefs>) =>
-    useMessageNotices.getState().set((current) => ({ ...current, ...next }));
+  const quietHours = prefs.quietHours ?? { enabled: false, start: "22:00", end: "08:00", tz: "" };
+  const change = (next: Partial<typeof prefs>) => setGlobalNoticePrefs(next);
   const dnd = useDoNotDisturb((state) => state.value);
 
   return (
@@ -34,6 +39,33 @@ export function NotificationsSection({ alertKinds }: { alertKinds?: ReactNode })
             onChange={(next) => useDoNotDisturb.getState().set(next)}
           />
         </Row>
+        <Row
+          label="Quiet hours"
+          description="Pause Space notifications automatically between these hours."
+        >
+          <SwitchControl
+            checked={quietHours.enabled}
+            disabled={false}
+            onChange={(enabled) => setQuietHours({ enabled })}
+          />
+        </Row>
+        {quietHours.enabled ? (
+          <Row label="Quiet window">
+            <div className="flex items-center gap-2">
+              <TimeField
+                label="Quiet hours start"
+                value={quietHours.start}
+                onChange={(start) => setQuietHours({ start })}
+              />
+              <TimeField
+                label="Quiet hours end"
+                value={quietHours.end}
+                near={quietHours.start}
+                onChange={(end) => setQuietHours({ end })}
+              />
+            </div>
+          </Row>
+        ) : null}
       </DesktopSettingsSection>
       <DesktopSettingsSection title="Messages" section="notifications-messages">
         <Row label="Space messages">

@@ -1,19 +1,19 @@
-import "@/setup/feature_seams_desktop";
-import "@/setup/settings_effects";
-import "@/setup/settings_sections";
-import { initializeHostAgentsRuntime } from "@/features/agents/host_agents_runtime";
-import { installExternalLinkRouting } from "@/shared/platform/open_external_link";
+import "@/setup/featureSeamsDesktop";
+import "@/setup/settingsEffects";
+import "@/setup/settingsSections";
+import { initializeHostAgentsRuntime } from "@/features/agents/hostAgentsRuntime";
+import { installExternalLinkRouting } from "@/shared/platform/openExternalLink";
 import ReactDOM from "react-dom/client";
 import { AppErrorBoundary } from "@/setup/AppErrorBoundary";
 import { applyCachedAppTheme } from "@/features/settings";
-import { installUiStorage } from "@/shared/lib/ui_storage";
-import { loadServerChoice } from "@/api/deployment/server_choice";
+import { installUiStorage } from "@/shared/lib/uiStorage";
+import { loadServerChoice } from "@/api/deployment/serverChoice";
 installExternalLinkRouting();
 initializeHostAgentsRuntime();
 applyCachedAppTheme();
 installUiStorage();
 if (import.meta.env.DEV || import.meta.env.VITE_MISTY_DEBUG === "1") {
-  void import("@/shared/platform/client_debug").then(({ installClientDebugging }) => {
+  void import("@/shared/platform/clientDebug").then(({ installClientDebugging }) => {
     installClientDebugging();
   });
 }

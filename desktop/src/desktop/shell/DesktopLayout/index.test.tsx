@@ -1,4 +1,4 @@
-import "@/setup/feature_seams_desktop";
+import "@/setup/featureSeamsDesktop";
 import type * as DeploymentAPI from "@/api/deployment/api";
 import type * as AgentsModule from "@/features/agents";
 import { act } from "react";
@@ -56,7 +56,7 @@ vi.mock("./panes/WorkspaceCanvas", () => ({
   ),
 }));
 
-vi.mock("./window/use_desktop_window_chrome", () => ({
+vi.mock("./window/useDesktopWindowChrome", () => ({
   useDesktopWindowChrome: () => ({
     shouldShowWindowsTitlebarControls: false,
     isWindowMaximized: false,
@@ -68,7 +68,7 @@ vi.mock("./window/use_desktop_window_chrome", () => ({
   }),
 }));
 
-vi.mock("./startup/use_desktop_bootstrap", () => ({
+vi.mock("./startup/useDesktopBootstrap", () => ({
   useDesktopBootstrap: () => {
     const location = useLocation();
     return {
@@ -83,7 +83,7 @@ vi.mock("./startup/use_desktop_bootstrap", () => ({
   },
 }));
 
-vi.mock("./window/use_desktop_frame_style", () => ({
+vi.mock("./window/useDesktopFrameStyle", () => ({
   useDesktopFrameStyle: () => ({ app: null }),
 }));
 
@@ -117,7 +117,7 @@ vi.mock("@/features/browser/webviews/BrowserRuntimeBridge", async (importOrigina
   ...(await importOriginal<Record<string, unknown>>()),
   BrowserRuntimeBridge: () => null,
 }));
-vi.mock("@/features/app-windows/page-runtime/browser_overlay_runtime", async (importOriginal) => ({
+vi.mock("@/features/app-windows/page-runtime/browserOverlayRuntime", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   setBrowserWebviewsSuspended: vi.fn(),
 }));
@@ -132,11 +132,11 @@ vi.mock("@/features/agents", async (importOriginal) => {
   };
 });
 
-import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/session_errors";
+import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/sessionErrors";
 import SignIn from "@/features/account/pages/SignInPage";
-import { notifyAccountScopeReset } from "@/features/account/sessions/account_events";
+import { notifyAccountScopeReset } from "@/features/account/sessions/accountEvents";
 import { useSettingsStore } from "@/features/settings";
-import { NoticeViewport } from "@misty/ui";
+import { NoticeViewport } from "@misty-ui/desktop";
 import { DesktopLayout } from "./index";
 
 describe("DesktopLayout on Auth Routes", () => {

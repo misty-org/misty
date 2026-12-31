@@ -15,16 +15,16 @@ import {
   RowGroupSection,
   SearchField,
   Text,
-} from "@misty/ui";
-import { pageFromState } from "@misty/ui/page";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+} from "@misty-ui/desktop";
+import { pageFromState } from "@misty-ui/desktop/page";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { artifactKind } from "@/features/spaces/artifacts/artifact_kinds";
-import { useSpaceArtifacts } from "@/features/spaces/artifacts/use_space_artifacts";
-import { readPageFile } from "@/features/spaces/page/page_codec";
-import { libraryItemPath, roomOf } from "@/features/spaces/rooms/room_kinds";
-import { titleOf } from "./library_shelf";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { artifactKind } from "@/features/spaces/artifacts/artifactKinds";
+import { useSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
+import { readPageFile } from "@/features/spaces/page/pageCodec";
+import { libraryItemPath, roomOf } from "@/features/spaces/rooms/roomKinds";
+import { titleOf } from "./libraryShelf";
 
 interface DocMatchLine {
   lineNumber: number;

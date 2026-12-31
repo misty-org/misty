@@ -4,7 +4,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use misty_agents::engine::codex::protocol::{CodexGoalStatus, ThreadGoal};
+use misty_agents::engine::providers::codex::protocol::{CodexGoalStatus, ThreadGoal};
 use misty_agents::engine::hosted::Call;
 use misty_core::protocol::{ClientMessage, EngineInfo, Reply};
 use misty_core::storage::store::Store;

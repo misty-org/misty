@@ -1,19 +1,20 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { MenuTrigger, TooltipProvider } from "@misty/ui";
+import { MenuTrigger, TooltipProvider } from "@misty-ui/desktop";
 import { TaskDisplayMenu } from "./TaskDisplayMenu";
 import { TaskFilterBar } from "./TaskFilterBar";
 import { TaskFilterMenu } from "./TaskFilterMenu";
 import type { TaskPeople } from "./TaskFace";
-import type { TasksPageState } from "./use_tasks_page_state";
-import type { TaskDisplay } from "@misty/work/tasks/task_display";
-import { manualSort, noFilter, type TaskFilter } from "@misty/work/tasks/task_view";
+import type { TasksPageState } from "./useTasksPageState";
+import type { TaskDisplay } from "@misty/work/tasks/taskDisplay";
+import { manualSort, noFilter, type TaskFilter } from "@misty/work/tasks/taskView";
 
 afterEach(cleanup);
 
 const baseDisplay: TaskDisplay = {
   layout: "list",
   groupBy: "status",
+  subGroupBy: "none",
   sort: manualSort,
   hidden: [],
   added: [],

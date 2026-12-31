@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answer, refuse, sent } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 vi.mock(
@@ -20,7 +20,7 @@ vi.mock("@tauri-apps/api/event", async () => ({
   listen: (await import("@/features/file-manager/tests/native")).webview.getCurrentWebview().listen,
 }));
 
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { MemoryRouter } from "react-router-dom";
 import {
   activeLayoutView,
@@ -30,9 +30,9 @@ import {
 } from "@/features/app-windows";
 import { invokeShortcutCommand, registerShortcutHandler } from "@/features/shortcuts";
 import { FilesPage } from "@/features/file-manager/FilesPage";
-import type { SavedTabs } from "@/features/file-manager/store/saved_tabs";
-import { useSavedTabs } from "@/features/file-manager/store/saved_tabs";
-import { useAlbums } from "@/features/file-manager/views/use_albums";
+import type { SavedTabs } from "@/features/file-manager/store/savedTabs";
+import { useSavedTabs } from "@/features/file-manager/store/savedTabs";
+import { useAlbums } from "@/features/file-manager/views/useAlbums";
 import {
   auxClick,
   openHome,

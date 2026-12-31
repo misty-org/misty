@@ -328,7 +328,7 @@ pub(crate) fn normalize_and_cap_approval_policy(
 
 pub(crate) fn normalize_request_answer(
     raw: &Value,
-) -> Result<crate::engine::adapter::RequestAnswer, String> {
+) -> Result<crate::engine::harness::RequestAnswer, String> {
     if let Value::String(text) = raw {
         let trimmed = text.trim();
         if trimmed.is_empty() {
@@ -351,19 +351,19 @@ pub(crate) fn normalize_request_answer(
                 ));
             }
         };
-        return Ok(crate::engine::adapter::RequestAnswer::Approval(decision));
+        return Ok(crate::engine::harness::RequestAnswer::Approval(decision));
     }
-    if let Ok(answer) = serde_json::from_value::<crate::engine::adapter::RequestAnswer>(raw.clone())
+    if let Ok(answer) = serde_json::from_value::<crate::engine::harness::RequestAnswer>(raw.clone())
     {
         return Ok(answer);
     }
     if let Ok(decision) =
         serde_json::from_value::<crate::engine::approvals::ApprovalDecision>(raw.clone())
     {
-        return Ok(crate::engine::adapter::RequestAnswer::Approval(decision));
+        return Ok(crate::engine::harness::RequestAnswer::Approval(decision));
     }
-    if let Ok(plan) = serde_json::from_value::<crate::engine::adapter::PlanDecision>(raw.clone()) {
-        return Ok(crate::engine::adapter::RequestAnswer::Plan(plan));
+    if let Ok(plan) = serde_json::from_value::<crate::engine::harness::PlanDecision>(raw.clone()) {
+        return Ok(crate::engine::harness::RequestAnswer::Plan(plan));
     }
     Err("Invalid RequestAnswer payload.".into())
 }

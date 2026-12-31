@@ -1,9 +1,9 @@
-import { type ShortcutCommandDefinition } from "@/shared/shortcuts/shortcut_types";
+import { type ShortcutCommandDefinition } from "@/shared/shortcuts/shortcutTypes";
 import type { ShortcutBindingSet } from "@/native/ipc";
-import { Button, IconButton, ShortcutField } from "@misty/ui";
+import { Button, IconButton, ShortcutField } from "@misty-ui/desktop";
 import { RotateCcw } from "lucide-react";
 import { DesktopSettingsRow } from "@/features/settings";
-import { settingsDisabledControlClass } from "@/features/settings/settings_constants";
+import { settingsDisabledControlClass } from "@/features/settings/settingsConstants";
 
 export interface ShortcutConflict {
   message: string;

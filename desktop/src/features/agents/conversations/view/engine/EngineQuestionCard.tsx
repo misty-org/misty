@@ -17,28 +17,28 @@ import {
   QuestionFiles,
   QuestionPanel,
   Text,
-} from "@misty/ui";
-import { maxMistyDraftAttachments } from "@/features/agents/conversations/composer/misty_image_values";
-import type { ItemOf, Question } from "@misty/work/turns/turn_item_types";
-import { questionWaiting } from "@misty/work/turns/turn_view";
-import { desktopOs } from "@/shared/platform/desktop_os";
+} from "@misty-ui/desktop";
+import { maxMistyDraftAttachments } from "@/features/agents/conversations/composer/mistyImageValues";
+import type { ItemOf, Question } from "@misty/work/turns/turnItemTypes";
+import { questionWaiting } from "@misty/work/turns/turnView";
+import { desktopOs } from "@/shared/platform/desktopOs";
 import {
   answerOf,
   withOwn,
   withPicked,
   type EngineAnswers,
   type QuestionChoice,
-} from "@misty/work/turns/question_answers";
-import { useTurnAnswers } from "@/features/agents/turns/turn_answers";
-import { answerEngineQuestion } from "./engine_api";
-import { forgetQuestionDraft, useQuestionDraft } from "./question_drafts";
-import { useQuestionProgress } from "./use_question_progress";
+} from "@misty/work/turns/questionAnswers";
+import { useTurnAnswers } from "@/features/agents/turns/turnAnswers";
+import { answerEngineQuestion } from "./engineApi";
+import { forgetQuestionDraft, useQuestionDraft } from "./questionDrafts";
+import { useQuestionProgress } from "./useQuestionProgress";
 import {
   pickQuestionFile,
   questionAnswerTooLarge,
   withQuestionFiles,
   type QuestionFile,
-} from "./question_files";
+} from "./questionFiles";
 
 const QuestionPreview = lazy(() => import("./QuestionPreview"));
 

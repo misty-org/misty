@@ -1,14 +1,20 @@
 import { Crosshair, MonitorSmartphone, PenTool } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, IconButton, MenuItem, MenuTrigger } from "@misty/ui";
-import type { WebTab } from "./browser_tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  IconButton,
+  MenuItem,
+  MenuTrigger,
+} from "@misty-ui/desktop";
+import type { WebTab } from "./browserTabs";
 import {
   startElementPick,
   startPageAnnotation,
   stopElementPick,
   usePageAnnotate,
-} from "./page_annotate_store";
-import { toggleViewportBar, useTabViewport } from "./viewport_store";
-import { useLivePage } from "./web_pages";
+} from "./pageAnnotateStore";
+import { toggleViewportBar, useTabViewport } from "./viewportStore";
+import { useLivePage } from "./webPages";
 
 /** Compact viewport & page-annotation actions shared by the Toolkit bar and Browser page bar. */
 export function BrowserPageControls({ tab }: { tab?: WebTab }) {

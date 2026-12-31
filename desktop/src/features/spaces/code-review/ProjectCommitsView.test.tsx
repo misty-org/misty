@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProjectCommitsView } from "./ProjectCommitsView";
 
 const api = vi.hoisted(() => ({ commits: vi.fn(), commitDiff: vi.fn() }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
 

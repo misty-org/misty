@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
-import type { EditorOwner } from "./workspace_drafts";
-import { useEditorCommand } from "./use_editor_command";
+import type { EditorOwner } from "./workspaceDrafts";
+import { useEditorCommand } from "./useEditorCommand";
 
 export function EditorTabCommands({
   owner,

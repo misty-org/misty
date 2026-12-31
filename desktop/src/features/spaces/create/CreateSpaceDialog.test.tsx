@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore } from "@/shell";
 import { CreateSpaceDialog } from "./CreateSpaceDialog";
-import { useCreateSpaceDialog } from "./use_create_space_dialog";
+import { useCreateSpaceDialog } from "./useCreateSpaceDialog";
 
 const mocks = vi.hoisted(() => ({
   people: vi.fn(),
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/features/spaces/api/api", () => ({
   spacesAPI: { people: mocks.people, invite: mocks.invite },
 }));
-vi.mock("@/shared/platform/system_errors", () => ({ reportSystemError: vi.fn() }));
+vi.mock("@/shared/platform/systemErrors", () => ({ reportSystemError: vi.fn() }));
 vi.mock("react-router-dom", async (load) => ({
   ...(await load<typeof ReactRouterDom>()),
   useNavigate: () => mocks.navigate,

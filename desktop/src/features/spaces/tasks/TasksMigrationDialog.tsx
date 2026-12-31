@@ -16,10 +16,10 @@ import {
   Surface,
   Text,
   type MigrationSourceItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { spaceNavigationName } from "@/features/spaces";
-import type { TasksPageState } from "./use_tasks_page_state";
-import { useTasksMigration, type TasksMigrationSourceId } from "./use_tasks_migration";
+import type { TasksPageState } from "./useTasksPageState";
+import { useTasksMigration, type TasksMigrationSourceId } from "./useTasksMigration";
 
 const TASK_SOURCES: readonly MigrationSourceItem[] = [
   {

@@ -13,7 +13,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useBotsStore } from "@/features/sessions";
 import { useShortcutLabel } from "@/features/shortcuts";
 import {
@@ -22,9 +22,9 @@ import {
   spaceChatPath,
   useSpaceConversationList,
 } from "@/features/spaces";
-import { botsPath } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
-import { hubParts } from "@/desktop/shell/DesktopLayout/hub/hub_parts";
-import { hubRoute } from "@/shared/lib/hub_route";
+import { botsPath } from "@/desktop/shell/DesktopLayout/bots/botChats";
+import { hubParts } from "@/desktop/shell/DesktopLayout/hub/hubParts";
+import { hubRoute } from "@/shared/lib/hubRoute";
 
 /** A searchable New Tab popover listing the page's places alongside recently closed tabs/groups. */
 export function NewTabPopover({

@@ -314,13 +314,13 @@ impl RemoteControl {
         session: &str,
         engine: &str,
         folder: &Path,
-    ) -> Option<crate::engine::adapter::NativeSession> {
+    ) -> Option<crate::engine::harness::NativeSession> {
         let session_id = self
             .runs
             .journal()
             .last_of(session, engine, folder)?
             .session_id?;
-        Some(crate::engine::adapter::NativeSession {
+        Some(crate::engine::harness::NativeSession {
             session_id,
             last_turn: None,
             last_message: None,

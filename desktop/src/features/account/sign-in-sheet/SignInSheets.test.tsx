@@ -1,4 +1,4 @@
-import "@/setup/feature_seams_desktop";
+import "@/setup/featureSeamsDesktop";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   suspend: vi.fn(),
   logout: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/features/app-windows/page-runtime/browser_overlay_runtime", async (importOriginal) => ({
+vi.mock("@/features/app-windows/page-runtime/browserOverlayRuntime", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   setBrowserWebviewsSuspended: mocks.suspend,
 }));
@@ -20,9 +20,9 @@ vi.mock("@/features/account/components/RegisterForm", () => ({
   default: () => <form aria-label="Create account form" />,
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
-import { useServerChoice } from "@/api/deployment/server_choice";
+import { useServerChoice } from "@/api/deployment/serverChoice";
 import { SignInSheet as Sheet } from "./SignInSheet";
-import { openSignInSheet, useSignInSheetStore } from "./sign_in_sheet_store";
+import { openSignInSheet, useSignInSheetStore } from "./signInSheetStore";
 import { openSignOutSheet, SignOutSheet } from "./SignOutSheet";
 
 let where: ReturnType<typeof useLocation>;

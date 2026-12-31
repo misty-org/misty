@@ -1,21 +1,53 @@
-import { FolderPlus, Plus, Pencil, Trash2 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
 import {
+  Bell,
+  BellOff,
+  CheckCheck,
+  FolderPlus,
+  Plus,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
   IconButton,
   MenuItem,
   MenuSeparator,
+  MenuSubmenu,
   NavGroupHeading,
+  notify,
   RenameItemDialog,
   RowActions,
   RowTools,
+  Text,
   useConfirmDelete,
   usePointerDrag,
   usePointerDropTarget,
   usePointerReorder,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
+import { useAuth } from "@/features/account";
+import {
+  MUTE_DURATIONS,
+  categoryNoticeKey,
+  isOverrideMuted,
+  setTargetMuted,
+  useMessageNotices,
+} from "@/shared/lib/messageNotices";
+import { useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
+import {
+  applyRoleAccess,
+  readAllowedRoles,
+  type RoleAccess,
+} from "@misty/work/spaces/channelRoleAccess";
+import { ChannelAccessRows } from "./ChannelAccessRows";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { conversationPath } from "@/features/spaces/chat/chat_route";
+import { conversationPath } from "@/features/spaces/chat/chatRoute";
 import {
   canDragChannel,
   canDropChannel,
@@ -24,13 +56,13 @@ import {
   dropCategory,
   dropChannel,
   neighbour,
-} from "./channel_drag";
-import type { ChannelCategoryGroup, ChannelLayout } from "@misty/work/spaces/channel_layout";
-import { toggleCategory, useCollapsedCategories } from "./collapsed_categories";
+} from "./channelDrag";
+import type { ChannelCategoryGroup, ChannelLayout } from "@misty/work/spaces/channelLayout";
+import { toggleCategory, useCollapsedCategories } from "./collapsedCategories";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { useCanCreateChannels, useCanManageChannels } from "./NewChannelButton";
-import { useChannelHover } from "./use_channel_hover";
-import { useSpaceConversations } from "./use_space_conversations";
+import { useChannelHover } from "./useChannelHover";
+import { useSpaceConversations } from "./useSpaceConversations";
 
 type CategoryDialog = "create" | "edit" | null;
 
@@ -49,6 +81,56 @@ export function ChannelHeadingTools(props: {
   const [menuOpen, setMenuOpen] = useState(false);
   const showTools = props.hovered || menuOpen;
   const [dialog, setDialog] = useState<CategoryDialog>(null);
+  const [accessOpen, setAccessOpen] = useState(false);
+  const { user } = useAuth();
+  const roles = useSpaceRoles(props.spaceId);
+  const defaultRole = useMemo(() => roles?.find((role) => role.is_default), [roles]);
+  const customRoles = useMemo(() => (roles ?? []).filter((role) => !role.is_default), [roles]);
+  const categoryAccess = useMemo<RoleAccess>(
+    () =>
+      readAllowedRoles(
+        category ? { overwrites: category.overwrites } : undefined,
+        defaultRole?.id ?? "",
+        customRoles,
+      ),
+    [category, defaultRole?.id, customRoles],
+  );
+  const saveCategoryAccess = async (next: RoleAccess) => {
+    if (!category || !defaultRole) return;
+    const prevOverwrites = category.overwrites ?? [];
+    const nextOverwrites = applyRoleAccess(
+      prevOverwrites,
+      defaultRole.id,
+      customRoles,
+      next,
+      user?.id,
+    );
+    try {
+      const saved = await spacesAPI.setCategoryOverwrites(
+        props.spaceId,
+        category.id,
+        nextOverwrites,
+      );
+      upsertCategory(saved);
+      void reload().catch(() => undefined);
+      notify({
+        message: `Updated access for ${category.name}.`,
+        action: {
+          label: "Undo",
+          onSelect: () =>
+            void spacesAPI
+              .setCategoryOverwrites(props.spaceId, category.id, prevOverwrites)
+              .then((restored) => {
+                upsertCategory(restored);
+                void reload().catch(() => undefined);
+              })
+              .catch(() => undefined),
+        },
+      });
+    } catch {
+      notify({ message: "Could not update category access.", tone: "error" });
+    }
+  };
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
   const remove = () => {
     if (!category) return;
@@ -63,7 +145,22 @@ export function ChannelHeadingTools(props: {
     });
   };
 
-  if (!manage && !create) return null;
+  const categoryNotice = category ? categoryNoticeKey(props.spaceId, category.id) : "";
+  const categoryMuted = useMessageNotices((state) =>
+    categoryNotice ? isOverrideMuted(state.value.overrides?.[categoryNotice]) : false,
+  );
+  const markCategoryRead = async () => {
+    try {
+      await spacesAPI.markSpaceReadAll(props.spaceId, {
+        categoryId: category?.id,
+        includeGeneral: Boolean(category?.default || !category),
+      });
+      void reload().catch(() => undefined);
+    } catch {
+      notify({ message: "Could not mark category as read.", tone: "error" });
+    }
+  };
+
   return (
     <>
       <RowTools reveal={showTools ? "always" : "hover"}>
@@ -81,16 +178,55 @@ export function ChannelHeadingTools(props: {
             {() => (
               <>
                 <MenuItem
+                  icon={CheckCheck}
+                  label={category ? "Mark category as read" : "Mark Space as read"}
+                  onSelect={() => void markCategoryRead()}
+                />
+                {category ? (
+                  categoryMuted ? (
+                    <MenuItem
+                      icon={Bell}
+                      label="Unmute category"
+                      onSelect={() => setTargetMuted(categoryNotice, false, category.name)}
+                    />
+                  ) : (
+                    <MenuSubmenu icon={BellOff} label="Mute category">
+                      {MUTE_DURATIONS.map((dur) => (
+                        <MenuItem
+                          key={dur.label}
+                          label={`For ${dur.label}`}
+                          onSelect={() =>
+                            setTargetMuted(categoryNotice, true, category.name, dur.ms, dur.label)
+                          }
+                        />
+                      ))}
+                      <MenuSeparator />
+                      <MenuItem
+                        label="Until I turn it back on"
+                        onSelect={() => setTargetMuted(categoryNotice, true, category.name)}
+                      />
+                    </MenuSubmenu>
+                  )
+                ) : null}
+                <MenuSeparator />
+                <MenuItem
                   icon={FolderPlus}
                   label="Create category"
                   onSelect={() => setDialog("create")}
                 />
                 {category ? (
-                  <MenuItem
-                    icon={Pencil}
-                    label="Rename category"
-                    onSelect={() => setDialog("edit")}
-                  />
+                  <>
+                    <MenuItem
+                      icon={Pencil}
+                      label="Rename category"
+                      onSelect={() => setDialog("edit")}
+                    />
+                    <MenuItem
+                      icon={ShieldCheck}
+                      label="Category access"
+                      onSelect={() => setAccessOpen(true)}
+                    />
+                  </>
                 ) : null}
                 {category && !category.default ? (
                   <>
@@ -131,6 +267,27 @@ export function ChannelHeadingTools(props: {
           }}
           onClose={() => setDialog(null)}
         />
+      ) : null}
+      {category && defaultRole ? (
+        <Dialog open={accessOpen} onOpenChange={setAccessOpen}>
+          <DialogContent size="md">
+            <DialogHeader>
+              <DialogTitle>{`Access for ${category.name}`}</DialogTitle>
+            </DialogHeader>
+            <DialogBody className="grid gap-4">
+              <Text size="meta" tone="muted" wrap>
+                Channels in this category follow these rules unless overridden per channel. Changes
+                save automatically.
+              </Text>
+              <ChannelAccessRows
+                defaultRole={defaultRole}
+                customRoles={customRoles}
+                access={categoryAccess}
+                onChange={(next) => void saveCategoryAccess(next)}
+              />
+            </DialogBody>
+          </DialogContent>
+        </Dialog>
       ) : null}
       {confirmDialog}
     </>

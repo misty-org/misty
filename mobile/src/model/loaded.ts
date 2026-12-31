@@ -1,4 +1,4 @@
-import { useWhenConnectionBack } from "@misty/ui-native";
+import { useWhenConnectionBack } from "@misty-ui/mobile";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { reasonOf } from "./reason";
 
@@ -18,13 +18,16 @@ export function useLoaded<Answer>(key: string, load: (signal: AbortSignal) => Pr
   useEffect(() => {
     if (!key) return;
     const stop = new AbortController();
-    setState((before) => (before.key === key ? { ...before, loading: true } : { key, loading: true }));
+    setState((before) =>
+      before.key === key ? { ...before, loading: true } : { key, loading: true },
+    );
     latest.current(stop.signal).then(
       (answer) => {
         if (!stop.signal.aborted) setState({ key, answer, loading: false });
       },
       (reason: unknown) => {
-        if (!stop.signal.aborted) setState((before) => ({ ...before, key, problem: reasonOf(reason), loading: false }));
+        if (!stop.signal.aborted)
+          setState((before) => ({ ...before, key, problem: reasonOf(reason), loading: false }));
       },
     );
     return () => stop.abort();

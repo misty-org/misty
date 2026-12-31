@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addLocalRepository,
   removeLocalRepository,
-} from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+} from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
 import { ExplorerTransferBar, handleExplorerFileDrop } from "./ExplorerTransferBar";
 
 const mocks = vi.hoisted(() => ({
@@ -12,14 +12,14 @@ const mocks = vi.hoisted(() => ({
   confirmAction: vi.fn(),
 }));
 
-vi.mock("@/features/agents/context-panel/files/files_api", () => ({
+vi.mock("@/features/agents/context-panel/files/filesApi", () => ({
   filesAPI: {
     paste: (...args: unknown[]) => mocks.paste(...args),
     trash: (...args: unknown[]) => mocks.trash(...args),
   },
 }));
 
-vi.mock("@/shared/lib/confirm_action", () => ({
+vi.mock("@/shared/lib/confirmAction", () => ({
   confirmAction: (...args: unknown[]) => mocks.confirmAction(...args),
 }));
 

@@ -5,21 +5,21 @@ import {
   dayString,
   type TaskControls,
   type TaskFacts,
-} from "@misty/ui";
-import { Diamond, Triangle } from "lucide-react";
+} from "@misty-ui/desktop";
+import { Diamond, OctagonPause, Triangle } from "lucide-react";
 import { CycleIcon, ProjectMark } from "./ToneIcon";
 import { TaskFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { assigneeOptions, priorityOptions, statusChoiceOptions } from "./TaskProperties";
 import { TaskDatePicker, TaskLabelPicker } from "./TaskPickers";
-import { statusChoiceChange, statusChoiceValue } from "@misty/work/tasks/task_columns";
+import { statusChoiceChange, statusChoiceValue } from "@misty/work/tasks/taskColumns";
 import { cycleName } from "@misty/work/tasks/cycles";
 import { estimateName } from "@misty/work/tasks/estimates";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
-import { dueState, dueWords, fullDay, plainDay } from "@misty/work/tasks/task_dates";
-import type { TaskAdded, TaskShown } from "@misty/work/tasks/task_display";
-import { checklistOf } from "@misty/work/tasks/task_view";
-import { fieldWords } from "@misty/work/tasks/task_fields";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
+import { dueState, dueWords, fullDay, plainDay } from "@misty/work/tasks/taskDates";
+import type { TaskAdded, TaskShown } from "@misty/work/tasks/taskDisplay";
+import { checklistOf } from "@misty/work/tasks/taskView";
+import { fieldWords } from "@misty/work/tasks/taskFields";
 import { recurrenceWords } from "@misty/work/tasks/recurrence";
 import {
   taskIsOpen,
@@ -29,7 +29,7 @@ import {
   type TaskChange,
   type TaskLabel,
   type TaskPriority,
-} from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskTypes";
 
 export function shortDue(due?: string, closed = false) {
   return due ? dueWords(due, closed) : undefined;
@@ -139,6 +139,9 @@ export function taskPlaces(
   const cycle = cycles.find((item) => item.id === task.cycle_id);
   const scale = setupOf(task)?.estimates;
   return [
+    ...(task.blocked_by_count && taskIsOpen(task)
+      ? [{ name: "Blocked", mark: <OctagonPause aria-hidden="true" /> }]
+      : []),
     ...(project && !leaves("project")
       ? [{ name: project.name, mark: <ProjectMark project={project} /> }]
       : []),

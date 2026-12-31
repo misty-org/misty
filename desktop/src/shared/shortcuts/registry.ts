@@ -3,21 +3,21 @@ import type {
   ShortcutBindingPair,
   ShortcutCommandDefinition,
   ShortcutPlatform,
-} from "./shortcut_types";
-import { callCommands } from "./call_commands";
-import { contextCommands } from "./context_commands";
-import { panelCommands } from "./panel_commands";
-import { composerCommands } from "./composer_commands";
-import { navigationCommands } from "./navigation_commands";
-import { pickerCommands } from "./picker_commands";
-import { chatCommands } from "./chat_commands";
+} from "./shortcutTypes";
+import { callCommands } from "./callCommands";
+import { contextCommands } from "./contextCommands";
+import { panelCommands } from "./panelCommands";
+import { composerCommands } from "./composerCommands";
+import { navigationCommands } from "./navigationCommands";
+import { pickerCommands } from "./pickerCommands";
+import { chatCommands } from "./chatCommands";
 import { command } from "./factory";
-import { filesCommands } from "./files_commands";
-import { terminalCommands } from "./terminal_commands";
-import { dashboardCommands } from "./dashboard_commands";
-import { workbenchCommands } from "./workbench_commands";
-import { workspaceCommands } from "./workspace_commands";
-export type * from "./shortcut_types";
+import { filesCommands } from "./filesCommands";
+import { terminalCommands } from "./terminalCommands";
+import { dashboardCommands } from "./dashboardCommands";
+import { workbenchCommands } from "./workbenchCommands";
+import { workspaceCommands } from "./workspaceCommands";
+export type * from "./shortcutTypes";
 const shellCommands: ShortcutCommandDefinition[] = [
   command("app.open_settings", "Open settings", {
     description: "Open Misty settings.",

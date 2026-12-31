@@ -1,8 +1,8 @@
-import type { ServerRequest } from "@misty/work/conversation/conversations_api";
-import type { HostSigning } from "@misty/work/host/host_connection";
-import { phoneWord } from "@/shell/this_phone";
+import type { ServerRequest } from "@misty/work/conversation/conversationsApi";
+import type { HostSigning } from "@misty/work/host/hostConnection";
+import { phoneWord } from "@/shell/thisPhone";
 import * as engine from "../../modules/session";
-import { useAccount } from "./account_store";
+import { useAccount } from "./accountStore";
 import { apiOf } from "./servers";
 
 const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -58,6 +58,9 @@ export function errorFromAnswer(answer: engine.Answer): ServerError {
   }
   if (answer.status >= 500) {
     return new ServerError(message || "Misty's server had a problem. Try again in a moment.", answer.status, code);
+  }
+  if (code === "device_confirmation_required") {
+    return new ServerError("Scan the QR code on your computer first.", answer.status, code);
   }
   return new ServerError(message || code || `Request failed (${answer.status}).`, answer.status, code);
 }

@@ -5,7 +5,7 @@ import type {
   SpaceChannelCategory,
   SpaceConversation,
 } from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -23,7 +23,10 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
+vi.mock("@misty-ui/desktop", async (original) => ({
+  ...(await original<object>()),
+  notify: ui.notify,
+}));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("@/features/agents", () => ({
   ChannelHostingSection: () => null,
@@ -38,11 +41,11 @@ vi.mock("@/features/spaces/components/space-row/SpaceDialogs", () => ({
     props.open ? <div role="dialog" aria-label={`Space dialog ${props.open}`} /> : null,
 }));
 
-import { Button } from "@misty/ui";
-import { useMessageNotices } from "@/shared/lib/message_notices";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
-import { useSpaceConversations } from "./use_space_conversations";
+import { Button } from "@misty-ui/desktop";
+import { useMessageNotices } from "@/shared/lib/messageNotices";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
+import { useSpaceConversations } from "./useSpaceConversations";
 import { ChannelRowMenu } from "./SidebarChannelTools";
 
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
@@ -196,7 +199,7 @@ describe("channel actions", () => {
     show(channel("general"));
     await openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit channel" }));
-    const field = await screen.findByRole("textbox");
+    const field = await screen.findByRole("textbox", { name: /^name$/i });
     fireEvent.change(field, { target: { value: "lobby" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("lobby")).toBeTruthy();

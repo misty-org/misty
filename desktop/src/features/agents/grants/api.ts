@@ -3,14 +3,14 @@ import {
   isLocalGrant,
   localAppsAPI,
   localGrantHolder,
-} from "@/features/agents/connected-apps/local_api";
-import { liveAgents } from "@/shared/lib/live_agents_port";
+} from "@/features/agents/connected-apps/localApi";
+import { liveAgents } from "@/shared/lib/liveAgentsPort";
 import {
   localSiteGrants,
   namedGrants,
   revokeAgentSiteGrants,
   revokeSiteGrant,
-} from "./local_site_grants";
+} from "./localSiteGrants";
 
 export interface AgentGrant {
   id: string;

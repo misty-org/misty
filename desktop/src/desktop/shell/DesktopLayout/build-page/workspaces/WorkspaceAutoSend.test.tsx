@@ -1,14 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useTerminalLive } from "@/features/agents/context-panel/terminal/terminal_live";
-import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
+import { useTerminalLive } from "@/features/agents/context-panel/terminal/terminalLive";
+import { useTurnItemsStore } from "@/features/agents/turns/turnItemsStore";
 import { WorkspaceSessionView } from "./WorkspaceSessionView";
-import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
+import { useWorkspaceStructuredSessionStore } from "./workspaceStructuredSessionStore";
 import {
   clearWorkspacePrompt,
   readWorkspacePrompt,
   stageWorkspacePrompt,
-} from "./workspace_session_view";
+} from "./workspaceSessionViewHelpers";
 
 const mocks = vi.hoisted(() => ({
   sendToEngine: vi.fn(),
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: mocks.notify,
 }));
@@ -25,10 +25,10 @@ vi.mock("@/desktop/shell/DesktopLayout/build-page/WorkspaceDeviceMenu", () => ({
   WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
 }));
 
-vi.mock("@/features/agents/work_screens", () => import("@/features/agents"));
+vi.mock("@/features/agents/workScreens", () => import("@/features/agents"));
 vi.mock("@/features/agents", async () => {
   const { useTerminalLive: realUseTerminalLive } =
-    await import("@/features/agents/context-panel/terminal/terminal_live");
+    await import("@/features/agents/context-panel/terminal/terminalLive");
   return {
     useOpenQuestions: () => [],
     useActionQuestions: { setState: () => undefined },

@@ -9,11 +9,11 @@ import {
   MenuTrigger,
   Surface,
   Text,
-} from "@misty/ui";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+} from "@misty-ui/desktop";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 import { ItemIcon } from "./LibraryMenus";
 import { useLibrary } from "./LibraryProvider";
-import { titleOf } from "./library_shelf";
+import { titleOf } from "./libraryShelf";
 
 /** What can be done with several picked items at once. */
 export function LibrarySelectionBar({ items, onDone }: { items: Artifact[]; onDone(): void }) {

@@ -1,7 +1,7 @@
-import type { ActiveCall } from "@misty/work/calls/call_store";
-import type { CallControls, CallVideo } from "@misty/work/calls/call_types";
+import type { ActiveCall } from "@misty/work/calls/callStore";
+import type { CallControls, CallVideo } from "@misty/work/calls/callTypes";
 import type { ComponentType } from "react";
-import { liveEngine } from "./live_engine";
+import { liveEngine } from "./LiveEngine";
 
 export type Speaker = "speaker" | "earpiece" | "headset" | "bluetooth";
 

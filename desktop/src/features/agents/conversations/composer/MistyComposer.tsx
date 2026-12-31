@@ -17,19 +17,19 @@ import {
   Text,
   type ActionBarItem,
   type PathLineSegment,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Paperclip, Pencil, Plus, RotateCw, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useRef, useState } from "react";
 import { FileNameIcon } from "@/features/file-access";
-import { useFileDropZone } from "@/shared/hooks/use_file_drop_zone";
+import { useFileDropZone } from "@/shared/hooks/useFileDropZone";
 import { formatBytes } from "@/shared/lib/format";
-import { pickFiles } from "@/shared/lib/file_pick";
-import { checkAttachment } from "@misty/work/host/queued_messages";
-import { composerPaste, isPasteAsTextShortcut } from "./composer_paste";
-import { isPastedText, pastedText } from "./pasted_text";
+import { pickFiles } from "@/shared/lib/filePick";
+import { checkAttachment } from "@misty/work/host/queuedMessages";
+import { composerPaste, isPasteAsTextShortcut } from "./composerPaste";
+import { isPastedText, pastedText } from "./pastedText";
 import { PastedTextDialog } from "./PastedTextDialog";
-import type { MistyImageAttachment } from "@misty/work/conversation/conversation_types";
+import type { MistyImageAttachment } from "@misty/work/conversation/conversationTypes";
 
 export function MistyComposer({
   value,

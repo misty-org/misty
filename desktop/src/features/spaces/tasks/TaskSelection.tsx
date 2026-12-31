@@ -1,6 +1,6 @@
 import { Command, X } from "lucide-react";
-import { Button, IconButton, Surface, Text, ToolbarDivider } from "@misty/ui";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { Button, IconButton, Surface, Text, ToolbarDivider } from "@misty-ui/desktop";
+import type { TasksPageState } from "./useTasksPageState";
 
 /** What to do with the picked tasks, over the foot of their list. */
 export function TaskSelection({ s, count }: { s: TasksPageState; count: number }) {

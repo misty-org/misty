@@ -1,11 +1,11 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { chatSideColumn } from "./ChatSideColumn";
-import { useChatSidePanel } from "./chat_side_panel_store";
-import { useSpaceChatAccess } from "./hooks/use_space_chat_access";
-import { loadSpaceMembers } from "./load_space_members";
+import { useChatSidePanel } from "./chatSidePanelStore";
+import { useSpaceChatAccess } from "./hooks/useSpaceChatAccess";
+import { loadSpaceMembers } from "./loadSpaceMembers";
 import type * as ReactRouterDomModule from "react-router-dom";
 
 const windows = vi.hoisted(() => ({

@@ -18,13 +18,13 @@ import {
   RowGroup,
   SettingsRow,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { loadSpaceMembers, useSpacesStore, type Space } from "@/features/spaces";
-import { useSpaceTeams } from "@/features/spaces/tasks_beside";
+import { useSpaceTeams } from "@/features/spaces/tasksBeside";
 import { errorText } from "@/shared/lib/format";
-import { memberCountLabel } from "@misty/work/spaces/shared_workspace_access";
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
-import { createSharedTransfer } from "./share_workspace";
+import { memberCountLabel } from "@misty/work/spaces/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import { createSharedTransfer } from "./shareWorkspace";
 
 type DestinationKind = "person" | "team";
 

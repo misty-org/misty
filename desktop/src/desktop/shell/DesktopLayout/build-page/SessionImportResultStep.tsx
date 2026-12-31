@@ -8,8 +8,8 @@ import {
   Progress,
   RowGroup,
   Text,
-} from "@misty/ui";
-import { cliEngineDisplayName, type ImportedSessionResult } from "@/native/session_import";
+} from "@misty-ui/desktop";
+import { cliEngineDisplayName, type ImportedSessionResult } from "@/native/sessionImport";
 
 export function SessionImportResultStep(props: {
   embedded?: boolean;

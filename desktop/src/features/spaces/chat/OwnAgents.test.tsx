@@ -1,7 +1,7 @@
 import { cleanup, renderHook } from "@testing-library/react";
-import { useBotsStore } from "@/features/sessions/bots_store";
+import { useBotsStore } from "@/features/sessions/botsStore";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useMentionableAgents } from "./own_agents";
+import { useMentionableAgents } from "./ownAgents";
 
 vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "acct" }));
 

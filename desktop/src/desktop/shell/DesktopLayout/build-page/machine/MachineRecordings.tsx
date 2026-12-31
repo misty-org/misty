@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { FieldError, ListRow, RowGroupSection, Text } from "@misty/ui";
+import { FieldError, ListRow, RowGroupSection, Text } from "@misty-ui/desktop";
 import { machineRecordings, type MachineRecording } from "@misty/work/build/machines";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
-import { clock, toMillis } from "./machine_words";
-import { useMachineRead, type MachineChat } from "./use_machine";
+import { clock, toMillis } from "./machineWords";
+import { useMachineRead, type MachineChat } from "./useMachine";
 
 /** A recording with the steps in it. Picking a step jumps to it. */
 function Player({ recording }: { recording: MachineRecording }) {

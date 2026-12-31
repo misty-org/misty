@@ -4,7 +4,7 @@ import {
   shortcutCommandRegistry,
   shortcutSearchTerms,
 } from "@/features/shortcuts";
-import { commandRegistry } from "./command_registry";
+import { commandRegistry } from "./commandRegistry";
 
 const hidden = new Set(["app.command_palette", "workspace.show_commands"]);
 

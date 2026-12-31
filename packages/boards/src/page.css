@@ -1,5 +1,5 @@
 @import "tailwindcss" source(".");
-@import "@misty/ui/styles.css";
+@import "@misty-ui/desktop/styles.css";
 
 html,
 body,
@@ -9,7 +9,10 @@ body,
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--app-background);
-  font-family: "Inter Variable", -apple-system, sans-serif;
+  font-family:
+    "Inter Variable",
+    -apple-system,
+    sans-serif;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }

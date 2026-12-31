@@ -1,23 +1,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type * as Y from "yjs";
-import { refreshAssets, type PageHost } from "@misty/ui/page";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
+import { refreshAssets, type PageHost } from "@misty-ui/desktop/page";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
 import { ItemIcon } from "@/features/spaces/library/LibraryMenus";
 import { useLibrary } from "@/features/spaces/library/LibraryProvider";
-import { makeLibraryItem } from "@/features/spaces/library/library_new";
-import { isShared, titleOf, type Shelf } from "@/features/spaces/library/library_shelf";
-import { ARTIFACT_SCHEME } from "@/features/spaces/rooms/use_artifact_images";
+import { makeLibraryItem } from "@/features/spaces/library/libraryNew";
+import { isShared, titleOf, type Shelf } from "@/features/spaces/library/libraryShelf";
+import { ARTIFACT_SCHEME } from "@/features/spaces/rooms/useArtifactImages";
 import { useTaskPeople } from "@/features/spaces/tasks/TaskFace";
-import { personColor } from "@/shared/lib/person_tone";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { markPlaced } from "./notebook_blocks";
-import { pageApi } from "./page_api";
-import { usePageEmoji } from "./page_emoji";
-import { pageItems } from "./page_items";
-import { pageMath } from "./page_math";
-import { makeAssetResolver, pageAssetVersion } from "./page_assets";
-import { unfurlPageLink } from "./page_unfurl";
+import { personColor } from "@/shared/lib/personTone";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { markPlaced } from "./notebookBlocks";
+import { pageApi } from "./pageApi";
+import { usePageEmoji } from "./pageEmoji";
+import { pageItems } from "./pageItems";
+import { pageMath } from "./pageMath";
+import { makeAssetResolver, pageAssetVersion } from "./pageAssets";
+import { unfurlPageLink } from "./pageUnfurl";
 import { PageFile, uploadInto } from "./PageFile";
 
 /** The Library as an open page sees it. */

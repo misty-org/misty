@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Switch, notify } from "@misty/ui";
+import { Switch, notify } from "@misty-ui/desktop";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/desktop";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";

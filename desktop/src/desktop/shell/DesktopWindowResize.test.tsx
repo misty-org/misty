@@ -7,14 +7,14 @@ const native = vi.hoisted(() => ({
   unlisten: vi.fn(),
 }));
 vi.mock("@/native", () => ({ enableModernWindowStyle: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 vi.mock("@/shared/platform/os", () => ({
   platform: () => "macos",
   browserAvailable: () => true,
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => native }));
 
-import { useDesktopWindowChrome } from "./DesktopLayout/window/use_desktop_window_chrome";
+import { useDesktopWindowChrome } from "./DesktopLayout/window/useDesktopWindowChrome";
 
 beforeEach(() => {
   vi.useFakeTimers();

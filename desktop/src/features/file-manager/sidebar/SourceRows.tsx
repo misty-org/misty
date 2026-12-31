@@ -21,7 +21,7 @@ import {
   OverflowFadeText,
   Text,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { sourcesAPI, type Source, type SourcePlaces } from "@/features/file-access";
 import { CopiesDialog } from "@/features/file-manager/dialogs/CopiesDialog";
 import { KeepCopyDialog } from "@/features/file-manager/dialogs/KeepCopyDialog";
@@ -29,12 +29,12 @@ import { LeftOutDialog } from "@/features/file-manager/dialogs/LeftOutDialog";
 import { SizesDialog } from "@/features/file-manager/dialogs/SizesDialog";
 import { EverywhereDuplicatesDialog } from "@/features/file-manager/dialogs/EverywhereDuplicatesDialog";
 import { messageOf } from "@/features/file-manager/format";
-import { useLeftOut, useLoadLeftOut } from "@/features/file-manager/views/left_out";
+import { useLeftOut, useLoadLeftOut } from "@/features/file-manager/views/leftOut";
 import { samePlace, type FilesPlace } from "@/features/file-manager/model";
-import { goPress, type GoTo } from "@/features/file-manager/tabs/new_tab_press";
+import { goPress, type GoTo } from "@/features/file-manager/tabs/newTabPress";
 import { sourceIcon } from "./PlaceIcon";
 import { NewTabItem, RowWithMenu } from "./SidebarRows";
-import { removalOf } from "@/features/file-manager/settings/storage_services";
+import { removalOf } from "@/features/file-manager/settings/storageServices";
 
 function placeOf(source: Source): FilesPlace {
   return source.origin.type === "local"

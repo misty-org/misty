@@ -1,6 +1,6 @@
 import { appThemeChangedEvent, themeSurfaceColor } from "@/features/settings";
 import { revealMainWindow, setWindowSurface } from "@/native";
-import { appZoomChangedEvent, getAppliedAppRenderScale } from "@/shared/hooks/use_app_zoom";
+import { appZoomChangedEvent, getAppliedAppRenderScale } from "@/shared/hooks/useAppZoom";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { platform } from "@/shared/platform/os";

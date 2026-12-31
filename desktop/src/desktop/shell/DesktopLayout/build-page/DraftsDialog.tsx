@@ -20,10 +20,10 @@ import {
   Text,
   notify,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
-import { agentAccountId } from "@/features/agents/run_events";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
+import { agentAccountId } from "@/features/agents/runEvents";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import { fieldScore } from "@/features/search";
 import {
@@ -32,13 +32,13 @@ import {
   resolveDraftDeviceName,
   resolveDraftMetadata,
   useDraftsDialogStore,
-} from "./drafts_sync";
+} from "./draftsSync";
 import {
   deleteDraftByKey,
   restoreDraftEntry,
   useAccountDrafts,
   type StoredDraftEntry,
-} from "./workspaces/use_session_draft";
+} from "./workspaces/useSessionDraft";
 
 interface PresentedDraft {
   entry: StoredDraftEntry;

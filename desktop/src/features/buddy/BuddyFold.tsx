@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { FoldChevron, Pressable, Surface, Text } from "@misty/ui";
+import { FoldChevron, Pressable, Surface, Text } from "@misty-ui/desktop";
 
 /** A glyph and what it stands for, leading a row of Buddy's popover or a step of its setup. */
 export function BuddyIconLabel({

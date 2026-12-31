@@ -1,6 +1,6 @@
-use misty_agents::engine::adapter::{RequestAnswer, TurnInput};
+use misty_agents::engine::harness::{RequestAnswer, TurnInput};
 use misty_agents::engine::approvals::ApprovalDecision;
-use misty_agents::engine::claude::translate::{Effect, State};
+use misty_agents::engine::providers::claude::translate::{Effect, State};
 use misty_agents::engine::gate::GateVerdict;
 use misty_agents::engine::items::InputIntent;
 use misty_agents::engine::{RequestId, ThreadId, TurnId};

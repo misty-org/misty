@@ -10,4 +10,4 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null, requireNativeView: () => () => null }));
 vi.mock("expo-asset", () => ({ Asset: { fromModule: () => ({ downloadAsync: async () => undefined, localUri: null, uri: "" }) } }));
-vi.mock("expo-file-system", () => import("./phone_files"));
+vi.mock("expo-file-system", () => import("./phoneFiles"));

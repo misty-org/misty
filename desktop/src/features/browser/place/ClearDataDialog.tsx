@@ -10,8 +10,8 @@ import {
   DialogTitle,
   notify,
   Text,
-} from "@misty/ui";
-import { allBrowsingData, clearBrowsingData, type BrowsingData } from "./browsing_data";
+} from "@misty-ui/desktop";
+import { allBrowsingData, clearBrowsingData, type BrowsingData } from "./browsingData";
 
 const rows: Record<BrowsingData, { label: string; line: string }> = {
   history: { label: "History", line: "Every page you visited" },

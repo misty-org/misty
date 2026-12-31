@@ -18,7 +18,7 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.open }));
 vi.mock("@/features/account/AuthContext", () => ({
   useAuth: () => ({ authenticateAccount: mocks.authenticate }),
 }));
-vi.mock("@/features/account/sessions/use_account_store", () => ({
+vi.mock("@/features/account/sessions/useAccountStore", () => ({
   accountGoogleSignIn: mocks.signIn,
   accountGoogleReauthenticate: vi.fn(),
 }));

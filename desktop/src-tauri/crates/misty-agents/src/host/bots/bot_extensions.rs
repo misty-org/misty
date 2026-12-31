@@ -138,6 +138,41 @@ pub fn load_shared_snapshot(account: &str) -> SharedExtensionsSnapshot {
     serde_json::from_str(&raw).unwrap_or_default()
 }
 
+/// Non-secret names of MCP servers configured in Misty's Hub snapshot for this account.
+pub(crate) fn configured_mcp_server_names(account: &str) -> Vec<String> {
+    let snapshot = load_shared_snapshot(account);
+    let mut names: Vec<String> = Vec::new();
+    let mut push = |raw: &str| {
+        let name = raw.trim();
+        if !name.is_empty()
+            && name.len() <= 64
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ':' | '.'))
+            && !names.iter().any(|seen| seen == name)
+        {
+            names.push(name.to_owned());
+        }
+    };
+    for app in &snapshot.direct_apps {
+        if !app.name.trim().is_empty() {
+            push(&app.name);
+        } else if !app.app.trim().is_empty() {
+            push(&app.app);
+        } else {
+            push(&app.id);
+        }
+    }
+    for (id, binding) in &snapshot.bindings {
+        if id.starts_with("mcp:") || id.starts_with("remote:") || !binding.engines.is_empty() {
+            if let Some(rest) = id.strip_prefix("mcp:").or_else(|| id.strip_prefix("remote:")) {
+                push(rest);
+            }
+        }
+    }
+    names.sort();
+    names.truncate(MAX_BOT_MCP_SERVERS);
+    names
+}
+
 /// Atomically upserts a managed skill into `~/.misty/shared/extensions/<account_hash>.json`
 /// (mode 0600 on Unix) so the Hub Skill Store and subsequent Bot runs see self-evolving updates.
 pub(crate) fn upsert_managed_skill_in_snapshot(

@@ -1,9 +1,7 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
+  FoldChevron,
   NavBranch,
-  SplitHandle,
-  SplitPane,
-  SplitPanes,
   NavList,
   NavRowEnd,
   NavRowFold,
@@ -19,7 +17,8 @@ import {
   usePointerDrag,
   type WorkbenchRow,
   type WorkbenchSection,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
+import { createDeviceSetting } from "@/shared/lib/deviceSetting";
 
 type GroupedRow = {
   parent: WorkbenchRow;
@@ -131,20 +130,33 @@ export function WorkRowItem({
   );
 }
 
+/** The sections the person folded away, by ID. */
+const useFoldedSections = createDeviceSetting<string[]>({
+  scope: "shell.work-sidebar-folded.v1",
+  defaults: [],
+  normalize: (stored) =>
+    Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : [],
+});
+
 function WorkSidebarSection({
   section,
   checklist,
+  open,
+  onToggle,
 }: {
   section: WorkbenchSection;
   checklist?: ReactNode;
+  open: boolean;
+  onToggle(): void;
 }) {
   const groups = groupRows(section.rows);
+  const count = section.count === undefined ? groups.length : section.count;
   const [closed, setClosed] = useState<string[]>([]);
   return (
     <section
       aria-label={section.title}
       data-sidebar-section={section.id}
-      className="flex h-full min-h-0 flex-col gap-0.5"
+      className="flex shrink-0 flex-col gap-0.5"
     >
       <div
         data-sidebar-section-header=""
@@ -153,16 +165,24 @@ function WorkSidebarSection({
         <Text
           as="h2"
           bare
-          aria-label={
-            section.counted === false ? section.title : `${section.title} ${groups.length}`
-          }
+          aria-label={count === null ? section.title : `${section.title} ${count}`}
           size="caption"
           tone="muted"
           weight="medium"
-          className="flex min-w-0 items-center gap-1.5 opacity-70"
+          className="flex min-w-0 flex-1 items-center self-stretch opacity-70"
         >
-          <OverflowFadeText>{section.title}</OverflowFadeText>
-          {section.counted === false ? null : <NavRowCount count={groups.length} />}
+          <Pressable
+            type="button"
+            wash="text"
+            aria-label={`${open ? "Collapse" : "Expand"} ${section.title}`}
+            aria-expanded={open}
+            className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch text-left"
+            onClick={onToggle}
+          >
+            <OverflowFadeText>{section.title}</OverflowFadeText>
+            {count === null ? null : <NavRowCount count={count} />}
+            <FoldChevron open={open} />
+          </Pressable>
         </Text>
         {section.tools ? (
           <div className="flex items-center opacity-70">
@@ -170,7 +190,7 @@ function WorkSidebarSection({
           </div>
         ) : null}
       </div>
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+      <div hidden={!open}>
         {checklist}
         {section.notice}
         {groups.length ? (
@@ -235,8 +255,6 @@ export function WorkSidebarList({
   bots?: WorkbenchSection;
   checklist?: ReactNode;
 }) {
-  const sizes = { workspaces: 46, activity: 27, bots: 27 };
-
   const visibleIds = DEFAULT_WORK_SIDEBAR_ORDER.filter((id) => {
     if (id === "activity") return Boolean(activity);
     if (id === "bots") return Boolean(bots);
@@ -247,58 +265,24 @@ export function WorkSidebarList({
     activity: activity ?? { id: "activity", title: "Activity", rows: [] },
     bots: bots ?? { id: "bots", title: "Bots", rows: [] },
   };
-  const autoSaveId =
-    visibleIds.length === 3
-      ? "misty-work-sidebar-v2"
-      : visibleIds.includes("bots")
-        ? "misty-work-sidebar-wb"
-        : "misty-work-sidebar";
+  const folded = useFoldedSections((state) => state.value);
+  const setFolded = useFoldedSections((state) => state.set);
 
+  // One list: each section starts right under the one before it, and they scroll together.
   return (
     <div
       data-slot="work-sidebar-list"
-      className="min-h-0 flex-1 overflow-hidden pt-(--ui-bar-inset) pb-2"
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pt-(--ui-bar-inset) pb-2"
     >
-      <SplitPanes direction="vertical" autoSaveId={autoSaveId}>
-        {visibleIds.map((id, index) => {
-          const section = sectionMap[id];
-          const nextId = visibleIds[index + 1];
-          const nextTitle = nextId ? sectionMap[nextId].title : "";
-          const defaultSize =
-            visibleIds.length === 3
-              ? sizes[id]
-              : visibleIds.length === 2
-                ? id === "workspaces"
-                  ? 65
-                  : 35
-                : 100;
-          return (
-            <Fragment key={id}>
-              <SplitPane
-                defaultSize={defaultSize}
-                minSize={15}
-                className={cn(
-                  "px-2",
-                  index > 0 && "pt-2",
-                  index < visibleIds.length - 1 && "pb-2",
-                )}
-              >
-                <WorkSidebarSection
-                  section={section}
-                  checklist={id === "workspaces" ? checklist : undefined}
-                />
-              </SplitPane>
-              {nextId ? (
-                <SplitHandle
-                  direction="vertical"
-                  label={`Resize ${section.title} and ${nextTitle}`}
-                  seam
-                />
-              ) : null}
-            </Fragment>
-          );
-        })}
-      </SplitPanes>
+      {visibleIds.map((id) => (
+        <WorkSidebarSection
+          key={id}
+          section={sectionMap[id]}
+          checklist={id === "workspaces" ? checklist : undefined}
+          open={!folded.includes(id)}
+          onToggle={() => setFolded((ids) => toggleSection(ids, id))}
+        />
+      ))}
     </div>
   );
 }

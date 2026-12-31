@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { PaneLoading } from "@misty/ui";
-import type { ServerWizardState } from "./server_wizard";
-import type { SetupStepProps } from "./setup_step_props";
-import { setupSteps, stepAfter, stepBefore } from "./setup_steps";
+import { PaneLoading } from "@misty-ui/desktop";
+import type { ServerWizardState } from "./serverWizard";
+import type { SetupStepProps } from "./setupStepProps";
+import { setupSteps, stepAfter, stepBefore } from "./setupSteps";
 import { CallsStep } from "./steps/CallsStep";
 import { CloudflareStep } from "./steps/CloudflareStep";
 import { DomainStep } from "./steps/DomainStep";
@@ -11,8 +11,8 @@ import { OwnerStep } from "./steps/OwnerStep";
 import { RecoveryStep } from "./steps/RecoveryStep";
 import { ServerStep } from "./steps/ServerStep";
 import { StartStep } from "./steps/StartStep";
-import { useServerWizardStore } from "./use_server_wizard_store";
-import { useSetup } from "./use_setup";
+import { useServerWizardStore } from "./useServerWizardStore";
+import { useSetup } from "./useSetup";
 
 interface ServerSetupProps {
   /** Back from the first step. */

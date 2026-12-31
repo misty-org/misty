@@ -6,8 +6,8 @@ import {
   SwitchControl,
 } from "@/features/settings/SettingsControls";
 import { useState } from "react";
-import { Button, notify } from "@misty/ui";
-import { personStore } from "@/features/browser/place/browser_tabs";
+import { Button, notify } from "@misty-ui/desktop";
+import { personStore } from "@/features/browser/place/browserTabs";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   defaultDisplay,
@@ -17,8 +17,8 @@ import {
   pageAppearance,
   pageZoom,
   pageViewport,
-} from "./browser_display";
-import { browserSearchEngine, browserSearchOptions } from "@/features/browser/browser_search";
+} from "./browserDisplay";
+import { browserSearchEngine, browserSearchOptions } from "@/features/browser/browserSearch";
 import { BrowserProfileManager } from "./BrowserProfileManager";
 import { CookieImportDialog } from "./CookieImportDialog";
 

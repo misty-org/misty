@@ -1,5 +1,5 @@
-import type { WorkbenchListState } from "@misty/ui";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import type { WorkbenchListState } from "@misty-ui/desktop";
+import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
 export const defaults: WorkbenchListState = { sort: "default", collapsed: [], pinned: [] };
 function ids(value: unknown) {
   if (!Array.isArray(value)) return [];

@@ -1,20 +1,28 @@
 import { cycleName } from "@misty/work/tasks/cycles";
 import { estimateName } from "@misty/work/tasks/estimates";
-import { dueState, dueWords } from "@misty/work/tasks/task_dates";
-import type { TaskShown } from "@misty/work/tasks/task_display";
-import { fieldWords, orderedFields } from "@misty/work/tasks/task_fields";
+import { dueState, dueWords } from "@misty/work/tasks/taskDates";
+import type { TaskShown } from "@misty/work/tasks/taskDisplay";
+import { fieldWords, orderedFields } from "@misty/work/tasks/taskFields";
 import { recurrenceWords } from "@misty/work/tasks/recurrence";
-import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/task_types";
-import { checklistOf } from "@misty/work/tasks/task_view";
-import { TaskCard, TaskRow, type RowActions, type TaskFactsShown, type TaskRowProps } from "@misty/ui-native";
-import { useChats } from "@/model/chat_store";
-import { useProject, useSetup, useTasks } from "@/model/task_store";
+import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/taskTypes";
+import { checklistOf } from "@misty/work/tasks/taskView";
+import {
+  TaskCard,
+  TaskRow,
+  type RowActions,
+  type TaskFactsShown,
+  type TaskRowProps,
+} from "@misty-ui/mobile";
+import { useChats } from "@/model/chatStore";
+import { useProject, useSetup, useTasks } from "@/model/taskStore";
 import { TaskFace } from "./TaskFace";
 
 /** A task's labels as the marks beside it. */
 export const useTagsOf = (labelIds: readonly string[]) => {
   const labels = useTasks((state) => state.labels);
-  return labels.filter((label) => labelIds.includes(label.id)).map(({ name, tone }) => ({ name, color: tone }));
+  return labels
+    .filter((label) => labelIds.includes(label.id))
+    .map(({ name, tone }) => ({ name, color: tone }));
 };
 
 /** What a view leaves out of each task. */
@@ -26,18 +34,32 @@ export type LeftOut = {
 };
 
 /** What a row or a card says of a task, less what the view leaves out. */
-function useFacts(task: SpaceTask, { hidden = [], hiddenFields = [], mine }: LeftOut): TaskFactsShown {
+function useFacts(
+  task: SpaceTask,
+  { hidden = [], hiddenFields = [], mine }: LeftOut,
+): TaskFactsShown {
   const labels = useTagsOf(task.label_ids);
   const setup = useSetup(task.team_id);
   const project = useProject(task.project_id);
   const cycle = useTasks((state) => state.cycles.find((item) => item.id === task.cycle_id));
   const planned: { fact: TaskShown; name: string; value?: string }[] = [
     { fact: "project", name: "Project", value: project?.name },
-    { fact: "milestone", name: "Milestone", value: project?.milestones.find((item) => item.id === task.milestone_id)?.name },
+    {
+      fact: "milestone",
+      name: "Milestone",
+      value: project?.milestones.find((item) => item.id === task.milestone_id)?.name,
+    },
     { fact: "cycle", name: "Cycle", value: cycle && cycleName(cycle) },
-    { fact: "estimate", name: "Estimate", value: task.estimate === undefined ? undefined : estimateName(task.estimate, setup?.estimates) },
+    {
+      fact: "estimate",
+      name: "Estimate",
+      value:
+        task.estimate === undefined ? undefined : estimateName(task.estimate, setup?.estimates),
+    },
   ];
-  const assignee = useChats((state) => state.people.find((person) => person.id === task.assignee_user_id));
+  const assignee = useChats((state) =>
+    state.people.find((person) => person.id === task.assignee_user_id),
+  );
   const closed = !taskIsOpen(task);
   const who = mine || hidden.includes("assignee") ? undefined : assignee;
   return {
@@ -47,17 +69,29 @@ function useFacts(task: SpaceTask, { hidden = [], hiddenFields = [], mine }: Lef
     status: task.status,
     priority: task.priority,
     labels: hidden.includes("labels") ? [] : labels,
-    subtasks: task.subtask_count ? { done: task.subtasks_done, total: task.subtask_count } : undefined,
+    subtasks: task.subtask_count
+      ? { done: task.subtasks_done, total: task.subtask_count }
+      : undefined,
     checklist: hidden.includes("checklist") ? undefined : checklistOf(task.description),
     due: task.due_on && !hidden.includes("due") ? dueWords(task.due_on, closed) : undefined,
     dueTone: dueState(task.due_on, closed),
     repeats: task.recurrence ? recurrenceWords(task.recurrence) : undefined,
     fields: [
-      ...planned.flatMap(({ fact, name, value }) => (value && !hidden.includes(fact) ? [{ name, value }] : [])),
+      ...planned.flatMap(({ fact, name, value }) =>
+        value && !hidden.includes(fact) ? [{ name, value }] : [],
+      ),
       ...orderedFields(setup?.fields).flatMap((field) => {
         const value = task.fields[field.id];
-        if (!value || hiddenFields.includes(field.id) || (field.kind === "checkbox" && value !== "true")) return [];
-        return { name: field.name, value: field.kind === "checkbox" ? "" : fieldWords(field, value) };
+        if (
+          !value ||
+          hiddenFields.includes(field.id) ||
+          (field.kind === "checkbox" && value !== "true")
+        )
+          return [];
+        return {
+          name: field.name,
+          value: field.kind === "checkbox" ? "" : fieldWords(field, value),
+        };
       }),
     ],
     assignee: who ? <TaskFace personId={who.id} /> : undefined,
@@ -66,11 +100,23 @@ function useFacts(task: SpaceTask, { hidden = [], hiddenFields = [], mine }: Lef
 }
 
 /** A task as every list draws it. */
-export function TaskItem({ task, hidden, hiddenFields, mine, ...row }: { task: SpaceTask } & LeftOut & Omit<TaskRowProps, keyof TaskFactsShown>) {
+export function TaskItem({
+  task,
+  hidden,
+  hiddenFields,
+  mine,
+  ...row
+}: { task: SpaceTask } & LeftOut & Omit<TaskRowProps, keyof TaskFactsShown>) {
   return <TaskRow {...row} {...useFacts(task, { hidden, hiddenFields, mine })} />;
 }
 
 /** The same task on a board. */
-export function BoardItem({ task, hidden, hiddenFields, mine, ...card }: { task: SpaceTask; checked?: boolean; onPress: () => void } & LeftOut & RowActions) {
+export function BoardItem({
+  task,
+  hidden,
+  hiddenFields,
+  mine,
+  ...card
+}: { task: SpaceTask; checked?: boolean; onPress: () => void } & LeftOut & RowActions) {
   return <TaskCard {...card} {...useFacts(task, { hidden, hiddenFields, mine })} />;
 }

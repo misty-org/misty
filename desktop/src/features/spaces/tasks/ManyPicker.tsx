@@ -9,7 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   type SearchablePickerOption,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 /** Picks several of a list, one after another, while it stays open. */
 export function ManyPicker({

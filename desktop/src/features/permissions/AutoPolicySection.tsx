@@ -16,7 +16,7 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { ApprovalDecisionLog } from "./ApprovalDecisionLog";
@@ -30,8 +30,8 @@ import {
   type AutoJudgeConfig,
   type AutoPolicySnapshot,
   type ClaudeReviewer,
-} from "./auto_policy_api";
-import { draftsEqual, fromDraft, toDraft, type DraftPolicyFields } from "./policy_draft";
+} from "./autoPolicyApi";
+import { draftsEqual, fromDraft, toDraft, type DraftPolicyFields } from "./policyDraft";
 import { PolicyEditorFields } from "./PolicyEditorFields";
 
 type PolicyScopeTab = "personal" | "repo";

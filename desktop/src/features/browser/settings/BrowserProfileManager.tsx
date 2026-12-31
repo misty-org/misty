@@ -10,7 +10,7 @@ import {
   SectionHeading,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { readAPIAccountId } from "@/api/client/session";
 import { accountScopeFor, currentProfile } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -22,7 +22,7 @@ import {
   removeBrowserProfile,
   useBrowserProfiles,
   type NamedBrowserProfile,
-} from "./browser_profiles";
+} from "./browserProfiles";
 import { CookieImportDialog } from "./CookieImportDialog";
 
 export function BrowserProfileManager({

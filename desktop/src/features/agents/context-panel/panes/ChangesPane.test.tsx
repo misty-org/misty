@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { checkoutChanged } from "@/shared/lib/checkout_updates";
+import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
 import ChangesPane from "./ChangesPane";
 const api = vi.hoisted(() => ({
   commitAndPush: vi.fn(),
@@ -8,18 +8,18 @@ const api = vi.hoisted(() => ({
   reload: vi.fn(),
   roots: ["/client/src", "/server/src"],
 }));
-vi.mock("@/features/agents/context-panel/repository_forge_api", () => ({
+vi.mock("@/features/agents/context-panel/repositoryForgeApi", () => ({
   repositoryForgeAPI: api,
 }));
-vi.mock("@/features/agents/context-panel/files/files_api", () => ({ filesAPI: {} }));
-vi.mock("@/features/settings/diff_display", () => ({
+vi.mock("@/features/agents/context-panel/files/filesApi", () => ({ filesAPI: {} }));
+vi.mock("@/features/settings/diffDisplay", () => ({
   useDiffDisplay: () => ({ filesCollapsed: true }),
 }));
 vi.mock("@/features/agents/context-panel/ChatActivity", () => ({
   placeName: ({ root }: { root: string }) => root,
   openInFilesPane: vi.fn(),
 }));
-vi.mock("@/features/agents/context-panel/chat_activity_api", () => ({
+vi.mock("@/features/agents/context-panel/chatActivityApi", () => ({
   useChatChanges: () => ({
     data: {
       turns: [],

@@ -12,7 +12,7 @@ import {
   SelectValue,
   Switch,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { ConfigurableEngineId } from "@/features/engine-config/channels/engines";
 import { CliVersionDialog } from "@/features/engine-config/clis/CliVersionDialog";
 import {
@@ -20,7 +20,7 @@ import {
   cliManageAPI,
   notifyCliManageChanged,
   type CliManageInfo,
-} from "@/native/cli_manage";
+} from "@/native/cliManage";
 import { errorText } from "@/shared/lib/format";
 import { EnvVarsDialog, ExtraArgsDialog } from "./CliLaunchConfigDialogs";
 import { useEngineSettings } from "./api";

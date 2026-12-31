@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Terminal } from "@xterm/xterm";
 import { afterEach, expect, it, vi } from "vitest";
-import { apiMocks } from "./terminal_view.fixture";
+import { apiMocks } from "./terminalView.fixture";
 import { TerminalContextMenu } from "./TerminalContextMenu";
 import { TerminalView } from "./TerminalView";
 import { clearTerminalSessionState } from "./sessions";

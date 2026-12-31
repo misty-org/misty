@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from "react";
-import { UnassignedFace, type AvatarSize } from "@misty/ui";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
+import { UnassignedFace, type AvatarSize } from "@misty-ui/desktop";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
 import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
-import type { SpaceMember } from "@misty/work/spaces/member_types";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useMemberPicture } from "@/features/spaces/members/member_pictures";
-import type { SpaceTask } from "@misty/work/tasks/task_types";
+import type { SpaceMember } from "@misty/work/spaces/memberTypes";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useMemberPicture } from "@/features/spaces/members/memberPictures";
+import type { SpaceTask } from "@misty/work/tasks/taskTypes";
 
 const noMembers: SpaceMember[] = [];
 

@@ -1,14 +1,14 @@
 import { useAuth } from "@/features/account";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
-import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty/ui";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
+import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty-ui/desktop";
 import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { voiceChannelPage } from "@/features/spaces/calls_port";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { voiceChannelPage } from "@/features/spaces/callsPort";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import {
   nativeEditorsPort,
   type NativeEditorsBundle,
-} from "@/features/spaces/overview/section_ports";
+} from "@/features/spaces/overview/sectionPorts";
 
 async function loadChat() {
   const { SpaceChatEntry } = await import("@/features/spaces/chat/SpaceChatEntry");
@@ -149,9 +149,15 @@ export function SpaceSectionView(props: {
         {section === "tasks" ? (
           <Tasks key={spaceId} space={space} initialSearch={props.taskSearch} externalSidebar />
         ) : section === "artifacts" ? (
-          <Library key={spaceId} spaceId={spaceId} />
+          <Library key={spaceId} spaceId={spaceId} externalSidebar />
         ) : editorName ? (
-          <Library key={spaceId} spaceId={spaceId} itemId={itemId} editor={editor} />
+          <Library
+            key={spaceId}
+            spaceId={spaceId}
+            itemId={itemId}
+            editor={editor}
+            externalSidebar
+          />
         ) : section === "voice" ? (
           <Voice
             key={`${spaceId}:${itemId}`}

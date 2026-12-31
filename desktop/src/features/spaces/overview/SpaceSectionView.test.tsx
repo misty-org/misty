@@ -18,7 +18,7 @@ const auth = vi.hoisted(() => ({ transitioning: false }));
 vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: { id: "one" }, accounts: [], transitioning: auth.transitioning }),
 }));
-vi.mock("@/features/spaces/list/use_spaces_store", () => ({
+vi.mock("@/features/spaces/list/useSpacesStore", () => ({
   useSpacesStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), {
     getState: () => state,
   }),
@@ -29,7 +29,7 @@ vi.mock("@/features/spaces/tasks/TasksPage", () => ({
 vi.mock("@/features/spaces/library/LibraryPage", () => ({
   LibraryPage: ({ spaceId }: { spaceId: string }) => <div>Library in {spaceId}</div>,
 }));
-vi.mock("@/features/spaces/calls_port", () => ({
+vi.mock("@/features/spaces/callsPort", () => ({
   voiceChannelPage: {
     get:
       () =>

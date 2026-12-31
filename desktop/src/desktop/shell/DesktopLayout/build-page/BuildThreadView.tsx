@@ -1,46 +1,46 @@
 import { useCallback, useMemo, useRef } from "react";
 import { Archive, Hammer } from "lucide-react";
-import { ComposerDock, EmptyState, composerScrollClass } from "@misty/ui";
+import { ComposerDock, EmptyState, composerScrollClass } from "@misty-ui/desktop";
 import { WorkspaceToolsContext } from "@/features/agents";
 import { useChatEnded, useWaitingAgents, ChatForkDialog } from "@/features/agents/transcript";
-import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
+import { AgentWorkspaceFrame } from "@/features/agents/workScreens";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
 import { ChatFind, buildThreadFindKey } from "@/features/chat-find";
 import type { Space } from "@/features/spaces";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
 import {
   restoreBuildThread,
   updateBuildThread,
   useBuildThread,
   type BuildThread,
-} from "./build_threads";
+} from "./buildThreads";
 import { AgentRoutingProvider } from "@/features/agents/routing";
 import { useLocalUsageSnapshots } from "@/desktop/shell/DesktopLayout/bottom-bar/StatusUsage";
-import { useSwarmCommand } from "./swarm/use_swarm_command";
+import { useSwarmCommand } from "./swarm/useSwarmCommand";
 import { ChatNote } from "./list/ChatNote";
-import { useChatCommands } from "./composer/use_chat_commands";
+import { useChatCommands } from "./composer/useChatCommands";
 import { ScriptTrustDialog } from "./ScriptTrustDialog";
 import { BuildThreadComposer } from "./BuildThreadComposer";
 import { useBuildThreadHeader } from "./BuildThreadHeader";
-import { useBuildThreadSender } from "./use_build_thread_send";
-import { useBuildThreadTools } from "./use_build_thread_tools";
-import { useChatFiles } from "./workspaces/chat_files";
+import { useBuildThreadSender } from "./useBuildThreadSend";
+import { useBuildThreadTools } from "./useBuildThreadTools";
+import { useChatFiles } from "./workspaces/chatFiles";
 import { KillTerminalDialog } from "./workspaces/KillTerminalDialog";
 import { useChatReply, useTurnMessageActions } from "./workspaces/UseChatReply";
-import { useHostSession } from "./workspaces/use_host_session";
-import { useSetSessionDraft } from "./workspaces/use_session_draft";
-import { useTranscriptScroll } from "./workspaces/use_transcript_scroll";
-import { localPlatformInfo } from "./workspaces/workspace_session_support";
+import { useHostSession } from "./workspaces/useHostSession";
+import { useSetSessionDraft } from "./workspaces/useSessionDraft";
+import { useTranscriptScroll } from "./workspaces/useTranscriptScroll";
+import { localPlatformInfo } from "./workspaces/workspaceSessionSupport";
 import { WorkspaceRecovery } from "./workspaces/WorkspaceRecovery";
-import { useThreadCheckout } from "./use_thread_checkout";
-import { useThreadAgent } from "./use_thread_agent";
-import { useThreadFork } from "./use_thread_fork";
-import { useBuildChatSharing } from "./use_build_chat_sharing";
+import { useThreadCheckout } from "./useThreadCheckout";
+import { useThreadAgent } from "./useThreadAgent";
+import { useThreadFork } from "./useThreadFork";
+import { useBuildChatSharing } from "./useBuildChatSharing";
 import { BuildChatShareBanner } from "./BuildChatShareBanner";
 import { BuildThreadDockNotices } from "./BuildThreadDockNotices";
 import { useBuildThreadPlace } from "./UseBuildThreadPlace";
-import { useThreadConversation } from "./use_thread_conversation";
-import { useThreadComposerControls } from "./use_thread_composer_controls";
+import { useThreadConversation } from "./useThreadConversation";
+import { useThreadComposerControls } from "./useThreadComposerControls";
 import { BuildThreadTranscript } from "./BuildThreadTranscript";
 
 export function BuildThreadHome({

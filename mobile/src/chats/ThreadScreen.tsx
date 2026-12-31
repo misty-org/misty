@@ -1,8 +1,8 @@
-import { EmptyState, PageHeader, PaneLoading } from "@misty/ui-native";
+import { EmptyState, PageHeader, PaneLoading } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { useLive } from "@/model/live";
-import { chatName, useChats, useMessage } from "@/model/chat_store";
+import { chatName, useChats, useMessage } from "@/model/chatStore";
 import type { Pages } from "@/shell/pages";
 import { ChatView } from "./ChatView";
 
@@ -15,14 +15,25 @@ export function ThreadScreen({ route, navigation }: NativeStackScreenProps<Pages
   const offline = useLive((state) => state.state !== "connected");
   return (
     <View className="flex-1 bg-charcoal-bg">
-      <PageHeader title="Thread" line={chat && (chat.kind === "text" ? `#${chat.name}` : chatName(chat, people))} onBack={navigation.goBack} />
+      <PageHeader
+        title="Thread"
+        line={chat && (chat.kind === "text" ? `#${chat.name}` : chatName(chat, people))}
+        onBack={navigation.goBack}
+      />
       {root && chat ? (
         <ChatView key={root.id} chat={chat} root={root} messageId={messageId} />
       ) : root === undefined ? (
         <PaneLoading
           label="Opening the thread"
-          problem={offline ? "Misty can’t be reached. Check your connection and try again." : undefined}
-          onRetry={() => void useChats.getState().find(spaceId, id).catch(() => undefined)}
+          problem={
+            offline ? "Misty can’t be reached. Check your connection and try again." : undefined
+          }
+          onRetry={() =>
+            void useChats
+              .getState()
+              .find(spaceId, id)
+              .catch(() => undefined)
+          }
         />
       ) : (
         <EmptyState title="This thread is gone" />

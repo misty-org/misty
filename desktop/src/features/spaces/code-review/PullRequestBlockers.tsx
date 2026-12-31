@@ -9,27 +9,27 @@ import {
   SectionHeading,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   buildAllBlockersPrompt,
   buildBlockerPrompt,
   derivePullRequestBlockers,
   type PullRequestBlocker,
   type PullRequestBlockerThread,
-} from "@misty/work/git/pr_blockers";
+} from "@misty/work/git/prBlockers";
 import {
   isAPISessionTransitioning,
   readAPIAccountId,
   readAPISessionGeneration,
 } from "@/api/client/session";
-import type { ForgePullRequest } from "@/features/agents/project_repository";
+import type { ForgePullRequest } from "@/features/agents/projectRepository";
 import { currentProfile, spaceWindow } from "@/features/app-windows";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { useProjectRepositoryStore } from "./project_repository_store";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { useProjectRepositoryStore } from "./projectRepositoryStore";
 import { WorkDraftDialog } from "@/features/spaces/tasks/WorkDraftDialog";
-import { readLastDraftTarget } from "@/features/spaces/tasks/work_draft_preference";
+import { readLastDraftTarget } from "@/features/spaces/tasks/workDraftPreference";
 
 interface DraftOwner {
   account: string;

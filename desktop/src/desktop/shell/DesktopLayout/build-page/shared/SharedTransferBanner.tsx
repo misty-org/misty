@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, notify, Surface, Text, useNow } from "@misty/ui";
+import { Button, notify, Surface, Text, useNow } from "@misty-ui/desktop";
 import type { Space } from "@/features/spaces";
 import { errorText } from "@/shared/lib/format";
 import {
   transferExpiryLabel,
   type SharedWorkspaceTransfer,
-} from "@misty/work/spaces/shared_workspace_access";
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
-import { useSharedChanges } from "./shared_events";
-import { useSpacePeople } from "./shared_people";
+} from "@misty/work/spaces/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import { useSharedChanges } from "./sharedEvents";
+import { useSpacePeople } from "./sharedPeople";
 import {
   acceptSharedTransfer,
   cancelSharedTransfer,
   declineSharedTransfer,
   loadSharedWorkspaceTransfers,
   loadSpaceSharedTransfers,
-} from "./share_workspace";
+} from "./shareWorkspace";
 
 /** Loads pending incoming shared-workspace transfers for a Space via `listSpaceTransfers(spaceId)`. */
 export function useIncomingSpaceTransfers(spaceId: string | undefined) {

@@ -58,7 +58,7 @@ it.each(actions.map((spec) => [spec.action, spec] as const))(
   "%s takes what its schema tells an agent",
   (action, spec) => {
     const fields = Object.entries((spec.input_schema.properties ?? {}) as Record<string, Field>)
-      // Where a worker's files come from has rules between the fields. `worker_selection.test.ts` has them.
+      // Where a worker's files come from has rules between the fields. `workerSelection.test.ts` has them.
       .filter(([name]) => name !== "repo" && name !== "baseBranch");
     const base = Object.fromEntries(fields.map(([name, field]) => [name, values(field)[0]]));
     const required = Object.fromEntries(

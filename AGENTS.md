@@ -1,91 +1,70 @@
 # Working on Misty
 
-For coding agents and the people who run them. [CONTRIBUTING.md](CONTRIBUTING.md) has setup, commands and checks. If the
-person you work for has their own rules, such as when to test or commit, theirs come first.
+> **Priority:** Read [../ARCHITECTURE.md](../ARCHITECTURE.md) first. No new features until Discovery, Syncing, and Running are cleaned up.
 
-Misty is a workspace where people and agents use the same browser, documents, tasks and calendar. It is a desktop app and
-a phone app; there is no web app.
+Desktop and phone apps only (no web app). See [CONTRIBUTING.md](CONTRIBUTING.md) for setup/commands, [DESIGN.md](DESIGN.md) for UI rules, and [SECURITY.md](SECURITY.md) for security boundaries. Shared UI lives in `../misty-ui` (`@misty-ui/desktop`); the server is `misty-server`.
 
-## Read before you change something
+## Read before changing
 
-| You are changing | Read |
+| Area | File |
 | --- | --- |
-| Anything at all | [The system map](docs/system-map.svg) |
-| Anything people see | [docs/design/DESIGN.md](docs/design/DESIGN.md) and the checked [UI rules](docs/design/rules.md) |
-| Sign-in, commands, agent tools, browser pages or Spaces | [docs/security.md](docs/security.md) |
-| The native app | [desktop/src-tauri/README.md](desktop/src-tauri/README.md) |
-| Shared packages and the office engines | [packages/README.md](packages/README.md) |
-| The phone app | [mobile/README.md](mobile/README.md) |
+| UI / layout / tokens | [DESIGN.md](DESIGN.md) |
+| Auth, commands, tools, browser, Spaces | [SECURITY.md](SECURITY.md) |
+| Native app | [desktop/src-tauri/README.md](desktop/src-tauri/README.md) |
+| Shared packages & office engines | [packages/README.md](packages/README.md) |
+| Phone app | [mobile/README.md](mobile/README.md) |
 
-Shared UI comes from [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`), checked out beside this folder. The
-server is [`misty-server`](https://github.com/misty-org/misty-server).
+## Working rules
 
-## How to work here
-
-- Build screens from `@misty/ui`. If a component is missing, add it there, not here.
-- Keep files focused, extend what exists before making something new, and leave no dead code behind.
-- Every new Tauri command goes in three places, or the app refuses it at run time. See CONTRIBUTING.md.
-- Other projects' names appear only in [NOTICE](NOTICE) and original copyright lines. A test checks this. When you adapt
-  code from elsewhere, credit it in NOTICE and keep its copyright line.
-- Never commit a secret, a recorded session with real data, or a build output.
-- Use [Conventional Commits](https://www.conventionalcommits.org).
+- Compose screens from `@misty-ui/desktop`; add missing primitives in `../misty-ui`, not here.
+- Extend existing code, keep files focused, leave no dead code.
+- New Tauri commands must be registered in 3 places (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+- Keep upstream/borrowed project names in [NOTICE](NOTICE) and original copyright lines only.
+- Never commit secrets, real session captures, or build outputs. Use Conventional Commits.
 
 ## Product rules
 
-These are decisions, not gaps. Open an issue before you work against one.
+- **One Space at a time.** Bottom-rail switcher sets Space for Tasks, Social, and Library. Build, Bots, Automations, Browser, Files, and Calendar are personal across Spaces. No personal Space.
+- **One owner per run.** Nobody approves, stops, or steers another person's agent (exceptions: shared workspaces where anyone may cancel, and owner-shared VM Build chats).
+- **One queue per computer.** Every thread turn enters the host computer's queue (`tickets` in `misty.db`). Don't add another way to start a turn. Switching agents continues each CLI's own session with only what it missed.
+- **No silent fallback.** Offline computer = work waits there (Bot is read-only). Never move work automatically.
+- **Local agents only.** Server runs no agents and stores no model keys; phones never run CLIs; sign-ins never sync.
+- **Private by default.** Sharing a page, task, or memory never shares its source chat.
+- **One rule set for agents.** Server-generated permissions doc per page; stricter rule wins; enforced on every call.
+- **Shared workspaces.** Messages run only on sender's computer, one turn at a time, pushed to the shared branch (never `main`, never forced).
+- **Build is `Folder → Threads`.** Local checkout or `.worktrees/<branch>`. Edits write to disk with in-place Keep/Undo.
+- **Bots.** One endless chat, one confirmed computer, one job at a time, configured by talking to it, powers gated by signed card.
+- **Automations.** Local workflows on the computer that created them; nothing outside can reach in.
+- **Settings vs Hub.** `Settings` = appearance, behavior, account. `Hub` = Extensions, Agents, Devices, Storage, Git, Server, Health.
+- **Memory has no page.** Tools + chat `Memory` window only; background refresh is `PAUSED`.
+- **Auto-save.** Prefer Undo over Save/Cancel.
 
-- **One Space at a time.** The switcher at the bottom of the navbar sets the Space for Tasks, Social and Library together.
-  No page has a switcher of its own. Build, Bots, Automations, Browser, Files and Calendar are personal and stay the same
-  in every Space. Every Space is shared; there is no personal Space.
-- **One owner per run.** Nobody can approve, stop or steer another person's agent. The exceptions are shared workspaces,
-  where anyone may cancel a run, and a Build chat in its own VM that its owner opened to chosen people.
-- **One queue per computer.** Everything an agent does in a thread is an entry in the queue of the computer that runs it,
-  whether a person, another agent, a goal or a limit started it. Windows only show it. Don't add a second way to start a
-  turn. Switching agents in a thread continues each agent's own session and tells it only what it missed.
-- **No silent fallback.** If the chosen computer is offline, the work waits there. Misty never moves it to another one.
-- **Agents run on people's own computers.** The server runs no agents and holds no model keys, and a phone never runs an
-  agent CLI. No sign-in is ever synced.
-- **Private by default.** Sharing a page, task or memory never shares the conversation it came from.
-- **One set of rules for agents.** Each page has a permissions document, written by the server from the real switches and
-  enforced on every call. The stricter one wins. Agents, agents beside a page and Bots get the same tools the same way.
-- **Shared workspaces are the one place people work in the same agent chat.** A message runs only on its sender's own
-  computer. One turn runs at a time, and each ends in a commit on the shared branch, never on the main one.
-- **Build is `Folder → Threads`.** A thread is one agent chat, in the folder's own checkout or in a git worktree under
-  `.worktrees/`. An agent's edits go to disk right away and can be kept or undone in place.
-- **A Bot has one chat that never ends,** one computer its owner picked, and one job at a time. It is made and changed by
-  talking to it. Its powers count only when its card is signed by the owner's device.
-- **Workflows are the person's own.** They live and run on the computer they were made on. Nothing outside can reach in.
-- **Settings stays lean.** It holds how Misty looks and behaves, and the account. Whatever a person sets up for their
-  agents and computers is in `Hub`: extensions, agents, devices, storage, Git, the server and health.
-- **Memory has no page.** Agents recall and remember through their tools, and a chat's `Memory` window shows its notes.
-  Learning in the background is switched off on purpose (`PAUSED` in `memory_refresh.rs`).
-- **Changes save themselves.** Offer Undo rather than Save and Cancel.
+## Removed on purpose (do not restore)
 
-## Removed on purpose
+- DMs outside a Space, cross-Space page, separate Chats page
+- External app control / SDK, plugins, OAuth connectors, webhooks, public addresses (Skills, MCP, Chrome extensions stay)
+- Content encryption (HTTPS, password hashing, token/key protection stay)
+- Bot creation form, Space-owned server automations, TUI-only agent starts
+- Editor page (language servers, inline AI edits, blame, rebase)
+- System-webview browser, cloud VMs, public pages, personal library
+- Old workspace list (replaced by `Folder → Threads`)
 
-Don't bring these back to fix a test or a broken reference. Remove the reference.
+## Embedded browser (CEF)
 
-- Direct messages outside a Space, a page over all Spaces, and a separate Chats page
-- Outside apps controlling Misty, an SDK for them, plugins, OAuth connectors, webhooks and public addresses. Skills, MCP
-  servers and Chrome extensions stay
-- Encryption of content. HTTPS and the protection of passwords, tokens and keys stay
-- A form on the desktop for making a Bot, and Automations that belong to a Space
-- Agents started as a terminal program from a workspace. An agent starts as a chat; the ordinary terminal stays
-- The Editor page, with its language servers, inline AI edits, blame and rebase
-- The system webview as a browser, cloud VMs, public pages and the personal library
-- The old workspace page and its list, replaced by `Folder → Threads`
+One Chromium runtime per process (`desktop/src-tauri/crates/misty-cef`). Personal tabs use Chrome-style Views; agent pages are ephemeral in-memory (Bots keep sealed per-Bot sign-ins).
 
-## The embedded browser
-
-The desktop shell and web pages share one Chromium (CEF) runtime per process, in
-`desktop/src-tauri/crates/misty-cef`. People's own tabs are Chrome-style views with their profile and extensions. Agents'
-pages are apart, in memory only, except that each Bot keeps its own sealed sign-ins.
-
-- Chromium's sandbox is required on every system. Misty refuses to open a browser without it.
-- Only the runtime calls `cef::initialize()` and `cef::shutdown()`. Never pass a raw `--disable-features`; use
-  `Cef::disable_features`, which merges.
-- On macOS the helper programs are named after the program (`misty-desktop Helper`), and run
-  `misty_cef::run_cef_helper_process_with_hook`.
-- Close a Chrome-style page through its Views window, and leave that window alone while the page is full screen.
+- Sandbox is required on all OSes; refuse to start unsandboxed.
+- Only the runtime calls `cef::initialize()` / `cef::shutdown()`. Never pass raw `--disable-features`; use `Cef::disable_features`.
+- macOS helpers are named `misty-desktop Helper*` and run `misty_cef::run_cef_helper_process_with_hook`.
+- Close Chrome-style pages via their Views window (skip while fullscreen).
 - Wait for `on_request_context_initialized` before opening a page in a profile.
-- Keep `app::watch_stray_windows` in the default client factory, so a tab an extension opens becomes a Misty tab.
+- Keep `app::watch_stray_windows` in the default client factory.
+
+## Terminals for scripts and agents
+
+`misty-agents host` exposes `host-api.sock` (Unix JSON-lines) and honors OSC 7501 status sequences. Inside Misty-started runs/shells, `MISTY_HOST_API` and `MISTY_HOST_TOKEN` are set automatically.
+
+- **OSC 7501 query:** `\x1b]7501;?\x07` → replies `\x1b]7501;v=1\x07`.
+- **OSC 7501 report:** `\x1b]7501;state=<working|blocked|idle|done|error|clear>[:app=<agent>]\x07`.
+- **CLI:** `misty <method> [json-params]` (request format: `{"id": 1, "token": "<MISTY_HOST_TOKEN>", "method": "...", "params": {}}`).
+- **Methods** (`desktop/src-tauri/crates/misty-agents/src/host/api.rs`): `schema`, `terminal.list`, `terminal.spawn`, `terminal.split`, `terminal.prompt`, `terminal.read`, `terminal.wait`, `terminal.resize`, `terminal.close`, `terminal.label`, `terminal.resume`, `status.report`, `git.info`, `worktree.list`, `worktree.add`, `worktree.remove`, `notification.show`, `events.subscribe`.

@@ -7,8 +7,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@misty/ui";
-import { useConfirmRequest } from "@/shared/lib/confirm_action";
+} from "@misty-ui/desktop";
+import { useConfirmRequest } from "@/shared/lib/confirmAction";
 
 export function ConfirmActionHost() {
   const request = useConfirmRequest((state) => state.request);

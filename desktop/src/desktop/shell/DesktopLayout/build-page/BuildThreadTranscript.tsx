@@ -1,5 +1,5 @@
 import { useMemo, type ComponentProps } from "react";
-import { ErrorState, PaneLoading } from "@misty/ui";
+import { ErrorState, PaneLoading } from "@misty-ui/desktop";
 import {
   AgentConversationTranscript,
   ProjectFolder,
@@ -9,12 +9,12 @@ import {
   type TurnAnswers,
   MessageTurnActionsProvider,
 } from "@/features/agents/transcript";
-import type { BuildThread } from "./build_threads";
+import type { BuildThread } from "./buildThreads";
 import type { useTurnMessageActions } from "./workspaces/UseChatReply";
-import type { useWorkspaceStructuredSession } from "./workspaces/use_workspace_structured_session";
+import type { useWorkspaceStructuredSession } from "./workspaces/useWorkspaceStructuredSession";
 import { BuildThreadWelcome } from "./BuildThreadWelcome";
 import type { TerminalAgentId } from "@/features/agents";
-import type { workspaceAgentProfile } from "./workspaces/workspace_agent_profile";
+import type { workspaceAgentProfile } from "./workspaces/workspaceAgentProfile";
 
 type TranscriptView = ComponentProps<typeof AgentConversationTranscript>["view"];
 

@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 
 const api = vi.hoisted(() => ({ saveVersion: vi.fn(), bytes: vi.fn() }));
 const notify = vi.hoisted(() => vi.fn());
@@ -9,11 +9,11 @@ const live = vi.hoisted(() => ({
   remote: undefined as undefined | ((bytes: Uint8Array, version?: number) => void),
 }));
 vi.mock("@/features/spaces/api/artifacts", () => ({ artifactsAPI: api }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   notify,
 }));
-vi.mock("./office_live_room", () => ({
+vi.mock("./officeLiveRoom", () => ({
   useOfficeLiveRoom: (_space: string, _id: string, _kind: string, remote: typeof live.remote) => {
     live.remote = remote;
     return { peers: [], broadcastBytes: live.broadcast };
@@ -22,15 +22,15 @@ vi.mock("./office_live_room", () => ({
 const Editor = vi.hoisted(() => (props: { host: { document: { bytes: Uint8Array } } }) => (
   <p>Shows {[...props.host.document.bytes].join(" ")}</p>
 ));
-vi.mock("@misty/ui/docs", () => ({ DocsEditor: Editor }));
-vi.mock("@misty/ui/sheets", () => ({ SheetsEditor: Editor }));
-vi.mock("@misty/ui/slides", () => ({ SlidesEditor: Editor }));
+vi.mock("@misty-ui/desktop/docs", () => ({ DocsEditor: Editor }));
+vi.mock("@misty-ui/desktop/sheets", () => ({ SheetsEditor: Editor }));
+vi.mock("@misty-ui/desktop/slides", () => ({ SlidesEditor: Editor }));
 
-import { spaceArtifactEvent } from "@/features/spaces/artifacts/artifact_events";
+import { spaceArtifactEvent } from "@/features/spaces/artifacts/artifactEvents";
 import { DocsEditorView } from "@/features/spaces/docs/DocsEditorView";
 import { SheetsEditorView } from "@/features/spaces/sheets/SheetsEditorView";
 import { SlidesEditorView } from "@/features/spaces/slides/SlidesEditorView";
-import { useOfficeFile } from "./use_office_file";
+import { useOfficeFile } from "./useOfficeFile";
 
 const FIRST = new Uint8Array([1]);
 const MINE = new Uint8Array([9]);

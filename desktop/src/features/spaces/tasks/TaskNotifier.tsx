@@ -1,16 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect } from "react";
-import { notify, taskStatusName } from "@misty/ui";
+import { notify, taskStatusName } from "@misty-ui/desktop";
 import { recordNotification } from "@/features/notifications";
-import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
+import { noticesMuted, useMessageNotices } from "@/shared/lib/messageNotices";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { dueReminderDays, useTaskNotices } from "@/shared/lib/task_notices";
+import { dueReminderDays, useTaskNotices } from "@/shared/lib/taskNotices";
 import type { SpaceEvent } from "@/features/spaces/api/dto/core";
-import { spaceTaskEvent } from "@/features/spaces/list/apply_realtime_event";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { tasksAPI } from "./tasks_api";
-import { spaceTasksPath } from "./tasks_route";
-import type { SpaceTask, TaskComment } from "@misty/work/tasks/task_types";
+import { spaceTaskEvent } from "@/features/spaces/list/applyRealtimeEvent";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { tasksAPI } from "./tasksApi";
+import { spaceTasksPath } from "./tasksRoute";
+import type { SpaceTask, TaskComment } from "@misty/work/tasks/taskTypes";
 
 type Known = { assignee: string; status: string };
 

@@ -231,7 +231,7 @@ pub enum Outcome {
     Neutral,
 }
 
-/// The same reading of a result as `classifyCheckOutcome` in `@misty/ui`, so a pull request looks alike everywhere.
+/// The same reading of a result as `classifyCheckOutcome` in `@misty-ui/desktop`, so a pull request looks alike everywhere.
 fn outcome(raw: &str) -> Outcome {
     match raw.to_ascii_uppercase().as_str() {
         "SUCCESS" | "SKIPPED" => Outcome::Passed,

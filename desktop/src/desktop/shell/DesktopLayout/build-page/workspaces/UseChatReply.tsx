@@ -1,16 +1,16 @@
 import { useCallback, useMemo, useRef, type RefObject, type SetStateAction } from "react";
 import { create } from "zustand";
-import { ComposerReferenceChip } from "@misty/ui";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
-import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
-import { withReplyQuote } from "@misty/work/conversation/reply_quote";
+import { ComposerReferenceChip } from "@misty-ui/desktop";
+import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
+import type { ConversationTurn } from "@misty/work/conversation/savedTurns";
+import { withReplyQuote } from "@misty/work/conversation/replyQuote";
 import { engineRunId } from "@/features/agents";
 import type { MessageTurnActions } from "@/features/agents/transcript";
 import { openSideQuestion, type RemoteSideQuestionRequest } from "@/features/agents/transcript";
-import { choicesElsewhere } from "./elsewhere/choices_elsewhere";
-import { buildCarriedHistoryBlock } from "./elsewhere/device_handoff";
-import { runElsewhere, stopElsewhere } from "./elsewhere/run_elsewhere";
-import { deleteTurnAndLater, editAndResendTurn, inspectTurnTruncateImpact } from "./turn_truncate";
+import { choicesElsewhere } from "./elsewhere/choicesElsewhere";
+import { buildCarriedHistoryBlock } from "./elsewhere/deviceHandoff";
+import { runElsewhere, stopElsewhere } from "./elsewhere/runElsewhere";
+import { deleteTurnAndLater, editAndResendTurn, inspectTurnTruncateImpact } from "./turnTruncate";
 
 // What each message box answers, until it is sent. Kept in this window, as the drafts are.
 const useChatReplies = create<Record<string, string>>(() => ({}));

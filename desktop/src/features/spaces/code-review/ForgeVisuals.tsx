@@ -6,11 +6,11 @@ import {
   Badge,
   type AvatarSize,
   type ForgeKind,
-} from "@misty/ui";
-import { forgeLabelTone, toneForHandle } from "@misty/work/git/forge_words";
+} from "@misty-ui/desktop";
+import { forgeLabelTone, toneForHandle } from "@misty/work/git/forgeWords";
 import { MistyMarkdown } from "@/features/agents";
-import { personInitials } from "@/shared/lib/person_initials";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { personInitials } from "@/shared/lib/personInitials";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 
 export function ForgeUserAvatar({
   login,
@@ -57,7 +57,7 @@ export function ForgeLabelBadge({
   );
 }
 
-export { IssueStateIcon, PrStateIcon } from "@misty/ui";
+export { IssueStateIcon, PrStateIcon } from "@misty-ui/desktop";
 
 export function ForgeMarkdown({ text }: { text: string }) {
   const handleClick = (event: ReactMouseEvent<HTMLDivElement>) => {

@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, it, expect, vi } from "vitest";
-import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import { useCheckoutUpdates } from "@/shared/lib/checkoutUpdates";
 import { ChatCommitControls } from "./ChatCommitControls";
 const api = vi.hoisted(() => ({ commitAndPush: vi.fn(), push: vi.fn() }));
-vi.mock("@/features/agents/context-panel/repository_forge_api", () => ({
+vi.mock("@/features/agents/context-panel/repositoryForgeApi", () => ({
   repositoryForgeAPI: api,
 }));
 afterEach(cleanup);

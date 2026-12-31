@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { PaneLoading, Surface, Text } from "@misty/ui";
-import { filesAPI } from "@/features/agents/context-panel/files/files_api";
+import { PaneLoading, Surface, Text } from "@misty-ui/desktop";
+import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
 
 const SANDBOX = "allow-forms allow-modals";
 

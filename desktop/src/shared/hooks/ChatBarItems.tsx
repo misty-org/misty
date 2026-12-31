@@ -6,7 +6,7 @@ import {
   DropdownMenuTrigger,
   IconButton,
   type ActionBarItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 export type ChatBarCalls = {
   disabled: boolean;

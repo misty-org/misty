@@ -7,11 +7,11 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { cn, Pressable, Spinner, Surface, Text } from "@misty/ui";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
-import { visibleConversationContent } from "@misty/work/conversation/conversation_turns";
-import { splitReplyQuote } from "@misty/work/conversation/reply_quote";
-import { firstMarkdownPlainLine } from "@/features/agents/tools/orchestration/markdown_plain_line";
+import { cn, Pressable, Spinner, Surface, Text } from "@misty-ui/desktop";
+import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
+import { visibleConversationContent } from "@misty/work/conversation/conversationTurns";
+import { splitReplyQuote } from "@misty/work/conversation/replyQuote";
+import { firstMarkdownPlainLine } from "@/features/agents/tools/orchestration/markdownPlainLine";
 
 /** Minimum turns before the subtle left-edge jump strip appears (zero clutter on short chats). */
 export const MINIMAP_MIN_TURNS = 4;

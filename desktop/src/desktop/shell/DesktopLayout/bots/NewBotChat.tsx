@@ -11,7 +11,7 @@ import {
   QuestionPanel,
   composerScrollClass,
   type ChoiceListOption,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   botManners,
   botSetupQuestions,
@@ -22,18 +22,18 @@ import {
   suggestBotNames,
   type BotSetupAnswers,
   type BotSetupStep,
-} from "@misty/work/bots/bot_setup";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
+} from "@misty/work/bots/botSetup";
+import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
 import { AgentConversationTranscript } from "@/features/agents/transcript";
 import { changeChatRole } from "@/features/agents/role-change";
 import { useBotsStore } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { errorText } from "@/shared/lib/format";
-import { globalPagePath } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+import { globalPagePath } from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import { ThreadComposer } from "@/desktop/shell/DesktopLayout/build-page/workspaces/ThreadComposer";
-import { createBot } from "./bot_cards";
-import { botsPath } from "./bot_chats";
-import { computerOf, type Computers } from "./use_computers";
+import { createBot } from "./botCards";
+import { botsPath } from "./botChats";
+import { computerOf, type Computers } from "./useComputers";
 
 const placeholders: Record<BotSetupStep, string> = {
   job: "Say it in your own words",

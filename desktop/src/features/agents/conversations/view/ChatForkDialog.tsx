@@ -17,11 +17,11 @@ import {
   OptionSelect,
   PaneLoading,
   Text,
-} from "@misty/ui";
-import { ENGINE_NAMES, OFFERED_ENGINES } from "@misty/work/engines/engine_names";
-import { isSimpleBranch } from "@misty/work/workspaces/worktree_names";
-import { threadForkCapabilities, type ThreadForkCapabilities } from "@/native/thread_fork";
-import { defaultForkBranch, defaultForkTitle } from "./fork_turns";
+} from "@misty-ui/desktop";
+import { ENGINE_NAMES, OFFERED_ENGINES } from "@misty/work/engines/engineNames";
+import { isSimpleBranch } from "@misty/work/workspaces/worktreeNames";
+import { threadForkCapabilities, type ThreadForkCapabilities } from "@/native/threadFork";
+import { defaultForkBranch, defaultForkTitle } from "./forkTurns";
 
 export interface ForkEngineOption {
   value: string;

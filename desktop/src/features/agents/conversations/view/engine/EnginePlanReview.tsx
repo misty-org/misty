@@ -1,22 +1,22 @@
 import { useState } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { setPermissionMode } from "@/features/agents/plans/permission_mode";
+import { setPermissionMode } from "@/features/agents/plans/permissionMode";
 import { useCollaborationStore } from "@/features/agents/plans/store";
-import type { ItemOf } from "@misty/work/turns/turn_item_types";
+import type { ItemOf } from "@misty/work/turns/turnItemTypes";
 import {
   buildCollapsedProposedPlanPreviewMarkdown,
   buildProposedPlanMarkdownFilename,
-} from "@misty/work/plans/proposed_plan";
-import { exportPlan } from "@/features/agents/plans/export_plan";
+} from "@misty/work/plans/proposedPlan";
+import { exportPlan } from "@/features/agents/plans/exportPlan";
 import {
   planApprovedPrompt,
   planStatus,
   planTitle,
   settledPlan,
-} from "@misty/work/plans/plan_review";
-import { Button, ProposedPlan, Text, Textarea } from "@misty/ui";
-import { useTurnAnswers, type PlanDecision } from "@/features/agents/turns/turn_answers";
-import { respondToPlan } from "./engine_api";
+} from "@misty/work/plans/planReview";
+import { Button, ProposedPlan, Text, Textarea } from "@misty-ui/desktop";
+import { useTurnAnswers, type PlanDecision } from "@/features/agents/turns/turnAnswers";
+import { respondToPlan } from "./engineApi";
 
 export function EnginePlanReview(props: {
   item: ItemOf<"proposed_plan">;
@@ -71,7 +71,7 @@ export function EnginePlanReview(props: {
       onSave={
         props.conversationId && !draft
           ? async (name) => {
-              const { savePlanToWorkspace } = await import("@/features/agents/plans/save_plan");
+              const { savePlanToWorkspace } = await import("@/features/agents/plans/savePlan");
               await savePlanToWorkspace(props.conversationId!, name, item.markdown);
             }
           : undefined

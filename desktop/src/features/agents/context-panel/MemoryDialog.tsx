@@ -22,8 +22,8 @@ import {
   Textarea,
   useConfirmDelete,
   useNow,
-} from "@misty/ui";
-import { agoText } from "@misty/work/files/file_kinds";
+} from "@misty-ui/desktop";
+import { agoText } from "@misty/work/files/fileKinds";
 import {
   noteFile,
   noteIndex,
@@ -34,10 +34,10 @@ import {
   withoutNote,
   type WorkspaceNote,
   type WorkspaceNotes,
-} from "@misty/work/memory/workspace_notes";
-import { engineDisplayName } from "@/features/agents/personal/engine_display_name";
+} from "@misty/work/memory/workspaceNotes";
+import { engineDisplayName } from "@/features/agents/personal/engineDisplayName";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
 import { invoke } from "@/native/invoke";
 import { errorText } from "@/shared/lib/format";
 import type { AgentProfile } from "@/shared/schemas";

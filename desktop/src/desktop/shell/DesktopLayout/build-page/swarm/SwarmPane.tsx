@@ -12,24 +12,24 @@ import {
   Meter,
   PaneLoading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { resumeSwarm, swarmState, type SwarmDetails } from "@misty/work/build/swarms";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
 import {
   buildThreadPath,
   useBuildThreads,
   type BuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { chatHost } from "@/desktop/shell/DesktopLayout/build-page/list/chat_facts";
-import { useOnScreen } from "@/desktop/shell/DesktopLayout/build-page/machine/use_machine";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { chatHost } from "@/desktop/shell/DesktopLayout/build-page/list/chatFacts";
+import { useOnScreen } from "@/desktop/shell/DesktopLayout/build-page/machine/useMachine";
 import { SwarmAsks } from "./SwarmAsks";
 import { SwarmItems, stopWholeSwarm } from "./SwarmItems";
 import { SwarmNotes } from "./SwarmNotes";
 import { SwarmPlan } from "./SwarmPlan";
 import { SwarmResults } from "./SwarmResults";
 import { SwarmSettings } from "./SwarmSettings";
-import { swarmLine } from "./swarm_words";
-import { useSwarmView } from "./swarm_part";
+import { swarmLine } from "./swarmWords";
+import { useSwarmView } from "./swarmPart";
 import {
   swarmOfChat,
   useChatSwarm,
@@ -37,7 +37,7 @@ import {
   useSwarmRead,
   useSwarms,
   type ChatSwarm,
-} from "./use_swarms";
+} from "./useSwarms";
 
 /** Where the swarm stands, over every part of the tool, and the way to stop all of it. */
 function Head({

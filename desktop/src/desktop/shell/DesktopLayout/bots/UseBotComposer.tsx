@@ -7,21 +7,21 @@ import {
   ModelPicker,
   type ActionBarItem,
   type PathLineSegment,
-} from "@misty/ui";
-import { shownModel, usablePick } from "@misty/work/engines/engine_models";
+} from "@misty-ui/desktop";
+import { shownModel, usablePick } from "@misty/work/engines/engineModels";
 import type { TerminalAgentId } from "@/features/agents";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import type { StoredBotRecord } from "@/features/sessions";
 import { registerModelShortcuts } from "@/features/shortcuts";
-import { openHubSection } from "@/shared/lib/hub_route";
+import { openHubSection } from "@/shared/lib/hubRoute";
 import {
   decodeChoice,
   encodeChoice,
   pickerCatalog,
   useAllEngineModels,
-} from "@/desktop/shell/DesktopLayout/build-page/engine_model_catalog";
-import { saveBotChange } from "./bot_cards";
-import type { BotComputer } from "./use_computers";
+} from "@/desktop/shell/DesktopLayout/build-page/engineModelCatalog";
+import { saveBotChange } from "./botCards";
+import type { BotComputer } from "./useComputers";
 
 /**
  * A thread's composer bar and the line under it, for a Bot. The model is on its card, so picking one

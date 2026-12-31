@@ -9,7 +9,7 @@ vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ startDragging: native.startDragging }),
 }));
 
-const { useTitlebarPointerHandlers } = await import("./use_titlebar_pointer_handlers");
+const { useTitlebarPointerHandlers } = await import("./useTitlebarPointerHandlers");
 
 const bar = document.createElement("div");
 const button = document.createElement("button");

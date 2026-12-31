@@ -1,23 +1,19 @@
 import { useMemo, useState } from "react";
-import { EmptyState, ErrorState, ListRow, RowGroupSection, SearchField } from "@misty/ui";
-import { coreBlocks, type BlockGroup } from "@misty/workflows";
-import { BlockIcon, ServiceIcon } from "@/desktop/shell/DesktopLayout/workflows/BlockIcon";
+import { EmptyState, ErrorState, ListRow, RowGroupSection, SearchField } from "@misty-ui/desktop";
+import {
+  kindGroups,
+  kindTitles,
+  useBlockKinds,
+} from "@/desktop/shell/DesktopLayout/workflows/BlockKinds";
 import { blockDrag } from "@/desktop/shell/DesktopLayout/workflows/WorkflowCanvas";
-import { useEditor, useEditorState } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
-import { addAfter } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-
-const titles: Record<BlockGroup, string> = {
-  triggers: "Triggers",
-  blocks: "Blocks",
-  services: "Integrations",
-};
+import { useEditor, useEditorState } from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import { addAfter } from "@/desktop/shell/DesktopLayout/workflows/workflowGraph";
 
 /** Every block there is. A click puts one after the block that is selected, a drag anywhere. */
 export function ToolbarTab() {
   const editor = useEditor();
   const locked = useEditorState((state) => Boolean(state.workflow?.locked));
-  const { items: services, problem, reload } = useList("services");
+  const { kinds: all, problem, reload } = useBlockKinds();
   const [search, setSearch] = useState("");
   const groups = useMemo(() => {
     const word = search.trim().toLowerCase();
@@ -25,26 +21,11 @@ export function ToolbarTab() {
       !word ||
       each.name.toLowerCase().includes(word) ||
       (word.length > 2 && each.description.toLowerCase().includes(word));
-    const kinds = [
-      ...coreBlocks.map((block) => ({
-        type: block.type,
-        name: block.name,
-        description: block.description,
-        group: block.group,
-        icon: <BlockIcon type={block.type} />,
-      })),
-      ...(services ?? []).map((service) => ({
-        type: service.type,
-        name: service.name,
-        description: service.description,
-        group: "services" as const,
-        icon: <ServiceIcon service={service} />,
-      })),
-    ].filter(fits);
-    return (["triggers", "blocks", "services"] as const)
+    const kinds = all.filter(fits);
+    return kindGroups
       .map((group) => ({ group, kinds: kinds.filter((kind) => kind.group === group) }))
       .filter(({ kinds: found }) => found.length);
-  }, [search, services]);
+  }, [search, all]);
 
   const add = (type: string, name: string) =>
     editor.change((workflow) => {
@@ -66,7 +47,7 @@ export function ToolbarTab() {
       </div>
       <div className="misty-scrollbar-rounded min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
         {groups.map(({ group, kinds }) => (
-          <RowGroupSection key={group} title={titles[group]}>
+          <RowGroupSection key={group} title={kindTitles[group]}>
             {kinds.map((kind) => (
               <div
                 key={kind.type}

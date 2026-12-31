@@ -8,11 +8,11 @@ import {
   ErrorState,
   PaneLoading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { AgentAvatar } from "@/features/agents";
-import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
+import { AgentWorkspaceFrame } from "@/features/agents/workScreens";
 import { ChatFind, workspaceSessionFindKey } from "@/features/chat-find";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import {
   AgentConversationTranscript,
   ChatEndedNote,
@@ -25,34 +25,34 @@ import {
   MessageTurnActionsProvider,
   SideQuestionPanel,
 } from "@/features/agents/transcript";
-import { useFavoriteEditor } from "@/features/agents/project_repository";
+import { useFavoriteEditor } from "@/features/agents/projectRepository";
 import { spaceWindow, useWorkspaceViewFocused } from "@/features/app-windows";
-import type { OpenPage } from "@misty/work/runs/open_page";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
-import { useSetSessionDraft } from "./use_session_draft";
-import { useWorkspaceConversation } from "./use_workspace_conversation";
-import { parsePairedTarget } from "./execution_host_terminal";
-import { moveSavedConversation } from "./session_saving";
-import { selectThreadDevice } from "@/features/agents/composer_controls";
-import { useChatFiles } from "./chat_files";
-import { resolveTargetDeviceChoice } from "./elsewhere/device_handoff";
+import type { OpenPage } from "@misty/work/runs/openPage";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
+import { useSetSessionDraft } from "./useSessionDraft";
+import { useWorkspaceConversation } from "./useWorkspaceConversation";
+import { parsePairedTarget } from "./executionHostTerminal";
+import { moveSavedConversation } from "./sessionSaving";
+import { selectThreadDevice } from "@/features/agents/composerControls";
+import { useChatFiles } from "./chatFiles";
+import { resolveTargetDeviceChoice } from "./elsewhere/deviceHandoff";
 import { ChatDeviceNotices } from "./ChatDeviceNotices";
-import { useChatDeviceSwitchState } from "./use_chat_device_switch";
+import { useChatDeviceSwitchState } from "./useChatDeviceSwitch";
 import { runRemoteSideQuestion, useChatReply, useTurnMessageActions } from "./UseChatReply";
-import { useSessionPrompts } from "./use_session_prompts";
+import { useSessionPrompts } from "./useSessionPrompts";
 import { useWorkComposerControls } from "./WorkComposerControls";
-import { workspaceAgentProfile } from "./workspace_agent_profile";
+import { workspaceAgentProfile } from "./workspaceAgentProfile";
 import { ChatQuestions } from "./ChatQuestions";
 import { PendingPromptBar } from "./PendingPromptBar";
-import { useHostSession } from "./use_host_session";
-import { useTranscriptScroll } from "./use_transcript_scroll";
-import { useWorkspaceStructuredSession } from "./use_workspace_structured_session";
-import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
-import { localPlatformInfo, supportsStructuredSession } from "./workspace_session_support";
+import { useHostSession } from "./useHostSession";
+import { useTranscriptScroll } from "./useTranscriptScroll";
+import { useWorkspaceStructuredSession } from "./useWorkspaceStructuredSession";
+import { useWorkspaceStructuredSessionStore } from "./workspaceStructuredSessionStore";
+import { localPlatformInfo, supportsStructuredSession } from "./workspaceSessionSupport";
 import { WorkspacePromptQueue } from "./WorkspacePromptQueue";
-import type { WorkspaceSession } from "./workspace_session_view";
+import type { WorkspaceSession } from "./workspaceSessionViewHelpers";
 import { WorkspaceSessionComposer } from "./WorkspaceSessionComposer";
-import { useSessionHeaderActions } from "./use_session_header_actions";
+import { useSessionHeaderActions } from "./useSessionHeaderActions";
 
 /** One chat with an agent, with Misty's composer and tools. */
 export function WorkspaceSessionView({

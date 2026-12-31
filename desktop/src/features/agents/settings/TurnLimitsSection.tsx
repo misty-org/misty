@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChoiceGroup, InlineLink, Input, PaneLoading } from "@misty/ui";
+import { ChoiceGroup, InlineLink, Input, PaneLoading } from "@misty-ui/desktop";
 import {
   DesktopSettingsRow as Row,
   openSettings,
@@ -13,7 +13,7 @@ import {
   useModelRoutingConfig,
 } from "@/features/agents/routing";
 
-import { resolveNestedWorkerMaxDepth } from "@/features/agents/runs/local-run/worker_limits";
+import { resolveNestedWorkerMaxDepth } from "@/features/agents/runs/local-run/workerLimits";
 
 const depth = { key: "nested_worker_max_depth", label: "Nested worker depth" };
 const depths = ["1", "2", "3", "4"].map((value) => ({ value, label: value }));

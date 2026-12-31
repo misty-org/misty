@@ -3,22 +3,22 @@ import {
   isEmptyTab,
   layoutTabs,
   activateTab,
-} from "@/features/app-windows/panes/layout_tabs";
-import { reconcileGroupIdentities } from "@/features/app-windows/panes/group_identity";
+} from "@/features/app-windows/panes/layoutTabs";
+import { reconcileGroupIdentities } from "@/features/app-windows/panes/groupIdentity";
 import {
   capDockLeaves,
   createDockLeaf,
   dockLeaves,
   fillEmptyDockLeaves,
   normalizeDockNode,
-} from "@/features/app-windows/panes/dock_tree";
+} from "@/features/app-windows/panes/dockTree";
 import {
   maxWorkspacePanes,
   type WorkspaceLayout,
-} from "@/features/app-windows/tabs/workspace_views";
-import { createDefaultWorkspaceView } from "@/features/app-windows/tabs/workspace_default_view";
-import { currentWindowId } from "./profile_window";
-import type { DockingLayout } from "@/shell/docking_layout";
+} from "@/features/app-windows/tabs/workspaceViews";
+import { createDefaultWorkspaceView } from "@/features/app-windows/tabs/workspaceDefaultView";
+import { currentWindowId } from "./profileWindow";
+import type { DockingLayout } from "@/shell/dockingLayout";
 
 export interface WorkspaceWindowsState {
   activeWindowId: string;

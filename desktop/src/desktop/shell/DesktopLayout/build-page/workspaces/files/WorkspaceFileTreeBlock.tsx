@@ -1,8 +1,8 @@
-import { WorkspaceFileTree, type WorkspaceFileTreeProps } from "@misty/ui";
+import { WorkspaceFileTree, type WorkspaceFileTreeProps } from "@misty-ui/desktop";
 import { FileNameIcon } from "@/features/file-access";
 import { useShortcutLabel } from "@/features/shortcuts";
 import { handleExplorerFileDrop } from "./ExplorerTransferBar";
-import type { WorkspaceFileState } from "./use_workspace_file_state";
+import type { WorkspaceFileState } from "./useWorkspaceFileState";
 
 /**
  * Standalone file tree block for a workspace, shared between Work (paired with code inside

@@ -22,8 +22,8 @@ import {
   OverflowFadeText,
   PropertyList,
   Text,
-} from "@misty/ui";
-import type { SearchHit, SearchHitAction } from "./search_types";
+} from "@misty-ui/desktop";
+import type { SearchHit, SearchHitAction } from "./searchTypes";
 
 function Hint(props: { className?: string; children: ReactNode }) {
   return (
@@ -143,9 +143,7 @@ export function SearchResults({
   return (
     <CommandPaletteSplit
       preview={
-        showPreview && previewed ? (
-          <Preview hit={previewed} text={acting ? "" : text} />
-        ) : undefined
+        showPreview && previewed ? <Preview hit={previewed} text={acting ? "" : text} /> : undefined
       }
     >
       <CommandPaletteList className="min-h-0 px-1.5 pt-1.5 pb-2">

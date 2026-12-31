@@ -2,5 +2,5 @@ export * from "./DesktopUpdaterSettings";
 export { AboutSection, LicensesSection } from "./AboutSection";
 export { UpdatesSection } from "./UpdatesSection";
 
-export { useSelfUpdate, selfUpdatePercent, checkSelfUpdate } from "./self_update";
-export { isNoReleaseError } from "./update_progress";
+export { useSelfUpdate, selfUpdatePercent, checkSelfUpdate } from "./selfUpdate";
+export { isNoReleaseError } from "./updateProgress";

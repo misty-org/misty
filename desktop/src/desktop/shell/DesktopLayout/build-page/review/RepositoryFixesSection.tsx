@@ -8,7 +8,7 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   KNOWN_REVIEW_BOTS,
   repositoryFixes,
@@ -18,8 +18,8 @@ import {
   type RepositoryFixes,
   type RepositoryTarget,
 } from "@misty/work/build/fixes";
-import { methodName } from "./pull_words";
-import { tellFailure, useReviewAction, useReviewRead } from "./use_review";
+import { methodName } from "./pullWords";
+import { tellFailure, useReviewAction, useReviewRead } from "./useReview";
 
 type Change = Parameters<typeof setRepositoryFixes>[1];
 

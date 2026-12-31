@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APIRequestError } from "@/api/client/errors";
-import type * as UiModule from "@misty/ui";
+import type * as UiModule from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/client/request", () => ({ apiRequest: mocks.apiRequest }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   useNotice: (show: boolean, options: { message: string }) => {
     if (show) mocks.notices.push(options.message);
@@ -28,7 +28,7 @@ vi.mock("@/features/account/components/GoogleSignInButton", () => ({
   },
 }));
 
-import { accountDeletionError, saveAccountExport } from "./account_export";
+import { accountDeletionError, saveAccountExport } from "./accountExport";
 import { AccountDeleteDialog } from "./AccountDeleteDialog";
 import { AccountExportDialog } from "./AccountExportDialog";
 

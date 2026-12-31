@@ -13,22 +13,22 @@ import {
   SettingsSection,
   Switch,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   pullRequestStates,
   setManyPulls,
   type ManySwitches,
   type PullRequestState,
 } from "@misty/work/build/fixes";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
 import { errorText } from "@/shared/lib/format";
 import {
   useBuildThreads,
   type BuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { chatHost, lookAtChat } from "@/desktop/shell/DesktopLayout/build-page/list/chat_facts";
-import { isOpenPull, pullBadge } from "./pull_words";
-import { useBuildScope, useReviewAction, useReviewRead } from "./use_review";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { chatHost, lookAtChat } from "@/desktop/shell/DesktopLayout/build-page/list/chatFacts";
+import { isOpenPull, pullBadge } from "./pullWords";
+import { useBuildScope, useReviewAction, useReviewRead } from "./useReview";
 
 /** Requests to another computer are kept small. */
 const AT_ONCE = 100;

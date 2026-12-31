@@ -17,9 +17,9 @@ import {
   Text,
   Tooltip,
   type ItemTone,
-} from "@misty/ui";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import type { RepoWorktreeGroup, WorktreeItemView } from "./worktree_inventory";
+} from "@misty-ui/desktop";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import type { RepoWorktreeGroup, WorktreeItemView } from "./worktreeInventory";
 
 export interface SweepRunRow {
   item: WorktreeItemView;

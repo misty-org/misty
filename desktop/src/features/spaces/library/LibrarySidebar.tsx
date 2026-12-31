@@ -5,7 +5,6 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
-  EmptyState,
   LibraryDrop,
   MenuCheckItem,
   MenuTrigger,
@@ -13,19 +12,23 @@ import {
   NavGroupHeading,
   NavList,
   NavRow,
-  OnlyYouMark,
+  NavRowCount,
   NavRowEnd,
   NavRowFold,
   NavRowLabel,
+  OnlyYouMark,
+  PaneLoading,
+  Pressable,
   RowActions,
+  RowItem,
   RowTools,
-  SearchField,
+  Separator,
+  Surface,
   Text,
-} from "@misty/ui";
-import { SidebarMigrationCard } from "@/features/migrations";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { docTypeMeta } from "@/features/spaces/artifacts/doc_types";
-import { prefetchLibraryArtifact } from "./library_warmup";
+} from "@misty-ui/desktop";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { docTypeMeta } from "@/features/spaces/artifacts/docTypes";
+import { prefetchLibraryArtifact } from "./libraryWarmup";
 import { useLibrary } from "./LibraryProvider";
 import { ItemIcon, ItemMenu, NewAnything, NewPages } from "./LibraryMenus";
 import {
@@ -33,13 +36,21 @@ import {
   toggleSection,
   useFoldedSections,
   useOpenNotebooks,
-} from "./library_memory";
-import { isShared, kindName, titleOf } from "./library_shelf";
+} from "./libraryMemory";
+import { isShared, kindName, titleOf } from "./libraryShelf";
 
 export type LibraryPlace = { at: "home" } | { at: "trash" } | { at: "item"; id: string };
 
 type SidebarSort = "manual" | "updated" | "name" | "type";
 const SIDEBAR_SORT_KEY = "misty.library.sidebarSort";
+const DEEPEST_DEPTH = 6;
+
+function rowIndent(depth: number) {
+  if (depth <= 0) return undefined;
+  return {
+    marginInlineStart: `calc(${Math.min(depth, DEEPEST_DEPTH)} * (var(--ui-icon) + var(--ui-row-gap)))`,
+  };
+}
 
 function readSidebarSort(): SidebarSort {
   try {
@@ -74,7 +85,7 @@ function Row(props: {
   detail?: string;
   onOpen?(): void;
 }) {
-  const { item, place, nested = false, detail } = props;
+  const { item, place, nested = false, depth = 0, detail } = props;
   const { spaceId, shelf, canWrite, open: openItem } = useLibrary();
   const unfolded = useOpenNotebooks(spaceId).includes(item.id);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -86,40 +97,31 @@ function Row(props: {
   const parent = shelf.parentOf(item);
   const typed = docTypeMeta(item.doc_type);
   return (
-    <Text
-      as="div"
-      bare
-      tone="chrome-muted"
-      style={
-        props.depth ? { marginInlineStart: `${Math.min(props.depth, 8) * 1.375}rem` } : undefined
-      }
-      className={cn(
-        "lib-item-row group/row relative flex min-w-0 items-center rounded-md transition-colors",
-        here ? "bg-row-active" : "hover:bg-row-hover",
-      )}
+    <RowItem
+      hover="row"
+      tone="chrome"
+      selected={here}
+      style={rowIndent(depth)}
+      className="lib-item-row group/nav-row"
     >
-      <NavRow
-        nested={nested}
-        hover="fill"
-        current={here}
+      <Pressable
+        type="button"
+        aria-current={here ? "page" : undefined}
         aria-label={name}
         onPointerEnter={() => prefetchLibraryArtifact(item)}
         onClick={() => {
           openItem(item);
           props.onOpen?.();
         }}
-        className="w-auto min-w-0 flex-initial justify-start gap-2 ms-0 px-1.5 bg-transparent after:absolute after:inset-0 after:rounded-md after:content-[''] hover:bg-transparent focus-visible:bg-transparent"
+        className="flex min-w-0 items-center gap-(--ui-row-gap) self-stretch text-left text-control after:absolute after:inset-0 after:rounded-md after:content-['']"
       >
-        <span className="flex w-5 shrink-0 items-center justify-center">
+        <span className="flex shrink-0 items-center justify-center">
           <ItemIcon item={item} />
         </span>
-        <NavRowLabel
-          bright={here}
-          className={cn("min-w-0 group-hover/nav-row:text-inherit", nested && "text-meta")}
-        >
+        <NavRowLabel bright={here} className={cn("min-w-0", nested && "text-meta")}>
           {name}
         </NavRowLabel>
-      </NavRow>
+      </Pressable>
       {folds ? (
         <NavRowFold name={name} open={unfolded} onToggle={() => toggleNotebook(spaceId, item.id)} />
       ) : null}
@@ -132,7 +134,7 @@ function Row(props: {
           </Text>
         ) : null}
       </NavRowEnd>
-      <div className="relative flex shrink-0 items-center pr-1">
+      <div className="relative flex shrink-0 items-center justify-end gap-0.5">
         <RowTools reveal={menuOpen || adding ? "always" : folds ? "hold" : "hover"}>
           {canWrite ? (
             <DropdownMenu onOpenChange={setAdding}>
@@ -153,7 +155,7 @@ function Row(props: {
           </RowActions>
         </RowTools>
       </div>
-    </Text>
+    </RowItem>
   );
 }
 
@@ -269,11 +271,7 @@ function treeRows(props: {
       <div key={item.id} className="flex flex-col">
         {dragging.grip(item, <Row item={item} place={place} nested={depth > 0} depth={depth} />)}
         {children.length ? (
-          <NavBranch
-            under="glyph"
-            depth={Math.min(depth, 7)}
-            className="[--nav-branch-reach:0.3125rem]! [--nav-branch-step:1.375rem]! [--nav-branch-x:1rem]!"
-          >
+          <NavBranch under="glyph" depth={Math.min(depth, DEEPEST_DEPTH - 1)}>
             {treeRows({ ...props, items: children, depth: depth + 1 })}
           </NavBranch>
         ) : null}
@@ -284,12 +282,13 @@ function treeRows(props: {
 
 function Section(props: {
   name: string;
+  emptyHint: string;
   shared: boolean;
   place: LibraryPlace;
   dragging: ReturnType<typeof useDragging>;
   sort: SidebarSort;
 }) {
-  const { name, shared, place, dragging, sort } = props;
+  const { name, emptyHint, shared, place, dragging, sort } = props;
   const { spaceId, shelf, canWrite } = useLibrary();
   const open = !useFoldedSections(spaceId).includes(name);
   const unfolded = useOpenNotebooks(spaceId);
@@ -299,22 +298,26 @@ function Section(props: {
     <LibraryDrop
       role="region"
       aria-label={name}
-      className="pt-1.5"
+      className="flex flex-col gap-0.5"
       drop={drop && "shared" in drop && drop.shared === shared ? "into" : undefined}
       onDragOver={(event) => dragging.over(event, { shared })}
       onDrop={(event) => dragging.land(event, { shared })}
     >
       <NavGroupHeading
         name={name}
+        count={top.length}
         collapsible={{ open, onToggle: () => toggleSection(spaceId, name) }}
+        className="px-(--ui-row-inset) opacity-70"
       >
         {canWrite ? (
-          <DropdownMenu>
-            <MenuTrigger iconOnly icon={Plus} label={shared ? "New, shared" : "New, private"} />
-            <DropdownMenuContent align="end">
-              <NewAnything shared={shared} />
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <RowTools reveal="always">
+            <DropdownMenu>
+              <MenuTrigger iconOnly icon={Plus} label={shared ? "New, shared" : "New, private"} />
+              <DropdownMenuContent align="end">
+                <NewAnything shared={shared} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </RowTools>
         ) : null}
       </NavGroupHeading>
       {!open ? null : top.length ? (
@@ -322,8 +325,8 @@ function Section(props: {
           {treeRows({ shelf, items: top, place, dragging, sort, unfolded, depth: 0 })}
         </NavList>
       ) : (
-        <Text as="p" size="caption" tone="muted" className="px-2 py-1">
-          Nothing here yet
+        <Text as="p" size="caption" tone="muted" className="px-(--ui-row-inset) py-1">
+          {emptyHint}
         </Text>
       )}
     </LibraryDrop>
@@ -331,10 +334,10 @@ function Section(props: {
 }
 
 export function LibrarySidebar({ place }: { place: LibraryPlace }) {
-  const { shelf, favorites, openHome, openTrash } = useLibrary();
+  const { spaceName, shelf, loaded, error, favorites, openHome, openTrash } = useLibrary();
   const dragging = useDragging();
-  const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SidebarSort>(readSidebarSort);
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const changeSort = (next: SidebarSort) => {
     setSort(next);
     try {
@@ -348,78 +351,92 @@ export function LibrarySidebar({ place }: { place: LibraryPlace }) {
     const parent = shelf.parentOf(item);
     return parent ? titleOf(parent) : isShared(item) ? "Shared" : "Private";
   };
-  const words = query.trim().toLocaleLowerCase();
-  const found = words
-    ? shelf.items.filter(
-        (item) =>
-          titleOf(item).toLocaleLowerCase().includes(words) ||
-          kindName(item).toLocaleLowerCase().startsWith(words),
-      )
-    : null;
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-1 px-(--ui-bar-inset) pt-(--ui-bar-inset) pb-1">
-        <SearchField
-          wide
-          aria-label="Search the library"
-          placeholder="Search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value.slice(0, 2048))}
-          onClear={() => setQuery("")}
-        />
-        <DropdownMenu>
-          <MenuTrigger iconOnly icon={ArrowUpDown} label="Sort library tree" />
-          <DropdownMenuContent align="end">
-            {(
-              [
-                ["manual", "Manual order"],
-                ["updated", "Recently updated"],
-                ["name", "Name (A–Z)"],
-                ["type", "Document type"],
-              ] as const
-            ).map(([value, label]) => (
-              <MenuCheckItem
-                key={value}
-                label={label}
-                checked={sort === value}
-                closeOnSelect
-                onCheckedChange={() => changeSort(value)}
-              />
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+    <div data-slot="library-sidebar" className="flex h-full min-h-0 flex-1 flex-col">
+      <div className="shrink-0 px-2 py-(--ui-bar-inset)">
+        <NavList>
+          <RowItem
+            hover="row"
+            tone="chrome"
+            selected={place.at === "home"}
+            className="group/nav-row"
+          >
+            <Pressable
+              type="button"
+              aria-current={place.at === "home" ? "page" : undefined}
+              className="flex min-w-0 flex-1 items-center gap-(--ui-row-gap) self-stretch text-left text-control after:absolute after:inset-0 after:rounded-md after:content-['']"
+              onClick={openHome}
+            >
+              <span className="flex shrink-0 items-center justify-center">
+                <Library aria-hidden="true" />
+              </span>
+              <NavRowLabel bright={place.at === "home"} className="min-w-0 flex-1">
+                All items
+              </NavRowLabel>
+            </Pressable>
+            <NavRowEnd>
+              {loaded && shelf.top.length > 0 ? <NavRowCount count={shelf.top.length} /> : null}
+            </NavRowEnd>
+            {loaded ? (
+              <div className="relative flex shrink-0 items-center justify-end">
+                <RowTools reveal={sortMenuOpen ? "always" : "hover"}>
+                  <DropdownMenu onOpenChange={setSortMenuOpen}>
+                    <MenuTrigger iconOnly icon={ArrowUpDown} label="Sort library tree" />
+                    <DropdownMenuContent align="end">
+                      {(
+                        [
+                          ["manual", "Manual order"],
+                          ["updated", "Recently updated"],
+                          ["name", "Name (A–Z)"],
+                          ["type", "Document type"],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <MenuCheckItem
+                          key={value}
+                          label={label}
+                          checked={sort === value}
+                          closeOnSelect
+                          onCheckedChange={() => changeSort(value)}
+                        />
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </RowTools>
+              </div>
+            ) : null}
+          </RowItem>
+        </NavList>
       </div>
+      <Separator />
       <nav
         aria-label="Library"
-        className="misty-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-(--ui-bar-inset) pb-3"
+        className="misty-scrollbar-rounded flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-2 pt-(--ui-bar-inset) pb-2"
       >
-        {found ? (
-          found.length ? (
-            <NavList className="pt-1">
-              {found.map((item) => (
-                <Row
-                  key={item.id}
-                  item={item}
-                  place={place}
-                  detail={whereOf(item)}
-                  onOpen={() => setQuery("")}
-                />
-              ))}
-            </NavList>
-          ) : (
-            <EmptyState inline title="Nothing found" />
-          )
+        {!loaded && error ? (
+          <Surface
+            tone="card"
+            edge="hairline"
+            radius="md"
+            className="flex flex-col gap-1 px-2.5 py-2"
+          >
+            <Text size="meta" weight="medium">
+              Library offline
+            </Text>
+            <Text size="caption" tone="muted" wrap>
+              Items will load once this Space reconnects.
+            </Text>
+          </Surface>
+        ) : !loaded ? (
+          <PaneLoading inline label="Loading the library" />
         ) : (
           <>
-            <NavList className="pt-1">
-              <NavRow current={place.at === "home"} onClick={openHome}>
-                <Library />
-                Library
-              </NavRow>
-            </NavList>
             {starred.length ? (
-              <section aria-label="Favorites" className="pt-1.5">
-                <NavGroupHeading name="Favorites" />
+              <section aria-label="Favorites" className="flex flex-col gap-0.5">
+                <NavGroupHeading
+                  name="Favorites"
+                  count={starred.length}
+                  className="px-(--ui-row-inset) opacity-70"
+                />
                 <NavList>
                   {starred.map((item) => (
                     <Row
@@ -432,18 +449,34 @@ export function LibrarySidebar({ place }: { place: LibraryPlace }) {
                 </NavList>
               </section>
             ) : null}
-            <Section name="Private" shared={false} place={place} dragging={dragging} sort={sort} />
-            <Section name="Shared" shared place={place} dragging={dragging} sort={sort} />
+            <Section
+              name="Private"
+              emptyHint="Only you"
+              shared={false}
+              place={place}
+              dragging={dragging}
+              sort={sort}
+            />
+            <Section
+              name="Shared"
+              emptyHint={`Everyone in ${spaceName}`}
+              shared
+              place={place}
+              dragging={dragging}
+              sort={sort}
+            />
           </>
         )}
       </nav>
-      <div className="px-(--ui-bar-inset) py-1.5">
-        <NavRow current={place.at === "trash"} onClick={openTrash}>
-          <Trash2 />
-          Trash
-        </NavRow>
+      <Separator />
+      <div className="shrink-0 px-2 py-(--ui-bar-inset)">
+        <NavList>
+          <NavRow compact current={place.at === "trash"} onClick={openTrash}>
+            <Trash2 aria-hidden="true" />
+            <NavRowLabel className="flex-1">Trash</NavRowLabel>
+          </NavRow>
+        </NavList>
       </div>
-      <SidebarMigrationCard surface="library" />
     </div>
   );
 }

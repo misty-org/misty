@@ -30,15 +30,15 @@ import {
   RowTools,
   Text,
   type WorkbenchRow,
-} from "@misty/ui";
-import type { SpaceProject } from "@misty/work/tasks/project_types";
-import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+} from "@misty-ui/desktop";
+import type { SpaceProject } from "@misty/work/tasks/projectTypes";
+import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import type { TerminalAgentId } from "@/features/agents";
 import type { UnifiedSessionStatus } from "@/features/sessions";
-import type { BuildCheckoutMode, BuildThread } from "./build_threads";
-import type { BuildSidebarThreadNode } from "./build_thread_tree";
+import type { BuildCheckoutMode, BuildThread } from "./buildThreads";
+import type { BuildSidebarThreadNode } from "./buildThreadTree";
 import { BuildThreadTreeBranch } from "./BuildSidebarTreeBranch";
-import type { LocalRepositoryEntry } from "./repository_registry";
+import type { LocalRepositoryEntry } from "./repositoryRegistry";
 import { ShareWorkspaceItem } from "./shared/ShareWorkspaceItem";
 import { StatusDot } from "./BuildThreadRow";
 
@@ -148,7 +148,6 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
 
   const folderActions = () => (
     <>
-      <MenuItem icon={Plus} label="New thread" onSelect={() => onNewThread("local")} />
       {repo.isGit ? (
         <MenuItem
           icon={GitBranch}

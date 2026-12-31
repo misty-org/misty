@@ -11,21 +11,21 @@ import {
   MenuTrigger,
   PaneLoading,
   type ActionBarItem,
-} from "@misty/ui";
-import { hasChat } from "@misty/work/engines/engine_names";
+} from "@misty-ui/desktop";
+import { hasChat } from "@misty/work/engines/engineNames";
 import { useDefaultEngine } from "@/features/agents";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 import {
   filesToSend,
   useChatFiles,
   wordsFor,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chat_files";
-import { registerNewChat } from "@/desktop/shell/DesktopLayout/build-page/workspaces/new_chat";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chatFiles";
+import { registerNewChat } from "@/desktop/shell/DesktopLayout/build-page/workspaces/newChat";
 import { ThreadComposer } from "@/desktop/shell/DesktopLayout/build-page/workspaces/ThreadComposer";
-import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
-import { stageWorkspacePrompt } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_session_view";
+import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useSessionDraft";
+import { stageWorkspacePrompt } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceSessionViewHelpers";
 import { PageNote } from "./PageNote";
-import { agentsPageName, pageWorkspaceId, type AgentsPage } from "./page_workspace";
+import { agentsPageName, pageWorkspaceId, type AgentsPage } from "./pageWorkspace";
 
 const lines: Record<AgentsPage, string> = {
   browser: "They read the page you have open, and can use Misty for you.",

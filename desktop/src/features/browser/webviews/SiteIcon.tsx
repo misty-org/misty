@@ -1,7 +1,7 @@
 import { Globe } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cn } from "@misty/ui";
-import { knownPageIcon, loadPageIcon } from "./site_icon_loader";
+import { cn } from "@misty-ui/desktop";
+import { knownPageIcon, loadPageIcon } from "./siteIconLoader";
 
 export function SiteIcon(props: {
   url: string;

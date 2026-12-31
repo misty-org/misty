@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  UPLOAD_LIMIT_BYTES,
+  formatUploadLimit,
+  uploadLimitError,
+} from "@misty/work/spaces/uploadLimits";
+
+const MB = 1024 * 1024;
+
+describe("upload limits", () => {
+  it("uses the beta per-purpose maximums", () => {
+    expect(UPLOAD_LIMIT_BYTES.note_attachment).toBe(15 * MB);
+    expect(UPLOAD_LIMIT_BYTES.attachment).toBe(25 * MB);
+  });
+
+  it("accepts a file exactly at the limit", () => {
+    expect(uploadLimitError("note_attachment", 15 * MB)).toBeNull();
+    expect(uploadLimitError("attachment", 25 * MB)).toBeNull();
+  });
+
+  it("rejects a file one byte over the limit", () => {
+    expect(uploadLimitError("note_attachment", 15 * MB + 1)).toContain("15 MB");
+    expect(uploadLimitError("attachment", 25 * MB + 1)).toContain("25 MB");
+  });
+
+  it("names the surface in the error so the user knows which limit applies", () => {
+    expect(uploadLimitError("attachment", 30 * MB)).toContain("Chat attachment");
+    expect(uploadLimitError("note_attachment", 20 * MB)).toContain("Doc attachment");
+  });
+
+  it("formats limits in whole megabytes", () => {
+    expect(formatUploadLimit("attachment")).toBe("25 MB");
+  });
+});

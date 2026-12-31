@@ -1,13 +1,13 @@
 import { FolderSearch } from "lucide-react";
-import { EmptyState, WorkspaceEditorTabs } from "@misty/ui";
-import { isHtmlFile, isMarkdownFile } from "@/features/agents/project_repository";
+import { EmptyState, WorkspaceEditorTabs } from "@misty-ui/desktop";
+import { isHtmlFile, isMarkdownFile } from "@/features/agents/projectRepository";
 import { FileNameIcon } from "@/features/file-access";
 import { AgentReviewFiles } from "./AgentReviewFiles";
 import { FilePreview } from "./FilePreview";
-import { documentKey } from "./workspace_drafts";
-import { isDataset } from "./editor_tabs";
-import type { beginWorkspaceReview } from "./workspace_review";
-import type { WorkspaceFileState } from "./use_workspace_file_state";
+import { documentKey } from "./workspaceDrafts";
+import { isDataset } from "./editorTabs";
+import type { beginWorkspaceReview } from "./workspaceReview";
+import type { WorkspaceFileState } from "./useWorkspaceFileState";
 
 /** The open files as tabs, the one being read, and the files an agent changed under it. */
 export function WorkspaceCodeBlock({

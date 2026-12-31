@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { useSpacesStore } from "@/features/spaces";
 import { SpaceSwitcher as Picker, useSpacesUnread } from "@/features/spaces/sidebar";
-import { shellSwitchSpace } from "@/shell/shell_navigation_port";
+import { shellSwitchSpace } from "@/shell/shellNavigationPort";
 export { useSpaceSwitcher } from "@/features/spaces/sidebar";
 
 /** The open Space's switcher. Its menu is the only place that switches Space. */

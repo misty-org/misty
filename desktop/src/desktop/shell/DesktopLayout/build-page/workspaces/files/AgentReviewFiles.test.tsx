@@ -1,17 +1,17 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { agentChanged, finishAgentReview } from "@misty/work/project/agent_review_store";
+import { agentChanged, finishAgentReview } from "@misty/work/project/agentReviewStore";
 import { AgentReviewFiles } from "./AgentReviewFiles";
-import type { EditorOwner } from "./workspace_drafts";
+import type { EditorOwner } from "./workspaceDrafts";
 
 const undo = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock("./agent_reviews", async (original) => ({
+vi.mock("./agentReviews", async (original) => ({
   ...(await original<object>()),
   refreshReviews: vi.fn(async () => {}),
   undoAgentEdits: undo,
 }));
 vi.mock("@/features/app-windows", () => ({ setWorkspaceFileDirty: vi.fn() }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isChatEditorDirty: () => false,
   hasPendingChatEditsIn: () => false,
 }));

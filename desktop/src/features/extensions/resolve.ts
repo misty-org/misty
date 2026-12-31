@@ -1,5 +1,5 @@
-import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "@/features/engine-config/mcp_directory";
-import type { ExtensionBinding } from "./github_repos";
+import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "@/features/engine-config/mcpDirectory";
+import type { ExtensionBinding } from "./githubRepos";
 
 export interface DirectConnectionRef {
   id: string;

@@ -18,7 +18,7 @@ export {
   type HtmlElementCandidate,
   type PageCommentMentionInput,
   type ReplyArtifactCommentInput,
-} from "./artifact_comments_api";
+} from "./artifactCommentsApi";
 export { ArtifactCommentsDrawer, type ArtifactCommentsDrawerProps } from "./ArtifactCommentsDrawer";
 export { ArtifactCommentsHost, ArtifactCommentsTrigger } from "./ArtifactCommentsHost";
 export { CanvasCommentOverlay, type CanvasCommentOverlayProps } from "./CanvasCommentOverlay";

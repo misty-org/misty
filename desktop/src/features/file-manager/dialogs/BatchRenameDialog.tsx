@@ -16,10 +16,10 @@ import {
   ListRow,
   PaneLoading,
   OptionSelect,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk, type Failure, type RenamePreview, type RenameRule } from "@/features/file-access";
 import { countText, messageOf } from "@/features/file-manager/format";
-import { noSteps, stepsOf } from "@misty/work/files/rename_steps";
+import { noSteps, stepsOf } from "@misty/work/files/renameSteps";
 import { RenameSteps } from "./RenameSteps";
 
 type RuleKind = RenameRule["kind"];

@@ -1,15 +1,21 @@
-import { KeyboardPage, useThemeColor } from "@misty/ui-native";
+import { KeyboardPage, useThemeColor } from "@misty-ui/mobile";
 import { useNavigation, usePreventRemove, type NavigationAction } from "@react-navigation/native";
 import { File } from "expo-file-system";
-import type { RoomPerson } from "@misty/work/realtime/room_people";
+import type { RoomPerson } from "@misty/work/realtime/roomPeople";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, useColorScheme } from "react-native";
-import { me, useChats } from "@/model/chat_store";
-import { useLibrary } from "@/model/library_store";
-import { joinRoom, type RoomLink } from "@/model/room_socket";
+import { me, useChats } from "@/model/chatStore";
+import { useLibrary } from "@/model/libraryStore";
+import { joinRoom, type RoomLink } from "@/model/roomSocket";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/shell/PackedPage";
 import page from "../../assets/boards/boards.html";
-import type { Listed, NewKind, Opening, RoomHeard, Told } from "../../../packages/boards/src/bridge";
+import type {
+  Listed,
+  NewKind,
+  Opening,
+  RoomHeard,
+  Told,
+} from "../../../packages/boards/src/bridge";
 import { useEditFrame } from "./edit/frame";
 import type { Keeper } from "./edit/keeper";
 
@@ -48,7 +54,8 @@ export type FileRoom = {
 
 const toBase64 = (bytes: Uint8Array) => {
   let text = "";
-  for (let at = 0; at < bytes.length; at += 0x2000) text += String.fromCharCode(...bytes.subarray(at, at + 0x2000));
+  for (let at = 0; at < bytes.length; at += 0x2000)
+    text += String.fromCharCode(...bytes.subarray(at, at + 0x2000));
   return btoa(text);
 };
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
@@ -60,7 +67,21 @@ const patience = 1500;
 const Room = Platform.OS === "ios" ? Fragment : KeyboardPage;
 
 /** A page or a whiteboard, in the desktop's own editor on a page packed into the app. The page has no network and no other files. */
-export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board: BoardPlace; room?: FileRoom; uri: string; kind: Opening["kind"]; keep?: Keeper; onProblem: (error: unknown) => void }) {
+export function BoardViewer({
+  board,
+  room,
+  uri,
+  kind,
+  keep,
+  onProblem,
+}: {
+  board: BoardPlace;
+  room?: FileRoom;
+  uri: string;
+  kind: Opening["kind"];
+  keep?: Keeper;
+  onProblem: (error: unknown) => void;
+}) {
   const navigation = useNavigation();
   const dark = useColorScheme() !== "light";
   const colors = useAppColors();
@@ -108,7 +129,8 @@ export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board
   });
   useEffect(() => () => leave.current(), []);
 
-  const run = (what: keyof Window["misty"], ...values: unknown[]) => web.current?.run(what, ...values);
+  const run = (what: keyof Window["misty"], ...values: unknown[]) =>
+    web.current?.run(what, ...values);
   const answered = () => {
     const next = after.current;
     after.current = undefined;
@@ -187,7 +209,10 @@ export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board
     setUnsent(false);
   };
   const open = () => {
-    const people = useChats.getState().people.filter((person) => !person.ownerId).map(({ id, name }) => ({ id, name, color: accent }));
+    const people = useChats
+      .getState()
+      .people.filter((person) => !person.ownerId)
+      .map(({ id, name }) => ({ id, name, color: accent }));
     const opening: Opening = {
       kind,
       text: contents.current ?? "",
@@ -239,11 +264,15 @@ export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board
       case "icon":
         return board.mark?.(told.icon);
       case "make":
-        return void Promise.resolve(board.make?.(told.kind) ?? null).catch(() => null).then((made) => run("answer", told.ask, made));
+        return void Promise.resolve(board.make?.(told.kind) ?? null)
+          .catch(() => null)
+          .then((made) => run("answer", told.ask, made));
       case "file":
         return board.open?.(told.id);
       case "keep":
-        return void Promise.resolve(board.keep?.(told.name, told.data) ?? null).catch(() => null).then((saved) => run("answer", told.ask, saved));
+        return void Promise.resolve(board.keep?.(told.name, told.data) ?? null)
+          .catch(() => null)
+          .then((saved) => run("answer", told.ask, saved));
       case "live":
         return room?.onLive(told.on);
       case "people":
@@ -253,7 +282,9 @@ export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board
       case "room":
         return inRoom(told);
       case "asset":
-        return void Promise.resolve(board.read?.(told.id) ?? null).catch(() => null).then((data) => run("answer", told.ask, data));
+        return void Promise.resolve(board.read?.(told.id) ?? null)
+          .catch(() => null)
+          .then((data) => run("answer", told.ask, data));
     }
   };
 

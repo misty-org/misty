@@ -1,11 +1,11 @@
-import { ConfirmSheet, GroupRow, Notice, RowGroup } from "@misty/ui-native";
+import { ConfirmSheet, GroupRow, Notice, RowGroup } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { HardDrive, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { sizeText } from "@/library/kinds";
-import { cachedBytes, clearCached } from "@/model/phone_storage";
+import { cachedBytes, clearCached } from "@/model/phoneStorage";
 import type { Pages } from "@/shell/pages";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import { SettingsPage } from "./SettingsPage";
 
 /** What Misty keeps on this phone to be quick, and a way to be rid of it. */
@@ -18,7 +18,14 @@ export function StorageScreen({ navigation }: NativeStackScreenProps<Pages, "Sto
       {cleared ? <Notice className="mx-3" message="Local cache cleared." /> : null}
       <RowGroup note="Pictures, link previews and copies of files that were opened. They come again when you need them. Drafts aren't part of it.">
         <GroupRow label="Local cache" icon={HardDrive} value={bytes ? sizeText(bytes) : "Empty"} />
-        <GroupRow label="Clear cache" icon={Trash2} acts danger disabled={!bytes} onPress={() => setAsking(true)} />
+        <GroupRow
+          label="Clear cache"
+          icon={Trash2}
+          acts
+          danger
+          disabled={!bytes}
+          onPress={() => setAsking(true)}
+        />
       </RowGroup>
       <ConfirmSheet
         danger

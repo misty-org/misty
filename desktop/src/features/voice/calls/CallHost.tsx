@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { lazyPart } from "@/shared/lib/LazyPart";
-import { useCallStore } from "@misty/work/calls/call_store";
+import { useCallStore } from "@misty/work/calls/callStore";
+import { CallRingOverlay, cancelOutgoingCallRing } from "./CallRingOverlay";
 
 const CallSession = lazy(() =>
   import("./CallSession").then((module) => ({ default: module.CallSession })),
@@ -10,19 +11,31 @@ const CallWindows = lazyPart(() => import("./CallView").then((module) => module.
 
 export function CallHost() {
   const active = useCallStore((state) => state.active);
-  const maxPeople = useCallStore((state) => state.config?.max_people ?? 8);
+  const maxPeople = useCallStore((state) => state.config?.max_people ?? 15);
 
   useEffect(() => {
     useCallStore.getState().loadConfig();
   }, []);
 
-  if (!active) return null;
+  useEffect(() => {
+    if (!active) return;
+    const { spaceId, channelId } = active.place;
+    return () => {
+      cancelOutgoingCallRing(spaceId, channelId);
+    };
+  }, [active]);
+
   return (
     <>
-      <Suspense fallback={null}>
-        <CallSession key={active.room} call={active} maxPeople={maxPeople} />
-      </Suspense>
-      <CallWindows />
+      <CallRingOverlay />
+      {active ? (
+        <>
+          <Suspense fallback={null}>
+            <CallSession key={active.room} call={active} maxPeople={maxPeople} />
+          </Suspense>
+          <CallWindows />
+        </>
+      ) : null}
     </>
   );
 }

@@ -11,16 +11,16 @@ import {
   Surface,
   Text,
   useConfirmDelete,
-} from "@misty/ui";
-import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
+} from "@misty-ui/desktop";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/runWords";
 import {
   askHost,
   attempt,
   onWorkflowEvent,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
-import { documentText } from "./document_text";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
+import { documentText } from "./documentText";
 import { Listing, matching, Name, Quiet, sizeText } from "./Listing";
 
 interface Document {

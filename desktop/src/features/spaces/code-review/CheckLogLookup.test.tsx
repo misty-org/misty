@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { deferred } from "@/tests/deferred";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { checkLogLookup } from "./check_log_lookup";
+import { checkLogLookup } from "./checkLogLookup";
 
 const api = vi.hoisted(() => ({
   generation: 3,
@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
   invalidate: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({
   MistyMarkdown: () => null,

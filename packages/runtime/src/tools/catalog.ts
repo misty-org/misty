@@ -1,6 +1,6 @@
 import rawCatalog from "./actions_generated.json" with { type: "json" };
 import type { ActionSafety, DomainSpec } from "./router.js";
-import { WINDOW_ACTIONS, type WindowAction } from "./window_actions_generated.js";
+import { WINDOW_ACTIONS, type WindowAction } from "./windowActionsGenerated.js";
 
 export { WINDOW_ACTIONS, type WindowAction };
 

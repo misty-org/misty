@@ -1,27 +1,39 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APIRequestError } from "@/api/client/errors";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
-import { useServerChoice } from "@/api/deployment/server_choice";
-import type * as UiModule from "@misty/ui";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { useServerChoice } from "@/api/deployment/serverChoice";
+import type * as UiModule from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),
   approve: vi.fn(),
   refuse: vi.fn(),
   notify: vi.fn(),
+  listConfirmations: vi.fn(),
 }));
 
-vi.mock("./device_sign_in_api", () => ({
+vi.mock("./deviceSignInApi", () => ({
   deviceSignInAPI: { lookup: mocks.lookup, approve: mocks.approve, refuse: mocks.refuse },
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@/features/account/api/deviceTrust", () => ({
+  deviceTrustAPI: { listConfirmations: mocks.listConfirmations },
+}));
+vi.mock("@/shared/lib/agentControlPort", () => ({
+  checkBiometricAvailability: () => Promise.resolve({ available: true }),
+  signDeviceRecordWithBiometrics: vi.fn(),
+}));
+vi.mock("@/features/account/devices/confirmThisDevice", () => ({ useThisDevice: vi.fn() }));
+vi.mock("@/features/account/settings/AccountRecoverySection", () => ({
+  AccountRecoverySection: () => null,
+}));
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   notify: mocks.notify,
 }));
 
 import { DeviceApprovalDialog } from "./DeviceApprovalDialog";
-import { openDeviceApproval, useDeviceApprovalStore } from "./device_approval_store";
+import { openDeviceApproval, useDeviceApprovalStore } from "./deviceApprovalStore";
 
 const flush = async () => {
   for (let i = 0; i < 3; i++) await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -41,6 +53,7 @@ describe("signing in another device with its code", () => {
   beforeEach(() => {
     for (const fn of Object.values(mocks)) fn.mockReset();
     mocks.refuse.mockResolvedValue({});
+    mocks.listConfirmations.mockResolvedValue([]);
     useUserStore
       .getState()
       .setMe({ id: "alice", username: "Alice", email: "alice@example.test", created_at: "" });
@@ -48,7 +61,7 @@ describe("signing in another device with its code", () => {
       choice: { mode: "server", url: "https://misty.example.test/v1" },
       loaded: true,
     });
-    useDeviceApprovalStore.setState({ open: false, code: "", request: 0 });
+    useDeviceApprovalStore.setState({ open: false, code: "", linked: false, request: 0 });
   });
   afterEach(() => {
     cleanup();
@@ -180,6 +193,41 @@ describe("signing in another device with its code", () => {
     fireEvent.submit(field().closest("form")!);
     await flush();
     expect(screen.getByText("The code couldn't be checked. Try again.")).toBeTruthy();
+  });
+
+  const phone = {
+    id: "dc_1",
+    target_device_id: "dev-phone",
+    target_name: "Alice's phone",
+    target_platform: "ios",
+    state: "pending",
+    created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 600000).toISOString(),
+  };
+
+  it("takes the code of a device that waits to be confirmed", async () => {
+    mocks.lookup.mockRejectedValueOnce(new APIRequestError("gone", 404));
+    mocks.listConfirmations.mockResolvedValueOnce([phone]);
+    show();
+    act(() => openDeviceApproval());
+    const field = screen.getByLabelText("Code") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "a7k2m9xe" } });
+    fireEvent.submit(field.closest("form")!);
+    await flush();
+    expect(screen.getByText("Confirm new device")).toBeTruthy();
+    const code = screen.getByLabelText("8-character confirmation code") as HTMLInputElement;
+    expect(code.value).toBe("A7K2-M9XE");
+  });
+
+  it("never confirms a device with a code from a link", async () => {
+    mocks.lookup.mockRejectedValueOnce(new APIRequestError("gone", 404));
+    mocks.listConfirmations.mockResolvedValue([phone]);
+    show();
+    act(() => openDeviceApproval("BCDFGHJK", { linked: true }));
+    await flush();
+    expect(screen.queryByText("Confirm new device")).toBeNull();
+    expect(mocks.listConfirmations).not.toHaveBeenCalled();
+    expect(screen.getByText("That code is wrong or has expired.")).toBeTruthy();
   });
 
   it("says when the device couldn't be signed in", async () => {

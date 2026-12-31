@@ -12,10 +12,10 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { workDraftPort, type WorkDraftPortTarget } from "@/shared/lib/work_draft_port";
-import { readLastDraftTarget, rememberLastDraftTarget } from "./work_draft_preference";
+} from "@misty-ui/desktop";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { workDraftPort, type WorkDraftPortTarget } from "@/shared/lib/workDraftPort";
+import { readLastDraftTarget, rememberLastDraftTarget } from "./workDraftPreference";
 
 type DraftTarget = WorkDraftPortTarget;
 

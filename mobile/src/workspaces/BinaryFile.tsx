@@ -1,6 +1,6 @@
-import type { WorkspaceContents } from "@misty/work/files/workspace_files";
-import { nameOf } from "@misty/work/files/workspace_files";
-import { EmptyState, Spinner } from "@misty/ui-native";
+import type { WorkspaceContents } from "@misty/work/files/workspaceFiles";
+import { nameOf } from "@misty/work/files/workspaceFiles";
+import { EmptyState, Spinner } from "@misty-ui/mobile";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { dropFile, passingFile } from "@/library/contents";
@@ -11,7 +11,15 @@ import { shownWith, sizeText, type Shown } from "@/library/kinds";
 const binary = new Set<Shown>(["docs", "sheets", "slides", "pdf", "image", "video"]);
 
 /** A file that isn't text, shown as the Library shows it. It is only read here. */
-export function BinaryFile({ path, contents, computer }: { path: string; contents: WorkspaceContents; computer: string }) {
+export function BinaryFile({
+  path,
+  contents,
+  computer,
+}: {
+  path: string;
+  contents: WorkspaceContents;
+  computer: string;
+}) {
   const name = nameOf(path);
   const shown = /\.(svg|ico|bmp|avif)$/i.test(name) ? "image" : shownWith(name);
   const [uri, setUri] = useState<string>();
@@ -24,7 +32,9 @@ export function BinaryFile({ path, contents, computer }: { path: string; content
     const file = passingFile(name);
     file.write(data, { encoding: "base64" }).then(
       () => wanted && setUri(file.uri),
-      (reason: unknown) => wanted && setProblem(reason instanceof Error ? reason.message : "This file couldn't be opened."),
+      (reason: unknown) =>
+        wanted &&
+        setProblem(reason instanceof Error ? reason.message : "This file couldn't be opened."),
     );
     return () => {
       wanted = false;
@@ -33,7 +43,25 @@ export function BinaryFile({ path, contents, computer }: { path: string; content
   }, [can, data, name]);
   if (problem) return <EmptyState title={problem} />;
   if (!can) return <EmptyState title="Misty can’t show this kind of file" />;
-  if (!data) return <EmptyState title={`This file is ${sizeText(contents.size)}, too large to show here. Open it on ${computer}.`} />;
-  if (!uri) return <View className="flex-1 items-center justify-center"><Spinner label="Opening" size="leading" /></View>;
-  return <FileContents key={uri} name={name} shown={shown} contents={() => Promise.resolve(uri)} pictures={`${contents.changedAt}-${nameOf(uri)}`} />;
+  if (!data)
+    return (
+      <EmptyState
+        title={`This file is ${sizeText(contents.size)}, too large to show here. Open it on ${computer}.`}
+      />
+    );
+  if (!uri)
+    return (
+      <View className="flex-1 items-center justify-center">
+        <Spinner label="Opening" size="leading" />
+      </View>
+    );
+  return (
+    <FileContents
+      key={uri}
+      name={name}
+      shown={shown}
+      contents={() => Promise.resolve(uri)}
+      pictures={`${contents.changedAt}-${nameOf(uri)}`}
+    />
+  );
 }

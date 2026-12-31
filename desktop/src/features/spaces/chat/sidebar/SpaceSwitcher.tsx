@@ -1,4 +1,4 @@
-import type { SpaceAttentionMark } from "@/shell/shell_navigation_port";
+import type { SpaceAttentionMark } from "@/shell/shellNavigationPort";
 import { Layers, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
@@ -36,7 +36,7 @@ import {
   ProfileCardHeader,
   ProfileCardName,
   StateMark,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 export const useSpaceSwitcher = create<{ open: boolean; setOpen(open: boolean): void }>((set) => ({
   open: false,

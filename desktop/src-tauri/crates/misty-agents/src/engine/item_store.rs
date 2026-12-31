@@ -1,5 +1,5 @@
 // And its provider text delta coalescing.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::engine::ids::{derive_item_id, ItemId, NativeRef, ThreadId, TurnId};
 use crate::engine::items::{Item, ItemBody, ItemStatus};
@@ -14,6 +14,8 @@ pub struct ItemStore {
     index: HashMap<ItemId, usize>,
     natives: HashMap<(String, String), ItemId>,
     last_upsert_ms: HashMap<ItemId, i64>,
+    /// Steps that go on without this turn. Somebody else tells how they end.
+    gone: HashSet<ItemId>,
     next_ordinal: u32,
 }
 
@@ -26,6 +28,7 @@ impl ItemStore {
             index: HashMap::new(),
             natives: HashMap::new(),
             last_upsert_ms: HashMap::new(),
+            gone: HashSet::new(),
             next_ordinal: 0,
         }
     }
@@ -143,10 +146,26 @@ impl ItemStore {
         out
     }
 
+    /// Gives away the open steps that go on after this turn, and the open ones inside them.
+    pub fn let_go(&mut self, goes_on: impl Fn(&Item) -> bool) -> Vec<Item> {
+        let mut gone = Vec::new();
+        for item in &self.items {
+            let inside = item
+                .parent_id
+                .as_ref()
+                .is_some_and(|parent| self.gone.contains(parent));
+            if !item.status.is_terminal() && !item.body.is_request() && (inside || goes_on(item)) {
+                self.gone.insert(item.id.clone());
+                gone.push(item.clone());
+            }
+        }
+        gone
+    }
+
     pub fn settle(&mut self, outcome: ItemStatus, now_ms: i64) -> Vec<EngineOutput> {
         let mut changed = Vec::new();
         for item in &mut self.items {
-            if item.settle(outcome, now_ms) {
+            if !self.gone.contains(&item.id) && item.settle(outcome, now_ms) {
                 changed.push(item.id.clone());
             }
         }

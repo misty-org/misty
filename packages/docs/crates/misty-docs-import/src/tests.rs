@@ -11109,7 +11109,7 @@ fn package_with_losses_in_two_parts() -> Vec<u8> {
 }
 
 /// The compatibility report used to say "`drawing` ×3" and stop: the chip and
-/// the findings dialog (misty-ui's `docs/src/compat_findings.ts`) could list
+/// the findings dialog (misty-ui's `desktop/docs/src/compat_findings.ts`) could list
 /// the entries, but an entry could not say WHERE, so a reader could not tell a
 /// lost header logo from a lost body chart (the engine half). Element
 /// and attribute findings carried `part_name: None` because the parsers are

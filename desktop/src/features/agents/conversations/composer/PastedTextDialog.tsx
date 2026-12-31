@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, Textarea } from "@misty/ui";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Textarea,
+} from "@misty-ui/desktop";
 
 /** A long paste opened to read or change. What is changed is kept when the window closes. */
 export function PastedTextDialog({

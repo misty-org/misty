@@ -1,16 +1,16 @@
 import { useState, type RefObject, type SetStateAction } from "react";
 import { MonitorOff } from "lucide-react";
-import { ComposerStatusRow } from "@misty/ui";
+import { ComposerStatusRow } from "@misty-ui/desktop";
 import { ThreadComposer } from "@/desktop/shell/DesktopLayout/build-page/workspaces/ThreadComposer";
 import {
   useChatFiles,
   wordsFor,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chat_files";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chatFiles";
 import { useChatReply } from "@/desktop/shell/DesktopLayout/build-page/workspaces/UseChatReply";
-import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
-import type { SharedMember, SharedTurn } from "@misty/work/spaces/shared_workspaces";
-import { setSharedReplyTarget, takeSharedReplyTarget } from "./shared_collab_store";
-import type { Sent, SharedSendOptions } from "./use_shared_chat";
+import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useSessionDraft";
+import type { SharedMember, SharedTurn } from "@misty/work/spaces/sharedWorkspaces";
+import { setSharedReplyTarget, takeSharedReplyTarget } from "./sharedCollabStore";
+import type { Sent, SharedSendOptions } from "./useSharedChat";
 
 /** Writes to a shared chat with optional files, reply quotes, and live typing signals. */
 export function SharedComposer({

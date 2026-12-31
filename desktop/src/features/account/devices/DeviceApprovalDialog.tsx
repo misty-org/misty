@@ -14,28 +14,45 @@ import {
   notify,
   PaneLoading,
   PropertyList,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
+import type { DeviceConfirmationRequest } from "@misty/work/devices/deviceTrustTypes";
 import { APIRequestError } from "@/api/client/errors";
 import {
   isAPISessionTransitioning,
   isAPISignedOut,
   readAPISessionGeneration,
 } from "@/api/client/session";
-import { currentAPIBase, useServerChoice } from "@/api/deployment/server_choice";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
-import { serverHost } from "@/features/account/setup/server_address";
-import { closeDeviceApproval, useDeviceApprovalStore } from "./device_approval_store";
-import { deviceCodePlaceholder, formatDeviceCode, isDeviceCode } from "./device_code";
-import { deviceSignInAPI, type DeviceSignInRequest } from "./device_sign_in_api";
+import { currentAPIBase, useServerChoice } from "@/api/deployment/serverChoice";
+import { deviceTrustAPI } from "@/features/account/api/deviceTrust";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { DeviceConfirmationDialog } from "@/features/account/settings/DeviceConfirmationDialog";
+import { serverHost } from "@/features/account/setup/serverAddress";
+import { closeDeviceApproval, useDeviceApprovalStore } from "./deviceApprovalStore";
+import { deviceCodePlaceholder, formatDeviceCode, isDeviceCode } from "./deviceCode";
+import { deviceSignInAPI, type DeviceSignInRequest } from "./deviceSignInApi";
 
 type Step =
   | { kind: "entry" }
   | { kind: "lookup"; code: string }
-  | { kind: "confirm"; code: string; device: DeviceSignInRequest };
+  | { kind: "confirm"; code: string; device: DeviceSignInRequest }
+  | { kind: "trust"; code: string; confirmation: DeviceConfirmationRequest };
+
+const unknownCode = (error: unknown) =>
+  error instanceof APIRequestError &&
+  error.status >= 400 &&
+  error.status < 500 &&
+  error.status !== 429;
+
+/** The device that signed in and shows a code to be confirmed with, the newest if there are more. */
+async function deviceToConfirm(): Promise<DeviceConfirmationRequest | undefined> {
+  const waiting = (await deviceTrustAPI.listConfirmations()).filter(
+    (item) => item.state === "pending" && Date.parse(item.expires_at) > Date.now(),
+  );
+  return waiting.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+}
 
 function lookupFailure(error: unknown): string {
-  if (error instanceof APIRequestError && error.status >= 400 && error.status < 500)
-    return "That code is wrong or has expired.";
+  if (unknownCode(error)) return "That code is wrong or has expired.";
   return "The code couldn't be checked. Try again.";
 }
 
@@ -56,6 +73,7 @@ function DeviceApproval({ request }: { request: number }) {
     generation: readAPISessionGeneration(),
   }));
   const linked = useDeviceApprovalStore((state) => state.code);
+  const fromLink = useDeviceApprovalStore((state) => state.linked);
   const [typed, setTyped] = useState(linked);
   const [step, setStep] = useState<Step>(() =>
     isDeviceCode(linked) ? { kind: "lookup", code: linked } : { kind: "entry" },
@@ -104,13 +122,23 @@ function DeviceApproval({ request }: { request: number }) {
         }
         setStep({ kind: "confirm", code: lookupCode, device });
       })
-      .catch((cause: unknown) => {
+      .catch(async (cause: unknown) => {
+        // A code from a link never confirms a device: the person must have read it there.
+        const typedHere = !fromLink || lookupCode !== linked;
+        const confirmation =
+          typedHere && unknownCode(cause)
+            ? await deviceToConfirm().catch(() => undefined)
+            : undefined;
         if (controller.signal.aborted || !current()) return;
+        if (confirmation) {
+          setStep({ kind: "trust", code: lookupCode, confirmation });
+          return;
+        }
         setError(lookupFailure(cause));
         setStep({ kind: "entry" });
       });
     return () => controller.abort();
-  }, [current, lookupCode]);
+  }, [current, fromLink, linked, lookupCode]);
 
   const expires = step.kind === "confirm" ? Date.parse(step.device.expires_at) : undefined;
   useEffect(() => {
@@ -162,6 +190,17 @@ function DeviceApproval({ request }: { request: number }) {
       if (current()) setApproving(false);
     }
   };
+
+  if (step.kind === "trust")
+    return (
+      <DeviceConfirmationDialog
+        confirmation={step.confirmation}
+        accountId={owner.id ?? ""}
+        typedCode={step.code}
+        onClose={cancel}
+        onResolved={() => undefined}
+      />
+    );
 
   return (
     <Dialog open onOpenChange={(next) => (next ? undefined : cancel())}>

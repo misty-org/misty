@@ -1,17 +1,17 @@
-import { readMistyLink } from "@misty/work/links/misty_link";
-import { spaceInitials, spaceTone } from "@misty/work/spaces/space_face";
-import { Button, ButtonPair, Field, Notice, SpaceTile, StepPage, Text } from "@misty/ui-native";
+import { readMistyLink } from "@misty/work/links/mistyLink";
+import { spaceInitials, spaceTone } from "@misty/work/spaces/spaceFace";
+import { Button, ButtonPair, Field, Notice, SpaceTile, StepPage, Text } from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState, type ReactNode } from "react";
 import { inviteToken } from "@/account/rules";
-import { useAttempt } from "@/account/use_attempt";
-import { client, useAccount } from "@/model/account_store";
-import { SecondFactorNeeded, type Invite } from "@/model/account_types";
-import { useOpenedLink } from "@/model/opened_link";
-import { useSpaces } from "@/model/space_store";
+import { useAttempt } from "@/account/useAttempt";
+import { client, useAccount } from "@/model/accountStore";
+import { SecondFactorNeeded, type Invite } from "@/model/accountTypes";
+import { useOpenedLink } from "@/model/openedLink";
+import { useSpaces } from "@/model/spaceStore";
 import type { PagesNavigation } from "@/shell/pages";
 import { Invitations } from "@/spaces/Invitations";
-import { asksForSecondFactor } from "@/spaces/second_factor";
+import { asksForSecondFactor } from "@/spaces/secondFactor";
 import type { StepProps } from "./SetupScreen";
 
 /** Makes the person's first Space, or lets them into someone else's: with a link, or as they were invited already. */
@@ -50,7 +50,8 @@ export function SpaceStep({
     setLocked(false);
     setJoining(next);
   };
-  const find = (its: string | undefined) => its && void attempt(async () => setInvite(await client.invite(its)));
+  const find = (its: string | undefined) =>
+    its && void attempt(async () => setInvite(await client.invite(its)));
   const join = (its: string) =>
     void attempt(async () => {
       setLocked(false);
@@ -77,7 +78,16 @@ export function SpaceStep({
   }, [url]);
 
   if (invite && waits) {
-    const create = <Button size="lg" label="Create a Space" onPress={() => { setWaits(false); swap(false); }} />;
+    const create = (
+      <Button
+        size="lg"
+        label="Create a Space"
+        onPress={() => {
+          setWaits(false);
+          swap(false);
+        }}
+      />
+    );
     return (
       <StepPage
         {...step}
@@ -103,13 +113,36 @@ export function SpaceStep({
       <StepPage
         {...step}
         onBack={() => setInvite(undefined)}
-        icon={<SpaceTile initials={spaceInitials(invite.spaceName)} tone={spaceTone(invite.spaceName)} size="xl" />}
+        icon={
+          <SpaceTile
+            initials={spaceInitials(invite.spaceName)}
+            tone={spaceTone(invite.spaceName)}
+            size="xl"
+          />
+        }
         title={`Join ${invite.spaceName}`}
         line={`${invite.invitedBy} invited you. ${invite.people === 1 ? "1 person is" : `${invite.people} people are`} in it.`}
-        actions={<Button size="lg" variant="primary" label="Join" busy={busy} onPress={() => join(invite.token)} />}
+        actions={
+          <Button
+            size="lg"
+            variant="primary"
+            label="Join"
+            busy={busy}
+            onPress={() => join(invite.token)}
+          />
+        }
       >
-        {problem ? <Text size="meta" tone="danger" className="px-1">{problem}</Text> : null}
-        {locked && !twoFactor ? <Notice message={asksForSecondFactor(invite.spaceName)} action={{ label: "Turn on", onPress: () => navigation.navigate("TwoFactor") }} /> : null}
+        {problem ? (
+          <Text size="meta" tone="danger" className="px-1">
+            {problem}
+          </Text>
+        ) : null}
+        {locked && !twoFactor ? (
+          <Notice
+            message={asksForSecondFactor(invite.spaceName)}
+            action={{ label: "Turn on", onPress: () => navigation.navigate("TwoFactor") }}
+          />
+        ) : null}
       </StepPage>
     );
   if (joining)
@@ -119,7 +152,16 @@ export function SpaceStep({
         onBack={() => swap(false)}
         title="Join a Space"
         line="Paste the invite link someone sent you."
-        actions={<Button size="lg" variant="primary" label="Continue" busy={busy} disabled={!token} onPress={() => find(token)} />}
+        actions={
+          <Button
+            size="lg"
+            variant="primary"
+            label="Continue"
+            busy={busy}
+            disabled={!token}
+            onPress={() => find(token)}
+          />
+        }
       >
         <Field
           autoFocus
@@ -139,7 +181,8 @@ export function SpaceStep({
         />
       </StepPage>
     );
-  const create = () => name.trim() && void run(() => client.createSpace(name.trim(), `${once}-${name.trim()}`));
+  const create = () =>
+    name.trim() && void run(() => client.createSpace(name.trim(), `${once}-${name.trim()}`));
   return (
     <StepPage
       {...step}
@@ -147,8 +190,20 @@ export function SpaceStep({
       line="A Space holds the chats, tasks and files you share. It can be just for you."
       actions={
         <ButtonPair>
-          <Button size="lg" label="Join with an invite" disabled={busy} onPress={() => swap(true)} />
-          <Button size="lg" variant="primary" label="Create Space" busy={busy} disabled={!name.trim()} onPress={create} />
+          <Button
+            size="lg"
+            label="Join with an invite"
+            disabled={busy}
+            onPress={() => swap(true)}
+          />
+          <Button
+            size="lg"
+            variant="primary"
+            label="Create Space"
+            busy={busy}
+            disabled={!name.trim()}
+            onPress={create}
+          />
         </ButtonPair>
       }
     >

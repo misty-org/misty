@@ -37,18 +37,18 @@ import {
   Text,
   Tooltip,
   usePointerDrag,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { openRouteInNewWindow } from "@/features/app-windows";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import type { UnifiedSessionStatus } from "@/features/sessions";
 import { SyncStatusDot } from "@/features/sync";
-import { buildThreadPath, THREAD_LABEL_PRESETS, type BuildThread } from "./build_threads";
-import { toggleBuildThreadLabel, toggleBuildThreadPin } from "./build_thread_actions";
+import { buildThreadPath, THREAD_LABEL_PRESETS, type BuildThread } from "./buildThreads";
+import { toggleBuildThreadLabel, toggleBuildThreadPin } from "./buildThreadActions";
 import { ChatItems } from "./list/ChatItems";
 import { ChatSelectionContext } from "./list/Selection";
 import { BuildThreadCard } from "./BuildThreadCard";
-import { engineIcon } from "./workspaces/WorkspaceEngineIcon";
+import { threadAgentNames, threadIcon } from "./workspaces/WorkspaceEngineIcon";
 
 export function StatusDot({ status }: { status: UnifiedSessionStatus }) {
   if (status === "idle") return null;
@@ -196,11 +196,13 @@ export const BuildThreadRow = memo(function BuildThreadRow({
     </>
   );
 
-  const rowAriaLabel = hostOffline
-    ? `${thread.title}, ${hostOfflineName || "Computer"} offline, read-only`
-    : subtitle
-      ? `${thread.title}, ${subtitle}`
-      : thread.title;
+  const rowAriaLabel = [
+    thread.title,
+    threadAgentNames(thread),
+    hostOffline ? `${hostOfflineName || "Computer"} offline, read-only` : subtitle,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   const card = () => (
     <BuildThreadCard
@@ -242,7 +244,7 @@ export const BuildThreadRow = memo(function BuildThreadRow({
           aria-label={rowAriaLabel}
         >
           <span className="flex shrink-0 items-center justify-center">
-            {thread.engine ? engineIcon(thread.engine) : <MessageSquare />}
+            {thread.engine ? threadIcon(thread) : <MessageSquare />}
           </span>
           <NavRowLabel bright={active} className="min-w-0 text-meta">
             {thread.title}

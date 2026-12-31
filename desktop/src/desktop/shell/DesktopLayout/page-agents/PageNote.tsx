@@ -1,8 +1,8 @@
 import { Eye, EyeOff } from "lucide-react";
-import { ComposerStatusRow, IconButton } from "@misty/ui";
-import { toggleKept, useKeptPages } from "./page_agents_store";
-import { usePageLabel } from "./page_context";
-import type { AgentsPage } from "./page_workspace";
+import { ComposerStatusRow, IconButton } from "@misty-ui/desktop";
+import { toggleKept, useKeptPages } from "./pageAgentsStore";
+import { usePageLabel } from "./pageContext";
+import type { AgentsPage } from "./pageWorkspace";
 
 /** Says what the agent is told about the page with the next message, and lets the person keep it back. */
 export function PageNote({ page }: { page: AgentsPage }) {

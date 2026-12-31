@@ -15,10 +15,10 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
-import { currentAPIBase, mistyCloudServer, useServerChoice } from "@/api/deployment/server_choice";
-import type { AccountDeviceRow } from "@/features/account/api/account_types";
-import { computerDevicesOf, useHostsStore } from "@/features/account/devices/remote_control";
+} from "@misty-ui/desktop";
+import { currentAPIBase, mistyCloudServer, useServerChoice } from "@/api/deployment/serverChoice";
+import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
+import { computerDevicesOf, useHostsStore } from "@/features/account/devices/remoteControl";
 
 type OsGuide = "macos" | "windows" | "linux" | "wsl";
 

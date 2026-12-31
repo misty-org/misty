@@ -1,11 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState } from "react";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { pageLabel } from "@/features/browser/webviews/page_label";
-import { browserStore, useBrowserLibrary, useBrowserTabs } from "./browser_tabs";
-import { useLocalServers } from "./local_servers";
-import { looksLikeAddress, shownAddress } from "./web_address";
-import { searchEngine } from "./browser_actions";
+import { pageLabel } from "@/features/browser/webviews/pageLabel";
+import { browserStore, useBrowserLibrary, useBrowserTabs } from "./browserTabs";
+import { useLocalServers } from "./localServers";
+import { looksLikeAddress, shownAddress } from "./webAddress";
+import { searchEngine } from "./browserActions";
 
 export interface Visit {
   url: string;

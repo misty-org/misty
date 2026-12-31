@@ -1,13 +1,14 @@
 import { useMemo } from "react";
 import { Users } from "lucide-react";
-import { ChannelWelcome, composerDockClass, Text } from "@misty/ui";
+import { ChannelWelcome, composerDockClass, Text } from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
-import { channelAudience } from "@misty/work/spaces/channel_audience";
+import { channelAudience } from "@misty/work/spaces/channelAudience";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useMemberPicture } from "@/features/spaces/members/member_pictures";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { conversationName, directPeer } from "@/features/spaces/chat/sidebar/conversation_groups";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useMemberPicture } from "@/features/spaces/members/memberPictures";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
+import { conversationName, directPeer } from "@/features/spaces/chat/sidebar/conversationGroups";
+import { useGroupPicture } from "@/features/spaces/chat/sidebar/GroupSettingsDialog";
 import { ChatAvatar } from "./ChatAvatar";
 import { ChatMemberList } from "./ChatMemberList";
 
@@ -38,7 +39,18 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
     state.membersBySpace[spaceId]?.find((item) => item.user_id === peerId),
   );
   const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));
-  const picture = useMemberPicture(peerId, member?.avatar_version ?? 0, member?.portrait_slot);
+  const picture = useMemberPicture(
+    peerId,
+    member?.avatar_version ?? 0,
+    member?.portrait_slot,
+    spaceId,
+    member?.space_avatar_version ?? 0,
+  );
+  const groupPicture = useGroupPicture(
+    spaceId,
+    isGroup && direct ? direct.id : "",
+    isGroup && direct ? (direct.avatar_version ?? 0) : 0,
+  );
   return useMemo(() => {
     if (!direct) return undefined;
     const name = conversationName(direct, user?.id);
@@ -46,7 +58,11 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
     const people = new Set(direct.participants.map((person) => person.user_id));
     const outline = avatarOutline(member?.avatar_decoration);
     const face = isGroup ? (
-      <Users className="text-muted" aria-hidden="true" />
+      groupPicture ? (
+        <ChatAvatar id={direct.id} name={name} size="xs" src={groupPicture} />
+      ) : (
+        <Users className="text-muted" aria-hidden="true" />
+      )
     ) : (
       <ChatAvatar
         id={peerId || direct.id}
@@ -64,7 +80,11 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
       welcome: (
         <ChannelWelcome
           mark={
-            isGroup ? undefined : (
+            isGroup ? (
+              groupPicture ? (
+                <ChatAvatar id={direct.id} name={name} size="xl" src={groupPicture} />
+              ) : undefined
+            ) : (
               <ChatAvatar
                 id={peerId || direct.id}
                 name={name}
@@ -74,7 +94,7 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
               />
             )
           }
-          icon={isGroup ? Users : undefined}
+          icon={isGroup && !groupPicture ? Users : undefined}
           title={name}
           line="This is the start of the conversation."
         />
@@ -89,5 +109,15 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
       ) : undefined,
       footer: readOnly ? <DirectClosed line={directClosedLine(direct, name)} /> : undefined,
     };
-  }, [direct, isGroup, user?.id, peerId, picture, member?.avatar_decoration, space, spaceId]);
+  }, [
+    direct,
+    isGroup,
+    user?.id,
+    peerId,
+    picture,
+    groupPicture,
+    member?.avatar_decoration,
+    space,
+    spaceId,
+  ]);
 }

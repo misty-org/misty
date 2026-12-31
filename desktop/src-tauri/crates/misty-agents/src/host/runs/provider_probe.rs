@@ -293,6 +293,14 @@ const SPECS: &[ProviderSpec] = &[
         login_hint: "qodercli login",
     },
     ProviderSpec {
+        id: "muse",
+        binary: "muse",
+        status_args: None,
+        auth_files: &[],
+        env_vars: &["MUSE_API_KEY", "META_API_KEY"],
+        login_hint: "muse login",
+    },
+    ProviderSpec {
         id: "amp",
         binary: "amp",
         status_args: None,

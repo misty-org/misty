@@ -1,12 +1,12 @@
 import { Users } from "lucide-react";
-import { EmptyState, ErrorState, PaneLoading } from "@misty/ui";
+import { EmptyState, ErrorState, PaneLoading } from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
 import { useSpacesStore } from "@/features/spaces";
 import { errorText } from "@/shared/lib/format";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 import { SharedWorkspaceView } from "./SharedWorkspaceView";
-import type { SharedRoute } from "./shared_route";
-import { useSharedWorkspaces } from "./use_shared_workspaces";
+import type { SharedRoute } from "./sharedRoute";
+import { useSharedWorkspaces } from "./useSharedWorkspaces";
 
 /** The page of one shared workspace. Only people who are in its Space can open it. */
 export function SharedWorkspaceHome({

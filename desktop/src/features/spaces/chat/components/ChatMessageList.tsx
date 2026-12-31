@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
 import { Hash, Lock } from "lucide-react";
-import { ChannelDivider, ChannelWelcome, cn, composerScrollClass } from "@misty/ui";
-import { SystemErrorNotice } from "@/shared/platform/system_errors";
+import { ChannelDivider, ChannelWelcome, cn, composerScrollClass } from "@misty-ui/desktop";
+import { SystemErrorNotice } from "@/shared/platform/systemErrors";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import {
@@ -96,7 +96,7 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
                 <ChannelWelcome
                   icon={props.channel.private ? Lock : Hash}
                   title={`Welcome to #${props.channel.name}`}
-                  line="This is the start of the conversation."
+                  line={props.channel.topic || "This is the start of the conversation."}
                 />
               </div>
             ) : !props.messages.length ? (
@@ -131,8 +131,18 @@ function useStableRowProps(props: SpaceChatMessagesProps): SpaceChatMessagesProp
       onError: (message: string) => latest.current.onError(message),
       onReload: () => latest.current.onReload(),
       onJumpToMessage: (messageId: string) => latest.current.onJumpToMessage?.(messageId),
+      onBeginSelectMessages: (messageId: string) =>
+        latest.current.onBeginSelectMessages?.(messageId),
+      onToggleSelectMessage: (messageId: string) =>
+        latest.current.onToggleSelectMessage?.(messageId),
     }),
     [],
   );
-  return { ...props, ...handlers, onRetry: props.onRetry ? handlers.onRetry : undefined };
+  return {
+    ...props,
+    ...handlers,
+    onRetry: props.onRetry ? handlers.onRetry : undefined,
+    onBeginSelectMessages: props.onBeginSelectMessages ? handlers.onBeginSelectMessages : undefined,
+    onToggleSelectMessage: props.onToggleSelectMessage ? handlers.onToggleSelectMessage : undefined,
+  };
 }

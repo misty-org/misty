@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { Disclosure, Text } from "@misty/ui";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
-import { wentOn } from "@misty/work/conversation/went_on";
+import { Disclosure, Text } from "@misty-ui/desktop";
+import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
+import { wentOn } from "@misty/work/conversation/wentOn";
 import { CollapsibleText } from "./AgentTranscriptParts";
 
 /** The start of a turn that nobody typed: why the chat went on, and what was reported to it. */

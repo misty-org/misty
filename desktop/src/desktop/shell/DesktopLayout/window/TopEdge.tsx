@@ -1,10 +1,10 @@
-import { cn, Surface, windowToolbarClass } from "@misty/ui";
+import { cn, Surface, windowToolbarClass } from "@misty-ui/desktop";
 import {
   barHeight,
   closedHeight,
   openHeight,
-} from "@/desktop/shell/DesktopLayout/navbar/space_bar_timing";
-import { useWindowButtonsOnBar } from "./use_window_buttons_on_bar";
+} from "@/desktop/shell/DesktopLayout/navbar/spaceBarTiming";
+import { useWindowButtonsOnBar } from "./useWindowButtonsOnBar";
 
 export function TopEdge(props: { gridColumn: number | string; side?: "left" | "right" }) {
   const holdsWindowButtons = props.side === "right";

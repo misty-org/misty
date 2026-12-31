@@ -1,7 +1,7 @@
 import { settingsBoolean, useSettingsStore } from "@/features/settings";
-import { browserCommands, visibleBrowserSurface } from "@/shared/shortcuts/browser_commands";
-import { pageSearchSurface } from "./page_search";
-import { shortcutSurface } from "./shortcut_surface";
+import { browserCommands, visibleBrowserSurface } from "@/shared/shortcuts/browserCommands";
+import { pageSearchSurface } from "./pageSearch";
+import { shortcutSurface } from "./shortcutSurface";
 import { createPort } from "@/shared/lib/seams";
 import { useEffect, useRef } from "react";
 import {

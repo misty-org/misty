@@ -1,10 +1,15 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { Button, OpenSourceLicenses, Text, type ThirdPartyLicenseManifest } from "@misty/ui";
+import {
+  Button,
+  OpenSourceLicenses,
+  Text,
+  type ThirdPartyLicenseManifest,
+} from "@misty-ui/desktop";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import { DesktopSettingsRow } from "@/features/settings/desktop";
-import { mistyPublicPage } from "@/shared/platform/misty_public_url";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
-import { loadLicenseManifest } from "./api/license_manifest";
+import { mistyPublicPage } from "@/shared/platform/mistyPublicUrl";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
+import { loadLicenseManifest } from "./api/licenseManifest";
 
 export function AboutSection() {
   const [error, setError] = useState(false);

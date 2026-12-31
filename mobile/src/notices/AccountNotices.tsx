@@ -1,14 +1,14 @@
-import { accountClosingMessage } from "@misty/work/account/account_limit_messages";
-import { PassingNotice } from "@misty/ui-native";
+import { accountClosingMessage } from "@misty/work/account/accountLimitMessages";
+import { PassingNotice } from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect } from "react";
 import { sessionName } from "@/account/words";
-import { onAccountEvent, type AccountEvent } from "@/model/account_events";
-import { useAccount } from "@/model/account_store";
-import { useDeviceTrust } from "@/model/device_trust_store";
-import { pendingDevices } from "@/model/pending_devices";
-import { alertsKey, alertsMessage, useServerAlerts, watchServer } from "@/model/server_alerts";
-import { tellWhatsNew } from "@/model/whats_new";
+import { onAccountEvent, type AccountEvent } from "@/model/accountEvents";
+import { useAccount } from "@/model/accountStore";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
+import { pendingDevices } from "@/model/pendingDevices";
+import { alertsKey, alertsMessage, useServerAlerts, watchServer } from "@/model/serverAlerts";
+import { tellWhatsNew } from "@/model/whatsNew";
 import type { PagesNavigation } from "@/shell/pages";
 import { say, unsay, usePassing } from "./passing";
 
@@ -33,16 +33,30 @@ export function AccountNotices() {
   useEffect(() => {
     const review = { label: "Review", onPress: () => navigation.navigate("Sessions") };
     const signedIn = async (event: AccountEvent) => {
-      await useAccount.getState().loadSessions().catch(() => undefined);
+      await useAccount
+        .getState()
+        .loadSessions()
+        .catch(() => undefined);
       const session = useAccount.getState().sessions?.find((item) => item.id === event.session_id);
       if (session?.current || letsDevicesIn(navigation)) return;
-      const name = session ? sessionName(session) : sessionName({ name: text(event.name), platform: text(event.platform) });
-      say({ id: `sign-in:${text(event.session_id) || name}`, message: `Signed in on ${name}`, action: review });
+      const name = session
+        ? sessionName(session)
+        : sessionName({ name: text(event.name), platform: text(event.platform) });
+      say({
+        id: `sign-in:${text(event.session_id) || name}`,
+        message: `Signed in on ${name}`,
+        action: review,
+      });
     };
     return onAccountEvent((event) => {
       if (event.topic === "security.new_sign_in") void signedIn(event);
       else if (event.topic === "security.session_revoked")
-        say({ id: `revoked:${text(event.session_id)}`, message: "A session was signed out because its sign-in was used twice", tone: "error", action: review });
+        say({
+          id: `revoked:${text(event.session_id)}`,
+          message: "A session was signed out because its sign-in was used twice",
+          tone: "error",
+          action: review,
+        });
     });
   }, [navigation]);
 
@@ -65,15 +79,30 @@ export function AccountNotices() {
   useEffect(() => {
     const key = alertsKey(alerts);
     if (!key) return unsay("server");
-    if (!closed.has(key)) say({ id: "server", message: alertsMessage(alerts), stays: true, onClose: () => closed.add(key) });
+    if (!closed.has(key))
+      say({
+        id: "server",
+        message: alertsMessage(alerts),
+        stays: true,
+        onClose: () => closed.add(key),
+      });
   }, [alerts]);
 
   useEffect(() => {
     if (!deleteAt) return unsay("closing");
     const key = `closing:${deleteAt}`;
     if (closed.has(key)) return;
-    const action = { label: "Export", onPress: () => navigation.navigate("Profile", { exporting: true }) };
-    say({ id: "closing", message: accountClosingMessage(new Date(deleteAt).toISOString()), stays: true, action, onClose: () => closed.add(key) });
+    const action = {
+      label: "Export",
+      onPress: () => navigation.navigate("Profile", { exporting: true }),
+    };
+    say({
+      id: "closing",
+      message: accountClosingMessage(new Date(deleteAt).toISOString()),
+      stays: true,
+      action,
+      onClose: () => closed.add(key),
+    });
   }, [deleteAt, navigation]);
 
   if (!news) return null;

@@ -16,24 +16,24 @@ import {
   PopoverContent,
   PopoverTrigger,
   type ActionBarItem,
-} from "@misty/ui";
-import { engineName, hasChat } from "@misty/work/engines/engine_names";
+} from "@misty-ui/desktop";
+import { engineName, hasChat } from "@misty/work/engines/engineNames";
 import { useDefaultEngine, type InstalledTerminalAgent } from "@/features/agents";
 import { pickBuddyEngine, useBuddyState } from "@/features/buddy";
-import { openHubSection } from "@/shared/lib/hub_route";
+import { openHubSection } from "@/shared/lib/hubRoute";
 import {
   filesToSend,
   useChatFiles,
   wordsFor,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chat_files";
-import { registerNewChat } from "@/desktop/shell/DesktopLayout/build-page/workspaces/new_chat";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chatFiles";
+import { registerNewChat } from "@/desktop/shell/DesktopLayout/build-page/workspaces/newChat";
 import { ThreadComposer } from "@/desktop/shell/DesktopLayout/build-page/workspaces/ThreadComposer";
-import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
-import { availableExtraAgents } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_agent_catalog";
-import { stageWorkspacePrompt } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_session_view";
-import type { PageContextInput } from "./any_page_context";
+import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useSessionDraft";
+import { availableExtraAgents } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceAgentCatalog";
+import { stageWorkspacePrompt } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceSessionViewHelpers";
+import type { PageContextInput } from "./anyPageContext";
 import { AnyPageNote } from "./AnyPageNote";
-import { buddyWorkspaceId } from "./page_workspace";
+import { buddyWorkspaceId } from "./pageWorkspace";
 
 const cachedExtrasByScope = new Map<string, InstalledTerminalAgent[]>();
 

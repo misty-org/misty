@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { ChoiceGroup, ListRow, Meter, Text } from "@misty/ui";
+import { ChoiceGroup, ListRow, Meter, Text } from "@misty-ui/desktop";
 import { cycleDays, cycleName } from "@misty/work/tasks/cycles";
 import { optionIcon } from "./TaskIcons";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { CycleGlance } from "./places/CycleGlance";
+import type { TasksPageState } from "./useTasksPageState";
 import {
   choicePicked,
   filterOptionCount,
   filterOptions,
   setChoice,
   subjectFilter,
-} from "@misty/work/tasks/task_filters";
-import { filterTasks, type BaseSubject } from "@misty/work/tasks/task_view";
+} from "@misty/work/tasks/taskFilters";
+import { filterTasks, type BaseSubject } from "@misty/work/tasks/taskView";
 
 type Part = Extract<BaseSubject, "assignee" | "labels" | "priority" | "team" | "project" | "cycle">;
 
@@ -64,6 +65,7 @@ export function TaskBreakdown({ s }: { s: TasksPageState }) {
             <Text size="meta" tone="muted">{`${done} of ${total} tasks finished`}</Text>
           </>
         ) : null}
+        {cycle ? <CycleGlance s={s} cycle={cycle} /> : null}
       </div>
       <div className="px-3">
         <ChoiceGroup

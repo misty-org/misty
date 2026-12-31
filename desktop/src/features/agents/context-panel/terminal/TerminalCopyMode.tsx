@@ -1,8 +1,8 @@
-import { IconButton, PaneLoading, SearchField, Text, Textarea, notify } from "@misty/ui";
+import { IconButton, PaneLoading, SearchField, Text, Textarea, notify } from "@misty-ui/desktop";
 import { ArrowDown, ArrowUp, Copy, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { errorText } from "@/features/agents/context-panel/project_api";
-import { copyRange, lineStart, moveCursor, searchOffsets, type Anchor } from "./copy_mode";
+import { errorText } from "@/features/agents/context-panel/projectApi";
+import { copyRange, lineStart, moveCursor, searchOffsets, type Anchor } from "./copyMode";
 
 interface CopyProps {
   read(): Promise<string>;

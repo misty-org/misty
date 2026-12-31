@@ -1,4 +1,4 @@
-import { Button, OptionSelect, Slider } from "@misty/ui";
+import { Button, OptionSelect, Slider } from "@misty-ui/desktop";
 import { useEffect, useState } from "react";
 import {
   AMBIENT_TRACKS,

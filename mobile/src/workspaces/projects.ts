@@ -1,11 +1,11 @@
 // Projects on the owner's computers, for what Work reads of them beside its own requests: pull requests, stacks and
 // scripts. A project is asked for on the computer that has it, and nowhere else.
-import { askApp } from "@misty/work/host/app_requests";
-import { hostTransport } from "@misty/work/host/host_requests";
-import { createDeviceProjects } from "@misty/work/project/device_projects";
-import { createProjectClient, resolveProjectTarget, type ProjectAccessClient } from "@misty/work/project/project_access";
-import { folderOn, hostOf } from "@misty/work/project/remote_folder";
-import { RemoteHostOfflineError, RemoteProjectError } from "@misty/work/project/remote_project_error";
+import { askApp } from "@misty/work/host/appRequests";
+import { hostTransport } from "@misty/work/host/hostRequests";
+import { createDeviceProjects } from "@misty/work/project/deviceProjects";
+import { createProjectClient, resolveProjectTarget, type ProjectAccessClient } from "@misty/work/project/projectAccess";
+import { folderOn, hostOf } from "@misty/work/project/remoteFolder";
+import { RemoteHostOfflineError, RemoteProjectError } from "@misty/work/project/remoteProjectError";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";

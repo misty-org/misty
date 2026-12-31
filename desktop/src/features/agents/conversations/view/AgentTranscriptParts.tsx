@@ -1,10 +1,10 @@
 import { useState } from "react";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
+import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { Button, OverflowFadeText, Separator, Text, Tooltip } from "@misty/ui";
+import { Button, OverflowFadeText, Separator, Text, Tooltip } from "@misty-ui/desktop";
 import { AgentProgress } from "@/features/agents/progress/AgentProgress";
-import { useMessageProgress } from "@/features/agents/progress/use_message_progress";
-import { visibleConversationContent } from "@misty/work/conversation/conversation_turns";
+import { useMessageProgress } from "@/features/agents/progress/useMessageProgress";
+import { visibleConversationContent } from "@misty/work/conversation/conversationTurns";
 
 export function EarlierReply({ message }: { message: GlobalAiMessage }) {
   const progress = useMessageProgress(message);

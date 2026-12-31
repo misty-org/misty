@@ -1,12 +1,12 @@
 import { useEffect, type FormEvent, type RefObject } from "react";
-import type { MentionableAgent } from "@misty/work/spaces/message_list";
+import type { MentionableAgent } from "@misty/work/spaces/messageList";
 import type { MistyPickerSource } from "@/features/file-access";
 import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useChatSuggestions } from "@/features/spaces/chat/hooks/use_chat_suggestions";
-import { useComposerInput } from "@/features/spaces/chat/hooks/use_composer_input";
-import type { useSpaceChatTyping } from "@/features/spaces/chat/hooks/use_space_chat_typing";
+import { useChatSuggestions } from "@/features/spaces/chat/hooks/useChatSuggestions";
+import { useComposerInput } from "@/features/spaces/chat/hooks/useComposerInput";
+import type { useSpaceChatTyping } from "@/features/spaces/chat/hooks/useSpaceChatTyping";
 import { SpaceChatComposer } from "./SpaceChatComposer";
-import { useSpaceChatDraft, type SpaceChatDraft } from "./use_space_chat_draft";
+import { useSpaceChatDraft, type SpaceChatDraft } from "./useSpaceChatDraft";
 
 export function SpaceChatComposerHost({
   spaceId,
@@ -17,6 +17,8 @@ export function SpaceChatComposerHost({
   roles,
   canWrite,
   canUpload,
+  canMentionEveryone,
+  onStartCall,
   typing,
   messages,
   pickerOpen,
@@ -24,6 +26,7 @@ export function SpaceChatComposerHost({
   onOpenPicker,
   onClosePicker,
   onSubmit,
+  onSchedule,
   onEditLast,
   placeholder,
   beginMentionRef,
@@ -37,6 +40,8 @@ export function SpaceChatComposerHost({
   roles: readonly { id: string; name: string; color: string }[];
   canWrite: boolean;
   canUpload: boolean;
+  canMentionEveryone?: boolean;
+  onStartCall?: () => void;
   typing: ReturnType<typeof useSpaceChatTyping>;
   messages: SpaceMessage[];
   pickerOpen: boolean;
@@ -44,6 +49,7 @@ export function SpaceChatComposerHost({
   onOpenPicker: (source: MistyPickerSource) => void;
   onClosePicker: () => void;
   onSubmit: (event: FormEvent, draft: SpaceChatDraft) => void;
+  onSchedule?: (sendAtIso: string, draft: SpaceChatDraft) => Promise<void>;
   onEditLast: () => void;
   placeholder: string;
   beginMentionRef: RefObject<(() => void) | null>;
@@ -56,6 +62,7 @@ export function SpaceChatComposerHost({
     agents,
     currentUserId,
     roles,
+    canMentionEveryone,
   });
   const input = useComposerInput({
     draft,
@@ -72,9 +79,11 @@ export function SpaceChatComposerHost({
   return (
     <SpaceChatComposer
       spaceId={spaceId}
+      conversationId={conversationId}
       canWrite={canWrite}
       canUpload={canUpload}
       isConversation={Boolean(conversationId)}
+      onStartCall={onStartCall}
       draft={draft}
       suggestions={suggestions}
       input={input}
@@ -85,6 +94,7 @@ export function SpaceChatComposerHost({
       onOpenPicker={onOpenPicker}
       onClosePicker={onClosePicker}
       onSubmit={(event) => onSubmit(event, draft)}
+      onSchedule={onSchedule ? (sendAtIso) => onSchedule(sendAtIso, draft) : undefined}
       onEditLast={onEditLast}
       placeholder={placeholder}
     />

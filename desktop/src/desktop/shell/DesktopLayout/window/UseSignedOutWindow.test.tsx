@@ -59,7 +59,7 @@ vi.mock("@tauri-apps/api/dpi", () => ({
 }));
 
 const { isSignedOutWindowLocked, useOtherWindowsHiddenWhileAddingAccount, useSignedOutWindow } =
-  await import("./use_signed_out_window");
+  await import("./useSignedOutWindow");
 
 const names = (window: FakeWindow) => window.calls.map(([name]) => name);
 const sizes = (window: FakeWindow) =>

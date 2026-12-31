@@ -7,7 +7,10 @@ import { dispatchShortcutEvent } from "@/features/shortcuts";
 import { AppearanceShortcuts } from "./AppearanceShortcuts";
 
 const host = vi.hoisted(() => ({ notice: vi.fn(), edit: vi.fn(), generation: 3 }));
-vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: host.notice }));
+vi.mock("@misty-ui/desktop", async (original) => ({
+  ...(await original<object>()),
+  notify: host.notice,
+}));
 vi.mock("@/shared/shortcuts/bindings", async (original) => ({
   ...(await original<object>()),
   detectShortcutPlatform: () => "macos",

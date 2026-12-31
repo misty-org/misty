@@ -10,7 +10,7 @@ import {
   Surface,
   notify,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 import {
   extractHtmlSourceAnchors,
@@ -20,7 +20,7 @@ import {
   type ArtifactCommentFilter,
   type ArtifactCommentKind,
   type ArtifactCommentThread,
-} from "./artifact_comments_api";
+} from "./artifactCommentsApi";
 import { CommentComposer } from "./CommentComposer";
 import { CommentThreadCard, personDisplayName } from "./CommentThreadCard";
 import { SendCommentToAgentDialog } from "./SendCommentToAgentDialog";

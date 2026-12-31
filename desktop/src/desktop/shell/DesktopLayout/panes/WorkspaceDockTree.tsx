@@ -12,7 +12,7 @@ import {
   SplitPane as Panel,
   SplitPanes as PanelGroup,
   type SplitPanesHandle as ImperativePanelGroupHandle,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useEffect, useRef } from "react";
 import { DockLeafView } from "./DockLeafView";
 

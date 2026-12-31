@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Button, NavGroupHeading } from "@misty/ui";
-import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+import { Button, NavGroupHeading } from "@misty-ui/desktop";
+import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import type { UnifiedSessionStatus } from "@/features/sessions";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { BuildThreadRow } from "@/desktop/shell/DesktopLayout/build-page/BuildThreadRow";
-import { chatStateName, type ChatState } from "./chat_state";
-import { toggleStateGroup } from "./list_view";
+import { chatStateName, type ChatState } from "./chatState";
+import { toggleStateGroup } from "./listView";
 
 /** Archived chats only pile up, so a group shows this many before its owner asks for more. */
 const SHOWN_AT_FIRST = 50;

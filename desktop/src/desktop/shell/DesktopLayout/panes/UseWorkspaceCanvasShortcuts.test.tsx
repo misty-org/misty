@@ -1,8 +1,8 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invokeShortcutCommand } from "@/features/shortcuts";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
-import { workspaceSurfaceFromRoute } from "@/features/app-windows/tabs/route_surface";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/useWorkspaceStore";
+import { workspaceSurfaceFromRoute } from "@/features/app-windows/tabs/routeSurface";
 
 const host = vi.hoisted(() => ({
   bounds: [] as { id: string; x: number; y: number; width: number; height: number }[],
@@ -24,7 +24,7 @@ vi.mock("@/features/app-windows", async (importOriginal) => ({
 }));
 
 const { useDockingMode, usePaneSwapMode } = await import("@/features/app-windows");
-const { useWorkspaceCanvasShortcuts } = await import("./use_workspace_canvas_shortcuts");
+const { useWorkspaceCanvasShortcuts } = await import("./useWorkspaceCanvasShortcuts");
 
 const focused = () => useWorkspaceStore.getState().layout.focusedPaneId;
 

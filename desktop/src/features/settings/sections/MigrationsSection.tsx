@@ -9,7 +9,7 @@ import {
   MenuTrigger,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   dismissedMigrationCardCount,
   MIGRATION_SURFACE_ORDER,
@@ -21,8 +21,8 @@ import {
   useMigrationHistoryStore,
   type MigrationBatchRecord,
 } from "@/features/migrations";
-import { agentAccountId } from "@/features/agents/run_events";
-import { listImports, undoImport, type ImportSummary } from "@/native/session_import";
+import { agentAccountId } from "@/features/agents/runEvents";
+import { listImports, undoImport, type ImportSummary } from "@/native/sessionImport";
 import { DesktopSettingsRow as Row } from "@/features/settings/components/DesktopSettingsUI";
 import { errorText } from "@/shared/lib/format";
 

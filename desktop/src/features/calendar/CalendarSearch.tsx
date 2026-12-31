@@ -10,14 +10,14 @@ import {
   parseDateQuery,
   serverNow,
   type DayString,
-} from "@misty/ui";
-import type { CalendarEventRecord } from "@misty/work/calendar/calendar_types";
-import { expandRecurrences, wallTimeOf } from "@misty/work/calendar/week_layout";
+} from "@misty-ui/desktop";
+import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
+import { expandRecurrences, wallTimeOf } from "@misty/work/calendar/weekLayout";
 import { errorText } from "@/shared/lib/format";
-import { calendarAPI } from "./api/calendar_api";
-import { calendarKinds, kindOf } from "./calendar_kinds";
-import { minutesOf } from "./calendar_item_fields";
-import type { CalendarTask } from "./calendar_tasks";
+import { calendarAPI } from "./api/calendarApi";
+import { calendarKinds, kindOf } from "./calendarKinds";
+import { minutesOf } from "./calendarItemFields";
+import type { CalendarTask } from "./calendarTasks";
 
 export type CalendarFound = { record: CalendarEventRecord; day: DayString };
 

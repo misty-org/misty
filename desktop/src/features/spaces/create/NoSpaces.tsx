@@ -1,4 +1,4 @@
-import { EmptyState } from "@misty/ui";
+import { EmptyState } from "@misty-ui/desktop";
 import { GlobalCreateSpaceDialog } from "./GlobalCreateSpaceDialog";
 import { JoinWithInvite } from "./JoinWithInvite";
 

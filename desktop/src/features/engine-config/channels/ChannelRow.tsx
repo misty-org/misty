@@ -1,6 +1,6 @@
 import { KeyRound, Pencil, Trash2 } from "lucide-react";
 import { useMemo, type DragEvent } from "react";
-import { ListRow, MenuItem, Switch, Text, Tooltip } from "@misty/ui";
+import { ListRow, MenuItem, Switch, Text, Tooltip } from "@misty-ui/desktop";
 import type { ProviderEntry } from "./providers";
 
 function hostOf(url: string): string {

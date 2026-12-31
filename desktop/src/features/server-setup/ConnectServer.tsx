@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Button, FieldError, SettingsRow } from "@misty/ui";
+import { Button, FieldError, SettingsRow } from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
 import { ServerAddressField } from "./ServerAddressField";
-import { blankSetup, setupSteps } from "./setup_steps";
-import { useServerAddress } from "./use_server_address";
-import { useServerWizardStore } from "./use_server_wizard_store";
+import { blankSetup, setupSteps } from "./setupSteps";
+import { useServerAddress } from "./useServerAddress";
+import { useServerWizardStore } from "./useServerWizardStore";
 
 /** For a server that was set up from another computer: its SSH address, so this one can look after it too. */
 export function ConnectServer({ hostname }: { hostname: string }) {

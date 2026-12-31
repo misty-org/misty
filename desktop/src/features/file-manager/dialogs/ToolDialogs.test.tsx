@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArchiveItem, PutBackDoubt } from "@/features/file-access";
 import { answer, refuse, resetNative, sent } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   DiffView: ({ lineNotes = [] }: { lineNotes?: { content: ReactNode }[] }) => (
     <div>
@@ -18,7 +18,7 @@ vi.mock("@misty/ui", async (original) => ({
   ),
 }));
 
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { ArchiveDialog } from "./ArchiveDialog";
 import { BatchRenameDialog } from "./BatchRenameDialog";
 import { CompareDialog } from "./CompareDialog";

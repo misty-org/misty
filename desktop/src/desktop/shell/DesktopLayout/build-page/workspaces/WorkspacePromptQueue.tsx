@@ -10,17 +10,17 @@ import {
   notify,
   reorderIds,
   usePointerReorder,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { QueueOrderMenu } from "./QueueOrderMenu";
 import { QueuedSettingsWarningDialog } from "./QueuedSettingsWarningDialog";
-import type { OpenedQueueEntry } from "./queued_deadline";
-import { formatSettingsBadge } from "./queued_prompt_settings";
-import { getSessionQueueActions, subscribeSessionQueueActions } from "./run_prompt";
+import type { OpenedQueueEntry } from "./queuedDeadline";
+import { formatSettingsBadge } from "./queuedPromptSettings";
+import { getSessionQueueActions, subscribeSessionQueueActions } from "./runPrompt";
 import {
   useWorkspaceStructuredSessionStore,
   type PersonalQueuedPrompt,
   type QueuedDeliveryState,
-} from "./workspace_structured_session_store";
+} from "./workspaceStructuredSessionStore";
 
 /** What the list shows of a waiting message, whether it waits in this window or on the server. */
 export type QueuedPrompt = Pick<

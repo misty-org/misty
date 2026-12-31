@@ -1,5 +1,5 @@
 import { useContext, useMemo, useRef, useState } from "react";
-import { Input, SuggestionItem, SuggestionPopup, Textarea } from "@misty/ui";
+import { Input, SuggestionItem, SuggestionPopup, Textarea } from "@misty-ui/desktop";
 import { ReferencesContext, type Reference } from "./references";
 
 const most = 40;

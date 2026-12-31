@@ -1,7 +1,7 @@
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type EdgeProps } from "@xyflow/react";
-import { IconButton, Surface } from "@misty/ui";
-import { useEditor, useEditorState } from "./workflow_editor";
+import { IconButton, Surface } from "@misty-ui/desktop";
+import { useEditor, useEditorState } from "./workflowEditor";
 
 /** A line between blocks. It takes the color of what went along it in the run that is shown. */
 export function WorkflowEdge(props: EdgeProps) {
@@ -38,9 +38,14 @@ export function WorkflowEdge(props: EdgeProps) {
             className="nodrag nopan pointer-events-auto absolute flex size-0 items-center justify-center"
             style={{ transform: `translate(${x}px, ${y}px)` }}
           >
-            <Surface tone="card" edge="hairline" radius="md" className="shrink-0">
+            <Surface tone="card" edge="hairline" radius="md" className="flex shrink-0">
               <IconButton
-                size="sm"
+                label="Add a block here"
+                onClick={() => editor.startAdding({ edge: props.id })}
+              >
+                <Plus />
+              </IconButton>
+              <IconButton
                 label="Remove"
                 onClick={() =>
                   editor.change((workflow) => ({

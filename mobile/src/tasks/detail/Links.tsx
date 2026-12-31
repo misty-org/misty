@@ -1,20 +1,32 @@
-import { linkHost, linkHref } from "@misty/work/tasks/task_links";
-import type { SpaceTask, TaskLink } from "@misty/work/tasks/task_types";
-import { ActionSheet, ConfirmSheet, Field, GroupRow, IconButton, Notice, RowGroup, SectionHeading } from "@misty/ui-native";
+import { linkHost, linkHref } from "@misty/work/tasks/taskLinks";
+import type { SpaceTask, TaskLink } from "@misty/work/tasks/taskTypes";
+import {
+  ActionSheet,
+  ConfirmSheet,
+  Field,
+  GroupRow,
+  IconButton,
+  Notice,
+  RowGroup,
+  SectionHeading,
+} from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Ellipsis, Link2, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useTasks } from "@/model/task_store";
-import { phoneWord } from "@/shell/this_phone";
+import { useTasks } from "@/model/taskStore";
+import { phoneWord } from "@/shell/thisPhone";
 
 /** Pages that belong to a task. */
 export function Links({ task, links }: { task: SpaceTask; links: TaskLink[] }) {
   const [held, setHeld] = useState<{ link: TaskLink; open: boolean }>();
   const { problem, setProblem, run } = useDoing();
   if (!links.length) return null;
-  const open = (url: string) => void Linking.openURL(url).catch(() => setProblem(`Nothing on this ${phoneWord} opens that link.`));
+  const open = (url: string) =>
+    void Linking.openURL(url).catch(() =>
+      setProblem(`Nothing on this ${phoneWord} opens that link.`),
+    );
   return (
     <View className="pt-2">
       <SectionHeading title="Links" count={links.length} />
@@ -30,7 +42,13 @@ export function Links({ task, links }: { task: SpaceTask; links: TaskLink[] }) {
               line={link.title ? linkHost(link.url) : undefined}
               acts
               onPress={() => open(link.url)}
-              end={<IconButton label={`More for ${name}`} icon={Ellipsis} onPress={() => setHeld({ link, open: true })} />}
+              end={
+                <IconButton
+                  label={`More for ${name}`}
+                  icon={Ellipsis}
+                  onPress={() => setHeld({ link, open: true })}
+                />
+              }
             />
           );
         })}
@@ -43,8 +61,24 @@ export function Links({ task, links }: { task: SpaceTask; links: TaskLink[] }) {
         rows={
           held
             ? [
-                { label: "Copy link", icon: Copy, onPress: () => void Clipboard.setStringAsync(held.link.url) },
-                { label: "Remove", icon: Trash2, danger: true, onPress: () => void run("remove", () => useTasks.getState().act(task.id, (api) => api.removeLink(task.space_id, task.id, held.link.id))) },
+                {
+                  label: "Copy link",
+                  icon: Copy,
+                  onPress: () => void Clipboard.setStringAsync(held.link.url),
+                },
+                {
+                  label: "Remove",
+                  icon: Trash2,
+                  danger: true,
+                  onPress: () =>
+                    void run("remove", () =>
+                      useTasks
+                        .getState()
+                        .act(task.id, (api) =>
+                          api.removeLink(task.space_id, task.id, held.link.id),
+                        ),
+                    ),
+                },
               ]
             : []
         }
@@ -53,7 +87,15 @@ export function Links({ task, links }: { task: SpaceTask; links: TaskLink[] }) {
   );
 }
 
-export function AddLinkSheet({ task, open, onClose }: { task: SpaceTask; open: boolean; onClose: () => void }) {
+export function AddLinkSheet({
+  task,
+  open,
+  onClose,
+}: {
+  task: SpaceTask;
+  open: boolean;
+  onClose: () => void;
+}) {
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [wasOpen, setWasOpen] = useState(open);
@@ -71,9 +113,22 @@ export function AddLinkSheet({ task, open, onClose }: { task: SpaceTask; open: b
       title="Add link"
       confirm="Add link"
       disabled={!url.trim()}
-      onConfirm={() => useTasks.getState().act(task.id, (api) => api.addLink(task.space_id, task.id, linkHref(url), title.trim()))}
+      onConfirm={() =>
+        useTasks
+          .getState()
+          .act(task.id, (api) => api.addLink(task.space_id, task.id, linkHref(url), title.trim()))
+      }
     >
-      <Field autoFocus label="Link" value={url} onChangeText={setUrl} placeholder="https://" keyboardType="url" autoCapitalize="none" autoCorrect={false} />
+      <Field
+        autoFocus
+        label="Link"
+        value={url}
+        onChangeText={setUrl}
+        placeholder="https://"
+        keyboardType="url"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
       <Field label="Title (optional)" value={title} onChangeText={setTitle} maxLength={200} />
     </ConfirmSheet>
   );

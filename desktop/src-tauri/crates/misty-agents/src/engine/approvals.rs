@@ -52,6 +52,8 @@ impl ApprovalDecision {
 #[serde(rename_all = "snake_case")]
 pub enum OptionKind {
     AllowOnce,
+    /// It may be allowed this one time, and never for longer.
+    AllowOnlyOnce,
     AllowAlways,
     RejectOnce,
     RejectAlways,

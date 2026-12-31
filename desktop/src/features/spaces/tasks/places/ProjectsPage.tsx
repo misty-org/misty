@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { Layers, Plus } from "lucide-react";
-import { Button, ChoiceGroup, IconButton, SidewaysScroll } from "@misty/ui";
+import { Button, ChoiceGroup, IconButton, SidewaysScroll } from "@misty-ui/desktop";
 import { startOfProject } from "@/features/spaces/tasks/NewProjectDialog";
 import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
 import { ViewMenuItems } from "@/features/spaces/tasks/ViewMenu";
-import { useProjectLook } from "@/features/spaces/tasks/use_project_look";
-import type { TaskPageActions } from "@/features/spaces/tasks/use_task_page_actions";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { useProjectLook } from "@/features/spaces/tasks/useProjectLook";
+import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { PlaceBar, PlaceFrame } from "./PlaceFrame";
 import { ProjectList } from "./ProjectList";
 import { ProjectTools } from "./ProjectTools";

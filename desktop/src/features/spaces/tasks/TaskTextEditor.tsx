@@ -1,4 +1,4 @@
-import { pickFiles } from "@/shared/lib/file_pick";
+import { pickFiles } from "@/shared/lib/filePick";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import type { AnyExtension } from "@tiptap/core";
@@ -21,19 +21,19 @@ import {
   SuggestionItem,
   Text,
   shortcutHint,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   artifactFileScheme,
   taskFileMarkdown,
   taskFileScheme,
   type UploadedTaskFile,
-} from "@misty/work/tasks/task_writing";
+} from "@misty/work/tasks/taskWriting";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
-import { taskImage } from "./task_image";
-import { taskSchemaExtensions } from "./task_schema_extensions";
-import "./task_tiptap_editor.css";
-import { mermaidDiagrams, taskKeyChips, type KnownTask } from "./task_editor_extensions";
+import { taskImage } from "./taskImage";
+import { taskSchemaExtensions } from "./taskSchemaExtensions";
+import "./taskTiptapEditor.css";
+import { mermaidDiagrams, taskKeyChips, type KnownTask } from "./taskEditorExtensions";
 import { BlockTools, blockChoices, toggleTaskItem, type Suggestion } from "./TaskBlockTools";
 import { FormatTools } from "./TaskFormatTools";
 

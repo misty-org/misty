@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { Hammer, Settings2 } from "lucide-react";
-import { ChoiceGroup, MenuItem, SidewaysScroll } from "@misty/ui";
-import { useProjectCheckout } from "@/features/spaces/code-review/project_repository_store";
+import { ChoiceGroup, MenuItem, SidewaysScroll } from "@misty-ui/desktop";
+import { useProjectCheckout } from "@/features/spaces/code-review/projectRepositoryStore";
 import { ProjectRepositorySurface } from "@/features/spaces/code-review/ProjectRepositorySurface";
 import type { StartRepositoryWorkspace } from "@/features/spaces/code-review/ProjectRepositoryViews";
 import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
 import { TeamsInbox } from "@/features/spaces/tasks/TeamsInbox";
-import type { TasksPageState, TasksSurface } from "@/features/spaces/tasks/use_tasks_page_state";
+import type { TasksPageState, TasksSurface } from "@/features/spaces/tasks/useTasksPageState";
 import { PlaceBar, PlaceFrame } from "./PlaceFrame";
 
 const surfaces: readonly { value: TasksSurface; label: string }[] = [

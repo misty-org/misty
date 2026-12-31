@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import {
   DOMAIN_BOT_CARD,
   DOMAIN_DEVICE_CONFIRM,
@@ -7,7 +7,7 @@ import {
   botCardSignPayload,
   deviceConfirmSignPayload,
   deviceRevokeSignPayload,
-} from "@misty/work/devices/signed_records";
+} from "@misty/work/devices/signedRecords";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -51,7 +51,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/features/account/api/device_trust", () => ({
+vi.mock("@/features/account/api/deviceTrust", () => ({
   deviceTrustAPI: mocks.trustAPI,
   isDeviceConfirmationRequiredError: (err: unknown) =>
     Boolean(
@@ -60,20 +60,20 @@ vi.mock("@/features/account/api/device_trust", () => ({
       (err as { code?: string }).code === "device_confirmation_required",
     ),
 }));
-vi.mock("@/features/account/devices/host_remote_control", () => mocks.host);
-vi.mock("@/features/account/devices/remote_control", () => ({
+vi.mock("@/features/account/devices/hostRemoteControl", () => mocks.host);
+vi.mock("@/features/account/devices/remoteControl", () => ({
   useHostsStore: (
     selector: (s: { devices: typeof mocks.devices; load: typeof mocks.loadHosts }) => unknown,
   ) => selector({ devices: mocks.devices, load: mocks.loadHosts }),
 }));
-vi.mock("@/features/account/sessions/auth_state", () => ({
+vi.mock("@/features/account/sessions/authState", () => ({
   useAuth: () => ({ logout: mocks.logout }),
 }));
-vi.mock("@/features/account/sessions/use_user_store", () => ({
+vi.mock("@/features/account/sessions/useUserStore", () => ({
   useUserStore: (selector: (s: { me: { id: string }; accountId: string }) => unknown) =>
     selector({ me: { id: "user-1" }, accountId: "user-1" }),
 }));
-vi.mock("@/shared/lib/agent_control_port", () => mocks.native);
+vi.mock("@/shared/lib/agentControlPort", () => mocks.native);
 
 import { AccountRecoverySection } from "./AccountRecoverySection";
 import { DeviceTrustSection } from "./DeviceTrustSection";

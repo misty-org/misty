@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { personPortrait } from "@/shared/lib/person_portrait";
-import { memberPicture } from "@/features/spaces/members/member_pictures";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { personPortrait } from "@/shared/lib/personPortrait";
+import { memberPicture } from "@/features/spaces/members/memberPictures";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { goesOn, isSameDay } from "@misty/work/spaces/message_groups";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { usePicturePreviews } from "@/shared/lib/picture_previews";
-import { readyPicture } from "@/shared/lib/versioned_picture";
+import { goesOn, isSameDay } from "@misty/work/spaces/messageGroups";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
+import { usePicturePreviews } from "@/shared/lib/picturePreviews";
+import { readyPicture } from "@/shared/lib/versionedPicture";
 
 interface ChatDisplayRow {
   message: SpaceMessage;
@@ -18,6 +18,7 @@ interface ChatDisplayRow {
 interface MemberAvatarRequest {
   memberId: string;
   version: number;
+  spaceVersion: number;
 }
 
 export function buildChatDisplayRows(messages: SpaceMessage[]): ChatDisplayRow[] {
@@ -92,9 +93,15 @@ export function useMemberAvatarUrls(
 ): Map<string, string> {
   const members = useSpacesStore((state) => state.membersBySpace[spaceId]);
   const avatarRequests = useMemo(() => {
-    const versionsByMember = new Map<string, number>();
+    const versionsByMember = new Map<string, { version: number; spaceVersion: number }>();
     const current = new Map(
-      (members ?? []).map((member) => [member.user_id, member.avatar_version ?? 0] as const),
+      (members ?? []).map(
+        (member) =>
+          [
+            member.user_id,
+            { version: member.avatar_version ?? 0, spaceVersion: member.space_avatar_version ?? 0 },
+          ] as const,
+      ),
     );
     messages.forEach((message) => {
       if (message.sender_kind === "person" && message.sender_user_id) {
@@ -111,20 +118,23 @@ export function useMemberAvatarUrls(
       ) {
         return;
       }
-      versionsByMember.set(
-        message.sender_user_id,
-        Math.max(
-          versionsByMember.get(message.sender_user_id) ?? 0,
-          message.sender_avatar_version ?? 0,
-        ),
-      );
+      const prev = versionsByMember.get(message.sender_user_id);
+      versionsByMember.set(message.sender_user_id, {
+        version: Math.max(prev?.version ?? 0, message.sender_avatar_version ?? 0),
+        spaceVersion: prev?.spaceVersion ?? 0,
+      });
     });
-    return Array.from(versionsByMember, ([memberId, version]) => ({ memberId, version })).sort(
-      (left, right) => left.memberId.localeCompare(right.memberId),
-    );
+    return Array.from(versionsByMember, ([memberId, info]) => ({
+      memberId,
+      version: info.version,
+      spaceVersion: info.spaceVersion,
+    })).sort((left, right) => left.memberId.localeCompare(right.memberId));
   }, [members, messages]);
   const avatarRequestKey = useMemo(
-    () => avatarRequests.map(({ memberId, version }) => `${memberId}:${version}`).join("|"),
+    () =>
+      avatarRequests
+        .map(({ memberId, version, spaceVersion }) => `${memberId}:${version}:${spaceVersion}`)
+        .join("|"),
     [avatarRequests],
   );
   const avatarRequestsRef = useRef<MemberAvatarRequest[]>(avatarRequests);
@@ -139,7 +149,12 @@ export function useMemberAvatarUrls(
     const wanted = new Set(requests.map((request) => request.memberId));
     const known = new Map<string, string>();
     const missing = requests.filter((request) => {
-      const url = readyPicture(`person:${request.memberId}`, request.version);
+      const key =
+        request.spaceVersion > 0
+          ? `space-person:${spaceId}:${request.memberId}`
+          : `person:${request.memberId}`;
+      const ver = request.spaceVersion > 0 ? request.spaceVersion : request.version;
+      const url = readyPicture(key, ver);
       if (url === undefined) return true;
       if (url) known.set(request.memberId, url);
       return false;
@@ -162,7 +177,12 @@ export function useMemberAvatarUrls(
       return changed ? next : current;
     });
     missing.forEach((request) => {
-      void memberPicture(request.memberId, request.version).then((url) => {
+      void memberPicture(
+        request.memberId,
+        request.version,
+        request.spaceVersion > 0 ? spaceId : undefined,
+        request.spaceVersion,
+      ).then((url) => {
         if (canceled || !url) return;
         setUrls((current) =>
           current.get(request.memberId) === url
@@ -179,13 +199,17 @@ export function useMemberAvatarUrls(
   return useMemo(() => {
     const shown = new Map<string, string>();
     const slots = new Map(members?.map((m) => [m.user_id, m.portrait_slot]));
-    for (const { memberId, version } of avatarRequests) {
+    for (const { memberId, version, spaceVersion } of avatarRequests) {
+      const effectiveVer = spaceVersion > 0 ? spaceVersion : version;
+      const previewKey =
+        spaceVersion > 0 ? `space-person:${spaceId}:${memberId}` : `person:${memberId}`;
       const url =
+        previews.get(previewKey) ??
         previews.get(`person:${memberId}`) ??
-        (version > 0 ? urls.get(memberId) : null) ??
+        (effectiveVer > 0 ? urls.get(memberId) : null) ??
         personPortrait(memberId, slots.get(memberId));
       if (url) shown.set(memberId, url);
     }
     return shown;
-  }, [urls, previews, avatarRequests, members]);
+  }, [urls, previews, avatarRequests, members, spaceId]);
 }

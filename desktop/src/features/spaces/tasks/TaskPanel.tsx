@@ -14,12 +14,12 @@ import {
   SidePanel,
   SidePanelHeader,
   type PathLineSegment,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { teamIcon } from "./TeamOptions";
 import { type TaskPeople } from "./TaskFace";
 import { TaskProperties } from "./TaskProperties";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
-import type { KnownTask } from "./task_editor_extensions";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
+import type { KnownTask } from "./taskEditorExtensions";
 import type {
   TeamSetup,
   SpaceTeam,
@@ -27,8 +27,8 @@ import type {
   TaskChange,
   TaskLabel,
   TaskRelationKind,
-} from "@misty/work/tasks/task_types";
-import { useTaskDetail, useTaskKeys } from "./use_task_panel";
+} from "@misty/work/tasks/taskTypes";
+import { useTaskDetail, useTaskKeys } from "./useTaskPanel";
 import { TaskWork } from "./TaskWork";
 
 export interface TaskViewProps {
@@ -52,7 +52,7 @@ export interface TaskViewProps {
   onStep(direction: -1 | 1): void;
   onOpenTask(taskId: string): void;
   onOpenPage?(task: SpaceTask): void;
-  onCreateSubtask(parent: SpaceTask, title: string): Promise<SpaceTask>;
+  onCreateSubtask(parent: SpaceTask, title: string, description?: string): Promise<SpaceTask>;
   onMove(task: SpaceTask, teamId: string): void;
   onDelete(task: SpaceTask): void;
   onCopy(text: string, what: string): void;

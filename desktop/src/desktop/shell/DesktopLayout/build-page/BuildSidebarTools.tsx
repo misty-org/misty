@@ -2,13 +2,10 @@ import {
   ArchiveRestore,
   FolderPlus,
   FolderSearch,
-  History,
   ListChecks,
   ListFilter,
   Plus,
-  Search,
   Server,
-  SquarePen,
   Users,
 } from "lucide-react";
 import {
@@ -23,16 +20,14 @@ import {
   Button,
   ButtonStack,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { spaceWindow, type WorkspaceView } from "@/features/app-windows";
-import { restoreBuildThread, type BuildThread } from "./build_threads";
-import { openBuildHistoryDialog } from "./BuildHistoryDialog";
-import { openChatSearchDialog } from "./ChatSearchDialog";
-import { changeBuildListView, type useBuildListView } from "./list/list_view";
+import { restoreBuildThread, type BuildThread } from "./buildThreads";
+import { changeBuildListView, type useBuildListView } from "./list/listView";
 import { ArchivedSharedMenu, type useSharedRows } from "./shared/SharedRows";
-import { shareWorkspace } from "./shared/shared_actions";
-import { sharedHere } from "./shared/shared_native";
-import { discoverNestedRepos } from "./workspaces_helpers";
+import { shareWorkspace } from "./shared/sharedActions";
+import { sharedHere } from "./shared/sharedNative";
+import { discoverNestedRepos } from "./workspacesHelpers";
 
 /** The buttons beside the heading of Build's list. */
 export function BuildSidebarTools({
@@ -40,7 +35,6 @@ export function BuildSidebarTools({
   view,
   archivedThreads,
   archivedShared,
-  onNewThread,
   onAddProject,
   onAddFolderElsewhere,
   onSelectChats,
@@ -51,7 +45,6 @@ export function BuildSidebarTools({
   view: ReturnType<typeof useBuildListView>;
   archivedThreads: readonly BuildThread[];
   archivedShared: ReturnType<typeof useSharedRows>["archived"];
-  onNewThread?: () => void;
   onAddProject(): void;
   onAddFolderElsewhere(): void;
   onSelectChats(): void;
@@ -60,17 +53,6 @@ export function BuildSidebarTools({
 }) {
   return (
     <>
-      {onNewThread ? (
-        <IconButton label="New thread" onClick={onNewThread}>
-          <SquarePen />
-        </IconButton>
-      ) : null}
-      <IconButton label="Search all chats" onClick={() => openChatSearchDialog()}>
-        <Search />
-      </IconButton>
-      <IconButton label="Build history" onClick={() => openBuildHistoryDialog()}>
-        <History />
-      </IconButton>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <IconButton label="View">

@@ -14,7 +14,7 @@ import {
   Slider,
   Switch,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { LayoutGrid, List, Rows3 } from "lucide-react";
 import { useId, useState } from "react";
 import { GalleryRow, GallerySection } from "./GalleryLayout";

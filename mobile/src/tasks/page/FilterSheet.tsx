@@ -15,23 +15,23 @@ import {
   subjectFilter,
   subjectName,
   type FilterOption,
-} from "@misty/work/tasks/task_filters";
-import type { TeamField, SpaceTask } from "@misty/work/tasks/task_types";
-import { fieldSubject, filterCount, setSubject, type DateCondition, type FilterSubject, type SubjectFilter } from "@misty/work/tasks/task_view";
-import { BottomSheet, Button, ButtonPair, ChoiceGroup, dayLabel, dayString, GroupRow, Icon, MonthGrid, OptionRow, PriorityMark, RowGroup, TaskStatusMark, type DayString } from "@misty/ui-native";
-import { CalendarClock, CalendarDays, CalendarPlus, Flag, SlidersHorizontal, UserRoundPen, type LucideIcon } from "lucide-react-native";
+} from "@misty/work/tasks/taskFilters";
+import type { TeamField, SpaceTask } from "@misty/work/tasks/taskTypes";
+import { fieldSubject, filterCount, setSubject, type DateCondition, type FilterSubject, type SubjectFilter } from "@misty/work/tasks/taskView";
+import { BottomSheet, Button, ButtonPair, ChoiceGroup, dayLabel, dayString, GroupRow, Icon, MonthGrid, OptionRow, PriorityMark, RowGroup, TaskStatusMark, type DayString } from "@misty-ui/mobile";
+import { CalendarClock, CalendarDays, CalendarPlus, Flag, GitCompareArrows, SlidersHorizontal, UserRoundPen, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { me, useChats } from "@/model/chat_store";
-import { isWholeSpace, teamsOf, useTasks, useTaskView } from "@/model/task_store";
+import { me, useChats } from "@/model/chatStore";
+import { isWholeSpace, teamsOf, useTasks, useTaskView } from "@/model/taskStore";
 import { ProjectMark } from "../ProjectMark";
 import { TaskFace } from "../TaskFace";
 import { fieldIcons } from "../TaskFieldSheet";
 import { TeamMark } from "../TeamMark";
 import { ToneMark } from "../ToneMark";
-import { usePlanning } from "./use_planning";
+import { usePlanning } from "./usePlanning";
 
-const icons: Record<string, LucideIcon> = { ...fieldIcons, milestone: Flag, creator: UserRoundPen, created: CalendarPlus, updated: CalendarClock };
+const icons: Record<string, LucideIcon> = { ...fieldIcons, milestone: Flag, relation: GitCompareArrows, creator: UserRoundPen, created: CalendarPlus, updated: CalendarClock };
 
 function markOf({ status, priority, labelTone, userId, teamId, projectId }: FilterOption) {
   if (status) return <TaskStatusMark status={status} bare />;

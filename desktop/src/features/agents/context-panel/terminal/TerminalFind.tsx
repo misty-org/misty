@@ -1,4 +1,4 @@
-import { FindBar } from "@misty/ui";
+import { FindBar } from "@misty-ui/desktop";
 import { SearchAddon } from "@xterm/addon-search";
 import type { Terminal } from "@xterm/xterm";
 import {
@@ -10,8 +10,8 @@ import {
   type RefObject,
 } from "react";
 import { claimShortcuts } from "@/features/shortcuts";
-import { findMatchKey, isTerminalFindKey, scrollTerminalKey } from "./mode_keys";
-import { searchTerminal, terminalSearchColors, validTerminalQuery } from "./terminal_search";
+import { findMatchKey, isTerminalFindKey, scrollTerminalKey } from "./modeKeys";
+import { searchTerminal, terminalSearchColors, validTerminalQuery } from "./terminalSearch";
 
 const noResults = { resultIndex: -1, resultCount: 0 };
 

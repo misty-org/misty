@@ -1,6 +1,6 @@
 import { invoke } from "@/native/invoke";
 import { useEffect } from "react";
-import { useTrayHidden } from "@/shared/lib/tray_hidden";
+import { useTrayHidden } from "@/shared/lib/trayHidden";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 export function TrayVisibility() {

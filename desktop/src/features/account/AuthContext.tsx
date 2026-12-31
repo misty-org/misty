@@ -9,27 +9,27 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { readInitialUser, type AuthUser } from "./sessions/auth_session";
-import type { SavedAccountSession } from "./sessions/account_vault";
-import { useAccountListActions } from "./provider/use_account_list_actions";
-import { useAccountOperation } from "./provider/use_account_operation";
+import { readInitialUser, type AuthUser } from "./sessions/authSession";
+import type { SavedAccountSession } from "./sessions/accountVault";
+import { useAccountListActions } from "./provider/useAccountListActions";
+import { useAccountOperation } from "./provider/useAccountOperation";
 import {
   useInvalidSessionHandling,
   useNativeWorkspaceRecovery,
   useSavedAccountListSync,
   useStartupSessionValidation,
   useStoredUserPersistence,
-} from "./provider/use_account_side_effects";
-import { useAccountSwitching } from "./provider/use_account_switching";
-import { useAuthenticateAccount } from "./provider/use_authenticate_account";
-import { useDeactivateToChooser } from "./provider/use_deactivate_to_chooser";
-import { useLogout } from "./provider/use_logout";
-import { useRefreshUser } from "./provider/use_refresh_user";
-import { listSavedAccountSessions } from "./sessions/use_auth_token_store";
-import { useUserStore } from "./sessions/use_user_store";
-export type { AuthContextValue } from "./sessions/auth_session";
-import { AuthContext } from "./sessions/auth_state";
-export { useAuth } from "./sessions/auth_state";
+} from "./provider/useAccountSideEffects";
+import { useAccountSwitching } from "./provider/useAccountSwitching";
+import { useAuthenticateAccount } from "./provider/useAuthenticateAccount";
+import { useDeactivateToChooser } from "./provider/useDeactivateToChooser";
+import { useLogout } from "./provider/useLogout";
+import { useRefreshUser } from "./provider/useRefreshUser";
+import { listSavedAccountSessions } from "./sessions/useAuthTokenStore";
+import { useUserStore } from "./sessions/useUserStore";
+export type { AuthContextValue } from "./sessions/authSession";
+import { AuthContext } from "./sessions/authState";
+export { useAuth } from "./sessions/authState";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const nativeUser = useNativeSessionStore((state) => state.status?.currentUser ?? null);
   const [user, setUserState] = useState<AuthUser | null>(() => {

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { MapPin } from "lucide-react";
-import { Button, Pressable, Surface, Text, Tooltip, cn } from "@misty/ui";
+import { Button, Pressable, Surface, Text, Tooltip, cn } from "@misty-ui/desktop";
 import {
   describeAnchor,
   type ArtifactCommentAnchor,
   type ArtifactCommentThread,
-} from "./artifact_comments_api";
+} from "./artifactCommentsApi";
 
 export interface CanvasCommentOverlayProps {
   mode: "canvas" | "html";

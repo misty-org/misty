@@ -8,11 +8,11 @@ import {
   SwipeToReply,
   Text,
   ThreadRepliesButton,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { memo, useMemo } from "react";
 import { View } from "react-native";
-import { listOf, me, messageLine, useChats, useMessage } from "@/model/chat_store";
-import type { Message, MessageFile } from "@/model/chat_types";
+import { listOf, me, messageLine, useChats, useMessage } from "@/model/chatStore";
+import type { Message, MessageFile } from "@/model/chatTypes";
 import { Face, authorOf } from "./Face";
 import { LinkCards } from "./LinkCards";
 import { MessageFiles } from "./MessageFiles";
@@ -61,8 +61,12 @@ export const MessageRow = memo(function MessageRow({
   const { react, retry, discard } = useChats.getState();
   const author = useMemo(() => authorOf(message, people), [message, people]);
   const answered = useMessage(message.spaceId, message.replyTo);
-  const names = useMemo(() => [...new Set([...message.mentions.map((item) => item.name), ...bots])], [bots, message.mentions]);
-  const mentioned = message.authorId !== me && message.mentions.some(({ id }) => id === me || myRoles.includes(id));
+  const names = useMemo(
+    () => [...new Set([...message.mentions.map((item) => item.name), ...bots])],
+    [bots, message.mentions],
+  );
+  const mentioned =
+    message.authorId !== me && message.mentions.some(({ id }) => id === me || myRoles.includes(id));
   const { reactions, sending } = message;
   const replies = inThread ? 0 : message.replies;
   const key = listOf(message);
@@ -70,7 +74,11 @@ export const MessageRow = memo(function MessageRow({
   const held = still ? undefined : () => onHold(message);
 
   if (message.bySystem)
-    return <Text size="meta" tone="muted" className="px-6 py-1.5 text-center">{message.text}</Text>;
+    return (
+      <Text size="meta" tone="muted" className="px-6 py-1.5 text-center">
+        {message.text}
+      </Text>
+    );
 
   const answeredAuthor = answered && authorOf(answered, people);
   const row = (
@@ -100,10 +108,15 @@ export const MessageRow = memo(function MessageRow({
       after={
         sending === "failed" ? (
           <View className="gap-2">
-            <Text size="meta" tone="danger">This message wasn’t sent</Text>
+            <Text size="meta" tone="danger">
+              This message wasn’t sent
+            </Text>
             <View className="flex-row gap-2">
               <Button label="Discard" variant="quiet" onPress={() => discard(key, message.id)} />
-              <Button label="Try again" onPress={() => void retry(key, message.id).catch(() => undefined)} />
+              <Button
+                label="Try again"
+                onPress={() => void retry(key, message.id).catch(() => undefined)}
+              />
             </View>
           </View>
         ) : reactions.length || replies ? (
@@ -111,18 +124,35 @@ export const MessageRow = memo(function MessageRow({
             {reactions.length ? (
               <View className="flex-row flex-wrap gap-1">
                 {reactions.map(({ emoji, count, mine }) => (
-                  <ReactionChip key={emoji} emoji={emoji} count={count} mine={mine} onToggle={() => void react(message, emoji)} />
+                  <ReactionChip
+                    key={emoji}
+                    emoji={emoji}
+                    count={count}
+                    mine={mine}
+                    onToggle={() => void react(message, emoji)}
+                  />
                 ))}
               </View>
             ) : null}
-            {replies ? <ThreadRepliesButton count={replies} onPress={() => onThread(message.id)} /> : null}
+            {replies ? (
+              <ThreadRepliesButton count={replies} onPress={() => onThread(message.id)} />
+            ) : null}
           </>
         ) : undefined
       }
       onOpenPerson={() => onPerson(author.id)}
       onLongPress={held}
-      accessibilityActions={still ? undefined : [{ name: "reply", label: "Reply" }, { name: "more", label: "Message actions" }]}
-      onAccessibilityAction={(event) => (event.nativeEvent.actionName === "reply" ? onReply(message) : onHold(message))}
+      accessibilityActions={
+        still
+          ? undefined
+          : [
+              { name: "reply", label: "Reply" },
+              { name: "more", label: "Message actions" },
+            ]
+      }
+      onAccessibilityAction={(event) =>
+        event.nativeEvent.actionName === "reply" ? onReply(message) : onHold(message)
+      }
     >
       {message.claim ? (
         <ClaimCard work={message.claim} />
@@ -132,7 +162,9 @@ export const MessageRow = memo(function MessageRow({
           mentions={names}
           edited={message.edited}
           onMention={(name) => {
-            const id = message.mentions.find((item) => item.name === name)?.id ?? people.find((item) => item.ownerId && item.name === name)?.id;
+            const id =
+              message.mentions.find((item) => item.name === name)?.id ??
+              people.find((item) => item.ownerId && item.name === name)?.id;
             if (id && people.some((person) => person.id === id)) onPerson(id);
           }}
         />

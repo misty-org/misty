@@ -11,7 +11,7 @@ const owner = {
   workspaceId: "root",
 };
 let source: unknown;
-vi.mock("./workspace_file_target", () => ({
+vi.mock("./workspaceFileTarget", () => ({
   useFileTarget: Object.assign(() => source, { getState: () => ({ source }) }),
 }));
 vi.mock("@/features/shortcuts", () => ({

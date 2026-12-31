@@ -1,8 +1,8 @@
-import { importTasksFile, tasksFile } from "@misty/work/tasks/team_transfer";
-import type { SpaceTeam, SpaceTask } from "@misty/work/tasks/task_types";
+import { importTasksFile, tasksFile } from "@misty/work/tasks/teamTransfer";
+import type { SpaceTeam, SpaceTask } from "@misty/work/tasks/taskTypes";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { tasksApi, useTasks } from "@/model/task_store";
+import { tasksApi, useTasks } from "@/model/taskStore";
 
 const labelsOf = (team: SpaceTeam) => useTasks.getState().labels.filter((label) => label.space_id === team.space_id);
 

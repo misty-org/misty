@@ -10,13 +10,13 @@ import {
   AlertDialogTitle,
   Input,
   useNotice,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import GoogleSignInButton from "@/features/account/components/GoogleSignInButton";
 import {
   accountDeletionError,
   requestAccountDeletion,
   type AccountExportProof,
-} from "./account_export";
+} from "./accountExport";
 
 const CONFIRMATION = "DELETE";
 

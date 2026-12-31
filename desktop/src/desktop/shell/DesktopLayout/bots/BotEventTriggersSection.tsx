@@ -1,10 +1,10 @@
-import { Switch, SettingsRow, SettingsSection, notify } from "@misty/ui";
+import { Switch, SettingsRow, SettingsSection, notify } from "@misty-ui/desktop";
 import {
   botsSubscribedToAppEvent,
   setBotEventTriggers,
   useBotEventTriggers,
   type BotAppEventTriggers,
-} from "@/features/agents/bot_results";
+} from "@/features/agents/botResults";
 
 export {
   botsSubscribedToAppEvent,

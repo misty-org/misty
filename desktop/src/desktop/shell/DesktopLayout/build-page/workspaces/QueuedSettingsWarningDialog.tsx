@@ -10,8 +10,8 @@ import {
   DialogTitle,
   PropertyList,
   Text,
-} from "@misty/ui";
-import type { PendingSettingsWarning } from "./workspace_structured_session_store";
+} from "@misty-ui/desktop";
+import type { PendingSettingsWarning } from "./workspaceStructuredSessionStore";
 
 export interface QueuedSettingsWarningDialogProps {
   warning: PendingSettingsWarning | null;

@@ -1,16 +1,31 @@
-import { askApp } from "@misty/work/host/app_requests";
-import type { AgentFolder, ComputerRequests, RememberedApproval } from "@misty/work/host/computer_requests";
-import { ConfirmSheet, EmptyState, GroupRow, PaneLoading, RowGroup, SectionHeading } from "@misty/ui-native";
+import { askApp } from "@misty/work/host/appRequests";
+import type {
+  AgentFolder,
+  ComputerRequests,
+  RememberedApproval,
+} from "@misty/work/host/computerRequests";
+import {
+  ConfirmSheet,
+  EmptyState,
+  GroupRow,
+  PaneLoading,
+  RowGroup,
+  SectionHeading,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { agoText } from "@/account/words";
 import type { Pages } from "@/shell/pages";
-import { folderAccessNames } from "./computer_words";
+import { folderAccessNames } from "./computerWords";
 import { SettingsPage } from "./SettingsPage";
-import { useAsked } from "./use_asked";
+import { useAsked } from "./useAsked";
 
-type Taking = { title: string; body: string; what: ComputerRequests["computer.permissions.forget"]["args"] };
+type Taking = {
+  title: string;
+  body: string;
+  what: ComputerRequests["computer.permissions.forget"]["args"];
+};
 const approval = ({ id, agent, label }: RememberedApproval): Taking => ({
   title: "Take this approval back?",
   body: `${agent} asks again before: ${label}.`,
@@ -23,7 +38,10 @@ const folder = ({ agentId, agent, path }: AgentFolder): Taking => ({
 });
 
 /** What agents on a computer may do without asking. It can be taken back here, and is given only on that computer. */
-export function ComputerPermissionsScreen({ route, navigation }: NativeStackScreenProps<Pages, "ComputerPermissions">) {
+export function ComputerPermissionsScreen({
+  route,
+  navigation,
+}: NativeStackScreenProps<Pages, "ComputerPermissions">) {
   const { id } = route.params;
   const ask = useCallback(() => askApp(id, "computer.permissions", {}), [id]);
   const { value, problem, reload } = useAsked(ask);
@@ -36,9 +54,16 @@ export function ComputerPermissionsScreen({ route, navigation }: NativeStackScre
   return (
     <SettingsPage title="Approvals and folders" onBack={navigation.goBack}>
       {!value ? (
-        <PaneLoading label="Reading what agents may do" problem={problem} onRetry={() => void reload()} />
+        <PaneLoading
+          label="Reading what agents may do"
+          problem={problem}
+          onRetry={() => void reload()}
+        />
       ) : !value.approvals.length && !value.folders.length ? (
-        <EmptyState title="Agents ask about everything" line="What you let them remember on that computer shows here." />
+        <EmptyState
+          title="Agents ask about everything"
+          line="What you let them remember on that computer shows here."
+        />
       ) : (
         <>
           {value.approvals.length ? (

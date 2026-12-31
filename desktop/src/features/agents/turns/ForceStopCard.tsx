@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Button, QuestionPanel, Text } from "@misty/ui";
-import { forceStop, useStopUnresponsive } from "./unresponsive_stops";
+import { Button, QuestionPanel, Text } from "@misty-ui/desktop";
+import { forceStop, useStopUnresponsive } from "./unresponsiveStops";
 
 export function ForceStopCard(props: { runId?: string; stopped: boolean; engineName: string }) {
   const waiting = useStopUnresponsive(props.runId, props.stopped);

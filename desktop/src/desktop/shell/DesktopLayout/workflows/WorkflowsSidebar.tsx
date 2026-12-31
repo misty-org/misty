@@ -33,20 +33,20 @@ import {
   SearchField,
   Text,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { openMigrationModal, SidebarMigrationCard } from "@/features/migrations";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
-import type { SpaceProjectWorkflow } from "@misty/work/tasks/project_types";
+import type { SpaceProjectWorkflow } from "@misty/work/tasks/projectTypes";
 import { tasksAPI, useWindowSpace } from "@/features/spaces";
 import { chatSectionClass, sidebarMarkSlotClass } from "@/features/spaces/sidebar";
-import { useActiveSpaceProjects } from "@/desktop/shell/DesktopLayout/build-page/linked_projects";
-import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+import { useActiveSpaceProjects } from "@/desktop/shell/DesktopLayout/build-page/linkedProjects";
+import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import { WorkRowItem } from "@/features/work/WorkSidebarList";
-import { useSharedWorkflowLinks } from "./shared_workflows";
-import { newWorkflow, renameWorkflow } from "./workflow_actions";
-import { askHost } from "./workflow_host";
-import { useList } from "./workflow_lists";
-import { openPlace, workflowsPlace, type WorkflowView } from "./workflow_paths";
+import { useSharedWorkflowLinks } from "./sharedWorkflows";
+import { newWorkflow, renameWorkflow } from "./workflowActions";
+import { askHost } from "./workflowHost";
+import { useList } from "./workflowLists";
+import { openPlace, workflowsPlace, type WorkflowView } from "./workflowPaths";
 import {
   buildFolderRow,
   buildWorkflowRow,

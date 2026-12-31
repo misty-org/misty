@@ -1,16 +1,16 @@
 import { Copy, ExternalLink, Globe, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { MenuItem, notify, Spinner, Text, type TabStripTab } from "@misty/ui";
+import { MenuItem, notify, Spinner, Text, type TabStripTab } from "@misty-ui/desktop";
 import { SiteIcon } from "@/features/browser";
-import { agentTab, closeAgentTab } from "@/features/agents/tabs/agent_tabs";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
+import { agentTab, closeAgentTab } from "@/features/agents/tabs/agentTabs";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
 import {
   isBrowserOpen,
   setBrowserExpanded,
   showViewTab,
   useAgentBrowser,
   type AgentBrowserTab,
-} from "./agent_browser_store";
+} from "./agentBrowserStore";
 
 const PAGE = "browser:";
 

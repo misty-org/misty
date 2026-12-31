@@ -13,8 +13,8 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => undefined;
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
-vi.mock("@/features/app-windows/recovery/recovery_storage", () => ({
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
+vi.mock("@/features/app-windows/recovery/recoveryStorage", () => ({
   flushWorkspaceRecovery: mocks.flush,
 }));
 import { UnsavedQuitGuard } from "./UnsavedQuitGuard";

@@ -1,4 +1,4 @@
-import { Text, usePaneWidth } from "@misty/ui-native";
+import { Text, usePaneWidth } from "@misty-ui/mobile";
 import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { PixelRatio, Pressable, View, type GestureResponderEvent } from "react-native";
@@ -62,7 +62,12 @@ export function PagePicture({
   // Shrunk to the view's own size, a page drawn for zooming would be soft again.
   // An edit can make the page longer, and its last picture must not stretch to fit.
   return shown ? (
-    <Image source={shown.uri} allowDownscaling={false} style={{ width: "100%", aspectRatio: shown.ratio }} contentFit="fill" />
+    <Image
+      source={shown.uri}
+      allowDownscaling={false}
+      style={{ width: "100%", aspectRatio: shown.ratio }}
+      contentFit="fill"
+    />
   ) : null;
 }
 
@@ -117,7 +122,10 @@ export function PageList({
   const screen = usePaneWidth();
   const [sharp, setSharp] = useState(1);
   const across = screen - gap * 2;
-  const heights = useMemo(() => pages.map((page) => (across * page.height) / Math.max(page.width, 1)), [across, pages]);
+  const heights = useMemo(
+    () => pages.map((page) => (across * page.height) / Math.max(page.width, 1)),
+    [across, pages],
+  );
   /** How tall each page is with the words under it, once it has been laid out. */
   const measured = useRef<number[]>([]);
   const view = useRef<PageView>({ x: 0, y: 0, zoom: 1, width: screen, height: 0 });
@@ -146,7 +154,11 @@ export function PageList({
       ListFooterComponentStyle={{ flexGrow: 1 }}
       ListFooterComponent={
         onBelow ? (
-          <Pressable accessible={false} onPress={({ nativeEvent }) => onBelow(nativeEvent.locationX / screen)} style={{ flexGrow: 1, minHeight: room }} />
+          <Pressable
+            accessible={false}
+            onPress={({ nativeEvent }) => onBelow(nativeEvent.locationX / screen)}
+            style={{ flexGrow: 1, minHeight: room }}
+          />
         ) : undefined
       }
       initialNumToRender={2}
@@ -155,31 +167,53 @@ export function PageList({
       scrollEventThrottle={onRest ? 16 : 32}
       scrollEnabled={!still}
       keyboardShouldPersistTaps="handled"
-      onLayout={(event) => moved({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
+      onLayout={(event) =>
+        moved({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })
+      }
       onMove={(to) => {
         moved(to);
         const middle = (to.y + view.current.height / 2) / to.zoom;
         let end = top;
-        const at = heights.findIndex((height, index) => (end += (measured.current[index] ?? height) + gap) > middle);
+        const at = heights.findIndex(
+          (height, index) => (end += (measured.current[index] ?? height) + gap) > middle,
+        );
         onPage?.(at < 0 ? pages.length - 1 : at);
       }}
       onScrollToIndexFailed={() => undefined}
       onSettle={(zoom) => setSharp(Math.min(3, Math.max(1, Math.ceil(zoom - 0.15))))}
       renderItem={({ item, index }) => {
         const height = heights[index]!;
-        const at = ({ nativeEvent }: GestureResponderEvent) => [index, nativeEvent.locationX / across, nativeEvent.locationY / height] as const;
-        const pixels = Math.round(Math.min(across * PixelRatio.get() * sharp, Math.sqrt((most * across) / height)));
+        const at = ({ nativeEvent }: GestureResponderEvent) =>
+          [index, nativeEvent.locationX / across, nativeEvent.locationY / height] as const;
+        const pixels = Math.round(
+          Math.min(across * PixelRatio.get() * sharp, Math.sqrt((most * across) / height)),
+        );
         return (
-          <View style={{ marginHorizontal: gap, marginBottom: gap }} onLayout={(event) => (measured.current[index] = event.nativeEvent.layout.height)}>
+          <View
+            style={{ marginHorizontal: gap, marginBottom: gap }}
+            onLayout={(event) => (measured.current[index] = event.nativeEvent.layout.height)}
+          >
             <Pressable
               accessibilityRole={onTap ? "button" : "image"}
               accessibilityLabel={`${label} ${index + 1} of ${pages.length}${item.hidden ? ", hidden" : ""}`}
               onPress={(event) => onTap?.(...at(event))}
               onLongPress={onHold && ((event) => onHold(...at(event)))}
-              style={{ width: across, height, backgroundColor: paper, borderRadius: gap ? 5 : 0, opacity: item.hidden ? 0.45 : 1 }}
+              style={{
+                width: across,
+                height,
+                backgroundColor: paper,
+                borderRadius: gap ? 5 : 0,
+                opacity: item.hidden ? 0.45 : 1,
+              }}
               className="overflow-hidden"
             >
-              <PagePicture name={typeof name === "string" ? name : name(index)} index={index} width={pixels} ratio={item.width / item.height} draw={draw} />
+              <PagePicture
+                name={typeof name === "string" ? name : name(index)}
+                index={index}
+                width={pixels}
+                ratio={item.width / item.height}
+                draw={draw}
+              />
             </Pressable>
             {over?.(index, across, pixels)}
             {item.note || item.hidden ? (

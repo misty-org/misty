@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
-import { EditorKeepUndoBar, notify } from "@misty/ui";
+import { EditorKeepUndoBar, notify } from "@misty-ui/desktop";
 import {
   getAgentReview,
   reviewEdited,
   useAgentReviewStore,
-} from "@misty/work/project/agent_review_store";
-import type * as ReviewExtension from "./agent_review_extension";
+} from "@misty/work/project/agentReviewStore";
+import type * as ReviewExtension from "./agentReviewExtension";
 
 type Loaded = typeof ReviewExtension;
 
@@ -15,7 +15,7 @@ let loaded: Loaded | null = null;
 let loading: Promise<Loaded> | undefined;
 
 function loadReview(): Promise<Loaded> {
-  loading ??= import("./agent_review_extension").then((module) => (loaded = module));
+  loading ??= import("./agentReviewExtension").then((module) => (loaded = module));
   return loading;
 }
 

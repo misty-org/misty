@@ -1,5 +1,5 @@
-import { taskPrompt } from "@misty/work/tasks/task_prompt";
-import type { SpaceTask, TaskComment, TaskRelationKind } from "@misty/work/tasks/task_types";
+import { taskPrompt } from "@misty/work/tasks/taskPrompt";
+import type { SpaceTask, TaskComment, TaskRelationKind } from "@misty/work/tasks/taskTypes";
 import {
   ActionSheet,
   afterSheet,
@@ -16,17 +16,32 @@ import {
   TaskDescription,
   Text,
   keyboardDismissMode,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ban, ChevronDown, ChevronUp, CopyCheck, CornerDownRight, CornerLeftUp, Ellipsis, Link2, ListTree, OctagonX, Play, Plus, Type, Waypoints } from "lucide-react-native";
+import {
+  Ban,
+  ChevronDown,
+  ChevronUp,
+  CopyCheck,
+  CornerDownRight,
+  CornerLeftUp,
+  Ellipsis,
+  Link2,
+  ListTree,
+  OctagonX,
+  Play,
+  Plus,
+  Type,
+  Waypoints,
+} from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import { PersonSheet } from "@/chats/PersonSheet";
 import { DraftFiles, useFilePicks } from "@/shell/DraftFiles";
 import { useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
-import { useChats } from "@/model/chat_store";
-import { changeTask, useTeam, useTaskDetail, useTasks } from "@/model/task_store";
+import { useChats } from "@/model/chatStore";
+import { changeTask, useTeam, useTaskDetail, useTasks } from "@/model/taskStore";
 import { useBack } from "@/shell/back";
 import { MessageBox } from "@/shell/MessageBox";
 import type { Pages } from "@/shell/pages";
@@ -40,9 +55,9 @@ import { Subtasks } from "./detail/Subtasks";
 import { TaskActions, type TaskStep } from "./TaskActions";
 import { TaskChips } from "./TaskChips";
 import { TaskPickSheet } from "./TaskPickSheet";
-import { useTaskWords } from "./writing/use_task_words";
-import { useWriting } from "./writing/use_writing";
-import { useWrittenFiles } from "./writing/use_written_files";
+import { useTaskWords } from "./writing/useTaskWords";
+import { useWriting } from "./writing/useWriting";
+import { useWrittenFiles } from "./writing/useWrittenFiles";
 import { PeopleToMention, WritingBar } from "./writing/WritingBar";
 
 type Props = NativeStackScreenProps<Pages, "Task">;
@@ -62,18 +77,40 @@ export function TaskScreen({ route, navigation }: Props) {
     <View className="flex-1 bg-charcoal-bg">
       {task ? (
         // Another task starts afresh, with nothing open or half written of the last one.
-        <Opened key={task.id} task={task} detail={detail} unread={unread} onRetry={again} navigation={navigation} />
+        <Opened
+          key={task.id}
+          task={task}
+          detail={detail}
+          unread={unread}
+          onRetry={again}
+          navigation={navigation}
+        />
       ) : (
         <>
           <PageHeader title="Task" onBack={navigation.goBack} />
-          {detail ? <EmptyState title="This task is gone" /> : <PaneLoading label="Opening the task" problem={unread} onRetry={again} />}
+          {detail ? (
+            <EmptyState title="This task is gone" />
+          ) : (
+            <PaneLoading label="Opening the task" problem={unread} onRetry={again} />
+          )}
         </>
       )}
     </View>
   );
 }
 
-function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask; unread?: string; onRetry: () => void; navigation: Props["navigation"] } & Pick<ReturnType<typeof useTaskDetail>, "detail">) {
+function Opened({
+  task,
+  detail,
+  unread,
+  onRetry,
+  navigation,
+}: {
+  task: SpaceTask;
+  unread?: string;
+  onRetry: () => void;
+  navigation: Props["navigation"];
+} & Pick<ReturnType<typeof useTaskDetail>, "detail">) {
   const team = useTeam(task.team_id);
   const known = useTasks((state) => state.tasks);
   const refused = useTasks((state) => state.problem);
@@ -82,7 +119,9 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
   const setDraft = useTasks((state) => state.setDraft);
   const text = useTasks((state) => state.drafts[task.id] ?? "");
   const people = useChats((state) => state.people);
-  const members = useChats((state) => state.spaces.find((space) => space.id === task.space_id)?.memberIds);
+  const members = useChats(
+    (state) => state.spaces.find((space) => space.id === task.space_id)?.memberIds,
+  );
   const order = useTasks((state) => state.order);
   const [step, setStep] = useState<TaskStep>();
   const [adding, setAdding] = useState<"menu" | "subtask" | "link" | "parent" | TaskRelationKind>();
@@ -90,52 +129,96 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
   const [running, setRunning] = useState(false);
   const [editing, setEditing] = useState<{ comment: TaskComment; text: string }>();
   const { doing, problem, run } = useDoing();
-  const picks = useFilePicks(taskFilesDraft(task.id), undefined, { spaceId: task.space_id, conversationId: "" });
+  const picks = useFilePicks(taskFilesDraft(task.id), undefined, {
+    spaceId: task.space_id,
+    conversationId: "",
+  });
   const scroller = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
   // Set when a comment is posted, so the page follows it down once it is drawn.
   const follows = useRef(false);
 
-  const names = useMemo(() => people.filter((person) => members?.includes(person.id) && !person.ownerId).map((person) => person.name), [members, people]);
+  const names = useMemo(
+    () =>
+      people
+        .filter((person) => members?.includes(person.id) && !person.ownerId)
+        .map((person) => person.name),
+    [members, people],
+  );
   const [personId, setPersonId] = useState<string>();
   const words = useTaskWords(task, names, setPersonId);
   const [tools, setTools] = useState(false);
   const at = order.indexOf(task.id);
-  const beside = [known.find((item) => item.id === order[at - 1]), known.find((item) => item.id === order[at + 1])] as const;
+  const beside = [
+    known.find((item) => item.id === order[at - 1]),
+    known.find((item) => item.id === order[at + 1]),
+  ] as const;
   const parent = detail?.ancestors.at(-1);
   const subtasks = known.filter((item) => item.parent_task_id === task.id && !item.archived_at);
 
   const open = (id: string) => navigation.push("Task", { id, spaceId: task.space_id });
   const written = editing?.text ?? text;
-  const write = (value: string) => (editing ? setEditing({ ...editing, text: value }) : setDraft(task.id, value));
+  const write = (value: string) =>
+    editing ? setEditing({ ...editing, text: value }) : setDraft(task.id, value);
   const comment = useWriting(written, write, input);
   const said = useWrittenFiles(task, "comment", comment);
   const descriptionInput = useRef<TextInputInstance>(null);
-  const setDescription = (description: string) => setRewriting((now) => now && { ...now, description });
+  const setDescription = (description: string) =>
+    setRewriting((now) => now && { ...now, description });
   const description = useWriting(rewriting?.description ?? "", setDescription, descriptionInput);
   const drawn = useWrittenFiles(task, "description", description);
   const submit = () => {
     const body = written.trim();
     if (!body || said.waiting || doing === "comment") return;
     follows.current = !editing;
-    void run("comment", () => act(task.id, (api) => (editing ? api.editComment(task.space_id, editing.comment.id, body) : api.comment(task.space_id, task.id, body)))).then((worked) => {
+    void run("comment", () =>
+      act(task.id, (api) =>
+        editing
+          ? api.editComment(task.space_id, editing.comment.id, body)
+          : api.comment(task.space_id, task.id, body),
+      ),
+    ).then((worked) => {
       if (!worked) return;
       if (editing) setEditing(undefined);
       else setDraft(task.id, "");
     });
   };
   const tick = useCallback((next: string) => changeTask(task.id, { description: next }), [task.id]);
-  const rewrite = (at: Rewriting["at"]) => setRewriting({ title: task.title, description: task.description, at });
+  const rewrite = (at: Rewriting["at"]) =>
+    setRewriting({ title: task.title, description: task.description, at });
   const save = () => {
     if (!rewriting || drawn.waiting) return;
-    void run("save", () => useTasks.getState().change(task.id, { title: rewriting.title.trim() || task.title, description: rewriting.description.trim() })).then((worked) => {
+    void run("save", () =>
+      useTasks
+        .getState()
+        .change(task.id, {
+          title: rewriting.title.trim() || task.title,
+          description: rewriting.description.trim(),
+        }),
+    ).then((worked) => {
       if (worked) setRewriting(undefined);
     });
   };
   useBack(Boolean(rewriting), save);
-  const relate = (kind: TaskRelationKind) => ({ label: relationTitles[kind], icon: kind === "blocked_by" ? Ban : kind === "blocks" ? OctagonX : kind === "duplicate" ? CopyCheck : Waypoints, onPress: () => afterSheet(() => setAdding(kind)) });
+  const relate = (kind: TaskRelationKind) => ({
+    label: relationTitles[kind],
+    icon:
+      kind === "blocked_by"
+        ? Ban
+        : kind === "blocks"
+          ? OctagonX
+          : kind === "duplicate"
+            ? CopyCheck
+            : Waypoints,
+    onPress: () => afterSheet(() => setAdding(kind)),
+  });
   const wrong = problem ?? picks.problem ?? refused;
-  const picking = adding === "parent" ? "Make it a subtask of" : adding && adding in relationTitles ? relationTitles[adding as TaskRelationKind] : undefined;
+  const picking =
+    adding === "parent"
+      ? "Make it a subtask of"
+      : adding && adding in relationTitles
+        ? relationTitles[adding as TaskRelationKind]
+        : undefined;
 
   return (
     <>
@@ -148,8 +231,24 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
             <>
               {at >= 0 && order.length > 1 ? (
                 <>
-                  <IconButton label="Previous task" icon={ChevronUp} disabled={!beside[0]} onPress={() => beside[0] && navigation.setParams({ id: beside[0].id, spaceId: beside[0].space_id })} />
-                  <IconButton label="Next task" icon={ChevronDown} disabled={!beside[1]} onPress={() => beside[1] && navigation.setParams({ id: beside[1].id, spaceId: beside[1].space_id })} />
+                  <IconButton
+                    label="Previous task"
+                    icon={ChevronUp}
+                    disabled={!beside[0]}
+                    onPress={() =>
+                      beside[0] &&
+                      navigation.setParams({ id: beside[0].id, spaceId: beside[0].space_id })
+                    }
+                  />
+                  <IconButton
+                    label="Next task"
+                    icon={ChevronDown}
+                    disabled={!beside[1]}
+                    onPress={() =>
+                      beside[1] &&
+                      navigation.setParams({ id: beside[1].id, spaceId: beside[1].space_id })
+                    }
+                  />
                 </>
               ) : null}
               <IconButton label="Task actions" icon={Ellipsis} onPress={() => setStep("menu")} />
@@ -165,31 +264,79 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
               {rewriting.at === "description" ? (
                 <>
                   <PeopleToMention writing={description} spaceId={task.space_id} />
-                  {drawn.waiting ? <View className="px-3"><DraftFiles draft={drawn.draft} /></View> : null}
-                  <WritingBar writing={description} files={drawn.rows} problem={drawn.problem} onRetry={drawn.onRetry} />
+                  {drawn.waiting ? (
+                    <View className="px-3">
+                      <DraftFiles draft={drawn.draft} />
+                    </View>
+                  ) : null}
+                  <WritingBar
+                    writing={description}
+                    files={drawn.rows}
+                    problem={drawn.problem}
+                    onRetry={drawn.onRetry}
+                  />
                 </>
               ) : null}
               <ButtonPair className="px-3 pt-2">
-                <Button size="lg" variant="quiet" label="Cancel" disabled={doing === "save"} onPress={() => setRewriting(undefined)} />
-                <Button size="lg" variant="primary" label="Save" busy={doing === "save"} disabled={!rewriting.title.trim() || drawn.waiting} onPress={save} />
+                <Button
+                  size="lg"
+                  variant="quiet"
+                  label="Cancel"
+                  disabled={doing === "save"}
+                  onPress={() => setRewriting(undefined)}
+                />
+                <Button
+                  size="lg"
+                  variant="primary"
+                  label="Save"
+                  busy={doing === "save"}
+                  disabled={!rewriting.title.trim() || drawn.waiting}
+                  onPress={save}
+                />
               </ButtonPair>
             </View>
           ) : (
             <View className="pt-1.5">
               <PeopleToMention writing={comment} spaceId={task.space_id} />
-              {said.waiting ? <View className="px-3"><DraftFiles draft={said.draft} /></View> : null}
-              {tools || said.problem ? <WritingBar writing={comment} files={said.rows} problem={said.problem} onRetry={said.onRetry} /> : null}
+              {said.waiting ? (
+                <View className="px-3">
+                  <DraftFiles draft={said.draft} />
+                </View>
+              ) : null}
+              {tools || said.problem ? (
+                <WritingBar
+                  writing={comment}
+                  files={said.rows}
+                  problem={said.problem}
+                  onRetry={said.onRetry}
+                />
+              ) : null}
               <MessageBox
                 inputRef={input}
                 value={written}
                 onChangeText={comment.typed}
                 onCaret={(end, start) => comment.selected(start, end)}
                 held={said.waiting}
-                leading={<IconButton label={tools ? "Hide formatting" : "Formatting"} icon={Type} active={tools} onPress={() => setTools(!tools)} />}
+                leading={
+                  <IconButton
+                    label={tools ? "Hide formatting" : "Formatting"}
+                    icon={Type}
+                    active={tools}
+                    onPress={() => setTools(!tools)}
+                  />
+                }
                 prompt="Leave a comment"
                 onSend={submit}
                 sendLabel={editing ? "Save" : "Comment"}
-                context={editing ? <ComposerContext label="Editing" text={editing.comment.body.replace(/\s+/g, " ")} onCancel={() => setEditing(undefined)} /> : undefined}
+                context={
+                  editing ? (
+                    <ComposerContext
+                      label="Editing"
+                      text={editing.comment.body.replace(/\s+/g, " ")}
+                      onCancel={() => setEditing(undefined)}
+                    />
+                  ) : undefined
+                }
               />
             </View>
           )
@@ -206,26 +353,79 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
             follows.current = false;
           }}
         >
-          {wrong ? <Notice tone="error" message={wrong} action={problem || picks.problem ? undefined : { label: "Dismiss", onPress: dismiss }} className="mx-3 mb-3" /> : null}
-          {unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: onRetry }} className="mx-3 mb-3" /> : null}
+          {wrong ? (
+            <Notice
+              tone="error"
+              message={wrong}
+              action={problem || picks.problem ? undefined : { label: "Dismiss", onPress: dismiss }}
+              className="mx-3 mb-3"
+            />
+          ) : null}
+          {unread ? (
+            <Notice
+              tone="error"
+              message={unread}
+              action={{ label: "Try again", onPress: onRetry }}
+              className="mx-3 mb-3"
+            />
+          ) : null}
           {parent ? (
-            <Press accessibilityLabel={`Subtask of ${parent.title}`} hitSlop={9} wash="rounded-md bg-row-active" className="mx-3 mb-1 max-w-full self-start rounded-md px-1" onPress={() => open(parent.id)}>
-              <Text oneLine size="meta" tone="muted">{`Subtask of ${parent.key} ${parent.title}`}</Text>
+            <Press
+              accessibilityLabel={`Subtask of ${parent.title}`}
+              hitSlop={9}
+              wash="rounded-md bg-row-active"
+              className="mx-3 mb-1 max-w-full self-start rounded-md px-1"
+              onPress={() => open(parent.id)}
+            >
+              <Text
+                oneLine
+                size="meta"
+                tone="muted"
+              >{`Subtask of ${parent.key} ${parent.title}`}</Text>
             </Press>
           ) : null}
           {rewriting ? (
-            <Rewriter value={rewriting} writing={description} input={descriptionInput} onChange={setRewriting} onAt={(at) => setRewriting((now) => (now && now.at !== at ? { ...now, at } : now))} />
+            <Rewriter
+              value={rewriting}
+              writing={description}
+              input={descriptionInput}
+              onChange={setRewriting}
+              onAt={(at) => setRewriting((now) => (now && now.at !== at ? { ...now, at } : now))}
+            />
           ) : (
             <>
-              <Text size="title" tone="bright" weight="semibold" accessibilityRole="header" accessibilityHint="Edits the title" className="px-4" onPress={() => rewrite("title")}>
+              <Text
+                size="title"
+                tone="bright"
+                weight="semibold"
+                accessibilityRole="header"
+                accessibilityHint="Edits the title"
+                className="px-4"
+                onPress={() => rewrite("title")}
+              >
                 {task.title}
               </Text>
-              <View className="pt-3 pb-3"><TaskChips task={task} onOpen={setStep} /></View>
+              <View className="pt-3 pb-3">
+                <TaskChips task={task} onOpen={setStep} />
+              </View>
               <View className="px-4">
                 {task.description ? (
-                  <TaskDescription {...words} text={task.description} onChange={tick} onPress={() => rewrite("description")} />
+                  <TaskDescription
+                    {...words}
+                    text={task.description}
+                    onChange={tick}
+                    onPress={() => rewrite("description")}
+                  />
                 ) : (
-                  <Text size="body" tone="muted" accessibilityRole="button" className="py-1" onPress={() => rewrite("description")}>Add description…</Text>
+                  <Text
+                    size="body"
+                    tone="muted"
+                    accessibilityRole="button"
+                    className="py-1"
+                    onPress={() => rewrite("description")}
+                  >
+                    Add description…
+                  </Text>
                 )}
               </View>
               <View className="mx-4 mt-3 flex-row flex-wrap gap-2">
@@ -234,7 +434,13 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
               </View>
             </>
           )}
-          <Subtasks task={task} subtasks={subtasks} adding={adding === "subtask"} onAdding={(on) => setAdding(on ? "subtask" : undefined)} onOpen={open} />
+          <Subtasks
+            task={task}
+            subtasks={subtasks}
+            adding={adding === "subtask"}
+            onAdding={(on) => setAdding(on ? "subtask" : undefined)}
+            onOpen={open}
+          />
           {detail ? (
             <>
               <Relations detail={detail} onOpen={open} />
@@ -256,13 +462,25 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
           )}
         </ScrollView>
       </KeyboardPage>
-      <TaskActions task={task} step={step} fields={["team"]} onEdit={() => rewrite("description")} onStep={setStep} onOpen={open} onGone={navigation.goBack} />
+      <TaskActions
+        task={task}
+        step={step}
+        fields={["team"]}
+        onEdit={() => rewrite("description")}
+        onStep={setStep}
+        onOpen={open}
+        onGone={navigation.goBack}
+      />
       <ActionSheet
         open={adding === "menu"}
         onClose={() => setAdding(undefined)}
         label="Add to the task"
         rows={[
-          { label: "Subtask", icon: ListTree, onPress: () => afterSheet(() => setAdding("subtask")) },
+          {
+            label: "Subtask",
+            icon: ListTree,
+            onPress: () => afterSheet(() => setAdding("subtask")),
+          },
           ...picks.rows,
           { label: "Link", icon: Link2, onPress: () => afterSheet(() => setAdding("link")) },
           relate("blocked_by"),
@@ -270,23 +488,45 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
           relate("related"),
           relate("duplicate"),
           task.parent_task_id
-            ? { label: "Make it a task of its own", icon: CornerLeftUp, onPress: () => changeTask(task.id, { parent_task_id: "" }) }
-            : { label: "Make it a subtask", icon: CornerDownRight, onPress: () => afterSheet(() => setAdding("parent")) },
+            ? {
+                label: "Make it a task of its own",
+                icon: CornerLeftUp,
+                onPress: () => changeTask(task.id, { parent_task_id: "" }),
+              }
+            : {
+                label: "Make it a subtask",
+                icon: CornerDownRight,
+                onPress: () => afterSheet(() => setAdding("parent")),
+              },
         ]}
       />
       <TaskPickSheet
         title={picking}
         task={task}
-        leaveOut={adding === "parent" ? subtasks.map((item) => item.id) : (detail?.relations.map((relation) => relation.task.id) ?? [])}
+        leaveOut={
+          adding === "parent"
+            ? subtasks.map((item) => item.id)
+            : (detail?.relations.map((relation) => relation.task.id) ?? [])
+        }
         onPick={(other) => {
           if (adding === "parent") changeTask(task.id, { parent_task_id: other.id });
-          else if (adding && adding in relationTitles) void run("relate", () => act(task.id, (api) => api.addRelation(task.space_id, task.id, other.id, adding as TaskRelationKind)));
+          else if (adding && adding in relationTitles)
+            void run("relate", () =>
+              act(task.id, (api) =>
+                api.addRelation(task.space_id, task.id, other.id, adding as TaskRelationKind),
+              ),
+            );
         }}
         onClose={() => setAdding(undefined)}
       />
       <AddLinkSheet task={task} open={adding === "link"} onClose={() => setAdding(undefined)} />
       <PersonSheet personId={personId} onClose={() => setPersonId(undefined)} />
-      <NewConversationSheet open={running} prompt={taskPrompt(task, team)} onClose={() => setRunning(false)} onStarted={(id) => navigation.navigate("Conversation", { id })} />
+      <NewConversationSheet
+        open={running}
+        prompt={taskPrompt(task, team)}
+        onClose={() => setRunning(false)}
+        onStarted={(id) => navigation.navigate("Conversation", { id })}
+      />
     </>
   );
 }

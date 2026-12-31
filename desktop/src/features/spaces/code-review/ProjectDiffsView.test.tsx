@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { checkoutFilesChanged } from "@/shared/lib/checkout_updates";
+import { checkoutFilesChanged } from "@/shared/lib/checkoutUpdates";
 import { ProjectDiffsView } from "./ProjectDiffsView";
 
 const api = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
   change: vi.fn(),
   hasDirty: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   repositoryForgeAPI: { ...api, submodules: async () => [] },
   repositoryConflictAPI: api,
   hasPendingChatEditsIn: api.hasDirty,

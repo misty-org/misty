@@ -2,17 +2,17 @@ import { useState } from "react";
 import {
   recordProfileCookieImport,
   useBrowserProfiles,
-} from "@/features/browser/settings/browser_profiles";
+} from "@/features/browser/settings/browserProfiles";
 import { CookieImportDialog } from "@/features/browser/settings/CookieImportDialog";
 import type { BrowserDialog } from "./BrowserMenu";
 import { NewBrowserProfileDialog, SwitchProfileDialog } from "./BrowserProfileDialogs";
-import { browserStore, tabStore, useBrowserTabs, type WebTab } from "./browser_tabs";
+import { browserStore, tabStore, useBrowserTabs, type WebTab } from "./browserTabs";
 import { ClearDataDialog } from "./ClearDataDialog";
 import { DownloadsDialog } from "./DownloadsDialog";
 import { ExtensionsDialog } from "./ExtensionsDialog";
 import { BookmarksDialog, HistoryDialog } from "./SavedPagesDialog";
 import { TabSearchDialog } from "./TabSearchDialog";
-import { reloadPage, switchTabProfile, useLivePage } from "./web_pages";
+import { reloadPage, switchTabProfile, useLivePage } from "./webPages";
 
 /** What the browser menu opens, and moving the open tab to another profile. */
 export function useBrowserDialogs(

@@ -1,15 +1,31 @@
-import type { BotGroupMessageRecord, BotGroupRecord } from "@misty/work/bots/bot_exchange_types";
+import type { BotGroupMessageRecord, BotGroupRecord } from "@misty/work/bots/botExchangeTypes";
 import { exchangeStates } from "@misty/work/bots/delegations";
-import { ActionSheet, afterSheet, Badge, ConfirmSheet, EmptyState, Icon, IconButton, KeyboardPage, MessageText, Notice, PageHeader, PaneLoading, PropertyChip, SuggestionRows, Text } from "@misty/ui-native";
+import {
+  ActionSheet,
+  afterSheet,
+  Badge,
+  ConfirmSheet,
+  EmptyState,
+  Icon,
+  IconButton,
+  KeyboardPage,
+  MessageText,
+  Notice,
+  PageHeader,
+  PaneLoading,
+  PropertyChip,
+  SuggestionRows,
+  Text,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Archive, Ellipsis, Pencil, User } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { askedFor, withMention } from "@/chats/mention";
 import { useDoing } from "@/model/asked";
-import { useBots } from "@/model/bot_store";
+import { useBots } from "@/model/botStore";
 import { useLoaded } from "@/model/loaded";
-import { useOnScreen } from "@/model/on_screen";
+import { useOnScreen } from "@/model/onScreen";
 import { MessageBox } from "@/shell/MessageBox";
 import type { Pages } from "@/shell/pages";
 import { BotFace } from "./BotRow";
@@ -20,7 +36,9 @@ import { useBotName } from "./names";
 export function GroupScreen({ route, navigation }: NativeStackScreenProps<Pages, "BotGroup">) {
   const { id } = route.params;
   const group = useBots((state) => state.groups.find((item) => item.id === id));
-  const { problem, loading, reload } = useLoaded(group ? "" : id, () => useBots.getState().loadGroups());
+  const { problem, loading, reload } = useLoaded(group ? "" : id, () =>
+    useBots.getState().loadGroups(),
+  );
   return (
     <View className="flex-1 bg-charcoal-bg">
       {group ? (
@@ -28,7 +46,18 @@ export function GroupScreen({ route, navigation }: NativeStackScreenProps<Pages,
       ) : (
         <>
           <PageHeader title="Bot group" onBack={navigation.goBack} />
-          {problem ? <Notice tone="error" message={problem} action={{ label: "Try again", onPress: reload }} className="mx-3" /> : loading ? <PaneLoading label="Opening the group" /> : <EmptyState title="This group was archived" />}
+          {problem ? (
+            <Notice
+              tone="error"
+              message={problem}
+              action={{ label: "Try again", onPress: reload }}
+              className="mx-3"
+            />
+          ) : loading ? (
+            <PaneLoading label="Opening the group" />
+          ) : (
+            <EmptyState title="This group was archived" />
+          )}
         </>
       )}
     </View>
@@ -123,11 +152,20 @@ function Opened({ group, onBack }: { group: BotGroupRecord; onBack: () => void }
   const [sheet, setSheet] = useState<"menu" | "edit" | "archive" | "target">();
   const close = () => setSheet(undefined);
   useOnScreen("bot_group", group.id);
-  const { problem: missing, loading, reload } = useLoaded(group.id, () => useBots.getState().loadGroupMessages(group.id));
+  const {
+    problem: missing,
+    loading,
+    reload,
+  } = useLoaded(group.id, () => useBots.getState().loadGroupMessages(group.id));
 
   return (
     <>
-      <PageHeader title={group.name} line={group.bot_ids.map(nameOfBot).join(", ")} onBack={onBack} actions={<IconButton label="More" icon={Ellipsis} onPress={() => setSheet("menu")} />} />
+      <PageHeader
+        title={group.name}
+        line={group.bot_ids.map(nameOfBot).join(", ")}
+        onBack={onBack}
+        actions={<IconButton label="More" icon={Ellipsis} onPress={() => setSheet("menu")} />}
+      />
       <KeyboardPage
         foot={
           <GroupComposer
@@ -139,7 +177,14 @@ function Opened({ group, onBack }: { group: BotGroupRecord; onBack: () => void }
           />
         }
       >
-        {missing ? <Notice tone="error" message={missing} action={{ label: "Try again", onPress: reload }} className="mx-3 mb-2" /> : null}
+        {missing ? (
+          <Notice
+            tone="error"
+            message={missing}
+            action={{ label: "Try again", onPress: reload }}
+            className="mx-3 mb-2"
+          />
+        ) : null}
         {reversedMessages.length ? (
           <FlatList
             inverted
@@ -152,8 +197,13 @@ function Opened({ group, onBack }: { group: BotGroupRecord; onBack: () => void }
           />
         ) : loading ? (
           <PaneLoading label="Opening the messages" />
-        ) : missing ? <View className="flex-1" /> : (
-          <EmptyState title="No messages yet" line="Mention @Bot to direct a message to one Bot in this group." />
+        ) : missing ? (
+          <View className="flex-1" />
+        ) : (
+          <EmptyState
+            title="No messages yet"
+            line="Mention @Bot to direct a message to one Bot in this group."
+          />
         )}
       </KeyboardPage>
       <ActionSheet
@@ -161,8 +211,17 @@ function Opened({ group, onBack }: { group: BotGroupRecord; onBack: () => void }
         onClose={close}
         label="Goes to"
         rows={[
-          { label: "Detect @Bot from message", selected: !picked, onPress: () => setPicked(undefined) },
-          ...bots.map((bot) => ({ label: bot.name, face: <BotFace bot={bot} size={22} />, selected: bot.id === picked, onPress: () => setPicked(bot.id) })),
+          {
+            label: "Detect @Bot from message",
+            selected: !picked,
+            onPress: () => setPicked(undefined),
+          },
+          ...bots.map((bot) => ({
+            label: bot.name,
+            face: <BotFace bot={bot} size={22} />,
+            selected: bot.id === picked,
+            onPress: () => setPicked(bot.id),
+          })),
         ]}
       />
       <ActionSheet
@@ -171,7 +230,12 @@ function Opened({ group, onBack }: { group: BotGroupRecord; onBack: () => void }
         label={group.name}
         rows={[
           { label: "Edit group", icon: Pencil, onPress: () => afterSheet(() => setSheet("edit")) },
-          { label: "Archive group", icon: Archive, danger: true, onPress: () => afterSheet(() => setSheet("archive")) },
+          {
+            label: "Archive group",
+            icon: Archive,
+            danger: true,
+            onPress: () => afterSheet(() => setSheet("archive")),
+          },
         ]}
       />
       <GroupSheet group={group} open={sheet === "edit"} onClose={close} />
@@ -194,21 +258,41 @@ function Opened({ group, onBack }: { group: BotGroupRecord; onBack: () => void }
 function GroupMessage({ message }: { message: BotGroupMessageRecord }) {
   const nameOfBot = useBotName();
   const bot = useBots((state) => state.bots.find((item) => item.id === message.sender_bot_id));
-  const exchange = useBots((state) => (message.exchange_id ? state.exchanges.find((item) => item.id === message.exchange_id) : undefined));
+  const exchange = useBots((state) =>
+    message.exchange_id
+      ? state.exchanges.find((item) => item.id === message.exchange_id)
+      : undefined,
+  );
   const mine = message.sender_kind === "owner";
   return (
     <View className="flex-row gap-3">
-      <View className="w-7 items-center pt-0.5">{mine ? <Icon icon={User} color="cream-muted" /> : bot ? <BotFace bot={bot} /> : null}</View>
+      <View className="w-7 items-center pt-0.5">
+        {mine ? <Icon icon={User} color="cream-muted" /> : bot ? <BotFace bot={bot} /> : null}
+      </View>
       <View className="min-w-0 flex-1 gap-1">
         <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-          <Text weight="semibold" tone="bright">{mine ? "You" : nameOfBot(message.sender_bot_id)}</Text>
-          {message.target_bot_id ? <Text size="meta" tone="muted">{`to ${nameOfBot(message.target_bot_id)}`}</Text> : null}
-          <Text size="caption" tone="muted" className="tabular-nums">{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+          <Text weight="semibold" tone="bright">
+            {mine ? "You" : nameOfBot(message.sender_bot_id)}
+          </Text>
+          {message.target_bot_id ? (
+            <Text size="meta" tone="muted">{`to ${nameOfBot(message.target_bot_id)}`}</Text>
+          ) : null}
+          <Text size="caption" tone="muted" className="tabular-nums">
+            {new Date(message.created_at).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </Text>
         </View>
         <MessageText text={message.body} />
         {message.taint_private || message.taint_outside || exchange ? (
           <View className="flex-row flex-wrap gap-1.5">
-            {exchange ? <Badge label={exchangeStates[exchange.state].label} tone={exchangeStates[exchange.state].tone} /> : null}
+            {exchange ? (
+              <Badge
+                label={exchangeStates[exchange.state].label}
+                tone={exchangeStates[exchange.state].tone}
+              />
+            ) : null}
             {message.taint_private ? <Badge label="Private" tone="amber" /> : null}
             {message.taint_outside ? <Badge label="From outside" tone="amber" /> : null}
           </View>
@@ -217,4 +301,3 @@ function GroupMessage({ message }: { message: BotGroupMessageRecord }) {
     </View>
   );
 }
-

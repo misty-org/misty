@@ -10,12 +10,12 @@ import {
   MenuSeparator,
   RoleDot,
   useNotice,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { Space, SpaceMember } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { blockPerson, unblockPerson, useBlocked } from "@/features/spaces/members/blocks";
-import { spaceCan, useSpaceRoles } from "./use_space_roles";
+import { spaceCan, useSpaceRoles } from "./useSpaceRoles";
 
 export function MemberRolesMenu(props: {
   space: Space;

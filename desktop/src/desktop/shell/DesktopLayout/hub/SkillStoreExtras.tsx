@@ -23,10 +23,10 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { saveCustomSkill, splitSkillMarkdown } from "./skill_management";
+import { saveCustomSkill, splitSkillMarkdown } from "./skillManagement";
 import {
   buildSimpleLineDiff,
   loadAllPendingSkillChanges,
@@ -39,7 +39,7 @@ import {
   writeSkillGovernanceMode,
   type PendingSkillChange,
   type SkillGovernanceMode,
-} from "./skill_store";
+} from "./skillStore";
 
 const governanceLabels: Record<SkillGovernanceMode, string> = {
   frozen: "Frozen",

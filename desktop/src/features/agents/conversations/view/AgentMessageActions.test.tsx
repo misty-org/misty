@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NoticeViewport } from "@misty/ui";
-import { replyDetails } from "@misty/work/conversation/reply_details";
+import { NoticeViewport } from "@misty-ui/desktop";
+import { replyDetails } from "@misty/work/conversation/replyDetails";
 import { AgentMessageFrame, type AgentMessageToolProps } from "./AgentMessageActions";
 
 const reply = (extra: Record<string, unknown> = {}) =>

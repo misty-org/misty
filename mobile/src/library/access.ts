@@ -1,5 +1,5 @@
-import { askAccess, type AccessQuestion } from "@misty/work/files/library_access";
-import type { LibraryFile, LibraryPlace } from "@/model/library_types";
+import { askAccess, type AccessQuestion } from "@misty/work/files/libraryAccess";
+import type { LibraryFile, LibraryPlace } from "@/model/libraryTypes";
 import { titleOf } from "./kinds";
 import type { Shelf } from "./shelf";
 

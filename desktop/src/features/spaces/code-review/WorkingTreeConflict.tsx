@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { GitConflictReview, PaneLoading } from "@misty/ui";
-import { repositoryForgeAPI, type GitPatchDiff } from "@/features/agents/project_repository";
+import { GitConflictReview, PaneLoading } from "@misty-ui/desktop";
+import { repositoryForgeAPI, type GitPatchDiff } from "@/features/agents/projectRepository";
 
 export type ReadConflictFile = (
   owner: { account: string; root: string },

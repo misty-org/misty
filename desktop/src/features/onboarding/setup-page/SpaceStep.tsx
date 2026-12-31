@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/account";
 import { inviteToken, SpaceInvitations, useSpacesStore } from "@/features/spaces";
 import { routes } from "@/shell";
-import { Button, Field, InlineLink, Input, StepPage, type StepPageProps } from "@misty/ui";
+import { Button, Field, InlineLink, Input, StepPage, type StepPageProps } from "@misty-ui/desktop";
 
 /** Makes the person's first Space, or takes them to someone else's. */
 export function SpaceStep({

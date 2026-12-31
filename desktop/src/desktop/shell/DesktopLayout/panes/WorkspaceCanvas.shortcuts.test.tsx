@@ -1,6 +1,6 @@
 import { useUserStore } from "@/features/account/core";
 import { invokeShortcutCommand } from "@/features/shortcuts";
-import "@/setup/feature_seams_desktop";
+import "@/setup/featureSeamsDesktop";
 import {
   allLayoutViews,
   dockLeaves,
@@ -13,7 +13,7 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceCanvas } from "./WorkspaceCanvas";
-import { useSearchDialog } from "@/desktop/shell/DesktopLayout/search/search_store";
+import { useSearchDialog } from "@/desktop/shell/DesktopLayout/search/searchStore";
 
 vi.mock("./WorkspaceDockTree", () => ({
   WorkspaceDockTree: (props: {
@@ -27,7 +27,7 @@ vi.mock("./WorkspaceDockTree", () => ({
     </div>
   ),
 }));
-vi.mock("./dock_split_fit", () => ({
+vi.mock("./dockSplitFit", () => ({
   minimumForWorkspaceViews: () => ({ width: 280, height: 180 }),
 }));
 
@@ -97,7 +97,7 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     fireEvent.click(ui.getByRole("button", { name: "Build" }));
     expect(ui.queryByRole("radio", { name: "Terminal" })).toBeNull();
     expect(ui.queryByRole("radio", { name: "Threads" })).toBeNull();
-    expect(ui.queryByRole("button", { name: "Agents" })).toBeNull();
+    expect(ui.getByRole("button", { name: "Agents" })).toBeTruthy();
     expect(ui.getByRole("button", { name: "Automations" })).toBeTruthy();
     expect(ui.queryByRole("button", { name: "Show floating terminal" })).toBeNull();
     expect(ui.getByTestId("location").textContent).toBe("/build");
@@ -148,8 +148,8 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     expect(view.queryByRole("tablist", { name: "Open pages" })).toBeNull();
     fireEvent.click(view.getByRole("button", { name: "Hub" }));
     const hub = allLayoutViews(useWorkspaceStore.getState().layout)[0]!;
-    fireEvent.click(view.getByRole("button", { name: "Tasks" }));
-    expect(view.getByTestId("location").textContent).toBe("/tasks");
+    fireEvent.click(view.getByRole("button", { name: "Build" }));
+    expect(view.getByTestId("location").textContent).toBe("/build");
     fireEvent.click(view.getByRole("button", { name: "Hub" }));
     expect(view.getByTestId("location").textContent).toBe("/hub");
     expect(allLayoutViews(useWorkspaceStore.getState().layout).map((item) => item.id)).toContain(

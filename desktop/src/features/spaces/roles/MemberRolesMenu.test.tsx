@@ -20,15 +20,15 @@ vi.mock("@/features/spaces/members/blocks", () => ({
   blockPerson: blocks.blockPerson,
   unblockPerson: blocks.unblockPerson,
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   useNotice: notices.useNotice,
 }));
 
-import { Button } from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { Button } from "@misty-ui/desktop";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { MemberRolesMenu } from "./MemberRolesMenu";
-import { useSpaceRolesStore } from "./use_space_roles";
+import { useSpaceRolesStore } from "./useSpaceRoles";
 
 const role = (id: string, name: string, position: number, is_default = false) =>
   ({ id, name, position, is_default, color: "", permissions: [] }) as unknown as SpaceRoleDef;

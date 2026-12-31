@@ -10,22 +10,22 @@ import {
   MessageComposerSend,
   RowGroupSection,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { AgentPicker } from "@/desktop/shell/DesktopLayout/workflows/AgentPicker";
 import { askBuilder } from "@/desktop/shell/DesktopLayout/workflows/panel/builder";
 import { RunChat } from "@/desktop/shell/DesktopLayout/workflows/RunChat";
-import { chatKey, startOver } from "@/desktop/shell/DesktopLayout/workflows/run_chat";
-import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
+import { chatKey, startOver } from "@/desktop/shell/DesktopLayout/workflows/runChatHelpers";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/runWords";
 import { startFromTemplate, templates } from "@/desktop/shell/DesktopLayout/workflows/templates";
 import {
   newWorkflow,
   pauseWorkflow,
   runNow,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_actions";
-import { editorFor } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
-import type { WorkflowRow } from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowActions";
+import { editorFor } from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import type { WorkflowRow } from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
 import { WaitingForYou } from "./WaitingForYou";
 
 const ideas = [

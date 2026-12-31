@@ -6,14 +6,14 @@ import {
   SettingsSection,
   Spinner,
   notify,
-} from "@misty/ui";
-import { useCheckoutPicker, useRepositoryKey } from "./use_checkout_picker";
-import type { MistyJsonConfig } from "@/features/agents/project_repository";
-import { projectRepositoryPort } from "./project_ports";
+} from "@misty-ui/desktop";
+import { useCheckoutPicker, useRepositoryKey } from "./useCheckoutPicker";
+import type { MistyJsonConfig } from "@/features/agents/projectRepository";
+import { projectRepositoryPort } from "./projectPorts";
 import { LinkRepositoryDialog } from "@/features/spaces/tasks/NewTeamDialog";
-import { saveProjectRepository } from "@/features/spaces/tasks/use_tasks";
-import { type SpaceTeam } from "@misty/work/tasks/task_types";
-import { useProjectCheckout, useProjectRepositoryStore } from "./project_repository_store";
+import { saveProjectRepository } from "@/features/spaces/tasks/useTasks";
+import { type SpaceTeam } from "@misty/work/tasks/taskTypes";
+import { useProjectCheckout, useProjectRepositoryStore } from "./projectRepositoryStore";
 
 export function ProjectRepositorySection(
   props: Parameters<typeof ScopedProjectRepositorySection>[0],

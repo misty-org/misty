@@ -1,7 +1,7 @@
 import { beforeEach, it, expect, vi } from "vitest";
-import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
-import { rows, settings } from "@/features/agents/tools/run-state/fake_misty_db.test_support";
-import { rememberRun } from "@/features/agents/tools/run_contexts";
+import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+import { rows, settings } from "@/features/agents/tools/run-state/fakeMistyDb.testSupport";
+import { rememberRun } from "@/features/agents/tools/runContexts";
 import { coordinate } from "./host";
 import { LocalToolRejected } from "@/features/agents/tools/host";
 
@@ -14,23 +14,23 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", async () => {
   const { fakeInvoke } =
-    await import("@/features/agents/tools/run-state/fake_misty_db.test_support");
+    await import("@/features/agents/tools/run-state/fakeMistyDb.testSupport");
   return {
     invoke: (command: string, args: Record<string, string | null>) =>
       command === "agent_run_cancel" ? fixture.cancel(args.runId) : fakeInvoke(command, args),
   };
 });
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { createInvocation: fixture.start },
 }));
-vi.mock("@/features/agents/runs/invocations/invocation_subscription", () => ({
+vi.mock("@/features/agents/runs/invocations/invocationSubscription", () => ({
   readRunFollow: fixture.follow,
 }));
-vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
+vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
   publishLocalRunEvent: vi.fn(),
 }));
-vi.mock("@/features/agents/runs/local-run/delegation_target", () => ({
+vi.mock("@/features/agents/runs/local-run/delegationTarget", () => ({
   resolveDelegationTargets: fixture.resolve,
   assertDelegationScope: fixture.verify,
 }));

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { deferred } from "@/tests/deferred";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { ProjectDiffsView } from "./ProjectDiffsView";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 
 const api = vi.hoisted(() => ({
   account: "local",
@@ -23,7 +23,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/native/invoke", () => ({ invoke: api.invoke }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: api.open }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: api.open }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
 vi.mock("./SourceDraftAction", () => ({ SourceDraftAction: () => null }));
@@ -48,7 +48,7 @@ vi.mock("@/features/spaces/core", () => {
     }),
   };
 });
-vi.mock("./project_repository_store", async (load) => {
+vi.mock("./projectRepositoryStore", async (load) => {
   const getState = () => ({
     generation: 1,
     owns: () => true,

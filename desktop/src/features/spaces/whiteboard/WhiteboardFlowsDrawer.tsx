@@ -15,8 +15,8 @@ import {
   notify,
   reorderIds,
   usePointerReorder,
-} from "@misty/ui";
-import { FLOWS_MAP, type CanvasFlow, type CanvasFlowStep } from "./whiteboard_codec";
+} from "@misty-ui/desktop";
+import { FLOWS_MAP, type CanvasFlow, type CanvasFlowStep } from "./whiteboardCodec";
 
 const FLOW_ORIGIN = Symbol("whiteboard-flow");
 

@@ -9,9 +9,9 @@ const api = vi.hoisted(() => ({
   open: vi.fn(),
 }));
 const state = { generation: 7, owns: vi.fn() };
-vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: api.open }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
-vi.mock("./project_repository_store", () => ({
+vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: api.open }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
+vi.mock("./projectRepositoryStore", () => ({
   shortRepoName: () => "acme/app",
   useProjectRepositoryStore: Object.assign(
     (select: (s: typeof state) => unknown) => select(state),

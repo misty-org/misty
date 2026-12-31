@@ -11,9 +11,9 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { APIRequestError } from "@/api/client/errors";
-import { linesToRules, rulesToLines } from "@/features/permissions/auto_policy_api";
+import { linesToRules, rulesToLines } from "@/features/permissions/autoPolicyApi";
 import { errorText } from "@/shared/lib/format";
 import { PermissionHistoryDrawer } from "@/features/team-environment";
 import {

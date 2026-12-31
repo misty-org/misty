@@ -12,7 +12,7 @@ import {
   RowGroup,
   SearchField,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useState } from "react";
 import { PersonFace, type ChatPerson } from "./PersonFace";
 

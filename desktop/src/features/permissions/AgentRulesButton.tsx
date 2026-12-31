@@ -1,7 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { IconButton } from "@misty/ui";
-import { isSpacePage, type RulePage, type SpacePage } from "@misty/work/permissions/page_rules";
+import { IconButton } from "@misty-ui/desktop";
+import { isSpacePage, type RulePage, type SpacePage } from "@misty/work/permissions/pageRules";
 import { PageRulesDialog, type RuleSide } from "./PageRulesDialog";
 
 type RuleSpace = { id: string; name: string } | null | undefined;

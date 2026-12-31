@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectRepositorySurface } from "./ProjectRepositorySurface";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 
 const open = vi.hoisted(() => vi.fn());
-vi.mock("./project_ports", () => ({ projectRepositoryPort: { maybe: () => undefined } }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: open }));
+vi.mock("./projectPorts", () => ({ projectRepositoryPort: { maybe: () => undefined } }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: open }));
 
 afterEach(() => {
   cleanup();

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { routeForMistyDeepLink } from "@/routing/deep_links";
-import { usePromptReview } from "@/shared/lib/prompt_review";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
+import { routeForMistyDeepLink } from "@/routing/deepLinks";
+import { usePromptReview } from "@/shared/lib/promptReview";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
 import { PromptLinkHost } from "./PromptLinkHost";
 const env = vi.hoisted(() => ({
   account: "me",

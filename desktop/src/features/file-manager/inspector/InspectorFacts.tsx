@@ -1,10 +1,10 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { useEffect, useState } from "react";
-import { InlineLink, type PropertyListItem } from "@misty/ui";
-import { mapLink, mediaFacts } from "@misty/work/files/media_facts";
+import { InlineLink, type PropertyListItem } from "@misty-ui/desktop";
+import { mapLink, mediaFacts } from "@misty/work/files/mediaFacts";
 import { disk, sourcesAPI, type Media, type SourceCopy } from "@/features/file-access";
 import { countText, formatDate } from "@/features/file-manager/format";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { isOnlineOnly, type FileItem } from "@/features/file-manager/model";
 
 /** The facts stay until newer ones land; `stamp` changes when the item may have. */

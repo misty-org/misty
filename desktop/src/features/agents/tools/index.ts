@@ -1,5 +1,5 @@
-import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
-import { cancelSubAgentsOf } from "./delegation_runs";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/localRunEvents";
+import { cancelSubAgentsOf } from "./delegationRuns";
 import { registerLocalTools } from "./host";
 
 const ended = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
@@ -22,4 +22,4 @@ export {
   DEFAULT_MODEL_SELECTION_GUIDE,
   mergeModelSelectionGuidesWithTeam,
   useModelSelectionGuideState,
-} from "./orchestration/worker_selection";
+} from "./orchestration/workerSelection";

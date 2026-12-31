@@ -6,7 +6,7 @@ import {
   validWorkerSelection,
   workerBaseBranch,
   workerRepo,
-} from "./worker_selection";
+} from "./workerSelection";
 
 const id = z
   .string()

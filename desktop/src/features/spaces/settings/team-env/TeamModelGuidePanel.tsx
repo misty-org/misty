@@ -13,7 +13,7 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { APIRequestError } from "@/api/client/errors";
 import {
   DEFAULT_MODEL_SELECTION_GUIDE,

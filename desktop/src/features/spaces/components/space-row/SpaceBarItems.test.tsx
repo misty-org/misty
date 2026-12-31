@@ -8,9 +8,9 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   spacesAPI: { spacePicture: vi.fn(async () => null) },
 }));
 
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { useSpaceWindowStore } from "@/features/app-windows";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { SpacePresence } from "./SpaceBarItems";
 
 const home: Space = {

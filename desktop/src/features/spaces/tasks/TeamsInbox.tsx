@@ -1,11 +1,11 @@
-import { EmptyState, ToolSuspense } from "@misty/ui";
+import { EmptyState, ToolSuspense } from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
-import { projectRepositoryPort } from "@/features/spaces/code-review/project_ports";
-import { useProjectRepositoryStore } from "@/features/spaces/code-review/project_repository_store";
+import { projectRepositoryPort } from "@/features/spaces/code-review/projectPorts";
+import { useProjectRepositoryStore } from "@/features/spaces/code-review/projectRepositoryStore";
 import { ProjectRepositorySurface } from "@/features/spaces/code-review/ProjectRepositorySurface";
 import type { SpaceName } from "./TeamOptions";
 import type { StartRepositoryWorkspace } from "@/features/spaces/code-review/ProjectRepositoryViews";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 
 /** The issues or the pull requests of every team with a repository. */
 export function TeamsInbox({

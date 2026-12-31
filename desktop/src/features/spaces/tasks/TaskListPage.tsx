@@ -1,9 +1,9 @@
 import { useCallback, type ReactNode } from "react";
-import { Button, FramedPage, MenuItem, type FramedPageColumn } from "@misty/ui";
+import { Button, FramedPage, MenuItem, type FramedPageColumn } from "@misty-ui/desktop";
 import { Check, CopyCheck, RefreshCw, Settings2, X } from "lucide-react";
-import { isBuiltInView } from "@misty/work/tasks/task_display";
-import { filterCount } from "@misty/work/tasks/task_view";
-import type { SpaceTask } from "@misty/work/tasks/task_types";
+import { isBuiltInView } from "@misty/work/tasks/taskDisplay";
+import { filterCount } from "@misty/work/tasks/taskView";
+import type { SpaceTask } from "@misty/work/tasks/taskTypes";
 import { TaskFilterBar } from "./TaskFilterBar";
 import type { TaskFilterProps } from "./TaskFilterMenu";
 import { TaskSelection } from "./TaskSelection";
@@ -13,9 +13,9 @@ import { TaskViewBar, TaskViewTools } from "./TaskViewBar";
 import { TeamMenuItems } from "./TasksSidebarTeams";
 import { ViewMenuItems } from "./ViewMenu";
 import { ProjectMenuItems } from "./places/ProjectMenu";
-import type { TaskPageActions } from "./use_task_page_actions";
-import type { TaskPageGroups } from "./use_task_page_groups";
-import type { TasksPageState } from "./use_tasks_page_state";
+import type { TaskPageActions } from "./useTaskPageActions";
+import type { TaskPageGroups } from "./useTaskPageGroups";
+import type { TasksPageState } from "./useTasksPageState";
 
 /** What the menu beside the list's name offers. */
 function ListMenu({ s, a }: { s: TasksPageState; a: TaskPageActions }) {

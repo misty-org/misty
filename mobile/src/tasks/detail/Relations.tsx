@@ -1,18 +1,30 @@
-import { relationKind, type TaskDetail, type TaskRelationKind } from "@misty/work/tasks/task_types";
-import { ActionSheet, Notice, SectionHeading, TaskRow } from "@misty/ui-native";
+import { relationKind, type TaskDetail, type TaskRelationKind } from "@misty/work/tasks/taskTypes";
+import { ActionSheet, Notice, SectionHeading, TaskRow } from "@misty-ui/mobile";
 import { Unlink } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useChats } from "@/model/chat_store";
-import { useTasks } from "@/model/task_store";
+import { useChats } from "@/model/chatStore";
+import { useTasks } from "@/model/taskStore";
 import { TaskFace } from "../TaskFace";
 
-export const relationTitles: Record<TaskRelationKind, string> = { blocked_by: "Blocked by", blocks: "Blocks", related: "Related", duplicate: "Duplicate of", duplicated_by: "Duplicated by" };
+export const relationTitles: Record<TaskRelationKind, string> = {
+  blocked_by: "Blocked by",
+  blocks: "Blocks",
+  related: "Related",
+  duplicate: "Duplicate of",
+  duplicated_by: "Duplicated by",
+};
 const order: TaskRelationKind[] = ["blocked_by", "blocks", "related", "duplicate", "duplicated_by"];
 
 /** The tasks this one waits for, holds up or goes with. */
-export function Relations({ detail: { task, relations }, onOpen }: { detail: TaskDetail; onOpen: (id: string) => void }) {
+export function Relations({
+  detail: { task, relations },
+  onOpen,
+}: {
+  detail: TaskDetail;
+  onOpen: (id: string) => void;
+}) {
   const people = useChats((state) => state.people);
   const [held, setHeld] = useState<{ id: string; key: string; open: boolean }>();
   const { problem, run } = useDoing();
@@ -48,7 +60,23 @@ export function Relations({ detail: { task, relations }, onOpen }: { detail: Tas
         open={Boolean(held?.open)}
         onClose={() => setHeld((now) => now && { ...now, open: false })}
         label={held?.key ?? "Relation"}
-        rows={held ? [{ label: `Unlink ${held.key}`, icon: Unlink, danger: true, onPress: () => void run("unlink", () => useTasks.getState().act(task.id, (api) => api.removeRelation(task.space_id, task.id, held.id))) }] : []}
+        rows={
+          held
+            ? [
+                {
+                  label: `Unlink ${held.key}`,
+                  icon: Unlink,
+                  danger: true,
+                  onPress: () =>
+                    void run("unlink", () =>
+                      useTasks
+                        .getState()
+                        .act(task.id, (api) => api.removeRelation(task.space_id, task.id, held.id)),
+                    ),
+                },
+              ]
+            : []
+        }
       />
     </>
   );

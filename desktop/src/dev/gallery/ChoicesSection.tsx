@@ -1,4 +1,4 @@
-import { ChoiceGroup } from "@misty/ui";
+import { ChoiceGroup } from "@misty-ui/desktop";
 import { CalendarDays, LayoutGrid, List } from "lucide-react";
 import { useState } from "react";
 import { GalleryRow, GallerySection } from "./GalleryLayout";

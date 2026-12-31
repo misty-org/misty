@@ -11,10 +11,10 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::engine::acp::grok;
 use crate::engine::engine::{AcpFlavor, EngineKind};
 use crate::engine::hosted::HostedSpec;
 use crate::engine::modes::MistyMode;
+use crate::engine::providers::grok;
 use crate::engine::transport::CommandSpec;
 
 /// Complete list of built-in CLI tools that must be disabled for Bot runs so

@@ -3,14 +3,23 @@ import {
   waitingMessages,
   type SharedBuildDoes,
   type SharedBuildTogether,
-} from "@misty/work/spaces/shared_build_work";
-import { Button, GroupRow, IconButton, Notice, QuestionPanel, RowGroup, Text, TypingLine } from "@misty/ui-native";
+} from "@misty/work/spaces/sharedBuildWork";
+import {
+  Button,
+  GroupRow,
+  IconButton,
+  Notice,
+  QuestionPanel,
+  RowGroup,
+  Text,
+  TypingLine,
+} from "@misty-ui/mobile";
 import { X } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import { Face } from "@/chats/Face";
-import { useAgents } from "@/model/agent_store";
+import { useAgents } from "@/model/agentStore";
 import { useDoing } from "@/model/asked";
-import { me } from "@/model/chat_store";
+import { me } from "@/model/chatStore";
 import { MessageBox } from "@/shell/MessageBox";
 import { usePersonOf } from "./people";
 
@@ -31,15 +40,18 @@ export function SharedBuildHistory({ together }: { together?: SharedBuildTogethe
   if (!together?.actions.length) return null;
   return (
     <RowGroup>
-      {[...together.actions].reverse().slice(0, 30).map((action) => (
-        <GroupRow
-          key={action.id}
-          face={<Face person={personOf(action.user_id)} size="xs" />}
-          label={`${action.user_id === me ? "You" : action.name} ${saidOf(action)}`}
-          line={action.text ? oneLine(action.text) : undefined}
-          lines={1}
-        />
-      ))}
+      {[...together.actions]
+        .reverse()
+        .slice(0, 30)
+        .map((action) => (
+          <GroupRow
+            key={action.id}
+            face={<Face person={personOf(action.user_id)} size="xs" />}
+            label={`${action.user_id === me ? "You" : action.name} ${saidOf(action)}`}
+            line={action.text ? oneLine(action.text) : undefined}
+            lines={1}
+          />
+        ))}
     </RowGroup>
   );
 }
@@ -94,7 +106,9 @@ export function SharedBuildFoot({
     <View className="gap-2">
       <TypingLine
         label={typingWords(
-          (together?.people ?? []).filter((person) => person.typing && person.user_id !== me).map((person) => person.name),
+          (together?.people ?? [])
+            .filter((person) => person.typing && person.user_id !== me)
+            .map((person) => person.name),
         )}
       />
       {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
@@ -113,7 +127,9 @@ export function SharedBuildFoot({
                     label="Take this message back"
                     icon={X}
                     disabled={Boolean(doing)}
-                    onPress={() => void run(action.id, () => act({ kind: "unqueue", action: action.id }))}
+                    onPress={() =>
+                      void run(action.id, () => act({ kind: "unqueue", action: action.id }))
+                    }
                   />
                 ) : undefined
               }
@@ -126,12 +142,29 @@ export function SharedBuildFoot({
           title={question.summary || "Run a command in this chat’s computer"}
           actions={
             <>
-              <Button size="lg" variant="quiet" label="Don’t allow" disabled={Boolean(doing)} onPress={() => answer(false)} />
-              <Button size="lg" variant="primary" label="Allow once" busy={doing === "answer"} disabled={Boolean(doing)} onPress={() => answer(true)} />
+              <Button
+                size="lg"
+                variant="quiet"
+                label="Don’t allow"
+                disabled={Boolean(doing)}
+                onPress={() => answer(false)}
+              />
+              <Button
+                size="lg"
+                variant="primary"
+                label="Allow once"
+                busy={doing === "answer"}
+                disabled={Boolean(doing)}
+                onPress={() => answer(true)}
+              />
             </>
           }
         >
-          <ScrollView bounces={false} style={{ maxHeight: 160 }} className="rounded-lg bg-control-hover">
+          <ScrollView
+            bounces={false}
+            style={{ maxHeight: 160 }}
+            className="rounded-lg bg-control-hover"
+          >
             <Text selectable mono size="meta" className="p-3">
               {question.details || question.summary}
             </Text>
@@ -154,7 +187,11 @@ export function SharedBuildFoot({
               write(draft, next);
               typed(next);
             }}
-            prompt={working || waiting.length ? `Message ${agentName}. It runs when it is its turn` : `Message ${agentName} in ${ownerName}’s chat`}
+            prompt={
+              working || waiting.length
+                ? `Message ${agentName}. It runs when it is its turn`
+                : `Message ${agentName} in ${ownerName}’s chat`
+            }
             held={Boolean(doing)}
             onSend={() => send("message")}
             onStop={working ? () => void run("stop", () => act({ kind: "stop" })) : undefined}

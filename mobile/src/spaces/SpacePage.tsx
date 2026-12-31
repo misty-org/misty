@@ -1,8 +1,8 @@
-import { EmptyState, Notice, PageHeader, PaneLoading } from "@misty/ui-native";
+import { EmptyState, Notice, PageHeader, PaneLoading } from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, type ReactNode } from "react";
 import { View } from "react-native";
-import { useSpace, useSpaces, type SpaceRecord } from "@/model/space_store";
+import { useSpace, useSpaces, type SpaceRecord } from "@/model/spaceStore";
 import type { PagesNavigation } from "@/shell/pages";
 
 /** A page about one Space. What it showed last stays while the server is asked again. */
@@ -33,11 +33,33 @@ export function SpacePage({
   const wrong = problem ?? (record && unread);
   return (
     <View className="flex-1 bg-charcoal-bg">
-      <PageHeader title={(record && named?.(record)) || title} line={record?.space.name} onBack={onBack} actions={record && actions?.(record)} />
-      {wrong ? <Notice tone="error" message={wrong} action={problem ? undefined : { label: "Try again", onPress: () => void load() }} className="mx-3 mt-3" /> : null}
-      {record ? children(record) : shut ? (
-        <EmptyState title={`${shut.name} asks for two-factor authentication`} line="Turn it on for your account to open this Space." action={{ label: "Turn on", onPress: () => navigation.navigate("TwoFactor") }} />
-      ) : records && !unread ? <EmptyState title="You’re not in this Space anymore" /> : <PaneLoading label="Opening the Space" problem={unread} onRetry={() => void load()} />}
+      <PageHeader
+        title={(record && named?.(record)) || title}
+        line={record?.space.name}
+        onBack={onBack}
+        actions={record && actions?.(record)}
+      />
+      {wrong ? (
+        <Notice
+          tone="error"
+          message={wrong}
+          action={problem ? undefined : { label: "Try again", onPress: () => void load() }}
+          className="mx-3 mt-3"
+        />
+      ) : null}
+      {record ? (
+        children(record)
+      ) : shut ? (
+        <EmptyState
+          title={`${shut.name} asks for two-factor authentication`}
+          line="Turn it on for your account to open this Space."
+          action={{ label: "Turn on", onPress: () => navigation.navigate("TwoFactor") }}
+        />
+      ) : records && !unread ? (
+        <EmptyState title="You’re not in this Space anymore" />
+      ) : (
+        <PaneLoading label="Opening the Space" problem={unread} onRetry={() => void load()} />
+      )}
     </View>
   );
 }

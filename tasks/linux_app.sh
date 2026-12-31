@@ -8,7 +8,8 @@ set -euo pipefail
 command -v docker >/dev/null || { echo "Install Docker first." >&2; exit 1; }
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image=misty-linux-app:local
-jobs="${CARGO_BUILD_JOBS:-6}"
+default_jobs="$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || nproc 2>/dev/null || echo 6)"
+jobs="${CARGO_BUILD_JOBS:-$default_jobs}"
 
 linux_cef_platform() {
   local arch
@@ -38,13 +39,13 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
   libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libxfixes3 libpango-1.0-0 \
   libcairo2 libexpat1 libx11-dev libxext-dev libxi-dev libxcursor-dev libxrender-dev \
   libxtst-dev fonts-liberation bzip2 curl ca-certificates \
-  cmake dbus-daemon file imagemagick xvfb xauth >/dev/null && \
+  cmake lld dbus-daemon file imagemagick xvfb xauth >/dev/null && \
   (apt-get install -y -qq --no-install-recommends libasound2t64 >/dev/null 2>&1 || \
    apt-get install -y -qq --no-install-recommends libasound2 >/dev/null) && \
   rm -rf /var/lib/apt/lists/* && \
   useradd --create-home misty && \
   install -d -o misty -g misty /home/misty/.cargo /target
-ENV PATH=/opt/zig:$PATH CARGO_HOME=/home/misty/.cargo CARGO_TARGET_DIR=/target RUSTUP_TOOLCHAIN=1.96.0
+ENV PATH=/opt/zig:$PATH CARGO_HOME=/home/misty/.cargo CARGO_TARGET_DIR=/target RUSTUP_TOOLCHAIN=1.96.0 RUSTFLAGS="-C link-arg=-fuse-ld=lld"
 USER misty
 WORKDIR /misty/desktop/src-tauri
 DOCKERFILE
@@ -53,7 +54,7 @@ DOCKERFILE
   local plat cef_dir
   plat="$(linux_cef_platform)"
   cef_dir="$(cef_cache_dir "$plat")"
-  CEF_PATH="$cef_dir" node "$root/tasks/cef_fetch.ts" --platform "$plat"
+  CEF_PATH="$cef_dir" node "$root/tasks/cefFetch.ts" --platform "$plat"
 }
 
 # The build writes generated files next to the source, so it works in a copy.

@@ -1,20 +1,20 @@
-import { sessionDestination } from "@/desktop/shell/DesktopLayout/build-page/workspaces/open_workspace_session";
+import { sessionDestination } from "@/desktop/shell/DesktopLayout/build-page/workspaces/openWorkspaceSession";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ResourceManager, notify } from "@misty/ui";
+import { ResourceManager, notify } from "@misty-ui/desktop";
 import { controlResourceSession, readResourceSessions } from "@/features/agents";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
-import { readHostResources } from "@/native/host_resources";
+import { readHostResources } from "@/native/hostResources";
 import { formatBytes } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { AgentDashboardContext, useBottomBarOpen } from "./bottom_bar_open_context";
+import { AgentDashboardContext, useBottomBarOpen } from "./bottomBarOpenContext";
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { workspaceThreadPath } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_thread";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
+import { workspaceThreadPath } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceThread";
 import { WorkspaceStorage } from "@/desktop/shell/DesktopLayout/settings/WorkspaceStorage";
-import { revealDestination } from "@/desktop/shell/DesktopLayout/navbar/use_shell_navigation";
+import { revealDestination } from "@/desktop/shell/DesktopLayout/navbar/useShellNavigation";
 
 function useSample<T>(read: () => Promise<T>, interval: number, paused = false) {
   const [value, setValue] = useState<T>();

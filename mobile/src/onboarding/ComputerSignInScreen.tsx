@@ -1,12 +1,12 @@
-import { Button, ChoiceGroup, Field, Notice, PaneLoading, StepPage, Text } from "@misty/ui-native";
+import { Button, ChoiceGroup, Field, Notice, PaneLoading, StepPage, Text } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { QrCode } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
-import { useAttempt } from "@/account/use_attempt";
-import { client, useAccount } from "@/model/account_store";
+import { useAttempt } from "@/account/useAttempt";
+import { client, useAccount } from "@/model/accountStore";
 import type { Pages } from "@/shell/pages";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import { QrScannerError, scanQrCode } from "../../modules/qr_scanner";
 import {
   claimPairingCode,
@@ -14,8 +14,7 @@ import {
   parsePairingCode,
   waitForPairingApproval,
   type ClaimedPhonePairing,
-  type ManualConfirmationWait,
-} from "./phone_pairing";
+} from "./phonePairing";
 import { Waiting } from "./Waiting";
 
 type SignInMode = "scan" | "code";
@@ -33,9 +32,14 @@ function formatRemaining(ms: number): string {
 }
 
 /** Signs in without a password: scan a signed-in computer's QR code, or show a code to type there. */
-export function ComputerSignInScreen({ navigation, route }: NativeStackScreenProps<Pages, "ComputerSignIn">) {
+export function ComputerSignInScreen({
+  navigation,
+  route,
+}: NativeStackScreenProps<Pages, "ComputerSignIn">) {
   const signedIn = useAccount((state) => state.signedIn);
-  const [mode, setMode] = useState<SignInMode>(route.params?.mode ?? "scan");
+  /** Signed in with a password already, and here to be confirmed by the computer. */
+  const inside = useAccount((state) => Boolean(state.account) && state.stop !== "expired");
+  const [mode, setMode] = useState<SignInMode>("scan");
 
   // QR scan / code-claim state.
   const [typedCode, setTypedCode] = useState("");
@@ -44,7 +48,6 @@ export function ComputerSignInScreen({ navigation, route }: NativeStackScreenPro
   const [scanError, setScanError] = useState<string>();
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [claimed, setClaimed] = useState<ClaimedPhonePairing>();
-  const [manualConfirm, setManualConfirm] = useState<ManualConfirmationWait>();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const claimAbortRef = useRef<AbortController | null>(null);
 
@@ -68,8 +71,6 @@ export function ComputerSignInScreen({ navigation, route }: NativeStackScreenPro
     if (mode !== "code" || !given) return;
     const leaving = new AbortController();
     const ends = setTimeout(() => {
-      // The computer has said yes already, and what is left is to confirm this phone.
-      if (useAccount.getState().confirming) return;
       leaving.abort();
       setOver(true);
     }, given.expiresAt - Date.now());
@@ -97,21 +98,15 @@ export function ComputerSignInScreen({ navigation, route }: NativeStackScreenPro
     const controller = new AbortController();
     claimAbortRef.current = controller;
 
-    waitForPairingApproval(claimed, controller.signal, (info) => {
-      if (!controller.signal.aborted) {
-        setManualConfirm(info);
-      }
-    }).then(
+    waitForPairingApproval(claimed, controller.signal).then(
       (account) => {
         if (controller.signal.aborted) return;
         setClaimed(undefined);
-        setManualConfirm(undefined);
         void signedIn(account);
       },
       (cause: unknown) => {
         if (controller.signal.aborted) return;
         setClaimed(undefined);
-        setManualConfirm(undefined);
         setPermissionDenied(false);
         setScanError(
           cause instanceof Error && cause.message
@@ -136,7 +131,6 @@ export function ComputerSignInScreen({ navigation, route }: NativeStackScreenPro
     try {
       const next = await claimPairingCode(raw);
       setTypedCode("");
-      setManualConfirm(undefined);
       setClaimed(next);
     } catch (cause: unknown) {
       setScanError(
@@ -174,48 +168,19 @@ export function ComputerSignInScreen({ navigation, route }: NativeStackScreenPro
     }
   }, [scanning, claiming, submitPairingCode]);
 
+  const scanAtOnce = useRef(route.params?.scan);
+  useEffect(() => {
+    if (!scanAtOnce.current) return;
+    scanAtOnce.current = false;
+    void handleScanQr();
+  }, [handleScanQr]);
+
   const cancelClaimWithMessage = useCallback((message?: string) => {
     claimAbortRef.current?.abort();
     setClaimed(undefined);
-    setManualConfirm(undefined);
     setPermissionDenied(false);
     setScanError(message);
   }, []);
-
-  if (manualConfirm) {
-    return (
-      <StepPage
-        title={`Confirm this ${phoneWord}`}
-        line="Misty asks for this code on a device where you're signed in already. On a computer it's in Hub, under Devices."
-        actions={
-          <Button
-            size="lg"
-            variant="quiet"
-            label="Cancel"
-            onPress={() =>
-              cancelClaimWithMessage(`This ${phoneWord} wasn't confirmed, so it isn't signed in.`)
-            }
-          />
-        }
-      >
-        <View className="gap-6">
-          <Text
-            selectable
-            mono
-            tone="bright"
-            weight="medium"
-            accessibilityLabel={[...manualConfirm.code].join(" ")}
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            className="rounded-xl bg-row-hover py-6 text-center text-[34px] leading-[42px] tracking-[2px]"
-          >
-            {manualConfirm.code}
-          </Text>
-          <Waiting text="Misty opens here once you've confirmed it there." />
-        </View>
-      </StepPage>
-    );
-  }
 
   if (claimed) {
     const remaining = formatRemaining(claimed.expiresAt - nowMs);
@@ -275,7 +240,9 @@ export function ComputerSignInScreen({ navigation, route }: NativeStackScreenPro
         title="Sign in with your computer"
         line="On a computer that is signed in to Misty, open Hub, then Devices, and enter this code under Pair phone."
         actions={
-          over ? <Button size="lg" variant="primary" label="Get a new code" onPress={startManualCode} /> : undefined
+          over ? (
+            <Button size="lg" variant="primary" label="Get a new code" onPress={startManualCode} />
+          ) : undefined
         }
       >
         <ChoiceGroup
@@ -325,8 +292,8 @@ export function ComputerSignInScreen({ navigation, route }: NativeStackScreenPro
     <StepPage
       onBack={navigation.goBack}
       clear={120}
-      title="Sign in with your computer"
-      line="On a signed-in computer, open Hub, then Devices, and scan the QR code under Pair phone."
+      title={inside ? "Connect your computer" : "Sign in with your computer"}
+      line="On your computer, open Hub, then Devices, and scan the QR code under Pair phone."
       actions={
         <>
           <Button
@@ -349,16 +316,18 @@ export function ComputerSignInScreen({ navigation, route }: NativeStackScreenPro
         </>
       }
     >
-      <ChoiceGroup
-        label="Sign-in method"
-        value={mode}
-        options={modeOptions}
-        onChange={(next) => {
-          setScanError(undefined);
-          setPermissionDenied(false);
-          setMode(next);
-        }}
-      />
+      {inside ? null : (
+        <ChoiceGroup
+          label="Sign-in method"
+          value={mode}
+          options={modeOptions}
+          onChange={(next) => {
+            setScanError(undefined);
+            setPermissionDenied(false);
+            setMode(next);
+          }}
+        />
+      )}
       {scanError ? (
         <Notice
           tone="error"

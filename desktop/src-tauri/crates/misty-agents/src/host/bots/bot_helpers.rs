@@ -1612,7 +1612,7 @@ impl RemoteControl {
             .find(|h| h.id == to || h.run_id == to || h.session == to)
             .ok_or_else(|| format!("No agent started in this conversation matches '{to}'."))?;
         let turn_id = random_id("hmsg_");
-        let input = crate::engine::adapter::TurnInput {
+        let input = crate::engine::harness::TurnInput {
             turn: crate::engine::TurnId::from(turn_id.as_str()),
             text: body.to_owned(),
             attachments: Vec::new(),

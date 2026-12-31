@@ -5,10 +5,10 @@ import {
   type GithubProjectDirectory,
   type GithubProjectChange,
   type GithubProjectPage,
-} from "@misty/ui";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
-import { shortRepoName, useProjectRepositoryStore } from "./project_repository_store";
+} from "@misty-ui/desktop";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
+import { shortRepoName, useProjectRepositoryStore } from "./projectRepositoryStore";
 
 interface Props {
   account: string;

@@ -6,20 +6,20 @@ import {
   BrowserSidebarFrame,
   BrowserSidebarTabs,
   RenameItemDialog,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { SidebarMigrationCard } from "@/features/migrations";
 import { TabIcon } from "@/features/browser/WebTabs";
-import { editAddress, newTab } from "./browser_actions";
+import { editAddress, newTab } from "./browserActions";
 import { useBrowserDialogs } from "./BrowserDialogs";
 import { BrowserMenu, type BrowserDialog } from "./BrowserMenu";
-import { moveTab, showTab, tabName, updateGroup, updateTab, useBrowserTabs } from "./browser_tabs";
+import { moveTab, showTab, tabName, updateGroup, updateTab, useBrowserTabs } from "./browserTabs";
 import { useFavorites, usePinnedExtensions } from "./FavoritesBar";
 import { GroupEditor } from "./GroupEditor";
 import { SignInsButton } from "./SignInsButton";
 import { SiteInfo } from "./SiteInfo";
 import { TabMenu } from "./TabMenu";
-import { hostAddress } from "./web_address";
-import { closeTab, useLivePages } from "./web_pages";
+import { hostAddress } from "./webAddress";
+import { closeTab, useLivePages } from "./webPages";
 
 /** The Browser page's sidebar: the address, favorites, and every open page down its side. */
 export function BrowserSidebar() {

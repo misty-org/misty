@@ -102,6 +102,7 @@ pub(super) fn close_tool(
     name: &str,
     failed: Option<String>,
     result: Option<&Value>,
+    kept: &[String],
 ) {
     let closed = {
         let mut held = runs();
@@ -119,7 +120,7 @@ pub(super) fn close_tool(
                     .iter()
                     .any(|tool| tool.wire.as_deref() == Some(wire))
             }) {
-                close_tool(run_id, Some(wire), name, failed, result);
+                close_tool(run_id, Some(wire), name, failed, result, kept);
             }
         }
         return;
@@ -135,9 +136,14 @@ pub(super) fn close_tool(
     if let Some(error) = failed {
         event["error"] = json!(error);
     }
-    let pictures = result
-        .map(|result| super::pictures::step_pictures(run_id, &tool.id, result))
-        .unwrap_or_default();
+    // Some agents' readers keep the pictures of a step themselves.
+    let pictures = if kept.is_empty() {
+        result
+            .map(|result| super::pictures::step_pictures(run_id, &tool.id, result))
+            .unwrap_or_default()
+    } else {
+        kept.to_vec()
+    };
     if !pictures.is_empty() {
         event["pictures"] = json!(pictures);
     }

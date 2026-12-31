@@ -15,8 +15,8 @@ import {
   Switch,
   Text,
   useConfirmDelete,
-} from "@misty/ui";
-import { addTab } from "./browser_tabs";
+} from "@misty-ui/desktop";
+import { addTab } from "./browserTabs";
 import { ExtensionIcon } from "./ExtensionIcon";
 import {
   addExtension,

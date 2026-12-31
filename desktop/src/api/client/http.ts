@@ -1,9 +1,9 @@
-import { syncServerClock } from "@misty/ui";
-import type { AccountRequestInit } from "./native_account_fetch";
+import { syncServerClock } from "@misty-ui/desktop";
+import type { AccountRequestInit } from "./nativeAccountFetch";
 import { errorText } from "@/shared/lib/format";
-import { abortAny } from "./abort_any";
-import { cookieSessionFetch } from "./cookie_session";
-import { rateLimitResponse, recordRateLimit } from "./rate_limit";
+import { abortAny } from "./abortAny";
+import { cookieSessionFetch } from "./cookieSession";
+import { rateLimitResponse, recordRateLimit } from "./rateLimit";
 const TRANSIENT_NETWORK_PATTERNS = [
   "load failed",
   "failed to fetch",

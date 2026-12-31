@@ -1,7 +1,7 @@
-import { shortfallDueItems, type DayString } from "@misty/ui";
-import type { CalendarGridViewData } from "./calendar_grid_adapter";
-import { useCalendarStore } from "./calendar_store";
-import type { CalendarPageProps, CalendarTask } from "./calendar_tasks";
+import { shortfallDueItems, type DayString } from "@misty-ui/desktop";
+import type { CalendarGridViewData } from "./calendarGridAdapter";
+import { useCalendarStore } from "./calendarStore";
+import type { CalendarPageProps, CalendarTask } from "./calendarTasks";
 import { CalendarSearch } from "./CalendarSearch";
 import { CalendarAttachedPage, CalendarOverview } from "./CalendarSidePanel";
 

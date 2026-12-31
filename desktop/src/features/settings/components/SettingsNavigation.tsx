@@ -1,4 +1,4 @@
-import { NavGroupHeading, NavList, NavRow, OverflowFadeText } from "@misty/ui";
+import { NavGroupHeading, NavList, NavRow, OverflowFadeText } from "@misty-ui/desktop";
 import type { LucideIcon } from "lucide-react";
 
 export interface DesktopSettingsNavEntry<Id extends string = string> {

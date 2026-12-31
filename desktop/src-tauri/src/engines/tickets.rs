@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 
-use misty_agents::engine::adapter::{
+use misty_agents::engine::harness::{
     ForkInput, NativeSession, PlanDecision, RequestAnswer, RollbackTarget, Snapshot,
 };
 use misty_agents::engine::approvals::ApprovalDecision;
@@ -200,6 +200,7 @@ pub(crate) fn heard(event: &str) {
             }
             tell(event);
         }
+        "step_ended" => tell(event),
         "removed" => {
             runs::forget(id);
             tell(event);
@@ -640,7 +641,7 @@ impl Shown {
                     workspace_path: self.folder.clone(),
                     run_id: Some(self.ticket.clone()),
                     revision: 0,
-                    title: plan_title(markdown, self.kind),
+                    title: plan_review::plan_title(markdown, self.kind),
                     content: markdown.to_owned(),
                     content_hash: plan_review::content_hash(markdown),
                     complete: true,
@@ -724,14 +725,6 @@ impl Shown {
     async fn call(&self, call: Call) -> Result<Value, String> {
         ask(json!({ "ask": "call", "id": self.ticket, "call": call })).await
     }
-}
-
-fn plan_title(plan: &str, kind: EngineKind) -> String {
-    plan.lines()
-        .map(|line| line.trim_start_matches('#').trim())
-        .find(|line| !line.is_empty())
-        .map(|line| line.chars().take(80).collect())
-        .unwrap_or_else(|| format!("{} plan", kind.display_name()))
 }
 
 /// The app is connected to the host, for the first time or again. It follows what works there now, and answers with the

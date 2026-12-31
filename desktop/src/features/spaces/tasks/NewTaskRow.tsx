@@ -7,13 +7,32 @@ import {
   TaskStatusMark,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { teamOptions, type SpaceName } from "./TeamOptions";
-import type { TeamSetup, SpaceTeam, TaskStatus } from "@misty/work/tasks/task_types";
+import { failed } from "./taskErrors";
+import { tasksAPI } from "./tasksApi";
+import type { SpaceTask, TeamSetup, SpaceTeam, TaskStatus } from "@misty/work/tasks/taskTypes";
+
+/** The most tasks one pasted list makes. */
+const mostPasted = 50;
+
+/** The lines of a pasted list, without its bullets, numbers and checkboxes. */
+const pastedTitles = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/^\s*(?:(?:[-*•+]|\d+[.)])\s+)?(?:\[[ xX]?\]\s+)?/, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 240),
+    )
+    .filter(Boolean);
 
 /**
  * A task typed right where it goes. Enter makes it and leaves room for the next one, and leaving
  * the row keeps what was typed. An empty one is dropped.
+ * A pasted list makes a task of each line.
  */
 export function NewTaskRow({
   status,
@@ -32,7 +51,7 @@ export function NewTaskRow({
   spaces: readonly SpaceName[];
   /** The group or the page already says which team it is. */
   fixed: boolean;
-  onAdd(title: string, teamId: string): Promise<unknown>;
+  onAdd(title: string, teamId: string): Promise<SpaceTask>;
   onDone(): void;
 }) {
   const [title, setTitle] = useState("");
@@ -61,6 +80,26 @@ export function NewTaskRow({
       return false;
     }
   };
+  const addEach = async (titles: readonly string[]) => {
+    const made: SpaceTask[] = [];
+    try {
+      for (const words of titles) made.push(await onAdd(words, chosen));
+    } catch (error) {
+      failed("Some of the list couldn't be added.")(error);
+    }
+    window.requestAnimationFrame(show);
+    if (!made.length) return;
+    notify({
+      message: made.length === 1 ? "1 task added" : `${made.length} tasks added`,
+      action: {
+        label: "Undo",
+        onSelect: () =>
+          void Promise.all(
+            made.map((task) => tasksAPI.updateTask(task.space_id, task.id, { archived: true })),
+          ).catch(failed("The tasks couldn't be taken back.")),
+      },
+    });
+  };
   return (
     <Surface
       ref={row}
@@ -85,6 +124,16 @@ export function NewTaskRow({
         placeholder="Task title"
         aria-label="New task"
         onChange={(event) => setTitle(event.target.value)}
+        onPaste={(event) => {
+          const titles = pastedTitles(event.clipboardData.getData("text/plain"));
+          if (titles.length < 2) return;
+          event.preventDefault();
+          if (titles.length > mostPasted) {
+            notify({ message: `Paste ${mostPasted} lines at most.`, tone: "error" });
+            return;
+          }
+          void addEach(titles);
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter") {

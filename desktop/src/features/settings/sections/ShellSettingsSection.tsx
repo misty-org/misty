@@ -12,7 +12,7 @@ import {
   SelectValue,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { invoke } from "@/native/invoke";

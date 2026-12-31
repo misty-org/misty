@@ -15,23 +15,23 @@ import {
   TabStrip,
   Tooltip,
   type ActionBarItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { AgentAvatar, chatToolInfo, sidePanelShown, useSidePanel } from "@/features/agents";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import {
   AgentConversationTranscript,
   ProjectFolder,
   TurnAnswersContext,
 } from "@/features/agents/transcript";
-import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
+import { AgentWorkspaceFrame } from "@/features/agents/workScreens";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
 import { ChatFind, sharedWorkspaceFindKey } from "@/features/chat-find";
 import type { Space } from "@/features/spaces";
-import { useTranscriptScroll } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_transcript_scroll";
-import { appendSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
+import { useTranscriptScroll } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useTranscriptScroll";
+import { appendSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useSessionDraft";
 import { replyInChat } from "@/desktop/shell/DesktopLayout/build-page/workspaces/UseChatReply";
-import { workspaceAgentProfile } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_agent_profile";
-import { memberOf, type SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+import { workspaceAgentProfile } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceAgentProfile";
+import { memberOf, type SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import { JoinDialog } from "./JoinChecklist";
 import { SharedActivity } from "./SharedActivity";
 import { ReadOnlyBar, StoppedBar } from "./SharedBars";
@@ -50,11 +50,11 @@ import {
   mayManage,
   useSharedDialogs,
   type SharedAction,
-} from "./shared_actions";
-import { useSpacePeople } from "./shared_people";
-import { knownTurn, useSharedStore } from "./shared_store";
-import { useJoining } from "./use_joining";
-import { useSharedChat } from "./use_shared_chat";
+} from "./sharedActions";
+import { useSpacePeople } from "./sharedPeople";
+import { knownTurn, useSharedStore } from "./sharedStore";
+import { useJoining } from "./useJoining";
+import { useSharedChat } from "./useSharedChat";
 
 /** Opens the joining steps when the sidebar, or sharing it, asked for them. */
 function useAskedToJoin(workspaceId: string, act: (action: SharedAction) => void) {

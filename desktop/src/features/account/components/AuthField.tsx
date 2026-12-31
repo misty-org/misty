@@ -1,4 +1,4 @@
-import { Field, Input } from "@misty/ui";
+import { Field, Input } from "@misty-ui/desktop";
 
 export default function AuthField({
   id,

@@ -1,17 +1,17 @@
 import { useContext } from "react";
 import { BotMessageSquare, Keyboard, Moon, Sun, ZoomIn } from "lucide-react";
-import { buddyActivity, useBuddyName, useBuddyState } from "@/features/buddy/buddy_state";
+import { buddyActivity, useBuddyName, useBuddyState } from "@/features/buddy/buddyState";
 import { useWindowDockingLayout } from "@/features/app-windows";
 import { AgentRulesButton } from "@/features/permissions";
 import { useWindowSpace } from "@/features/spaces";
 import { useSidebarCollapsedStore } from "@/shell";
 import { openSettings, useAppThemeStore, useSettingsStore } from "@/features/settings";
-import { appZoomDefault, setAppZoom, useAppZoomValue } from "@/shared/hooks/use_app_zoom";
-import { Button, IconButton, IndicatorDot, SidebarToggle, Tooltip } from "@misty/ui";
-import type { RulePage } from "@misty/work/permissions/page_rules";
-import { BottomBarModeContext } from "./bottom_bar_open_context";
-import { useBuddyPanel } from "@/desktop/shell/DesktopLayout/page-agents/buddy_panel_store";
-import type { RailSection } from "@/desktop/shell/DesktopLayout/navbar/use_shell_navigation";
+import { appZoomDefault, setAppZoom, useAppZoomValue } from "@/shared/hooks/useAppZoom";
+import { Button, IconButton, IndicatorDot, SidebarToggle, Tooltip } from "@misty-ui/desktop";
+import type { RulePage } from "@misty/work/permissions/pageRules";
+import { BottomBarModeContext } from "./bottomBarOpenContext";
+import { useBuddyPanel } from "@/desktop/shell/DesktopLayout/page-agents/buddyPanelStore";
+import type { RailSection } from "@/desktop/shell/DesktopLayout/navbar/useShellNavigation";
 
 const rulePageBySection: Partial<Record<RailSection, RulePage>> = {
   work: "my_work",

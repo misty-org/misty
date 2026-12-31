@@ -1,4 +1,4 @@
-import { shellSwitchSpace } from "@/shell/shell_navigation_port";
+import { shellSwitchSpace } from "@/shell/shellNavigationPort";
 import { Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -15,14 +15,14 @@ import {
   Surface,
   Text,
   useNotice,
-} from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+} from "@misty-ui/desktop";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import {
   blockedBySecondFactor,
   isJoinPending,
   notifyJoinPending,
   notifySecondFactorNeeded,
-} from "@/features/spaces/settings/space_security";
+} from "@/features/spaces/settings/spaceSecurity";
 
 export function SpaceInvitationRedemption() {
   const { token = "" } = useParams();
@@ -30,6 +30,7 @@ export function SpaceInvitationRedemption() {
   const { user } = useAuth();
   const loadSpaces = useSpacesStore((state) => state.load);
   const [preview, setPreview] = useState<SpaceInvitationPreview | null>(null);
+  const [isShareLink, setIsShareLink] = useState(false);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState("");
@@ -45,9 +46,33 @@ export function SpaceInvitationRedemption() {
     void spacesAPI
       .invitationPreview(token)
       .then((result) => {
-        if (active) setPreview(result);
+        if (active) {
+          setPreview(result);
+          setIsShareLink(false);
+        }
       })
-      .catch(() => {
+      .catch(async () => {
+        if (typeof spacesAPI.previewInviteLink === "function") {
+          try {
+            const linkPreview = await spacesAPI.previewInviteLink(token);
+            if (active) {
+              setPreview({
+                space_name: linkPreview.space_name,
+                inviter_name: linkPreview.role_name
+                  ? `Role: ${linkPreview.role_name}`
+                  : "Invite link",
+                invited_email: "you",
+                member_count: linkPreview.member_count,
+                channel_count: linkPreview.channel_count,
+                expires_at: linkPreview.expires_at ?? "",
+              });
+              setIsShareLink(true);
+              return;
+            }
+          } catch {
+            // fall through to readFailed
+          }
+        }
         if (active) setReadFailed(true);
       })
       .finally(() => {
@@ -63,7 +88,9 @@ export function SpaceInvitationRedemption() {
     setJoining(true);
     setError("");
     try {
-      const space: unknown = await spacesAPI.redeemInvitation(token);
+      const space: unknown = isShareLink
+        ? await spacesAPI.redeemInviteLink(token).then((res) => (res.pending ? res : res.space))
+        : await spacesAPI.redeemInvitation(token);
       await loadSpaces();
       const name = preview?.space_name ?? "the Space";
       if (isJoinPending(space) || !space || typeof space !== "object" || !("id" in space)) {

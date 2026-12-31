@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpToLine, MoreHorizontal, Play } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, MenuItem, MenuTrigger } from "@misty/ui";
-import { canMoveQueued, queuedDeadline } from "./queued_deadline";
-import type { OpenedQueueEntry } from "./queued_deadline";
+import { DropdownMenu, DropdownMenuContent, MenuItem, MenuTrigger } from "@misty-ui/desktop";
+import { canMoveQueued, queuedDeadline } from "./queuedDeadline";
+import type { OpenedQueueEntry } from "./queuedDeadline";
 
 export function QueueOrderMenu({
   entries,

@@ -4,14 +4,14 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { resolveSetting, useDevicePreferences } from "@/features/settings";
-import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
+import { useDoNotDisturb } from "@/shared/lib/doNotDisturb";
 import {
   severityEnabledForHost,
   useNotificationPreferences,
-} from "@/shared/lib/notification_preferences";
-import { setMasterAgentSoundsEnabled, useSoundPreferences } from "@/shared/lib/sound_preferences";
+} from "@/shared/lib/notificationPreferences";
+import { setMasterAgentSoundsEnabled, useSoundPreferences } from "@/shared/lib/soundPreferences";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { useAgentAccountId } from "@/features/agents/personal/agentAccount";
 
 export function hostAlerts() {
   const state = useDevicePreferences.getState().state;

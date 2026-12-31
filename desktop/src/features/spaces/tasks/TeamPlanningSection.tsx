@@ -5,10 +5,10 @@ import {
   SettingsRow,
   SettingsSection,
   Switch,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { estimateScales } from "@misty/work/tasks/estimates";
-import type { EstimateScale, TeamSetup } from "@misty/work/tasks/task_types";
-import type { tasksAPI } from "./tasks_api";
+import type { EstimateScale, TeamSetup } from "@misty/work/tasks/taskTypes";
+import type { tasksAPI } from "./tasksApi";
 
 const off = "off";
 const cycleLengths = [
@@ -16,6 +16,13 @@ const cycleLengths = [
   ...Array.from({ length: 8 }, (_, index) => ({
     value: String(index + 1),
     label: index ? `${index + 1} weeks` : "1 week",
+  })),
+];
+const monthsUntil = [
+  { value: "0", label: "Never" },
+  ...[1, 2, 3, 6, 9, 12].map((months) => ({
+    value: String(months),
+    label: months === 1 ? "After 1 month" : `After ${months} months`,
   })),
 ];
 const ownZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -149,6 +156,52 @@ export function TeamPlanningSection({
           </SettingsRow>
         </>
       ) : null}
+      <SettingsRow
+        label="Finish with the last subtask"
+        description="A task is done once its last subtask is."
+      >
+        <Switch
+          aria-label="Finish with the last subtask"
+          disabled={!manage}
+          checked={setup?.close_parents ?? false}
+          onCheckedChange={(close_parents) => change({ close_parents })}
+        />
+      </SettingsRow>
+      <SettingsRow
+        label="Finish subtasks with their task"
+        description="Subtasks that are still open are done with it."
+      >
+        <Switch
+          aria-label="Finish subtasks with their task"
+          disabled={!manage}
+          checked={setup?.close_subtasks ?? false}
+          onCheckedChange={(close_subtasks) => change({ close_subtasks })}
+        />
+      </SettingsRow>
+      <SettingsRow
+        label="Cancel stale tasks"
+        description="Open tasks nobody has touched. Those in a cycle or due later stay."
+      >
+        <OptionSelect
+          aria-label="Cancel stale tasks"
+          disabled={!manage}
+          value={String(setup?.close_after_months ?? 0)}
+          options={monthsUntil}
+          onValueChange={(months) => change({ close_after_months: Number(months) })}
+        />
+      </SettingsRow>
+      <SettingsRow
+        label="Archive finished tasks"
+        description="Done and canceled tasks. They can be restored."
+      >
+        <OptionSelect
+          aria-label="Archive finished tasks"
+          disabled={!manage}
+          value={String(setup?.archive_after_months ?? 0)}
+          options={monthsUntil}
+          onValueChange={(months) => change({ archive_after_months: Number(months) })}
+        />
+      </SettingsRow>
     </SettingsSection>
   );
 }

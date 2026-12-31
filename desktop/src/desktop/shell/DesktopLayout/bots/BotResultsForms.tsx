@@ -13,8 +13,8 @@ import {
   Text,
   TogglePills,
   notify,
-} from "@misty/ui";
-import type { BotDashboardTab, BotOutcomeEntry } from "@/features/agents/bot_results";
+} from "@misty-ui/desktop";
+import type { BotDashboardTab, BotOutcomeEntry } from "@/features/agents/botResults";
 import type { StoredBotRecord } from "@/features/sessions";
 
 /** Records what a review found, on top of what the Bot's own jobs say. */

@@ -11,19 +11,19 @@ import {
   type ReviewThreadAction,
   type ReviewReactionAction,
   type GithubCommentEdit,
-} from "@misty/ui";
-import { formatForgeError, relativeTime } from "@misty/work/git/forge_words";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+} from "@misty-ui/desktop";
+import { formatForgeError, relativeTime } from "@misty/work/git/forgeWords";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { ForgeMarkdown } from "./ForgeVisuals";
 import { PullRequestThreadDraftBar } from "./PullRequestThreadDraftBar";
 import { ReviewDraftButtons, useReviewDraftController } from "./ReviewDraftButtons";
-import { formatPullRequestThreadDraft, type ReviewDraftMode } from "./review_draft_prompts";
+import { formatPullRequestThreadDraft, type ReviewDraftMode } from "./reviewDraftPrompts";
 
-import { readGitLab, type GitLabScope, pageNumber } from "./gitlab_inline_review";
-import { pullRequestScope } from "./pull_request_scope";
-import { matchingThread } from "@misty/work/git/inline_threads";
-import type { ThreadDrafts, FocusedThread } from "./inline_review_threads";
+import { readGitLab, type GitLabScope, pageNumber } from "./gitlabInlineReview";
+import { pullRequestScope } from "./pullRequestScope";
+import { matchingThread } from "@misty/work/git/inlineThreads";
+import type { ThreadDrafts, FocusedThread } from "./inlineReviewThreads";
 
 type Row = PullRequestThread & { cursor: string | null; revision?: string };
 

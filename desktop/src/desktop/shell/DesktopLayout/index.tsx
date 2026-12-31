@@ -10,36 +10,36 @@ import {
 import { blockIfUnsaved } from "@/features/settings";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import { useWindowDockingLayout } from "@/features/app-windows";
-import { appZoomRenderScale, useAppZoomValue } from "@/shared/hooks/use_app_zoom";
-import { cn, Surface } from "@misty/ui";
+import { appZoomRenderScale, useAppZoomValue } from "@/shared/hooks/useAppZoom";
+import { cn, Surface } from "@misty-ui/desktop";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
-import { isTopEdgeDragPress } from "./window/window_chrome_drag";
-import { useDockingTransition } from "./panes/use_docking_transition";
+import { isTopEdgeDragPress } from "./window/windowChromeDrag";
+import { useDockingTransition } from "./panes/useDockingTransition";
 import { DesktopColors } from "@/features/app-windows";
 import { AppearanceShortcuts } from "./settings/AppearanceShortcuts";
 import { AccountIsland } from "./account/AccountIsland";
 import { AppNoticePublisher } from "@/setup/AppNoticePublisher";
 import { StandaloneRouteSurface } from "./panes/StandaloneRouteSurface";
 import * as styles from "./styles";
-import { useDesktopBootstrap } from "./startup/use_desktop_bootstrap";
-import { useDesktopFrameStyle } from "./window/use_desktop_frame_style";
-import { useDesktopRouteEffects } from "./startup/use_desktop_route_effects";
-import { useDesktopShortcuts } from "./use_desktop_shortcuts";
-import { SharedWaitingWatch } from "./build-page/shared/shared_waiting";
-import { useWorkSync } from "./build-page/work_sync";
-import { useBotChatsSync } from "./bots/bot_chats";
-import { useBotSync, useConversationSync } from "./build-page/workspaces/conversation_sync";
-import { useDesktopTitlebarGeometry } from "./window/use_desktop_titlebar_geometry";
-import { useDesktopWindowChrome } from "./window/use_desktop_window_chrome";
+import { useDesktopBootstrap } from "./startup/useDesktopBootstrap";
+import { useDesktopFrameStyle } from "./window/useDesktopFrameStyle";
+import { useDesktopRouteEffects } from "./startup/useDesktopRouteEffects";
+import { useDesktopShortcuts } from "./useDesktopShortcuts";
+import { SharedWaitingWatch } from "./build-page/shared/sharedWaiting";
+import { useWorkSync } from "./build-page/workSync";
+import { useBotChatsSync } from "./bots/botChats";
+import { useBotSync, useConversationSync } from "./build-page/workspaces/conversationSync";
+import { useDesktopTitlebarGeometry } from "./window/useDesktopTitlebarGeometry";
+import { useDesktopWindowChrome } from "./window/useDesktopWindowChrome";
 import {
   useOtherWindowsHiddenWhileAddingAccount,
   useSignedOutWindow,
-} from "./window/use_signed_out_window";
-import { useStrayBrowserPages } from "./startup/use_stray_browser_pages";
-import { useSettingsOverlay } from "./settings/use_settings_overlay";
+} from "./window/useSignedOutWindow";
+import { useStrayBrowserPages } from "./startup/useStrayBrowserPages";
+import { useSettingsOverlay } from "./settings/useSettingsOverlay";
 import { WindowsTitlebarControls } from "./window/WindowsTitlebarControls";
-import { useCaptionSlot } from "./window/use_caption_slot";
+import { useCaptionSlot } from "./window/useCaptionSlot";
 import { WorkspaceCanvas } from "./panes/WorkspaceCanvas";
 
 const CallDock = lazy(() =>
@@ -139,7 +139,7 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
         .catch(() => undefined);
     }, 300);
     const timer = window.setTimeout(() => {
-      void import("@/features/spaces/library/library_warmup")
+      void import("@/features/spaces/library/libraryWarmup")
         .then((mod) => mod.warmLibraryAll())
         .catch(() => undefined);
     }, 1500);
@@ -206,7 +206,7 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
       className={cn(
         "misty-docking-frame",
         "relative isolate grid h-full min-h-0 overflow-hidden",
-        "animate-[misty-fade-in_350ms_cubic-bezier(0.4,0,0.2,1)_both] motion-reduce:animate-none",
+        "animate-[misty-fade-in_350ms_cubic-bezier(0.4,0,0.2,1)_backwards] motion-reduce:animate-none",
         "transition-[grid-template-columns,grid-template-rows]",
         styles.navigatorMotionClass,
       )}

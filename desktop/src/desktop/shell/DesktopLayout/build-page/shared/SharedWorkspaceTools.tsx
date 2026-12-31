@@ -1,17 +1,25 @@
 import { useState, type ReactNode } from "react";
 import { FolderSearch } from "lucide-react";
-import { Button, EmptyState, ErrorState, notify, PaneLoading, Surface, Text } from "@misty/ui";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  notify,
+  PaneLoading,
+  Surface,
+  Text,
+} from "@misty-ui/desktop";
 import { sidePanelWidened, useSidePanel, WorkspaceToolsContext } from "@/features/agents";
 import { useWorkspaceViewShown } from "@/features/app-windows";
-import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updates";
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
-import { useFileCommands } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/use_file_commands";
-import { useWatchedCheckout } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/watch_checkout";
-import { useWorkspaceFileTarget } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_file_target";
-import { useVerifiedFolder } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder";
+import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkoutUpdates";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import { useFileCommands } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/useFileCommands";
+import { useWatchedCheckout } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/watchCheckout";
+import { useWorkspaceFileTarget } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspaceFileTarget";
+import { useVerifiedFolder } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceFolder";
 import { WorkspaceChangesPane } from "@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspaceChangesPane";
 import { WorkspaceFilesPane } from "@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspaceFilesPane";
-import { nativeProblem, sharedHere } from "./shared_native";
+import { nativeProblem, sharedHere } from "./sharedNative";
 
 const nothing = () => {};
 

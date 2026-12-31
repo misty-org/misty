@@ -1,4 +1,4 @@
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { browserAvailable } from "@/shared/platform/os";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
@@ -11,18 +11,18 @@ import {
   WorkspaceBrowserPaused,
   WorkspaceBrowserTabs,
   notify,
-} from "@misty/ui";
-import { validTerminalOrigin } from "./inspector_ports";
-import { confirmAction } from "@/shared/lib/confirm_action";
+} from "@misty-ui/desktop";
+import { validTerminalOrigin } from "./inspectorPorts";
+import { confirmAction } from "@/shared/lib/confirmAction";
 import { useBrowserRuntimeStore, useWorkspaceViewFocused } from "@/features/app-windows";
-import { useBrowserFind } from "@/features/browser/use_browser_find";
-import { useBrowserDisplay } from "@/features/browser/use_browser_display";
+import { useBrowserFind } from "@/features/browser/useBrowserFind";
+import { useBrowserDisplay } from "@/features/browser/useBrowserDisplay";
 import { useLocalPageGeometry, localPageKey } from "@/features/agents";
 import { BrowserNavigationButtons, usePresentedPageHost } from "@/features/browser";
-import { useBrowserWait } from "@/features/browser/use_browser_wait";
-import { usePreviewPage } from "./use_preview_page";
-import { usePreviewTarget } from "./preview_target";
-import { usePreviewCommands } from "./use_preview_commands";
+import { useBrowserWait } from "@/features/browser/useBrowserWait";
+import { usePreviewPage } from "./usePreviewPage";
+import { usePreviewTarget } from "./previewTarget";
+import { usePreviewCommands } from "./usePreviewCommands";
 
 import {
   type RecoveryContext,
@@ -31,8 +31,8 @@ import {
   type PreviewTabs,
   usePreviewHistory,
   verifyPreview,
-} from "./preview_history";
-import { sessionKey } from "./workspace_sessions";
+} from "./previewHistory";
+import { sessionKey } from "./workspaceSessions";
 
 function localPreviewPath(origin: string, raw: string) {
   const path = raw.trim();

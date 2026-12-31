@@ -1,7 +1,7 @@
-import { Button, Text } from "@misty/ui";
+import { Button, Text } from "@misty-ui/desktop";
 import { useEngineReadiness, type TerminalAgentId } from "@/features/agents";
-import { openHubSection } from "@/shared/lib/hub_route";
-import { ENGINE_IDS, engineSpec } from "@misty/work/engines/engine_names";
+import { openHubSection } from "@/shared/lib/hubRoute";
+import { ENGINE_IDS, engineSpec } from "@misty/work/engines/engineNames";
 
 function signInHint(engine: string): string {
   const agent = (ENGINE_IDS as readonly string[]).includes(engine) ? engineSpec(engine) : undefined;

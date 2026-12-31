@@ -1,26 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Badge, Button, Progress, Text, notify } from "@misty/ui";
-import { itemList } from "@misty/work/turns/turn_items";
+import { Badge, Button, Progress, Text, notify } from "@misty-ui/desktop";
+import { itemList } from "@misty/work/turns/turnItems";
 import type { GlobalAiMessage } from "@/features/agents/transcript";
-import { useTurnItems } from "@/features/agents/turns/turn_items_store";
+import { useTurnItems } from "@/features/agents/turns/turnItemsStore";
 import {
   executeApproveProposal,
   executeDeclineProposal,
   proposalGrantsPermission,
-} from "@/features/agents/proposals/agent_proposal_actions";
-import { useAgentProposalsStore } from "@/features/agents/proposals/agent_proposals_store";
+} from "@/features/agents/proposals/agentProposalActions";
+import { useAgentProposalsStore } from "@/features/agents/proposals/agentProposalsStore";
 import { openSettings } from "@/features/settings";
-import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audio_devices";
-import { downloadModel, useModelDownload } from "@/native/speech_models";
+import { useSavedInputDevice, useSavedSpeaker } from "@/shared/lib/audioDevices";
+import { downloadModel, useModelDownload } from "@/native/speechModels";
 import { invoke } from "@/native/invoke";
 import { createHooks } from "@/shared/lib/seams";
-import { callModelId, readCallHearing, understand } from "./call_speech_model";
-import { openCallEar, type CallEar } from "./call_ear";
-import { takeMicrophone } from "./call_microphone";
-import { CallVoice } from "./call_voice";
-import { useSavedCallVoice, type VoiceChoice } from "./call_voice_setting";
-import { answerToProposal, briefOf, isEcho, openingOf, wordsHeard } from "./call_words";
+import { callModelId, readCallHearing, understand } from "./callSpeechModel";
+import { openCallEar, type CallEar } from "./callEar";
+import { takeMicrophone } from "./callMicrophone";
+import { CallVoice } from "./callVoice";
+import { useSavedCallVoice, type VoiceChoice } from "./callVoiceSetting";
+import { answerToProposal, briefOf, isEcho, openingOf, wordsHeard } from "./callWords";
 import { VoiceCallControls } from "./VoiceCallControls";
 
 interface Caption {

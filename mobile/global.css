@@ -1,5 +1,5 @@
 @import "tailwindcss";
 @import "uniwind";
-@import "@misty/ui-native/theme.css";
+@import "@misty-ui/mobile/theme.css";
 
-@source "../../misty-ui/native/src";
+@source "../../misty-ui/mobile/src";

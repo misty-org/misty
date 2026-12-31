@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Plus, X } from "lucide-react";
-import { ChoiceGroup, EmptyState, FramedBar, IconButton, Text } from "@misty/ui";
-import { TerminalView } from "@/features/agents/work_screens";
+import { ChoiceGroup, EmptyState, FramedBar, IconButton, Text } from "@misty-ui/desktop";
+import { TerminalView } from "@/features/agents/workScreens";
 import {
   connectMachineTerminal,
   dropMachineTerminal,
@@ -9,8 +9,8 @@ import {
   newMachineTerminal,
   showMachineTerminal,
   useMachineTerminals,
-} from "./machine_terminal";
-import { useMachineAction, type MachineChat } from "./use_machine";
+} from "./machineTerminalHelpers";
+import { useMachineAction, type MachineChat } from "./useMachine";
 
 /** A shell inside a chat's computer. */
 export function MachineTerminal({ chat, on }: { chat: MachineChat; on: boolean }) {

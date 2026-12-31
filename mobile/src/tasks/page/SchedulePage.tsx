@@ -1,11 +1,20 @@
-import { reschedule, spanWords, taskSpan } from "@misty/work/tasks/task_moves";
-import type { SpaceTask } from "@misty/work/tasks/task_types";
-import { addDays, BottomSheet, Button, dayString, MonthGrid, TaskTimeline, type DayString, type ScheduledTask } from "@misty/ui-native";
+import { reschedule, spanWords, taskSpan } from "@misty/work/tasks/taskMoves";
+import type { SpaceTask } from "@misty/work/tasks/taskTypes";
+import {
+  addDays,
+  BottomSheet,
+  Button,
+  dayString,
+  MonthGrid,
+  TaskTimeline,
+  type DayString,
+  type ScheduledTask,
+} from "@misty-ui/mobile";
 import { useMemo, useState, type ReactElement } from "react";
 import { View } from "react-native";
-import { useChats } from "@/model/chat_store";
-import { changeTask, useTasks } from "@/model/task_store";
-import type { TasksPage } from "./use_tasks_page";
+import { useChats } from "@/model/chatStore";
+import { changeTask, useTasks } from "@/model/taskStore";
+import type { TasksPage } from "./useTasksPage";
 
 /** The open view's tasks that have days, as bars. */
 function useScheduled({ viewed, display: { includeSubtasks } }: TasksPage) {
@@ -13,24 +22,48 @@ function useScheduled({ viewed, display: { includeSubtasks } }: TasksPage) {
   const people = useChats((state) => state.people);
   return useMemo(() => {
     const childrenOf = new Map<string, string[]>();
-    if (!includeSubtasks) for (const { parent_task_id: parent, key, title } of known) if (parent) childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), `${key} ${title}`]);
+    if (!includeSubtasks)
+      for (const { parent_task_id: parent, key, title } of known)
+        if (parent) childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), `${key} ${title}`]);
     return viewed.flatMap((task): ScheduledTask[] => {
       const span = task.archived_at ? undefined : taskSpan(task);
       if (!span) return [];
       const assignee = people.find((person) => person.id === task.assignee_user_id)?.name;
-      return [{ id: task.id, taskKey: task.key, title: task.title, status: task.status, start: span.from, end: span.to, children: childrenOf.get(task.id), detail: [spanWords(span), assignee].filter(Boolean).join(", ") }];
+      return [
+        {
+          id: task.id,
+          taskKey: task.key,
+          title: task.title,
+          status: task.status,
+          start: span.from,
+          end: span.to,
+          children: childrenOf.get(task.id),
+          detail: [spanWords(span), assignee].filter(Boolean).join(", "),
+        },
+      ];
     });
   }, [includeSubtasks, known, people, viewed]);
 }
 
 /** The open view's tasks over the weeks around today. */
-export function SchedulePage({ page, header, room }: { page: TasksPage; header: ReactElement; room: number }) {
+export function SchedulePage({
+  page,
+  header,
+  room,
+}: {
+  page: TasksPage;
+  header: ReactElement;
+  room: number;
+}) {
   const items = useScheduled(page);
   const { viewed, picked } = page;
   const [from, setFrom] = useState<DayString>(() => dayString(addDays(new Date(), -14)));
   const [picking, setPicking] = useState(false);
   const [month, setMonth] = useState<DayString>(from);
-  const order = () => [...items].sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end)).flatMap((item): SpaceTask[] => viewed.filter((task) => task.id === item.id));
+  const order = () =>
+    [...items]
+      .sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end))
+      .flatMap((item): SpaceTask[] => viewed.filter((task) => task.id === item.id));
   const close = () => setPicking(false);
   return (
     <View className="flex-1">
@@ -59,7 +92,20 @@ export function SchedulePage({ page, header, room }: { page: TasksPage; header: 
               }
         }
       />
-      <BottomSheet open={picking} onClose={close} title="Start the timeline on" footer={<Button size="lg" variant="secondary" label="Cancel" onPress={close} className="mx-3 mt-2" />}>
+      <BottomSheet
+        open={picking}
+        onClose={close}
+        title="Start the timeline on"
+        footer={
+          <Button
+            size="lg"
+            variant="secondary"
+            label="Cancel"
+            onPress={close}
+            className="mx-3 mt-2"
+          />
+        }
+      >
         <MonthGrid
           month={month}
           onMonthChange={setMonth}

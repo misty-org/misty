@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import type { FormEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -59,10 +59,10 @@ vi.mock("./SpaceChatPicker", () => ({
   ),
 }));
 
-import { useChatSuggestions } from "@/features/spaces/chat/hooks/use_chat_suggestions";
-import { useComposerInput } from "@/features/spaces/chat/hooks/use_composer_input";
+import { useChatSuggestions } from "@/features/spaces/chat/hooks/useChatSuggestions";
+import { useComposerInput } from "@/features/spaces/chat/hooks/useComposerInput";
 import { SpaceChatComposer } from "./SpaceChatComposer";
-import { useSpaceChatDraft, type SpaceChatDraft } from "./use_space_chat_draft";
+import { useSpaceChatDraft, type SpaceChatDraft } from "./useSpaceChatDraft";
 
 const members = [
   { user_id: "me", name: "Me", email: "me@example.com" },

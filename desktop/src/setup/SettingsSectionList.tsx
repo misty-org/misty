@@ -1,6 +1,6 @@
 import { MistyCommandRow } from "@/desktop/shell/DesktopLayout/build-page/list/MistyCommandRow";
 import type { ComponentType } from "react";
-import type { settingsSectionIds } from "./settings_sections";
+import type { settingsSectionIds } from "./settingsSections";
 import {
   AlertKindsSection,
   AccountRemovalSection,
@@ -43,8 +43,8 @@ import { NetworkSection } from "@/features/engine-config/network";
 import { MaintenanceSection } from "@/desktop/shell/DesktopLayout/settings/MaintenanceSection";
 import { WorktreesSettingsPage } from "@/desktop/shell/DesktopLayout/build-page/WorktreeSettingsPage";
 import { ModelRoutingSection } from "@/features/agents/routing";
-import { ModelSelectionGuideSection } from "@/features/settings/settings_sections";
-import { ShellSettingsSection } from "@/features/settings/settings_sections";
+import { ModelSelectionGuideSection } from "@/features/settings/settingsSections";
+import { ShellSettingsSection } from "@/features/settings/settingsSections";
 import { DiagnosticsSection } from "@/features/engine-config/performance";
 import {
   DesktopSettingsSection,

@@ -1,10 +1,10 @@
-import { isPdf } from "@misty/work/files/file_kinds";
+import { isPdf } from "@misty/work/files/fileKinds";
 import { Directory, File, FileMode, Paths } from "expo-file-system";
 import { createVideoPlayer, type VideoThumbnail } from "expo-video";
 import { useEffect, useState } from "react";
-import { privateFolder } from "@/model/private_folder";
-import { latest, useLibrary } from "@/model/library_store";
-import type { FileVersion, LibraryFile } from "@/model/library_types";
+import { privateFolder } from "@/model/privateFolder";
+import { latest, useLibrary } from "@/model/libraryStore";
+import type { FileVersion, LibraryFile } from "@/model/libraryTypes";
 import { OfficeFile, drawPdfPage, drawSheet } from "../../modules/office";
 import { shownWith, type Shown } from "./kinds";
 

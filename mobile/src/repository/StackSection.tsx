@@ -1,7 +1,12 @@
-import { formatForgeError, prStateLabel } from "@misty/work/git/forge_words";
-import type { ForgePullRequest } from "@misty/work/git/repository_types";
-import { stackFailure, stackMatches, stackPending, stackUnread } from "@misty/work/git/stack_review";
-import { isOfflineError } from "@misty/work/project/remote_project_error";
+import { formatForgeError, prStateLabel } from "@misty/work/git/forgeWords";
+import type { ForgePullRequest } from "@misty/work/git/repositoryTypes";
+import {
+  stackFailure,
+  stackMatches,
+  stackPending,
+  stackUnread,
+} from "@misty/work/git/stackReview";
+import { isOfflineError } from "@misty/work/project/remoteProjectError";
 import {
   allowsSinglePullRequestMerge,
   mayChangeStack,
@@ -15,28 +20,49 @@ import {
   type GitHubPRMergeMethod,
   type PullRequestStack,
   type StackAction,
-} from "@misty/ui/review";
-import { Button, ChoiceGroup, ConfirmSheet, GroupRow, Notice, RowGroup, SectionHeading, Text } from "@misty/ui-native";
+} from "@misty-ui/shared/review";
+import {
+  Button,
+  ChoiceGroup,
+  ConfirmSheet,
+  GroupRow,
+  Notice,
+  RowGroup,
+  SectionHeading,
+  Text,
+} from "@misty-ui/mobile";
 import { Clock, GitMerge, GitPullRequestArrow } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { projectChanged, useProjectRead } from "@/workspaces/project_reads";
+import { projectChanged, useProjectRead } from "@/workspaces/projectReads";
 import { useAsked } from "@/model/asked";
-import { requirePresenceStepUp } from "@/model/presence_lock";
+import { requirePresenceStepUp } from "@/model/presenceLock";
 import { useWorkspace } from "./AskedPage";
-import { providerOf } from "./forge_item";
-import { forgeAt, targetOf } from "./review_store";
+import { providerOf } from "./forgeItem";
+import { forgeAt, targetOf } from "./reviewStore";
 
 /** The pull requests that build on each other with this one, and whether it can still merge alone. */
 export function useStack(folder: string | undefined, pull: ForgePullRequest | undefined) {
-  const github = pull?.headSha && providerOf(pull) === "GitHub" ? { number: pull.number, url: pull.url, headSha: pull.headSha } : undefined;
-  const read = useProjectRead(folder ?? "", folder && github ? `stack ${github.url} ${github.headSha}` : undefined, async () => ({
-    stack: github && folder ? await forgeAt(folder).readPullRequestStack(targetOf(github)) : null,
-  }));
+  const github =
+    pull?.headSha && providerOf(pull) === "GitHub"
+      ? { number: pull.number, url: pull.url, headSha: pull.headSha }
+      : undefined;
+  const read = useProjectRead(
+    folder ?? "",
+    folder && github ? `stack ${github.url} ${github.headSha}` : undefined,
+    async () => ({
+      stack: github && folder ? await forgeAt(folder).readPullRequestStack(targetOf(github)) : null,
+    }),
+  );
   const stack = read.answer?.stack;
   // Merging one out of a stack can break the others, so it waits until this is known.
   const problem = stack && pull && !stackMatches(stack, pull) ? stackUnread : read.problem;
-  const single = allowsSinglePullRequestMerge({ supportsStackActions: Boolean(github), hasStack: Boolean(stack), stackPending: stack === undefined, stackError: problem ?? null });
+  const single = allowsSinglePullRequestMerge({
+    supportsStackActions: Boolean(github),
+    hasStack: Boolean(stack),
+    stackPending: stack === undefined,
+    stackError: problem ?? null,
+  });
   return { github: Boolean(github), stack, problem, single, reload: read.reload };
 }
 
@@ -60,7 +86,8 @@ export function StackSection({ folder, workspaceId, pull, stack, onOpen, onMerge
   const close = () => setAsking((now) => now && { ...now, open: false });
 
   const change = async (action: StackAction, method: GitHubPRMergeMethod | null) => {
-    if (action === "rebase") await requirePresenceStepUp("Confirm rewriting the branches of this stack");
+    if (action === "rebase")
+      await requirePresenceStepUp("Confirm rewriting the branches of this stack");
     const { headSha } = pull;
     if (!headSha) return;
     const forge = forgeAt(folder);
@@ -70,16 +97,30 @@ export function StackSection({ folder, workspaceId, pull, stack, onOpen, onMerge
       if (action === "rebase") {
         const done = await forge.rebasePullRequestStack(target, stack);
         if (done !== "rebased" && done !== "unchanged") throw new Error("");
-        setSaid({ text: done === "rebased" ? `Rebased stack #${stack.number} onto ${stack.base}.` : `Stack #${stack.number} was already up to date.` });
+        setSaid({
+          text:
+            done === "rebased"
+              ? `Rebased stack #${stack.number} onto ${stack.base}.`
+              : `Stack #${stack.number} was already up to date.`,
+        });
       } else {
-        const done = action === "merge" && method ? await forge.mergePullRequestStack(target, stack, method) : await forge.autoMergePullRequestStack(target, stack, method, action === "enable");
+        const done =
+          action === "merge" && method
+            ? await forge.mergePullRequestStack(target, stack, method)
+            : await forge.autoMergePullRequestStack(target, stack, method, action === "enable");
         if (done === "merged") onMerged();
-        else if (done === "enabled" || done === "disabled") setSaid({ text: `Stack auto-merge ${done} through #${number}.` });
+        else if (done === "enabled" || done === "disabled")
+          setSaid({ text: `Stack auto-merge ${done} through #${number}.` });
         else setSaid({ text: stackPending, bad: true });
       }
     } catch (error) {
       // What GitHub did isn't known, so the sheet closes and nothing is tried again before it is read.
-      setSaid({ text: isOfflineError(error) ? formatForgeError(error, "") : stackFailure(formatForgeError(error, ""), action === "rebase"), bad: true });
+      setSaid({
+        text: isOfflineError(error)
+          ? formatForgeError(error, "")
+          : stackFailure(formatForgeError(error, ""), action === "rebase"),
+        bad: true,
+      });
     } finally {
       projectChanged(folder);
     }
@@ -87,29 +128,64 @@ export function StackSection({ folder, workspaceId, pull, stack, onOpen, onMerge
   return (
     <View className="gap-2">
       <SectionHeading title={`Stack #${stack.number}`} count={stack.layers.length} />
-      <RowGroup note={armed ? `Auto-merge is enabled through #${number} into ${stack.base}.` : blocker ? stackBlockers[blocker] : `Into ${stack.base} from ${layers.map((layer) => `#${layer.number}`).join(", ")}`}>
+      <RowGroup
+        note={
+          armed
+            ? `Auto-merge is enabled through #${number} into ${stack.base}.`
+            : blocker
+              ? stackBlockers[blocker]
+              : `Into ${stack.base} from ${layers.map((layer) => `#${layer.number}`).join(", ")}`
+        }
+      >
         {[...stack.layers].reverse().map((layer) => (
           <GroupRow
             key={layer.number}
             label={`#${layer.number} ${layer.title || layer.headBranch}`}
             line={layer.number === number ? "This pull request" : undefined}
-            value={prStateLabel({ state: layer.state, isDraft: layer.isDraft && layer.state === "open" })}
+            value={prStateLabel({
+              state: layer.state,
+              isDraft: layer.isDraft && layer.state === "open",
+            })}
             onPress={layer.number === number ? undefined : () => onOpen(layer.number)}
           />
         ))}
       </RowGroup>
       <View className="gap-2 px-3">
-        {rebase?.blocker ? <Text size="meta" tone="muted" className="px-1">{rebase.blocker}</Text> : null}
+        {rebase?.blocker ? (
+          <Text size="meta" tone="muted" className="px-1">
+            {rebase.blocker}
+          </Text>
+        ) : null}
         {said ? <Notice tone={said.bad ? "error" : "default"} message={said.text} /> : null}
         {pull.state.toLowerCase() === "open" ? (
           <View className="flex-row flex-wrap justify-end gap-2">
-            {rebase ? <Button icon={GitPullRequestArrow} label="Rebase stack" disabled={Boolean(rebase.blocker)} onPress={() => ask("rebase")} /> : null}
+            {rebase ? (
+              <Button
+                icon={GitPullRequestArrow}
+                label="Rebase stack"
+                disabled={Boolean(rebase.blocker)}
+                onPress={() => ask("rebase")}
+              />
+            ) : null}
             {armed ? (
               <Button label="Cancel stack auto-merge" onPress={() => ask("disable")} />
             ) : (
               <>
-                {autoMerge === false ? <Button icon={Clock} label={`Auto-merge through #${number}`} disabled={Boolean(blocker)} onPress={() => ask("enable")} /> : null}
-                <Button icon={GitMerge} variant="primary" label={`Merge through #${number}`} disabled={Boolean(blocker)} onPress={() => ask("merge")} />
+                {autoMerge === false ? (
+                  <Button
+                    icon={Clock}
+                    label={`Auto-merge through #${number}`}
+                    disabled={Boolean(blocker)}
+                    onPress={() => ask("enable")}
+                  />
+                ) : null}
+                <Button
+                  icon={GitMerge}
+                  variant="primary"
+                  label={`Merge through #${number}`}
+                  disabled={Boolean(blocker)}
+                  onPress={() => ask("merge")}
+                />
               </>
             )}
           </View>
@@ -152,13 +228,23 @@ function ChangeStack({
   onConfirm: (method: GitHubPRMergeMethod | null) => Promise<void>;
 }) {
   const { computer } = useWorkspace(workspaceId);
-  const options = useAsked(computer?.id, "pulls.merge.options", open ? { workspace: workspaceId } : undefined);
+  const options = useAsked(
+    computer?.id,
+    "pulls.merge.options",
+    open ? { workspace: workspaceId } : undefined,
+  );
   const [choice, setChoice] = useState<GitHubPRMergeMethod>();
   const { methods, selected, unavailable } = mergeChoices(options.answer, choice);
   const needsMethod = action === "merge" || action === "enable";
   const words = stackWords(action, stack, pull.number, pull.url.replace(/\/pull\/\d+$/, ""));
   const may = mayChangeStack(options.answer);
-  const why = !options.answer ? options.problem && stackPermission.unread : !may ? stackPermission.none : needsMethod && unavailable ? stackPermission.noMethod : undefined;
+  const why = !options.answer
+    ? options.problem && stackPermission.unread
+    : !may
+      ? stackPermission.none
+      : needsMethod && unavailable
+        ? stackPermission.noMethod
+        : undefined;
   return (
     <ConfirmSheet
       open={open}
@@ -170,21 +256,37 @@ function ChangeStack({
       disabled={!options.answer || Boolean(why)}
       onConfirm={() => onConfirm(needsMethod ? selected : null)}
     >
-      {words.warning ? <Text size="meta" tone="waiting" className="px-1">{words.warning}</Text> : null}
+      {words.warning ? (
+        <Text size="meta" tone="waiting" className="px-1">
+          {words.warning}
+        </Text>
+      ) : null}
       <View className="gap-2 px-1">
         {layers.map((layer) => (
           <View key={layer.number}>
             <Text weight="medium">{`#${layer.number} ${layer.title}`}</Text>
-            <Text size="meta" tone="muted">{`${layer.headBranch} at ${action === "rebase" ? layer.headSha : layer.headSha.slice(0, 12)}`}</Text>
+            <Text
+              size="meta"
+              tone="muted"
+            >{`${layer.headBranch} at ${action === "rebase" ? layer.headSha : layer.headSha.slice(0, 12)}`}</Text>
           </View>
         ))}
       </View>
       {why ? (
-        <Text size="meta" tone="waiting" className="px-1">{why}</Text>
+        <Text size="meta" tone="waiting" className="px-1">
+          {why}
+        </Text>
       ) : !options.answer ? (
-        <Text size="meta" tone="muted" className="px-1">Checking stack permissions</Text>
+        <Text size="meta" tone="muted" className="px-1">
+          Checking stack permissions
+        </Text>
       ) : needsMethod && methods.length > 1 ? (
-        <ChoiceGroup label="Merge method" value={selected} options={methods.map((value) => ({ value, label: mergeMethodLabels[value] }))} onChange={setChoice} />
+        <ChoiceGroup
+          label="Merge method"
+          value={selected}
+          options={methods.map((value) => ({ value, label: mergeMethodLabels[value] }))}
+          onChange={setChoice}
+        />
       ) : null}
     </ConfirmSheet>
   );

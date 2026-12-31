@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -20,13 +20,13 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
 vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: { id: auth.id } }),
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: vi.fn(),
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
 import { CreateEditConversationDialog } from "./sidebar/CreateEditConversationDialog";
 
 beforeEach(() => {

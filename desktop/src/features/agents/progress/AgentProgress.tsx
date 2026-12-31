@@ -1,6 +1,6 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import type { AiProgressItem } from "@misty/work/runs/invocation_types";
+import type { AiProgressItem } from "@misty/work/runs/invocationTypes";
 import {
   CodeText,
   Text,
@@ -12,7 +12,7 @@ import {
   TurnFold,
   TurnPictures,
   type TurnPicture,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Fold } from "./WorkGroup";
 import {
   EngineThinking,
@@ -24,7 +24,7 @@ import {
   toolLabel,
   type ProgressStep,
   type ProgressTool,
-} from "@misty/work/progress/progress_timeline";
+} from "@misty/work/progress/progressTimeline";
 import {
   failureLine,
   LATEST_STEPS,
@@ -34,14 +34,14 @@ import {
   stepView,
   type NoteEntry,
   type StepEntry,
-} from "@misty/work/progress/step_view";
-import { usageLimitNotice, usageLimitNotices } from "@misty/work/progress/usage_limits";
-import { ProjectFolder } from "./project_folder";
+} from "@misty/work/progress/stepView";
+import { usageLimitNotice, usageLimitNotices } from "@misty/work/progress/usageLimits";
+import { ProjectFolder } from "./projectFolder";
 import { hasToolPayload, ToolPayloadViewer } from "./payload/ToolPayloadViewer";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
-import { useStepFold } from "@/features/agents/conversations/view/all_steps";
+import { useStepFold } from "@/features/agents/conversations/view/allSteps";
 import { ImageGenerationCard } from "./ImageGenerationCard";
-import { isImageGenerationTool } from "./image_generation";
+import { isImageGenerationTool } from "./imageGeneration";
 
 type Thinking = { text: string; answering: boolean };
 
@@ -195,7 +195,7 @@ function Step({ step }: { step: ProgressStep }) {
   const [asked, setAsked] = useState(false);
   const outputId = useId();
   const view = stepView(step, useContext(ProjectFolder));
-  const { kind, verb, said, target, path, lines, end, running, failed } = view;
+  const { kind, verb, said, target, path, lines, end, running, failed, stopped } = view;
   const opens = hasStepOutput(step);
   const { open, setOpen } = useStepFold(false);
   const showBody = asked || open;
@@ -219,7 +219,7 @@ function Step({ step }: { step: ProgressStep }) {
         target={path ? <ToolPath path={target} /> : target || undefined}
         meta={meta}
         state={running ? "running" : failed ? "failed" : "done"}
-        under={failed ? failureLine(step) : undefined}
+        under={failed || stopped ? failureLine(step) : undefined}
         open={opens ? open : undefined}
         onToggle={opens ? () => show(!open) : undefined}
         controls={opens ? outputId : undefined}
@@ -244,7 +244,7 @@ function stepOutput(step: ProgressStep): ReactNode {
   if (state === "failed")
     parts.push(
       <Text key="why" wrap tone="muted">
-        {usageLimitNotice(error) ?? (error || stepNotFinished)}
+        {usageLimitNotice(error) ?? (error || (step.stopped ? failureLine(step) : stepNotFinished))}
       </Text>,
     );
   if (activity?.rows?.length)

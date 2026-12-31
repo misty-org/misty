@@ -1,9 +1,9 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useEffect, useState } from "react";
-import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { useAgentAccountId } from "@/features/agents/personal/agentAccount";
 import { startLocalToolHost } from "@/features/agents/tools/host";
 import { startLocalRunWork } from "@/features/agents/tools";
-import { followChatPages } from "@/features/agents/tabs/chat_pages";
+import { followChatPages } from "@/features/agents/tabs/chatPages";
 import { isHostWindow, onHostWindow } from "@/features/app-windows";
 
 function useHostWindow() {

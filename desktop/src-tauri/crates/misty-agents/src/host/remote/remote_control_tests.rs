@@ -761,7 +761,7 @@ fn the_phone_answers_steers_and_stops_what_the_app_started_but_nobody_elses() {
             env: vec![("PATH".into(), "/usr/bin:/bin".into())],
             resume: None,
             selection: Default::default(),
-            policy: crate::engine::adapter::RuntimePolicy::of(
+            policy: crate::engine::harness::RuntimePolicy::of(
                 crate::engine::modes::MistyMode::Supervised,
                 false,
             ),

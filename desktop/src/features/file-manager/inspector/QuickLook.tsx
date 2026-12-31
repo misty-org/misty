@@ -1,4 +1,4 @@
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@misty/ui";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@misty-ui/desktop";
 import { FilePreview } from "./FilePreview";
 import type { FileItem } from "@/features/file-manager/model";
 

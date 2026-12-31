@@ -10,18 +10,18 @@ import {
   MenuTrigger,
   notify,
   usePointerReorder,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   memberOf,
   orderAfterMove,
   type SharedTurn,
   type SharedWorkspace,
-} from "@misty/work/spaces/shared_workspaces";
+} from "@misty/work/spaces/sharedWorkspaces";
 import { errorText } from "@/shared/lib/format";
 import { SharedFace } from "./SharedFaces";
-import { sharedWorkspacesAPI } from "./shared_api";
-import { useSpacePeople } from "./shared_people";
-import { keepQueueOrder, loadSharedQueue } from "./shared_store";
+import { sharedWorkspacesAPI } from "./sharedApi";
+import { useSpacePeople } from "./sharedPeople";
+import { keepQueueOrder, loadSharedQueue } from "./sharedStore";
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 

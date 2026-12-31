@@ -1,5 +1,5 @@
-import { EmptyState, PaneLoading } from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { EmptyState, PaneLoading } from "@misty-ui/desktop";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { TasksPage, type TasksPageProps } from "./TasksPage";
 

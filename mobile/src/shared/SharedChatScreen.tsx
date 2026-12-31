@@ -1,9 +1,14 @@
-import { withReplyQuote, splitReplyQuote } from "@misty/work/conversation/reply_quote";
-import { engineName } from "@misty/work/engines/engine_names";
-import { isPlainSharedQuestion } from "@misty/work/spaces/shared_questions";
-import { memberOf, type SharedTurn, type SharedTurnReaction, type SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
-import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/upload_limits";
-import { questionWaiting } from "@misty/work/turns/turn_view";
+import { withReplyQuote, splitReplyQuote } from "@misty/work/conversation/replyQuote";
+import { engineName } from "@misty/work/engines/engineNames";
+import { isPlainSharedQuestion } from "@misty/work/spaces/sharedQuestions";
+import {
+  memberOf,
+  type SharedTurn,
+  type SharedTurnReaction,
+  type SharedWorkspace,
+} from "@misty/work/spaces/sharedWorkspaces";
+import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/uploadLimits";
+import { questionWaiting } from "@misty/work/turns/turnView";
 import {
   ActionSheet,
   Button,
@@ -23,7 +28,7 @@ import {
   Text,
   TypingLine,
   afterSheet,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
 import { Copy, CopyPlus, Plus, Reply, SmilePlus } from "lucide-react-native";
@@ -32,16 +37,16 @@ import { ScrollView, View } from "react-native";
 import { EmojiChoice } from "@/chats/EmojiChoice";
 import { Face } from "@/chats/Face";
 import { kindOf, sizeText } from "@/library/kinds";
-import { useAgents } from "@/model/agent_store";
+import { useAgents } from "@/model/agentStore";
 import { useDoing } from "@/model/asked";
-import { me } from "@/model/chat_store";
-import { useDraftFiles } from "@/model/draft_files";
-import { useOnScreen } from "@/model/on_screen";
+import { me } from "@/model/chatStore";
+import { useDraftFiles } from "@/model/draftFiles";
+import { useOnScreen } from "@/model/onScreen";
 import { reasonOf } from "@/model/reason";
-import { sharedTypingKey, useShared } from "@/model/shared_store";
-import { chatOrder, turnOfShared } from "@/model/shared_turns";
+import { sharedTypingKey, useShared } from "@/model/sharedStore";
+import { chatOrder, turnOfShared } from "@/model/sharedTurns";
 import { useStore } from "@/model/store";
-import { readTurn } from "@/model/turn_reading";
+import { readTurn } from "@/model/turnReading";
 import { say } from "@/notices/passing";
 import { DraftFiles, useFilePicks, useFilesOf } from "@/shell/DraftFiles";
 import { MessageBox } from "@/shell/MessageBox";
@@ -49,23 +54,46 @@ import type { Pages, PagesNavigation } from "@/shell/pages";
 import { ApprovalAsk, QuestionAsk } from "@/work/Asks";
 import { Closed } from "@/work/Closed";
 import { Turn } from "@/work/Turn";
-import { useFollowing } from "@/work/use_following";
+import { useFollowing } from "@/work/useFollowing";
 import { CopySharedChatSheet } from "./CopySharedChatSheet";
 import { nameTo, usePersonOf } from "./people";
 import { SharedFaces } from "./SharedFaces";
 import { SharedQueue } from "./SharedQueue";
 import { Stopped } from "./Stopped";
-import { useSharedWorkspace } from "./use_shared";
+import { useSharedWorkspace } from "./useShared";
 
 /** One chat of a shared workspace. Everyone reads it, and whoever finished joining writes in it. */
-export function SharedChatScreen({ route, navigation }: NativeStackScreenProps<Pages, "SharedChat">) {
+export function SharedChatScreen({
+  route,
+  navigation,
+}: NativeStackScreenProps<Pages, "SharedChat">) {
   const { spaceId, workspaceId, id } = route.params;
   const { workspace, loaded, problem } = useSharedWorkspace(spaceId, workspaceId);
-  if (workspace) return <Opened key={workspaceId} workspace={workspace} chatId={id} navigation={navigation} onStarted={(chatId) => navigation.setParams({ id: chatId })} />;
+  if (workspace)
+    return (
+      <Opened
+        key={workspaceId}
+        workspace={workspace}
+        chatId={id}
+        navigation={navigation}
+        onStarted={(chatId) => navigation.setParams({ id: chatId })}
+      />
+    );
   return (
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader title="Chat" onBack={navigation.goBack} />
-      {loaded ? <EmptyState title="This workspace isn’t available" line="It was removed, or you aren’t in its Space anymore." /> : <PaneLoading label="Opening the chat" problem={problem} onRetry={() => void useShared.getState().load(spaceId)} />}
+      {loaded ? (
+        <EmptyState
+          title="This workspace isn’t available"
+          line="It was removed, or you aren’t in its Space anymore."
+        />
+      ) : (
+        <PaneLoading
+          label="Opening the chat"
+          problem={problem}
+          onRetry={() => void useShared.getState().load(spaceId)}
+        />
+      )}
     </View>
   );
 }
@@ -137,7 +165,17 @@ function SharedChatComposerBox({
   );
 }
 
-function Opened({ workspace, chatId, navigation, onStarted }: { workspace: SharedWorkspace; chatId?: string; navigation: PagesNavigation; onStarted: (chatId: string) => void }) {
+function Opened({
+  workspace,
+  chatId,
+  navigation,
+  onStarted,
+}: {
+  workspace: SharedWorkspace;
+  chatId?: string;
+  navigation: PagesNavigation;
+  onStarted: (chatId: string) => void;
+}) {
   const { id: workspaceId, space_id: spaceId } = workspace;
   const chat = useShared((state) => state.chats[workspaceId]?.find((item) => item.id === chatId));
   const read = useShared((state) => (chatId ? state.turns[chatId] : undefined));
@@ -146,7 +184,17 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
   const reactionsByTurn = useShared((state) => state.reactions);
   const typingKey = sharedTypingKey(workspaceId, chatId ?? "");
   const typingByUser = useShared((state) => state.typing[typingKey] ?? noTyping);
-  const { loadTurns, loadOlder, loadReactions, toggleReaction, sendTyping, ask, cancel, answerTurn, answerTeammateQuestion } = useShared.getState();
+  const {
+    loadTurns,
+    loadOlder,
+    loadReactions,
+    toggleReaction,
+    sendTyping,
+    ask,
+    cancel,
+    answerTurn,
+    answerTeammateQuestion,
+  } = useShared.getState();
   const computers = useStore((state) => state.computers);
   const personOf = usePersonOf();
   const { doing, problem, run } = useDoing();
@@ -214,7 +262,9 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
   const mine = memberOf(workspace, me);
   const archived = Boolean(workspace.archived_at);
   const running = queue.find((turn) => turn.state === "running");
-  const activeTurn = turns.find((turn) => turn.state === "running") ?? (running?.chat_id === chatId ? running : undefined);
+  const activeTurn =
+    turns.find((turn) => turn.state === "running") ??
+    (running?.chat_id === chatId ? running : undefined);
   const myRunning = activeTurn && activeTurn.user_id === me ? activeTurn : undefined;
   const teammateRunning = activeTurn && activeTurn.user_id !== me ? activeTurn : undefined;
   const activeReading = myRunning
@@ -223,22 +273,25 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
       ? readTurn(turnOfShared(teammateRunning, personOf(teammateRunning.user_id).name))
       : undefined;
   const approval = myRunning && activeReading?.live ? activeReading.body.approvals[0] : undefined;
-  const question = myRunning && activeReading?.live ? activeReading.view?.questions.find(questionWaiting) : undefined;
+  const question =
+    myRunning && activeReading?.live
+      ? activeReading.view?.questions.find(questionWaiting)
+      : undefined;
   const senderMember = teammateRunning ? memberOf(workspace, teammateRunning.user_id) : undefined;
   const teammateQuestion =
     teammateRunning && senderMember?.allow_teammate_answers && activeReading?.live
       ? activeReading.view?.questions.find((item) => isPlainSharedQuestion(item))
       : undefined;
-  const turnComputer = myRunning ? computers.find((item) => item.id === myRunning.device_id) : undefined;
+  const turnComputer = myRunning
+    ? computers.find((item) => item.id === myRunning.device_id)
+    : undefined;
   const turnComputerName = turnComputer?.name ?? mine?.device_name ?? "Your computer";
   const unreachable =
     myRunning && !turnComputer?.online
       ? `${turnComputerName} is asleep or offline. You can answer when it’s back.`
       : undefined;
   const teammateUnreachable =
-    teammateRunning && !senderMember?.online
-      ? "The sender’s computer is offline."
-      : undefined;
+    teammateRunning && !senderMember?.online ? "The sender’s computer is offline." : undefined;
   const askPanel =
     myRunning && approval ? (
       <ApprovalAsk
@@ -252,7 +305,11 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
         key={question.requestId}
         item={question}
         engine={myRunning.engine_id || workspace.engine_id}
-        hint={mine?.allow_teammate_answers && isPlainSharedQuestion(question) ? "Teammates can also answer this question" : undefined}
+        hint={
+          mine?.allow_teammate_answers && isPlainSharedQuestion(question)
+            ? "Teammates can also answer this question"
+            : undefined
+        }
         unreachable={unreachable}
         onAnswer={(said) => answerTurn(workspace, myRunning, question.requestId, said)}
       />
@@ -292,9 +349,13 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
   };
 
   const send = (text: string) => {
-    const readyAttachments = files.flatMap((file) => (file.space?.attachment ? [file.space.attachment] : []));
+    const readyAttachments = files.flatMap((file) =>
+      file.space?.attachment ? [file.space.attachment] : [],
+    );
     const hasFiles = readyAttachments.length > 0;
-    const baseText = text.trim() || (hasFiles ? `Look at the attached ${readyAttachments.length === 1 ? "file" : "files"}.` : "");
+    const baseText =
+      text.trim() ||
+      (hasFiles ? `Look at the attached ${readyAttachments.length === 1 ? "file" : "files"}.` : "");
     if (!baseText || doing || files.some((file) => file.state !== "ready")) return;
     const outgoing = replying ? withReplyQuote(replying.quote, baseText) : baseText;
     const replyTarget = replying;
@@ -331,7 +392,8 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
   };
   const openWorkspace = () => navigation.popTo("SharedWorkspace", { spaceId, id: workspaceId });
   const queued = queue.some((turn) => turn.state === "queued");
-  const prompt = running || queued ? `Message ${agent}. It runs when it is its turn` : `Message ${agent}`;
+  const prompt =
+    running || queued ? `Message ${agent}. It runs when it is its turn` : `Message ${agent}`;
   const reactTo = (turnId: string, emoji: string) => {
     void toggleReaction(workspace, turnId, emoji).catch((reason: unknown) =>
       say({ id: `shared:react:${turnId}`, tone: "error", message: reasonOf(reason) }),
@@ -342,12 +404,20 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader
         title={chat?.title || "New chat"}
-        line={running ? `Runs for ${running.user_id === me ? "you" : personOf(running.user_id).name}` : workspace.name}
+        line={
+          running
+            ? `Runs for ${running.user_id === me ? "you" : personOf(running.user_id).name}`
+            : workspace.name
+        }
         onBack={navigation.goBack}
         onPress={openWorkspace}
         actions={
           <>
-            <IconButton label="Copy to personal chat" icon={CopyPlus} onPress={() => setCopyOpen(true)} />
+            <IconButton
+              label="Copy to personal chat"
+              icon={CopyPlus}
+              onPress={() => setCopyOpen(true)}
+            />
             <SharedFaces workspace={workspace} size="sm" />
           </>
         }
@@ -358,34 +428,59 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
           <View className="gap-2">
             <TypingLine label={typingLabel} />
             {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
-            {picks.problem ? <Notice tone="error" message={picks.problem} className="mx-3" /> : null}
+            {picks.problem ? (
+              <Notice tone="error" message={picks.problem} className="mx-3" />
+            ) : null}
             <Stopped workspace={workspace} />
-            <SharedQueue workspace={workspace} chatId={chatId} onShowChat={(to) => navigation.push("SharedChat", { spaceId, workspaceId, id: to })} />
-            {askPanel ?? (archived ? (
-              <Closed line="This workspace is archived. You can still read it." />
-            ) : mine?.ready ? (
-              <SharedChatComposerBox
-                draft={draft}
-                prompt={prompt}
-                files={files}
-                doing={doing}
-                replying={replying}
-                onClearReply={() => setReplying(undefined)}
-                onAddFiles={() => setAddingFiles(true)}
-                onNoteTyping={noteTyping}
-                onSend={send}
-                onStop={running ? () => void run("stop", () => cancel(workspace, running.id)) : undefined}
-              />
-            ) : (
-              <Closed line={mine?.device_id ? `Finish joining on ${mine.device_name || "your computer"} to send messages. Until then you can read along.` : "Join this workspace to send messages. Until then you can read along."} action={{ label: mine ? "What is left" : "Join", onPress: openWorkspace }} />
-            ))}
+            <SharedQueue
+              workspace={workspace}
+              chatId={chatId}
+              onShowChat={(to) => navigation.push("SharedChat", { spaceId, workspaceId, id: to })}
+            />
+            {askPanel ??
+              (archived ? (
+                <Closed line="This workspace is archived. You can still read it." />
+              ) : mine?.ready ? (
+                <SharedChatComposerBox
+                  draft={draft}
+                  prompt={prompt}
+                  files={files}
+                  doing={doing}
+                  replying={replying}
+                  onClearReply={() => setReplying(undefined)}
+                  onAddFiles={() => setAddingFiles(true)}
+                  onNoteTyping={noteTyping}
+                  onSend={send}
+                  onStop={
+                    running
+                      ? () => void run("stop", () => cancel(workspace, running.id))
+                      : undefined
+                  }
+                />
+              ) : (
+                <Closed
+                  line={
+                    mine?.device_id
+                      ? `Finish joining on ${mine.device_name || "your computer"} to send messages. Until then you can read along.`
+                      : "Join this workspace to send messages. Until then you can read along."
+                  }
+                  action={{ label: mine ? "What is left" : "Join", onPress: openWorkspace }}
+                />
+              ))}
           </View>
         }
       >
         {chatId && !read ? (
-          <PaneLoading label="Loading the chat" problem={unread} onRetry={() => void loadTurns(spaceId, workspaceId, chatId)} />
+          <PaneLoading
+            label="Loading the chat"
+            problem={unread}
+            onRetry={() => void loadTurns(spaceId, workspaceId, chatId)}
+          />
         ) : !turns.length ? (
-          <EmptyState title={workspace.name} line="Everyone in the Space can read what is said here. Each message runs on its sender’s own computer." />
+          <EmptyState
+            title={workspace.name}
+            line="Everyone in the Space can read what is said here. Each message runs on its sender’s own computer."
+          />
         ) : (
           <ScrollView
             {...following.props}
@@ -394,16 +489,28 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
             keyboardDismissMode={keyboardDismissMode}
             keyboardShouldPersistTaps="handled"
           >
-            {read?.hasOlder ? <Button variant="quiet" label="Show earlier messages" className="self-center" busy={older} onPress={showEarlier} /> : null}
+            {read?.hasOlder ? (
+              <Button
+                variant="quiet"
+                label="Show earlier messages"
+                className="self-center"
+                busy={older}
+                onPress={showEarlier}
+              />
+            ) : null}
             {turns.map((turn) => {
               const person = personOf(turn.user_id);
               const reactions = reactionsByTurn[turn.id] ?? noReactions;
-              const repliedTurn = turn.reply_to_turn_id ? turnsById.get(turn.reply_to_turn_id) : undefined;
+              const repliedTurn = turn.reply_to_turn_id
+                ? turnsById.get(turn.reply_to_turn_id)
+                : undefined;
               const repliedPerson = repliedTurn ? personOf(repliedTurn.user_id) : undefined;
               return (
                 <View key={turn.id} className="gap-2">
                   <View className="flex-row items-center justify-end gap-2">
-                    <Text size="meta" tone="muted">{nameTo(person)}</Text>
+                    <Text size="meta" tone="muted">
+                      {nameTo(person)}
+                    </Text>
                     <Face person={person} size="xs" />
                   </View>
                   {repliedTurn && repliedPerson ? (
@@ -417,7 +524,9 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
                     turn={turnOfShared(turn, person.name)}
                     viewerId={me}
                     nameOf={(uid) => personOf(uid).name}
-                    onQuote={mine?.ready && !archived ? (quoted) => replyTo(turn, quoted) : undefined}
+                    onQuote={
+                      mine?.ready && !archived ? (quoted) => replyTo(turn, quoted) : undefined
+                    }
                   />
                   {turn.attachments?.length ? (
                     <View className="gap-1.5">
@@ -496,9 +605,21 @@ function Opened({ workspace, chatId, navigation, onStarted }: { workspace: Share
           heldTurn
             ? [
                 ...(mine?.ready && !archived
-                  ? [{ id: "reply", label: "Reply", icon: Reply, onSelect: () => afterSheet(() => replyTo(heldTurn)) }]
+                  ? [
+                      {
+                        id: "reply",
+                        label: "Reply",
+                        icon: Reply,
+                        onSelect: () => afterSheet(() => replyTo(heldTurn)),
+                      },
+                    ]
                   : []),
-                { id: "copy", label: "Copy message", icon: Copy, onSelect: () => void Clipboard.setStringAsync(heldTurn.text) },
+                {
+                  id: "copy",
+                  label: "Copy message",
+                  icon: Copy,
+                  onSelect: () => void Clipboard.setStringAsync(heldTurn.text),
+                },
               ]
             : []
         }

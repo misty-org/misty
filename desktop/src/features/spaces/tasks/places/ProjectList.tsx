@@ -18,7 +18,7 @@ import {
   cn,
   type ScheduledTask,
   dayString,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Diamond, Plus } from "lucide-react";
 import {
   projectGroups,
@@ -26,19 +26,19 @@ import {
   type ProjectGroup,
   type ProjectLook,
   type ProjectShown,
-} from "@misty/work/tasks/project_lists";
+} from "@misty/work/tasks/projectLists";
 import {
   projectIsOpen,
   type ProjectChange,
   type SpaceProject,
-} from "@misty/work/tasks/project_types";
-import { healthNames, projectShare, projectStatusMarks } from "@misty/work/tasks/project_words";
-import { plainDay } from "@misty/work/tasks/task_dates";
-import type { TaskPriority } from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/projectTypes";
+import { healthNames, projectShare, projectStatusMarks } from "@misty/work/tasks/projectWords";
+import { plainDay } from "@misty/work/tasks/taskDates";
+import type { TaskPriority } from "@misty/work/tasks/taskTypes";
 import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
 import { ProjectMark, TeamMark } from "@/features/spaces/tasks/ToneIcon";
-import type { TaskPageActions } from "@/features/spaces/tasks/use_task_page_actions";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { HealthMark, projectChoiceIcon } from "@/features/spaces/tasks/WorkOptions";
 import { ProjectFactPicker, projectFrom } from "./ProjectFacts";
 import { ProjectMenuItems, changeProject } from "./ProjectMenu";

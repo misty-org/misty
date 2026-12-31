@@ -1,2 +1,2 @@
-export { loadSpaceArtifacts } from "./use_space_artifacts";
-export { spaceArtifactEvent } from "./artifact_events";
+export { loadSpaceArtifacts } from "./useSpaceArtifacts";
+export { spaceArtifactEvent } from "./artifactEvents";

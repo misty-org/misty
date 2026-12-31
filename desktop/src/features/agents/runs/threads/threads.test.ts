@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ThreadNews } from "./threads";
-import { followEndedChats, useChatEnded, useEndedChats } from "./ended_chats";
-import { useWaitingAgents } from "./waiting_agents";
+import { followEndedChats, useChatEnded, useEndedChats } from "./endedChats";
+import { useWaitingAgents } from "./waitingAgents";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { repositoryForgeAPI, type GitRepoStatus } from "@/features/agents/project_repository";
+import { repositoryForgeAPI, type GitRepoStatus } from "@/features/agents/projectRepository";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
 
 /** A checkout on a branch, without conflicts, that has no remote yet. */
 export const publishable = (status: GitRepoStatus | undefined): status is GitRepoStatus =>

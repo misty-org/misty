@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
 import { ProjectIssuesView } from "./ProjectIssuesView";
-import { trackerFieldLookup } from "@/features/spaces/tasks/trackers/tracker_field_lookup";
+import { trackerFieldLookup } from "@/features/spaces/tasks/trackers/trackerFieldLookup";
 
 const api = vi.hoisted(() => ({
   profile: "desktop",
@@ -22,7 +22,7 @@ const api = vi.hoisted(() => ({
   open: vi.fn(),
   invalidate: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/agents", () => ({
   MistyMarkdown: () => null,
   useAgentAccountId: () => api.account,

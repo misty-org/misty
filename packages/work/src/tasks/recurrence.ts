@@ -1,4 +1,4 @@
-import type { TaskRecurrence } from "./task_types";
+import type { TaskRecurrence } from "./taskTypes";
 
 export type Frequency = TaskRecurrence["frequency"];
 

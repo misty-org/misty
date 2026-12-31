@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
 import type { SpacePerson } from "@/features/spaces/api/dto/entities";
-import { inviteEmail } from "./use_create_space_dialog";
-import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatar_palette";
+import { inviteEmail } from "./useCreateSpaceDialog";
+import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatarPalette";
 import {
   Avatar,
   AvatarFallback,
@@ -12,7 +12,7 @@ import {
   ListRow,
   RowGroup,
   cn,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 function initials(label: string) {
   const words = label

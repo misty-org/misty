@@ -8,15 +8,15 @@ import {
   type RefObject,
 } from "react";
 import { ScrollText } from "lucide-react";
-import { SuggestionItem, SuggestionPopup } from "@misty/ui";
-import { detectSlashTrigger } from "@misty/work/composer/slash_commands";
-import { loadExtensionHubState, type ExtensionHubState } from "@/features/extensions/github_repos";
-import { extensionsChanged, readLocalSkills } from "@/desktop/shell/DesktopLayout/hub/hub_sources";
+import { SuggestionItem, SuggestionPopup } from "@misty-ui/desktop";
+import { detectSlashTrigger } from "@misty/work/composer/slashCommands";
+import { loadExtensionHubState, type ExtensionHubState } from "@/features/extensions/githubRepos";
+import { extensionsChanged, readLocalSkills } from "@/desktop/shell/DesktopLayout/hub/hubSources";
 import {
   isSkillAssignedToBot,
   skillSlugOf,
   type ManagedSkillRecord,
-} from "@/desktop/shell/DesktopLayout/hub/skill_management";
+} from "@/desktop/shell/DesktopLayout/hub/skillManagement";
 
 type LoadedHubState = ExtensionHubState & {
   managedSkills?: ManagedSkillRecord[];

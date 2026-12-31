@@ -14,9 +14,9 @@ import {
   Text,
   cn,
   notify,
-} from "@misty/ui";
-import { setSidebarSide, useDockingLayoutStore, type TabSide } from "@/shell/docking_layout";
-import { readDensityPreset, writeDensityPreset, type DensityPreset } from "./appearance_extras";
+} from "@misty-ui/desktop";
+import { setSidebarSide, useDockingLayoutStore, type TabSide } from "@/shell/dockingLayout";
+import { readDensityPreset, writeDensityPreset, type DensityPreset } from "./appearanceExtras";
 
 /** A side of the small preview: the sidebar, or an empty edge that takes it on a press. */
 function PreviewSide({

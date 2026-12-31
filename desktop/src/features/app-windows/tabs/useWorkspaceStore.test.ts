@@ -1,0 +1,489 @@
+import {
+  activeLayoutView,
+  allLayoutViews,
+  mapLayoutViews,
+} from "@/features/app-windows/panes/layoutTabs";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  canFitDockSplit,
+  createDockLeaf,
+  dockLeaves,
+  dockTreeViews,
+  findDockLeaf,
+} from "@/features/app-windows/panes/dockTree";
+import type { WorkspaceView } from "./workspaceViews";
+import { workspaceSurfaceFromRoute } from "./routeSurface";
+import { useWorkspaceStore } from "./useWorkspaceStore";
+import { parseWorkspaceRecord } from "./workspaceRecord";
+import { partialWorkspaceStore } from "./workspaceStorePersistence";
+import { openPage } from "@/tests/workspacePage";
+import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspaceRecoveryStorage";
+
+const record = (state: unknown) => JSON.stringify({ version: browserWorkspaceStoreVersion, state });
+
+const pageRequest = {
+  surfaceId: "work" as const,
+  groupKey: "app:workbench" as const,
+  title: "Build",
+  route: "/build",
+  instancePolicy: "multiple" as const,
+};
+
+describe("desktop dock store", () => {
+  beforeEach(() => {
+    useWorkspaceStore.persist.clearStorage();
+    useWorkspaceStore.getState().reset();
+  });
+
+  it("keeps the final pane empty until a new tab is requested", () => {
+    const store = useWorkspaceStore.getState();
+    const view = store.openSurface(pageRequest);
+    expect(store.closeView(view.id)).toBe(true);
+    const empty = useWorkspaceStore.getState().layout;
+    expect(allLayoutViews(empty)).toEqual([]);
+    expect(findDockLeaf(empty.root, empty.focusedPaneId)?.activeViewId).toBeNull();
+    const next = store.newTab();
+    expect(allLayoutViews(useWorkspaceStore.getState().layout)).toMatchObject([
+      { id: next.id, surfaceId: "work", title: "Build", placeholder: true },
+    ]);
+  });
+
+  it("keeps a closed Space page recoverable without opening another page", () => {
+    const store = useWorkspaceStore.getState();
+    const page = store.openSurface(workspaceSurfaceFromRoute("/spaces/family/files")!);
+    expect(store.closeView(page.id)).toBe(true);
+    expect(allLayoutViews(useWorkspaceStore.getState().layout)).toEqual([]);
+    expect(useWorkspaceStore.getState().closedItems[0].view).toMatchObject({
+      id: page.id,
+      route: "/spaces/family/files",
+      surfaceId: "space",
+    });
+  });
+
+  it("closes the last tab in the last virtual window, remembers it, and leaves no tabs", () => {
+    const store = useWorkspaceStore.getState();
+    const browser = store.addSurface(pageRequest);
+    expect(dockTreeViews(useWorkspaceStore.getState().layout.root)).toMatchObject([
+      { id: browser.id, title: "Build" },
+    ]);
+
+    expect(store.closeView(browser.id)).toBe(true);
+    expect(allLayoutViews(useWorkspaceStore.getState().layout)).toEqual([]);
+    expect(useWorkspaceStore.getState().closedItems[0]?.view.id).toBe(browser.id);
+    const reopened = useWorkspaceStore.getState().openSurface(pageRequest);
+    expect(allLayoutViews(useWorkspaceStore.getState().layout).map((tab) => tab.id)).toEqual([
+      reopened.id,
+    ]);
+  });
+
+  it("switches to another pane when closing the last tab of a pane in a multi-pane window", () => {
+    const store = useWorkspaceStore.getState();
+    const firstPane = dockLeaves(store.layout.root)[0];
+    const secondPaneId = store.splitPane(firstPane.id, "right");
+    if (!secondPaneId) throw new Error("Expected second pane");
+    const rightTab = store.openSurface({
+      ...pageRequest,
+      paneId: secondPaneId,
+      forceNew: true,
+      title: "Right Browser",
+    });
+    const secondPane = findDockLeaf(useWorkspaceStore.getState().layout.root, secondPaneId)!;
+    const extraInSecond = secondPane.views.filter((t) => t.id !== rightTab.id);
+    for (const t of extraInSecond) {
+      store.closeView(t.id, secondPaneId);
+    }
+
+    const panesBefore = dockLeaves(useWorkspaceStore.getState().layout.root);
+    expect(panesBefore).toHaveLength(2);
+
+    expect(store.closeView(rightTab.id, secondPaneId)).toBe(true);
+    const panesAfter = dockLeaves(useWorkspaceStore.getState().layout.root);
+    expect(panesAfter).toHaveLength(1);
+    expect(panesAfter[0].id).toBe(firstPane.id);
+    expect(useWorkspaceStore.getState().layout.focusedPaneId).toBe(firstPane.id);
+  });
+
+  it("starts the global workspace with no tabs", () => {
+    expect(dockTreeViews(useWorkspaceStore.getState().layout.root)).toEqual([]);
+  });
+
+  it("lets a tool be opened in an empty workspace", () => {
+    useWorkspaceStore.getState().openSurface({
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
+      instancePolicy: "single",
+    });
+    expect(allLayoutViews(useWorkspaceStore.getState().layout).map((tab) => tab.surfaceId)).toEqual(
+      ["work"],
+    );
+  });
+
+  it("keeps Build singleton even when opened repeatedly", () => {
+    const inbox = workspaceSurfaceFromRoute("/build");
+    expect(inbox).not.toBeNull();
+    useWorkspaceStore.getState().openSurface(inbox!);
+    useWorkspaceStore.getState().openSurface(inbox!);
+
+    expect(
+      dockTreeViews(useWorkspaceStore.getState().layout.root).filter(
+        (tab) => tab.groupKey === "app:workbench",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("adds repeated app launches as separate window tabs", () => {
+    const files = workspaceSurfaceFromRoute("/build");
+    if (!files) throw new Error("Expected a Build workspace surface");
+
+    const first = useWorkspaceStore.getState().addSurface(files);
+    const second = useWorkspaceStore.getState().addSurface(files);
+    const fileTabs = allLayoutViews(useWorkspaceStore.getState().layout).filter(
+      (tab) => tab.groupKey === "app:workbench" && !tab.placeholder,
+    );
+
+    expect(second.id).not.toBe(first.id);
+    expect(fileTabs.map((tab) => tab.id)).toEqual([first.id, second.id]);
+  });
+
+  it("fills an empty split with a page that is already open", () => {
+    const inboxRequest = workspaceSurfaceFromRoute("/build");
+    if (!inboxRequest) throw new Error("Expected a Build workspace surface");
+    const first = useWorkspaceStore.getState().openSurface(inboxRequest);
+    const firstPane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
+    const secondPaneId = useWorkspaceStore.getState().splitPane(firstPane.id, "right");
+    if (!secondPaneId) throw new Error("Expected a second pane");
+
+    const second = useWorkspaceStore.getState().openSurface(inboxRequest);
+
+    expect(second.id).not.toBe(first.id);
+    expect(
+      dockTreeViews(useWorkspaceStore.getState().layout.root).filter(
+        (tab) => tab.groupKey === "app:workbench",
+      ),
+    ).toHaveLength(2);
+    expect(useWorkspaceStore.getState().openSurface(inboxRequest).id).toBe(second.id);
+  });
+
+  it("opens the same app in an empty pane and reuses the one last used", () => {
+    const first = useWorkspaceStore.getState().openSurface(pageRequest);
+    const firstPane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
+    const secondPaneId = useWorkspaceStore.getState().splitPane(firstPane.id, "right");
+    if (!secondPaneId) throw new Error("Expected a second pane");
+
+    const second = useWorkspaceStore.getState().openSurface(pageRequest);
+    expect(second.id).not.toBe(first.id);
+    expect(useWorkspaceStore.getState().openSurface(pageRequest).id).toBe(second.id);
+
+    expect(dockLeaves(useWorkspaceStore.getState().layout.root)).toHaveLength(2);
+  });
+
+  it("can focus a new pane on its default tab", () => {
+    const first = useWorkspaceStore.getState().openSurface(pageRequest);
+    const firstPane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
+    const secondPaneId = useWorkspaceStore.getState().splitPane(firstPane.id, "right");
+    if (!secondPaneId) throw new Error("Expected a second pane");
+    useWorkspaceStore.getState().focusView(first.id);
+
+    expect(useWorkspaceStore.getState().focusPane(secondPaneId)).toBe(true);
+    expect(useWorkspaceStore.getState().layout.focusedPaneId).toBe(secondPaneId);
+  });
+
+  it("does not publish a store update when the active tab is focused again", () => {
+    const tab = useWorkspaceStore.getState().openSurface(pageRequest);
+    const current = useWorkspaceStore.getState();
+
+    expect(current.focusView(tab.id)).toBe(true);
+    expect(useWorkspaceStore.getState()).toBe(current);
+  });
+
+  it("leaves out a saved view this build has no page for", () => {
+    const unknownView = {
+      id: "tab:legacy",
+      surfaceId: "transfers",
+      groupKey: "tool:transfers",
+      instanceKey: "transfers:one",
+      title: "Transfers",
+      route: "/transfers",
+      sidebarVisible: true,
+      state: {},
+      createdAt: 1,
+      lastFocusedAt: 1,
+    } as unknown as WorkspaceView;
+    const leaf = createDockLeaf([unknownView]);
+
+    useWorkspaceStore.setState(
+      parseWorkspaceRecord(
+        record({ layout: { root: leaf, focusedPaneId: leaf.id }, lastUsedViewByGroup: {} }),
+      ),
+    );
+
+    expect(dockTreeViews(useWorkspaceStore.getState().layout.root)).toEqual([]);
+  });
+
+  it.each([
+    "/build",
+    "/build?thread=bthr_1",
+    "/tasks",
+    "/browser",
+    "/files",
+    "/bots?bot=b1",
+    "/automations",
+    "/calendar",
+    "/hub?part=agents",
+  ])("opens again at %s, with another page saved before it", (route) => {
+    const store = useWorkspaceStore.getState();
+    store.openSurface(workspaceSurfaceFromRoute("/spaces/team/social")!);
+    store.openSurface(workspaceSurfaceFromRoute(route)!);
+    const { layout } = useWorkspaceStore.getState();
+    useWorkspaceStore.setState(parseWorkspaceRecord(record({ layout, lastUsedViewByGroup: {} })));
+    expect(activeLayoutView(useWorkspaceStore.getState().layout)?.route).toBe(route);
+  });
+
+  it("loads a saved Space page with its identity", () => {
+    const spaceView: WorkspaceView = {
+      id: "tab:legacy-space",
+      surfaceId: "space",
+      groupKey: "space:one",
+      instanceKey: "one",
+      title: "One",
+      route: "/spaces/one/chat",
+      sidebarVisible: true,
+      state: {},
+      createdAt: 1,
+      lastFocusedAt: 1,
+    };
+    const pane = createDockLeaf([spaceView]);
+
+    useWorkspaceStore.setState(
+      parseWorkspaceRecord(
+        record({
+          layout: { root: pane, focusedPaneId: pane.id },
+          lastUsedViewByGroup: { "space:one": spaceView.id },
+        }),
+      ),
+    );
+
+    expect(dockTreeViews(useWorkspaceStore.getState().layout.root)[0]).toMatchObject({
+      id: spaceView.id,
+      groupKey: "space:one",
+      instanceKey: "one",
+      title: "One",
+      route: "/spaces/one/chat",
+    });
+  });
+
+  it("focuses the last-used group instance unless a duplicate is requested", () => {
+    const first = useWorkspaceStore.getState().openSurface(pageRequest);
+    const same = useWorkspaceStore.getState().openSurface(pageRequest);
+    const duplicate = useWorkspaceStore.getState().openSurface({ ...pageRequest, forceNew: true });
+    expect(same.id).toBe(first.id);
+    expect(duplicate.id).not.toBe(first.id);
+    expect(useWorkspaceStore.getState().lastUsedViewByGroup["app:workbench"]).toBe(duplicate.id);
+  });
+
+  it("can keep an embedded dock widget on its owning tool route", () => {
+    const terminal = useWorkspaceStore.getState().openSurface({
+      surfaceId: "work",
+      groupKey: "app:workbench",
+      title: "Build",
+      route: "/build",
+      instancePolicy: "multiple",
+    });
+
+    useWorkspaceStore.getState().updateViewRoute(terminal.id, "/code");
+
+    expect(
+      dockTreeViews(useWorkspaceStore.getState().layout.root).find((tab) => tab.id === terminal.id),
+    ).toMatchObject({ route: "/code" });
+  });
+
+  it("shows every Space's library in the one Library page", () => {
+    const store = useWorkspaceStore.getState();
+    const first = store.openSurface(workspaceSurfaceFromRoute("/spaces/one/artifacts")!);
+    const agents = openPage(store, { url: "https://example.com" });
+    const second = store.openSurface(workspaceSurfaceFromRoute("/spaces/two/artifacts")!);
+    expect(second).toMatchObject({ id: first.id, route: "/spaces/two/artifacts" });
+    expect(allLayoutViews(useWorkspaceStore.getState().layout).map((view) => view.id)).toEqual([
+      first.id,
+      agents.id,
+    ]);
+  });
+
+  it("opens Chat and the Library as separate reusable tabs in one Space", () => {
+    const chatRequest = workspaceSurfaceFromRoute("/spaces/one/chat");
+    const filesRequest = workspaceSurfaceFromRoute("/spaces/one/artifacts");
+    expect(chatRequest).not.toBeNull();
+    expect(filesRequest).not.toBeNull();
+
+    const chat = useWorkspaceStore.getState().addSurface(chatRequest!);
+    const files = useWorkspaceStore.getState().addSurface(filesRequest!);
+
+    expect(allLayoutViews(useWorkspaceStore.getState().layout)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: chat.id,
+          groupKey: "space:one:social",
+          title: "Social",
+        }),
+        expect.objectContaining({
+          id: files.id,
+          groupKey: "space:one:artifacts",
+          title: "Library",
+        }),
+      ]),
+    );
+    useWorkspaceStore.getState().focusView(files.id);
+    const rememberedFiles = useWorkspaceStore
+      .getState()
+      .openSurface(workspaceSurfaceFromRoute("/spaces/one/artifacts?collection=deleted")!);
+    expect(rememberedFiles.id).toBe(files.id);
+    expect(rememberedFiles.route).toBe("/spaces/one/artifacts?collection=deleted");
+
+    useWorkspaceStore.getState().focusView(chat.id);
+    useWorkspaceStore.getState().focusView(files.id);
+    expect(
+      allLayoutViews(useWorkspaceStore.getState().layout).find((tab) => tab.id === files.id)?.route,
+    ).toBe("/spaces/one/artifacts?collection=deleted");
+  });
+
+  it("builds arbitrary nested splits and persists their ratios", () => {
+    openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
+    const firstPane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
+    const secondId = useWorkspaceStore.getState().splitPane(firstPane.id, "right");
+    expect(secondId).toBeTruthy();
+    const thirdId = useWorkspaceStore.getState().splitPane(secondId!, "down");
+    expect(thirdId).toBeTruthy();
+    expect(dockLeaves(useWorkspaceStore.getState().layout.root)).toHaveLength(3);
+    const root = useWorkspaceStore.getState().layout.root;
+    expect(root.type).toBe("split");
+    if (root.type === "split") {
+      useWorkspaceStore.getState().updateSplitRatio(root.id, 0.72);
+      const updated = useWorkspaceStore.getState().layout.root;
+      expect(updated.type === "split" ? updated.ratio : 0).toBeCloseTo(0.72);
+    }
+  });
+
+  it("creates a blank pane when splitting a tool", () => {
+    const browser = openPage(useWorkspaceStore.getState(), { url: "https://example.com/watch" });
+    const pane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
+
+    const splitId = useWorkspaceStore.getState().splitPane(pane.id, "right");
+    const leaves = dockLeaves(useWorkspaceStore.getState().layout.root);
+
+    expect(splitId).toBeTruthy();
+    expect(leaves).toHaveLength(2);
+    expect(leaves[0].views.map((tab) => tab.surfaceId)).toEqual([browser.surfaceId]);
+    expect(leaves[1].views).toMatchObject([{ placeholder: true, title: "Build" }]);
+  });
+
+  it("opens a tool tab into an empty split pane", () => {
+    const first = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
+    const pane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
+    const newPaneId = useWorkspaceStore.getState().splitPane(pane.id, "right")!;
+
+    const second = openPage(useWorkspaceStore.getState(), {
+      url: "https://example.org",
+      paneId: newPaneId,
+    });
+
+    const newPane = findDockLeaf(useWorkspaceStore.getState().layout.root, newPaneId);
+    expect(newPane?.views.map((tab) => tab.id)).toContain(second.id);
+    expect(newPane?.views).toHaveLength(1);
+    expect(dockTreeViews(useWorkspaceStore.getState().layout.root).map((tab) => tab.id)).toContain(
+      first.id,
+    );
+  });
+
+  it("closes a tab in its source pane without changing the other pane", () => {
+    const store = useWorkspaceStore.getState();
+    const leftTab = openPage(store, { url: "https://left.example" });
+    const leftPaneId = dockLeaves(useWorkspaceStore.getState().layout.root)[0].id;
+    const rightPaneId = store.splitPane(leftPaneId, "right")!;
+    const rightTab = openPage(store, { url: "https://right.example", paneId: rightPaneId });
+    store.focusPane(rightPaneId);
+
+    expect(store.closeView(leftTab.id, leftPaneId)).toBe(true);
+
+    const current = useWorkspaceStore.getState();
+    expect(findDockLeaf(current.layout.root, rightPaneId)?.views.map((tab) => tab.id)).toContain(
+      rightTab.id,
+    );
+    expect(findDockLeaf(current.layout.root, leftPaneId)).toBeNull();
+    expect(current.layout.focusedPaneId).toBe(rightPaneId);
+  });
+
+  it("rejects split geometry that would violate either widget minimum", () => {
+    const files = { width: 360, height: 240 };
+    const code = { width: 480, height: 280 };
+    expect(canFitDockSplit({ width: 840, height: 280 }, "right", files, code)).toBe(true);
+    expect(canFitDockSplit({ width: 839, height: 280 }, "right", files, code)).toBe(false);
+    expect(canFitDockSplit({ width: 480, height: 520 }, "down", files, code)).toBe(true);
+    expect(canFitDockSplit({ width: 480, height: 519 }, "down", files, code)).toBe(false);
+  });
+
+  it("moves a tab into an edge split and collapses its empty source", () => {
+    const first = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
+    const second = openPage(useWorkspaceStore.getState(), { url: "https://example.org" });
+    useWorkspaceStore.getState().focusView(first.id);
+    const pane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
+    expect(useWorkspaceStore.getState().dockView(second.id, pane.id, "right")).toBe(true);
+    expect(dockLeaves(useWorkspaceStore.getState().layout.root)).toHaveLength(2);
+    useWorkspaceStore.getState().closeView(second.id);
+    const remaining = dockLeaves(useWorkspaceStore.getState().layout.root);
+    expect(remaining).toHaveLength(1);
+    expect(
+      remaining[0].views.filter((tab) => tab.surfaceId === "work").map((tab) => tab.id),
+    ).toEqual([first.id]);
+  });
+
+  it("returns to the previously visited tab when the active tab closes", () => {
+    const first = openPage(useWorkspaceStore.getState(), { url: "https://one.example" });
+    const closing = openPage(useWorkspaceStore.getState(), { url: "https://two.example" });
+    const lastInList = openPage(useWorkspaceStore.getState(), { url: "https://three.example" });
+
+    useWorkspaceStore.getState().focusView(first.id);
+    useWorkspaceStore.getState().focusView(closing.id);
+    useWorkspaceStore.getState().closeView(closing.id);
+
+    const pane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];
+    expect(pane.activeViewId).toBe(first.id);
+    expect(pane.activeViewId).not.toBe(lastInList.id);
+  });
+
+  it("does not change the active tab when an inactive tab closes", () => {
+    const inactive = openPage(useWorkspaceStore.getState(), { url: "https://inactive.example" });
+    const active = openPage(useWorkspaceStore.getState(), { url: "https://active.example" });
+
+    useWorkspaceStore.getState().closeView(inactive.id);
+
+    expect(dockLeaves(useWorkspaceStore.getState().layout.root)[0].activeViewId).toBe(active.id);
+  });
+
+  it("preserves sidebar visibility in saved workspaces", () => {
+    const tab = useWorkspaceStore.getState().openSurface(pageRequest);
+    useWorkspaceStore.setState(({ layout }) => ({
+      layout: mapLayoutViews(layout, (view) =>
+        view.id === tab.id ? { ...view, sidebarVisible: false } : view,
+      ),
+    }));
+    const saved = record(partialWorkspaceStore(useWorkspaceStore.getState()));
+    useWorkspaceStore.getState().reset();
+    useWorkspaceStore.setState(parseWorkspaceRecord(saved));
+    expect(
+      dockLeaves(useWorkspaceStore.getState().layout.root)[0].views.find(
+        (candidate) => candidate.id === tab.id,
+      )?.sidebarVisible,
+    ).toBe(false);
+  });
+
+  it("opens pages adjacently", () => {
+    const first = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
+    const second = openPage(useWorkspaceStore.getState(), { url: "https://example.org" });
+    const tabs = allLayoutViews(useWorkspaceStore.getState().layout);
+    const firstIndex = tabs.findIndex((tab) => tab.id === first.id);
+    expect(firstIndex).toBeGreaterThanOrEqual(0);
+    expect(tabs[firstIndex + 1].id).toBe(second.id);
+  });
+});

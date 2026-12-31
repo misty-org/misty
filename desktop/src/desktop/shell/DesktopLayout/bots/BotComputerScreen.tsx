@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Hand, MonitorOff } from "lucide-react";
-import { Button, EmptyState, Text, notify } from "@misty/ui";
+import { Button, EmptyState, Text, notify } from "@misty-ui/desktop";
 import type { StoredBotRecord } from "@/features/sessions";
 import {
   botComputerPicture,
@@ -8,9 +8,9 @@ import {
   takeOverBotComputer,
   type BotComputerInput,
   type BotComputerPicture,
-} from "@/native/bot_computer";
+} from "@/native/botComputer";
 import { errorText } from "@/shared/lib/format";
-import { isPaste, keyInput, screenPoint } from "./bot_computer_keys";
+import { isPaste, keyInput, screenPoint } from "./botComputerKeys";
 
 const tellFailure = (error: unknown) => notify({ tone: "error", message: errorText(error) });
 /** A press that moves less than this is a click. */

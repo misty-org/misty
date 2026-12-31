@@ -15,12 +15,12 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { inviteTyped } from "@misty/work/spaces/invitations";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { Space } from "@/features/spaces/api/dto/entities";
-import { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
-import { reloadSpaceInvitations } from "./space_people";
+import { spaceNavigationName } from "@misty/work/spaces/spaceLifecycle";
+import { reloadSpaceInvitations } from "./spacePeople";
 
 function splitBatchEntries(raw: string): string[] {
   return raw

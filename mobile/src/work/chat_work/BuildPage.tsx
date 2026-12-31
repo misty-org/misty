@@ -1,15 +1,25 @@
-import type { BuildArea } from "@misty/work/build/build_requests";
-import { EmptyState, PageHeader, SectionHeading } from "@misty/ui-native";
+import type { BuildArea } from "@misty/work/build/buildRequests";
+import { EmptyState, PageHeader, SectionHeading } from "@misty-ui/mobile";
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBuild } from "@/model/build_follow";
+import { useBuild } from "@/model/buildFollow";
 import { usePlace, useStore } from "@/model/store";
 import type { Computer, Conversation } from "@/model/types";
 import { AskedPage } from "@/repository/AskedPage";
 
 /** The chat a page is about, with the computer that knows the rest. */
-export function BuildPage({ id, title, onBack, children }: { id: string; title: string; onBack: () => void; children: (conversation: Conversation) => ReactNode }) {
+export function BuildPage({
+  id,
+  title,
+  onBack,
+  children,
+}: {
+  id: string;
+  title: string;
+  onBack: () => void;
+  children: (conversation: Conversation) => ReactNode;
+}) {
   const conversation = useStore((state) => state.conversations.find((item) => item.id === id));
   if (conversation) return children(conversation);
   return (
@@ -21,7 +31,12 @@ export function BuildPage({ id, title, onBack, children }: { id: string; title: 
 }
 
 /** Asks a chat's computer about one part of what Build does for the chat. */
-export function useChatBuild<Answer>(conversation: Conversation, area: BuildArea, what: string, ask: (computerId: string) => Promise<Answer>) {
+export function useChatBuild<Answer>(
+  conversation: Conversation,
+  area: BuildArea,
+  what: string,
+  ask: (computerId: string) => Promise<Answer>,
+) {
   const { computer } = usePlace(conversation);
   return { computer, asked: useBuild(computer, area, what, ask, conversation.id) };
 }
@@ -50,9 +65,23 @@ export function BuildList<Answer>({
 }) {
   const { bottom } = useSafeAreaInsets();
   return (
-    <AskedPage title={title} line={conversation.title} onBack={onBack} label={label} computer={computer} nowhere="Its computer was removed" asked={asked} problem={problem} actions={actions}>
+    <AskedPage
+      title={title}
+      line={conversation.title}
+      onBack={onBack}
+      label={label}
+      computer={computer}
+      nowhere="Its computer was removed"
+      asked={asked}
+      problem={problem}
+      actions={actions}
+    >
       {(answer) => (
-        <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18, flexGrow: 1 }}>
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="w-full max-w-3xl self-center gap-4 pt-2"
+          contentContainerStyle={{ paddingBottom: bottom + 18, flexGrow: 1 }}
+        >
           {children(answer)}
         </ScrollView>
       )}
@@ -60,7 +89,15 @@ export function BuildList<Answer>({
   );
 }
 
-export const Part = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
+export const Part = ({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children: ReactNode;
+}) => (
   <View className="gap-1">
     <SectionHeading title={title} count={count} />
     {children}

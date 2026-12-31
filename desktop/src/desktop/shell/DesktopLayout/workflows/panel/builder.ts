@@ -1,16 +1,16 @@
 import { create } from "zustand";
 import { coreBlocks, type BlockForm, type ServiceInfo, type Workflow } from "@misty/workflows";
 import { errorText } from "@/shared/lib/format";
-import type { Editor } from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
-import { tidy } from "@/desktop/shell/DesktopLayout/workflows/tidy_workflow";
-import { asWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
-import { withKept, workflowText } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+import type { Editor } from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import { tidy } from "@/desktop/shell/DesktopLayout/workflows/tidyWorkflow";
+import { asWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflowGraph";
+import { withKept, workflowText } from "@/desktop/shell/DesktopLayout/workflows/workflowFiles";
 import {
   askHost,
   serviceForm,
   type TableColumn,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { loadList, useListStore } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { loadList, useListStore } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 
 export interface Said {
   from: "person" | "agent";

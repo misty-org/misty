@@ -2,11 +2,11 @@ import {
   activateTab,
   activeLayoutView,
   layoutTabs,
-} from "@/features/app-windows/panes/layout_tabs";
-import { dockLeaves, dockTreeViews, mapDockLeaf } from "@/features/app-windows/panes/dock_tree";
-import { workspaceViewHasUnsavedChanges } from "@/features/app-windows/recovery/unsaved_changes";
-import { desktopPageFromRoute, isLibraryPath } from "./route_surface";
-import type { WorkspaceLayout, WorkspaceTab, WorkspaceView } from "./workspace_views";
+} from "@/features/app-windows/panes/layoutTabs";
+import { dockLeaves, dockTreeViews, mapDockLeaf } from "@/features/app-windows/panes/dockTree";
+import { workspaceViewHasUnsavedChanges } from "@/features/app-windows/recovery/unsavedChanges";
+import { desktopPageFromRoute, isLibraryPath } from "./routeSurface";
+import type { WorkspaceLayout, WorkspaceTab, WorkspaceView } from "./workspaceViews";
 
 export type MistyPage =
   | "work"

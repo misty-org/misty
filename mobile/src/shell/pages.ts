@@ -1,16 +1,16 @@
-import type { RulePage } from "@misty/work/permissions/page_rules";
-import type { IssueStateFilter } from "@misty/work/git/issue_list";
+import type { RulePage } from "@misty/work/permissions/pageRules";
+import type { IssueStateFilter } from "@misty/work/git/issueList";
 import type { ProofPicture } from "@misty/work/build/proof";
-import type { DiffSource, PullRequestFilter } from "@misty/work/git/repository_requests";
-import type { StartedOnIssue } from "@misty/work/git/tracker_requests";
-import type { TrackerStatus } from "@misty/work/git/tracker_references";
-import type { ExternalIssueTarget, ExternalTrackerProvider } from "@misty/ui/review";
+import type { DiffSource, PullRequestFilter } from "@misty/work/git/repositoryRequests";
+import type { StartedOnIssue } from "@misty/work/git/trackerRequests";
+import type { TrackerStatus } from "@misty/work/git/trackerReferences";
+import type { ExternalIssueTarget, ExternalTrackerProvider } from "@misty-ui/shared/review";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { ReviewedPull } from "@/repository/review_store";
+import type { ReviewedPull } from "@/repository/reviewStore";
 
 /** The pages pushed over the app's tabs, and what each needs. */
 export type Pages = {
-  /** The open Space's pages and the person's Bots, as tabs. */
+  /** The five tabs. */
   Home: undefined;
   Conversation: { id: string };
   /** How a Bot is set up and what it does. */
@@ -74,7 +74,10 @@ export type Pages = {
   Folder: { workspaceId: string; path: string };
   WorkspaceFile: { workspaceId: string; path: string; line?: number };
   /** A shell in a workspace, on its computer. */
-  Terminal: { workspaceId: string; /** A command to start with, in a shell of its own. */ run?: string };
+  Terminal: {
+    workspaceId: string;
+    /** A command to start with, in a shell of its own. */ run?: string;
+  };
   /** What a workspace's `misty.json` can run. */
   Scripts: { workspaceId: string };
   /** Looks for workspaces and worktrees on a computer that aren't needed anymore. */
@@ -82,7 +85,14 @@ export type Pages = {
   /** What is changed in a workspace and not committed yet. */
   Changes: { workspaceId: string };
   /** One file's changes, in a workspace's repository or as a turn recorded them. */
-  Diff: { path: string } & ({ workspaceId: string; source: DiffSource; /** Its comments and what was looked at come with it. */ pull?: ReviewedPull } | { conversationId: string; runId: string });
+  Diff: { path: string } & (
+    | {
+        workspaceId: string;
+        source: DiffSource;
+        /** Its comments and what was looked at come with it. */ pull?: ReviewedPull;
+      }
+    | { conversationId: string; runId: string }
+  );
   Conflict: { workspaceId: string; path: string };
   Commits: { workspaceId: string };
   Commit: { workspaceId: string; sha: string };
@@ -92,14 +102,29 @@ export type Pages = {
   /** A pull request's changes, a stop at a time. */
   GuidedReview: { workspaceId: string; pull: ReviewedPull };
   /** What a check's jobs printed, for the revision that was looked at. */
-  Check: { workspaceId: string; number: number; url: string; headSha: string; name: string; checkUrl: string; open: boolean };
+  Check: {
+    workspaceId: string;
+    number: number;
+    url: string;
+    headSha: string;
+    name: string;
+    checkUrl: string;
+    open: boolean;
+  };
   /** The issues of a workspace's repository, where it is kept. */
   Issues: { workspaceId: string };
   Issue: { workspaceId: string; number: number; filter: IssueStateFilter; url?: string };
   /** The pull requests and issues of the open Space's repositories. */
   Inbox: undefined;
   /** Linear and Jira issues, through a computer's sign-in to them. */
-  Trackers: { computerId: string; /** The issue that was just saved, to show it. */ saved?: { tracker: ExternalTrackerProvider; key: string; at: number } };
+  Trackers: {
+    computerId: string;
+    /** The issue that was just saved, to show it. */ saved?: {
+      tracker: ExternalTrackerProvider;
+      key: string;
+      at: number;
+    };
+  };
   /** Writes a Linear or Jira issue with the sign-in that was shown. */
   TrackerIssue: { computerId: string; connection: TrackerStatus; target: ExternalIssueTarget };
   NewIssue: { workspaceId: string };
@@ -123,6 +148,9 @@ export type Pages = {
   /** Without `id`, a new one. */
   ChannelEditor: { spaceId: string; id?: string; categoryId?: string };
   ChannelAccess: { spaceId: string; id: string };
+  /** The open Space's tasks, and its Library. */
+  Tasks: undefined;
+  Library: undefined;
   /** Its Space is needed for a task that isn't on a list this phone read. */
   Task: { id: string; spaceId: string };
   /** The open Space's teams, with the ones put away. */
@@ -196,13 +224,12 @@ export type Pages = {
   WhatsNew: undefined;
   // Before anyone is signed in.
   Welcome: undefined;
-  CreateAccount: undefined;
-  CheckEmail: { email: string };
   SignIn: undefined;
   SecondFactor: undefined;
   ForgotPassword: { email?: string } | undefined;
-  ComputerSignIn: { mode?: "scan" | "code" } | undefined;
-  /** Waits for another device of the account to confirm this phone. */
+  /** `scan` opens the camera at once. */
+  ComputerSignIn: { scan?: boolean } | undefined;
+  /** Connects this phone to the person's computers, by having one of them confirm it. */
   ConfirmPhone: undefined;
   Server: undefined;
   /** What a new account still needs. */

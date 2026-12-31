@@ -370,7 +370,7 @@ impl RemoteControl {
                     .and_then(Value::as_str)
                     .map(str::to_owned)
                     .unwrap_or_else(|| random_id("msg_"));
-                let turn_input = crate::engine::adapter::TurnInput {
+                let turn_input = crate::engine::harness::TurnInput {
                     turn: crate::engine::TurnId::from(turn_id.as_str()),
                     text: text.to_owned(),
                     attachments: Vec::new(),

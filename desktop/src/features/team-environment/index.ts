@@ -12,4 +12,4 @@ export {
   type TeamHistoryPage,
   type TeamMcpTransport,
   type TeamPlainPolicy,
-} from "./team_env_api";
+} from "./teamEnvApi";

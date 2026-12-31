@@ -1,7 +1,7 @@
 import { Check, Circle, CircleAlert, CircleMinus, CircleX } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn, StateMark, Surface, Text, type TextTone } from "@misty/ui";
-import { remCss } from "@misty/ui";
+import { cn, StateMark, Surface, Text, type TextTone } from "@misty-ui/desktop";
+import { remCss } from "@misty-ui/desktop";
 
 export type StatusState =
   "done" | "running" | "next" | "failed" | "waiting" | "stopped" | "skipped" | "plain";

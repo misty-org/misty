@@ -14,10 +14,10 @@ import {
   Text,
   notify,
   type ActionBarItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { SimulatorDevice } from "@/features/devices/api/simulators_api";
+import type { SimulatorDevice } from "@/features/devices/api/simulatorsApi";
 import { SimulatorSettingsDialog } from "./SimulatorSettingsDialog";
 
 interface SimulatorAgentActivity {

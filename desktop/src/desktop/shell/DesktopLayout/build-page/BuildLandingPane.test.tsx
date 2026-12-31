@@ -20,15 +20,15 @@ const desktop = vi.hoisted(() => ({ native: false }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => desktop.native }));
 vi.mock("@/features/spaces", async (original) => ({
   ...(await original<object>()),
-  ...(await import("@/features/spaces/routes/space_route")),
-  ...(await import("@/features/spaces/tasks/tasks_route")),
+  ...(await import("@/features/spaces/routes/spaceRoute")),
+  ...(await import("@/features/spaces/tasks/tasksRoute")),
   useWindowSpace: () => (owner.space ? { id: owner.space } : undefined),
   useSpacesStore: (select: (s: { spaces: { id: string }[] }) => unknown) =>
     select({ spaces: owner.space ? [{ id: owner.space }] : [] }),
   spaceCan: () => true,
 }));
-vi.mock("@/shared/lib/workspace_title_port", () => ({ useWorkspaceViewTitleSafe: () => {} }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/shell_modes", () => ({
+vi.mock("@/shared/lib/workspaceTitlePort", () => ({ useWorkspaceViewTitleSafe: () => {} }));
+vi.mock("@/desktop/shell/DesktopLayout/navbar/shellModes", () => ({
   globalPagePath: (page: string) =>
     page === "workbench" ? "/build" : page === "agent-tasks" ? "/tasks" : `/${page}`,
   globalScopeKey: () => "global-scope",

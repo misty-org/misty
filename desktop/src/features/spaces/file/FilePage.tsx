@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, MessageSquare, Replace, Search } from "lucide-react";
-import { EmptyState, IconButton, MenuItem, MenuSeparator, PaneLoading } from "@misty/ui";
+import { EmptyState, IconButton, MenuItem, MenuSeparator, PaneLoading } from "@misty-ui/desktop";
 import { useWorkspaceViewTitle } from "@/features/app-windows";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import type { ArtifactVersion } from "@/features/spaces/artifacts/artifact_types";
+import type { ArtifactVersion } from "@/features/spaces/artifacts/artifactTypes";
 import {
   ArtifactContentPreview,
   previewKinds,
   type HtmlCommentOverlayControls,
 } from "@/features/spaces/artifacts/ArtifactContentPreview";
-import { openArtifactTextFind } from "@/features/spaces/artifacts/artifact_text_find_store";
+import { openArtifactTextFind } from "@/features/spaces/artifacts/artifactTextFindStore";
 import { useArtifactReviewDraft } from "@/features/spaces/artifacts/ArtifactReviewActions";
 import {
   artifactKind,
   artifactTypeLabel,
   htmlArtifact,
-} from "@/features/spaces/artifacts/artifact_kinds";
+} from "@/features/spaces/artifacts/artifactKinds";
 import {
   ArtifactCommentsDrawer,
   ArtifactCommentsTrigger,
@@ -23,9 +23,9 @@ import {
   type ArtifactCommentAnchor,
   type ArtifactCommentThread,
 } from "@/features/spaces/comments";
-import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
+import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
 import { useLibrary } from "@/features/spaces/library/LibraryProvider";
-import { titleOf } from "@/features/spaces/library/library_shelf";
+import { titleOf } from "@/features/spaces/library/libraryShelf";
 import { RoomFrame, useRoomPanel, type RoomSide } from "@/features/spaces/rooms/RoomBar";
 import { PdfView } from "./PdfView";
 

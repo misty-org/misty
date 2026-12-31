@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NavGroupHeading, Text, type WorkbenchRow, type WorkbenchSection } from "@misty/ui";
+import { NavGroupHeading, Text, type WorkbenchRow, type WorkbenchSection } from "@misty-ui/desktop";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import type { TerminalAgentId } from "@/features/agents";
 import { useWindowSpace } from "@/features/spaces";
@@ -9,7 +9,7 @@ import {
   openWorkPage,
   openWorkspaceRouteIn,
   type OpenPlace,
-} from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+} from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import {
   buildThreadPath,
   buildThreadRouteId,
@@ -17,28 +17,28 @@ import {
   restoreBuildThread,
   type BuildCheckoutMode,
   type BuildThread,
-} from "./build_threads";
-import { startDefaultBuildThread } from "./start_default_thread";
+} from "./buildThreads";
+import { startDefaultBuildThread } from "./startDefaultThread";
 import { archiveChats } from "./list/ArchiveChat";
-import { CHAT_STATES, chatStateReason } from "./list/chat_state";
+import { CHAT_STATES, chatStateReason } from "./list/chatState";
 import { ChatSelectionBar, ChatSelectionContext, useChatSelection } from "./list/Selection";
 import { StateGroups } from "./list/StateGroups";
 import { BuildSidebarDialogs, type BuildSidebarDialogsHandle } from "./BuildSidebarDialogs";
 import { BuildFolderGroup } from "./BuildFolderGroup";
-import { updateLocalRepository, type LocalRepositoryEntry } from "./repository_registry";
+import { updateLocalRepository, type LocalRepositoryEntry } from "./repositoryRegistry";
 import { useSharedRows } from "./shared/SharedRows";
 import { useIncomingSpaceTransfers } from "./shared/SharedTransferBanner";
 import {
   sharedBuildChatPath,
   sharedBuildChatRouteId,
   useSharedBuildChats,
-} from "./shared/shared_build_chat_store";
+} from "./shared/sharedBuildChatStore";
 import { SwarmList } from "./swarm/SwarmList";
 import { WorkSidebarList } from "./WorkSidebarList";
-import { toExecutionHostId } from "./workspaces/elsewhere/device_handoff";
-import { pickWorkspaceDirectory } from "./workspaces_helpers";
-import { useSidebarThreads } from "./use_sidebar_threads";
-import { useOpenSidebarThread, useThreadChildrenFold } from "./use_open_sidebar_thread";
+import { toExecutionHostId } from "./workspaces/elsewhere/deviceHandoff";
+import { pickWorkspaceDirectory } from "./workspacesHelpers";
+import { useSidebarThreads } from "./useSidebarThreads";
+import { useOpenSidebarThread, useThreadChildrenFold } from "./useOpenSidebarThread";
 import { BuildPinnedThreads } from "./BuildPinnedThreads";
 import {
   admitDroppedFolders,
@@ -49,9 +49,9 @@ import {
   UnclonedSpaceProjects,
   visitLocalFolder,
 } from "./BuildSharedSections";
-import { useBuildProjectLinks } from "./linked_projects";
+import { useBuildProjectLinks } from "./linkedProjects";
 import { SidebarMigrationCard } from "@/features/migrations";
-import { discoverAgentProjects } from "@/native/session_import";
+import { discoverAgentProjects } from "@/native/sessionImport";
 import { BuildSidebarTools, BuildSidebarEmpty } from "./BuildSidebarTools";
 import { OtherComputers } from "./BuildRemoteFolderGroup";
 

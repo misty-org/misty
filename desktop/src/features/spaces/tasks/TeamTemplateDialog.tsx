@@ -16,18 +16,18 @@ import {
   PriorityMark,
   Surface,
   taskPriorityName,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { TaskTextEditor } from "./TaskTextEditor";
 import { PriorityMenuItems } from "./TaskMenus";
 import { ChipRow, FieldChip, LabelsChip } from "./TaskDraftChips";
-import { filledFields, orderedFields } from "@misty/work/tasks/task_fields";
+import { filledFields, orderedFields } from "@misty/work/tasks/taskFields";
 import {
   shortNameLimit,
   type TeamField,
   type TaskLabel,
   type TaskPriority,
   type TaskTemplate,
-} from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskTypes";
 
 export function TemplateDialog({
   spaceId,

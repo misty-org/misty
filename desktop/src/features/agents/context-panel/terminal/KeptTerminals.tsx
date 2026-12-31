@@ -5,12 +5,12 @@ import {
   MenuSubmenu,
   notify,
   type TabStripWorker,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
 import { ENGINE_IDS, ENGINE_NAMES } from "@/features/engine-config/channels";
-import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
-import { terminalAPI, type KeptTerminal, type TerminalState } from "./terminal_api";
-import { terminalsInTabs, useTerminalStore } from "./terminal_store";
+import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
+import { terminalAPI, type KeptTerminal, type TerminalState } from "./terminalApi";
+import { terminalsInTabs, useTerminalStore } from "./terminalStore";
 
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder;
 

@@ -1,14 +1,17 @@
-import type { BotJobRecord, BotJobState } from "@misty/work/bots/bot_job_types";
-import { formatDurationSeconds } from "@misty/work/bots/bot_job_words";
-import { formatDollarsCents } from "@misty/work/bots/bot_card_words";
-import { Badge, Button, GroupRow, Notice } from "@misty/ui-native";
+import type { BotJobRecord, BotJobState } from "@misty/work/bots/botJobTypes";
+import { formatDurationSeconds } from "@misty/work/bots/botJobWords";
+import { formatDollarsCents } from "@misty/work/bots/botCardWords";
+import { Badge, Button, GroupRow, Notice } from "@misty-ui/mobile";
 import { Square } from "lucide-react-native";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useBots } from "@/model/bot_store";
+import { useBots } from "@/model/botStore";
 import { useDeviceName } from "./names";
 
-export const jobStates: Record<BotJobState, { label: string; tone?: "green" | "amber" | "red" | "blue" }> = {
+export const jobStates: Record<
+  BotJobState,
+  { label: string; tone?: "green" | "amber" | "red" | "blue" }
+> = {
   queued: { label: "Queued", tone: "amber" },
   running: { label: "Running", tone: "blue" },
   waiting: { label: "Needs you", tone: "amber" },
@@ -19,10 +22,17 @@ export const jobStates: Record<BotJobState, { label: string; tone?: "green" | "a
   stuck: { label: "Stuck", tone: "red" },
 };
 
-export const jobIsOpen = ({ state }: BotJobRecord) => state === "running" || state === "waiting" || state === "queued";
+export const jobIsOpen = ({ state }: BotJobRecord) =>
+  state === "running" || state === "waiting" || state === "queued";
 
 /** How long a job worked and what that cost, as far as Misty can tell. */
-export const jobSpent = (seconds: number, cents: number | null) => [`Working time ${formatDurationSeconds(seconds)}`, formatDollarsCents(cents) && `estimated cost ${formatDollarsCents(cents)}`].filter(Boolean).join(", ");
+export const jobSpent = (seconds: number, cents: number | null) =>
+  [
+    `Working time ${formatDurationSeconds(seconds)}`,
+    formatDollarsCents(cents) && `estimated cost ${formatDollarsCents(cents)}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 /** Stops a job that hasn't ended, with every agent it started. */
 export function JobActions({ job }: { job: BotJobRecord }) {
@@ -31,7 +41,14 @@ export function JobActions({ job }: { job: BotJobRecord }) {
   return (
     <View className="gap-2 px-3">
       {problem ? <Notice tone="error" message={problem} /> : null}
-      <Button size="lg" variant="danger" icon={Square} label="Stop job" busy={Boolean(doing)} onPress={() => void run("stop", () => useBots.getState().stopJob(job))} />
+      <Button
+        size="lg"
+        variant="danger"
+        icon={Square}
+        label="Stop job"
+        busy={Boolean(doing)}
+        onPress={() => void run("stop", () => useBots.getState().stopJob(job))}
+      />
     </View>
   );
 }

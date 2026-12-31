@@ -10,7 +10,7 @@ import {
   RowGroupStack,
   Text,
   type RowState,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   machinePreviews,
   startPreview,
@@ -21,11 +21,11 @@ import { setBrowserExpanded } from "@/features/agents";
 import { chatKey } from "@/features/agents/transcript";
 import { useSidePanel } from "@/features/agents";
 import { openLocalUrlInBrowser } from "@/features/browser";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { browserAvailable } from "@/shared/platform/os";
 import { errorText } from "@/shared/lib/format";
-import { commandWords } from "./command_words";
-import { tellFailure, useMachineAction, useMachineRead, type MachineChat } from "./use_machine";
+import { commandWords } from "./commandWords";
+import { tellFailure, useMachineAction, useMachineRead, type MachineChat } from "./useMachine";
 
 const previewMark: Record<MachinePreview["state"], RowState> = {
   starting: { kind: "working", label: "The app is starting" },

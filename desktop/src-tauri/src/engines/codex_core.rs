@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use misty_agents::engine::adapter::{RuntimePolicy, Selection};
+use misty_agents::engine::harness::{RuntimePolicy, Selection};
 use misty_agents::engine::approvals::RequestKind;
 use misty_agents::engine::gate::{GateAsk, GateVerdict};
 use misty_agents::engine::hosted::HostedSpec;

@@ -1,10 +1,10 @@
 import { HatGlasses } from "lucide-react";
 import { useState } from "react";
-import { EmptyState, ListRow, RowGroupSection, RowGroupStack } from "@misty/ui";
-import { reopenTab, showTab, tabName, useBrowserTabs, type WebTab } from "./browser_tabs";
+import { EmptyState, ListRow, RowGroupSection, RowGroupStack } from "@misty-ui/desktop";
+import { reopenTab, showTab, tabName, useBrowserTabs, type WebTab } from "./browserTabs";
 import { SavedPagesFrame } from "./SavedPagesDialog";
 import { SiteMark } from "./SiteMark";
-import { shownAddress } from "./web_address";
+import { shownAddress } from "./webAddress";
 
 /** Finds an open tab, or one closed a moment ago. */
 export function TabSearchDialog({ onClose }: { onClose(): void }) {

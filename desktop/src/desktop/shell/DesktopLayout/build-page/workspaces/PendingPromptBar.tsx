@@ -1,5 +1,5 @@
 import { Copy, Send, X } from "lucide-react";
-import { Button, FramedBar, IconButton, Text, notify } from "@misty/ui";
+import { Button, FramedBar, IconButton, Text, notify } from "@misty-ui/desktop";
 
 /** A prompt still waiting to reach its agent, with what can be done about it. */
 export function PendingPromptBar({

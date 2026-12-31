@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Button, Surface, Text, Textarea, notify } from "@misty/ui";
+import { Button, Surface, Text, Textarea, notify } from "@misty-ui/desktop";
 import {
   listOwnerBotMentions,
   publishOwnerBotMention,
   updateOwnerBotMention,
   type OwnerBotMention,
-} from "@misty/work/bots/bots_api";
+} from "@misty/work/bots/botsApi";
 import { apiRequest } from "@/api/client/request";
 import { errorText } from "@/shared/lib/format";
 

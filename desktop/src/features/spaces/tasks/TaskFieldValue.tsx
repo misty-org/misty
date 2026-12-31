@@ -16,10 +16,10 @@ import {
   PopoverHeader,
   PopoverTrigger,
   SearchablePicker,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { TaskDatePicker } from "./TaskPickers";
-import { offeredOptions, picks, toggledPick, typedValue } from "@misty/work/tasks/task_fields";
-import type { FieldKind, TeamField } from "@misty/work/tasks/task_types";
+import { offeredOptions, picks, toggledPick, typedValue } from "@misty/work/tasks/taskFields";
+import type { FieldKind, TeamField } from "@misty/work/tasks/taskTypes";
 
 export const fieldIcons: Record<FieldKind, typeof Type> = {
   text: Type,

@@ -15,17 +15,17 @@ import {
   TaskStatusMark,
   taskPriorityName,
   type ButtonIcon,
-} from "@misty/ui";
-import type { ProjectChange, ProjectStatus, SpaceProject } from "@misty/work/tasks/project_types";
-import { projectStatusMarks, projectStatusNames } from "@misty/work/tasks/project_words";
-import { plainDay } from "@misty/work/tasks/task_dates";
-import { shortRepoName, typedRepository } from "@misty/work/tasks/team_source";
-import type { SpaceTeam, TaskPriority, TeamSetup } from "@misty/work/tasks/task_types";
+} from "@misty-ui/desktop";
+import type { ProjectChange, ProjectStatus, SpaceProject } from "@misty/work/tasks/projectTypes";
+import { projectStatusMarks, projectStatusNames } from "@misty/work/tasks/projectWords";
+import { plainDay } from "@misty/work/tasks/taskDates";
+import { shortRepoName, typedRepository } from "@misty/work/tasks/teamSource";
+import type { SpaceTeam, TaskPriority, TeamSetup } from "@misty/work/tasks/taskTypes";
 import { ManyPicker } from "@/features/spaces/tasks/ManyPicker";
 import { TaskPersonFace, type TaskPeople } from "@/features/spaces/tasks/TaskFace";
 import { TaskDatePicker } from "@/features/spaces/tasks/TaskPickers";
 import { TeamMark } from "@/features/spaces/tasks/ToneIcon";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { projectSubjectOptions } from "@/features/spaces/tasks/WorkOptions";
 
 export type ProjectField =

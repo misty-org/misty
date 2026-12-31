@@ -7,7 +7,10 @@ rust-version.workspace = true
 publish = false
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+# Native desktop/agent builds link this crate as an `rlib` only. WASM builds in
+# `tasks/build_engines.sh` pass `--crate-type cdylib` via `cargo rustc` so native
+# builds never emit unhashed `libmisty_slides_wasm.{rlib,dylib}` files into `deps/`.
+crate-type = ["rlib"]
 
 # As Misty Sheets: skip the optional wasm-opt post-pass, since modern Rust emits
 # bulk-memory ops that some cached wasm-opt binaries reject.

@@ -1,27 +1,34 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { Dialog, DialogBody, DialogContent, DialogTitle, PaneLoading, Portal } from "@misty/ui";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogTitle,
+  PaneLoading,
+  Portal,
+} from "@misty-ui/desktop";
 import { disk } from "@/features/file-access";
 import { useReportPageTravel } from "@/features/app-windows";
-import { createPane } from "./create_pane";
+import { createPane } from "./createPane";
 import { FilesDialogsHost, type FilesDialogs } from "./dialogs/UseFilesDialogs";
-import { fail } from "./file_actions";
+import { fail } from "./fileActions";
 import { FilesFrame } from "./FilesFrame";
 import { FinderDrop } from "./transfers/FinderDrop";
 import { PaneSidebar } from "./FilesPaneParts";
 import { FilesSides } from "./FilesSides";
 import type { FilesPlace } from "./model";
-import { useFollowOpenPane } from "./open_place";
-import { PaneContext } from "./pane_context";
-import { BrowserStoreContext } from "./store/browser_store";
-import { useSavedTabs } from "./store/saved_tabs";
-import { activeTab, createTabsStore, TabsContext, useTabs } from "./store/tabs_store";
+import { useFollowOpenPane } from "./openPlace";
+import { PaneContext } from "./paneContext";
+import { BrowserStoreContext } from "./store/browserStore";
+import { useSavedTabs } from "./store/savedTabs";
+import { activeTab, createTabsStore, TabsContext, useTabs } from "./store/tabsStore";
 import { TransfersView } from "./transfers/TransfersView";
-import { useFilesCommands } from "./use_files_commands";
-import { useLoadPlaces } from "./sidebar/use_files_places";
-import { useKeptTabs } from "./tabs/use_kept_tabs";
-import { useTabShortcuts } from "./tabs/use_tab_shortcuts";
+import { useFilesCommands } from "./useFilesCommands";
+import { useLoadPlaces } from "./sidebar/useFilesPlaces";
+import { useKeptTabs } from "./tabs/useKeptTabs";
+import { useTabShortcuts } from "./tabs/useTabShortcuts";
 
 const COLUMN = "[data-slot='column-browser-column'][data-active]";
 

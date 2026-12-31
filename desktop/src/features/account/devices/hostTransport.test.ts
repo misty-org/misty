@@ -1,0 +1,297 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { dispatchRealtimeExtra, setRealtimeSender } from "@/api/realtime/realtimeExtras";
+import { hostAnswerApproval, hostRemoteTurnAnswer, normalizeRequestAnswer } from "./hostTransport";
+import type { RequestAnswer } from "@misty/work/host/hostTypes";
+import { canonicalJsonStringify } from "@misty/work/host/canonicalJson";
+import { computerDevicesOf, isComputer, sendHostRequest } from "./remoteControl";
+
+const invokeMock = vi.fn();
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (...args: unknown[]) => invokeMock(...args),
+}));
+
+vi.mock("@/api/deployment/api", () => ({
+  resolveAPIBase: async () => "https://api.misty.test/v1",
+}));
+
+describe("host_transport & canonical host proofs", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    setRealtimeSender(null);
+  });
+
+  it("canonicalJsonStringify sorts nested keys matching Rust serde_json on remote turn & approval payloads", () => {
+    const turnStart = {
+      session: "sess_1",
+      run_id: "run_1",
+      provider: "claude",
+      prompt: "hello",
+      model: undefined,
+      approval_policy: "supervised",
+      client_message_id: "msg_1",
+      request_id: "req_1",
+    };
+    expect(canonicalJsonStringify(turnStart)).toBe(
+      '{"approval_policy":"supervised","client_message_id":"msg_1","prompt":"hello","provider":"claude","request_id":"req_1","run_id":"run_1","session":"sess_1"}',
+    );
+
+    const turnAnswer = {
+      session: "sess_1",
+      request_id: "ask_1",
+      answer: {
+        answer: {
+          note: "not safe",
+          decision: "deny_with_note",
+          extra: undefined,
+        },
+        kind: "approval",
+      },
+    };
+    expect(canonicalJsonStringify(turnAnswer)).toBe(
+      '{"answer":{"answer":{"decision":"deny_with_note","note":"not safe"},"kind":"approval"},"request_id":"ask_1","session":"sess_1"}',
+    );
+
+    const approvalAnswer = {
+      session: "sess_1",
+      run_id: "run_1",
+      request_id: "ask_2",
+      answer: {
+        z: [
+          { b: 2, a: 1, ignored: undefined },
+          { d: true, c: null },
+        ],
+        a: "first",
+      },
+    };
+    expect(canonicalJsonStringify(approvalAnswer)).toBe(
+      '{"answer":{"a":"first","z":[{"a":1,"b":2},{"c":null,"d":true}]},"request_id":"ask_2","run_id":"run_1","session":"sess_1"}',
+    );
+  });
+
+  it("signs auth_host_proof and sends host.request with identical canonical key order", async () => {
+    invokeMock.mockResolvedValue("signed.jws.proof");
+    const sentRaw: string[] = [];
+    setRealtimeSender((payload) => {
+      sentRaw.push(payload);
+      const frame = JSON.parse(payload) as { request_id: string };
+      dispatchRealtimeExtra({
+        type: "host.answer",
+        request_id: frame.request_id,
+        ok: true,
+        result: { ok: true },
+      } as Record<string, unknown>);
+      return true;
+    });
+
+    await hostAnswerApproval("dev-linux-1", {
+      session: "sess_1",
+      run_id: "run_1",
+      request_id: "ask_9",
+      answer: {
+        answer: { note: "please confirm", decision: "deny_with_note" },
+        kind: "approval",
+      },
+    });
+
+    const expectedArgs =
+      '{"answer":{"answer":{"decision":"deny_with_note","note":"please confirm"},"kind":"approval"},"request_id":"ask_9","run_id":"run_1","session":"sess_1"}';
+    expect(invokeMock).toHaveBeenCalledWith(
+      "auth_host_proof",
+      expect.objectContaining({
+        op: "approval.answer",
+        targetDeviceId: "dev-linux-1",
+        args: expectedArgs,
+      }),
+    );
+    const frame = JSON.parse(sentRaw[0]) as { args: Record<string, unknown> };
+    expect(JSON.stringify(frame.args)).toBe(expectedArgs);
+  });
+
+  it.each([
+    ["allow", '{"answer":{"decision":"allow_once"},"kind":"approval"}'],
+    ["deny", '{"answer":{"decision":"deny"},"kind":"approval"}'],
+  ] as const)("answers an approval with %s in the words the host reads", async (kind, answer) => {
+    invokeMock.mockResolvedValue("signed.jws.proof");
+    setRealtimeSender((payload) => {
+      const frame = JSON.parse(payload) as { request_id: string };
+      dispatchRealtimeExtra({
+        type: "host.answer",
+        request_id: frame.request_id,
+        ok: true,
+        result: { ok: true },
+      } as Record<string, unknown>);
+      return true;
+    });
+
+    await hostAnswerApproval("dev-linux-1", {
+      session: "sess_1",
+      request_id: "ask_9",
+      answer: { kind },
+    });
+
+    expect(invokeMock).toHaveBeenCalledWith(
+      "auth_host_proof",
+      expect.objectContaining({
+        op: "approval.answer",
+        args: `{"answer":${answer},"request_id":"ask_9","session":"sess_1"}`,
+      }),
+    );
+  });
+
+  it("accepts linux, macos, and windows in isComputer and rejects phones", () => {
+    const linux = {
+      id: "c-linux",
+      name: "Buildbox",
+      platform: "linux",
+      online: true,
+      remote_control: true,
+      main: false,
+    };
+    const macos = {
+      id: "c-mac",
+      name: "Studio",
+      platform: "macOS",
+      online: true,
+      remote_control: true,
+      main: true,
+    };
+    const windows = {
+      id: "c-win",
+      name: "Workstation",
+      platform: "WINDOWS",
+      online: false,
+      remote_control: true,
+      main: false,
+    };
+    const ios = {
+      id: "p-ios",
+      name: "iPhone",
+      platform: "ios",
+      online: true,
+      remote_control: false,
+      main: false,
+    };
+    const android = {
+      id: "p-and",
+      name: "Pixel",
+      platform: "android",
+      online: true,
+      remote_control: false,
+      main: false,
+    };
+
+    expect(isComputer(linux)).toBe(true);
+    expect(isComputer(macos)).toBe(true);
+    expect(isComputer(windows)).toBe(true);
+    expect(isComputer(ios)).toBe(false);
+    expect(isComputer(android)).toBe(false);
+
+    expect(computerDevicesOf([ios, linux, android, windows, macos]).map((d) => d.id)).toEqual([
+      "c-linux",
+      "c-win",
+      "c-mac",
+    ]);
+  });
+
+  it("hostRemoteTurnAnswer normalizes legacy allow/deny and passes canonical RequestAnswer intact", async () => {
+    invokeMock.mockResolvedValue("signed.jws.proof");
+    const sentArgs: Record<string, unknown>[] = [];
+    setRealtimeSender((payload) => {
+      const frame = JSON.parse(payload) as {
+        request_id: string;
+        args: Record<string, unknown>;
+      };
+      sentArgs.push(frame.args);
+      dispatchRealtimeExtra({
+        type: "host.answer",
+        request_id: frame.request_id,
+        ok: true,
+        result: { ok: true, session: frame.args.session, request_id: frame.args.request_id },
+      } as Record<string, unknown>);
+      return true;
+    });
+
+    await hostRemoteTurnAnswer("dev-linux-1", {
+      session: "sess_1",
+      request_id: "ask_1",
+      answer: { kind: "allow" },
+    });
+    expect(sentArgs[0].answer).toEqual({
+      kind: "approval",
+      answer: { decision: "allow_once" },
+    });
+
+    await hostRemoteTurnAnswer("dev-linux-1", {
+      session: "sess_1",
+      request_id: "ask_2",
+      answer: { kind: "deny" },
+    });
+    expect(sentArgs[1].answer).toEqual({
+      kind: "approval",
+      answer: { decision: "deny" },
+    });
+
+    expect(normalizeRequestAnswer({ kind: "deny", note: "blocked by policy" })).toEqual({
+      kind: "approval",
+      answer: { decision: "deny_with_note", note: "blocked by policy" },
+    });
+
+    const canonicalApproval: RequestAnswer = {
+      kind: "approval",
+      answer: { decision: "allow_thread" },
+    };
+    await hostRemoteTurnAnswer("dev-linux-1", {
+      session: "sess_1",
+      request_id: "ask_3",
+      answer: canonicalApproval,
+    });
+    expect(sentArgs[2].answer).toEqual(canonicalApproval);
+
+    const canonicalInput: RequestAnswer = {
+      kind: "input",
+      answer: { text: "continue" },
+    };
+    await hostRemoteTurnAnswer("dev-linux-1", {
+      session: "sess_1",
+      request_id: "ask_4",
+      answer: canonicalInput,
+    });
+    expect(sentArgs[3].answer).toEqual(canonicalInput);
+
+    const canonicalPlan: RequestAnswer = {
+      kind: "plan",
+      answer: { plan: "approve" },
+    };
+    await hostRemoteTurnAnswer("dev-linux-1", {
+      session: "sess_1",
+      request_id: "ask_5",
+      answer: canonicalPlan,
+    });
+    expect(sentArgs[4].answer).toEqual(canonicalPlan);
+  });
+
+  it("canonicalizes unsorted sendHostRequest args before signing", async () => {
+    invokeMock.mockResolvedValue("proof");
+    setRealtimeSender((payload) => {
+      const frame = JSON.parse(payload) as { request_id: string };
+      dispatchRealtimeExtra({
+        type: "host.answer",
+        request_id: frame.request_id,
+        ok: true,
+        result: { written: 2 },
+      } as Record<string, unknown>);
+      return true;
+    });
+    await sendHostRequest("dev-linux-1", "terminal.input", {
+      id: "term_1",
+      data: "hi",
+    });
+    expect(invokeMock).toHaveBeenCalledWith(
+      "auth_host_proof",
+      expect.objectContaining({
+        args: '{"data":"hi","id":"term_1"}',
+      }),
+    );
+  });
+});

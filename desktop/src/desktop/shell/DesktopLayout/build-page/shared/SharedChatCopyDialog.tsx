@@ -19,26 +19,26 @@ import {
   PaneLoading,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { TerminalAgentId } from "@/features/agents";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import { errorText } from "@/shared/lib/format";
-import { hasChat, OFFERED_ENGINES } from "@misty/work/engines/engine_names";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
-import { isSimpleBranch } from "@misty/work/workspaces/worktree_names";
-import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+import { hasChat, OFFERED_ENGINES } from "@misty/work/engines/engineNames";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
+import { isSimpleBranch } from "@misty/work/workspaces/worktreeNames";
+import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import {
   addLocalRepository,
   useRepositoryRegistry,
-} from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
-import { pickWorkspaceFolder } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder";
+} from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
+import { pickWorkspaceFolder } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceFolder";
 import {
   copySharedChatToBuild,
   defaultSharedCopyBranch,
   defaultSharedCopyTitle,
   type SharedCopyResult,
-} from "./shared_copy_to_build";
-import type { SpacePeople } from "./shared_people";
+} from "./sharedCopyToBuild";
+import type { SpacePeople } from "./sharedPeople";
 
 const PICK_ANOTHER_FOLDER = "__pick_folder__";
 

@@ -1,8 +1,8 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
-import { ColumnBrowser, type ColumnBrowserColumn, type ColumnBrowserRow } from "@misty/ui";
-import { carryFiles, draggedItems, dragOut } from "@/features/file-manager/transfers/file_drag";
+import { ColumnBrowser, type ColumnBrowserColumn, type ColumnBrowserRow } from "@misty-ui/desktop";
+import { carryFiles, draggedItems, dragOut } from "@/features/file-manager/transfers/fileDrag";
 import { columnRow } from "./FileItems";
-import { wantsNewTab } from "@/features/file-manager/tabs/new_tab_press";
+import { wantsNewTab } from "@/features/file-manager/tabs/newTabPress";
 import {
   foldersBetween,
   placeInside,
@@ -11,8 +11,8 @@ import {
   type FilesPlace,
 } from "@/features/file-manager/model";
 import { arrange } from "@/features/file-manager/store/arrange";
-import type { FilesSort } from "@/features/file-manager/store/arrange_rules";
-import { useListings, type ListingEntry } from "@/features/file-manager/store/listing_cache";
+import type { FilesSort } from "@/features/file-manager/store/arrangeRules";
+import { useListings, type ListingEntry } from "@/features/file-manager/store/listingCache";
 
 const arranged = new WeakMap<FileItem[], { sort: string; items: FileItem[] }>();
 

@@ -1,11 +1,11 @@
-import { currentAPIBase } from "@/api/deployment/server_choice";
-import { useAuth } from "@/features/account/sessions/auth_state";
+import { currentAPIBase } from "@/api/deployment/serverChoice";
+import { useAuth } from "@/features/account/sessions/authState";
 import AuthField from "@/features/account/components/AuthField";
-import { accountRedeemSetupKey } from "@/features/account/sessions/use_account_store";
-import { Button, ButtonStack } from "@misty/ui";
+import { accountRedeemSetupKey } from "@/features/account/sessions/useAccountStore";
+import { Button, ButtonStack } from "@misty-ui/desktop";
 import { useEffect, useState, type FormEvent } from "react";
-import { isSetupKey, parseServerAddress, parseSetupLink } from "./server_address";
-import { takeSetupLink, useSetupLinkStore } from "./setup_link_store";
+import { isSetupKey, parseServerAddress, parseSetupLink } from "./serverAddress";
+import { takeSetupLink, useSetupLinkStore } from "./setupLinkStore";
 
 export function CloudScreen(props: {
   onRedeemed: (hasPassword: boolean) => void;

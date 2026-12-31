@@ -336,7 +336,7 @@ fn now_epoch_ms() -> u64 {
         .unwrap_or(0)
 }
 
-const BUDDY_ENGINES: [&str; 32] = [
+const BUDDY_ENGINES: [&str; 33] = [
     "codex",
     "claude",
     "agy",
@@ -345,6 +345,7 @@ const BUDDY_ENGINES: [&str; 32] = [
     "cursor",
     "kiro",
     "fx",
+    "muse",
     "pi",
     "copilot",
     "droid",

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { notify, PictureEditorDialog, type PictureEditorResult } from "@misty/ui";
-import { pickFile } from "@/shared/lib/file_pick";
-import { decodedPictureUrl, showPicturePreview } from "@/shared/lib/picture_previews";
-import { MAX_PICTURE_BYTES, PICTURE_TYPES } from "@/shared/lib/square_png";
+import { notify, PictureEditorDialog, type PictureEditorResult } from "@misty-ui/desktop";
+import { pickFile } from "@/shared/lib/filePick";
+import { decodedPictureUrl, showPicturePreview } from "@/shared/lib/picturePreviews";
+import { MAX_PICTURE_BYTES, PICTURE_TYPES } from "@/shared/lib/squarePng";
 
 function nextFrame() {
   return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

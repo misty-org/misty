@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { reportSystemError } from "@/shared/platform/system_errors";
+import { reportSystemError } from "@/shared/platform/systemErrors";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import {
@@ -13,7 +13,7 @@ import {
   DialogTitle,
   Label,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useEffect, useId, useState } from "react";
 import { create } from "zustand";
 import { useAuth } from "@/features/account/AuthContext";

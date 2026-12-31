@@ -12,14 +12,14 @@ import {
   Surface,
   Text,
   cn,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   syncKindLabel,
   syncStateLabel,
   type SyncItemRecord,
   type SyncItemState,
-} from "./sync_status_store";
-import { useUnsavedCloseGuard } from "./use_unsaved_close_guard";
+} from "./syncStatusStore";
+import { useUnsavedCloseGuard } from "./useUnsavedCloseGuard";
 
 const dotColorClass: Record<SyncItemState, string> = {
   synced: "bg-state-done",

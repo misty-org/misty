@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Button } from "@misty/ui";
+import { Button } from "@misty-ui/desktop";
 import { AgentConversationView } from "./AgentConversationView";
 
 export function AgentConversationTranscript({

@@ -1,14 +1,14 @@
-import { spaceCan } from "@misty/work/spaces/space_rights";
-import { afterSheet, BottomSheet, Button, Icon, OptionRow } from "@misty/ui-native";
+import { spaceCan } from "@misty/work/spaces/spaceRights";
+import { afterSheet, BottomSheet, Button, Icon, OptionRow } from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { CirclePlus, Settings2, UserPlus } from "lucide-react-native";
 import { useShallow } from "zustand/react/shallow";
 import { useState } from "react";
 import { View } from "react-native";
-import { unreadIn, useChats } from "@/model/chat_store";
-import { useNotices } from "@/model/notice_store";
-import { useSpaces } from "@/model/space_store";
-import { goHome } from "@/shell/go_home";
+import { unreadIn, useChats } from "@/model/chatStore";
+import { useNotices } from "@/model/noticeStore";
+import { useSpaces } from "@/model/spaceStore";
+import { goHome } from "@/shell/goHome";
 import type { PagesNavigation } from "@/shell/pages";
 import { Invitations } from "./Invitations";
 import { InviteSheet } from "./InviteSheet";
@@ -46,12 +46,25 @@ export function SpaceSwitcher({ open, onClose }: { open: boolean; onClose: () =>
         open={open}
         onClose={onClose}
         title="Spaces"
-        footer={<Button size="lg" variant="secondary" label="Cancel" onPress={onClose} className="mx-3 mt-2" />}
+        footer={
+          <Button
+            size="lg"
+            variant="secondary"
+            label="Cancel"
+            onPress={onClose}
+            className="mx-3 mt-2"
+          />
+        }
       >
         <View className="gap-0.5">
-          <View className="px-3 pb-1"><Invitations onJoined={leave} onLeave={onClose} /></View>
+          <View className="px-3 pb-1">
+            <Invitations onJoined={leave} onLeave={onClose} />
+          </View>
           {spaces.map((item) => {
-            const unread = unreadIn(chats.filter((chat) => chat.spaceId === item.id), mutedSpaces);
+            const unread = unreadIn(
+              chats.filter((chat) => chat.spaceId === item.id),
+              mutedSpaces,
+            );
             return (
               <OptionRow
                 key={item.id}
@@ -78,8 +91,18 @@ export function SpaceSwitcher({ open, onClose }: { open: boolean; onClose: () =>
               }}
             />
           ) : null}
-          {space && spaceCan(space, "space.invite") ? <OptionRow label="Invite people" mark={<Icon icon={UserPlus} color="cream-muted" />} onPress={() => next("invite")} /> : null}
-          <OptionRow label="New Space" mark={<Icon icon={CirclePlus} color="cream-muted" />} onPress={() => next("new")} />
+          {space && spaceCan(space, "space.invite") ? (
+            <OptionRow
+              label="Invite people"
+              mark={<Icon icon={UserPlus} color="cream-muted" />}
+              onPress={() => next("invite")}
+            />
+          ) : null}
+          <OptionRow
+            label="New Space"
+            mark={<Icon icon={CirclePlus} color="cream-muted" />}
+            onPress={() => next("new")}
+          />
         </View>
       </BottomSheet>
       <InviteSheet spaceId={spaceId} open={sheet === "invite"} onClose={close} />

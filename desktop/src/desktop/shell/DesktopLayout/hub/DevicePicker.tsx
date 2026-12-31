@@ -5,9 +5,9 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { UnifiedDevice } from "@/features/account";
-import type { HubDevices } from "./hub_device";
+import type { HubDevices } from "./hubDevice";
 
 const nameOf = (device: UnifiedDevice) => (device.isCurrent ? "This computer" : device.name);
 

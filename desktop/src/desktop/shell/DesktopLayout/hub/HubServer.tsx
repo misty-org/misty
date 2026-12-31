@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { Button, PaneLoading, SettingsSection, StateMark, type StateMarkKind } from "@misty/ui";
-import { readServerStatus, type ServerStatus } from "@misty/work/account/server_info";
-import { useCachedResource } from "@/api/cache/cached_resource";
+import {
+  Button,
+  PaneLoading,
+  SettingsSection,
+  StateMark,
+  type StateMarkKind,
+} from "@misty-ui/desktop";
+import { readServerStatus, type ServerStatus } from "@misty/work/account/serverInfo";
+import { useCachedResource } from "@/api/cache/cachedResource";
 import { APIRequestError } from "@/api/client/errors";
 import { apiRequest } from "@/api/client/request";
-import { isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
+import { isMistyCloud, useServerChoice } from "@/api/deployment/serverChoice";
 import { accountAPI, serverHost, ServerSection, useAuth } from "@/features/account";
 import {
   ActionProgress,

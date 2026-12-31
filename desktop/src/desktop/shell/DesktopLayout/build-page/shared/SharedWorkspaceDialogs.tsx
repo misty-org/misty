@@ -13,17 +13,17 @@ import {
   RowGroup,
   SettingsRow,
   Switch,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
 import type { WorkspaceView } from "@/features/app-windows";
 import { useSpacesStore, useWindowSpace } from "@/features/spaces";
-import { openWorkPage } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+import { openWorkPage } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import {
   memberOf,
   readSteps,
   writeSteps,
   type SharedWorkspace,
-} from "@misty/work/spaces/shared_workspaces";
+} from "@misty/work/spaces/sharedWorkspaces";
 import { SetupStepsField } from "./SetupStepsField";
 import { SharedAccessDialog } from "./SharedAccessDialog";
 import { SharedTransferDialog } from "./SharedTransferDialog";
@@ -33,11 +33,11 @@ import {
   leaveSharedWorkspace,
   useSharedDialogs,
   type SharedAction,
-} from "./shared_actions";
-import { sharedWorkspacesAPI } from "./shared_api";
-import { sharedHere } from "./shared_native";
-import { sharedWorkspacePath } from "./shared_route";
-import { keepSharedWorkspace, useSharedWorkspaces } from "./use_shared_workspaces";
+} from "./sharedActions";
+import { sharedWorkspacesAPI } from "./sharedApi";
+import { sharedHere } from "./sharedNative";
+import { sharedWorkspacePath } from "./sharedRoute";
+import { keepSharedWorkspace, useSharedWorkspaces } from "./useSharedWorkspaces";
 
 /** Changing the steps asks everyone to look at them and run them again, so it waits for the button. */
 function SetupStepsDialog({ workspace, onClose }: { workspace: SharedWorkspace; onClose(): void }) {

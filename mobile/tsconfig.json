@@ -10,20 +10,26 @@
       "@misty/work/*": [
         "../packages/work/src/*"
       ],
-      "@misty/ui/conversation": [
-        "../../misty-ui/src/patterns/channel/conversation_contract.ts"
+      "@misty-ui/shared/conversation": [
+        "../../misty-ui/shared/src/patterns/channel/conversationContract.ts"
       ],
-      "@misty/ui/diff-input": [
-        "../../misty-ui/src/patterns/diff_input.ts"
+      "@misty-ui/shared/diff-input": [
+        "../../misty-ui/shared/src/patterns/diffInput.ts"
       ],
-      "@misty/ui/review": [
-        "../../misty-ui/src/patterns/review_contract.ts"
+      "@misty-ui/shared/review": [
+        "../../misty-ui/shared/src/patterns/reviewContract.ts"
       ],
-      "@misty/ui/tasks": [
-        "../../misty-ui/src/patterns/task_contract.ts"
+      "@misty-ui/shared/tasks": [
+        "../../misty-ui/shared/src/patterns/taskContract.ts"
       ],
-      "@misty/ui/usage": [
-        "../../misty-ui/src/patterns/usage_contract.ts"
+      "@misty-ui/shared/usage": [
+        "../../misty-ui/shared/src/patterns/usageContract.ts"
+      ],
+      "@misty-ui/shared/bot-faces": [
+        "../../misty-ui/shared/src/icons/botSprites.ts"
+      ],
+      "@misty-ui/shared/*": [
+        "../../misty-ui/shared/src/*"
       ],
       "@pierre/diffs": [
         "./node_modules/@pierre/diffs"

@@ -5,7 +5,7 @@ import {
   workspaceSurfaceFromRoute,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/useWorkspaceStore";
 
 const native = vi.hoisted(() => ({ suspended: vi.fn() }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => false }));

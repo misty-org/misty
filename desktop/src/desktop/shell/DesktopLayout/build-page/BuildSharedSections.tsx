@@ -1,19 +1,19 @@
 import { type DragEvent, useState } from "react";
 import { Eye, FolderGit2, Users } from "lucide-react";
-import { NavGroupHeading, NavList, NavRow, NavRowLabel, Text, notify } from "@misty/ui";
-import type { SpaceProject } from "@misty/work/tasks/project_types";
+import { NavGroupHeading, NavList, NavRow, NavRowLabel, Text, notify } from "@misty-ui/desktop";
+import type { SpaceProject } from "@misty/work/tasks/projectTypes";
 import type { WorkspaceView } from "@/features/app-windows";
 import type { useWindowSpace } from "@/features/spaces";
 import { invoke } from "@/native/invoke";
 import { lazyPart } from "@/shared/lib/LazyPart";
-import { openWorkPage } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
-import type { BuildThread } from "./build_threads";
+import { openWorkPage } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
+import type { BuildThread } from "./buildThreads";
 import { admitLocalFolder } from "./RepositoryTreeSection";
 import {
   addLocalRepository,
   updateLocalRepository,
   type LocalRepositoryEntry,
-} from "./repository_registry";
+} from "./repositoryRegistry";
 import { StartFromIssue } from "./review/StartFromIssue";
 import { StartFromPullRequestDialog } from "./review/StartFromPullRequestDialog";
 import { failureText, revealWorktree } from "./worktrees";
@@ -113,8 +113,8 @@ import {
   SpaceIncomingTransfersBanner,
   type useIncomingSpaceTransfers,
 } from "./shared/SharedTransferBanner";
-import { sharedWorkspacePath } from "./shared/shared_route";
-import type { useSharedBuildChats } from "./shared/shared_build_chat_store";
+import { sharedWorkspacePath } from "./shared/sharedRoute";
+import type { useSharedBuildChats } from "./shared/sharedBuildChatStore";
 
 /** The chats other people let this person read or work in. */
 export function SharedWithMeChats({

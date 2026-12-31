@@ -34,6 +34,7 @@ const AGENTS: &[(&str, &[&str])] = &[
     ("dsh", &["dsh-tui", "dst"]),
     ("devin", &["devin"]),
     ("fx", &["fx"]),
+    ("muse", &["muse"]),
     ("amp", &["amp"]),
     ("reasonix", &["reasonix"]),
 ];

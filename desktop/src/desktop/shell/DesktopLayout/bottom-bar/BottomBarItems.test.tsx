@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { TooltipProvider } from "@misty-ui/desktop";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/useWorkspaceStore";
 
 const host = vi.hoisted(() => ({
   server: { mode: "server", url: "https://misty.example.org" } as {
@@ -30,18 +30,18 @@ vi.mock("@/features/settings", () => ({
   useAppThemeStore: () => "dark",
   useSettingsStore: { getState: () => ({ updateSetting: () => undefined }) },
 }));
-vi.mock("@/shared/lib/hub_route", () => ({ openHubSection: host.openHub }));
-vi.mock("@/shared/lib/server_dialog", () => ({
+vi.mock("@/shared/lib/hubRoute", () => ({ openHubSection: host.openHub }));
+vi.mock("@/shared/lib/serverDialog", () => ({
   openServerDialog: () => host.openHub("server"),
   useServerDialog: () => false,
 }));
-vi.mock("@/api/deployment/server_choice", () => ({
+vi.mock("@/api/deployment/serverChoice", () => ({
   currentAPIBase: () => "",
   isMistyCloud: () => host.cloud,
   useServerChoice: (select: (state: { choice: unknown }) => unknown) =>
     select({ choice: host.server }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/space_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/spaceNavigation", () => ({
   openNewTab: () => undefined,
 }));
 

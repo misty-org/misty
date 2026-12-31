@@ -8,7 +8,7 @@ import {
   ListRow,
   PaneLoading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   disk,
   EmbeddedUniversalPreview,
@@ -19,10 +19,10 @@ import {
   type ArchiveLook,
   type PreviewText,
 } from "@/features/file-access";
-import { archiveTree, folderAbove, type ArchiveRow } from "@misty/work/files/archive_tree";
-import { mimeFromName } from "@/features/file-manager/inspector/file_mime";
+import { archiveTree, folderAbove, type ArchiveRow } from "@misty/work/files/archiveTree";
+import { mimeFromName } from "@/features/file-manager/inspector/fileMime";
 import { countText, formatBytes, formatDate, messageOf } from "@/features/file-manager/format";
-import { newOpId } from "@/features/file-manager/use_operations";
+import { newOpId } from "@/features/file-manager/useOperations";
 
 const HEAD_BYTES = 256 * 1024;
 const SHOWN_MOST = 500;

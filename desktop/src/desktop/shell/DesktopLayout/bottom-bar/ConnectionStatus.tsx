@@ -22,7 +22,7 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   computerDevicesOf,
   installRemoteControlRealtime,
@@ -35,7 +35,7 @@ import {
   thisComputerDeviceId,
   useAwakeStatus,
 } from "@/features/agents";
-import { openDevicesDialog } from "@/shared/lib/devices_dialog";
+import { openDevicesDialog } from "@/shared/lib/devicesDialog";
 import { useSpacesConnection } from "@/features/spaces";
 import { SyncStatusPanelContent, SyncStatusPopover, useSyncSummary } from "@/features/sync";
 import { hasTauriInternals } from "@/shared/platform/tauri";

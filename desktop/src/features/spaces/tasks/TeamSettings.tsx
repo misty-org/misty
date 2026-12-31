@@ -24,8 +24,8 @@ import {
   Textarea,
   WorkspaceOverlay,
   useConfirmDelete,
-} from "@misty/ui";
-import { tasksAPI } from "./tasks_api";
+} from "@misty-ui/desktop";
+import { tasksAPI } from "./tasksApi";
 import { fieldIcons } from "./TaskFieldValue";
 import { type TaskPeople } from "./TaskFace";
 import {
@@ -37,12 +37,12 @@ import {
   type SpaceTask,
   type TaskLabel,
   type TaskTemplate,
-} from "@misty/work/tasks/task_types";
-import { exportTasks, importTasks } from "./team_transfer";
-import { failed } from "./task_errors";
-import { withSaved } from "@misty/work/tasks/team_setup";
-import { typedTeamKey } from "@misty/work/tasks/team_source";
-import { fieldKindNames, orderedFields } from "@misty/work/tasks/task_fields";
+} from "@misty/work/tasks/taskTypes";
+import { exportTasks, importTasks } from "./teamTransfer";
+import { failed } from "./taskErrors";
+import { withSaved } from "@misty/work/tasks/teamSetup";
+import { typedTeamKey } from "@misty/work/tasks/teamSource";
+import { fieldKindNames, orderedFields } from "@misty/work/tasks/taskFields";
 import { FieldDialog } from "./TeamFieldDialog";
 import { TeamColumnsSection } from "./TeamColumnsSection";
 import { TeamMembersSection } from "./TeamMembersSection";

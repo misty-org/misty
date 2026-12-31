@@ -1,20 +1,20 @@
 import { MobileSettingsRedirect } from "./account/MobilePairingPage";
 import { lazy, Suspense } from "react";
 import { Navigate } from "react-router-dom";
-import { EmptyState, Surface } from "@misty/ui";
+import { EmptyState, Surface } from "@misty-ui/desktop";
 import {
   useWorkspaceViewShown,
   type DesktopPage,
   type WorkspaceView,
 } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 import { browserAvailable } from "@/shared/platform/os";
-import { buildThreadRouteId, useBuildThread } from "./build-page/build_threads";
+import { buildThreadRouteId, useBuildThread } from "./build-page/buildThreads";
 import { BuildLanding } from "./build-page/BuildLanding";
-import { sharedBuildChatRouteId } from "./build-page/shared/shared_build_chat_store";
-import { sharedRouteOf } from "./build-page/shared/shared_route";
-import { globalPagePath, globalScopeKey, useNavigationOwner } from "./navbar/shell_modes";
+import { sharedBuildChatRouteId } from "./build-page/shared/sharedBuildChatStore";
+import { sharedRouteOf } from "./build-page/shared/sharedRoute";
+import { globalPagePath, globalScopeKey, useNavigationOwner } from "./navbar/shellModes";
 
 const HubPage = lazy(() => import("./hub/HubPage").then((m) => ({ default: m.HubPage })));
 const TasksTab = lazy(() => import("./panes/TasksTab").then((m) => ({ default: m.TasksTab })));

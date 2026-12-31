@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DeviceHubSection, SimulatorSection } from "./DeviceHubSection";
-import type { SimulatorDevice } from "@/features/devices/api/simulators_api";
-import { checkedAction, deviceRow, localTargets } from "./device_controls";
+import type { SimulatorDevice } from "@/features/devices/api/simulatorsApi";
+import { checkedAction, deviceRow, localTargets } from "./deviceControls";
 
 const host = vi.hoisted(() => ({
   available: true,

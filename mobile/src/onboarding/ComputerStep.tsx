@@ -1,9 +1,9 @@
-import { Button, Icon, StepPage } from "@misty/ui-native";
+import { Button, Icon, StepPage } from "@misty-ui/mobile";
 import * as Haptics from "expo-haptics";
 import { Check, Monitor } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { ConnectComputer } from "@/account/ConnectComputer";
-import { phoneWord } from "@/shell/this_phone";
+import { phoneWord } from "@/shell/thisPhone";
 import type { StepProps } from "./SetupScreen";
 
 /** Gets the first computer online. Without one there is nowhere for an agent to run. */

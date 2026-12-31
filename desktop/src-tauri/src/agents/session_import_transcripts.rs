@@ -263,11 +263,9 @@ fn build_turns_from_pairs(pairs: Vec<(String, String, i64)>) -> Vec<ParsedTurn> 
             } else {
                 vec![clip(&redact_secrets(reply.trim()), MAX_REPLY_CHARS)]
             },
-            reasoning_parts: Vec::new(),
-            tools: Vec::new(),
-            model: None,
             started_at_ms: ts,
             completed_at_ms: ts,
+            ..ParsedTurn::default()
         })
         .collect()
 }
@@ -287,8 +285,14 @@ fn finalize_parsed(
         .map(|t| sanitize_text(&normalize_inline(&t), MAX_TITLE_CHARS))
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| sanitize_text(&first_prompt, MAX_TITLE_CHARS));
-    let created_at_ms = turns.first().map(|t| t.started_at_ms).unwrap_or(fallback_ts);
-    let updated_at_ms = turns.last().map(|t| t.completed_at_ms).unwrap_or(fallback_ts);
+    let created_at_ms = turns
+        .first()
+        .map(|t| t.started_at_ms)
+        .unwrap_or(fallback_ts);
+    let updated_at_ms = turns
+        .last()
+        .map(|t| t.completed_at_ms)
+        .unwrap_or(fallback_ts);
     Ok(ParsedSession {
         session_id,
         cwd,
@@ -363,7 +367,13 @@ pub(super) fn parse_gemini_transcript(path: &Path) -> Result<ParsedSession, Stri
     if let Some((prev, ts)) = pending_prompt.take() {
         pairs.push((prev, String::new(), ts));
     }
-    finalize_parsed(session_id, cwd, None, build_turns_from_pairs(pairs), fallback_ts)
+    finalize_parsed(
+        session_id,
+        cwd,
+        None,
+        build_turns_from_pairs(pairs),
+        fallback_ts,
+    )
 }
 
 /// Parses an OpenCode session JSON file (`~/.local/share/opencode/storage/session/**/*.json`).
@@ -418,7 +428,13 @@ pub(super) fn parse_opencode_transcript(path: &Path) -> Result<ParsedSession, St
         pairs.push((summary.clone(), String::new(), fallback_ts));
     }
 
-    finalize_parsed(session_id, cwd, title, build_turns_from_pairs(pairs), fallback_ts)
+    finalize_parsed(
+        session_id,
+        cwd,
+        title,
+        build_turns_from_pairs(pairs),
+        fallback_ts,
+    )
 }
 
 /// Parses a Cline task transcript (`ui_messages.json` or `api_conversation_history.json`).
@@ -442,7 +458,10 @@ pub(super) fn parse_cline_transcript(path: &Path) -> Result<ParsedSession, Strin
     let mut pairs: Vec<(String, String, i64)> = Vec::new();
     let mut pending: Option<(String, i64)> = None;
     for item in arr {
-        let ts = item.get("ts").and_then(Value::as_i64).unwrap_or(fallback_ts);
+        let ts = item
+            .get("ts")
+            .and_then(Value::as_i64)
+            .unwrap_or(fallback_ts);
         if let Some(role) = item.get("role").and_then(Value::as_str) {
             let body = item
                 .get("content")
@@ -458,7 +477,11 @@ pub(super) fn parse_cline_transcript(path: &Path) -> Result<ParsedSession, Strin
                 pairs.push((prompt, body, pts));
             }
         } else if let Some(say) = item.get("say").and_then(Value::as_str) {
-            let body = item.get("text").and_then(Value::as_str).unwrap_or("").to_owned();
+            let body = item
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
             if say == "user_feedback" || say == "task" {
                 if let Some((prev, pts)) = pending.take() {
                     pairs.push((prev, String::new(), pts));
@@ -473,11 +496,19 @@ pub(super) fn parse_cline_transcript(path: &Path) -> Result<ParsedSession, Strin
     if let Some((prev, pts)) = pending.take() {
         pairs.push((prev, String::new(), pts));
     }
-    finalize_parsed(session_id, None, None, build_turns_from_pairs(pairs), fallback_ts)
+    finalize_parsed(
+        session_id,
+        None,
+        None,
+        build_turns_from_pairs(pairs),
+        fallback_ts,
+    )
 }
 
 /// Reads Cursor composer sessions read-only from `state.vscdb` (`composerData:*`).
-pub(super) fn discover_cursor_composer_sessions(global_storage_root: &Path) -> Vec<(String, ParsedSession)> {
+pub(super) fn discover_cursor_composer_sessions(
+    global_storage_root: &Path,
+) -> Vec<(String, ParsedSession)> {
     let db_path = global_storage_root.join("state.vscdb");
     let Ok(sym) = fs::symlink_metadata(&db_path) else {
         return Vec::new();
@@ -493,9 +524,9 @@ pub(super) fn discover_cursor_composer_sessions(global_storage_root: &Path) -> V
         return Vec::new();
     };
     let mut out = Vec::new();
-    let Ok(mut stmt) = conn.prepare(
-        "SELECT key, value FROM cursorDiskKV WHERE key LIKE 'composerData:%' LIMIT 120",
-    ) else {
+    let Ok(mut stmt) = conn
+        .prepare("SELECT key, value FROM cursorDiskKV WHERE key LIKE 'composerData:%' LIMIT 120")
+    else {
         return out;
     };
     let Ok(rows) = stmt.query_map([], |row| {
@@ -592,7 +623,13 @@ pub(super) fn parse_cursor_composer_json(
     if let Some((prev, pts)) = pending.take() {
         pairs.push((prev, String::new(), pts));
     }
-    finalize_parsed(session_id, cwd, title, build_turns_from_pairs(pairs), fallback_ts)
+    finalize_parsed(
+        session_id,
+        cwd,
+        title,
+        build_turns_from_pairs(pairs),
+        fallback_ts,
+    )
 }
 
 #[cfg(test)]
@@ -634,7 +671,9 @@ mod tests {
         assert_eq!(oc.session_id, "oc-1");
         assert_eq!(oc.turns.len(), 1);
 
-        let cline_file = dir.join("cline-task-1").join("api_conversation_history.json");
+        let cline_file = dir
+            .join("cline-task-1")
+            .join("api_conversation_history.json");
         std::fs::write(
             &cline_file,
             r#"[

@@ -11,7 +11,7 @@ const drops = vi.hoisted(() => ({
   }[],
 }));
 
-vi.mock("@/shared/platform/native_file_drop", () => ({
+vi.mock("@/shared/platform/nativeFileDrop", () => ({
   registerFileDropZone: (zone: (typeof drops.zones)[number]) => {
     drops.zones.push(zone);
     return () => {
@@ -20,7 +20,7 @@ vi.mock("@/shared/platform/native_file_drop", () => ({
   },
 }));
 
-import { FILE_DROP_AREA_ATTRIBUTE, useFileDropZone } from "./use_file_drop_zone";
+import { FILE_DROP_AREA_ATTRIBUTE, useFileDropZone } from "./useFileDropZone";
 
 function Zone({
   onFiles,

@@ -1,21 +1,21 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
-import type { AiInvocationEvent } from "@misty/work/runs/invocation_types";
-import type { Item } from "@misty/work/turns/turn_item_types";
+import type { AiInvocationEvent } from "@misty/work/runs/invocationTypes";
+import type { Item } from "@misty/work/turns/turnItemTypes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   finishAgentReview,
   getAgentReview,
   useAgentReviewStore,
-} from "@misty/work/project/agent_review_store";
+} from "@misty/work/project/agentReviewStore";
 import {
   keepAgentEdits,
   refreshReviews,
   reviewsIn,
   undoAgentEdits,
   watchAgentEdits,
-} from "./agent_reviews";
-import { useWorkspaceDisk } from "./use_workspace_disk";
-import { documentKey, editFile, useWorkspaceDrafts, type EditorOwner } from "./workspace_drafts";
+} from "./agentReviews";
+import { useWorkspaceDisk } from "./useWorkspaceDisk";
+import { documentKey, editFile, useWorkspaceDrafts, type EditorOwner } from "./workspaceDrafts";
 
 const native = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -26,15 +26,15 @@ vi.mock("@/features/app-windows", () => ({
   setWorkspaceFileDirty: vi.fn(),
   useWorkspaceViewFocused: () => true,
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isChatEditorDirty: () => false,
   hasPendingChatEditsIn: () => false,
 }));
-vi.mock("@/features/agents/personal/agent_account", () => ({
+vi.mock("@/features/agents/personal/agentAccount", () => ({
   agentAccountId: () => "me",
   onAgentAccountChange: () => () => {},
 }));
-vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
+vi.mock("@/features/agents/runs/local-run/localRunEvents", () => ({
   watchAllRunEvents: (listener: (runId: string, event: unknown) => void) => {
     native.watcher = listener;
     return () => (native.watcher = undefined);

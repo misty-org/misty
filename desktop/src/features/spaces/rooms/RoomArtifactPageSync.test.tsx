@@ -8,7 +8,7 @@ vi.mock("@/features/app-windows", async (original) => ({
   useWorkspaceViewTitle: () => undefined,
 }));
 
-vi.mock("@/shared/lib/workspace_title_port", () => ({
+vi.mock("@/shared/lib/workspaceTitlePort", () => ({
   useWorkspaceViewTitleSafe: () => undefined,
 }));
 
@@ -26,8 +26,8 @@ vi.mock("@/features/spaces/docs/DocsEditorView", () => ({
   ),
 }));
 
-import { dispatchArtifactEvent } from "@/features/spaces/artifacts/artifact_events";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import { dispatchArtifactEvent } from "@/features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 import { DocsPage } from "@/features/spaces/docs/DocsPage";
 import { RoomArtifactPage } from "./RoomArtifactPage";
 

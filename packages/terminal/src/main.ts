@@ -1,14 +1,14 @@
 import "./page.css";
 import type { Terminal } from "@xterm/xterm";
-import { visibleScrollback } from "@/features/agents/context-panel/terminal/copy_mode";
-import { attachInputBridge } from "@/features/agents/context-panel/terminal/input_bridge";
+import { visibleScrollback } from "@/features/agents/context-panel/terminal/copyMode";
+import { attachInputBridge } from "@/features/agents/context-panel/terminal/inputBridge";
 import {
   loadTerminalRenderer,
   observeTerminalSize,
-} from "@/features/agents/context-panel/terminal/terminal_rendering";
+} from "@/features/agents/context-panel/terminal/terminalRendering";
 import { terminalFontFamily, terminalTheme } from "@/shared/lib/terminal/appearance";
-import { loadXterm } from "@/shared/lib/terminal/xterm_loader";
-import { afterKey, type Held } from "@misty/work/keys/held_keys";
+import { loadXterm } from "@/shared/lib/terminal/xtermLoader";
+import { afterKey, type Held } from "@misty/work/keys/heldKeys";
 import { sendWhileComposing } from "./composing";
 import type { TerminalKey, TerminalLook, TerminalPage, TerminalTold } from "./bridge";
 

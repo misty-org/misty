@@ -4,16 +4,17 @@ import {
   BellOff,
   MessagesSquare,
   Pin,
+  Search,
   TextSearch,
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { IconButton, IndicatorDot, type ActionBarItem } from "@misty/ui";
+import { IconButton, IndicatorDot, type ActionBarItem } from "@misty-ui/desktop";
 import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@/shared/hooks/ChatBarItems";
-import { useMuted } from "@/shared/lib/message_notices";
+import { useMuted } from "@/shared/lib/messageNotices";
 import { spaceChatFindKey, useChatFindStore } from "@/features/chat-find";
-import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
-import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
+import { useScopedChatPanel } from "@/features/spaces/chat/chatSidePanelStore";
+import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chatSidebarPreferences";
 
 export type ChatBarMute = ReturnType<typeof useMuted>;
 
@@ -132,8 +133,8 @@ export function useChatBar(props: {
 }) {
   const { spaceId, conversationId = "", muteId } = props;
   const panel = useScopedChatPanel((state) => state);
-  const threadOpen = Boolean(panel.threadRootId);
-  const { pinnedOpen } = panel;
+  const threadOpen = Boolean(panel.threadRootId) || panel.threadsListOpen;
+  const { pinnedOpen, searchOpen, profileUserId } = panel;
   const membersShown = !useChatSidebarPreferences((state) => state.value.hideMembers);
   const saveMembers = useChatSidebarPreferences((state) => state.set);
   const mute = useMuted(spaceId, muteId, "this chat");
@@ -142,7 +143,11 @@ export function useChatBar(props: {
     if (panel.pinnedOpen) panel.closePinned();
     else panel.openPinned();
   };
-  const sidePressed = membersShown && !threadOpen && !pinnedOpen;
+  const toggleSearchPanel = () => {
+    if (panel.searchOpen) panel.closeSearch();
+    else panel.openSearch("messages");
+  };
+  const sidePressed = membersShown && !threadOpen && !pinnedOpen && !searchOpen && !profileUserId;
   const toggleSide = () => {
     panel.reset();
     saveMembers((current) => ({ ...current, hideMembers: sidePressed }));
@@ -159,6 +164,16 @@ export function useChatBar(props: {
       label: props.side?.label,
       icon: props.side?.icon,
     }),
+    extra: [
+      {
+        id: "space-search",
+        icon: Search,
+        label: "Search & files",
+        priority: 4,
+        pressed: searchOpen,
+        onSelect: toggleSearchPanel,
+      },
+    ],
     more: props.more,
   });
 

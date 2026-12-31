@@ -1,15 +1,21 @@
-import { LinkCard } from "@misty/ui-native";
-import { extractLinks } from "@misty/work/spaces/message_links";
+import { LinkCard } from "@misty-ui/mobile";
+import { extractLinks } from "@misty/work/spaces/messageLinks";
 import { useEffect, useMemo, useState } from "react";
 import { Linking, View } from "react-native";
-import { knownPreview, previewOf, useLinkCards } from "@/model/link_previews";
+import { knownPreview, previewOf, useLinkCards } from "@/model/linkPreviews";
 
 /** The pages behind the links in some words. A page that says nothing about itself has no card. */
 export function LinkCards({ text, onHold }: { text: string; onHold?: () => void }) {
   const on = useLinkCards((state) => state.on);
   const links = useMemo(() => (on ? extractLinks(text) : []), [on, text]);
   if (!links.length) return null;
-  return <View className="gap-1.5">{links.map((url) => <Card key={url} url={url} onHold={onHold} />)}</View>;
+  return (
+    <View className="gap-1.5">
+      {links.map((url) => (
+        <Card key={url} url={url} onHold={onHold} />
+      ))}
+    </View>
+  );
 }
 
 function Card({ url, onHold }: { url: string; onHold?: () => void }) {
@@ -24,7 +30,14 @@ function Card({ url, onHold }: { url: string; onHold?: () => void }) {
   if (!preview) return null;
   return (
     <View className="pt-1">
-      <LinkCard site={preview.siteName} title={preview.title || url} line={preview.description} picture={preview.image ?? undefined} onPress={() => void Linking.openURL(url)} onLongPress={onHold} />
+      <LinkCard
+        site={preview.siteName}
+        title={preview.title || url}
+        line={preview.description}
+        picture={preview.image ?? undefined}
+        onPress={() => void Linking.openURL(url)}
+        onLongPress={onHold}
+      />
     </View>
   );
 }

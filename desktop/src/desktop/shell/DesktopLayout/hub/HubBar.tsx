@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { ChoiceGroup, FramedBar } from "@misty/ui";
-import type { HubPart } from "@/shared/lib/hub_route";
-import { hubParts } from "./hub_parts";
+import { ChoiceGroup, FramedBar } from "@misty-ui/desktop";
+import type { HubPart } from "@/shared/lib/hubRoute";
+import { hubParts } from "./hubParts";
 
 export function HubBar({
   part,

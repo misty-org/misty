@@ -15,7 +15,7 @@ import {
   Separator,
   Text,
   Tooltip,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { openSettings } from "@/features/settings";
 import {
@@ -24,8 +24,8 @@ import {
   whisperServerAPI,
   type BuddyConfigPatch,
   type WhisperServerStatus,
-} from "./buddy_controls";
-import { buddyActivity, renameBuddy, useBuddyName, useBuddyState } from "./buddy_state";
+} from "./buddyControlsHelpers";
+import { buddyActivity, renameBuddy, useBuddyName, useBuddyState } from "./buddyState";
 import { BuddyFold } from "./BuddyFold";
 import type { BuddyOnboardingStep } from "./BuddyOnboarding";
 import { BuddyPermissionsFold } from "./BuddyPermissionsFold";

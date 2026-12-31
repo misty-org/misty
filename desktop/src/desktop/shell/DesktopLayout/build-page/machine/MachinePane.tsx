@@ -13,9 +13,9 @@ import {
   RowGroupStack,
   StateMark,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { MachineState } from "@misty/work/build/machines";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { LoadMachineImage } from "./LoadMachineImage";
 import { MachineNotes } from "./MachineLine";
 import { MachinePreviews } from "./MachinePreviews";
@@ -26,9 +26,9 @@ import { MachineSetup } from "./MachineSetup";
 import { MachineTerminal } from "./MachineTerminal";
 import { MachineUsage } from "./MachineUsage";
 import { MachineVariables } from "./MachineVariables";
-import { useMachinePart, type MachinePart } from "./machine_part";
-import { downloadShare, sizeName, stageWords, toMillis } from "./machine_words";
-import { useMachineChat, useMachineState, useOnScreen } from "./use_machine";
+import { useMachinePart, type MachinePart } from "./machinePart";
+import { downloadShare, sizeName, stageWords, toMillis } from "./machineWords";
+import { useMachineChat, useMachineState, useOnScreen } from "./useMachine";
 import { useMachineActions } from "./UseMachineActions";
 
 const parts: { value: MachinePart; label: string }[] = [

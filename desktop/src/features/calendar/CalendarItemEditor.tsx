@@ -12,6 +12,7 @@ import {
   FileText,
   Link2,
   ListTodo,
+  MapPin,
   MoveRight,
   Timer,
   Trash2,
@@ -19,7 +20,6 @@ import {
 import {
   Button,
   Checkbox,
-  DatePickerMenu,
   DropdownMenu,
   DropdownMenuContent,
   IconButton,
@@ -32,28 +32,27 @@ import {
   MenuSeparator,
   MenuTrigger,
   RowTools,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Stepper,
   TagDot,
   Text,
   Textarea,
   TimeField,
-  dayLabel,
   formatShortDuration,
-  type DayString,
-} from "@misty/ui";
-import type { CalendarEventRecord, CalendarItemKind } from "@misty/work/calendar/calendar_types";
-import { calendarKinds, kindOf } from "./calendar_kinds";
-import type { SplitScope } from "./calendar_repeats";
+} from "@misty-ui/desktop";
+import type { CalendarEventRecord, CalendarItemKind } from "@misty/work/calendar/calendarTypes";
+import { calendarKinds, colorOfKind, kindOf, type KindColors } from "./calendarKinds";
+import { CalendarRepeatRule } from "./CalendarRepeatRule";
+import { ColorChoices } from "./ColorChoices";
+import { DateButton } from "./DateButton";
+import { ReminderMenu } from "./ReminderMenu";
+import type { SplitScope } from "./calendarRepeats";
 import {
   minutesLong,
   repeatChoiceOf,
   repeatChoices,
   repeatLabel,
   type CalendarItemFields,
-} from "./calendar_item_fields";
+} from "./calendarItemFields";
 
 const draftKinds: ReadonlyArray<{ value: CalendarItemKind; label: string }> = [
   { value: "event", label: "Event" },
@@ -99,41 +98,6 @@ function useTyped(value: string, onSave: (next: string) => void, live: boolean) 
       setTyped(null);
     },
   };
-}
-
-export function DateButton(props: {
-  label: string;
-  value: DayString;
-  min?: DayString;
-  onChange: (day: DayString) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <MenuTrigger
-          kind="popover"
-          size="sm"
-          chevron={false}
-          label={props.label}
-          value={dayLabel(props.value)}
-        />
-      </PopoverTrigger>
-      <PopoverContent kind="flush" align="start" aria-label={props.label}>
-        <DatePickerMenu
-          required
-          label={props.label}
-          placeholder="Go to a date…"
-          value={props.value}
-          min={props.min}
-          onChange={(day) => {
-            setOpen(false);
-            if (day) props.onChange(day);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
 }
 
 /** What kind of item is open, chosen while it is new, with what can be done to a saved one. */
@@ -203,6 +167,9 @@ export function CalendarItemEditor(props: {
   /** The saved item, or null for a new one that has no title yet. */
   record: CalendarEventRecord | null;
   isNew: boolean;
+  timezone: string;
+  /** The colors chosen for the kinds of items. */
+  colors: KindColors;
   reminderMinutes: number;
   pageTitle?: string;
   /** The task this time is for. */
@@ -229,10 +196,16 @@ export function CalendarItemEditor(props: {
     !record,
   );
   const link = useTyped(fields.link, (next) => onChange({ link: next }), !record);
+  const location = useTyped(fields.location, (next) => onChange({ location: next }), !record);
   const note = useTyped(fields.note, (next) => onChange({ note: next }), !record);
   const due = fields.kind === "due_item";
-  const kind = calendarKinds[kindOf(fields.kind, record?.created_by_kind === "bot")];
+  const kindId = kindOf(fields.kind, record?.created_by_kind === "bot");
+  const kind = calendarKinds[kindId];
+  const kindColor = colorOfKind(kindId, props.colors);
   const repeats = Boolean(fields.recurrence.freq);
+  const [ownRule, setOwnRule] = useState(false);
+  const showsRule =
+    repeats && (ownRule || !repeatChoiceOf(fields.recurrence) || Boolean(fields.recurrence.until));
   /** Escape leaves a field, with what was typed in it kept. */
   const leaveOnEscape = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") event.currentTarget.blur();
@@ -342,6 +315,7 @@ export function CalendarItemEditor(props: {
                 <MenuRadioGroup
                   value={repeatChoiceOf(fields.recurrence)}
                   onValueChange={(id) => {
+                    setOwnRule(false);
                     const choice = repeatChoices.find((item) => item.id === id);
                     if (choice) onChange({ recurrence: choice.recurrence });
                   }}
@@ -350,10 +324,26 @@ export function CalendarItemEditor(props: {
                     <MenuRadioItem key={item.id} value={item.id} label={item.label} />
                   ))}
                 </MenuRadioGroup>
+                <MenuSeparator />
+                <MenuItem
+                  label="Custom"
+                  onSelect={() => {
+                    setOwnRule(true);
+                    if (!repeats) onChange({ recurrence: { freq: "weekly", interval: 1 } });
+                  }}
+                />
               </DropdownMenuContent>
             </DropdownMenu>
           )}
         </InspectorRow>
+        {showsRule ? (
+          <CalendarRepeatRule
+            rule={fields.recurrence}
+            first={fields.day}
+            timezone={props.timezone}
+            onChange={(recurrence) => onChange({ recurrence })}
+          />
+        ) : null}
         {record && repeats ? (
           <InspectorRow>
             {props.splits.length ? (
@@ -395,6 +385,20 @@ export function CalendarItemEditor(props: {
             />
           </InspectorRow>
         ) : null}
+        <InspectorRow icon={MapPin}>
+          <Input
+            variant="quiet"
+            aria-label="Place"
+            placeholder="Place"
+            value={location.value}
+            onChange={location.onChange}
+            onBlur={location.onBlur}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              else leaveOnEscape(event);
+            }}
+          />
+        </InspectorRow>
         <InspectorRow icon={Link2}>
           <div className="flex min-w-0 flex-1 items-center">
             <Input
@@ -448,10 +452,19 @@ export function CalendarItemEditor(props: {
       </InspectorSection>
 
       <InspectorSection label="Calendar">
-        <InspectorRow icon={<TagDot shape="square" color={kind.color} label={kind.label} />}>
-          <Text size="control" className="px-1.5">
-            {kind.label}
-          </Text>
+        <InspectorRow
+          icon={<TagDot shape="square" color={fields.color || kindColor} label={kind.label} />}
+        >
+          <DropdownMenu>
+            <MenuTrigger size="sm" chevron={false} label="Color" value={kind.label} />
+            <DropdownMenuContent align="start" width="sm">
+              <ColorChoices
+                color={fields.color}
+                ownColor={kindColor}
+                onPick={(color) => onChange({ color })}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
         </InspectorRow>
         {record?.created_by_kind === "bot" ? (
           <InspectorRow icon={CircleDot}>
@@ -469,11 +482,12 @@ export function CalendarItemEditor(props: {
         ) : null}
         {due ? null : (
           <InspectorRow icon={Bell}>
-            <Button variant="quiet" size="sm" onClick={props.onOpenSettings}>
-              {props.reminderMinutes > 0
-                ? `Remind ${formatShortDuration(props.reminderMinutes)} before`
-                : "No reminder"}
-            </Button>
+            <ReminderMenu
+              value={fields.reminder}
+              asSet={props.reminderMinutes}
+              onChange={(reminder) => onChange({ reminder })}
+              onOpenSettings={props.onOpenSettings}
+            />
           </InspectorRow>
         )}
       </InspectorSection>

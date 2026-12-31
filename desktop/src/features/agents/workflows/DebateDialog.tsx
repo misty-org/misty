@@ -13,7 +13,7 @@ import {
   Surface,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 export interface DebateParticipant {
   id: string;

@@ -1,23 +1,34 @@
-import { answersFor, questionDetails, signInPlace, type BotAnswer } from "@misty/work/bots/bot_answers";
-import type { BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
-import { engineName } from "@misty/work/engines/engine_names";
-import { AgentLogo, ActionSheet, Badge, Button, QuestionPanel, Text } from "@misty/ui-native";
+import {
+  answersFor,
+  questionDetails,
+  signInPlace,
+  type BotAnswer,
+} from "@misty/work/bots/botAnswers";
+import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
+import { engineName } from "@misty/work/engines/engineNames";
+import { AgentLogo, ActionSheet, Badge, Button, QuestionPanel, Text } from "@misty-ui/mobile";
 import { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useBots } from "@/model/bot_store";
-import { useDeviceTrust } from "@/model/device_trust_store";
+import { useBots } from "@/model/botStore";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
 import { useStore } from "@/model/store";
 import { say } from "@/notices/passing";
 import {
   availableAgentsOnComputer,
   changeAgentFollowUp,
   chosenEngineOfQuestion,
-} from "./agent_choice";
+} from "./agentChoice";
 import { useDeviceName } from "./names";
 
 /** One thing a Bot or an agent asks, answered right where it shows. Every answer is confirmed with the person's face, finger or code. */
-export function QuestionBlock({ question, onOpen }: { question: BotApprovalQuestion; /** Opens the chat it comes from. Left out in that chat. */ onOpen?: () => void }) {
+export function QuestionBlock({
+  question,
+  onOpen,
+}: {
+  question: BotApprovalQuestion;
+  /** Opens the chat it comes from. Left out in that chat. */ onOpen?: () => void;
+}) {
   const bot = useBots((state) => state.bots.find((item) => item.id === question.bot_id));
   const devices = useDeviceTrust((state) => state.devices);
   const conversationDeviceId = useStore(
@@ -36,22 +47,34 @@ export function QuestionBlock({ question, onOpen }: { question: BotApprovalQuest
   );
   const canChangeAgent = Boolean(chosenEngine && agentOptions.length > 1);
 
-  const answer = (value: BotAnswer) => void run(value, () => useBots.getState().answerQuestion(question.id, value));
+  const answer = (value: BotAnswer) =>
+    void run(value, () => useBots.getState().answerQuestion(question.id, value));
   const changeAgent = (nextEngineId: string) =>
     void run("change-agent", async () => {
       await useBots.getState().answerQuestion(question.id, "refused");
       const text = changeAgentFollowUp(nextEngineId, { previousEngineId: chosenEngine });
       if (question.bot_id) {
         const conversationId = question.session_id || bot?.thread_id;
-        if (conversationId) await useBots.getState().tell(conversationId, { text, interrupt: true });
+        if (conversationId)
+          await useBots.getState().tell(conversationId, { text, interrupt: true });
       } else if (question.session_id) {
         await useStore.getState().send(question.session_id, { text });
       }
-      say({ id: `agent-choice:${question.id}`, message: `Switched agent to ${engineName(nextEngineId)}` });
+      say({
+        id: `agent-choice:${question.id}`,
+        message: `Switched agent to ${engineName(nextEngineId)}`,
+      });
     });
 
   const button = (value: BotAnswer, label: string, primary = false) => (
-    <Button key={value} label={label} variant={primary ? "primary" : "secondary"} busy={doing === value} disabled={Boolean(doing)} onPress={() => answer(value)} />
+    <Button
+      key={value}
+      label={label}
+      variant={primary ? "primary" : "secondary"}
+      busy={doing === value}
+      disabled={Boolean(doing)}
+      onPress={() => answer(value)}
+    />
   );
   const { kind, taint_sources: read } = question;
   const signIn = kind === "sign_in";
@@ -77,7 +100,11 @@ export function QuestionBlock({ question, onOpen }: { question: BotApprovalQuest
           <>
             {onOpen ? <Button variant="quiet" label="Open chat" onPress={onOpen} /> : null}
             {button("refused", signIn ? "Skip" : "Don’t allow")}
-            {signIn ? null : answersFor(question).map(({ value, label }, at) => button(value, label, at === 0)).reverse()}
+            {signIn
+              ? null
+              : answersFor(question)
+                  .map(({ value, label }, at) => button(value, label, at === 0))
+                  .reverse()}
           </>
         }
       >
@@ -85,7 +112,9 @@ export function QuestionBlock({ question, onOpen }: { question: BotApprovalQuest
           <View className="flex-row items-center justify-between gap-2 px-0.5">
             <View className="min-w-0 flex-1 flex-row items-center gap-2">
               <AgentLogo agent={chosenEngine} size={18} />
-              <Text oneLine size="meta" tone="bright" weight="medium">{engineName(chosenEngine)}</Text>
+              <Text oneLine size="meta" tone="bright" weight="medium">
+                {engineName(chosenEngine)}
+              </Text>
             </View>
             {canChangeAgent ? (
               <Button
@@ -99,19 +128,37 @@ export function QuestionBlock({ question, onOpen }: { question: BotApprovalQuest
             ) : null}
           </View>
         ) : null}
-        {from.length ? <Text size="meta" tone="muted" className="px-0.5">{`This would take something from ${from.join(", ")} outside.`}</Text> : null}
+        {from.length ? (
+          <Text
+            size="meta"
+            tone="muted"
+            className="px-0.5"
+          >{`This would take something from ${from.join(", ")} outside.`}</Text>
+        ) : null}
         {read.length ? (
           <View className="flex-row flex-wrap items-center gap-1.5 px-0.5">
-            <Text size="meta" tone="muted">It has read</Text>
-            {read.map((source) => <Badge key={source} label={source} tone="amber" />)}
+            <Text size="meta" tone="muted">
+              It has read
+            </Text>
+            {read.map((source) => (
+              <Badge key={source} label={source} tone="amber" />
+            ))}
           </View>
         ) : null}
         {lines.length ? (
-          <ScrollView nestedScrollEnabled className="max-h-40" contentContainerClassName="gap-1.5 px-0.5">
+          <ScrollView
+            nestedScrollEnabled
+            className="max-h-40"
+            contentContainerClassName="gap-1.5 px-0.5"
+          >
             {lines.map(({ label, value }) => (
               <View key={label}>
-                <Text size="caption" tone="muted">{label}</Text>
-                <Text selectable size="meta">{value}</Text>
+                <Text size="caption" tone="muted">
+                  {label}
+                </Text>
+                <Text selectable size="meta">
+                  {value}
+                </Text>
               </View>
             ))}
           </ScrollView>

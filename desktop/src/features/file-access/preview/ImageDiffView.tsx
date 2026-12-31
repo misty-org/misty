@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChoiceGroup, MenuItem, Slider, Text, ZoomControl } from "@misty/ui";
+import { ChoiceGroup, MenuItem, Slider, Text, ZoomControl } from "@misty-ui/desktop";
 
 const IMAGE_EXTENSIONS = new Set([
   "png",

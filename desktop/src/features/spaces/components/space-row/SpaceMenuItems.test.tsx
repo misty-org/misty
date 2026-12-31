@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Space } from "@/features/spaces/api/dto/entities";
 
-import { DropdownMenu, DropdownMenuContent } from "@misty/ui";
+import { DropdownMenu, DropdownMenuContent } from "@misty-ui/desktop";
 import { SpaceSettingsItems } from "./SpaceMenuItems";
 
 afterEach(cleanup);

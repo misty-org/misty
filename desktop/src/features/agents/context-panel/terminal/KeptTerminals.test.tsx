@@ -1,16 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, notify } from "@misty/ui";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, notify } from "@misty-ui/desktop";
 
-vi.mock("./terminal_api", () => ({ terminalAPI: { close: vi.fn(async () => {}) } }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("./terminalApi", () => ({ terminalAPI: { close: vi.fn(async () => {}) } }));
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: vi.fn(),
 }));
 
 import { KeptTerminals, terminalWorkers } from "./KeptTerminals";
-import { terminalAPI } from "./terminal_api";
-import { useTerminalStore } from "./terminal_store";
+import { terminalAPI } from "./terminalApi";
+import { useTerminalStore } from "./terminalStore";
 
 const kept = (id: string, extra: Partial<{ title: string; shown: boolean }> = {}) => ({
   id,

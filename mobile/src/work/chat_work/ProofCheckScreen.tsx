@@ -1,5 +1,5 @@
 import { chatProof, proofOutput, runProofAgain, stopProof } from "@misty/work/build/proof";
-import { Badge, Button, ButtonPair, EmptyState, IconButton, Notice, Text } from "@misty/ui-native";
+import { Badge, Button, ButtonPair, EmptyState, IconButton, Notice, Text } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
 import { Copy } from "lucide-react-native";
@@ -8,22 +8,39 @@ import { useDoing } from "@/model/asked";
 import type { Conversation } from "@/model/types";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { BuildList, BuildPage, useChatBuild } from "./BuildPage";
-import { checkBadge, checkLine } from "./proof_words";
+import { checkBadge, checkLine } from "./proofWords";
 
 /** One command that ran as a check, with what it printed. */
-export function ProofCheckScreen({ route, navigation }: NativeStackScreenProps<Pages, "ProofCheck">) {
+export function ProofCheckScreen({
+  route,
+  navigation,
+}: NativeStackScreenProps<Pages, "ProofCheck">) {
   const { conversationId, checkId } = route.params;
   return (
     <BuildPage id={conversationId} title="Check" onBack={navigation.goBack}>
-      {(conversation) => <Check conversation={conversation} checkId={checkId} navigation={navigation} />}
+      {(conversation) => (
+        <Check conversation={conversation} checkId={checkId} navigation={navigation} />
+      )}
     </BuildPage>
   );
 }
 
-function Check({ conversation, checkId, navigation }: { conversation: Conversation; checkId: string; navigation: PagesNavigation }) {
+function Check({
+  conversation,
+  checkId,
+  navigation,
+}: {
+  conversation: Conversation;
+  checkId: string;
+  navigation: PagesNavigation;
+}) {
   const chat = { conversation: conversation.id };
-  const { computer, asked } = useChatBuild(conversation, "proof", "proof", (host) => chatProof(chat, host));
-  const { asked: output } = useChatBuild(conversation, "proof", `output ${checkId}`, (host) => proofOutput({ ...chat, check_id: checkId }, host));
+  const { computer, asked } = useChatBuild(conversation, "proof", "proof", (host) =>
+    chatProof(chat, host),
+  );
+  const { asked: output } = useChatBuild(conversation, "proof", `output ${checkId}`, (host) =>
+    proofOutput({ ...chat, check_id: checkId }, host),
+  );
   const { doing, problem, run } = useDoing();
   const known = asked.answer?.checks.find((item) => item.id === checkId);
   const act = (name: string, work: () => ReturnType<typeof chatProof>) =>
@@ -47,31 +64,72 @@ function Check({ conversation, checkId, navigation }: { conversation: Conversati
         return (
           <>
             <View className="gap-2 px-4">
-              <Text mono selectable size="meta">{check.command}</Text>
+              <Text mono selectable size="meta">
+                {check.command}
+              </Text>
               <View className="flex-row flex-wrap items-center gap-2">
                 <Badge {...checkBadge(check)} />
                 {check.exit_code === null ? null : <Badge label={`Exit code ${check.exit_code}`} />}
-                {check.commit ? <Badge label={`${check.commit.slice(0, 7)}${check.changed_files ? " and changes" : ""}`} /> : null}
+                {check.commit ? (
+                  <Badge
+                    label={`${check.commit.slice(0, 7)}${check.changed_files ? " and changes" : ""}`}
+                  />
+                ) : null}
               </View>
-              <Text size="meta" tone={check.stale ? "waiting" : "muted"}>{checkLine(check)}</Text>
+              <Text size="meta" tone={check.stale ? "waiting" : "muted"}>
+                {checkLine(check)}
+              </Text>
             </View>
-            {output.problem && !output.answer ? <Notice tone="error" message={output.problem} action={{ label: "Try again", onPress: output.reload }} className="mx-3" /> : null}
+            {output.problem && !output.answer ? (
+              <Notice
+                tone="error"
+                message={output.problem}
+                action={{ label: "Try again", onPress: output.reload }}
+                className="mx-3"
+              />
+            ) : null}
             {output.answer ? (
               <View className="mx-3 overflow-hidden rounded-xl bg-row-hover">
                 <View className="min-h-10 flex-row items-center justify-between pl-3">
-                  <Text size="meta" tone="muted">{output.answer.cut ? "The end of what it printed" : "What it printed"}</Text>
-                  <IconButton label="Copy the output" icon={Copy} onPress={() => void Clipboard.setStringAsync(output.answer?.text ?? "")} />
+                  <Text size="meta" tone="muted">
+                    {output.answer.cut ? "The end of what it printed" : "What it printed"}
+                  </Text>
+                  <IconButton
+                    label="Copy the output"
+                    icon={Copy}
+                    onPress={() => void Clipboard.setStringAsync(output.answer?.text ?? "")}
+                  />
                 </View>
                 <ScrollView horizontal contentContainerClassName="px-3 pb-3">
-                  <Text mono selectable size="meta">{output.answer.text || "Nothing"}</Text>
+                  <Text mono selectable size="meta">
+                    {output.answer.text || "Nothing"}
+                  </Text>
                 </ScrollView>
               </View>
             ) : null}
             <ButtonPair className="px-3">
               {check.state === "running" ? (
-                <Button size="lg" label="Stop" busy={doing === "stop"} disabled={Boolean(doing)} onPress={() => void act("stop", () => stopProof({ ...chat, check_id: checkId }, computer?.id))} />
+                <Button
+                  size="lg"
+                  label="Stop"
+                  busy={doing === "stop"}
+                  disabled={Boolean(doing)}
+                  onPress={() =>
+                    void act("stop", () => stopProof({ ...chat, check_id: checkId }, computer?.id))
+                  }
+                />
               ) : (
-                <Button size="lg" label="Run again" busy={doing === "again"} disabled={Boolean(doing)} onPress={() => void act("again", () => runProofAgain({ ...chat, check_id: checkId }, computer?.id))} />
+                <Button
+                  size="lg"
+                  label="Run again"
+                  busy={doing === "again"}
+                  disabled={Boolean(doing)}
+                  onPress={() =>
+                    void act("again", () =>
+                      runProofAgain({ ...chat, check_id: checkId }, computer?.id),
+                    )
+                  }
+                />
               )}
             </ButtonPair>
           </>

@@ -1,8 +1,8 @@
 import { Blocks } from "lucide-react";
-import { cn, LogoTile } from "@misty/ui";
+import { cn, LogoTile } from "@misty-ui/desktop";
 import { coreBlock, type ServiceInfo } from "@misty/workflows";
-import { coreLook } from "./block_look";
-import { useList } from "./workflow_lists";
+import { coreLook } from "./blockLook";
+import { useList } from "./workflowLists";
 
 const toneText = {
   blue: "text-tone-blue",

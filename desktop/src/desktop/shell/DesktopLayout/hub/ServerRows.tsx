@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { Button, PaneLoading, StateMark } from "@misty/ui";
-import { healthNames, type ServerStatus } from "@misty/work/account/server_info";
+import { Button, PaneLoading, StateMark } from "@misty-ui/desktop";
+import { healthNames, type ServerStatus } from "@misty/work/account/serverInfo";
 import { serverWizard, useServerActionStore, useServerCheck } from "@/features/server-setup";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 

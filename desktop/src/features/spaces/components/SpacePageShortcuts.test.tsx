@@ -7,10 +7,10 @@ import {
   useWorkspaceStore,
   workspaceSurfaceFromRoute,
 } from "@/features/app-windows";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { SpacePageShortcuts } from "./SpacePageShortcuts";
 import { WorkspaceViewRouteScope } from "@/features/app-windows/tabs/WorkspaceViewRouteScope";
-import { useSpaceRoute } from "@/features/spaces/routes/space_route";
+import { useSpaceRoute } from "@/features/spaces/routes/spaceRoute";
 
 const { preload, shortcuts } = vi.hoisted(() => ({
   preload: vi.fn(async () => {}),

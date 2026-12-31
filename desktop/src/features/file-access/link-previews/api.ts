@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { readAPICache, writeAPICache } from "@/api/cache/api_cache";
+import { readAPICache, writeAPICache } from "@/api/cache/apiCache";
 import { readAPIAccountId } from "@/api/client/session";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 

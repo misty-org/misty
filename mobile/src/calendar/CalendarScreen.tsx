@@ -1,20 +1,42 @@
-import type { CalendarEventRecord } from "@misty/work/calendar/calendar_types";
-import { taskIsOpen } from "@misty/work/tasks/task_types";
-import { ActionSheet, afterSheet, Button, Icon, IconButton, Notice, PageHeader, PhoneDayPlan, Text } from "@misty/ui-native";
+import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
+import { taskIsOpen } from "@misty/work/tasks/taskTypes";
+import {
+  ActionSheet,
+  afterSheet,
+  Button,
+  Icon,
+  IconButton,
+  Notice,
+  PageHeader,
+  PhoneDayPlan,
+  Text,
+} from "@misty-ui/mobile";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { CalendarPlus, Ellipsis, History, RefreshCw, SlidersHorizontal, Sparkles } from "lucide-react-native";
+import {
+  CalendarPlus,
+  Ellipsis,
+  History,
+  RefreshCw,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDoing } from "@/model/asked";
-import { formatLocalDayKey, startOfWeekDayKey, useCalendar, type DayKey } from "@/model/calendar_store";
-import { currentUserId } from "@/model/chat_store";
-import { isActive, useTasks } from "@/model/task_store";
+import {
+  formatLocalDayKey,
+  startOfWeekDayKey,
+  useCalendar,
+  type DayKey,
+} from "@/model/calendarStore";
+import { currentUserId } from "@/model/chatStore";
+import { isActive, useTasks } from "@/model/taskStore";
 import { AgentRulesButton } from "@/permissions/AgentRulesButton";
 import type { Pages } from "@/shell/pages";
 import { ChangesSheet } from "./ChangesSheet";
-import { useDayPlan } from "./day_plan";
+import { useDayPlan } from "./dayPlan";
 import { ItemForm } from "./ItemForm";
 import { ItemSheet } from "./ItemSheet";
 import { MoveSheet } from "./MoveSheet";
@@ -30,7 +52,14 @@ function useDueTasks() {
   return useMemo(() => {
     const me = currentUserId();
     const active = new Set(teams.filter(isActive).map((team) => team.id));
-    return tasks.filter((task) => task.due_on && task.assignee_user_id === me && taskIsOpen(task) && !task.archived_at && active.has(task.team_id));
+    return tasks.filter(
+      (task) =>
+        task.due_on &&
+        task.assignee_user_id === me &&
+        taskIsOpen(task) &&
+        !task.archived_at &&
+        active.has(task.team_id),
+    );
   }, [tasks, teams]);
 }
 
@@ -38,7 +67,19 @@ function useDueTasks() {
 export function CalendarScreen({ navigation }: NativeStackScreenProps<Pages, "Calendar">) {
   const { bottom } = useSafeAreaInsets();
   const tasks = useDueTasks();
-  const { weekStart, selectedDay, events, suggestions, problem: loadProblem, clearProblem, setSelectedDay, setWeekStart, loadWeek, toggleSessionDone, restoreEvent } = useCalendar();
+  const {
+    weekStart,
+    selectedDay,
+    events,
+    suggestions,
+    problem: loadProblem,
+    clearProblem,
+    setSelectedDay,
+    setWeekStart,
+    loadWeek,
+    toggleSessionDone,
+    restoreEvent,
+  } = useCalendar();
   const plan = useDayPlan(tasks);
   const [sheet, setSheet] = useState<Sheet>();
   // What a sheet is about stays while the sheet leaves.
@@ -93,7 +134,11 @@ export function CalendarScreen({ navigation }: NativeStackScreenProps<Pages, "Ca
 
   return (
     <View className="flex-1 bg-charcoal-bg">
-      <PageHeader title="Calendar" onBack={navigation.goBack} actions={<AgentRulesButton page="calendar" />} />
+      <PageHeader
+        title="Calendar"
+        onBack={navigation.goBack}
+        actions={<AgentRulesButton page="calendar" />}
+      />
       {shownProblem ? (
         <Notice
           tone="error"
@@ -130,8 +175,13 @@ export function CalendarScreen({ navigation }: NativeStackScreenProps<Pages, "Ca
         <View className="mx-3 mt-2 flex-row items-center gap-2 rounded-xl border-[0.5px] border-state-waiting bg-composer px-3 py-2.5">
           <Icon icon={Sparkles} color="state-waiting" />
           <View className="min-w-0 flex-1">
-            <Text weight="semibold" tone="bright">{`${suggestions.length} Bot ${suggestions.length === 1 ? "suggestion" : "suggestions"}`}</Text>
-            <Text size="caption" tone="muted" numberOfLines={1}>{suggestions[0]?.note || "Review schedule changes proposed by your Bots."}</Text>
+            <Text
+              weight="semibold"
+              tone="bright"
+            >{`${suggestions.length} Bot ${suggestions.length === 1 ? "suggestion" : "suggestions"}`}</Text>
+            <Text size="caption" tone="muted" numberOfLines={1}>
+              {suggestions[0]?.note || "Review schedule changes proposed by your Bots."}
+            </Text>
           </View>
           <Button size="sm" variant="primary" label="Review" onPress={() => setSheet("changes")} />
         </View>
@@ -144,9 +194,19 @@ export function CalendarScreen({ navigation }: NativeStackScreenProps<Pages, "Ca
           today={today}
           actions={
             <>
-              {selectedDay === today ? null : <Button size="sm" variant="quiet" label="Today" onPress={() => goTo(today)} />}
-              <IconButton label="Add to calendar" icon={CalendarPlus} onPress={() => setSheet("add")} />
-              <IconButton label="Calendar options" icon={Ellipsis} onPress={() => setSheet("more")} />
+              {selectedDay === today ? null : (
+                <Button size="sm" variant="quiet" label="Today" onPress={() => goTo(today)} />
+              )}
+              <IconButton
+                label="Add to calendar"
+                icon={CalendarPlus}
+                onPress={() => setSheet("add")}
+              />
+              <IconButton
+                label="Calendar options"
+                icon={Ellipsis}
+                onPress={() => setSheet("more")}
+              />
             </>
           }
           onSelectDay={(day) => setSelectedDay(day as DayKey)}
@@ -160,7 +220,9 @@ export function CalendarScreen({ navigation }: NativeStackScreenProps<Pages, "Ca
           onOpenDueItem={(item) => openItem(item.id)}
           onOpenEvent={(item) => openItem(item.id)}
           onSelectSession={(session) => openItem(session.id)}
-          onToggleSessionComplete={(id, done) => void run(`done:${id}`, () => toggleSessionDone(plan.eventIdOf(id), done))}
+          onToggleSessionComplete={(id, done) =>
+            void run(`done:${id}`, () => toggleSessionDone(plan.eventIdOf(id), done))
+          }
           onMoveSession={(session) => {
             setItemId(plan.eventIdOf(session.id));
             setSheet("move");
@@ -171,7 +233,15 @@ export function CalendarScreen({ navigation }: NativeStackScreenProps<Pages, "Ca
 
       <ItemForm open={sheet === "add"} day={selectedDay} onClose={close} />
       <ItemForm open={sheet === "edit"} day={selectedDay} event={event} onClose={close} />
-      <ItemSheet open={sheet === "item"} event={event} onClose={close} onEdit={() => setSheet("edit")} onMove={() => setSheet("move")} onPage={openPage} onTrashed={setTrashed} />
+      <ItemSheet
+        open={sheet === "item"}
+        event={event}
+        onClose={close}
+        onEdit={() => setSheet("edit")}
+        onMove={() => setSheet("move")}
+        onPage={openPage}
+        onTrashed={setTrashed}
+      />
       <MoveSheet open={sheet === "move"} event={event} onClose={close} />
       <PageSheet open={sheet === "page"} pageId={pageId} onClose={close} />
       <ChangesSheet open={sheet === "changes"} onClose={close} />
@@ -181,8 +251,17 @@ export function CalendarScreen({ navigation }: NativeStackScreenProps<Pages, "Ca
         onClose={close}
         label="Calendar"
         rows={[
-          { label: "Usable hours and settings", icon: SlidersHorizontal, onPress: () => afterSheet(() => setSheet("settings")) },
-          { label: "Bot changes", icon: History, detail: suggestions.length ? String(suggestions.length) : undefined, onPress: () => afterSheet(() => setSheet("changes")) },
+          {
+            label: "Usable hours and settings",
+            icon: SlidersHorizontal,
+            onPress: () => afterSheet(() => setSheet("settings")),
+          },
+          {
+            label: "Bot changes",
+            icon: History,
+            detail: suggestions.length ? String(suggestions.length) : undefined,
+            onPress: () => afterSheet(() => setSheet("changes")),
+          },
           { label: "Refresh calendar", icon: RefreshCw, onPress: () => void loadWeek() },
         ]}
       />

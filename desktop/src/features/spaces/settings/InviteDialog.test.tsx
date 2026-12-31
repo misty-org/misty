@@ -13,13 +13,13 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: notices.notify,
 }));
 
-import { TooltipProvider } from "@misty/ui";
-import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { TooltipProvider } from "@misty-ui/desktop";
+import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
 import { InviteDialog } from "./InviteDialog";
 
 const space: Space = {

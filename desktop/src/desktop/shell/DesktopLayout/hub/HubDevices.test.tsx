@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useRemoteDevicesStore } from "@/features/account/devices/remote_control";
+import { useRemoteDevicesStore } from "@/features/account/devices/remoteControl";
 import { HubDevices } from "./HubDevices";
 
 const device = {
@@ -34,7 +34,7 @@ vi.mock("@/features/app-windows", async (orig) => {
   };
 });
 vi.mock("@/features/account", async () => ({
-  ...(await import("@/features/account/devices/remote_control")),
+  ...(await import("@/features/account/devices/remoteControl")),
   ...(await import("@/features/account/settings/ComputersSection")),
   useUserStore: () => test.account,
   ThisComputerSection: () => <div>Control log</div>,
@@ -50,7 +50,7 @@ vi.mock("@/desktop/shell/DesktopLayout/account/MobilePairingSection", () => ({
 vi.mock("@/desktop/shell/DesktopLayout/build-page/HostPicker", () => ({
   HostPickerDialog: () => null,
 }));
-vi.mock("@misty/work/host/host_requests", async (original) => ({
+vi.mock("@misty/work/host/hostRequests", async (original) => ({
   ...(await original<object>()),
   hostTransport: () => ({ request: test.inventory }),
 }));
@@ -59,10 +59,10 @@ vi.mock("@/features/agents", async () => ({
   useAgentAccountId: () => test.account,
   thisComputerDeviceId: test.local,
 }));
-vi.mock("@/features/agents/personal/use_agents_store", () => ({
+vi.mock("@/features/agents/personal/useAgentsStore", () => ({
   thisComputerDeviceId: test.local,
 }));
-vi.mock("@/features/agents/personal/agent_account", () => ({
+vi.mock("@/features/agents/personal/agentAccount", () => ({
   agentAccountId: () => test.account,
   isSignedIn: () => !!test.account,
 }));

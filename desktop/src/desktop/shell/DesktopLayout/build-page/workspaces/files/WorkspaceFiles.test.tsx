@@ -1,9 +1,9 @@
-import { checkoutChanged } from "@/shared/lib/checkout_updates";
-import { createEditorMemory } from "./editor_tabs";
+import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
+import { createEditorMemory } from "./editorTabs";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { act, cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { WorkspaceFiles } from "./WorkspaceFiles";
-import { Button } from "@misty/ui";
+import { Button } from "@misty-ui/desktop";
 
 const local = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -14,20 +14,20 @@ const local = vi.hoisted(() => ({
   external: vi.fn(),
   confirm: vi.fn(),
 }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: local.external }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: local.external }));
 vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));
 vi.mock("@/features/app-windows", () => ({
   setWorkspaceFileDirty: local.setDirty,
   useWorkspaceViewFocused: () => true,
   useSpaceWindowStore: { subscribe: () => () => {} },
 }));
-vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: local.confirm }));
+vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: local.confirm }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/shortcuts", () => ({ useShortcutLabel: () => "Cmd+P" }));
-vi.mock("@/desktop/shell/DesktopLayout/search/search_store", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/search/searchStore", () => ({
   useSearchDialog: { getState: () => ({ setOpen: local.setOpen }) },
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isChatEditorDirty: () => false,
   isHtmlFile: (path: string) => path.endsWith(".html"),
   isMarkdownFile: (path: string) => path.endsWith(".md"),

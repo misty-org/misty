@@ -1,17 +1,45 @@
-import { BOT_PROVIDERS } from "@misty/work/bots/provider_status";
-import { botManners, botSetupQuestions, computersForBots, engineOn, firstBotCard, setupSteps, suggestBotNames, type BotSetupAnswers, type BotSetupStep } from "@misty/work/bots/bot_setup";
-import { BOT_SPRITES, BotIcon, Button, Field, GroupRow, PageHeader, PaneLoading, RowGroup, StepPage, Text } from "@misty/ui-native";
+import { BOT_PROVIDERS } from "@misty/work/bots/providerStatus";
+import {
+  botManners,
+  botSetupQuestions,
+  computersForBots,
+  engineOn,
+  firstBotCard,
+  setupSteps,
+  suggestBotNames,
+  type BotSetupAnswers,
+  type BotSetupStep,
+} from "@misty/work/bots/botSetup";
+import {
+  BOT_SPRITES,
+  BotIcon,
+  Button,
+  Field,
+  GroupRow,
+  PageHeader,
+  PaneLoading,
+  RowGroup,
+  StepPage,
+  Text,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useBots } from "@/model/bot_store";
-import { useDeviceTrust } from "@/model/device_trust_store";
+import { useBots } from "@/model/botStore";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
 import { useStore } from "@/model/store";
 import type { Pages } from "@/shell/pages";
 
-const own: Record<Exclude<BotSetupStep, "computer">, { label: string; hint?: string; limit: number }> = {
-  job: { label: "In your own words", hint: "Such as reading the news each morning and telling me what matters", limit: 4000 },
+const own: Record<
+  Exclude<BotSetupStep, "computer">,
+  { label: string; hint?: string; limit: number }
+> = {
+  job: {
+    label: "In your own words",
+    hint: "Such as reading the news each morning and telling me what matters",
+    limit: 4000,
+  },
   name: { label: "Or type another name", limit: 80 },
   manner: { label: "Or describe it yourself", limit: 1000 },
 };
@@ -24,7 +52,12 @@ export function NewBotScreen({ navigation }: NativeStackScreenProps<Pages, "NewB
   const computers = computersForBots(devices, currentDeviceId);
   const steps = setupSteps(computers.length);
   const [at, setAt] = useState(0);
-  const [answers, setAnswers] = useState<BotSetupAnswers>({ job: "", name: "", manner: "", device_id: "" });
+  const [answers, setAnswers] = useState<BotSetupAnswers>({
+    job: "",
+    name: "",
+    manner: "",
+    device_id: "",
+  });
   const [typed, setTyped] = useState("");
   // It keeps the face it has while it is made, one no other Bot has when there is one left.
   const [avatar] = useState(() => {
@@ -41,8 +74,19 @@ export function NewBotScreen({ navigation }: NativeStackScreenProps<Pages, "NewB
         onBack={navigation.goBack}
         icon={<BotIcon variant={avatar} size={44} />}
         title="A Bot needs a computer with a signed-in agent"
-        line={unread ?? `Sign in to ${BOT_PROVIDERS.map(({ name }) => name).join(" or ")} on the computer it should live on.`}
-        actions={<Button size="lg" variant="primary" label="Look again" busy={Boolean(doing)} onPress={() => void run("look", load)} />}
+        line={
+          unread ??
+          `Sign in to ${BOT_PROVIDERS.map(({ name }) => name).join(" or ")} on the computer it should live on.`
+        }
+        actions={
+          <Button
+            size="lg"
+            variant="primary"
+            label="Look again"
+            busy={Boolean(doing)}
+            onPress={() => void run("look", load)}
+          />
+        }
       />
     ) : (
       <View className="flex-1 bg-charcoal-bg">
@@ -55,7 +99,16 @@ export function NewBotScreen({ navigation }: NativeStackScreenProps<Pages, "NewB
   const create = (all: BotSetupAnswers) => {
     const computer = computers.find((item) => item.device_id === all.device_id) ?? computers[0]!;
     void run("create", async () => {
-      const { thread_id } = await useBots.getState().createBot({ name: all.name, avatar, card: firstBotCard({ ...all, device_id: computer.device_id }, engineOn(computer) ?? "claude") });
+      const { thread_id } = await useBots
+        .getState()
+        .createBot({
+          name: all.name,
+          avatar,
+          card: firstBotCard(
+            { ...all, device_id: computer.device_id },
+            engineOn(computer) ?? "claude",
+          ),
+        });
       navigation.replace("Conversation", { id: thread_id });
     });
   };
@@ -77,11 +130,18 @@ export function NewBotScreen({ navigation }: NativeStackScreenProps<Pages, "NewB
   const back = () => (at ? goTo(at - 1) : navigation.goBack());
   const choices: { value: string; label: string; line?: string }[] =
     step === "name"
-      ? suggestBotNames(answers.job, bots.map((bot) => bot.name)).map((name) => ({ value: name, label: name }))
+      ? suggestBotNames(
+          answers.job,
+          bots.map((bot) => bot.name),
+        ).map((name) => ({ value: name, label: name }))
       : step === "manner"
         ? botManners.map(({ value, label, description }) => ({ value, label, line: description }))
         : step === "computer"
-          ? computers.map((item) => ({ value: item.device_id, label: item.name, line: online.find((one) => one.id === item.device_id)?.online ? "On now" : "Off now" }))
+          ? computers.map((item) => ({
+              value: item.device_id,
+              label: item.name,
+              line: online.find((one) => one.id === item.device_id)?.online ? "On now" : "Off now",
+            }))
           : [];
   const last = step === steps.at(-1);
   const field = step === "computer" ? undefined : own[step];
@@ -95,9 +155,22 @@ export function NewBotScreen({ navigation }: NativeStackScreenProps<Pages, "NewB
       clear={step === "job" ? 100 : undefined}
       actions={
         problem && !typed.trim() ? (
-          <Button size="lg" variant="primary" label="Try again" busy={Boolean(doing)} onPress={() => create(answers)} />
+          <Button
+            size="lg"
+            variant="primary"
+            label="Try again"
+            busy={Boolean(doing)}
+            onPress={() => create(answers)}
+          />
         ) : field ? (
-          <Button size="lg" variant="primary" label={last ? "Create Bot" : "Continue"} busy={Boolean(doing)} disabled={!typed.trim()} onPress={() => answer(typed)} />
+          <Button
+            size="lg"
+            variant="primary"
+            label={last ? "Create Bot" : "Continue"}
+            busy={Boolean(doing)}
+            disabled={!typed.trim()}
+            onPress={() => answer(typed)}
+          />
         ) : undefined
       }
     >
@@ -105,7 +178,16 @@ export function NewBotScreen({ navigation }: NativeStackScreenProps<Pages, "NewB
         // The rows line up with the heading and the field.
         <View className="-mx-3">
           <RowGroup>
-            {choices.map((choice) => <GroupRow key={choice.value} acts label={choice.label} line={choice.line} disabled={Boolean(doing)} onPress={() => answer(choice.value)} />)}
+            {choices.map((choice) => (
+              <GroupRow
+                key={choice.value}
+                acts
+                label={choice.label}
+                line={choice.line}
+                disabled={Boolean(doing)}
+                onPress={() => answer(choice.value)}
+              />
+            ))}
           </RowGroup>
         </View>
       ) : null}
@@ -124,7 +206,9 @@ export function NewBotScreen({ navigation }: NativeStackScreenProps<Pages, "NewB
           onSubmitEditing={step === "job" ? undefined : () => answer(typed)}
         />
       ) : null}
-      {problem ? <Text size="meta" tone="danger" className="px-1">{`It couldn’t be made. ${problem}`}</Text> : null}
+      {problem ? (
+        <Text size="meta" tone="danger" className="px-1">{`It couldn’t be made. ${problem}`}</Text>
+      ) : null}
     </StepPage>
   );
 }

@@ -1,5 +1,5 @@
 import type { MutableRefObject } from "react";
-import { Bell, BellRing, MessageSquarePlus, RotateCcw, Square, Trash2, X } from "lucide-react";
+import { Bell, BellRing, MessagesSquare, RotateCcw, Square, Trash2, X } from "lucide-react";
 import {
   ActionBar,
   Badge,
@@ -14,18 +14,18 @@ import {
   Text,
   ToolList,
   ToolRow,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { helperEnded, type TurnHelper } from "@misty/work/turns/turn_items";
-import { helperName } from "@misty/work/turns/turn_body";
-import { useOpenHelper } from "@/features/agents/conversations/view/open_helper";
+import { helperEnded, stepCount, type TurnHelper } from "@misty/work/turns/turnItems";
+import { helperName } from "@misty/work/turns/turnBody";
+import { useOpenHelper } from "@/features/agents/conversations/view/openHelper";
 import type {
   BackgroundCommandItem,
   BackgroundScheduledJobItem,
   BackgroundStopKind,
   BackgroundWakeItem,
   BackgroundWorkflowItem,
-} from "@/native/background_work";
+} from "@/native/backgroundWork";
 import {
   commandStatusBadge,
   formatScheduledTime,
@@ -33,9 +33,9 @@ import {
   stepStates,
   wakeLabel,
   type Task,
-} from "./tasks_pane_format";
+} from "./tasksPaneFormat";
 
-export { backgroundWorkErrorText, type Task } from "./tasks_pane_format";
+export { backgroundWorkErrorText, type Task } from "./tasksPaneFormat";
 
 export function TaskBody({ helper }: { helper: TurnHelper }) {
   const summary = helper.summary?.trim();
@@ -123,24 +123,24 @@ export function SubagentsSection({
   tasks,
   open,
   busyKey,
-  canContinueSubagent,
+  hasSideChat,
   taskKey,
   returnTo,
   onToggle,
   onStop,
-  onContinue,
+  onSideChat,
 }: {
   conversationId: string;
   scope?: string;
   tasks: Task[];
   open: Set<string>;
   busyKey: string | null;
-  canContinueSubagent: boolean;
+  hasSideChat: boolean;
   taskKey: (parentId: string, helper: TurnHelper) => string;
   returnTo: MutableRefObject<string | null>;
   onToggle: (key: string) => void;
   onStop: (kind: BackgroundStopKind, id: string) => void;
-  onContinue: (task: Task) => void;
+  onSideChat: (task: Task) => void;
 }) {
   if (!tasks.length) return null;
   return (
@@ -149,7 +149,7 @@ export function SubagentsSection({
         const { helper, parentId, messageId } = task;
         const key = taskKey(parentId, helper);
         const ended = helperEnded(helper.state);
-        const steps = helper.steps.length;
+        const steps = stepCount(helper);
         const kindLabel = helper.kind === "task" ? "Background task" : "Subagent";
         return (
           <div key={key} className="contents">
@@ -179,13 +179,9 @@ export function SubagentsSection({
                       <Square />
                     </IconButton>
                   ) : null}
-                  {ended && canContinueSubagent ? (
-                    <IconButton
-                      label="Continue as chat"
-                      disabled={busyKey !== null}
-                      onClick={() => onContinue(task)}
-                    >
-                      <MessageSquarePlus />
+                  {ended && hasSideChat ? (
+                    <IconButton label="Side chat" onClick={() => onSideChat(task)}>
+                      <MessagesSquare />
                     </IconButton>
                   ) : null}
                 </RowTools>
@@ -211,15 +207,14 @@ export function SubagentsSection({
                       Focus task
                     </Button>
                   ) : null}
-                  {ended && canContinueSubagent ? (
+                  {ended && hasSideChat ? (
                     <Button
                       variant="secondary"
                       size="sm"
-                      icon={MessageSquarePlus}
-                      disabled={busyKey !== null}
-                      onClick={() => onContinue(task)}
+                      icon={MessagesSquare}
+                      onClick={() => onSideChat(task)}
                     >
-                      Continue as chat
+                      Side chat
                     </Button>
                   ) : null}
                 </div>

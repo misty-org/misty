@@ -5,9 +5,9 @@ vi.mock("@/features/agents/grants/api", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   grantsAPI: { list: mocks.list, revoke: mocks.revoke, revokeAll: mocks.revokeAll },
 }));
-vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: vi.fn(async () => true) }));
-import { NoticeViewport } from "@misty/ui";
-import { clearCachedResources } from "@/api/cache/cached_resource";
+vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: vi.fn(async () => true) }));
+import { NoticeViewport } from "@misty-ui/desktop";
+import { clearCachedResources } from "@/api/cache/cachedResource";
 import { AgentGrantsSection } from "./AgentGrantsSection";
 
 afterEach(() => {

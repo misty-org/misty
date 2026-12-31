@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { NoticeViewport } from "@misty/ui";
+import { NoticeViewport } from "@misty-ui/desktop";
 import { MemoryRouter } from "react-router-dom";
 import { UpdateNotices as Notices } from "./UpdateNotices";
 

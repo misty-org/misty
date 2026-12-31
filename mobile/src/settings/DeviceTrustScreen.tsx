@@ -1,5 +1,5 @@
-import { deviceCheckCode } from "@misty/work/devices/check_code";
-import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
+import { deviceCheckCode } from "@misty/work/devices/checkCode";
+import type { TrustedDeviceRecord } from "@misty/work/devices/deviceTrustTypes";
 import {
   Badge,
   Button,
@@ -11,7 +11,7 @@ import {
   SectionHeading,
   SwitchRow,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
@@ -25,15 +25,15 @@ import {
 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
-import { phoneName, phoneWord } from "@/shell/this_phone";
+import { phoneName, phoneWord } from "@/shell/thisPhone";
 import * as engine from "../../modules/session";
 import { ProofSheet } from "@/account/Proof";
 import { useDoing } from "@/model/asked";
-import { client, useAccount } from "@/model/account_store";
-import { useBots } from "@/model/bot_store";
-import { useDeviceTrust } from "@/model/device_trust_store";
-import { useExtensionCache } from "@/model/extension_cache";
-import { pendingDevices } from "@/model/pending_devices";
+import { client, useAccount } from "@/model/accountStore";
+import { useBots } from "@/model/botStore";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
+import { useExtensionCache } from "@/model/extensionCache";
+import { pendingDevices } from "@/model/pendingDevices";
 import { currentApiBase } from "@/model/server";
 import { useStore } from "@/model/store";
 import type { Pages } from "@/shell/pages";
@@ -125,24 +125,40 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
               {isConfirmed ? `This ${phoneWord} is trusted` : "Waiting for confirmation"}
             </Text>
           </View>
-          <Badge label={isConfirmed ? "Confirmed" : "Unconfirmed"} tone={isConfirmed ? "green" : "amber"} />
+          <Badge
+            label={isConfirmed ? "Confirmed" : "Unconfirmed"}
+            tone={isConfirmed ? "green" : "amber"}
+          />
         </View>
         {isConfirmed ? (
           <View className="gap-2.5">
             <Text size="meta" tone="muted">
-              This {phoneWord} can sign Bot cards, answer approval questions, and confirm new devices.
+              This {phoneWord} can sign Bot cards, answer approval questions, and confirm new
+              devices.
             </Text>
             {check ? (
               <View className="gap-0.5">
-                <Text size="meta" tone="muted">A computer shows this check code when it asks whether this {phoneWord} may control it:</Text>
-                <Text selectable mono tone="bright" weight="medium" accessibilityLabel={[...check].join(" ")}>{check}</Text>
+                <Text size="meta" tone="muted">
+                  A computer shows this check code when it asks whether this {phoneWord} may control
+                  it:
+                </Text>
+                <Text
+                  selectable
+                  mono
+                  tone="bright"
+                  weight="medium"
+                  accessibilityLabel={[...check].join(" ")}
+                >
+                  {check}
+                </Text>
               </View>
             ) : null}
           </View>
         ) : (
           <View className="gap-3">
             <Text size="meta" tone="muted">
-              Confirm this {phoneWord} from one of your already-trusted devices using this code before signing Bot cards or raising Bot powers.
+              Confirm this {phoneWord} from one of your already-trusted devices using this code
+              before signing Bot cards or raising Bot powers.
             </Text>
             {thisShortCode ? (
               <Text
@@ -168,11 +184,15 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
       </View>
 
       {pending.length > 0 ? (
-        <RowGroup note="A new device can't see your account until you confirm it.">
+        <RowGroup note="A new device can't reach your computers, agents or Bots until you confirm it.">
           {pending.map((item) => (
             <GroupRow
               key={item.id}
-              icon={item.target_platform === "ios" || item.target_platform === "android" ? Smartphone : Monitor}
+              icon={
+                item.target_platform === "ios" || item.target_platform === "android"
+                  ? Smartphone
+                  : Monitor
+              }
               label={item.target_name || "New device"}
               line="Waits to be confirmed"
               value="Confirm"
@@ -219,7 +239,9 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
           {otherDevices.map((device) => (
             <GroupRow
               key={device.device_id}
-              icon={device.platform === "ios" || device.platform === "android" ? Smartphone : Monitor}
+              icon={
+                device.platform === "ios" || device.platform === "android" ? Smartphone : Monitor
+              }
               label={device.name || device.device_id}
               line={`${device.platform} · ${device.confirmed_at ? "Trusted" : "Pending"}`}
               value="Revoke"

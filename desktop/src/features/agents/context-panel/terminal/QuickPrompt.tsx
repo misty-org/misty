@@ -1,14 +1,14 @@
 import { useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Terminal } from "@xterm/xterm";
-import { TerminalQuickPrompt, notify } from "@misty/ui";
+import { TerminalQuickPrompt, notify } from "@misty-ui/desktop";
 import {
   QuickCommandsContext,
   checkFreshTab,
   stagedHere,
   type StagedCommand,
-} from "./quick_commands";
-import { hiddenPanel } from "./terminal_dom";
-import { useTerminalLive } from "./terminal_live";
+} from "./quickCommands";
+import { hiddenPanel } from "./terminalDom";
+import { useTerminalLive } from "./terminalLive";
 
 type Host = RefObject<HTMLElement | null>;
 type Shell = RefObject<Terminal | null>;

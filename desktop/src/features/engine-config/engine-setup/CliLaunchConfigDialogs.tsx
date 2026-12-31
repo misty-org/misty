@@ -25,7 +25,7 @@ import {
   Switch,
   Text,
   Tooltip,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   cliManageAPI,
   notifyCliManageChanged,
@@ -33,7 +33,7 @@ import {
   type EnvEntryInput,
   type EnvEntryMode,
   type EnvEntryView,
-} from "@/native/cli_manage";
+} from "@/native/cliManage";
 import { notifyCliConfigChanged } from "@/features/engine-config/channels/providers";
 import { engineName } from "@/features/engine-config/channels/engines";
 import { errorText } from "@/shared/lib/format";

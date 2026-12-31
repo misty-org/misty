@@ -1,10 +1,10 @@
-import { beginRequestTrace } from "./request_traces";
+import { beginRequestTrace } from "./requestTraces";
 import { parseRetryAfter } from "./errors";
 import { resolveAPIBase } from "@/api/deployment/api";
-import { addRequestCorrelation } from "@/shared/platform/request_correlation";
+import { addRequestCorrelation } from "@/shared/platform/requestCorrelation";
 import { APIRequestError, decodeAPIError } from "./errors";
 import { httpRequest } from "./http";
-import { deleteAPICachePrefix, mutationCachePrefix } from "@/api/cache/api_cache";
+import { deleteAPICachePrefix, mutationCachePrefix } from "@/api/cache/apiCache";
 import {
   apiRequestCredentials,
   isAPISessionTransitioning,

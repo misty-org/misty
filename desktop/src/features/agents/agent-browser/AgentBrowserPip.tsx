@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ExternalLink, Globe, Hand, Maximize2, Minimize2, Play, X } from "lucide-react";
-import { Badge, IconButton, PaneLoading, Text, notify } from "@misty/ui";
+import { Badge, IconButton, PaneLoading, Text, notify } from "@misty-ui/desktop";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
+import { useSidePanel } from "@/features/agents/context-panel/sidePanelStore";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { useAgentBrowser } from "./agent_browser_store";
-import { useAgentBrowserPip } from "./agent_browser_pip_store";
-import { hostAddress } from "./host_address";
+import { useAgentBrowser } from "./agentBrowserStore";
+import { useAgentBrowserPip } from "./agentBrowserPipStore";
+import { hostAddress } from "./hostAddress";
 
 export function AgentBrowserPip() {
   const target = useAgentBrowserPip((state) => state.target);

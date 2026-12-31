@@ -11,10 +11,10 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 
-use crate::engine::acp::client_policy::{self, inside, real_path, Touches};
 use crate::engine::approvals::{Grant, RequestKind};
 use crate::engine::engine::EngineKind;
 use crate::engine::gate::{Gate, GateAsk, GateVerdict, SharedGate};
+use crate::engine::providers::acp::client_policy::{self, inside, real_path, Touches};
 use crate::engine::redact::{clip, redact_secrets};
 
 /// About 2,000 tokens. A longer list is read from the file.

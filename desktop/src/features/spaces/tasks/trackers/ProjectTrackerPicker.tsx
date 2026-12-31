@@ -7,10 +7,10 @@ import {
   DialogHeader,
   DialogTitle,
   type TrackerState,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { WorkbenchTrackerInbox } from "./TrackerInbox";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
-import type { LocalTrackerTarget } from "@misty/work/git/tracker_pages";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { LocalTrackerTarget } from "@misty/work/git/trackerPages";
 
 // The normal team view keeps detailed records and comment drafts. The
 // picker pages through summaries, then returns just the selected identity.

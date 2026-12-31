@@ -16,7 +16,7 @@ import {
   Switch,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   fieldFrom,
   fieldKindNames,
@@ -24,8 +24,8 @@ import {
   isChoice,
   kindsFor,
   optionLines,
-} from "@misty/work/tasks/task_fields";
-import { shortNameLimit, type FieldKind, type TeamField } from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskFields";
+import { shortNameLimit, type FieldKind, type TeamField } from "@misty/work/tasks/taskTypes";
 
 export function FieldDialog({
   start,

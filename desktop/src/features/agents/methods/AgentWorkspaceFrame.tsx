@@ -1,8 +1,8 @@
 import { useId, useMemo, useRef, type ReactNode } from "react";
 import { readAPISessionGeneration } from "@/api/client/session";
-import { TaskParentContext } from "@/features/agents/conversations/view/open_helper";
-import { ChatId, ChatMessages } from "@/features/agents/conversations/state/chat_messages";
-import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
+import { TaskParentContext } from "@/features/agents/conversations/view/openHelper";
+import { ChatId, ChatMessages } from "@/features/agents/conversations/state/chatMessages";
+import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
 import type { AgentProfile } from "@/shared/schemas";
 import {
   ACTIVITY_MAX_WIDTH,
@@ -15,7 +15,7 @@ import {
   sidePanelShown,
   sidePanelWidened,
   useSidePanel,
-} from "@/features/agents/context-panel/side_panel_store";
+} from "@/features/agents/context-panel/sidePanelStore";
 import {
   useBrowserPaneSync,
   useChatToolShortcuts,
@@ -25,8 +25,8 @@ import { ChatSidePanel, ChatSidePanelHeader } from "@/features/agents/context-pa
 import { ChatActivity, ChatActivityHeader } from "@/features/agents/context-panel/ChatActivity";
 import { OverviewReadsProvider } from "@/features/agents/context-panel/OverviewReads";
 import { ChatDialogs } from "@/features/agents/context-panel/ChatDialogs";
-import { TurnReviewOwner } from "@/features/agents/turns/turn_review_context";
-import { FramedPage, type FramedPageColumn } from "@misty/ui";
+import { TurnReviewOwner } from "@/features/agents/turns/turnReviewContext";
+import { FramedPage, type FramedPageColumn } from "@misty-ui/desktop";
 
 const noMessages: readonly GlobalAiMessage[] = [];
 

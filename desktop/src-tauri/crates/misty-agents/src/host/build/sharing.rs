@@ -634,7 +634,7 @@ async fn act(
                     }
                 }
                 let turn = session.open_turn.clone().unwrap_or_default();
-                let input = crate::engine::adapter::TurnInput {
+                let input = crate::engine::harness::TurnInput {
                     turn: crate::engine::TurnId::from(turn.as_str()),
                     text: format!("{}\n\n{facts}", WakeKind::SharedMessage.direction()),
                     attachments: Vec::new(),

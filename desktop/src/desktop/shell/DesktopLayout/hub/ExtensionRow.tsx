@@ -1,7 +1,7 @@
 import { CircleArrowUp, Download, Folder, Plug, ScrollText, Server } from "lucide-react";
-import { AgentLogo, Badge, Button, ListRow, Mark, StateMark, hasMark } from "@misty/ui";
+import { AgentLogo, Badge, Button, ListRow, Mark, StateMark, hasMark } from "@misty-ui/desktop";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@/features/engine-config/channels";
-import { extensionFacts, type UnifiedExtensionItem } from "./extension_items";
+import { extensionFacts, type UnifiedExtensionItem } from "./extensionItems";
 
 const kindIcon = { builtin: Folder, skill: ScrollText, mcp: Server };
 

@@ -1,4 +1,10 @@
-import { OverflowFadeText, Text, type TextSize, type TextTone, type TextWeight } from "@misty/ui";
+import {
+  OverflowFadeText,
+  Text,
+  type TextSize,
+  type TextTone,
+  type TextWeight,
+} from "@misty-ui/desktop";
 import { GalleryRow, GallerySection } from "./GalleryLayout";
 
 const sizes: ReadonlyArray<{ size: TextSize; px: number; use: string }> = [

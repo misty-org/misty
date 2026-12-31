@@ -1,7 +1,11 @@
-import { buildCollapsedProposedPlanPreviewMarkdown, buildProposedPlanMarkdownFilename, normalizePlanMarkdownForExport } from "@misty/work/plans/proposed_plan";
-import { planStatus, planTitle, settledPlan } from "@misty/work/plans/plan_review";
-import type { ItemOf } from "@misty/work/turns/turn_item_types";
-import { ActionSheet, Button, Markdown, PlanCard, afterSheet } from "@misty/ui-native";
+import {
+  buildCollapsedProposedPlanPreviewMarkdown,
+  buildProposedPlanMarkdownFilename,
+  normalizePlanMarkdownForExport,
+} from "@misty/work/plans/proposedPlan";
+import { planStatus, planTitle, settledPlan } from "@misty/work/plans/planReview";
+import type { ItemOf } from "@misty/work/turns/turnItemTypes";
+import { ActionSheet, Button, Markdown, PlanCard, afterSheet } from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { Copy, FilePlus } from "lucide-react-native";
 import { useMemo, useState } from "react";
@@ -15,10 +19,17 @@ const longest = 10;
 
 /** Puts a plan in a new file of the workspace. The computer refuses a name that is taken. */
 async function savePlan(workspaceId: string, name: string, markdown: string) {
-  if (!/^[\p{L}\p{M}\p{N}_][\p{L}\p{M}\p{N}_. -]*\.md$/iu.test(name)) throw new Error("Enter a Markdown filename ending in .md, without a folder.");
-  await askWorkspace(workspaceId, "workspace.files.change", { change: { action: "createFile", path: name } });
+  if (!/^[\p{L}\p{M}\p{N}_][\p{L}\p{M}\p{N}_. -]*\.md$/iu.test(name))
+    throw new Error("Enter a Markdown filename ending in .md, without a folder.");
+  await askWorkspace(workspaceId, "workspace.files.change", {
+    change: { action: "createFile", path: name },
+  });
   const { revision = "" } = await askWorkspace(workspaceId, "workspace.files.read", { path: name });
-  await askWorkspace(workspaceId, "workspace.files.save", { path: name, revision, edits: [{ at: 0, remove: 0, insert: normalizePlanMarkdownForExport(markdown) }] });
+  await askWorkspace(workspaceId, "workspace.files.save", {
+    path: name,
+    revision,
+    edits: [{ at: 0, remove: 0, insert: normalizePlanMarkdownForExport(markdown) }],
+  });
 }
 
 export type PlanAnswers = {
@@ -54,7 +65,13 @@ export function PlanReview({
   const long = text.split("\n").filter((line) => line.trim()).length > longest;
   // The button under it already says there is more.
   const start = useMemo(
-    () => (long ? buildCollapsedProposedPlanPreviewMarkdown(text, { maxLines: longest / 2 }).replace(/\n*(\.{3}|…)\s*$/, "") : text),
+    () =>
+      long
+        ? buildCollapsedProposedPlanPreviewMarkdown(text, { maxLines: longest / 2 }).replace(
+            /\n*(\.{3}|…)\s*$/,
+            "",
+          )
+        : text,
     [long, text],
   );
   const { busy, onApprove, onChange, onEdit } = answers ?? {};
@@ -68,8 +85,20 @@ export function PlanReview({
         actions={
           waits && onApprove ? (
             <>
-              <Button size="lg" variant="quiet" label="Edit" disabled={busy} onPress={() => setOpen("edit")} />
-              <Button size="lg" variant="quiet" label="Request changes" disabled={busy} onPress={onChange} />
+              <Button
+                size="lg"
+                variant="quiet"
+                label="Edit"
+                disabled={busy}
+                onPress={() => setOpen("edit")}
+              />
+              <Button
+                size="lg"
+                variant="quiet"
+                label="Request changes"
+                disabled={busy}
+                onPress={onChange}
+              />
               <Button size="lg" variant="primary" label="Approve" busy={busy} onPress={onApprove} />
             </>
           ) : undefined
@@ -83,7 +112,15 @@ export function PlanReview({
         label="Plan"
         rows={[
           { label: "Copy as Markdown", icon: Copy, onPress: () => copy(item.markdown) },
-          ...(workspaceId && !writing ? [{ label: "Save to the workspace", icon: FilePlus, onPress: () => afterSheet(() => setOpen("save")) }] : []),
+          ...(workspaceId && !writing
+            ? [
+                {
+                  label: "Save to the workspace",
+                  icon: FilePlus,
+                  onPress: () => afterSheet(() => setOpen("save")),
+                },
+              ]
+            : []),
         ]}
       />
       {workspaceId ? (
@@ -98,7 +135,15 @@ export function PlanReview({
           onConfirm={(name) => savePlan(workspaceId, name, item.markdown)}
         />
       ) : null}
-      {onEdit && waits ? <EditPlanSheet key={item.markdown} open={open === "edit"} markdown={item.markdown} onClose={close} onSend={onEdit} /> : null}
+      {onEdit && waits ? (
+        <EditPlanSheet
+          key={item.markdown}
+          open={open === "edit"}
+          markdown={item.markdown}
+          onClose={close}
+          onSend={onEdit}
+        />
+      ) : null}
     </>
   );
 }

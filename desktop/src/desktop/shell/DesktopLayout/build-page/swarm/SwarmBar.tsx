@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 import { Network } from "lucide-react";
-import { Button, ComposerStatusRow } from "@misty/ui";
+import { Button, ComposerStatusRow } from "@misty-ui/desktop";
 import { COORDINATOR, resumeSwarm } from "@misty/work/build/swarms";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { chatHost } from "@/desktop/shell/DesktopLayout/build-page/list/chat_facts";
-import { takeFirstMessage, useFirstMessage } from "./start_swarm";
-import { openSwarmTool, useSwarmView } from "./swarm_part";
-import { counted, swarmLine } from "./swarm_words";
-import { useChatSwarm, useSwarmAction, type ChatSwarm } from "./use_swarms";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { chatHost } from "@/desktop/shell/DesktopLayout/build-page/list/chatFacts";
+import { takeFirstMessage, useFirstMessage } from "./startSwarm";
+import { openSwarmTool, useSwarmView } from "./swarmPart";
+import { counted, swarmLine } from "./swarmWords";
+import { useChatSwarm, useSwarmAction, type ChatSwarm } from "./useSwarms";
 
 /** The swarm of this chat, over its message box. It also sends the message that starts a new one. */
 export function SwarmBar({

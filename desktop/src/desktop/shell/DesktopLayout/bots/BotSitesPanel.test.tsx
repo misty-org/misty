@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BotSitesPanel } from "./BotSitesPanel";
-import { makeBot, makeComputer, makeComputers } from "./bots.test_support";
+import { makeBot, makeComputer, makeComputers } from "./bots.testSupport";
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), clear: vi.fn(), change: vi.fn() }));
-vi.mock("@/native/agent_control", () => ({
+vi.mock("@/native/agentControl", () => ({
   listBotSitesLocal: mocks.list,
   clearBotSiteSignIn: mocks.clear,
 }));
@@ -12,7 +12,7 @@ vi.mock("@/shared/platform/os", async (original) => ({
   ...(await original<object>()),
   browserAvailable: () => true,
 }));
-vi.mock("./bot_cards", () => ({ changeBot: mocks.change }));
+vi.mock("./botCards", () => ({ changeBot: mocks.change }));
 
 const site = (origin: string) => ({
   origin,

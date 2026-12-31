@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { EmptyState, PaneLoading } from "@misty/ui";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { EmptyState, PaneLoading } from "@misty-ui/desktop";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { getPendingArtifact, peekArtifact } from "@/features/spaces/artifacts/artifact_handoff";
+import { onArtifactChange } from "@/features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { getPendingArtifact, peekArtifact } from "@/features/spaces/artifacts/artifactHandoff";
 import { DocsEditorView } from "./DocsEditorView";
-import { opensInDocs } from "./docs_route";
+import { opensInDocs } from "./docsRoute";
 
 type Opened =
   | { state: "loading" }

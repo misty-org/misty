@@ -16,16 +16,16 @@ import {
   TableRow,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   clearRequestTraces,
   requestTraceLimit,
   requestTraceSnapshot,
   subscribeToRequestTraces,
   type RequestTrace,
-} from "@/api/client/request_traces";
+} from "@/api/client/requestTraces";
 import { DesktopSettingsSection as Section } from "@/features/settings";
-import { describeOutcome, failure, traceDiagnostics } from "./trace_diagnostics";
+import { describeOutcome, failure, traceDiagnostics } from "./traceDiagnostics";
 
 const views = [
   { value: "recent", label: "Recent requests" },

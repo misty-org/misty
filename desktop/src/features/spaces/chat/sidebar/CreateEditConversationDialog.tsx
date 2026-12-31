@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { MessagesSquare } from "lucide-react";
 import {
   Button,
   Checkbox,
@@ -12,24 +13,27 @@ import {
   Field,
   Input,
   OptionSelect,
+  SettingsRow,
+  Switch,
   Text,
+  Textarea,
   spaceIcons,
   type ChoiceGroupOption,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { spacesAPI } from "@/features/spaces/api/api";
-import { channelAudience } from "@misty/work/spaces/channel_audience";
-import { SystemErrorNotice } from "@/shared/platform/system_errors";
+import { channelAudience } from "@misty/work/spaces/channelAudience";
+import { SystemErrorNotice } from "@/shared/platform/systemErrors";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
+import { useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
 import { useAuth } from "@/features/account";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { loadSpaceMembers } from "@/features/spaces/chat/load_space_members";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { loadSpaceMembers } from "@/features/spaces/chat/loadSpaceMembers";
 import { useBlockedIds } from "@/features/spaces/members/blocks";
-import { useSpaceConversations } from "./use_space_conversations";
+import { useSpaceConversations } from "./useSpaceConversations";
 import { useChannelCreation } from "./NewChannelButton";
 import { ChannelAccessRows } from "./ChannelAccessRows";
 import { DirectPersonField } from "./DirectPersonField";
-import { readAllowedRoles, type RoleAccess } from "@misty/work/spaces/channel_role_access";
+import { readAllowedRoles, type RoleAccess } from "@misty/work/spaces/channelRoleAccess";
 import {
   allowedModes,
   channelNameLimit,
@@ -37,13 +41,14 @@ import {
   saveChannel,
   type ChannelDraft,
   type ChannelMode,
-} from "@misty/work/spaces/save_channel";
+} from "@misty/work/spaces/saveChannel";
 
-type Kind = "text" | "voice";
+type Kind = "text" | "forum" | "voice";
 type Mode = ChannelMode;
 
 const kindOptions: ChoiceGroupOption<Kind>[] = [
   { value: "text", label: "Text", icon: spaceIcons.channel },
+  { value: "forum", label: "Forum", icon: MessagesSquare },
   { value: "voice", label: "Voice", icon: spaceIcons.voice },
 ];
 
@@ -53,10 +58,12 @@ const modeOptions: Record<Kind, ChoiceGroupOption<Mode>[]> = {
     { value: "direct", label: "Direct" },
     { value: "space_group", label: "Private group" },
   ],
+  forum: [{ value: "forum", label: "Forum" }],
   voice: [{ value: "voice", label: "Voice" }],
 };
 
-const kindOf = (mode: Mode): Kind => (mode === "voice" ? "voice" : "text");
+const kindOf = (mode: Mode): Kind =>
+  mode === "voice" ? "voice" : mode === "forum" ? "forum" : "text";
 
 const errorText = (reason: unknown) =>
   reason instanceof Error ? reason.message : "The channel could not be saved.";
@@ -82,6 +89,12 @@ export function CreateEditConversationDialog({
     [canManage, canDirect],
   );
   const [title, setTitle] = useState("");
+  const [topic, setTopic] = useState("");
+  const [isAnnouncement, setIsAnnouncement] = useState(false);
+  const [forumGuidelines, setForumGuidelines] = useState("");
+  const [forumRequireTag, setForumRequireTag] = useState(false);
+  const [forumDefaultLayout, setForumDefaultLayout] = useState<"list" | "gallery">("list");
+  const [userLimit, setUserLimit] = useState("0");
   const [mode, setMode] = useState<Mode>("group");
   const [peer, setPeer] = useState("");
   const [groupPeers, setGroupPeers] = useState<string[]>([]);
@@ -103,7 +116,7 @@ export function CreateEditConversationDialog({
   const editing = Boolean(conversation);
   const shared = conversation
     ? channelAudience(conversation) === "space"
-    : mode === "group" || mode === "voice";
+    : mode === "group" || mode === "voice" || mode === "forum";
 
   useEffect(() => {
     if (!open) return;
@@ -111,6 +124,12 @@ export function CreateEditConversationDialog({
     setNameError("");
     setPickError("");
     setTitle(conversation?.title ?? "");
+    setTopic(conversation?.topic ?? "");
+    setIsAnnouncement(Boolean(conversation?.is_announcement));
+    setForumGuidelines(conversation?.forum_guidelines ?? "");
+    setForumRequireTag(Boolean(conversation?.forum_require_tag));
+    setForumDefaultLayout(conversation?.forum_default_layout === "gallery" ? "gallery" : "list");
+    setUserLimit(String(conversation?.user_limit ?? 0));
     setPeer("");
     setGroupPeers([]);
     setCategory((conversation ? conversation.category_id : startCategory) ?? "");
@@ -125,7 +144,7 @@ export function CreateEditConversationDialog({
   }, [modes, mode]);
 
   useEffect(() => {
-    if (open && (mode === "direct" || mode === "space_group") && !members)
+    if (open && (mode === "direct" || mode === "space_group" || mode === "group") && !members)
       void loadSpaceMembers(spaceId).catch(() => {});
   }, [open, mode, members, spaceId]);
 
@@ -139,7 +158,12 @@ export function CreateEditConversationDialog({
     if (saving) return;
     const draft: ChannelDraft = {
       title,
+      topic: shared ? topic : undefined,
       mode,
+      isAnnouncement: !editing && mode === "group" ? isAnnouncement : undefined,
+      forumGuidelines: !editing && mode === "forum" ? forumGuidelines : undefined,
+      forumRequireTag: !editing && mode === "forum" ? forumRequireTag : undefined,
+      forumDefaultLayout: !editing && mode === "forum" ? forumDefaultLayout : undefined,
       people: mode === "direct" ? (peer ? [peer] : []) : groupPeers,
       categoryId: category,
       access,
@@ -151,12 +175,17 @@ export function CreateEditConversationDialog({
     setSaving(true);
     setError("");
     try {
-      const saved = await saveChannel(
+      let saved = await saveChannel(
         spacesAPI,
         draft,
         { id: spaceId, conversations, categories, roles, me: user?.id },
         conversation,
       );
+      const isVoiceChannel = (conversation?.kind ?? kind) === "voice";
+      const parsedLimit = Math.max(0, Math.min(15, Number(userLimit) || 0));
+      if (isVoiceChannel && parsedLimit !== (saved.user_limit ?? 0)) {
+        saved = await spacesAPI.setVoiceChannelUserLimit(spaceId, saved.id, parsedLimit);
+      }
       onSaved(saved);
       onOpenChange(false);
     } catch (reason) {
@@ -174,7 +203,13 @@ export function CreateEditConversationDialog({
     setPickError("");
   };
   const namePlaceholder =
-    kind === "voice" ? "Lounge" : mode === "space_group" ? "Group name (optional)" : "general";
+    kind === "voice"
+      ? "Lounge"
+      : kind === "forum"
+        ? "feedback"
+        : mode === "space_group"
+          ? "Group name (optional)"
+          : "general";
   const selectableGroupMembers = useMemo(
     () =>
       (members ?? []).filter(
@@ -231,8 +266,11 @@ export function CreateEditConversationDialog({
                 }}
               />
             ) : null}
-            {!editing && mode === "space_group" ? (
-              <Field label="People in this Space" error={pickError}>
+            {!editing && (mode === "space_group" || mode === "group") ? (
+              <Field
+                label={mode === "group" ? "Add people (optional)" : "People in this Space"}
+                error={pickError}
+              >
                 <div className="grid max-h-48 gap-1.5 overflow-y-auto rounded-md border border-edge p-2">
                   {selectableGroupMembers.length ? (
                     selectableGroupMembers.map((member) => {
@@ -278,6 +316,70 @@ export function CreateEditConversationDialog({
                 />
               </Field>
             )}
+            {shared ? (
+              <Field label="Topic (optional)">
+                <Input
+                  maxLength={500}
+                  placeholder="What this channel is for"
+                  value={topic}
+                  onChange={(event) => setTopic(event.target.value)}
+                />
+              </Field>
+            ) : null}
+            {(conversation?.kind ?? kind) === "voice" ? (
+              <Field label="People limit">
+                <OptionSelect
+                  value={userLimit}
+                  onValueChange={setUserLimit}
+                  options={[
+                    { value: "0", label: "No limit (up to 15)" },
+                    ...[2, 3, 4, 5, 6, 8, 10, 12, 15].map((n) => ({
+                      value: String(n),
+                      label: `${n} people`,
+                    })),
+                  ]}
+                />
+              </Field>
+            ) : null}
+            {!editing && mode === "group" ? (
+              <SettingsRow
+                label="Announcement channel"
+                description="Read-only for members unless a role lets them post."
+              >
+                <Switch checked={isAnnouncement} onCheckedChange={setIsAnnouncement} />
+              </SettingsRow>
+            ) : null}
+            {!editing && mode === "forum" ? (
+              <>
+                <Field label="Default view">
+                  <ChoiceGroup
+                    label="Default view"
+                    fill
+                    value={forumDefaultLayout}
+                    onChange={(next) => setForumDefaultLayout(next)}
+                    options={[
+                      { value: "list", label: "List" },
+                      { value: "gallery", label: "Gallery" },
+                    ]}
+                  />
+                </Field>
+                <SettingsRow
+                  label="Require a tag"
+                  description="People pick at least one tag before publishing a post."
+                >
+                  <Switch checked={forumRequireTag} onCheckedChange={setForumRequireTag} />
+                </SettingsRow>
+                <Field label="Posting guidelines (optional)">
+                  <Textarea
+                    rows={3}
+                    maxLength={2000}
+                    placeholder="What makes a great post here?"
+                    value={forumGuidelines}
+                    onChange={(event) => setForumGuidelines(event.target.value)}
+                  />
+                </Field>
+              </>
+            ) : null}
             {categories.length ? (
               <Field label="Category">
                 <OptionSelect

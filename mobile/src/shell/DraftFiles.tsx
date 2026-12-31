@@ -1,12 +1,19 @@
-import { afterSheet, ComposerFiles } from "@misty/ui-native";
+import { afterSheet, ComposerFiles } from "@misty-ui/mobile";
 import { Image } from "expo-image";
 import { FileText, ImagePlus } from "lucide-react-native";
 import { useState } from "react";
 import { kindName, kindOf, sizeText } from "@/library/kinds";
-import { pickFiles, pickPhotos, useDraftFiles, type DraftFile, type SpacePlace } from "@/model/draft_files";
+import {
+  pickFiles,
+  pickPhotos,
+  useDraftFiles,
+  type DraftFile,
+  type SpacePlace,
+} from "@/model/draftFiles";
 
 const noFiles: DraftFile[] = [];
-export const useFilesOf = (draft: string) => useDraftFiles((state) => state.byDraft[draft]) ?? noFiles;
+export const useFilesOf = (draft: string) =>
+  useDraftFiles((state) => state.byDraft[draft]) ?? noFiles;
 
 /** The files that go with a message still being written. */
 export function DraftFiles({ draft }: { draft: string }) {
@@ -18,7 +25,10 @@ export function DraftFiles({ draft }: { draft: string }) {
         ...file,
         kind: kindOf(file.name),
         details: size ? sizeText(size) : kindName(file.name),
-        picture: uri && mime.startsWith("image/") ? <Image source={{ uri }} contentFit="cover" style={{ width: "100%", height: "100%" }} /> : undefined,
+        picture:
+          uri && mime.startsWith("image/") ? (
+            <Image source={{ uri }} contentFit="cover" style={{ width: "100%", height: "100%" }} />
+          ) : undefined,
       }))}
       onRemove={(id) => remove(draft, id)}
       onRetry={(id) => retry(draft, id)}
@@ -35,7 +45,8 @@ export function useFilePicks(draft: string, most?: number, to?: SpacePlace) {
       pick().then(
         (picked) => {
           const { byDraft, add } = useDraftFiles.getState();
-          const room = most === undefined ? picked.length : Math.max(0, most - (byDraft[draft]?.length ?? 0));
+          const room =
+            most === undefined ? picked.length : Math.max(0, most - (byDraft[draft]?.length ?? 0));
           if (picked.length > room) setProblem(`A message can have up to ${most} files.`);
           if (picked.length && room) add(draft, picked.slice(0, room), to);
         },

@@ -29,15 +29,15 @@ vi.mock("@/features/account/AuthContext", () => ({
   }),
 }));
 
-vi.mock("@/features/account/sessions/use_account_store", () => ({
+vi.mock("@/features/account/sessions/useAccountStore", () => ({
   accountRegister: mocks.accountRegister,
   accountSignIn: mocks.accountSignIn,
   accountWaitForConfirmation: mocks.accountWaitForConfirmation,
 }));
 
-import { ConfirmEmailSent } from "@/features/account/sessions/confirm_email_sent";
+import { ConfirmEmailSent } from "@/features/account/sessions/confirmEmailSent";
 import RegisterPage from "./RegisterPage";
-import { useSetupStore } from "@/features/account/setup/use_setup_store";
+import { useSetupStore } from "@/features/account/setup/useSetupStore";
 import type * as ReactRouterDomModule from "react-router-dom";
 
 function setInputValue(input: HTMLInputElement, value: string) {

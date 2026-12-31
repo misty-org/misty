@@ -1,4 +1,4 @@
-export { createProjectAccess, resolveProjectTarget, type ProjectTarget } from "./project_access";
+export { createProjectAccess, resolveProjectTarget, type ProjectTarget } from "./projectAccess";
 export { needsSshSetup, SshSetup } from "./SshSetup";
 export {
   allowSshFolder,
@@ -11,7 +11,7 @@ export {
   useRemoteTargetHealth,
   useSshHealthStore,
   type OpenFolder,
-} from "./remote_project_transport";
+} from "./remoteProjectTransport";
 export {
   answerIsMissing,
   askHost,
@@ -23,5 +23,5 @@ export {
   textForHost,
   untilHostBack,
   type HostFile,
-} from "./host_requests";
-export type { ProjectRunFiles } from "@misty/work/project/project_runs";
+} from "./hostRequests";
+export type { ProjectRunFiles } from "@misty/work/project/projectRuns";

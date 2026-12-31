@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The package's Node export skips all client layout effects, including
-// divider keyboard input. Keep @misty/ui on its real browser implementation.
+// divider keyboard input. Keep @misty-ui/desktop on its real browser implementation.
 vi.mock("react-resizable-panels", async () => {
   const { createRequire } = await import("node:module");
   const manifest = createRequire(import.meta.url).resolve("react-resizable-panels/package.json");
@@ -12,7 +12,7 @@ vi.mock("react-resizable-panels", async () => {
 });
 
 const close = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock("./terminal_api", () => ({ terminalAPI: { close, list: async () => [] } }));
+vi.mock("./terminalApi", () => ({ terminalAPI: { close, list: async () => [] } }));
 vi.mock("./TerminalView", () => ({
   TerminalView: (props: { id: string; cwd: string; focused?: boolean; onCloseTab(): void }) => (
     <div className="terminal-host" data-id={props.id} data-focused={props.focused}>
@@ -25,7 +25,7 @@ vi.mock("./TerminalView", () => ({
 }));
 
 import TerminalPanel from "./TerminalPanel";
-import { useTerminalStore } from "./terminal_store";
+import { useTerminalStore } from "./terminalStore";
 
 /** Opens the panel once it knows which of the folder's shells still run. */
 const open = (folder: string) =>

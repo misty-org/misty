@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answer, refuse, resetNative, sent } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 const picking = vi.hoisted(() => ({ pickPaths: vi.fn(async () => [] as string[]) }));
-vi.mock("@/shared/lib/file_pick", () => picking);
+vi.mock("@/shared/lib/filePick", () => picking);
 vi.mock("@/features/settings", () => ({
   DesktopSettingsRow: ({
     label,

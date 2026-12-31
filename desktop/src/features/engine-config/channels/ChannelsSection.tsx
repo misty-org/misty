@@ -24,7 +24,7 @@ import {
   Switch,
   Text,
   type SectionHeadingAction,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { EngineSetupSections } from "@/features/engine-config/engine-setup/EngineSetupSections";
 import { geminiMinimum, geminiSignIn } from "@/features/engine-config/gemini";
 import { AccountProfilesSection } from "./AccountProfilesSection";
@@ -48,7 +48,7 @@ import {
   codexConfigToml,
   type ProviderEntry,
 } from "./providers";
-import { useCliConfig, type CliConfigState } from "./use_cli_config";
+import { useCliConfig, type CliConfigState } from "./useCliConfig";
 
 function formValueOf(entry: ProviderEntry): ProviderFormValue {
   return {

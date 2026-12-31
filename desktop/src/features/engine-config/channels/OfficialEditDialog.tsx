@@ -9,10 +9,10 @@ import {
   Text,
   Textarea,
   DialogFooter,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { channelsAPI, type OfficialConfigFile } from "./api";
 import { engineName } from "./engines";
-import type { CliConfigState } from "./use_cli_config";
+import type { CliConfigState } from "./useCliConfig";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

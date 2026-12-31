@@ -1,18 +1,21 @@
-import { peopleWithRole } from "@misty/work/spaces/space_rights";
-import { ChatRow, EmptyState, PageHeader, SectionHeading } from "@misty/ui-native";
+import { peopleWithRole } from "@misty/work/spaces/spaceRights";
+import { ChatRow, EmptyState, PageHeader, SectionHeading } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useChats } from "@/model/chat_store";
-import { useNameColors, useSpace } from "@/model/space_store";
-import type { Person } from "@/model/chat_types";
+import { useChats } from "@/model/chatStore";
+import { useNameColors, useSpace } from "@/model/spaceStore";
+import type { Person } from "@/model/chatTypes";
 import type { Pages } from "@/shell/pages";
 import { Face, aboutPerson } from "./Face";
 import { PersonSheet } from "./PersonSheet";
 
 /** Who is in a channel or a group, those around now first. */
-export function ChatMembersScreen({ route, navigation }: NativeStackScreenProps<Pages, "ChatMembers">) {
+export function ChatMembersScreen({
+  route,
+  navigation,
+}: NativeStackScreenProps<Pages, "ChatMembers">) {
   const { bottom } = useSafeAreaInsets();
   const chat = useChats((state) => state.chats.find((item) => item.id === route.params.id));
   const people = useChats((state) => state.people);
@@ -22,12 +25,19 @@ export function ChatMembersScreen({ route, navigation }: NativeStackScreenProps<
   const colors = useNameColors(chat?.spaceId ?? "");
   // As on the desktop: roles listed apart come first, with whoever is around under the highest one they have.
   const placed = new Set<string>();
-  const apart = (record?.roles ?? []).filter((role) => role.hoist && !role.is_default).map((role): [string, Person[]] => {
-    const having = new Set(peopleWithRole(record?.members, role.id).map((member) => member.user_id));
-    const shown = inside.filter((person) => having.has(person.id) && person.presence !== "offline" && !placed.has(person.id));
-    for (const person of shown) placed.add(person.id);
-    return [role.name, shown];
-  });
+  const apart = (record?.roles ?? [])
+    .filter((role) => role.hoist && !role.is_default)
+    .map((role): [string, Person[]] => {
+      const having = new Set(
+        peopleWithRole(record?.members, role.id).map((member) => member.user_id),
+      );
+      const shown = inside.filter(
+        (person) =>
+          having.has(person.id) && person.presence !== "offline" && !placed.has(person.id),
+      );
+      for (const person of shown) placed.add(person.id);
+      return [role.name, shown];
+    });
   const groups: [string, Person[]][] = [
     ...apart,
     ["Online", inside.filter((person) => person.presence !== "offline" && !placed.has(person.id))],
@@ -37,7 +47,10 @@ export function ChatMembersScreen({ route, navigation }: NativeStackScreenProps<
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader title="Members" onBack={navigation.goBack} />
       {chat ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingTop: 4.5, paddingBottom: bottom + 18 }}>
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingTop: 4.5, paddingBottom: bottom + 18 }}
+        >
           {groups.map(([title, members]) =>
             members.length ? (
               <View key={title}>

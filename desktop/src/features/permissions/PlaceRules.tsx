@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { History } from "lucide-react";
-import { Button, Disclosure, SettingsRow, SettingsSection, Text } from "@misty/ui";
-import type { DocumentPlace } from "@misty/work/permissions/page_rules";
+import { Button, Disclosure, SettingsRow, SettingsSection, Text } from "@misty-ui/desktop";
+import type { DocumentPlace } from "@misty/work/permissions/pageRules";
 import { PermissionHistoryDrawer } from "@/features/team-environment";
 import type { TeamHistoryPage } from "@/features/team-environment";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { AutoPolicySection } from "./AutoPolicySection";
 import { PlaceRuleRows } from "./RuleRows";
-import { usePermissionDocuments } from "./use_permission_documents";
+import { usePermissionDocuments } from "./usePermissionDocuments";
 
 /**
  * What agents may do with one channel, team, notebook, page or shared workspace. Private ones

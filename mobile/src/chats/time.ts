@@ -1,4 +1,4 @@
-import { isSameDay } from "@misty/work/spaces/message_groups";
+import { isSameDay } from "@misty/work/spaces/messageGroups";
 
 export { isSameDay };
 

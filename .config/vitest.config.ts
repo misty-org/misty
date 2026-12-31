@@ -1,63 +1,23 @@
 import { availableParallelism } from "node:os";
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
+import { desktopSrcDir, mistyUiDir, SHARED_DEDUPE } from "./vite.config.ts";
+
+const rootDir = resolve(import.meta.dirname, "..");
 
 export default defineConfig({
-  root: new URL("../desktop", import.meta.url).pathname,
-  cacheDir: new URL("../node_modules/.vite", import.meta.url).pathname,
+  root: resolve(rootDir, "desktop"),
+  cacheDir: resolve(rootDir, "node_modules/.vite"),
   envDir: false,
   server: {
     fs: {
-      allow: [
-        process.cwd(),
-        new URL("../../misty-ui", import.meta.url).pathname,
-      ],
+      allow: [process.cwd(), mistyUiDir],
     },
   },
   resolve: {
-    dedupe: [
-      "react",
-      "react-dom",
-      "lucide-react",
-      "yjs",
-      "y-protocols",
-      "react-resizable-panels",
-      "prosemirror-model",
-      "prosemirror-state",
-      "prosemirror-transform",
-      "prosemirror-view",
-      "@tiptap/core",
-      "@tiptap/pm",
-      "@tiptap/y-tiptap",
-      "@tiptap/extension-blockquote",
-      "@tiptap/extension-bold",
-      "@tiptap/extension-code",
-      "@tiptap/extension-code-block",
-      "@tiptap/extension-code-block-lowlight",
-      "@tiptap/extension-collaboration",
-      "@tiptap/extension-collaboration-caret",
-      "@tiptap/extension-document",
-      "@tiptap/extension-drag-handle-react",
-      "@tiptap/extension-hard-break",
-      "@tiptap/extension-heading",
-      "@tiptap/extension-highlight",
-      "@tiptap/extension-horizontal-rule",
-      "@tiptap/extension-image",
-      "@tiptap/extension-italic",
-      "@tiptap/extension-link",
-      "@tiptap/extension-list",
-      "@tiptap/extension-paragraph",
-      "@tiptap/extension-strike",
-      "@tiptap/extension-table",
-      "@tiptap/extension-text",
-      "@tiptap/extension-underline",
-      "@tiptap/extensions",
-      "@tiptap/react",
-      "@tiptap/suggestion",
-    ],
+    dedupe: SHARED_DEDUPE,
     mainFields: ["module", "jsnext:main", "jsnext", "main"],
-    alias: [
-      { find: "@", replacement: new URL("../desktop/src", import.meta.url).pathname },
-    ],
+    alias: [{ find: "@", replacement: desktopSrcDir }],
   },
   test: {
     server: { deps: { inline: [/[\\/]misty-ui[\\/]node_modules[\\/]/] } },
@@ -76,7 +36,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text-summary", "html", "json-summary"],
-      reportsDirectory: new URL("../coverage", import.meta.url).pathname,
+      reportsDirectory: resolve(rootDir, "coverage"),
       include: ["src/**/*.{ts,tsx}"],
       exclude: [
         "**/*.test.{ts,tsx}",

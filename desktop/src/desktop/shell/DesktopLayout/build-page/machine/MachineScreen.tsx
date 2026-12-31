@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Circle, Hand, MonitorOff, Square } from "lucide-react";
-import { Button, EmptyState, FramedBar, notify, Text } from "@misty/ui";
+import { Button, EmptyState, FramedBar, notify, Text } from "@misty-ui/desktop";
 import {
   machinePicture,
   recordMachine,
@@ -14,9 +14,9 @@ import {
   isPaste,
   keyInput,
   screenPoint,
-} from "@/desktop/shell/DesktopLayout/bots/bot_computer_keys";
+} from "@/desktop/shell/DesktopLayout/bots/botComputerKeys";
 import { MachineRecordings } from "./MachineRecordings";
-import { tellFailure, useMachineAction, useMachineRead, type MachineChat } from "./use_machine";
+import { tellFailure, useMachineAction, useMachineRead, type MachineChat } from "./useMachine";
 
 /** A press that moves less than this is a click. */
 const DRAG = 6;

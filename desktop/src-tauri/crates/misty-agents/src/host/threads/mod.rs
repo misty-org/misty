@@ -30,7 +30,7 @@ pub(crate) use self::runner::RUNNER_CLIENT;
 use self::store::TicketStore;
 use self::ticket::{Prepared, Setup, State, Ticket, Work, WrittenBy};
 use self::worker::{Tell, TurnNow};
-use crate::engine::adapter::RequestAnswer;
+use crate::engine::harness::RequestAnswer;
 use crate::engine::items::Attachment;
 use crate::engine::turn_runner::StopOutcome;
 use crate::host::clients::Clients;

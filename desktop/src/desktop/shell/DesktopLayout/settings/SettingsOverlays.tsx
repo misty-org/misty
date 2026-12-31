@@ -1,5 +1,5 @@
 import { SettingsWorkspace } from "@/features/settings";
-import { WorkspaceOverlay } from "@misty/ui";
+import { WorkspaceOverlay } from "@misty-ui/desktop";
 type OverlayProps = {
   open: boolean;
   onClose: () => void;

@@ -1,10 +1,10 @@
 import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
-} from "@misty/work/spaces/shared_build_chats";
-import { withSenders } from "@misty/work/spaces/shared_build_work";
-import type { SharedChat, SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
-import { engineName } from "@misty/work/engines/engine_names";
+} from "@misty/work/spaces/sharedBuildChats";
+import { withSenders } from "@misty/work/spaces/sharedBuildWork";
+import type { SharedChat, SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
+import { engineName } from "@misty/work/engines/engineNames";
 import {
   Badge,
   Button,
@@ -15,21 +15,21 @@ import {
   PageHeader,
   PaneLoading,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { CopyPlus } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { me } from "@/model/chat_store";
-import { useOnScreen } from "@/model/on_screen";
-import { useSharedBuildChats } from "@/model/shared_build_chats_store";
-import { useTogether } from "@/model/shared_build_work";
-import { turnOfShared } from "@/model/shared_turns";
+import { me } from "@/model/chatStore";
+import { useOnScreen } from "@/model/onScreen";
+import { useSharedBuildChats } from "@/model/sharedBuildChatsStore";
+import { useTogether } from "@/model/sharedBuildWork";
+import { turnOfShared } from "@/model/sharedTurns";
 import type { Pages } from "@/shell/pages";
 import { Closed } from "@/work/Closed";
 import { Turn } from "@/work/Turn";
-import { useFollowing } from "@/work/use_following";
+import { useFollowing } from "@/work/useFollowing";
 import { CopySharedChatSheet } from "./CopySharedChatSheet";
 import { SharedBuildFoot, SharedBuildHistory } from "./SharedBuildFoot";
 
@@ -148,7 +148,11 @@ export function SharedBuildChatScreen({
         actions={
           <>
             <Badge label={works ? "You can work here" : "View only"} />
-            <IconButton label="Copy to my agent" icon={CopyPlus} onPress={() => setCopyOpen(true)} />
+            <IconButton
+              label="Copy to my agent"
+              icon={CopyPlus}
+              onPress={() => setCopyOpen(true)}
+            />
           </>
         }
       />
@@ -180,51 +184,51 @@ export function SharedBuildChatScreen({
           )
         }
       >
-      {problem ? (
-        <Notice
-          tone="error"
-          message={problem}
-          action={{ label: "Try again", onPress: () => void loadTurns(sessionId) }}
-          className="mx-3 mt-2"
-        />
-      ) : null}
-      {!sharedTurns.length ? (
-        <EmptyState
-          title={chat.title}
-          line={`Shared by ${chat.owner_name}. New messages appear here live while sharing is on.`}
-        />
-      ) : (
-        <ScrollView
-          {...following.props}
-          className="flex-1"
-          contentContainerClassName="w-full max-w-3xl self-center gap-6 px-4 py-4"
-        >
-          {data.hasMore ? (
-            <Button
-              variant="quiet"
-              label="Show earlier messages"
-              className="self-center"
-              busy={older}
-              onPress={() => {
-                setOlder(true);
-                following.hold();
-                void loadOlder(sessionId).finally(() => setOlder(false));
-              }}
-            />
-          ) : null}
-          {sharedTurns.map((turn) => (
-            <View key={turn.id} className="gap-2">
-              <View className="flex-row items-center justify-end gap-2">
-                <Text size="meta" tone="muted">
-                  {nameOf(turn.user_id)}
-                </Text>
+        {problem ? (
+          <Notice
+            tone="error"
+            message={problem}
+            action={{ label: "Try again", onPress: () => void loadTurns(sessionId) }}
+            className="mx-3 mt-2"
+          />
+        ) : null}
+        {!sharedTurns.length ? (
+          <EmptyState
+            title={chat.title}
+            line={`Shared by ${chat.owner_name}. New messages appear here live while sharing is on.`}
+          />
+        ) : (
+          <ScrollView
+            {...following.props}
+            className="flex-1"
+            contentContainerClassName="w-full max-w-3xl self-center gap-6 px-4 py-4"
+          >
+            {data.hasMore ? (
+              <Button
+                variant="quiet"
+                label="Show earlier messages"
+                className="self-center"
+                busy={older}
+                onPress={() => {
+                  setOlder(true);
+                  following.hold();
+                  void loadOlder(sessionId).finally(() => setOlder(false));
+                }}
+              />
+            ) : null}
+            {sharedTurns.map((turn) => (
+              <View key={turn.id} className="gap-2">
+                <View className="flex-row items-center justify-end gap-2">
+                  <Text size="meta" tone="muted">
+                    {nameOf(turn.user_id)}
+                  </Text>
+                </View>
+                <Turn turn={turnOfShared(turn, nameOf(turn.user_id))} />
               </View>
-              <Turn turn={turnOfShared(turn, nameOf(turn.user_id))} />
-            </View>
-          ))}
-          <SharedBuildHistory together={together} />
-        </ScrollView>
-      )}
+            ))}
+            <SharedBuildHistory together={together} />
+          </ScrollView>
+        )}
       </KeyboardPage>
       <CopySharedChatSheet
         open={copyOpen}

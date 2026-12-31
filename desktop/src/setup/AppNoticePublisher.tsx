@@ -1,10 +1,10 @@
-import { reportSystemError } from "@/shared/platform/system_errors";
+import { reportSystemError } from "@/shared/platform/systemErrors";
 
 type AppNoticeSource = "app" | "settings";
 type AppNoticeEntry = readonly [AppNoticeSource, "error" | "message", string | null];
 import { useAppStore } from "@/shell";
 import { useSettingsStore } from "@/features/settings";
-import { notify } from "@misty/ui";
+import { notify } from "@misty-ui/desktop";
 import { memo, useEffect, useRef } from "react";
 
 export const AppNoticePublisher = memo(function AppNoticePublisher() {

@@ -6,7 +6,7 @@ import {
   cn,
   type MemberPresence,
   type PresenceFaceSize,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { UserCircle } from "lucide-react";
 import { forwardRef, memo, type ButtonHTMLAttributes } from "react";
 import { profileDockClass } from "@/desktop/shell/DesktopLayout/styles";

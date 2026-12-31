@@ -1,9 +1,9 @@
-import { useAuth } from "@/features/account/sessions/auth_state";
+import { useAuth } from "@/features/account/sessions/authState";
 import AuthField from "@/features/account/components/AuthField";
 import NewPasswordField from "@/features/account/components/NewPasswordField";
-import { passwordProblem } from "@/features/account/sessions/password_rules";
-import { accountSetFirstPassword } from "@/features/account/sessions/account_password";
-import { Button, ButtonStack } from "@misty/ui";
+import { passwordProblem } from "@/features/account/sessions/passwordRules";
+import { accountSetFirstPassword } from "@/features/account/sessions/accountPassword";
+import { Button, ButtonStack } from "@misty-ui/desktop";
 import { useState, type FormEvent } from "react";
 
 export function ChoosePasswordScreen(props: {

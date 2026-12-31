@@ -9,11 +9,11 @@ import {
   Surface,
   Text,
   ZoomControl,
-} from "@misty/ui";
-import { highlightDocxMatches, sanitizeDocxHtml } from "./docx_html";
-import { parsePptxSlides, type ParsedSlide } from "./pptx_slides";
+} from "@misty-ui/desktop";
+import { highlightDocxMatches, sanitizeDocxHtml } from "./docxHtml";
+import { parsePptxSlides, type ParsedSlide } from "./pptxSlides";
 import { PreviewCommentsPane } from "./PreviewCommentsPane";
-import { usePreviewComments, type PreviewComment } from "./use_preview_comments";
+import { usePreviewComments, type PreviewComment } from "./usePreviewComments";
 
 interface OfficeComment extends PreviewComment {
   anchor: string;

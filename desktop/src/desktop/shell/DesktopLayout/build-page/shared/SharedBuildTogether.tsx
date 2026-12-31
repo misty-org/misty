@@ -8,15 +8,15 @@ import {
   FaceStack,
   IconButton,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   saidOf,
   waitingMessages,
   type SharedBuildDoes,
   type SharedBuildTogether,
-} from "@misty/work/spaces/shared_build_work";
+} from "@misty/work/spaces/sharedBuildWork";
 import { SharedFace } from "./SharedFaces";
-import { showSharedPreview } from "./shared_build_work_store";
+import { showSharedPreview } from "./sharedBuildWorkStore";
 
 type Act = (does: SharedBuildDoes) => Promise<boolean>;
 

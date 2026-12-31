@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, type ComponentProps } from "react";
 import { FolderSearch } from "lucide-react";
-import { EmptyState, PaneLoading } from "@misty/ui";
+import { EmptyState, PaneLoading } from "@misty-ui/desktop";
 import { WorkspaceFiles } from "./files/WorkspaceFiles";
-import type { useWorkspaceFileTarget } from "./files/workspace_file_target";
-import { beginWorkspaceReview, createWorkspaceReview } from "./files/workspace_review";
-import type { useVerifiedFolder } from "./workspace_folder";
+import type { useWorkspaceFileTarget } from "./files/workspaceFileTarget";
+import { beginWorkspaceReview, createWorkspaceReview } from "./files/workspaceReview";
+import type { useVerifiedFolder } from "./workspaceFolder";
 
 /** Stands in for a tool that needs the workspace's folder while it has none. */
 export function UnlinkedFolder({

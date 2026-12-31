@@ -1,8 +1,8 @@
-import { extensionOf } from "@misty/work/files/file_kinds";
+import { extensionOf } from "@misty/work/files/fileKinds";
 import { File } from "expo-file-system";
 import { reasonOf } from "@/model/reason";
-import { latest, useLibrary } from "@/model/library_store";
-import type { LibraryFile, LibraryPlace } from "@/model/library_types";
+import { latest, useLibrary } from "@/model/libraryStore";
+import type { LibraryFile, LibraryPlace } from "@/model/libraryTypes";
 import { keptFile } from "./contents";
 
 /** "Untitled sheet.xlsx", then "Untitled sheet 2.xlsx". */

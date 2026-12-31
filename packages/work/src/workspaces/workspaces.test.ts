@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { mergeWorkspaces, normalizeCatalog, type LocalWorkspaceEntry } from "./workspace_list";
-import { sourceName } from "./workspace_name";
+import { mergeWorkspaces, normalizeCatalog, type LocalWorkspaceEntry } from "./workspaceList";
+import { sourceName } from "./workspaceName";
 import {
   allowedWorkspaceRef,
   branchProblem,
@@ -8,7 +8,7 @@ import {
   checkoutName,
   worktreeFolderName,
   worktreePrefix,
-} from "./worktree_names";
+} from "./worktreeNames";
 
 const id = (n: number) => `local-00000000-0000-4000-8000-00000000000${n}`;
 const entry = (n: number, at: number, more: Partial<LocalWorkspaceEntry> = {}) =>

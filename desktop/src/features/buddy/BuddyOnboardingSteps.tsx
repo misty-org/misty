@@ -10,12 +10,12 @@ import {
   ScanEye,
   type LucideIcon,
 } from "lucide-react";
-import { Badge, Button, Surface, Text } from "@misty/ui";
+import { Badge, Button, Surface, Text } from "@misty-ui/desktop";
 import type {
   MicrophonePermissionState,
   ScreenRecordingCheck,
   WhisperServerStatus,
-} from "./buddy_controls";
+} from "./buddyControlsHelpers";
 import { BuddyAppDrag, type BuddyAppDragActions, type BuddyAppIdentity } from "./BuddyAppDrag";
 import { BuddyIconLabel } from "./BuddyFold";
 import { WhisperSetupControls } from "./WhisperSetupControls";

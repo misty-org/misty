@@ -165,6 +165,7 @@ pub async fn list_engine_models(engine: String) -> Result<EngineCatalog, String>
         "grok" => Ok(grok_catalog()),
         "claude" => Ok(claude_catalog()),
         "agy" => Ok(agy_catalog().await),
+        "muse" => Ok(muse_catalog().await),
         "gemini" => Ok(EngineCatalog::authoritative(Vec::new())),
         _ => Ok(acp_engine_catalog(&engine).await),
     }
@@ -223,10 +224,7 @@ fn default_models_for(engine: &str) -> Vec<EngineModel> {
             entry("gpt-6.3-astra", "GPT-6.3 Astra", "openai"),
             entry("gemini-4-carbon", "Gemini 4 Carbon", "google"),
         ],
-        "muse" => vec![
-            entry("default", "Default", "muse"),
-            entry("claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
-        ],
+        "muse" => vec![entry("default", "Default", "muse")],
         "amp" => vec![
             entry("default", "Default", "amp"),
             entry("smart", "Smart", "amp"),
@@ -315,6 +313,88 @@ async fn agy_catalog() -> EngineCatalog {
     let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
     let bin = super::engine_bin(&settings, "agy");
     agy::agy_catalog(&bin).await
+}
+
+async fn muse_catalog() -> EngineCatalog {
+    let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
+    let bin = super::engine_bin(&settings, "muse");
+    let program = super::resolve::find_cli_binary("muse", Some(&bin))
+        .unwrap_or_else(|| std::path::PathBuf::from(&bin));
+    let mut raw_env: Vec<(std::ffi::OsString, std::ffi::OsString)> = Vec::new();
+    if let Some(provider) = crate::engines::channels::channel_for_id("muse", None) {
+        if let Ok(channel_env) =
+            crate::engines::support::provider_files::channel_env("muse", &provider)
+        {
+            for (key, value) in channel_env {
+                raw_env.push((key.into(), value.into()));
+            }
+        }
+    }
+    for (key, value) in crate::engines::channels::env_for("muse") {
+        raw_env.push((key.into(), value.into()));
+    }
+    let mut env = misty_agents::engine::run_env::run_env(&raw_env, super::resolve::cli_search_path());
+    let mut ignored_args: Vec<String> = Vec::new();
+    let _ = crate::engines::cli_manage::apply_launch_overrides(
+        "muse",
+        None,
+        &mut ignored_args,
+        &mut env,
+    );
+    let env: Vec<(std::ffi::OsString, std::ffi::OsString)> = env
+        .into_iter()
+        .map(|(key, value)| (key.into(), value.into()))
+        .collect();
+    let limit = crate::engines::cli_manage::model_list_timeout("muse");
+    if let Ok(listed) = misty_agents::engine::providers::muse::models::list(
+        program,
+        env,
+        std::env::temp_dir(),
+        limit,
+    )
+    .await
+    {
+        if !listed.is_empty() {
+            let mut models = Vec::with_capacity(listed.len());
+            let mut details = std::collections::HashMap::new();
+            let mut default_id = None;
+            for item in listed {
+                if item.is_default && default_id.is_none() {
+                    default_id = Some(item.id.clone());
+                }
+                let efforts: Vec<EffortLevel> = item
+                    .efforts
+                    .into_iter()
+                    .map(|effort| EffortLevel {
+                        id: effort.id,
+                        name: Some(effort.name),
+                        description: effort.about,
+                        badge: None,
+                    })
+                    .collect();
+                details.insert(
+                    item.id.clone(),
+                    ModelDetails {
+                        name: Some(item.name.clone()),
+                        efforts: (!efforts.is_empty()).then_some(efforts),
+                        default_effort: item.default_effort,
+                        current: item.is_default,
+                        ..ModelDetails::default()
+                    },
+                );
+                models.push(EngineModel {
+                    id: item.id,
+                    name: Some(item.name),
+                    description: None,
+                    provider: "muse".to_owned(),
+                    context_window: None,
+                });
+            }
+            promote_default(&mut models, default_id.as_deref());
+            return EngineCatalog::authoritative(models).with_details(details);
+        }
+    }
+    EngineCatalog::authoritative(default_models_for("muse"))
 }
 
 async fn codex_catalog() -> EngineCatalog {

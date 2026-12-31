@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   commentPullRequest: vi.fn(),
   invalidate: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
 vi.mock("@/features/app-windows", async (load) => ({

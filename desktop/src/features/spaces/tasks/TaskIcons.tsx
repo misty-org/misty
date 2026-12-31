@@ -7,6 +7,7 @@ import {
   Box,
   Diamond,
   FolderKanban,
+  GitCompareArrows,
   History,
   RefreshCw,
   Triangle,
@@ -14,13 +15,19 @@ import {
   Tag,
   UserRoundPen,
 } from "lucide-react";
-import { MenuIconSlot, PriorityMark, TagDot, TaskStatusMark, type MenuIcon } from "@misty/ui";
-import { subjectField } from "@misty/work/tasks/task_view";
-import type { BaseSubject, FilterSubject } from "@misty/work/tasks/task_view";
-import type { FilterOption } from "@misty/work/tasks/task_filters";
-import type { TaskGroup } from "@misty/work/tasks/task_groups";
-import type { TeamField, TeamSetup } from "@misty/work/tasks/task_types";
-import type { SpaceProject } from "@misty/work/tasks/project_types";
+import {
+  MenuIconSlot,
+  PriorityMark,
+  TagDot,
+  TaskStatusMark,
+  type MenuIcon,
+} from "@misty-ui/desktop";
+import { subjectField } from "@misty/work/tasks/taskView";
+import type { BaseSubject, FilterSubject } from "@misty/work/tasks/taskView";
+import type { FilterOption } from "@misty/work/tasks/taskFilters";
+import type { TaskGroup } from "@misty/work/tasks/taskGroups";
+import type { TeamField, TeamSetup } from "@misty/work/tasks/taskTypes";
+import type { SpaceProject } from "@misty/work/tasks/projectTypes";
 import { ProjectMark, TeamMark } from "./ToneIcon";
 import { fieldIcons } from "./TaskFieldValue";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
@@ -40,6 +47,7 @@ const subjectIcons: Record<BaseSubject, MenuIcon> = {
   milestone: Diamond,
   cycle: RefreshCw,
   estimate: Triangle,
+  relation: GitCompareArrows,
 };
 
 export function subjectIcon(subject: FilterSubject, fields: readonly TeamField[]): MenuIcon {

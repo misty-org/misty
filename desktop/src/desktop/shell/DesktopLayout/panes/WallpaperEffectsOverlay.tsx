@@ -1,5 +1,5 @@
 import type { WallpaperEffects } from "@/features/app-windows/core";
-import { wallpaperCss } from "./wallpaper_effects";
+import { wallpaperCss } from "./wallpaperEffects";
 
 /** The picture, pattern, tint and grain laid over the backdrop, in that order. */
 export function WallpaperEffectsOverlay({ fx }: { fx: WallpaperEffects }) {

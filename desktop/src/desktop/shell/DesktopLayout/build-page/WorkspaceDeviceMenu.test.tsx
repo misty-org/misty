@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
+import type { TrustedDeviceRecord } from "@misty/work/devices/deviceTrustTypes";
 import { sessionDevices } from "@/features/environment";
 import { WorkspaceDeviceMenu, type DeviceReadiness } from "./WorkspaceDeviceMenu";
 

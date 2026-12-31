@@ -8,7 +8,7 @@ import {
   PathLine,
   SearchField,
   type ActionBarItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   ArrowUp,
   Copy,

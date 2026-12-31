@@ -11,8 +11,8 @@ import {
   Input,
   Text,
   notify,
-} from "@misty/ui";
-import { createBrowserProfile } from "@/features/browser/settings/browser_profiles";
+} from "@misty-ui/desktop";
+import { createBrowserProfile } from "@/features/browser/settings/browserProfiles";
 
 export function NewBrowserProfileDialog({
   scope,

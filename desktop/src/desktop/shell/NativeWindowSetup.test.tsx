@@ -1,9 +1,9 @@
-import type * as AppZoom from "@/shared/hooks/use_app_zoom";
+import type * as AppZoom from "@/shared/hooks/useAppZoom";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import macosConfig from "../../../src-tauri/tauri.macos.conf.json";
 import { App } from "@/desktop/shell/DesktopApp";
-import { appZoomRenderScale } from "@/shared/hooks/use_app_zoom";
+import { appZoomRenderScale } from "@/shared/hooks/useAppZoom";
 import { NativeWindowSetup } from "./NativeWindowSetup";
 const mocks = vi.hoisted(() => ({
   listen: vi.fn(),
@@ -24,7 +24,7 @@ vi.mock("@/native", () => ({
   revealMainWindow: mocks.reveal,
   setWindowSurface: mocks.background,
 }));
-vi.mock("@/shared/hooks/use_app_zoom", async (importOriginal) => {
+vi.mock("@/shared/hooks/useAppZoom", async (importOriginal) => {
   const actual = await importOriginal<typeof AppZoom>();
   return {
     ...actual,
@@ -32,7 +32,7 @@ vi.mock("@/shared/hooks/use_app_zoom", async (importOriginal) => {
     getAppliedAppRenderScale: () => actual.appZoomRenderScale(1.4),
   };
 });
-vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
 vi.mock("@tauri-apps/api/event", () => ({ listen: mocks.listen }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({

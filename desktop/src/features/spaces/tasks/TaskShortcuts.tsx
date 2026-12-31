@@ -1,29 +1,20 @@
-import { useState } from "react";
 import {
   CommandPalette,
   CommandPaletteInput,
   CommandPaletteItem,
   CommandPaletteList,
   Dialog,
-  DialogBody,
   DialogContent,
-  DialogHeader,
   DialogTitle,
-  Kbd,
-  ListRow,
-  RowGroupSection,
-  RowGroupStack,
-  SearchField,
-  Separator,
-  Text,
   MenuIconSlot,
   OverflowFadeText,
-} from "@misty/ui";
+  Separator,
+  ShortcutsDialog,
+  type ShortcutsDialogGroup,
+} from "@misty-ui/desktop";
 import type { PlaceChoice } from "./TaskCommandPlaces";
 
-type Shortcut = { label: string; keys: string[] };
-
-const shortcutGroups: { title: string; items: Shortcut[] }[] = [
+const shortcutGroups: ShortcutsDialogGroup[] = [
   {
     title: "General",
     items: [
@@ -174,62 +165,9 @@ const shortcutGroups: { title: string; items: Shortcut[] }[] = [
   },
 ];
 
-export function TaskShortcutsDialog({ onClose }: { onClose(): void }) {
-  const [query, setQuery] = useState("");
-  const text = query.trim().toLowerCase();
-  const groups = shortcutGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) =>
-          !text ||
-          item.label.toLowerCase().includes(text) ||
-          group.title.toLowerCase().includes(text),
-      ),
-    }))
-    .filter((group) => group.items.length);
-  return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent size="lg" layout="scroll">
-        <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
-        </DialogHeader>
-        <DialogBody className="grid min-w-0 content-start gap-4">
-          <SearchField
-            aria-label="Search shortcuts"
-            placeholder="Search shortcuts"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            autoFocus
-          />
-          {groups.length ? (
-            <RowGroupStack>
-              {groups.map((group) => (
-                <RowGroupSection key={group.title} title={group.title}>
-                  {group.items.map((item) => (
-                    <ListRow
-                      key={item.label}
-                      label={item.label}
-                      trailing={
-                        <span className="flex items-center gap-1">
-                          {item.keys.map((key) => (
-                            <Kbd key={key}>{key}</Kbd>
-                          ))}
-                        </span>
-                      }
-                    />
-                  ))}
-                </RowGroupSection>
-              ))}
-            </RowGroupStack>
-          ) : (
-            <Text size="meta" tone="muted">{`Nothing matches “${query.trim()}”`}</Text>
-          )}
-        </DialogBody>
-      </DialogContent>
-    </Dialog>
-  );
-}
+export const TaskShortcutsDialog = ({ onClose }: { onClose(): void }) => (
+  <ShortcutsDialog groups={shortcutGroups} onClose={onClose} />
+);
 
 /** Goes to one of many things by typing its name. */
 export function JumpDialog({

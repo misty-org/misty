@@ -22,7 +22,7 @@ import {
   SettingsRow,
   Switch,
   TogglePills,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   defaultProjectLook,
   projectGroupingNames,
@@ -34,10 +34,10 @@ import {
   type ProjectShown,
   type ProjectSortField,
   type ProjectSubject,
-} from "@misty/work/tasks/project_lists";
-import { failed } from "@/features/spaces/tasks/task_errors";
-import type { ProjectLookState } from "@/features/spaces/tasks/use_project_look";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+} from "@misty/work/tasks/projectLists";
+import { failed } from "@/features/spaces/tasks/taskErrors";
+import type { ProjectLookState } from "@/features/spaces/tasks/useProjectLook";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { projectSubjectOptions } from "@/features/spaces/tasks/WorkOptions";
 import { projectFrom } from "./ProjectFacts";
 

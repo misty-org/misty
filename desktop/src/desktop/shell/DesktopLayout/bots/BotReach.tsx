@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { IconButton, SettingsRow, Text } from "@misty/ui";
+import { IconButton, SettingsRow, Text } from "@misty-ui/desktop";
 
 /** Things a card lists, each with a way to take it away. A Bot asks for more by itself. */
 export function Reach({

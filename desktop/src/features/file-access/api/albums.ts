@@ -1,4 +1,4 @@
-import { invoke } from "@/shared/platform/native_invoke";
+import { invoke } from "@/shared/platform/nativeInvoke";
 import type { FileEntry } from "./disk";
 import type { SourceStat } from "./sources";
 

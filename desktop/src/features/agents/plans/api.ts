@@ -1,9 +1,9 @@
-import { localCollaborationAPI } from "./local_api";
+import { localCollaborationAPI } from "./localApi";
 import type {
   ConversationCollaboration,
   ConversationMode,
   PermissionMode,
-} from "@misty/work/plans/plan_types";
+} from "@misty/work/plans/planTypes";
 
 export const collaborationAPI = {
   get: (conversationId: string): Promise<ConversationCollaboration> =>

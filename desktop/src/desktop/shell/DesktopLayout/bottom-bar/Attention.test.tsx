@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useMessageNotices } from "@/shared/lib/message_notices";
+import { useMessageNotices } from "@/shared/lib/messageNotices";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "me" } as { id: string } | null,

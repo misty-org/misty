@@ -2,36 +2,36 @@ export {
   buildStructuredTranscript,
   type StructuredRunDescriptor,
   type StructuredRunEvent,
-} from "@misty/work/bots/structured_transcript";
+} from "@misty/work/bots/structuredTranscript";
 export { AgentConversationTranscript } from "./conversations/view/AgentConversationTranscript";
-export { useShowAllSteps } from "./conversations/view/all_steps";
-export type { OlderMessages } from "./conversations/view/older_outline";
+export { useShowAllSteps } from "./conversations/view/allSteps";
+export type { OlderMessages } from "./conversations/view/olderOutline";
 export { GoalPanel } from "./conversations/view/engine/GoalPanel";
-export { runGoalCommand } from "./conversations/view/engine/goal_commands";
-export { followChatWork, goalSource } from "./conversations/view/engine/goal_source";
-export { ProjectFolder } from "./progress/project_folder";
-export { answerHere, TurnAnswersContext, type TurnAnswers } from "./turns/turn_answers";
+export { runGoalCommand } from "./conversations/view/engine/goalCommands";
+export { followChatWork, goalSource } from "./conversations/view/engine/goalSource";
+export { ProjectFolder } from "./progress/projectFolder";
+export { answerHere, TurnAnswersContext, type TurnAnswers } from "./turns/turnAnswers";
 export { ReviewDraftProvider } from "./turns/ReviewDraftProvider";
 export type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "@misty/work/conversation/conversation_types";
-export type { ApprovalDecision, EngineOutput } from "@misty/work/turns/turn_item_types";
-export { applyTurnOutput, baseTurnItems, seedTurnItems } from "./turns/turn_items_store";
-export type { AiInvocationEvent } from "@misty/work/runs/invocation_types";
-export { conversationIdFor } from "./runs/local-run/run_identity";
-export { subscribeToAiInvocation } from "./runs/invocations/invocation_subscription";
+} from "@misty/work/conversation/conversationTypes";
+export type { ApprovalDecision, EngineOutput } from "@misty/work/turns/turnItemTypes";
+export { applyTurnOutput, baseTurnItems, seedTurnItems } from "./turns/turnItemsStore";
+export type { AiInvocationEvent } from "@misty/work/runs/invocationTypes";
+export { conversationIdFor } from "./runs/local-run/runIdentity";
+export { subscribeToAiInvocation } from "./runs/invocations/invocationSubscription";
 export { ChatEndedNote } from "./conversations/view/ChatEndedNote";
 export { threads, type ThreadNews, type ThreadTicket } from "./runs/threads/threads";
-export { followEndedChats, useChatEnded } from "./runs/threads/ended_chats";
-export { useWaitingAgents } from "./runs/threads/waiting_agents";
+export { followEndedChats, useChatEnded } from "./runs/threads/endedChats";
+export { useWaitingAgents } from "./runs/threads/waitingAgents";
 export { AgentProposalAndSecretCards } from "./proposals/AgentProposalAndSecretCards";
 export {
   waitingAgentsLabel,
   useChatAgentsByParent,
   chatAgentStatus,
-} from "./runs/threads/waiting_agents";
-export { useSideQuestionStore } from "./conversations/view/side_question_store";
+} from "./runs/threads/waitingAgents";
+export { useSideQuestionStore } from "./conversations/view/sideQuestionStore";
 export {
   openSideQuestion,
   parseSideQuestionCommand,
@@ -47,10 +47,10 @@ export {
   MessageTurnActionsProvider,
   type MessageTurnActions,
 } from "./conversations/view/AgentMessageActions";
-export { cloneTurnsForFork, sliceTurnsUpToMessage } from "./conversations/view/fork_turns";
+export { cloneTurnsForFork, sliceTurnsUpToMessage } from "./conversations/view/forkTurns";
 export type { ChatAgent } from "./runs/threads/threads";
-export { chatKey } from "./conversations/state/draft_chat";
+export { chatKey } from "./conversations/state/draftChat";
 export { EngineQuestionCard } from "./conversations/view/engine/EngineQuestionCard";
 export { TurnApprovalCard } from "./turns/TurnApprovalCard";
-export { useTurnItemsStore, restoreTurnItems, useTurnItems } from "./turns/turn_items_store";
-export { recordTurnUndone, refreshTurnUndoStatus } from "./turns/turn_undo_store";
+export { useTurnItemsStore, restoreTurnItems, useTurnItems } from "./turns/turnItemsStore";
+export { recordTurnUndone, refreshTurnUndoStatus } from "./turns/turnUndoStore";

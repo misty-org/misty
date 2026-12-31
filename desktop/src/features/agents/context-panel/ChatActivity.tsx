@@ -32,31 +32,31 @@ import {
   spaceIcons,
   Text,
   ToolLines,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { AgentProfile } from "@/shared/schemas";
 import { FileNameIcon } from "@/features/file-access";
 import { useShortcutLabel } from "@/features/shortcuts";
-import { useChatMessages } from "@/features/agents/conversations/state/chat_messages";
-import type { EngineTodo } from "@misty/work/runs/invocation_event_types";
-import { filesAPI } from "./files/files_api";
+import { useChatMessages } from "@/features/agents/conversations/state/chatMessages";
+import type { EngineTodo } from "@misty/work/runs/invocationEventTypes";
+import { filesAPI } from "./files/filesApi";
 import {
   chatActivityAPI,
   useChatChanges,
   useChatOutputs,
   type ChatOutput,
   type ChatPlaceChanges,
-} from "./chat_activity_api";
-import { chatToolInfo } from "./chat_tools";
+} from "./chatActivityApi";
+import { chatToolInfo } from "./chatToolsHelpers";
 import { CoveringPanelClose } from "./CoveringPanelClose";
 import { useRefreshOverview } from "./OverviewReads";
-import { useSidePanel } from "./side_panel_store";
-import { useSavedOutput } from "./use_saved_output";
-import { useLatestTurn } from "./chat_session";
-import { turnFacts, turnStats } from "@misty/work/conversation/chat_usage";
-import { tookText } from "@misty/work/progress/step_view";
-import { openFileTool, openTool } from "@/features/agents/tool_host";
+import { useSidePanel } from "./sidePanelStore";
+import { useSavedOutput } from "./useSavedOutput";
+import { useLatestTurn } from "./chatSession";
+import { turnFacts, turnStats } from "@misty/work/conversation/chatUsage";
+import { tookText } from "@misty/work/progress/stepView";
+import { openFileTool, openTool } from "@/features/agents/toolHost";
 import { ContextSection, SessionSection } from "./ActivitySessionSections";
-import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
 
 import { ActivityLoad } from "./ActivityLoad";
 import {
@@ -66,10 +66,10 @@ import {
   showActivitySection,
   useActivityLayout,
   type ActivityId,
-} from "./activity_details";
+} from "./activityDetails";
 import { ChatGitRows } from "./ChatGitRows";
 import { GrantMenu, addFolder, useFolderGrants } from "./AgentFolders";
-import { threadFoldersPort } from "@/shared/lib/thread_folders_port";
+import { threadFoldersPort } from "@/shared/lib/threadFoldersPort";
 export { useFolderGrants } from "./AgentFolders";
 
 export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;

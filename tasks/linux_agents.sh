@@ -8,7 +8,8 @@ set -euo pipefail
 command -v docker >/dev/null || { echo "Install Docker first." >&2; exit 1; }
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image=misty-linux-agents:local
-jobs="${CARGO_BUILD_JOBS:-4}"
+default_jobs="$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || nproc 2>/dev/null || echo 4)"
+jobs="${CARGO_BUILD_JOBS:-$default_jobs}"
 own="$(uname -m)"; [ "$own" != arm64 ] || own=aarch64
 arch="$own"
 profile=debug
@@ -35,6 +36,7 @@ crates=(-p misty-core -p misty-agents)
 
 docker build --quiet ${platform[@]+"${platform[@]}"} --tag "$image" - >/dev/null <<'DOCKERFILE'
 FROM rust:1.96.0-bookworm
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends lld >/dev/null && rm -rf /var/lib/apt/lists/*
 RUN set -eu; \
   case "$(uname -m)" in \
     aarch64) sum=ea4b09bfb22ec6f6c6ceac57ab63efb6b46e17ab08d21f69f3a48b38e1534f17 ;; \
@@ -46,7 +48,7 @@ RUN set -eu; \
   mkdir /opt/zig; tar -xJf /tmp/zig.tar.xz -C /opt/zig --strip-components 1; rm /tmp/zig.tar.xz; \
   useradd --create-home misty; \
   install -d -o misty -g misty /home/misty/.cargo /target
-ENV PATH=/opt/zig:$PATH CARGO_HOME=/home/misty/.cargo CARGO_TARGET_DIR=/target RUSTUP_TOOLCHAIN=1.96.0
+ENV PATH=/opt/zig:$PATH CARGO_HOME=/home/misty/.cargo CARGO_TARGET_DIR=/target RUSTUP_TOOLCHAIN=1.96.0 RUSTFLAGS="-C link-arg=-fuse-ld=lld"
 USER misty
 WORKDIR /misty/desktop/src-tauri
 DOCKERFILE

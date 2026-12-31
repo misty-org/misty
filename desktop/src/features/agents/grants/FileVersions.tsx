@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { FolderOpen, RotateCcw } from "lucide-react";
-import { IconButton, ListRow, RowGroupSection, RowTools, notify } from "@misty/ui";
+import { IconButton, ListRow, RowGroupSection, RowTools, notify } from "@misty-ui/desktop";
 import { disk } from "@/features/file-access";
-import { revealInSystem } from "@/shared/platform/open_external_link";
+import { revealInSystem } from "@/shared/platform/openExternalLink";
 import { formatBytes } from "@/shared/lib/format";
 
 const dateFormat = new Intl.DateTimeFormat([], {

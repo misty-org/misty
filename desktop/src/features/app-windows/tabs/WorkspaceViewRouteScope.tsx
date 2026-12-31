@@ -12,13 +12,13 @@ import {
   type Navigator,
   type To,
 } from "react-router-dom";
-import { workspaceSurfaceFromRoute } from "./route_surface";
-import { pressAsksForNewTab } from "./new_tab_press";
+import { workspaceSurfaceFromRoute } from "./routeSurface";
+import { pressAsksForNewTab } from "./newTabPress";
 import { pageHasTabs, pageOfRoute } from "./pages";
-import { dockLeaves } from "@/features/app-windows/panes/dock_tree";
-import type { WorkspaceView } from "./workspace_views";
-import { useWorkspaceStore } from "./use_workspace_store";
-import { useStableCallback } from "@/shared/hooks/use_stable_callback";
+import { dockLeaves } from "@/features/app-windows/panes/dockTree";
+import type { WorkspaceView } from "./workspaceViews";
+import { useWorkspaceStore } from "./useWorkspaceStore";
+import { useStableCallback } from "@/shared/hooks/useStableCallback";
 
 interface WorkspaceViewRouteHistory {
   entries: string[];

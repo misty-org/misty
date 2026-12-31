@@ -22,7 +22,7 @@ fn ask(tool: &str, input: Value, plan_approved: bool) -> GateAsk {
         engine: EngineKind::Claude,
         thread: ThreadId::from("thread"),
         turn: TurnId::from("t1"),
-        kind: misty_agents::engine::claude::translate::claude_kind(tool),
+        kind: misty_agents::engine::providers::claude::translate::claude_kind(tool),
         tool: tool.into(),
         input,
         rule: None,

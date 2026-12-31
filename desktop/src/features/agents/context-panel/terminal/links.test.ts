@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   dirs: new Map<string, { name: string; isDir: boolean }[]>(),
   listDir: vi.fn(),
 }));
-vi.mock("@/features/agents/context-panel/files/files_api", () => ({
+vi.mock("@/features/agents/context-panel/files/filesApi", () => ({
   filesAPI: {
     listDir: (path: string) => {
       mocks.listDir(path);

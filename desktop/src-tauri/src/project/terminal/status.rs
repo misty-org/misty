@@ -100,9 +100,11 @@ fn classify_process(name_lower: &str) -> &'static str {
             | "goose"
             | "pi"
             | "kimi"
+            | "muse"
     ) || name_lower.contains("claude")
         || name_lower.contains("codex")
         || name_lower.contains("gemini")
+        || name_lower.starts_with("muse-bin-")
     {
         "agent"
     } else if name_lower.contains("msb")

@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { NoticeViewport } from "@misty/ui";
+import { NoticeViewport } from "@misty-ui/desktop";
 import { AgentBrowser } from "./AgentBrowser";
-import { updateBrowserTab, useAgentBrowser } from "./agent_browser_store";
-import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
+import { updateBrowserTab, useAgentBrowser } from "./agentBrowserStore";
+import { useBrowserLog } from "@/features/agents/browser-log/browserLogStore";
 
 const m = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -24,7 +24,7 @@ vi.mock("./AgentBrowserStage", () => ({
   ),
 }));
 vi.mock("./AgentViewSwitcher", () => ({ AgentViewSwitcher: () => null }));
-vi.mock("@/features/agents/tabs/agent_tabs", () => ({
+vi.mock("@/features/agents/tabs/agentTabs", () => ({
   agentTab: () => ({ runId: "run-1" }),
 }));
 vi.mock("@/features/agents/browser-log/BrowserLog", () => ({

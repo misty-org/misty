@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NoticeViewport, TooltipProvider, resetNotices } from "@misty/ui";
+import { NoticeViewport, TooltipProvider, resetNotices } from "@misty-ui/desktop";
 
 const native = vi.hoisted(() => ({
   calls: [] as Array<[string, Record<string, unknown>]>,
@@ -28,7 +28,7 @@ vi.mock("@/native/invoke", () => ({
 
 import { ChannelsSection } from "./ChannelsSection";
 import { PSEUDO_LOCAL } from "./providers";
-import { clearCachedResources } from "@/api/cache/cached_resource";
+import { clearCachedResources } from "@/api/cache/cachedResource";
 
 const relay = {
   id: "relay",

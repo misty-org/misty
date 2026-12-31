@@ -11,15 +11,15 @@ import {
   MenuSeparator,
   MenuTrigger,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   clampViewportEdge,
   VIEWPORT_MAX_EDGE,
   VIEWPORT_MIN_EDGE,
   viewportPresets,
   viewportScaleOptions,
-} from "@/features/browser/settings/browser_display";
-import type { WebTab } from "./browser_tabs";
+} from "@/features/browser/settings/browserDisplay";
+import type { WebTab } from "./browserTabs";
 import {
   resetViewport,
   rotateViewport,
@@ -29,7 +29,7 @@ import {
   setViewportScale,
   toggleViewportRatioLock,
   useTabViewport,
-} from "./viewport_store";
+} from "./viewportStore";
 
 type Axis = "width" | "height";
 

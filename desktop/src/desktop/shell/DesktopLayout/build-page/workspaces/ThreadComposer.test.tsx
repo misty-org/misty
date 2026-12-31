@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
 vi.mock("@/features/agents", async () => ({
   ...(await import("@/features/agents/conversations/composer/MistyComposer")),
   DraftDictation: () => null,
 }));
-vi.mock("@/features/agents/composer_controls", async () => ({
-  ...(await import("@/features/agents/conversations/composer/voice_note")),
+vi.mock("@/features/agents/composerControls", async () => ({
+  ...(await import("@/features/agents/conversations/composer/voiceNote")),
   ...(await import("@/features/agents/conversations/view/engine/HiddenQuestionBar")),
   localDocuments: { available: () => false },
   useAgentAccountId: () => "me",

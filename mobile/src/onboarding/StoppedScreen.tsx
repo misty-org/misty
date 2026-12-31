@@ -1,16 +1,28 @@
-import { Button, Icon, StepPage, Text } from "@misty/ui-native";
+import { Button, Icon, StepPage, Text } from "@misty-ui/mobile";
 import { CloudOff, Download, ShieldAlert, type LucideIcon } from "lucide-react-native";
 import { openLink } from "@/account/links";
 import { SwitchAccounts } from "@/account/SwitchAccounts";
-import { useAttempt } from "@/account/use_attempt";
-import { client, useAccount } from "@/model/account_store";
+import { useAttempt } from "@/account/useAttempt";
+import { client, useAccount } from "@/model/accountStore";
 import { mistyCloud, serverName } from "@/model/servers";
-import type { Stop } from "@/model/account_types";
+import type { Stop } from "@/model/accountTypes";
 
 const pages: Record<Exclude<Stop, "expired">, { icon: LucideIcon; title: string; line: string }> = {
-  suspended: { icon: ShieldAlert, title: "Your account is suspended", line: "You can't use Misty with it for now. Write to support if you think this is a mistake." },
-  update: { icon: Download, title: "Update Misty", line: "This version is too old to work with your server. Your account and work are safe." },
-  unreachable: { icon: CloudOff, title: "Misty can't be reached", line: "Check your connection. Agents already working on your computers keep going." },
+  suspended: {
+    icon: ShieldAlert,
+    title: "Your account is suspended",
+    line: "You can't use Misty with it for now. Write to support if you think this is a mistake.",
+  },
+  update: {
+    icon: Download,
+    title: "Update Misty",
+    line: "This version is too old to work with your server. Your account and work are safe.",
+  },
+  unreachable: {
+    icon: CloudOff,
+    title: "Misty can't be reached",
+    line: "Check your connection. Agents already working on your computers keep going.",
+  },
 };
 
 /** Covers the app while nothing in it can be used, with the way out. */
@@ -34,12 +46,30 @@ export function StoppedScreen() {
       line={line}
       actions={
         <>
-          {stop === "suspended" ? own ? null : (
-            <Button size="lg" variant="primary" label="Contact support" onPress={() => void openLink("support")} />
+          {stop === "suspended" ? (
+            own ? null : (
+              <Button
+                size="lg"
+                variant="primary"
+                label="Contact support"
+                onPress={() => void openLink("support")}
+              />
+            )
           ) : stop === "update" ? (
-            <Button size="lg" variant="primary" label="Get the update" onPress={() => void openLink("download")} />
+            <Button
+              size="lg"
+              variant="primary"
+              label="Get the update"
+              onPress={() => void openLink("download")}
+            />
           ) : (
-            <Button size="lg" variant="primary" label="Try again" busy={busy} onPress={() => void attempt(check)} />
+            <Button
+              size="lg"
+              variant="primary"
+              label="Try again"
+              busy={busy}
+              onPress={() => void attempt(check)}
+            />
           )}
           <Button
             size="lg"
@@ -54,7 +84,11 @@ export function StoppedScreen() {
         </>
       }
     >
-      {problem ? <Text size="meta" tone="danger" className="px-1">Still no answer. Try again in a moment.</Text> : null}
+      {problem ? (
+        <Text size="meta" tone="danger" className="px-1">
+          Still no answer. Try again in a moment.
+        </Text>
+      ) : null}
       {stop === "update" ? null : <SwitchAccounts />}
     </StepPage>
   );

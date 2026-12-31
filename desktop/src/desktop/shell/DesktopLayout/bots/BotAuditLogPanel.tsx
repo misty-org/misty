@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { ActivitySection, Badge, IconButton, RowTools, Surface, Text, notify } from "@misty/ui";
-import { createBotJobsApi, type BotAuditLogEntry } from "@misty/work/bots/bot_jobs_api";
+import {
+  ActivitySection,
+  Badge,
+  IconButton,
+  RowTools,
+  Surface,
+  Text,
+  notify,
+} from "@misty-ui/desktop";
+import { createBotJobsApi, type BotAuditLogEntry } from "@misty/work/bots/botJobsApi";
 import { apiRequest } from "@/api/client/request";
 import { errorText } from "@/shared/lib/format";
 

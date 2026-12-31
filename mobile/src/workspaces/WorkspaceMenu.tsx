@@ -1,10 +1,10 @@
-import { MAX_WORKSPACE_NAME } from "@misty/work/workspaces/workspace_list";
-import type { ListedRepository } from "@misty/work/workspaces/workspace_requests";
-import { ActionSheet, afterSheet, ConfirmSheet, TextField } from "@misty/ui-native";
+import { MAX_WORKSPACE_NAME } from "@misty/work/workspaces/workspaceList";
+import type { ListedRepository } from "@misty/work/workspaces/workspaceRequests";
+import { ActionSheet, afterSheet, ConfirmSheet, TextField } from "@misty-ui/mobile";
 import { EyeOff, FolderInput, Pencil, Pin, PinOff, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { currentSpaceId, useChats } from "@/model/chat_store";
-import { askWorkspaces, moveWorkspaceToSpace, renameWorkspace } from "@/model/workspace_store";
+import { currentSpaceId, useChats } from "@/model/chatStore";
+import { askWorkspaces, moveWorkspaceToSpace, renameWorkspace } from "@/model/workspaceStore";
 import type { Workspace } from "@/model/types";
 
 /** Naming a workspace, moving it to another Space, pinning its repository, and taking it off the list. */
@@ -30,13 +30,19 @@ export function WorkspaceMenu({
   const [name, setName] = useState("");
   // What a sheet says stays while it leaves.
   const [held, setHeld] = useState({ workspace, repository });
-  if (open && (held.workspace !== workspace || held.repository !== repository)) setHeld({ workspace, repository });
+  if (open && (held.workspace !== workspace || held.repository !== repository))
+    setHeld({ workspace, repository });
   const on = held.workspace;
   if (!on) return null;
   const pinned = held.repository?.pinned;
   const canMove = spaces.length > 1 || (!on.spaceId && spaces.length > 0);
-  const change = (what: Parameters<typeof askWorkspaces<"workspaces.change">>[2]["change"]) => askWorkspaces(on.computerId, "workspaces.change", { workspace: on.id, change: what });
-  const along = (held.repository?.checkouts.filter((item) => item.workspace && item.workspace !== on.id).length ?? 0) > 0 ? " Its other worktrees go along." : "";
+  const change = (what: Parameters<typeof askWorkspaces<"workspaces.change">>[2]["change"]) =>
+    askWorkspaces(on.computerId, "workspaces.change", { workspace: on.id, change: what });
+  const along =
+    (held.repository?.checkouts.filter((item) => item.workspace && item.workspace !== on.id)
+      .length ?? 0) > 0
+      ? " Its other worktrees go along."
+      : "";
   const close = () => setStep(undefined);
   return (
     <>
@@ -45,11 +51,44 @@ export function WorkspaceMenu({
         onClose={onClose}
         label={on.name}
         rows={[
-          { label: "Rename", icon: Pencil, onPress: () => afterSheet(() => { setName(on.name); setStep("rename"); }) },
-          ...(canMove ? [{ label: "Move to Space", icon: FolderInput, onPress: () => afterSheet(() => setStep("move")) }] : []),
-          ...(held.repository ? [{ label: pinned ? "Unpin" : "Pin to the top", icon: pinned ? PinOff : Pin, onPress: () => onProblem(() => change({ pinned: !pinned })) }] : []),
-          { label: "Remove from the list", icon: EyeOff, onPress: () => afterSheet(() => setStep("archive")) },
-          { label: "Delete workspace", icon: Trash2, danger: true, onPress: () => afterSheet(() => setStep("delete")) },
+          {
+            label: "Rename",
+            icon: Pencil,
+            onPress: () =>
+              afterSheet(() => {
+                setName(on.name);
+                setStep("rename");
+              }),
+          },
+          ...(canMove
+            ? [
+                {
+                  label: "Move to Space",
+                  icon: FolderInput,
+                  onPress: () => afterSheet(() => setStep("move")),
+                },
+              ]
+            : []),
+          ...(held.repository
+            ? [
+                {
+                  label: pinned ? "Unpin" : "Pin to the top",
+                  icon: pinned ? PinOff : Pin,
+                  onPress: () => onProblem(() => change({ pinned: !pinned })),
+                },
+              ]
+            : []),
+          {
+            label: "Remove from the list",
+            icon: EyeOff,
+            onPress: () => afterSheet(() => setStep("archive")),
+          },
+          {
+            label: "Delete workspace",
+            icon: Trash2,
+            danger: true,
+            onPress: () => afterSheet(() => setStep("delete")),
+          },
         ]}
       />
       <ActionSheet
@@ -68,8 +107,27 @@ export function WorkspaceMenu({
           },
         }))}
       />
-      <ConfirmSheet open={step === "rename"} onClose={close} title="Rename workspace" confirm="Rename" disabled={!name.trim() || name.trim() === on.name} onConfirm={() => renameWorkspace(on, name.trim())}>
-        {(submit) => <TextField label="Name" value={name} onChangeText={setName} maxLength={MAX_WORKSPACE_NAME} autoFocus autoCorrect={false} returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />}
+      <ConfirmSheet
+        open={step === "rename"}
+        onClose={close}
+        title="Rename workspace"
+        confirm="Rename"
+        disabled={!name.trim() || name.trim() === on.name}
+        onConfirm={() => renameWorkspace(on, name.trim())}
+      >
+        {(submit) => (
+          <TextField
+            label="Name"
+            value={name}
+            onChangeText={setName}
+            maxLength={MAX_WORKSPACE_NAME}
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="done"
+            submitBehavior="submit"
+            onSubmitEditing={submit}
+          />
+        )}
       </ConfirmSheet>
       <ConfirmSheet
         open={step === "archive"}

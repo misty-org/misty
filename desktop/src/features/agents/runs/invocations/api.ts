@@ -4,14 +4,14 @@ import type {
   AiCitation,
   AiInvocationCreated,
   AiProgressItem,
-} from "@misty/work/runs/invocation_types";
-import type { AiInvocationRequest } from "./invocation_request";
+} from "@misty/work/runs/invocationTypes";
+import type { AiInvocationRequest } from "./invocationRequest";
 
-export * from "./ai_settings_types";
-export { subscribeToAiInvocation } from "./invocation_subscription";
-import { changeAgentSettings, readAgentSettings } from "./local_ai_settings";
-import { localRunProgress } from "@/features/agents/runs/local-run/run_state";
-import { startLocalRun } from "@/features/agents/runs/local-run/start_run";
+export * from "./aiSettingsTypes";
+export { subscribeToAiInvocation } from "./invocationSubscription";
+import { changeAgentSettings, readAgentSettings } from "./localAiSettings";
+import { localRunProgress } from "@/features/agents/runs/local-run/runState";
+import { startLocalRun } from "@/features/agents/runs/local-run/startRun";
 
 export const aiSurfaceAPI = {
   settings: async () => ({ settings: await readAgentSettings() }),
@@ -33,7 +33,7 @@ export const aiSurfaceAPI = {
   }> => localRunProgress(invocationId),
   cancelInvocation: async (invocationId: string) => {
     await invoke("agent_run_cancel", { runId: invocationId });
-    const { cancelSubAgentsOf } = await import("@/features/agents/tools/delegation_tools");
+    const { cancelSubAgentsOf } = await import("@/features/agents/tools/delegationTools");
     await cancelSubAgentsOf(invocationId).catch(() => undefined);
     return { state: "canceled" };
   },

@@ -7,7 +7,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 export function DeleteMessageDialog({
   open,

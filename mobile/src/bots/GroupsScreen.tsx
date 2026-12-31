@@ -1,12 +1,20 @@
-import { EmptyState, GroupRow, IconButton, Notice, PageHeader, PaneLoading, RowGroup } from "@misty/ui-native";
+import {
+  EmptyState,
+  GroupRow,
+  IconButton,
+  Notice,
+  PageHeader,
+  PaneLoading,
+  RowGroup,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Plus, Users } from "lucide-react-native";
 import { useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBots } from "@/model/bot_store";
+import { useBots } from "@/model/botStore";
 import { useLoaded } from "@/model/loaded";
-import { useOnScreen } from "@/model/on_screen";
+import { useOnScreen } from "@/model/onScreen";
 import type { Pages } from "@/shell/pages";
 import { GroupSheet } from "./GroupSheet";
 import { useBotName } from "./names";
@@ -21,20 +29,52 @@ export function GroupsScreen({ navigation }: NativeStackScreenProps<Pages, "BotG
   const { problem, loading, reload } = useLoaded("groups", () => useBots.getState().loadGroups());
   return (
     <View className="flex-1 bg-charcoal-bg">
-      <PageHeader title="Bot groups" onBack={navigation.goBack} actions={<IconButton label="New Bot group" icon={Plus} onPress={() => setAdding(true)} />} />
-      {problem ? <Notice tone="error" message={problem} action={{ label: "Try again", onPress: reload }} className="mx-3 mb-2" /> : null}
+      <PageHeader
+        title="Bot groups"
+        onBack={navigation.goBack}
+        actions={<IconButton label="New Bot group" icon={Plus} onPress={() => setAdding(true)} />}
+      />
+      {problem ? (
+        <Notice
+          tone="error"
+          message={problem}
+          action={{ label: "Try again", onPress: reload }}
+          className="mx-3 mb-2"
+        />
+      ) : null}
       {groups.length ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: bottom + 18 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingBottom: bottom + 18 }}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}
+        >
           <RowGroup note="Only you see these.">
-            {groups.map((group) => <GroupRow key={group.id} icon={Users} label={group.name} line={group.bot_ids.map(nameOfBot).join(", ")} lines={2} onPress={() => navigation.navigate("BotGroup", { id: group.id })} />)}
+            {groups.map((group) => (
+              <GroupRow
+                key={group.id}
+                icon={Users}
+                label={group.name}
+                line={group.bot_ids.map(nameOfBot).join(", ")}
+                lines={2}
+                onPress={() => navigation.navigate("BotGroup", { id: group.id })}
+              />
+            ))}
           </RowGroup>
         </ScrollView>
       ) : loading ? (
         <PaneLoading label="Opening Bot groups" />
       ) : problem ? null : (
-        <EmptyState title="No Bot groups yet" line="Put 2 to 10 of your own Bots together, then talk to them in one place." action={{ label: "New Bot group", onPress: () => setAdding(true) }} />
+        <EmptyState
+          title="No Bot groups yet"
+          line="Put 2 to 10 of your own Bots together, then talk to them in one place."
+          action={{ label: "New Bot group", onPress: () => setAdding(true) }}
+        />
       )}
-      <GroupSheet open={adding} onClose={() => setAdding(false)} onSaved={(group) => navigation.navigate("BotGroup", { id: group.id })} />
+      <GroupSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        onSaved={(group) => navigation.navigate("BotGroup", { id: group.id })}
+      />
     </View>
   );
 }

@@ -1,1 +1,1 @@
-export * from "@misty/work/search/search_rank";
+export * from "@misty/work/search/searchRank";

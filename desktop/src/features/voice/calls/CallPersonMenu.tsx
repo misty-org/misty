@@ -1,4 +1,13 @@
-import { Hand, Maximize2, MicOff, Minimize2, MoreHorizontal, UserMinus } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Hand,
+  HeadphoneOff,
+  Maximize2,
+  MicOff,
+  Minimize2,
+  MoreHorizontal,
+  UserMinus,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,12 +16,13 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
+  MenuSubmenu,
   MenuTrigger,
   Text,
   Slider,
-} from "@misty/ui";
-import { volumeLevels } from "@misty/work/calls/call_words";
-import type { CallControls, CallPerson } from "@misty/work/calls/call_types";
+} from "@misty-ui/desktop";
+import { volumeLevels } from "@misty/work/calls/callWords";
+import type { CallControls, CallPerson } from "@misty/work/calls/callTypes";
 
 export function CallPersonMenu({
   person,
@@ -20,14 +30,21 @@ export function CallPersonMenu({
   focused,
   onFocus,
   moderator,
+  canDeafen,
+  canMove,
+  moveChannels,
 }: {
   person: CallPerson;
   controls: CallControls;
   focused: boolean;
   onFocus: () => void;
   moderator: boolean;
+  canDeafen?: boolean;
+  canMove?: boolean;
+  moveChannels?: ReadonlyArray<{ id: string; title: string }>;
 }) {
   const silenced = person.volume === 0;
+  const hasModActions = moderator || Boolean(canDeafen) || Boolean(canMove && moveChannels?.length);
   return (
     <DropdownMenu>
       <MenuTrigger iconOnly icon={MoreHorizontal} label="More" />
@@ -74,29 +91,49 @@ export function CallPersonMenu({
               checked={silenced}
               onCheckedChange={(on) => controls.setVolume(person.id, on ? 0 : 1)}
             />
-            {moderator ? (
+            {hasModActions ? (
               <>
                 <MenuSeparator />
-                {person.hand ? (
+                {moderator && person.hand ? (
                   <MenuItem
                     icon={Hand}
                     label="Lower their hand"
                     onSelect={() => controls.lowerHandOf(person.id)}
                   />
                 ) : null}
-                {person.micOn ? (
+                {moderator && person.micOn ? (
                   <MenuItem
                     icon={MicOff}
                     label="Mute for everyone"
                     onSelect={() => controls.moderate(person.id, "mute")}
                   />
                 ) : null}
-                <MenuItem
-                  icon={UserMinus}
-                  label="Remove from call"
-                  danger
-                  onSelect={() => controls.moderate(person.id, "remove")}
-                />
+                {canDeafen ? (
+                  <MenuItem
+                    icon={HeadphoneOff}
+                    label="Deafen for everyone"
+                    onSelect={() => controls.moderate(person.id, "deafen")}
+                  />
+                ) : null}
+                {canMove && moveChannels && moveChannels.length > 0 ? (
+                  <MenuSubmenu icon={ArrowRightLeft} label="Move to channel">
+                    {moveChannels.map((ch) => (
+                      <MenuItem
+                        key={ch.id}
+                        label={ch.title}
+                        onSelect={() => controls.moderate(person.id, "move", ch.id)}
+                      />
+                    ))}
+                  </MenuSubmenu>
+                ) : null}
+                {moderator ? (
+                  <MenuItem
+                    icon={UserMinus}
+                    label="Remove from call"
+                    danger
+                    onSelect={() => controls.moderate(person.id, "remove")}
+                  />
+                ) : null}
               </>
             ) : null}
           </>

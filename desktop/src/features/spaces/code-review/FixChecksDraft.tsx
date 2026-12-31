@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button, notify } from "@misty/ui";
+import { Button, notify } from "@misty-ui/desktop";
 import { currentProfile, spaceWindow } from "@/features/app-windows";
 import {
   isAPISessionTransitioning,
   readAPIAccountId,
   readAPISessionGeneration,
 } from "@/api/client/session";
-import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/project_repository";
+import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/projectRepository";
 import { WorkDraftDialog } from "@/features/spaces/tasks/WorkDraftDialog";
-import { buildFixBrokenChecksPrompt, checkFixTarget } from "@misty/work/git/check_fix_prompt";
+import { buildFixBrokenChecksPrompt, checkFixTarget } from "@misty/work/git/checkFixPrompt";
 
 type Props = {
   checkout: string;

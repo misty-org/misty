@@ -1,29 +1,29 @@
-import { parseBotWorkspaceId } from "@misty/work/bots/bot_identity";
-import { expandWorkflowSkillPrompt } from "@misty/work/composer/workflow_skills";
-import { changeConversation, deleteConversation, listConversations, listTurns } from "@misty/work/conversation/conversations_api";
-import type { EngineId } from "@misty/work/engines/engine_names";
+import { parseBotWorkspaceId } from "@misty/work/bots/botIdentity";
+import { expandWorkflowSkillPrompt } from "@misty/work/composer/workflowSkills";
+import { changeConversation, deleteConversation, listConversations, listTurns } from "@misty/work/conversation/conversationsApi";
+import type { EngineId } from "@misty/work/engines/engineNames";
 import {
   hostRemoteTurnAnswer,
   hostSteerTurn,
   hostStopTurn,
-} from "@misty/work/host/host_requests";
-import type { ApprovalPolicyMode, RequestAnswer } from "@misty/work/host/host_types";
+} from "@misty/work/host/hostRequests";
+import type { ApprovalPolicyMode, RequestAnswer } from "@misty/work/host/hostTypes";
 import {
   cancelQueuedMessage,
   listQueuedMessages,
   reorderQueuedMessages,
   type MessageRequest,
   type QueuedMessage,
-} from "@misty/work/host/queued_messages";
+} from "@misty/work/host/queuedMessages";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { reasonOf } from "./reason";
-import { useDeviceTrust } from "./device_trust_store";
+import { useDeviceTrust } from "./deviceTrustStore";
 import { keptOnPhone } from "./kept";
 import { server, ServerError } from "./server";
-import { liveTurn, newId, newTurn } from "./turn_events";
+import { liveTurn, newId, newTurn } from "./turnEvents";
 import type { Computer, Conversation, Workspace } from "./types";
-import { dropUnsent, flushUnsent, keepUnsent, useUnsent, type ChatNow, type Unsent } from "./unsent_store";
+import { dropUnsent, flushUnsent, keepUnsent, useUnsent, type ChatNow, type Unsent } from "./unsentStore";
 
 /** What the person sends. Settings that are left out stay as they are in the conversation. */
 export type Message = Omit<MessageRequest, "session"> & {

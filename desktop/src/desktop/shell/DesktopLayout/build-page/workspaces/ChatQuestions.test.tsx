@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const view = vi.hoisted(() => ({ shown: true }));
 vi.mock("@/features/app-windows", () => ({ useWorkspaceViewShown: () => view.shown }));
-vi.mock("@/desktop/shell/DesktopLayout/bots/bot_chats", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/bots/botChats", () => ({
   refreshWaiting: async () => undefined,
   useBotChats: (pick: (state: { waiting: never[] }) => unknown) => pick({ waiting: [] }),
 }));

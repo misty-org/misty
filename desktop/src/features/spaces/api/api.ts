@@ -5,22 +5,33 @@ import {
   assertStableAPISession,
   resolveRequiredAPIBase,
 } from "@/api/client";
-import { cachedRequest } from "@/api/cache/cached_request";
-import { accountLimitMessages } from "@/api/client/account_limits";
+import { cachedRequest } from "@/api/cache/cachedRequest";
+import { accountLimitMessages } from "@/api/client/accountLimits";
 import { decodeAPIError } from "@/api/client/errors";
 import { isSpaceReferenceOnly, isSpaceWriteRequest, setSpaceReferenceOnly } from "./connectivity";
-import { createSpaceConversationsAPI } from "@misty/work/spaces/conversation_messages_api";
-import { createSpaceChannelsAPI } from "@misty/work/spaces/channels_api";
-import { createSpaceLifecycleAPI } from "@misty/work/spaces/spaces_api";
-import { createSpacePinsAPI } from "@misty/work/spaces/pins_api";
-import type { CreateSpaceRequest, CreateSpaceResult, SpacesSnapshot } from "./dto/entities";
-import { createSpaceMembersAPI } from "@misty/work/spaces/members_api";
-import { createSpaceRolesAPI } from "@misty/work/spaces/roles_api";
-import { createSpaceChatAPI } from "@misty/work/spaces/chat_api";
+import { createSpaceConversationsAPI } from "@misty/work/spaces/conversationMessagesApi";
+import { createSpaceChannelsAPI } from "@misty/work/spaces/channelsApi";
+import { createSpaceLifecycleAPI } from "@misty/work/spaces/spacesApi";
+import { createSpacePinsAPI } from "@misty/work/spaces/pinsApi";
+import type {
+  CreateSpaceRequest,
+  CreateSpaceResult,
+  SpaceConversation,
+  SpacesSnapshot,
+} from "./dto/entities";
+import { createSpaceMembersAPI } from "@misty/work/spaces/membersApi";
+import { createSpaceRolesAPI } from "@misty/work/spaces/rolesApi";
+import { createSpaceChatAPI } from "@misty/work/spaces/chatApi";
+import { createSpaceDueJobsAPI } from "@misty/work/spaces/dueJobsApi";
+import { createSpaceModerationAPI } from "@misty/work/spaces/moderationApi";
+import { createSpaceOnboardingAPI } from "@misty/work/spaces/onboardingApi";
+import { createSpaceExpressionAPI } from "@misty/work/spaces/expressionApi";
+import { createSpacePollsAPI } from "@misty/work/spaces/pollsApi";
+import { createSpaceCommunityAPI } from "@misty/work/spaces/communityApi";
 import { spaceAttachmentsAPI } from "./attachments";
-import { fetchProtectedBlob } from "./protected_download";
-import type { SpaceRequestInit } from "./space_request_types";
-import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatar_decoration";
+import { fetchProtectedBlob } from "./protectedDownload";
+import type { SpaceRequestInit } from "./spaceRequestTypes";
+import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatarDecoration";
 
 export class SpaceRequestError extends APIRequestError {
   constructor(message: string, status: number, code?: string, responseText = "") {
@@ -191,7 +202,7 @@ export const spacesAPI = {
       { method: "PUT", body: JSON.stringify(decoration) },
     );
     const avatar_decoration = readAvatarDecoration(result?.avatar_decoration);
-    const { useSpacesStore } = await import("@/features/spaces/list/use_spaces_store");
+    const { useSpacesStore } = await import("@/features/spaces/list/useSpacesStore");
     useSpacesStore.setState((state) => ({
       spaces: state.spaces.map((space) =>
         space.id === spaceId ? { ...space, avatar_decoration } : space,
@@ -203,6 +214,113 @@ export const spacesAPI = {
     fetchProtectedBlob(
       `/people/${encodeURIComponent(userId)}/avatar${version ? `?v=${version}` : ""}`,
     ),
+  memberAvatar: (spaceId: string, userId: string, version?: number) =>
+    fetchProtectedBlob(
+      `/spaces/${encodeURIComponent(spaceId)}/members/${encodeURIComponent(userId)}/avatar${version ? `?v=${version}` : ""}`,
+    ),
+  updateSpaceProfile: (spaceId: string, nickname: string) =>
+    spaceRequest<{ nickname: string }>(`/spaces/${encodeURIComponent(spaceId)}/me/profile`, {
+      method: "PUT",
+      body: JSON.stringify({ nickname }),
+    }),
+  uploadSpaceMemberAvatar: async (spaceId: string, png: Blob) => {
+    const response = await spaceRequest<{ space_avatar_version: number }>(
+      `/spaces/${encodeURIComponent(spaceId)}/me/avatar`,
+      {
+        method: "PUT",
+        body: png,
+        headers: { "Content-Type": "image/png" },
+      },
+    );
+    return response;
+  },
+  removeSpaceMemberAvatar: (spaceId: string) =>
+    spaceRequest<{ space_avatar_version: number }>(
+      `/spaces/${encodeURIComponent(spaceId)}/me/avatar`,
+      { method: "DELETE" },
+    ),
+  removeConversationMember: (spaceId: string, conversationId: string, userId: string) =>
+    spaceRequest<{ conversation: SpaceConversation }>(
+      `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
+    ),
+  conversationAvatar: (spaceId: string, conversationId: string, version?: number) =>
+    fetchProtectedBlob(
+      `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/avatar${version ? `?v=${version}` : ""}`,
+    ),
+  uploadConversationAvatar: (spaceId: string, conversationId: string, png: Blob) =>
+    spaceRequest<{ avatar_version: number }>(
+      `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/avatar`,
+      { method: "PUT", body: png, headers: { "Content-Type": "image/png" } },
+    ),
+  removeConversationAvatar: (spaceId: string, conversationId: string) =>
+    spaceRequest<{ avatar_version: number }>(
+      `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/avatar`,
+      { method: "DELETE" },
+    ),
+  myDMPrivacy: (spaceId: string) =>
+    spaceRequest<{ dm_policy: "everyone" | "shared_role" | "none"; dm_min_member_days: number }>(
+      `/spaces/${encodeURIComponent(spaceId)}/me/dm-privacy`,
+    ),
+  setMyDMPrivacy: (
+    spaceId: string,
+    input: { dm_policy: "everyone" | "shared_role" | "none"; dm_min_member_days: number },
+  ) =>
+    spaceRequest<{ dm_policy: "everyone" | "shared_role" | "none"; dm_min_member_days: number }>(
+      `/spaces/${encodeURIComponent(spaceId)}/me/dm-privacy`,
+      { method: "PUT", body: JSON.stringify(input) },
+    ),
+  startCallRing: (spaceId: string, conversationId: string, video: boolean) =>
+    spaceRequest<{ ring_id: string; recipients: string[] }>(
+      `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/call/ring`,
+      { method: "POST", body: JSON.stringify({ video }) },
+    ),
+  respondCallRing: (
+    spaceId: string,
+    conversationId: string,
+    ringId: string,
+    action: "answer" | "decline" | "cancel",
+  ) =>
+    spaceRequest<void>(
+      `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/call/ring/${encodeURIComponent(ringId)}/respond`,
+      { method: "POST", body: JSON.stringify({ action }) },
+    ),
+  setVoiceChannelUserLimit: (spaceId: string, conversationId: string, userLimit: number) =>
+    spaceRequest<SpaceConversation>(
+      `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}`,
+      { method: "PATCH", body: JSON.stringify({ user_limit: userLimit }) },
+    ),
+  setVoiceChannelStatus: (spaceId: string, conversationId: string, status: string) =>
+    spaceRequest<SpaceConversation>(
+      `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/voice-status`,
+      { method: "PUT", body: JSON.stringify({ status }) },
+    ),
+  memberBanner: (spaceId: string, userId: string, version?: number) =>
+    fetchProtectedBlob(
+      `/spaces/${encodeURIComponent(spaceId)}/members/${encodeURIComponent(userId)}/banner${version ? `?v=${version}` : ""}`,
+    ),
+  customEmojiImage: (spaceId: string, emojiId: string) =>
+    fetchProtectedBlob(
+      `/spaces/${encodeURIComponent(spaceId)}/emoji/${encodeURIComponent(emojiId)}/image`,
+    ),
+  stickerImage: (spaceId: string, stickerId: string) =>
+    fetchProtectedBlob(
+      `/spaces/${encodeURIComponent(spaceId)}/stickers/${encodeURIComponent(stickerId)}/image`,
+    ),
+  gifStatus: () => spaceRequest<{ enabled: boolean }>("/gifs/status"),
+  searchGifs: (query: string) =>
+    spaceRequest<{
+      items: Array<{
+        id: string;
+        title: string;
+        preview_url: string;
+        url: string;
+        width?: number;
+        height?: number;
+      }>;
+    }>(query.trim() ? `/gifs/search?q=${encodeURIComponent(query.trim())}` : "/gifs/trending").then(
+      (res) => res.items ?? [],
+    ),
   ...createSpaceLifecycleAPI(spaceRequest),
   ...createSpaceMembersAPI(spaceRequest),
   ...createSpaceRolesAPI(spaceRequest),
@@ -210,6 +328,12 @@ export const spacesAPI = {
   ...createSpaceConversationsAPI(spaceRequest),
   ...createSpacePinsAPI(spaceRequest),
   ...createSpaceChatAPI(spaceRequest),
+  ...createSpaceDueJobsAPI(spaceRequest),
+  ...createSpaceModerationAPI(spaceRequest),
+  ...createSpaceOnboardingAPI(spaceRequest),
+  ...createSpaceExpressionAPI(spaceRequest),
+  ...createSpacePollsAPI(spaceRequest),
+  ...createSpaceCommunityAPI(spaceRequest),
   realtimeTicket: (after: number) =>
     spaceRequest<{ ticket: string; expires_in: number }>("/realtime/tickets", {
       method: "POST",

@@ -17,14 +17,14 @@ import {
   PaneLoading,
   SearchField,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   repositoryForgeAPI,
   type ForgePullRequest,
-} from "@/features/agents/context-panel/repository_forge_api";
-import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { threadFoldersPort } from "@/shared/lib/thread_folders_port";
+} from "@/features/agents/context-panel/repositoryForgeApi";
+import { useChatFolder } from "@/features/agents/shared-folders/chatFolder";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { threadFoldersPort } from "@/shared/lib/threadFoldersPort";
 
 type PrStateFilter = "open" | "merged" | "closed" | "all";
 

@@ -8,10 +8,10 @@ import {
   RowGroupStack,
   StateMark,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { swarmResult, type SwarmCheck, type SwarmDetails } from "@misty/work/build/swarms";
-import { timeWords } from "./swarm_words";
-import { useSwarmRead, type SwarmPlace } from "./use_swarms";
+import { timeWords } from "./swarmWords";
+import { useSwarmRead, type SwarmPlace } from "./useSwarms";
 
 const checkWords: Record<SwarmCheck["state"], string> = {
   passed: "Passed",

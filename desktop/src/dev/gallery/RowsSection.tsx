@@ -10,7 +10,7 @@ import {
   Text,
   useConfirmDelete,
   type RowState,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { GalleryPane, GalleryRow, GallerySection } from "./GalleryLayout";

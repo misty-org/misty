@@ -3,7 +3,7 @@
 //!
 //! # The mapping is the paste path's
 //!
-//! Pasting HTML already maps it (misty-ui's `docs/src/clipboard.ts`
+//! Pasting HTML already maps it (misty-ui's `desktop/docs/src/clipboard.ts`
 //! `htmlToRuns` and `htmlToStructured`, then `pasteExternalStructured`):
 //! `<h1>`..`<h6>` take the Heading styles, `<ul>`/`<ol>` become real lists at
 //! their nesting level, `<table>` becomes a table,

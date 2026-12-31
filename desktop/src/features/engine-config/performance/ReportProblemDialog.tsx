@@ -18,10 +18,10 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { create } from "zustand";
 import { invoke } from "@/native/invoke";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 interface ReportStore {

@@ -14,7 +14,7 @@ import {
   notify,
   Surface,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   drawAnnotationShape,
   resolveAnnotationPalette,
@@ -23,13 +23,13 @@ import {
   type DrawTool,
   type Point,
   type ToneChoice,
-} from "./page_annotate_canvas";
+} from "./pageAnnotateCanvas";
 import {
   closePageAnnotation,
   usePageAnnotate,
   type AnnotatingSnapshot,
-} from "./page_annotate_store";
-import { formatAnnotatedSnapshotText, sendToActiveComposer } from "./send_to_chat";
+} from "./pageAnnotateStore";
+import { formatAnnotatedSnapshotText, sendToActiveComposer } from "./sendToChat";
 
 interface PendingText {
   at: Point;

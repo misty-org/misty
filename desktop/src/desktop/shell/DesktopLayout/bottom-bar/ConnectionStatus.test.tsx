@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
-import { useHostsStore } from "@/features/account/devices/remote_control";
+import { TooltipProvider } from "@misty-ui/desktop";
+import { useHostsStore } from "@/features/account/devices/remoteControl";
+import { useDevicesDialog } from "@/shared/lib/devicesDialog";
 import { KeepAwakeStatus, MachinesStatus } from "./ConnectionStatus";
 
 const mocks = vi.hoisted(() => ({
@@ -13,7 +14,6 @@ const mocks = vi.hoisted(() => ({
   settings: vi.fn(),
   save: vi.fn(),
   invoke: vi.fn(),
-  open: vi.fn(),
   listen: vi.fn(),
 }));
 
@@ -24,7 +24,7 @@ vi.mock("@/features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { settings: mocks.settings, updateKeepAwake: mocks.save },
 }));
 vi.mock("@/features/agents", async () => ({
-  ...(await import("@/features/agents/runs/jobs/keep_awake")),
+  ...(await import("@/features/agents/runs/jobs/keepAwake")),
   thisComputerDeviceId: mocks.deviceId,
 }));
 vi.mock("@/api/deployment/api", () => ({
@@ -32,7 +32,7 @@ vi.mock("@/api/deployment/api", () => ({
 }));
 vi.mock("@/features/account/api/api", () => ({ accountAPI: { devices: mocks.devices } }));
 vi.mock("@/features/account", async () => ({
-  ...(await import("@/features/account/devices/remote_control")),
+  ...(await import("@/features/account/devices/remoteControl")),
   useUserStore: (select: (state: unknown) => unknown) =>
     select({ accountId: mocks.account, me: mocks.signedIn ? { id: mocks.account } : undefined }),
 }));
@@ -43,7 +43,6 @@ vi.mock("@/features/spaces", () => ({
   useSpacesConnection: (select: (state: unknown) => unknown) =>
     select({ state: mocks.connected ? "connected" : "off" }),
 }));
-vi.mock("@/shared/lib/hub_route", () => ({ openHubSection: mocks.open }));
 
 const device = (id: string, extra = {}) => ({
   id,
@@ -145,11 +144,11 @@ describe("Computers", () => {
     act(() => useHostsStore.getState().applyPresence("Studio", true, true));
     expect(screen.queryByText("Inspect Studio")).toBeNull();
   });
-  it("opens the devices in the Hub without starting a session", async () => {
+  it("opens the devices without starting a session", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Computers, 1 connected" }));
     fireEvent.click(screen.getByText("Manage computers"));
-    expect(mocks.open).toHaveBeenCalledWith("connections");
+    expect(useDevicesDialog.getState()).toMatchObject({ open: true, section: "connections" });
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
   it("does not fetch devices for a signed-out user", () => {

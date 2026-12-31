@@ -1,9 +1,9 @@
 import { Pencil, StarOff } from "lucide-react";
 import { useState } from "react";
-import { BrowserFavoritesBar, IconButton, MenuItem, RenameItemDialog } from "@misty/ui";
-import { pageLabel } from "@/features/browser/webviews/page_label";
-import { openFavorite, removeFavorite } from "./browser_actions";
-import { changeLibrary, useBrowserLibrary, type SavedSite, type WebTab } from "./browser_tabs";
+import { BrowserFavoritesBar, IconButton, MenuItem, RenameItemDialog } from "@misty-ui/desktop";
+import { pageLabel } from "@/features/browser/webviews/pageLabel";
+import { openFavorite, removeFavorite } from "./browserActions";
+import { changeLibrary, useBrowserLibrary, type SavedSite, type WebTab } from "./browserTabs";
 import { ExtensionIcon } from "./ExtensionIcon";
 import { extensionAction, openExtension, useExtensions, useExtensionsLoaded } from "./extensions";
 import { SiteMark } from "./SiteMark";

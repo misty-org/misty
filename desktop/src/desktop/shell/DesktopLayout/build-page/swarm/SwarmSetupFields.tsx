@@ -8,27 +8,27 @@ import {
   SettingsSection,
   Stepper,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { MachineSize } from "@misty/work/build/machines";
 import type { SwarmSetup } from "@misty/work/build/swarms";
-import { effortLabel, modelEfforts, modelNamed } from "@misty/work/engines/engine_models";
-import { agentIdOf, hasChat } from "@misty/work/engines/engine_names";
+import { effortLabel, modelEfforts, modelNamed } from "@misty/work/engines/engineModels";
+import { agentIdOf, hasChat } from "@misty/work/engines/engineNames";
 import {
   useEnginesList,
   type InstalledTerminalAgent,
   type TerminalAgentId,
 } from "@/features/agents";
-import { useAllEngineModels } from "@/desktop/shell/DesktopLayout/build-page/engine_model_catalog";
+import { useAllEngineModels } from "@/desktop/shell/DesktopLayout/build-page/engineModelCatalog";
 import {
   OWN_COMPUTER_LINE,
   sizeName,
-} from "@/desktop/shell/DesktopLayout/build-page/machine/machine_words";
-import { useAgentsOn } from "@/desktop/shell/DesktopLayout/build-page/workspaces/elsewhere/agents_elsewhere";
+} from "@/desktop/shell/DesktopLayout/build-page/machine/machineWords";
+import { useAgentsOn } from "@/desktop/shell/DesktopLayout/build-page/workspaces/elsewhere/agentsElsewhere";
 import {
   availableExtraAgents,
   workspaceAgents,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_agent_catalog";
-import { useSavedText } from "./use_swarms";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceAgentCatalog";
+import { useSavedText } from "./useSwarms";
 
 export const usualSetup: SwarmSetup = {
   max_running: 3,

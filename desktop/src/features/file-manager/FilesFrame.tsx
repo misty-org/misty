@@ -1,8 +1,8 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { useState, type ReactNode } from "react";
-import { FramedPage } from "@misty/ui";
+import { FramedPage } from "@misty-ui/desktop";
 import type { PaneSlots } from "./FilesPane";
-import { useFilesChoices } from "./settings/files_choices";
+import { useFilesChoices } from "./settings/filesChoices";
 
 export interface FrameSlots extends PaneSlots {
   /** Over the whole page, for the tabs of its only pane. Two panes each hold their own. */

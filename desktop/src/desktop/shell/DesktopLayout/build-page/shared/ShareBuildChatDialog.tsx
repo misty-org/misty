@@ -18,9 +18,9 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
 import { loadSpaceMembers, useSpacesStore, useWindowSpace } from "@/features/spaces";
 import { errorText } from "@/shared/lib/format";
 import {
@@ -29,10 +29,10 @@ import {
   type BuildChatShareState,
   type SharedBuildChatChoice,
   type SharedBuildChatLevel,
-} from "@misty/work/spaces/shared_build_chats";
-import { workingTogetherWarning } from "@misty/work/spaces/shared_build_work";
-import { hostOfChat } from "./shared_build_work_store";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+} from "@misty/work/spaces/sharedBuildChats";
+import { workingTogetherWarning } from "@misty/work/spaces/sharedBuildWork";
+import { hostOfChat } from "./sharedBuildWorkStore";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { SharedFace } from "./SharedFaces";
 import {
   ensureBuildChatUploadedForShare,
@@ -40,7 +40,7 @@ import {
   loadBuildChatShareState,
   saveBuildChatShareState,
   stopBuildChatShare,
-} from "./shared_build_chat_store";
+} from "./sharedBuildChatStore";
 
 export interface ShareBuildChatDialogProps {
   open: boolean;

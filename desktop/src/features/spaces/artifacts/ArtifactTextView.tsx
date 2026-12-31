@@ -16,10 +16,10 @@ import {
   cn,
   notify,
   type ArtifactHtmlVersionOption,
-} from "@misty/ui";
-import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
+} from "@misty-ui/desktop";
+import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
 import { ArtifactOutlineRail, extractTextHeadings } from "./ArtifactOutlineRail";
-import type { ArtifactKind } from "./artifact_kinds";
+import type { ArtifactKind } from "./artifactKinds";
 import {
   OTHER_SURFACES,
   buildRanges,
@@ -29,23 +29,23 @@ import {
   revealRange,
   scrollerOf,
   selectionSeed,
-} from "./artifact_text_dom";
-import type { Artifact } from "./artifact_types";
-import { useArtifactFindFields } from "./use_artifact_find_fields";
-import { useArtifactTextHistory } from "./use_artifact_text_history";
+} from "./artifactTextDom";
+import type { Artifact } from "./artifactTypes";
+import { useArtifactFindFields } from "./useArtifactFindFields";
+import { useArtifactTextHistory } from "./useArtifactTextHistory";
 import {
   artifactTextFindKey,
   getArtifactTextSession,
   openArtifactTextFind,
   useArtifactTextFindStore,
-} from "./artifact_text_find_store";
+} from "./artifactTextFindStore";
 import {
   findArtifactMatches,
   formatArtifactMatchCount,
   replaceAllArtifactMatches,
   replaceSingleArtifactMatch,
   type ArtifactFindOptions,
-} from "./artifact_text_replace";
+} from "./artifactTextReplace";
 
 export function ArtifactTextView({
   artifact,

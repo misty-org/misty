@@ -1,8 +1,8 @@
-import { ChoiceGroup } from "@misty/ui";
+import { ChoiceGroup } from "@misty-ui/desktop";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
 import { SwitchControl } from "@/features/settings/SettingsControls";
-import { diffDisplayValues } from "@/features/settings/diff_display";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
+import { diffDisplayValues } from "@/features/settings/diffDisplay";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
 
 export function DiffsSection({
   document,

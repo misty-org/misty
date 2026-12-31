@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { issuePrompt, issueTask, namesTyped, startedIssue } from "./issue_draft";
-import { everyIssue, issueAuthors, shownIssues } from "./issue_list";
-import type { ForgeIssue } from "./repository_types";
+import { issuePrompt, issueTask, namesTyped, startedIssue } from "./issueDraft";
+import { everyIssue, issueAuthors, shownIssues } from "./issueList";
+import type { ForgeIssue } from "./repositoryTypes";
 
 const issue = (number: number, more: Partial<ForgeIssue> = {}) =>
   ({

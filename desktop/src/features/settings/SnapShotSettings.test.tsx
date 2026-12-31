@@ -1,9 +1,9 @@
-import "@/setup/settings_sections";
+import "@/setup/settingsSections";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useDevicePreferences as store } from "./device-preferences/store";
 import { projectPreferences } from "./device-preferences/registry";
-import { initialPreferencesState } from "./device-preferences/setting_resolution";
+import { initialPreferencesState } from "./device-preferences/settingResolution";
 import { SettingsPageScope } from "./device-preferences/SettingScope";
 import { SnapShotSection } from "./sections/SnapShotSection";
 

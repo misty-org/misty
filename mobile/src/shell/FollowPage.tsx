@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import { useChats } from "@/model/chat_store";
-import { useLibrary } from "@/model/library_store";
+import { useChats } from "@/model/chatStore";
+import { useLibrary } from "@/model/libraryStore";
 import { useStore } from "@/model/store";
-import { useTasks } from "@/model/task_store";
-import { spaceOfPage } from "./space_of_page";
+import { useTasks } from "@/model/taskStore";
+import { spaceOfPage } from "./spaceOfPage";
 
 /** Opens the Space of the page that was opened, wherever it was opened from: a link, a notification, the search or another page. It draws nothing. */
 export function FollowPage({ route }: { route: { key: string; name: string; params?: object } | undefined }) {

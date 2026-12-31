@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 export interface ScriptTrustPrompt {
   repoPath: string;

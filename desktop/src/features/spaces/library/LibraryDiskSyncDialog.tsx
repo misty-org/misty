@@ -14,10 +14,10 @@ import {
   Text,
   Badge,
   notify,
-} from "@misty/ui";
-import { pickPaths } from "@/shared/lib/file_pick";
+} from "@misty-ui/desktop";
+import { pickPaths } from "@/shared/lib/filePick";
 import { artifactsAPI, type DiskArtifactEntry } from "@/features/spaces/api/artifacts";
-import { loadSpaceArtifacts } from "@/features/spaces/artifacts/use_space_artifacts";
+import { loadSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
 
 const STORAGE_KEY = "misty.library.diskMirrorFolder";
 

@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import JSZip from "jszip";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { LibraryZipButton } from "./LibraryZipButton";
-import { downloadLibraryZip, exportScope } from "./library_zip";
-import type { Artifact } from "./artifact_types";
+import { downloadLibraryZip, exportScope } from "./libraryZip";
+import type { Artifact } from "./artifactTypes";
 
 const host = vi.hoisted(() => ({
   space: "alpha",
@@ -28,7 +28,7 @@ vi.mock("@/api/client/session", () => ({
   isAPISignedOut: () => false,
   isAPISessionTransitioning: () => false,
 }));
-vi.mock("./use_space_artifacts", () => ({
+vi.mock("./useSpaceArtifacts", () => ({
   spaceArtifactsNow: () => ({ loaded: true, artifacts: host.rows, error: "" }),
 }));
 

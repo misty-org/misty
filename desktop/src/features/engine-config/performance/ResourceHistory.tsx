@@ -22,14 +22,14 @@ import {
   TableRow,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   readHostProcesses,
   readHostResources,
   stopHostProcess,
   type HostProcessUsage,
   type HostResources,
-} from "@/native/host_resources";
+} from "@/native/hostResources";
 import { formatBytes } from "@/shared/lib/format";
 
 type Sample = HostResources & { time: number };

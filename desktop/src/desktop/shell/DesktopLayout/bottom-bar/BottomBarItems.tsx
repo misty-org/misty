@@ -13,9 +13,9 @@ import { ResourceStatus } from "./HostStatus";
 import { ServerButton } from "./ServerButton";
 import { StatusUsage } from "./StatusUsage";
 import { ConnectionProblem } from "./ServerStatusItems";
-import type { BottomBarItemId } from "./bottom_bar_store";
+import type { BottomBarItemId } from "./bottomBarStore";
 
-export { BottomBarOpenContext } from "./bottom_bar_open_context";
+export { BottomBarOpenContext } from "./bottomBarOpenContext";
 
 type BarItem = {
   label: string;

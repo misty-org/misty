@@ -1,4 +1,4 @@
-import { CodeBlock, Text } from "@misty/ui";
+import { CodeBlock, Text } from "@misty-ui/desktop";
 
 const isPlain = (value: unknown) => typeof value === "string" && !/^\s*[[{]/.test(value);
 

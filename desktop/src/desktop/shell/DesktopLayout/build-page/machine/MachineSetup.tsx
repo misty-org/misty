@@ -8,7 +8,7 @@ import {
   notify,
   RowGroupSection,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   approveSetup,
   rebuildSetup,
@@ -19,8 +19,8 @@ import {
 } from "@misty/work/build/machines";
 import { RepoScriptsDialog } from "@/desktop/shell/DesktopLayout/build-page/RepoScriptsDialog";
 import { formatBytes } from "@/shared/lib/format";
-import { toMillis } from "./machine_words";
-import { useMachineAction, useMachineRead, type MachineChat } from "./use_machine";
+import { toMillis } from "./machineWords";
+import { useMachineAction, useMachineRead, type MachineChat } from "./useMachine";
 
 const day = new Intl.DateTimeFormat(undefined, {
   month: "short",

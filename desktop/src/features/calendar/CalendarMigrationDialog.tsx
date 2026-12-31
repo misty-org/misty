@@ -16,7 +16,7 @@ import {
   Text,
   notify,
   type MigrationSourceItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   closeMigrationModal,
   markMigrationBatchUndone,
@@ -27,13 +27,13 @@ import {
 import { invoke } from "@/native/invoke";
 import { errorText } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { calendarAPI } from "./api/calendar_api";
-import { useCalendarStore } from "./calendar_store";
+import { calendarAPI } from "./api/calendarApi";
+import { useCalendarStore } from "./calendarStore";
 import {
   parseIcsText,
   useCalendarFeedsStore,
   type ParsedIcsEvent,
-} from "./ics_parser";
+} from "./icsParser";
 
 type CalendarSourceId = "ics-file" | "ics-feed" | "apple-calendar";
 

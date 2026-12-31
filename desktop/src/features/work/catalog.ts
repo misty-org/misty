@@ -1,4 +1,4 @@
-import type { LocalWorkspaceEntry } from "@misty/work/workspaces/workspace_list";
+import type { LocalWorkspaceEntry } from "@misty/work/workspaces/workspaceList";
 import { apiRequest } from "@/api/client/request";
 
 export {
@@ -13,7 +13,7 @@ export {
   type WorkspaceCatalog,
   workspaceIn,
   workspacesIn,
-} from "@misty/work/workspaces/workspace_list";
+} from "@misty/work/workspaces/workspaceList";
 
 export function fetchWorkMetadata<
   T extends { workspaces: LocalWorkspaceEntry[] } = { workspaces: LocalWorkspaceEntry[] },

@@ -1,1 +1,1 @@
-export * from "./native_agents.ts";
+export * from "./nativeAgents.ts";

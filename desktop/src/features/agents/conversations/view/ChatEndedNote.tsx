@@ -1,4 +1,4 @@
-import { Surface, Text } from "@misty/ui";
+import { Surface, Text } from "@misty-ui/desktop";
 
 /** Tells the owner that a conversation won't go on by itself, until their next message. */
 export function ChatEndedNote({ message }: { message: string }) {

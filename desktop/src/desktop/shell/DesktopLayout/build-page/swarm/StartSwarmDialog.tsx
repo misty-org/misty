@@ -14,7 +14,7 @@ import {
   RowGroupStack,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   addSwarmChat,
   startSwarm,
@@ -22,11 +22,11 @@ import {
   type SwarmSetup,
 } from "@misty/work/build/swarms";
 import { errorText } from "@/shared/lib/format";
-import { useMachineChat } from "@/desktop/shell/DesktopLayout/build-page/machine/use_machine";
+import { useMachineChat } from "@/desktop/shell/DesktopLayout/build-page/machine/useMachine";
 import { SwarmSetupFields, usualSetup } from "./SwarmSetupFields";
 import { useSwarmTemplates } from "./SwarmTemplates";
-import { keepFirstMessage, useSwarmStart, type SwarmStart } from "./start_swarm";
-import { readSwarms } from "./use_swarms";
+import { keepFirstMessage, useSwarmStart, type SwarmStart } from "./startSwarm";
+import { readSwarms } from "./useSwarms";
 
 const close = () => useSwarmStart.setState({ start: null });
 

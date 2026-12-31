@@ -1,9 +1,9 @@
-import type { BotSiteConfig, SignedBotRecord } from "@misty/work/bots/bot_card_types";
-import { ActionSheet, Badge, Button, GroupRow, RowGroup } from "@misty/ui-native";
+import type { BotSiteConfig, SignedBotRecord } from "@misty/work/bots/botCardTypes";
+import { ActionSheet, Badge, Button, GroupRow, RowGroup } from "@misty-ui/mobile";
 import { Globe, MousePointerClick, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { useBots, type BotChange } from "@/model/bot_store";
-import { saveBot } from "./bot_changes";
+import { useBots, type BotChange } from "@/model/botStore";
+import { saveBot } from "./botChanges";
 import { Quiet, Section } from "./parts";
 import { WatchCard } from "./WatchCard";
 
@@ -19,7 +19,20 @@ export function SitesPart({ bot }: { bot: SignedBotRecord }) {
     <>
       {openWeb ? (
         <RowGroup>
-          <GroupRow icon={Globe} label="Open web" line="Signed-out research on public pages" end={<Button size="sm" label="Turn off" onPress={() => save({ card: { open_web_enabled: false } }, "The open web is off again")} />} />
+          <GroupRow
+            icon={Globe}
+            label="Open web"
+            line="Signed-out research on public pages"
+            end={
+              <Button
+                size="sm"
+                label="Turn off"
+                onPress={() =>
+                  save({ card: { open_web_enabled: false } }, "The open web is off again")
+                }
+              />
+            }
+          />
         </RowGroup>
       ) : null}
       <Section title="Websites" count={sites.length}>
@@ -51,12 +64,29 @@ export function SitesPart({ bot }: { bot: SignedBotRecord }) {
         <Section title="Addresses its commands may reach" count={hosts.length}>
           <RowGroup>
             {hosts.map((host) => (
-              <GroupRow key={host} label={host} end={<Button size="sm" label="Remove" onPress={() => save({ card: { allowed_network_hosts: hosts.filter((item) => item !== host) } }, `Took ${host} away`)} />} />
+              <GroupRow
+                key={host}
+                label={host}
+                end={
+                  <Button
+                    size="sm"
+                    label="Remove"
+                    onPress={() =>
+                      save(
+                        { card: { allowed_network_hosts: hosts.filter((item) => item !== host) } },
+                        `Took ${host} away`,
+                      )
+                    }
+                  />
+                }
+              />
             ))}
           </RowGroup>
         </Section>
       ) : null}
-      <Section title="Live watch"><WatchCard botId={bot.id} deviceId={running?.device_id || bot.default_device_id || ""} /></Section>
+      <Section title="Live watch">
+        <WatchCard botId={bot.id} deviceId={running?.device_id || bot.default_device_id || ""} />
+      </Section>
       <ActionSheet
         open={open}
         onClose={() => setOpen(false)}
@@ -65,9 +95,36 @@ export function SitesPart({ bot }: { bot: SignedBotRecord }) {
           held
             ? [
                 ...(held.click_allowed
-                  ? [{ label: "Only let it look", icon: MousePointerClick, onPress: () => save({ card: { sites: sites.map((site) => (site.origin === held.origin ? { ...site, click_allowed: false } : site)) } }, `It only looks at ${held.label || held.origin}`) }]
+                  ? [
+                      {
+                        label: "Only let it look",
+                        icon: MousePointerClick,
+                        onPress: () =>
+                          save(
+                            {
+                              card: {
+                                sites: sites.map((site) =>
+                                  site.origin === held.origin
+                                    ? { ...site, click_allowed: false }
+                                    : site,
+                                ),
+                              },
+                            },
+                            `It only looks at ${held.label || held.origin}`,
+                          ),
+                      },
+                    ]
                   : []),
-                { label: "Remove", icon: Trash2, danger: true, onPress: () => save({ card: { sites: sites.filter((site) => site.origin !== held.origin) } }, "Took the website away") },
+                {
+                  label: "Remove",
+                  icon: Trash2,
+                  danger: true,
+                  onPress: () =>
+                    save(
+                      { card: { sites: sites.filter((site) => site.origin !== held.origin) } },
+                      "Took the website away",
+                    ),
+                },
               ]
             : []
         }

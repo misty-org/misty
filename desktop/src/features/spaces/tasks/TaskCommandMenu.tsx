@@ -55,16 +55,16 @@ import {
   TaskStatusMark,
   Text,
   type MenuIcon,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { TaskPersonFace } from "./TaskFace";
 import { commandChoices } from "./TaskCommandChoices";
 import { commandPlaces } from "./TaskCommandPlaces";
-import type { CommandPage, TasksPageState } from "./use_tasks_page_state";
-import type { TaskPageActions } from "./use_task_page_actions";
+import type { CommandPage, TasksPageState } from "./useTasksPageState";
+import type { TaskPageActions } from "./useTaskPageActions";
 import { startOfProject } from "./NewProjectDialog";
-import { taskBranch, taskLink, taskMarkdown } from "@misty/work/tasks/task_copy";
-import { taskPrompt } from "@misty/work/tasks/task_prompt";
-import type { SpaceTask, TaskChange } from "@misty/work/tasks/task_types";
+import { taskBranch, taskLink, taskMarkdown } from "@misty/work/tasks/taskCopy";
+import { taskPrompt } from "@misty/work/tasks/taskPrompt";
+import type { SpaceTask, TaskChange } from "@misty/work/tasks/taskTypes";
 
 interface Row {
   id: string;

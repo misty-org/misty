@@ -1,4 +1,4 @@
-import { AgentTurn, MessageTools, SecretField, ShortcutField, Text } from "@misty/ui";
+import { AgentTurn, MessageTools, SecretField, ShortcutField, Text } from "@misty-ui/desktop";
 import { Copy, Pencil, RotateCcw, ThumbsUp, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { GalleryRow, GallerySection } from "./GalleryLayout";

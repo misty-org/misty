@@ -14,9 +14,9 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { formatForgeError } from "@misty/work/git/forge_words";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
+} from "@misty-ui/desktop";
+import { formatForgeError } from "@misty/work/git/forgeWords";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
 
 export type ReviewType = "approve" | "request-changes";
 export function PullRequestReviewDialog({

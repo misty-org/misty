@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Folder } from "lucide-react";
-import { Button, Field, Input, ListRow, Surface, Switch, Text, Textarea } from "@misty/ui";
+import { Button, Field, Input, ListRow, Surface, Switch, Text, Textarea } from "@misty-ui/desktop";
 import type { RunAnswer } from "@misty/work/build/triggers";
 import type { InputField } from "@misty/workflows";
-import { askHost, attempt, type Question } from "./workflow_host";
+import { askHost, attempt, type Question } from "./workflowHost";
 
 /** The fields a workflow or an approval asks for, as the person fills them in. */
 export function GivenFields({

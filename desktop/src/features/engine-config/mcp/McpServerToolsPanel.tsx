@@ -10,10 +10,10 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
-import { directAppsAPI } from "@/api/direct_apps";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { errorMessageOf } from "./error_message";
+} from "@misty-ui/desktop";
+import { directAppsAPI } from "@/api/directApps";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { errorMessageOf } from "./errorMessage";
 import type { McpToolsListResult } from "./types";
 
 export interface McpServerToolsPanelProps {

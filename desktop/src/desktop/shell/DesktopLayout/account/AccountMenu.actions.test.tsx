@@ -1,8 +1,8 @@
-import "@/setup/feature_seams_desktop";
+import "@/setup/featureSeamsDesktop";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DropdownMenu, DropdownMenuTrigger, TooltipProvider } from "@misty/ui";
+import { DropdownMenu, DropdownMenuTrigger, TooltipProvider } from "@misty-ui/desktop";
 
 const host = vi.hoisted(() => {
   class SavedAccountSessionUnavailableError extends Error {}
@@ -38,9 +38,9 @@ vi.mock("@/features/account", async (importOriginal) => ({
   useUserStore: (select: (state: { me: null }) => unknown) => select({ me: null }),
   useNativeSessionStore: (select: (state: { status: null }) => unknown) => select({ status: null }),
 }));
-vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: host.openRoute }));
-vi.mock("@/shared/platform/system_errors", () => ({ reportSystemError: host.report }));
-vi.mock("@/api/deployment/server_choice", () => ({
+vi.mock("@/shared/lib/openRoute", () => ({ requestOpenRoute: host.openRoute }));
+vi.mock("@/shared/platform/systemErrors", () => ({ reportSystemError: host.report }));
+vi.mock("@/api/deployment/serverChoice", () => ({
   isMistyCloud: () => host.cloud,
   useServerChoice: (select: (state: { choice: null }) => unknown) => select({ choice: null }),
 }));

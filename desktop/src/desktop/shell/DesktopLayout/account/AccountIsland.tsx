@@ -1,6 +1,6 @@
 import { LogIn } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
-import { RailAccountContext } from "./rail_account_context";
+import { RailAccountContext } from "./railAccountContext";
 import {
   Button,
   DropdownMenu,
@@ -10,12 +10,12 @@ import {
   Text,
   Tooltip,
   useNotice,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { BannerDialog, useAccountPictureEditor } from "@/features/account";
 import { preloadSettingsWorkspace } from "@/features/settings";
-import { pickFile } from "@/shared/lib/file_pick";
-import { PICTURE_TYPES } from "@/shared/lib/square_png";
-import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
+import { pickFile } from "@/shared/lib/filePick";
+import { PICTURE_TYPES } from "@/shared/lib/squarePng";
+import { useSidebarCollapsedStore } from "@/shell/sidebarCollapsed";
 import { AccountNavButton } from "@/desktop/shell/DesktopLayout/navbar/NavRail";
 import { AccountMenu } from "./AccountMenu";
 import { CustomStatusDialog, useMyShownPresence, useStatusMirror } from "@/features/presence";

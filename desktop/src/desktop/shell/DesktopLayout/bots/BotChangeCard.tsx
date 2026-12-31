@@ -11,7 +11,7 @@ import {
   Text,
   diffFilesFromPatch,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   changeSize,
   commandLockWarning,
@@ -20,10 +20,10 @@ import {
   readBotChange,
   testResultOf,
   type BotChangeWithPatch,
-} from "@misty/work/bots/bot_change";
-import type { BotJobChange, BotJobRecord } from "@misty/work/bots/bot_job_types";
+} from "@misty/work/bots/botChange";
+import type { BotJobChange, BotJobRecord } from "@misty/work/bots/botJobTypes";
 import { errorText } from "@/shared/lib/format";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 
 /** What a Bot changed in its own copy of a project. Nothing leaves that copy until the owner says so. */
 export function BotChangeCard({

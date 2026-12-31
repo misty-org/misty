@@ -8,14 +8,14 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
-import type { BotSiteConfig } from "@misty/work/bots/bot_card_types";
+} from "@misty-ui/desktop";
+import type { BotSiteConfig } from "@misty/work/bots/botCardTypes";
 import type { StoredBotRecord } from "@/features/sessions";
-import { clearBotSiteSignIn, listBotSitesLocal, type BotSiteStatus } from "@/native/agent_control";
+import { clearBotSiteSignIn, listBotSitesLocal, type BotSiteStatus } from "@/native/agentControl";
 import { errorText } from "@/shared/lib/format";
 import { browserAvailable } from "@/shared/platform/os";
-import { changeBot } from "./bot_cards";
-import { computerOf, type Computers } from "./use_computers";
+import { changeBot } from "./botCards";
+import { computerOf, type Computers } from "./useComputers";
 
 const statuses: Record<BotSiteStatus["status"], { label: string; tone?: "green" | "amber" }> = {
   signed_in: { label: "Signed in", tone: "green" },

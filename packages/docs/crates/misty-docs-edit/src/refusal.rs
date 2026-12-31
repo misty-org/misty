@@ -2,7 +2,7 @@
 //!
 //! # The loss this closes
 //!
-//! misty-ui's `docs/src/edit_errors.ts` passes a refusal through VERBATIM when
+//! misty-ui's `desktop/docs/src/edit_errors.ts` passes a refusal through VERBATIM when
 //! it is marked, and replaces every other one with a single generic sentence —
 //! "that edit isn't supported for this selection yet". Most engine errors
 //! deserve that: `OffsetOutOfRange` is internal vocabulary. But a refusal the
@@ -50,7 +50,7 @@
 //! once. Nothing walks a document.
 
 /// The host's marker for "already explained, pass it through verbatim"
-/// (misty-ui's `docs/src/edit_errors.ts`).
+/// (misty-ui's `desktop/docs/src/edit_errors.ts`).
 pub const MARKER: &str = "refused: ";
 
 /// Separates the reader's sentence from the stable routing code.

@@ -1,4 +1,4 @@
-import { askBuild } from "./build_requests";
+import { askBuild } from "./buildRequests";
 
 /** What a workflow can start on, by the type of its first block. */
 export type TriggerKind =

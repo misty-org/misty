@@ -1,18 +1,18 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
-import { useSelfUpdate } from "@/features/updater/self_update";
+import { TooltipProvider } from "@misty-ui/desktop";
+import { useSelfUpdate } from "@/features/updater/selfUpdate";
 import { InboxButton } from "./InboxButton";
 
 const world = vi.hoisted(() => ({ check: vi.fn() }));
 vi.mock("@/features/updater", async () => ({
-  ...(await import("@/features/updater/self_update")),
-  ...(await import("@/features/updater/update_progress")),
+  ...(await import("@/features/updater/selfUpdate")),
+  ...(await import("@/features/updater/updateProgress")),
   checkSelfUpdate: world.check,
 }));
 
-vi.mock("@/desktop/shell/DesktopLayout/workflows/workflows_waiting", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/workflows/workflowsWaiting", () => ({
   useWorkflowsWaiting: () => [],
 }));
 

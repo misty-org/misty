@@ -10,10 +10,10 @@ authors.workspace = true
 publish = false
 
 [lib]
-# `cdylib` for the web/webview WASM target (wasm-pack output); `rlib` so a native
-# desktop backend can link the same façade without WASM and
-# so native parity tests exercise the same code.
-crate-type = ["cdylib", "rlib"]
+# Native desktop/agent builds link this crate as an `rlib` only. WASM builds in
+# `tasks/build_engines.sh` pass `--crate-type cdylib` via `cargo rustc` so native
+# builds never emit unhashed `libmisty_docs_wasm.{rlib,dylib}` files into `deps/`.
+crate-type = ["rlib"]
 
 [features]
 # Browser builds keep Roboto/Noto assets in the host and register them at

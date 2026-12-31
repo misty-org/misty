@@ -16,7 +16,7 @@ import {
   ListRow,
   RowGroup,
   RowTools,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { DesktopSettingsRow } from "@/features/settings";
 import { notifyCliConfigChanged } from "@/features/engine-config/channels/providers";
 import { engineName, type ConfigurableEngineId } from "@/features/engine-config/channels/engines";

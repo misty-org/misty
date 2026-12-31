@@ -1,0 +1,97 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocationRequest";
+import { loadRunEntry, rememberRun } from "./runContexts";
+
+const store = vi.hoisted(() => ({ revision: 0, state: null as unknown, conflicts: 0 }));
+vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "tools-host" }) }));
+vi.mock("@/shared/platform/nativeInvoke", () => ({
+  invoke: async (command: string, args: { revision: number; document: unknown }) => {
+    if (command === "settings_session_state")
+      return { revision: store.revision, state: store.state };
+    if (store.conflicts > 0) {
+      store.conflicts--;
+      store.revision++;
+      throw new Error("SETTINGS_REVISION_CONFLICT");
+    }
+    if (args.revision !== store.revision) throw new Error("SETTINGS_REVISION_CONFLICT");
+    store.revision++;
+    store.state = args.document;
+    return {};
+  },
+}));
+
+const request = (over: Partial<AiInvocationRequest> = {}) =>
+  ({
+    agentId: "agent",
+    windowLabel: "main",
+    taskId: "task",
+    permissionMode: "auto",
+    collaborationMode: "act",
+    executionMode: "agent",
+    ...over,
+  }) as AiInvocationRequest;
+
+beforeEach(() => {
+  store.revision = 0;
+  store.state = null;
+  store.conflicts = 0;
+});
+
+it("binds Space tools to the originating window without adding a screen grant", async () => {
+  await rememberRun("run", undefined, request({ spaceId: "space", windowLabel: undefined }));
+  expect(await loadRunEntry("run")).toMatchObject({
+    windowLabel: "",
+    toolsWindowLabel: "tools-host",
+  });
+  await rememberRun("explicit", undefined, request());
+  expect(await loadRunEntry("explicit")).toMatchObject({
+    windowLabel: "main",
+    toolsWindowLabel: "main",
+  });
+  await rememberRun("personal", undefined, request({ windowLabel: undefined }));
+  expect((await loadRunEntry("personal"))?.toolsWindowLabel).toBe("");
+});
+
+it("carries what the run was sent with", async () => {
+  await rememberRun("run", "conversation", request());
+  expect(await loadRunEntry("run")).toMatchObject({
+    agentId: "agent",
+    taskId: "task",
+    windowLabel: "main",
+    conversationId: "conversation",
+    permissionMode: "auto",
+    collaborationMode: "act",
+    executionMode: "agent",
+  });
+});
+
+it("survives anything a window remembers: another read finds it", async () => {
+  await rememberRun("run", undefined, request());
+  await rememberRun("other", undefined, request());
+  expect(await loadRunEntry("run")).not.toBeNull();
+  expect(await loadRunEntry("other")).not.toBeNull();
+});
+
+it("reads any mode it doesn't know as Ask", async () => {
+  await rememberRun("run", undefined, request({ permissionMode: undefined }));
+  expect((await loadRunEntry("run"))?.permissionMode).toBe("ask");
+});
+
+it("retries when another window saved first, keeping both", async () => {
+  await rememberRun("first", undefined, request());
+  store.conflicts = 2;
+  await rememberRun("second", undefined, request());
+  expect(await loadRunEntry("first")).not.toBeNull();
+  expect(await loadRunEntry("second")).not.toBeNull();
+});
+
+it("forgets runs older than a day", async () => {
+  await rememberRun("old", undefined, request());
+  const now = Date.now();
+  const spy = vi.spyOn(Date, "now").mockReturnValue(now + 25 * 3_600_000);
+  await rememberRun("new", undefined, request());
+  spy.mockRestore();
+  const runs = (store.state as { runs: Record<string, unknown> }).runs;
+  expect(Object.keys(runs)).toEqual(["new"]);
+});

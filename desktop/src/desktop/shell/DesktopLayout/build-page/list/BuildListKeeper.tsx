@@ -1,13 +1,13 @@
 import {
   useNavigationOwner,
   globalScopeKey,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import { ArchiveChatDialog, useArchiveMerged } from "./ArchiveChat";
-import { useBetterTitles } from "./better_titles";
-import { useChatFactsWatch } from "./chat_facts";
+import { useBetterTitles } from "./betterTitles";
+import { useChatFactsWatch } from "./chatFacts";
 import { ChatLimitDialog } from "./ChatLimit";
-import { useHandedSessions } from "./handed_sessions";
-import { useNewChats } from "./new_chats";
+import { useHandedSessions } from "./handedSessions";
+import { useNewChats } from "./newChats";
 import { StartSwarmDialog } from "@/desktop/shell/DesktopLayout/build-page/swarm/StartSwarmDialog";
 
 /**

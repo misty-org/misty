@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { RotateCcw, SquareArrowOutUpRight } from "lucide-react";
-import { IconButton, ListRow, RowGroupSection, RowTools, notify } from "@misty/ui";
-import { replacedBy } from "@misty/work/files/file_versions";
+import { IconButton, ListRow, RowGroupSection, RowTools, notify } from "@misty-ui/desktop";
+import { replacedBy } from "@misty/work/files/fileVersions";
 import { disk } from "@/features/file-access";
 import { formatBytes, formatDate, messageOf } from "@/features/file-manager/format";
 

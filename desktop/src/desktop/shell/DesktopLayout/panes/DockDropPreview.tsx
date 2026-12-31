@@ -1,5 +1,5 @@
 import type { DockDropZone } from "@/features/app-windows";
-import { Surface } from "@misty/ui";
+import { Surface } from "@misty-ui/desktop";
 export function DockDropPreview({ zone }: { zone: DockDropZone }) {
   const position =
     zone === "center"

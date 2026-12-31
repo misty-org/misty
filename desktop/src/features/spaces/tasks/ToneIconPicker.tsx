@@ -9,8 +9,8 @@ import {
   projectIconNames,
   projectIcons,
   tagToneName,
-} from "@misty/ui";
-import { tagToneNumbers } from "@misty/ui/tasks";
+} from "@misty-ui/desktop";
+import { tagToneNumbers } from "@misty-ui/shared/tasks";
 
 /** Picks the icon of a team, a project or a view, and its color. */
 export function ToneIconPicker({

@@ -8,14 +8,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   RenameItemDialog,
-} from "@misty/ui";
-import { askAccess } from "@misty/work/files/library_access";
+} from "@misty-ui/desktop";
+import { askAccess } from "@misty/work/files/libraryAccess";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 import { useLibrary } from "./LibraryProvider";
-import { announceRenamed, fileNameFor } from "./library_names";
-import { kindName, titleOf } from "./library_shelf";
+import { announceRenamed, fileNameFor } from "./libraryNames";
+import { kindName, titleOf } from "./libraryShelf";
 
 /** A change of who can see something, waiting for a yes. */
 export interface Asking {

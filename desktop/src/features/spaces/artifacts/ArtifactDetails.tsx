@@ -16,13 +16,13 @@ import {
   Text,
   useConfirmDelete,
   type PropertyListItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { PlaceRules } from "@/features/permissions";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { isShared } from "@/features/spaces/library/library_shelf";
-import { roomOf } from "@/features/spaces/rooms/room_kinds";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { announceArtifact } from "./artifact_events";
+import { isShared } from "@/features/spaces/library/libraryShelf";
+import { roomOf } from "@/features/spaces/rooms/roomKinds";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { announceArtifact } from "./artifactEvents";
 import {
   artifactKind,
   htmlArtifact,
@@ -31,12 +31,12 @@ import {
   formatArtifactBytes,
   formatArtifactDate,
   formatArtifactRelativeDate,
-} from "./artifact_kinds";
-import type { Artifact, ArtifactVersion } from "./artifact_types";
+} from "./artifactKinds";
+import type { Artifact, ArtifactVersion } from "./artifactTypes";
 import { ArtifactContentPreview } from "./ArtifactContentPreview";
 import { ArtifactVersionDiffDialog } from "./ArtifactVersionDiffDialog";
-import { docTypeMeta } from "./doc_types";
-import { useArtifactThumbs } from "./use_artifact_content";
+import { docTypeMeta } from "./docTypes";
+import { useArtifactThumbs } from "./useArtifactContent";
 import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 
 export interface ArtifactNames {

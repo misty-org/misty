@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FileSearch } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { EmptyState, FramedBar, FramedPage, PaneLoading, SidePanel, Text } from "@misty/ui";
+import {
+  EmptyState,
+  FramedBar,
+  FramedPage,
+  OverflowFadeText,
+  PaneLoading,
+  Portal,
+  SidePanel,
+  Text,
+} from "@misty-ui/desktop";
+import { useWorkspaceViewFocused } from "@/features/app-windows";
 import { ArtifactDetails } from "@/features/spaces/artifacts/ArtifactDetails";
-import { getPendingArtifact } from "@/features/spaces/artifacts/artifact_handoff";
-import { libraryTarget, spaceArtifactsPath } from "@/features/spaces/artifacts/artifacts_route";
-import { useArtifactNames } from "@/features/spaces/artifacts/use_artifact_names";
-import { libraryItemPath } from "@/features/spaces/rooms/room_kinds";
+import { getPendingArtifact } from "@/features/spaces/artifacts/artifactHandoff";
+import { libraryTarget, spaceArtifactsPath } from "@/features/spaces/artifacts/artifactsRoute";
+import { useArtifactNames } from "@/features/spaces/artifacts/useArtifactNames";
+import { libraryItemPath } from "@/features/spaces/rooms/roomKinds";
 import { LibraryHome } from "./LibraryHome";
 import { LibraryHomeBar } from "./LibraryHomeBar";
-import { useHomeView } from "./library_home_view";
+import { useHomeView } from "./libraryHomeView";
 import { LibraryItemBar } from "./LibraryItemBar";
 import {
   LibraryChromeProvider,
@@ -18,8 +28,9 @@ import {
   useLibrary,
 } from "./LibraryProvider";
 import { LibrarySidebar, type LibraryPlace } from "./LibrarySidebar";
+import { useLibrarySidebarHost } from "./librarySidebarHost";
 import { LibraryTrash } from "./LibraryTrash";
-import { warmLibraryAll } from "./library_warmup";
+import { warmLibraryAll } from "./libraryWarmup";
 
 interface LibraryPageProps {
   spaceId: string;
@@ -27,6 +38,11 @@ interface LibraryPageProps {
   itemId?: string;
   /** The editor for it, given the id it was opened under. */
   editor?(id: string): ReactNode;
+  /**
+   * When true, Library claims the shell's unified WorkspaceSidebar via portal instead of rendering
+   * a second inline sidebar under the tab strip.
+   */
+  externalSidebar?: boolean;
 }
 
 /** Something just made opens under a stand-in id, and keeps it so its editor stays put. */
@@ -54,8 +70,12 @@ function useOpenId(itemId: string) {
   return { id: itemId, editorId: itemId, making: null };
 }
 
-function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">) {
-  const { spaceId, shelf, loaded, manages, openHome } = useLibrary();
+function LibraryView({ itemId = "", editor, externalSidebar }: Omit<LibraryPageProps, "spaceId">) {
+  const { spaceId, spaceName, shelf, loaded, manages, openHome } = useLibrary();
+  const focused = useWorkspaceViewFocused();
+  const shellHost = useLibrarySidebarHost((state) => state.host);
+  const claimShellSidebar = Boolean(externalSidebar);
+  const portalTarget = claimShellSidebar && focused ? shellHost : null;
   const navigate = useNavigate();
   const params = new URLSearchParams(useLocation().search);
   const target = libraryTarget(params);
@@ -127,93 +147,120 @@ function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">)
   );
   const panel = item && chrome.panel;
   const pickedHomeItem = place.at === "home" ? shelf.find(home.picked) : undefined;
-  const showHomeDetails = place.at === "home" && home.detailsShown;
+  const showHomeDetails =
+    place.at === "home" && loaded && shelf.items.length > 0 && home.detailsShown;
+  const sidebar = <LibrarySidebar place={place} />;
   return (
-    <FramedPage
-      autoSaveId="library"
-      start={{
-        id: "tree",
-        label: "Resize the library sidebar",
-        width: 264,
-        minWidth: 210,
-        maxWidth: 420,
-        keep: true,
-        content: <LibrarySidebar place={place} />,
-      }}
-      end={
-        panel
-          ? {
-              id: "panel",
-              label: "Resize the side panel",
-              width: 340,
-              minWidth: 280,
-              narrow: "cover",
-              content:
-                panel === "details" ? (
-                  <ArtifactDetails
-                    key={item.id}
-                    artifact={item}
-                    version={pinned}
-                    names={names}
-                    manages={manages(item)}
-                    onClose={() => chrome.setPanel(null)}
+    <>
+      {portalTarget ? <Portal container={portalTarget}>{sidebar}</Portal> : null}
+      <FramedPage
+        autoSaveId="library"
+        headerLine={false}
+        start={
+          claimShellSidebar
+            ? null
+            : {
+                id: "tree",
+                label: "Resize the library sidebar",
+                width: 264,
+                minWidth: 210,
+                maxWidth: 420,
+                keep: true,
+                header: (
+                  <FramedBar
+                    aria-label="Current Space"
+                    size="main"
+                    className="px-2"
+                    start={
+                      <Text
+                        as="h1"
+                        weight="semibold"
+                        size="control"
+                        className="min-w-0 pl-(--ui-icon-inset)"
+                      >
+                        <OverflowFadeText>{spaceName}</OverflowFadeText>
+                      </Text>
+                    }
                   />
-                ) : (
-                  <div ref={setSide} className="h-full min-h-0" />
                 ),
-            }
-          : showHomeDetails
-            ? {
-                id: "details",
-                label: "Resize library details",
-                width: 360,
-                minWidth: 280,
-                narrow: pickedHomeItem ? "cover" : "hide",
-                content: pickedHomeItem ? (
-                  <ArtifactDetails
-                    key={pickedHomeItem.id}
-                    artifact={pickedHomeItem}
-                    names={names}
-                    manages={manages(pickedHomeItem)}
-                    onClose={() => home.setDetailsShown(false)}
-                  />
-                ) : (
-                  <SidePanel
-                    label="Library details"
-                    name="Details"
-                    onClose={() => home.setDetailsShown(false)}
-                  >
-                    <EmptyState icon={FileSearch} line="Select an item" />
-                  </SidePanel>
-                ),
+                content: sidebar,
               }
-            : null
-      }
-      header={
-        item && itemId ? (
-          <LibraryItemBar key={item.id} item={item} chrome={chrome} toolsRef={setBar} />
-        ) : place.at === "trash" ? (
-          <FramedBar
-            start={
-              <Text size="page" weight="semibold" tone="bright">
-                Trash
-              </Text>
-            }
-          />
-        ) : (
-          <LibraryHomeBar home={home} />
-        )
-      }
-    >
-      {body}
-    </FramedPage>
+        }
+        end={
+          panel
+            ? {
+                id: "panel",
+                label: "Resize the side panel",
+                width: 340,
+                minWidth: 280,
+                narrow: "cover",
+                content:
+                  panel === "details" ? (
+                    <ArtifactDetails
+                      key={item.id}
+                      artifact={item}
+                      version={pinned}
+                      names={names}
+                      manages={manages(item)}
+                      onClose={() => chrome.setPanel(null)}
+                    />
+                  ) : (
+                    <div ref={setSide} className="h-full min-h-0" />
+                  ),
+              }
+            : showHomeDetails
+              ? {
+                  id: "details",
+                  label: "Resize library details",
+                  width: 340,
+                  minWidth: 280,
+                  narrow: pickedHomeItem ? "cover" : "hide",
+                  content: pickedHomeItem ? (
+                    <ArtifactDetails
+                      key={pickedHomeItem.id}
+                      artifact={pickedHomeItem}
+                      names={names}
+                      manages={manages(pickedHomeItem)}
+                      onClose={() => home.setDetailsShown(false)}
+                    />
+                  ) : (
+                    <SidePanel
+                      label="Library details"
+                      name="Details"
+                      onClose={() => home.setDetailsShown(false)}
+                    >
+                      <EmptyState icon={FileSearch} line="Select an item" />
+                    </SidePanel>
+                  ),
+                }
+              : null
+        }
+        header={
+          item && itemId ? (
+            <LibraryItemBar key={item.id} item={item} chrome={chrome} toolsRef={setBar} />
+          ) : place.at === "trash" ? (
+            <FramedBar
+              start={
+                <Text size="page" weight="semibold" tone="bright">
+                  Trash
+                </Text>
+              }
+            />
+          ) : (
+            <LibraryHomeBar home={home} />
+          )
+        }
+      >
+        {body}
+      </FramedPage>
+    </>
   );
 }
 
-export function LibraryPage({ spaceId, itemId, editor }: LibraryPageProps) {
+export function LibraryPage({ spaceId, itemId, editor, externalSidebar }: LibraryPageProps) {
   return (
     <LibraryProvider key={spaceId} spaceId={spaceId}>
-      <LibraryView itemId={itemId} editor={editor} />
+      <LibraryView itemId={itemId} editor={editor} externalSidebar={externalSidebar} />
     </LibraryProvider>
   );
 }

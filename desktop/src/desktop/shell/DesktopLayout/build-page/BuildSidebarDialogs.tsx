@@ -1,13 +1,13 @@
 import { type Ref, useImperativeHandle, useState } from "react";
-import { ConfirmDeleteDialog } from "@misty/ui";
+import { ConfirmDeleteDialog } from "@misty-ui/desktop";
 import { AddProjectDialog } from "./AddProjectDialog";
-import { removeThreadsForFolder, updateBuildThread, type BuildThread } from "./build_threads";
+import { removeThreadsForFolder, updateBuildThread, type BuildThread } from "./buildThreads";
 import { DeleteBuildThreadDialog, RenameBuildItemDialog } from "./BuildThreadDialogs";
 import {
   removeLocalRepository,
   updateLocalRepository,
   type LocalRepositoryEntry,
-} from "./repository_registry";
+} from "./repositoryRegistry";
 
 export type BuildSidebarDialogsHandle = {
   openAdd(): void;

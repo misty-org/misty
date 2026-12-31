@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useMergedTitlebar, windowChromeInsets } from "./use_merged_titlebar";
+import { useMergedTitlebar, windowChromeInsets } from "./useMergedTitlebar";
 
 function Shell({ toolbar = true, enabled = true }: { toolbar?: boolean; enabled?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);

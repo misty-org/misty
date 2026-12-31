@@ -18,10 +18,10 @@ import {
   SettingsRow,
   Text,
   Textarea,
-} from "@misty/ui";
-import { pickPaths } from "@/shared/lib/file_pick";
+} from "@misty-ui/desktop";
+import { pickPaths } from "@/shared/lib/filePick";
 import { errorText } from "@/shared/lib/format";
-import { skillSlugOf, type ImportSkillsResult, type ManagedSkillRecord } from "./skill_management";
+import { skillSlugOf, type ImportSkillsResult, type ManagedSkillRecord } from "./skillManagement";
 
 type AddSkillMode = "import" | "write";
 

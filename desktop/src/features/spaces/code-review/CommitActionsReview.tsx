@@ -6,13 +6,13 @@ import {
   notify,
   type GitCommitActions,
   type GitCommitActionDialogProps,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   repositoryCommitAPI,
   type GitCommitState,
   type GitCommitChange,
-} from "@/features/agents/project_repository";
-import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+} from "@/features/agents/projectRepository";
+import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkoutUpdates";
 
 type Review = {
   expected: GitCommitState;

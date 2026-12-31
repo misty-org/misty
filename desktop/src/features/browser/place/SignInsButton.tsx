@@ -8,7 +8,7 @@ import {
   PopoverTrigger,
   Switch,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { SiteMark } from "./SiteMark";
 import { useSignIns } from "./signins";
 

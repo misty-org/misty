@@ -4,7 +4,7 @@ import {
   expectWorkspaceShell,
   selectWorkspaceShell,
   type useWorkspaceShells,
-} from "./workspace_terminals";
+} from "./workspaceTerminals";
 
 /** The Toolkit's Terminal: the workspace's own shells. */
 export function workspaceTerminalTool({

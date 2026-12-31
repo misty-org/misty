@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, CodeBlock, Disclosure, EmptyState, RowGroupSection, Text } from "@misty/ui";
+import {
+  Button,
+  CodeBlock,
+  Disclosure,
+  EmptyState,
+  RowGroupSection,
+  Text,
+} from "@misty-ui/desktop";
 import {
   machineProcesses,
   processOutput,
@@ -7,7 +14,7 @@ import {
   type MachineProcess,
 } from "@misty/work/build/machines";
 import { errorText } from "@/shared/lib/format";
-import { useMachineAction, useMachineRead, type MachineChat } from "./use_machine";
+import { useMachineAction, useMachineRead, type MachineChat } from "./useMachine";
 
 const KEPT_OUTPUT = 100_000;
 

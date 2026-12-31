@@ -1,8 +1,8 @@
 import { Smile, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useMyPresence, useStatusStore, type ChosenStatus } from "@/features/presence";
-import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
-import { reactionPicker } from "@/shared/lib/reaction_picker";
+import { useDoNotDisturb } from "@/shared/lib/doNotDisturb";
+import { reactionPicker } from "@/shared/lib/reactionPicker";
 import {
   Button,
   Dialog,
@@ -25,10 +25,11 @@ import {
   notify,
   OptionSelect,
   PresenceDot,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 const choices: { value: ChosenStatus["chosen"]; label: string }[] = [
   { value: "online", label: "Online" },
+  { value: "idle", label: "Idle" },
   { value: "dnd", label: "Do not disturb" },
   { value: "invisible", label: "Invisible" },
 ];
@@ -177,13 +178,12 @@ export function useStatusMirror() {
 
 export function StatusSubmenu(props: { onCustomStatus(): void }) {
   const mine = useStatusStore((state) => state.mine);
-  const presence = useMyPresence();
   const shown = useMyShownPresence();
   const custom = useMyCustomStatus();
   return (
     <MenuSubmenu icon={<PresenceDot presence={shown} />} label={presenceLabel[shown]}>
       <MenuRadioGroup
-        value={presence === "idle" ? "online" : mine.chosen}
+        value={mine.chosen}
         onValueChange={(value) => {
           const chosen = choices.find((choice) => choice.value === value)?.value;
           if (chosen && chosen !== mine.chosen)

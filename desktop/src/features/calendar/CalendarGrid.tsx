@@ -5,14 +5,17 @@ import {
   ErrorState,
   PaneLoading,
   type DayString,
-} from "@misty/ui";
-import type { CalendarEventRecord } from "@misty/work/calendar/calendar_types";
-import type { CalendarGridViewData } from "./calendar_grid_adapter";
-import { repeatDayOf } from "./calendar_repeats";
-import { useCalendarStore } from "./calendar_store";
-import { stepFrom, type CalendarLook } from "./calendar_view";
+} from "@misty-ui/desktop";
+import type { CalendarEventRecord } from "@misty/work/calendar/calendarTypes";
+import type { CalendarGridViewData } from "./calendarGridAdapter";
+import { repeatDayOf } from "./calendarRepeats";
+import { useCalendarStore } from "./calendarStore";
+import { stepFrom, type CalendarLook } from "./calendarView";
 
-type SharedItems = Omit<ComponentProps<typeof CalendarMonthGrid>, "month"> &
+type SharedItems = Omit<
+  ComponentProps<typeof CalendarMonthGrid>,
+  "month" | "weekStart" | "weekNumbers"
+> &
   Omit<ComponentProps<typeof CalendarWeekGrid>, "weekStart" | "days">;
 
 /** The days themselves: a month of them, or the hours of a few. */
@@ -22,6 +25,7 @@ export function CalendarGrid({
   day,
   range,
   grid,
+  onLook,
   onOpen,
   onGo,
   onComplete,
@@ -32,6 +36,7 @@ export function CalendarGrid({
   day: DayString;
   range: { from: DayString; days: number };
   grid: CalendarGridViewData;
+  onLook(change: Partial<CalendarLook>): void;
   onOpen(gridId: string): void;
   onGo(day: DayString): void;
   onComplete(item: CalendarEventRecord, completed: boolean, repeatDay: DayString | null): void;
@@ -52,7 +57,15 @@ export function CalendarGrid({
       />
     );
   if (loading && events.length === 0 && !settings) return <PaneLoading label="Calendar" />;
-  if (look.view === "month") return <CalendarMonthGrid {...items} month={day} />;
+  if (look.view === "month")
+    return (
+      <CalendarMonthGrid
+        {...items}
+        month={day}
+        weekStart={look.weekStart}
+        weekNumbers={look.weekNumbers}
+      />
+    );
   return (
     <CalendarWeekGrid
       {...items}
@@ -61,6 +74,10 @@ export function CalendarGrid({
       days={range.days}
       usableHours={grid.usableHours}
       shadeHours={look.shadeHours}
+      zones={look.zones}
+      hourSize={look.hourSize}
+      allDayFolded={look.allDayFolded}
+      onAllDayFolded={(allDayFolded) => onLook({ allDayFolded })}
       showShortfalls={false}
       startHour={0}
       endHour={24}

@@ -41,15 +41,13 @@ Your group talks through a trip, an event or a launch in a Space. Your agent tur
 - **Hub.** Everything you set up for your agents and computers: skills, MCP servers, devices, storage and Git.
 - **Mobile.** Follow work, start it and answer approvals from your phone.
 
-The [system map](docs/system-map.svg) shows how the parts fit together.
-
 ## Install
 
 There's no public download yet. Until the first beta is on [Releases](https://github.com/misty-org/misty/releases), build Misty from source with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contributing & Help Wanted
 
-We're actively looking for contributors and design-minded builders, especially **React/TypeScript UI engineers** (`@misty/ui` + Desktop), **Rust/Tauri systems engineers**, and **product designers**.
+We're actively looking for contributors and design-minded builders, especially **React/TypeScript UI engineers** (`@misty-ui/desktop` + Desktop), **Rust/Tauri systems engineers**, and **product designers**.
 
 1. Browse open [`good first issue`](https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) issues.
 2. Follow [CONTRIBUTING.md](CONTRIBUTING.md) to get a local build running in ~10 minutes.
@@ -58,7 +56,7 @@ We're actively looking for contributors and design-minded builders, especially *
 ## Repositories
 
 - [`misty`](https://github.com/misty-org/misty): The desktop app (Tauri and React) and the phone app (React Native)
-- [`misty-ui`](https://github.com/misty-org/misty-ui): Shared React + Tailwind v4 design system (`@misty/ui`)
+- [`misty-ui`](https://github.com/misty-org/misty-ui): Shared React + Tailwind v4 design system (`@misty-ui/desktop`)
 - [`misty-server`](https://github.com/misty-org/misty-server): Self-hostable sync, Spaces, and realtime server
 
 Misty is open source under [AGPL-3.0-or-later](LICENSE).

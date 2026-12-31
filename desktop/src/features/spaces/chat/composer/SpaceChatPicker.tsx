@@ -1,11 +1,11 @@
-import { notify } from "@misty/ui";
+import { notify } from "@misty-ui/desktop";
 import { useEffect, useRef } from "react";
 import type { MistyPickerSource } from "@/features/file-access";
 import type { SpaceMessageArtifact } from "@/features/spaces/api/dto/entities";
 import { ArtifactPickerDialog } from "@/features/spaces/artifacts/ArtifactPickerDialog";
-import { pickPaths } from "@/shared/lib/file_pick";
+import { pickPaths } from "@/shared/lib/filePick";
 import { errorText } from "@/shared/lib/format";
-import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/upload_limits";
+import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/uploadLimits";
 
 export function SpaceChatPicker({
   spaceId,

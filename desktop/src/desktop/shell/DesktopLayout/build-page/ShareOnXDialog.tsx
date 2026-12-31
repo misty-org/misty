@@ -14,8 +14,8 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+} from "@misty-ui/desktop";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 
 interface SharePayload {
   title: string;

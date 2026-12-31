@@ -1,6 +1,6 @@
-import { ContextRing } from "@misty/ui";
+import { ContextRing } from "@misty-ui/desktop";
 import { UsageGlance } from "@/features/agents/context-panel/ActivitySessionSections";
-import { useChatUsage, useContextBreakdown } from "@/features/agents/context-panel/chat_session";
+import { useChatUsage, useContextBreakdown } from "@/features/agents/context-panel/chatSession";
 
 /**
  * What a chat has used, in every composer's bar: how full the context is, and pressed, that

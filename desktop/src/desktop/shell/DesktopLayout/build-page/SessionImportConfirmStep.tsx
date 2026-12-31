@@ -8,9 +8,9 @@ import {
   OptionSelect,
   RowGroup,
   Text,
-} from "@misty/ui";
-import type { CliSessionFolderGroup } from "@/native/session_import";
-import { normalizeRepositoryPath } from "./repository_registry";
+} from "@misty-ui/desktop";
+import type { CliSessionFolderGroup } from "@/native/sessionImport";
+import { normalizeRepositoryPath } from "./repositoryRegistry";
 
 export const KEEP_ORIGINAL_TARGET = "__keep_original__";
 

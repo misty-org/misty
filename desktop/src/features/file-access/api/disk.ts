@@ -1,5 +1,5 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { invoke } from "@/shared/platform/native_invoke";
+import { invoke } from "@/shared/platform/nativeInvoke";
 import type { FileOps } from "./ops";
 import type {
   ArchiveLook,

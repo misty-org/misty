@@ -352,6 +352,7 @@ pub(crate) fn start_with(
             remote.handle_frame(frame);
         }));
     }
+    remote.start_abilities_refresh_loop();
     let host = Arc::new(Host {
         paths,
         policy,
@@ -536,6 +537,7 @@ impl Host {
                 self.clients.insert(id, client.clone());
                 if hello == Some(ClientKind::App) {
                     self.remote.sweep_wakes(false);
+                    self.remote.tell_abilities();
                 }
             }
             match handled {
@@ -555,6 +557,7 @@ impl Host {
         self.clients.remove(id);
         if self.clients.apps() == 0 {
             self.remote.apps_gone();
+            self.remote.tell_abilities();
         }
         self.terminals.client_gone(id);
         self.processes.client_gone(id);

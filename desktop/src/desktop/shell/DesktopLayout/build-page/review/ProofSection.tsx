@@ -16,7 +16,7 @@ import {
   RowGroupStack,
   Text,
   type RowState,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   chatProof,
   proofOutput,
@@ -31,7 +31,7 @@ import {
   type ProofPicture,
 } from "@misty/work/build/proof";
 import { errorText } from "@/shared/lib/format";
-import { useReviewAction, useReviewChat, useReviewRead, type ReviewChat } from "./use_review";
+import { useReviewAction, useReviewChat, useReviewRead, type ReviewChat } from "./useReview";
 
 const CHANGED = "The code changed since";
 

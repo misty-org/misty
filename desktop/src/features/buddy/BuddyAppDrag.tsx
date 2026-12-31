@@ -1,5 +1,5 @@
 import { AlertTriangle, ExternalLink, FolderOpen, RotateCcw } from "lucide-react";
-import { Button, DraggableAppTile, Surface, Text } from "@misty/ui";
+import { Button, DraggableAppTile, Surface, Text } from "@misty-ui/desktop";
 
 /** The running app as macOS knows it, which is what a person drags into System Settings. */
 export interface BuddyAppIdentity {

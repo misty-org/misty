@@ -1,8 +1,8 @@
 import type { FileItem } from "@/features/file-manager/model";
-import { diskSource } from "./disk_source";
-import { cloudSource, remoteSource } from "./remote_source";
-import type { FileSourceAdapter, SourceKind } from "./source_types";
-import { trashSource } from "./trash_source";
+import { diskSource } from "./diskSource";
+import { cloudSource, remoteSource } from "./remoteSource";
+import type { FileSourceAdapter, SourceKind } from "./sourceTypes";
+import { trashSource } from "./trashSource";
 
 const adapters: Record<SourceKind, FileSourceAdapter> = {
   disk: diskSource,
@@ -24,7 +24,7 @@ export function bySource(items: FileItem[]): [FileSourceAdapter, FileItem[]][] {
   return [...groups];
 }
 
-export { diskFolder } from "./disk_source";
-export { listTrash } from "./trash_source";
-export { createInSource } from "./remote_source";
-export { failuresOf, type FileSourceAdapter } from "./source_types";
+export { diskFolder } from "./diskSource";
+export { listTrash } from "./trashSource";
+export { createInSource } from "./remoteSource";
+export { failuresOf, type FileSourceAdapter } from "./sourceTypes";

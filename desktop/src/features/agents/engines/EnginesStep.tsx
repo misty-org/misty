@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { OFFERED_ENGINES, type EngineId } from "@/features/engine-config/channels";
-import { DisclosureButton, ListCard } from "@misty/ui";
+import { DisclosureButton, ListCard } from "@misty-ui/desktop";
 import { EngineSetupRow, type EngineSetupState } from "./EngineSetupRow";
 
 const FEATURED_ENGINES: readonly EngineId[] = ["claude", "codex", "agy"];

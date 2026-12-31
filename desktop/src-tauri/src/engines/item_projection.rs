@@ -24,6 +24,8 @@ struct ToolSeen {
 #[derive(Default)]
 pub(crate) struct Projector {
     texts: HashMap<ItemId, usize>,
+    /// What helpers say and think.
+    inside: HashSet<ItemId>,
     tools: HashMap<ItemId, ToolSeen>,
     helpers: HashMap<ItemId, bool>,
     natives: HashMap<ItemId, String>,
@@ -37,6 +39,11 @@ pub(crate) struct Projector {
 fn tool_name(item: &Item) -> String {
     match &item.body {
         ItemBody::Command { .. } => "Bash".into(),
+        ItemBody::Tool {
+            name,
+            server: Some(server),
+            ..
+        } if !server.is_empty() && !name.starts_with("mcp__") => format!("mcp__{server}__{name}"),
         ItemBody::Tool { name, .. } => name.clone(),
         ItemBody::FileChange { .. } => "apply_patch".into(),
         ItemBody::Search { .. } => "web_search".into(),
@@ -96,6 +103,19 @@ fn tool_result(item: &Item) -> Value {
     }
 }
 
+/// The words of an answer, which some tools give as a list of blocks.
+fn content_text(content: &Value) -> String {
+    match content {
+        Value::String(text) => text.clone(),
+        Value::Array(blocks) => blocks
+            .iter()
+            .filter_map(|block| block["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
 fn output_text(item: &Item) -> String {
     match &item.body {
         ItemBody::Command { output, .. } => output.clone().unwrap_or_default(),
@@ -104,7 +124,7 @@ fn output_text(item: &Item) -> String {
             ..
         } => match output {
             Value::String(text) => text.clone(),
-            other => other["content"].as_str().unwrap_or("").to_owned(),
+            other => content_text(other.get("content").unwrap_or(other)),
         },
         _ => String::new(),
     }
@@ -283,6 +303,9 @@ impl Projector {
                     DeltaField::Reasoning => "thinking",
                     _ => return Vec::new(),
                 };
+                if self.inside.contains(&delta.item_id) {
+                    return Vec::new();
+                }
                 *self.texts.entry(delta.item_id.clone()).or_default() += delta.chunk.len();
                 vec![payload(kind, json!(delta.chunk))]
             }
@@ -321,6 +344,13 @@ impl Projector {
             self.natives.insert(item.id.clone(), native.id().to_owned());
         }
         let inner = match &item.body {
+            // What a helper says and thinks stays with it, and isn't part of the answer.
+            ItemBody::AssistantMessage { .. } | ItemBody::Reasoning { .. }
+                if item.parent_id.is_some() =>
+            {
+                self.inside.insert(item.id.clone());
+                Vec::new()
+            }
             ItemBody::AssistantMessage { text, .. } | ItemBody::Reasoning { text, .. } => {
                 let sent = self.texts.entry(item.id.clone()).or_default();
                 if text.len() <= *sent || !text.is_char_boundary(*sent) {
@@ -394,6 +424,7 @@ impl Projector {
                                 "requestId": request_id,
                                 "toolUseId": item.native.as_ref().map(|native| native.id()),
                                 "input": { "questions": questions },
+                                "goesOn": item.status != ItemStatus::Waiting,
                             }),
                         )]
                     } else {
@@ -486,7 +517,13 @@ impl Projector {
                 )),
                 None => {
                     let result = tool_result(item);
-                    out.push(tool_row(&name, None, Some(&result), &wire));
+                    let mut row = tool_row(&name, None, Some(&result), &wire);
+                    if let ItemBody::Tool { pictures, .. } = &item.body {
+                        if !pictures.is_empty() {
+                            row.data["pictures"] = json!(pictures);
+                        }
+                    }
+                    out.push(row);
                 }
             }
         }

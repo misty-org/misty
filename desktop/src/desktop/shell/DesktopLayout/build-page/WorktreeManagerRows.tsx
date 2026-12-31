@@ -23,11 +23,11 @@ import {
   Text,
   Tooltip,
   notify,
-} from "@misty/ui";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { buildThreadPath } from "./build_threads";
-import { workspaceThreadPath } from "./workspaces/workspace_thread";
-import type { RepoWorktreeGroup, WorktreeItemView } from "./worktree_inventory";
+} from "@misty-ui/desktop";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { buildThreadPath } from "./buildThreads";
+import { workspaceThreadPath } from "./workspaces/workspaceThread";
+import type { RepoWorktreeGroup, WorktreeItemView } from "./worktreeInventory";
 import { prChipTone, worktreeBadgeTone } from "./WorktreeSweepSteps";
 import { failureText, revealWorktree } from "./worktrees";
 

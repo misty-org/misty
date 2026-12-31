@@ -17,11 +17,9 @@ import {
   PopoverTrigger,
   Text,
   WorkspaceToolbar,
-} from "@misty/ui";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
+} from "@misty-ui/desktop";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
 import { platform } from "@/shared/platform/os";
-import { useSignedInEngines } from "@/features/agents";
-import { useBotsStore } from "@/features/sessions";
 import { useShortcutLabel } from "@/features/shortcuts";
 import {
   BuddyPanelButton,
@@ -31,7 +29,7 @@ import { InboxButton } from "@/desktop/shell/DesktopLayout/inbox/InboxButton";
 import { PageAgentsButton } from "@/desktop/shell/DesktopLayout/page-agents/PageAgentsButton";
 import { SidebarNav } from "@/desktop/shell/DesktopLayout/navbar/SidebarNav";
 import { SpaceSwitcher } from "@/desktop/shell/DesktopLayout/navbar/SpaceSwitcher";
-import { useSearchDialog } from "@/desktop/shell/DesktopLayout/search/search_store";
+import { useSearchDialog } from "@/desktop/shell/DesktopLayout/search/searchStore";
 import {
   type PresencePlace,
   setViewingPlace,
@@ -42,7 +40,8 @@ import {
   useWindowSpace,
 } from "@/features/spaces";
 import { useUserStore } from "@/features/account/core";
-import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
+import { useToolbarCrew } from "./useToolbarCrew";
 import { windowsCaptionSlotId } from "./WindowsTitlebarControls";
 
 function presencePlaceFromRoute(route: string): { place: PresencePlace; itemId: string } | null {
@@ -127,12 +126,7 @@ export function WindowBar(props: {
   const onlineOthers = (presence ?? []).filter((viewer) => viewer.user_id !== meId);
   const side = props.side ?? "left";
   const searchShortcut = useShortcutLabel("app.command_palette");
-  const signedInEngines = useSignedInEngines();
-  const botsById = useBotsStore((state) => state.botsById);
-  const botWalkers = Object.values(botsById)
-    .filter((b) => !b.archived)
-    .map((b) => (b.avatar ? `bot:${b.botId}:${b.avatar}` : `bot:${b.botId}`));
-  const walkers = [...signedInEngines.map((id) => `engine:${id}`), ...botWalkers];
+  const walkers = useToolbarCrew();
 
   return (
     <WorkspaceToolbar

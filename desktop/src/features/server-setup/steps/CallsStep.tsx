@@ -6,11 +6,11 @@ import {
   StateMark,
   StepPage,
   type StateMarkKind,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Problems } from "@/features/server-setup/Problems";
-import type { CheckFacts } from "@/features/server-setup/server_wizard";
-import type { SetupStepProps } from "@/features/server-setup/setup_step_props";
-import { useServerCheck } from "@/features/server-setup/use_server_check";
+import type { CheckFacts } from "@/features/server-setup/serverWizard";
+import type { SetupStepProps } from "@/features/server-setup/setupStepProps";
+import { useServerCheck } from "@/features/server-setup/useServerCheck";
 
 type PortState = CheckFacts["calls"]["ports"][number]["state"];
 

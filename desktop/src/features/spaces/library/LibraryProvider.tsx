@@ -8,30 +8,30 @@ import {
   type RefObject,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import { notify, useConfirmDelete } from "@misty/ui";
+import { notify, useConfirmDelete } from "@misty-ui/desktop";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { useArtifactManage } from "@/features/spaces/artifacts/artifact_access";
+import { useArtifactManage } from "@/features/spaces/artifacts/artifactAccess";
 import {
   announceArtifact,
   announceArtifactDeleted,
-} from "@/features/spaces/artifacts/artifact_events";
+} from "@/features/spaces/artifacts/artifactEvents";
 import type {
   Artifact,
   ArtifactDocType,
   ArtifactPlace,
-} from "@/features/spaces/artifacts/artifact_types";
-import { useLibraryUpload } from "@/features/spaces/artifacts/use_library_upload";
-import { loadSpaceArtifacts } from "@/features/spaces/artifacts/use_space_artifacts";
-import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifacts_route";
-import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { libraryItemPath } from "@/features/spaces/rooms/room_kinds";
+} from "@/features/spaces/artifacts/artifactTypes";
+import { useLibraryUpload } from "@/features/spaces/artifacts/useLibraryUpload";
+import { loadSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
+import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifactsRoute";
+import { useSpaceCan } from "@/features/spaces/roles/useSpaceRoles";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { libraryItemPath } from "@/features/spaces/rooms/roomKinds";
 import { useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 import { LibraryDialogs, type Asking } from "./LibraryDialogs";
 import { LibraryDiskSyncDialog } from "./LibraryDiskSyncDialog";
-import { toggleFavorite, unfoldNotebook, useFavorites } from "./library_memory";
-import { startLibraryItem, type NewKind, type NewPlace } from "./library_new";
-import { isShared, placeBefore, titleOf, useShelf, type Shelf } from "./library_shelf";
+import { toggleFavorite, unfoldNotebook, useFavorites } from "./libraryMemory";
+import { startLibraryItem, type NewKind, type NewPlace } from "./libraryNew";
+import { isShared, placeBefore, titleOf, useShelf, type Shelf } from "./libraryShelf";
 
 export interface PlaceChange {
   shared?: boolean;
@@ -238,7 +238,7 @@ export function LibraryProvider({ spaceId, children }: { spaceId: string; childr
     try {
       announceArtifact(await artifactsAPI.setTrashed(spaceId, item.id, true));
       notify({
-        message: `${titleOf(item)} moved to Trash${pages ? ` with ${plural(pages, "page")}` : ""}.`,
+        message: `${titleOf(item)} moved to Trash${pages ? ` with ${plural(pages, "note")}` : ""}.`,
         action: { label: "Undo", onSelect: () => void restore(item) },
       });
     } catch (cause) {

@@ -9,13 +9,13 @@ import {
   MenuTrigger,
   PathLine,
   RowActions,
-} from "@misty/ui";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { docTypeMeta } from "@/features/spaces/artifacts/doc_types";
-import { roomOf } from "@/features/spaces/rooms/room_kinds";
+} from "@misty-ui/desktop";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { docTypeMeta } from "@/features/spaces/artifacts/docTypes";
+import { roomOf } from "@/features/spaces/rooms/roomKinds";
 import { useLibrary, type LibraryChrome } from "./LibraryProvider";
 import { AccessRows, ItemIcon, ItemMenu } from "./LibraryMenus";
-import { isShared, titleOf } from "./library_shelf";
+import { isShared, titleOf } from "./libraryShelf";
 
 /** The open page's own rows, asked for as the menu opens. */
 const PageRows = ({ chrome }: { chrome: LibraryChrome }) => chrome.menu.current?.() ?? null;
@@ -37,7 +37,7 @@ export function LibraryItemBar(props: {
   return (
     <FramedBar
       className="lib-item-row group/row"
-      aria-label="Page"
+      aria-label="Note"
       start={
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <PathLine

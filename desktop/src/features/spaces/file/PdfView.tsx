@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { PaneLoading } from "@misty/ui";
+import { PaneLoading } from "@misty-ui/desktop";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 
 const MOST_WIDTH = 960;
 

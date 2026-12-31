@@ -1,21 +1,23 @@
-import { Button, Field, GroupRow, PaneLoading, RowGroup, Text } from "@misty/ui-native";
+import { Button, Field, GroupRow, PaneLoading, RowGroup, Text } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { UsersRound } from "lucide-react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { ProofField } from "@/account/Proof";
-import { useAttempt, useLoad } from "@/account/use_attempt";
+import { useAttempt, useLoad } from "@/account/useAttempt";
 import { longDate } from "@/account/words";
-import { client, useAccount } from "@/model/account_store";
-import type { OwnedSpace, Proof } from "@/model/account_types";
+import { client, useAccount } from "@/model/accountStore";
+import type { OwnedSpace, Proof } from "@/model/accountTypes";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
 const word = "DELETE";
 
 /** Deletes the account. Spaces the person owns come first, since other people are in them. */
-export function DeleteAccountScreen({ navigation }: NativeStackScreenProps<Pages, "DeleteAccount">) {
+export function DeleteAccountScreen({
+  navigation,
+}: NativeStackScreenProps<Pages, "DeleteAccount">) {
   const forget = useAccount((state) => state.forget);
   const [owned, setOwned] = useState<OwnedSpace[]>();
   const load = useCallback(async () => setOwned(await client.ownedSpaces()), []);
@@ -50,9 +52,18 @@ export function DeleteAccountScreen({ navigation }: NativeStackScreenProps<Pages
   if (owned.length)
     return (
       <SettingsPage title="Delete account" onBack={navigation.goBack}>
-        <Text className="px-4">Hand over or delete the Spaces you own first. Other people may still be using them.</Text>
+        <Text className="px-4">
+          Hand over or delete the Spaces you own first. Other people may still be using them.
+        </Text>
         <RowGroup note="Make someone else its owner under People, or delete it at the end of its settings.">
-          {owned.map((space) => <GroupRow key={space.id} label={space.name} icon={UsersRound} onPress={() => navigation.navigate("Space", { id: space.id })} />)}
+          {owned.map((space) => (
+            <GroupRow
+              key={space.id}
+              label={space.name}
+              icon={UsersRound}
+              onPress={() => navigation.navigate("Space", { id: space.id })}
+            />
+          ))}
         </RowGroup>
       </SettingsPage>
     );
@@ -60,11 +71,31 @@ export function DeleteAccountScreen({ navigation }: NativeStackScreenProps<Pages
     <SettingsPage
       title="Delete account"
       onBack={navigation.goBack}
-      foot={<Button size="lg" variant="danger" label="Delete my account" busy={busy} disabled={!ready} onPress={remove} />}
+      foot={
+        <Button
+          size="lg"
+          variant="danger"
+          label="Delete my account"
+          busy={busy}
+          disabled={!ready}
+          onPress={remove}
+        />
+      }
     >
       <View className="gap-5 px-3">
-        <Text className="px-1">Your profile, files and Space memberships are removed after 30 days. You're signed out everywhere right away, and this can't be undone.</Text>
-        <Field label={`Type ${word} to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" />
+        <Text className="px-1">
+          Your profile, files and Space memberships are removed after 30 days. You're signed out
+          everywhere right away, and this can't be undone.
+        </Text>
+        <Field
+          label={`Type ${word} to confirm`}
+          value={typed}
+          onChangeText={setTyped}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          spellCheck={false}
+          autoComplete="off"
+        />
         <ProofField
           proof={proof}
           onProof={(next) => {

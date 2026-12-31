@@ -1,4 +1,4 @@
-import type { RunContextOfChat as RunContext } from "@/features/agents/tools/run_contexts";
+import type { RunContextOfChat as RunContext } from "@/features/agents/tools/runContexts";
 
 export function notebookKey(runId: string, context: RunContext): string {
   const key = context.notebookKey?.trim();

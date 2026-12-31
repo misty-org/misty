@@ -7,7 +7,7 @@ import {
   type CollectionColumn,
   type CollectionItem,
   type ColumnBrowserRow,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   FileNameIcon,
   frameUrl,
@@ -15,9 +15,9 @@ import {
   sourceThumbnailUrl,
   thumbnailUrl,
 } from "@/features/file-access";
-import { addedMsOf, tagsText } from "./date_added";
+import { addedMsOf, tagsText } from "./dateAdded";
 import { formatBytes, formatDate, isPictured, kindOf } from "@/features/file-manager/format";
-import { isMac } from "@/features/file-manager/key_labels";
+import { isMac } from "@/features/file-manager/keyLabels";
 import { isOnlineOnly, itemShape, type FileItem } from "@/features/file-manager/model";
 
 const THUMBNAIL_PX = 256;

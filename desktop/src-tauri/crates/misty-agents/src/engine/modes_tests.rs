@@ -51,6 +51,14 @@ fn the_offered_modes_follow_what_each_engine_enforces() {
         [Supervised, AcceptEdits, FullAccess]
     );
     assert_eq!(
+        support_for(EngineKind::MUSE, true, &[]).offered,
+        [Supervised, AcceptEdits, Auto, FullAccess]
+    );
+    assert_eq!(
+        support_for(EngineKind::MUSE, false, &[]).offered,
+        [Supervised, AcceptEdits, Auto]
+    );
+    assert_eq!(
         support_for(EngineKind::ACP, true, &[]).offered,
         [Supervised]
     );
@@ -182,6 +190,25 @@ fn native_controls_per_engine() {
             mode_id: "auto".into(),
             sandbox: true
         })
+    );
+    let muse = support_for(EngineKind::MUSE, true, &[]);
+    assert_eq!(
+        native(EngineKind::MUSE, MistyMode::Supervised, &muse, &[], &[]),
+        Some(NativeMode::Asking {
+            asks: true,
+            value: None
+        })
+    );
+    assert_eq!(
+        native(EngineKind::MUSE, MistyMode::FullAccess, &muse, &[], &[]),
+        Some(NativeMode::Asking {
+            asks: false,
+            value: None
+        })
+    );
+    assert_eq!(
+        native(EngineKind::MUSE, MistyMode::Plan, &muse, &[], &[]),
+        None
     );
     let modes = vec!["acceptEdits".to_string()];
     let acp = support(

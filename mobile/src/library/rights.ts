@@ -1,8 +1,8 @@
-import { spaceCan } from "@misty/work/spaces/space_rights";
-import { useChats } from "@/model/chat_store";
-import type { LibraryFile } from "@/model/library_types";
-import { useSpaces } from "@/model/space_store";
-import { useAccount } from "@/model/account_store";
+import { spaceCan } from "@misty/work/spaces/spaceRights";
+import { useChats } from "@/model/chatStore";
+import type { LibraryFile } from "@/model/libraryTypes";
+import { useSpaces } from "@/model/spaceStore";
+import { useAccount } from "@/model/accountStore";
 
 /** What this person may do in a Space's Library. The server checks it again. */
 export function useLibraryRights(spaceId: string | undefined) {

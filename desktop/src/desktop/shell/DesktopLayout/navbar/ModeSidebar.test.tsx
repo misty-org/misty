@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { ChatsViewToggle, ModeSidebarHeader } from "./ModeSidebar";
 
 vi.mock("@/features/spaces", async (importOriginal) => ({

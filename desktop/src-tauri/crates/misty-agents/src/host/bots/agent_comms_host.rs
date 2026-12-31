@@ -616,7 +616,7 @@ impl RemoteControl {
 
         let wrapped_text =
             format!("[Message from your owner's agent “{from_label}” ({from_id})]\n{body}");
-        let input = crate::engine::adapter::TurnInput {
+        let input = crate::engine::harness::TurnInput {
             turn: crate::engine::TurnId::from(turn_id.as_str()),
             text: wrapped_text,
             attachments: Vec::new(),
@@ -1210,7 +1210,7 @@ impl RemoteControl {
                 "[Relayed message from your owner's agent “{}” on device {}]\n{}",
                 msg.from_label, msg.from_device_id, msg.body
             );
-            let input = crate::engine::adapter::TurnInput {
+            let input = crate::engine::harness::TurnInput {
                 turn: crate::engine::TurnId::from(turn_id.as_str()),
                 text: prompt,
                 attachments: Vec::new(),

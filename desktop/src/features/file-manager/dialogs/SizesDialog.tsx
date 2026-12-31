@@ -14,11 +14,11 @@ import {
   PaneLoading,
   Meter,
   RowGroup,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk, sourcesAPI } from "@/features/file-access";
 import { countText, formatBytes, messageOf } from "@/features/file-manager/format";
 import { nameOf, parentOf } from "@/features/file-manager/model";
-import { newOpId } from "@/features/file-manager/use_operations";
+import { newOpId } from "@/features/file-manager/useOperations";
 
 export type SizesRoot =
   { kind: "disk"; path: string } | { kind: "source"; source: string; name: string; path: string };

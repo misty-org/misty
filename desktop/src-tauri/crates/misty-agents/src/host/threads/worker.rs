@@ -11,10 +11,11 @@ use tokio::sync::{mpsc, oneshot, OwnedSemaphorePermit};
 
 use super::runner::{Heard, NotSent};
 use super::ticket::{Prepared, State, Ticket};
-use super::transcript::Transcript;
+use super::transcript::{with_ended_step, Transcript};
 use super::{lock, native, replay, switching, wall};
-use crate::engine::adapter::NativeSession;
+use crate::engine::harness::NativeSession;
 use crate::engine::items::Item;
+use crate::engine::outlived::can_outlive;
 use crate::engine::output::{Disposition, EngineOutput, FailureClass, TerminalOutcome};
 use crate::engine::turn_runner::RESUME_AFTER_LIMIT_PROMPT;
 use crate::engine::TurnId;
@@ -517,6 +518,9 @@ impl RemoteControl {
                 "The agent's program closed before it was done.",
             );
             self.end_turn(&mut following).await;
+        } else if closed && following.transcript.cut_off_steps() {
+            following.save(self);
+            self.tell_step_ended(&following.ticket);
         }
         // Without `closed`, the program goes on with the thread's next ticket.
         self.tell_threads(json!({
@@ -582,6 +586,9 @@ impl RemoteControl {
             _ => {}
         }
         if !following.ours {
+            if let EngineOutput::ItemUpserted(item) = output {
+                self.end_earlier_step(&following.ticket, item);
+            }
             return;
         }
         // Work in the background woke the agent up, after its turn had ended.
@@ -633,6 +640,9 @@ impl RemoteControl {
         }
         if matters {
             following.save(self);
+            if following.over {
+                self.tell_step_ended(&following.ticket);
+            }
         }
         if state != before {
             // While it waits for the person its worker does something else.
@@ -648,6 +658,46 @@ impl RemoteControl {
             }
             self.tell_ticket(&following.ticket);
         }
+    }
+
+    /// A helper or command that went on after an earlier turn is over. Its end belongs to that turn.
+    fn end_earlier_step(&self, now: &Ticket, item: &Item) {
+        if !item.status.is_terminal()
+            || !(can_outlive(&item.body) || item.parent_id.is_some())
+            || now.id.starts_with("buddy-")
+        {
+            return;
+        }
+        let id = item.turn_id.as_str().split('+').next().unwrap_or_default();
+        let Ok(store) = self.threads.store() else {
+            return;
+        };
+        let earlier = store.get(id).ok().flatten().filter(|ticket| {
+            ticket.state.is_over() && ticket.account == now.account && ticket.thread == now.thread
+        });
+        let Some(ticket) = earlier else {
+            return;
+        };
+        let changed = store
+            .document(&ticket)
+            .ok()
+            .flatten()
+            .and_then(|document| with_ended_step(&document, item));
+        let Some(document) = changed else {
+            return;
+        };
+        if let Err(why) = store.change_document(&ticket, &document) {
+            tracing::warn!(ticket = %ticket.id, %why, "the end of a step couldn't be saved");
+            return;
+        }
+        self.tell_step_ended(&ticket);
+    }
+
+    /// A turn that is over says something new, so the windows read it again.
+    fn tell_step_ended(&self, ticket: &Ticket) {
+        self.tell_threads(json!({
+            "type": "step_ended", "ticket": ticket.id, "thread": ticket.thread,
+        }));
     }
 
     fn keep_session(&self, ticket: &Ticket, session: &str) {
@@ -786,6 +836,9 @@ impl RemoteControl {
         let Ok(store) = self.threads.store() else {
             return;
         };
+        if let Err(why) = store.cut_off_steps() {
+            tracing::warn!(%why, "what went on in the background couldn't be ended");
+        }
         let _ = store.tidy_up();
         match store.left_open() {
             Ok(left) => {

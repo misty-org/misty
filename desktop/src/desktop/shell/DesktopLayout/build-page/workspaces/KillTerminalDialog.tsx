@@ -1,4 +1,4 @@
-import { ConfirmDeleteDialog } from "@misty/ui";
+import { ConfirmDeleteDialog } from "@misty-ui/desktop";
 
 /** Asks before a terminal and what runs in it stop. */
 export function KillTerminalDialog({

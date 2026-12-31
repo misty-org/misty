@@ -1,7 +1,7 @@
 import { BrowserNavigationButtons } from "@/features/browser/webviews/BrowserNavigationButtons";
 import { BrowserPageControls } from "./BrowserPageControls";
-import { useBrowserTabs } from "./browser_tabs";
-import { goBack, goForward, hardReload, reloadPage, stopPage, useLivePage } from "./web_pages";
+import { useBrowserTabs } from "./browserTabs";
+import { goBack, goForward, hardReload, reloadPage, stopPage, useLivePage } from "./webPages";
 
 /** Back, forward, reload and page controls for the open web page, in the window's title bar. */
 export function BrowserTravel() {

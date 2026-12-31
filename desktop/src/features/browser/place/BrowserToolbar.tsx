@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { KeyRound, MonitorSmartphone } from "lucide-react";
-import { BrowserAddress, FramedBar, IconButton } from "@misty/ui";
+import { BrowserAddress, FramedBar, IconButton } from "@misty-ui/desktop";
 import { BrowserNavigationButtons } from "@/features/browser/webviews/BrowserNavigationButtons";
-import { editAddress } from "./browser_actions";
+import { editAddress } from "./browserActions";
 import { useBrowserDialogs } from "./BrowserDialogs";
 import { BrowserMenu, type BrowserDialog } from "./BrowserMenu";
 import { BrowserPageControls } from "./BrowserPageControls";
 import { BrowserPasskeysDialog } from "./BrowserPasskeyCard";
 import { RemoteBrowserTabsDialog } from "./RemoteBrowserTabSurface";
-import type { WebTab } from "./browser_tabs";
+import type { WebTab } from "./browserTabs";
 import { SignInsButton } from "./SignInsButton";
 import { SiteInfo } from "./SiteInfo";
-import { hostAddress } from "./web_address";
-import { goBack, goForward, hardReload, reloadPage, stopPage, useLivePage } from "./web_pages";
+import { hostAddress } from "./webAddress";
+import { goBack, goForward, hardReload, reloadPage, stopPage, useLivePage } from "./webPages";
 
 /** Over the page: back, forward and reload, its address, and the browser menu with its dialogs. */
 export function BrowserToolbar({

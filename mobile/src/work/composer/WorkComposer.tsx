@@ -1,16 +1,16 @@
-import type { EngineId } from "@misty/work/engines/engine_names";
-import { ActionSheet, afterSheet, IconButton, Notice, SuggestionRows } from "@misty/ui-native";
+import type { EngineId } from "@misty/work/engines/engineNames";
+import { ActionSheet, afterSheet, IconButton, Notice, SuggestionRows } from "@misty-ui/mobile";
 import { FolderSearch, Plus, SquareSlash } from "lucide-react-native";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ScrollView, View, type TextInputInstance } from "react-native";
 import { DraftFiles, useFilePicks, useFilesOf } from "@/shell/DraftFiles";
-import { useAgents, useAgentSettings } from "@/model/agent_store";
-import { useDraftFiles } from "@/model/draft_files";
+import { useAgents, useAgentSettings } from "@/model/agentStore";
+import { useDraftFiles } from "@/model/draftFiles";
 import { policyOf, type Message } from "@/model/store";
 import type { Computer } from "@/model/types";
 import { MessageBox } from "@/shell/MessageBox";
 import { AgentChips } from "./AgentChips";
-import { useSuggestions } from "./use_suggestions";
+import { useSuggestions } from "./useSuggestions";
 
 /** What an agent is told: words, files, and the model and mode to use. What isn't sent yet is kept. */
 export function WorkComposer({
@@ -56,7 +56,12 @@ export function WorkComposer({
   const files = useFilesOf(draft);
   // A draft of its own, such as for a task, starts with the settings used last.
   const settingsOf = conversationId ?? "new";
-  const settings = useAgentSettings(settingsOf, (!bot && computer?.id) || "", engine, conversationId);
+  const settings = useAgentSettings(
+    settingsOf,
+    (!bot && computer?.id) || "",
+    engine,
+    conversationId,
+  );
   const [caret, setCaret] = useState(text.length);
   const [adding, setAdding] = useState(false);
   const { problem, rows } = useFilePicks(draft);
@@ -69,7 +74,15 @@ export function WorkComposer({
     setCaret((at) => next.length - (text.length - Math.min(at, text.length)));
     useAgents.getState().write(draft, next);
   };
-  const { onPick, ...suggestions } = useSuggestions({ computer: bot ? undefined : computer, engine, workspaceId, bot, text, caret, write });
+  const { onPick, ...suggestions } = useSuggestions({
+    computer: bot ? undefined : computer,
+    engine,
+    workspaceId,
+    bot,
+    text,
+    caret,
+    write,
+  });
   const type = (words: string) => {
     const joined = text && !/\s$/.test(text) ? `${text} ${words}` : text + words;
     useAgents.getState().write(draft, joined);
@@ -77,6 +90,11 @@ export function WorkComposer({
     afterSheet(() => input.current?.focus());
   };
   const submit = async () => {
+    // Any other command is read by the computer, in its turn. This one can't wait.
+    if (onStop && /^\/stop$/i.test(text.trim())) {
+      useAgents.getState().write(draft, "");
+      return onStop();
+    }
     const { model, effort, mode, picked } = settings;
     const attachments = files.flatMap((file) => file.sent ?? []);
     const chosen = conversationId ? picked : { model: model.value, effort, mode: mode?.id };
@@ -119,8 +137,15 @@ export function WorkComposer({
           plain ? undefined : (
             <>
               <IconButton label="Add" icon={Plus} onPress={() => setAdding(true)} />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="items-center gap-1.5">
-                {bot ? null : <AgentChips settings={settings} engine={engine} computer={computer} />}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerClassName="items-center gap-1.5"
+              >
+                {bot ? null : (
+                  <AgentChips settings={settings} engine={engine} computer={computer} />
+                )}
               </ScrollView>
             </>
           )

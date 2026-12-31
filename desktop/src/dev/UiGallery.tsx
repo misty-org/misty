@@ -1,4 +1,4 @@
-import { Text } from "@misty/ui";
+import { Text } from "@misty-ui/desktop";
 import { BarsSection } from "./gallery/BarsSection";
 import { ButtonsSection } from "./gallery/ButtonsSection";
 import { ChoicesSection } from "./gallery/ChoicesSection";

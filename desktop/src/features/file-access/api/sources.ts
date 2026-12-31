@@ -1,4 +1,4 @@
-import { invoke } from "@/shared/platform/native_invoke";
+import { invoke } from "@/shared/platform/nativeInvoke";
 import type { Deleted, Failure, FileEntry, FinderTag } from "./disk";
 
 export type SourceKind = "folder" | "volume" | "network" | "bucket" | "cloud_drive";

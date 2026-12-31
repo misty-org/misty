@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
-import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
+import { TooltipProvider } from "@misty-ui/desktop";
+import { useSidebarCollapsedStore } from "@/shell/sidebarCollapsed";
 
 const host = vi.hoisted(() => ({
   theme: "dark",
@@ -26,12 +26,12 @@ vi.mock("@/features/settings", () => ({
     select({ resolvedTheme: host.theme }),
   useSettingsStore: { getState: () => ({ updateSetting: host.updateSetting }) },
 }));
-vi.mock("@/shared/hooks/use_app_zoom", () => ({
+vi.mock("@/shared/hooks/useAppZoom", () => ({
   appZoomDefault: 1,
   setAppZoom: host.setZoom,
   useAppZoomValue: () => host.zoom,
 }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/space_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/spaceNavigation", () => ({
   openNewTab: () => host.opened.push("tab"),
 }));
 

@@ -14,16 +14,16 @@ import {
   PropertyList,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type {
   HostEngineSession,
   HostRunInfo,
   HostStatusResult,
   HostStreamHandle,
   HostSubscribeInitial,
-} from "@misty/work/host/host_types";
-import { answerRefusal } from "./answer_refusal";
-import { hostAnswerApproval, hostStatus, hostStopTurn, hostSubscribe } from "./host_transport";
+} from "@misty/work/host/hostTypes";
+import { answerRefusal } from "./answerRefusal";
+import { hostAnswerApproval, hostStatus, hostStopTurn, hostSubscribe } from "./hostTransport";
 import { errorText } from "@/shared/lib/format";
 
 export function useLiveHost(hostId: string | null) {

@@ -154,3 +154,36 @@ fn resolves_jsonl_wire_protocol_from_args_or_thread_config() {
     spec.args = vec!["--output-format".into(), "stream-json".into()];
     assert_eq!(spec.resolved_jsonl_protocol(), None);
 }
+
+#[test]
+fn a_monitor_is_not_the_command_it_runs() {
+    assert_eq!(
+        classify_claude_task_kind("local_bash", Some("Monitor")),
+        "monitor"
+    );
+    assert_eq!(
+        classify_claude_task_kind("local_bash", Some("Bash")),
+        "command"
+    );
+    assert_eq!(classify_claude_task_kind("", Some("PowerShell")), "command");
+    assert_eq!(classify_claude_task_kind("", Some("Agent")), "subagent");
+}
+
+#[test]
+fn a_wakeup_shows_the_time_claude_code_really_set() {
+    let mut tracked = TrackedBackground::default();
+    tracked.observe_claude(&json!({ "type": "assistant", "message": { "content": [{
+        "type": "tool_use", "id": "w", "name": "ScheduleWakeup",
+        "input": { "delaySeconds": 5, "prompt": "Look again" },
+    }] } }));
+    tracked.observe_claude(&json!({
+        "type": "user",
+        "tool_use_result": { "scheduledFor": 4_102_444_800_000_i64 },
+        "message": { "content": [
+            { "type": "tool_result", "tool_use_id": "w", "content": "Next wakeup scheduled." },
+        ] },
+    }));
+    let jobs = tracked.snapshot().scheduled_jobs;
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].next_run_at_ms, Some(4_102_444_800_000));
+}

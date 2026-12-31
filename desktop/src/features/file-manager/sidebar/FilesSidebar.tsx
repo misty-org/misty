@@ -24,7 +24,7 @@ import {
   Text,
   type SectionHeadingAction,
   useCollectionDropPlaces,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   disk,
   type Drive,
@@ -36,16 +36,16 @@ import {
 import { SizesDialog } from "@/features/file-manager/dialogs/SizesDialog";
 import { formatBytes, messageOf } from "@/features/file-manager/format";
 import { samePlace, type FilesPlace } from "@/features/file-manager/model";
-import { refreshPlaces } from "./use_files_places";
+import { refreshPlaces } from "./useFilesPlaces";
 import { SourceSections } from "./SourceRows";
 import { AlbumRows } from "@/features/file-manager/views/AlbumRows";
-import { goPress, type GoTo } from "@/features/file-manager/tabs/new_tab_press";
+import { goPress, type GoTo } from "@/features/file-manager/tabs/newTabPress";
 import { PinRows } from "./PinRows";
 import { pickPin } from "./pins";
 import { homeIcons, listIcons } from "./PlaceIcon";
 import { NewTabItem, PlaceRow, RowWithMenu, TagRow } from "./SidebarRows";
-import { refreshUnder } from "@/features/file-manager/store/listing_cache";
-import { useAlbums } from "@/features/file-manager/views/use_albums";
+import { refreshUnder } from "@/features/file-manager/store/listingCache";
+import { useAlbums } from "@/features/file-manager/views/useAlbums";
 
 /** The pins as a place to drop folders on; every other place's key is JSON. */
 const PINS = "pins";

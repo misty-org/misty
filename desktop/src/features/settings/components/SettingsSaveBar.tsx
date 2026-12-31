@@ -1,4 +1,4 @@
-import { Button, cn, notify, Surface, Text } from "@misty/ui";
+import { Button, cn, notify, Surface, Text } from "@misty-ui/desktop";
 import { useEffect, useState } from "react";
 import { useDevicePreferences } from "@/features/settings/device-preferences/store";
 

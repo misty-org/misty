@@ -9,7 +9,7 @@ import {
   SuggestionPopup,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 import {
   describeAnchor,
@@ -17,7 +17,7 @@ import {
   findMentionUserIds,
   insertCommentMention,
   type ArtifactCommentAnchor,
-} from "./artifact_comments_api";
+} from "./artifactCommentsApi";
 
 export function CommentComposer({
   spaceId,

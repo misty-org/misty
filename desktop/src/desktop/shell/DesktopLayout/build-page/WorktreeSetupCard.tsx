@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AlertTriangle, CheckCircle2, Play, RotateCcw, TerminalSquare } from "lucide-react";
-import { Badge, Button, CodeText, Spinner, Surface, Text } from "@misty/ui";
+import { Badge, Button, CodeText, Spinner, Surface, Text } from "@misty-ui/desktop";
 
 export interface WorktreeSetupProgress {
   status: "running" | "succeeded" | "failed";

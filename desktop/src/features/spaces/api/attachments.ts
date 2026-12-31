@@ -1,7 +1,18 @@
-import * as uploads from "./library_upload";
-import type { LibraryUploadOptions } from "./library_upload";
-import { attachmentDownloadPath } from "@misty/work/spaces/attachment_paths";
-import { downloadProtectedFile, fetchProtectedBlob } from "./protected_download";
+import * as uploads from "./libraryUpload";
+import type { LibraryUploadOptions } from "./libraryUpload";
+import type { MessageAttachment } from "@misty/work/spaces/messageTypes";
+import { attachmentDownloadPath, attachmentPath } from "@misty/work/spaces/attachmentPaths";
+import { spaceRequest } from "./api";
+import { downloadProtectedFile, fetchProtectedBlob } from "./protectedDownload";
+
+export interface AttachmentPatch {
+  display_name?: string;
+  alt_text?: string;
+  spoiler?: boolean;
+  duration_ms?: number;
+  waveform?: number[];
+  transcript?: string;
+}
 
 export const spaceAttachmentsAPI = {
   uploadLibraryPath: (
@@ -23,4 +34,18 @@ export const spaceAttachmentsAPI = {
     fetchProtectedBlob(attachmentDownloadPath(spaceId, attachmentId)),
   downloadAttachment: (spaceId: string, attachmentId: string, filename: string) =>
     downloadProtectedFile(attachmentDownloadPath(spaceId, attachmentId), filename),
+  updateAttachment: async (
+    spaceId: string,
+    attachmentId: string,
+    patch: AttachmentPatch,
+  ): Promise<MessageAttachment> => {
+    const response = await spaceRequest<{ attachment: MessageAttachment }>(
+      attachmentPath(spaceId, attachmentId),
+      {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      },
+    );
+    return response.attachment;
+  },
 };

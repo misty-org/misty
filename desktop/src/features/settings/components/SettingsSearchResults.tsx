@@ -1,9 +1,9 @@
 import { browserAvailable } from "@/shared/platform/os";
-import { isDeviceSection, type DeviceSection } from "@/shared/lib/devices_dialog";
-import { isHubSection, type HubSection } from "@/shared/lib/hub_route";
-import { hubCatalog } from "./hub_catalog";
-import { settingsCatalog } from "./settings_catalog";
-import { Pressable, Surface, Text } from "@misty/ui";
+import { isDeviceSection, type DeviceSection } from "@/shared/lib/devicesDialog";
+import { isHubSection, type HubSection } from "@/shared/lib/hubRoute";
+import { hubCatalog } from "./hubCatalog";
+import { settingsCatalog } from "./settingsCatalog";
+import { Pressable, Surface, Text } from "@misty-ui/desktop";
 import { settingSearchEntries } from "@/features/settings/device-preferences/registry";
 import {
   settingsAreaEntry,
@@ -12,8 +12,8 @@ import {
   settingsPage,
   settingsPageTitle,
 } from "@/features/settings/SettingsRegistry";
-import { preferencesWithoutRows } from "@/features/settings/settings_routing";
-import type { SettingsSection } from "@/features/settings/settings_types";
+import { preferencesWithoutRows } from "@/features/settings/settingsRouting";
+import type { SettingsSection } from "@/features/settings/settingsTypes";
 
 export interface SettingsSearchResult {
   key: string;

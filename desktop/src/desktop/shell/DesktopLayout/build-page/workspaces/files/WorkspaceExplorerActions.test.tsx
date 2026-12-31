@@ -9,9 +9,9 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { checkoutChanged } from "@/shared/lib/checkout_updates";
-import { editFile, useWorkspaceDrafts } from "./workspace_drafts";
-import { useExplorerMutations } from "./use_explorer_mutations";
+import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
+import { editFile, useWorkspaceDrafts } from "./workspaceDrafts";
+import { useExplorerMutations } from "./useExplorerMutations";
 import { WorkspaceFiles } from "./WorkspaceFiles";
 
 const local = vi.hoisted(() => ({
@@ -21,8 +21,8 @@ const local = vi.hoisted(() => ({
   dirtyChildren: vi.fn(),
   source: undefined as unknown,
 }));
-vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: vi.fn() }));
-vi.mock("@/desktop/shell/DesktopLayout/search/search_store", () => ({
+vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: vi.fn() }));
+vi.mock("@/desktop/shell/DesktopLayout/search/searchStore", () => ({
   useSearchDialog: { getState: () => ({ setOpen: vi.fn() }) },
 }));
 vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));
@@ -33,7 +33,7 @@ vi.mock("@/features/app-windows", () => ({
 }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/shortcuts", () => ({ useShortcutLabel: () => "" }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isChatEditorDirty: local.dirty,
   hasPendingChatEditsIn: local.dirtyChildren,
   isHtmlFile: () => false,
@@ -42,7 +42,7 @@ vi.mock("@/features/agents/project_repository", () => ({
     <span>{binding.text}</span>
   ),
 }));
-vi.mock("./workspace_file_target", () => ({ useFileTarget: { getState: () => local } }));
+vi.mock("./workspaceFileTarget", () => ({ useFileTarget: { getState: () => local } }));
 
 const owner = {
   scope: JSON.stringify(["alice", "person", "window", "space"]),
@@ -363,7 +363,7 @@ it("keeps undo and redo in the file tree and uses each post-rename revision", as
 });
 
 it("renames back through a chain, invalidates older history on duplicate, and refuses stale roots", async () => {
-  const { createFileHistory } = await import("./file_explorer_undo");
+  const { createFileHistory } = await import("./fileExplorerUndo");
   const history = createFileHistory();
   const { result } = renderHook(() =>
     useExplorerMutations(owner, { files: [], closed: [] }, vi.fn(), 0, history),
@@ -399,7 +399,7 @@ it("renames back through a chain, invalidates older history on duplicate, and re
 });
 
 it("uses empty-only guarded Trash for an undo of creation and no-overwrite creation for redo", async () => {
-  const { createFileHistory } = await import("./file_explorer_undo");
+  const { createFileHistory } = await import("./fileExplorerUndo");
   const history = createFileHistory();
   const { result } = renderHook(() =>
     useExplorerMutations(owner, { files: [], closed: [] }, vi.fn(), 0, history),

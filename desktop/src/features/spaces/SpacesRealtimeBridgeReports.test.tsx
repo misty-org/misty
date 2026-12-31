@@ -18,8 +18,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/account", () => ({ useAuth: () => mocks.auth }));
-vi.mock("@/shared/platform/system_errors", () => ({ reportSystemError: mocks.report }));
-vi.mock("./list/use_spaces_store", () => ({
+vi.mock("@/shared/platform/systemErrors", () => ({ reportSystemError: mocks.report }));
+vi.mock("./list/useSpacesStore", () => ({
   useSpacesStore: Object.assign(
     (selector: (state: typeof mocks.spaces) => unknown) => selector(mocks.spaces),
     { getState: () => mocks.spaces },

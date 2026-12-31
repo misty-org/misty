@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import type { AvatarDecoration } from "@/shared/lib/avatar_decoration";
+import type { AvatarDecoration } from "@/shared/lib/avatarDecoration";
 import { spaceRequest } from "@/features/spaces/api/api";
-import { refreshSpaceResource, useSpaceResource } from "@/features/spaces/api/space_resource";
+import { refreshSpaceResource, useSpaceResource } from "@/features/spaces/api/spaceResource";
 
 export interface BlockedPerson {
   user_id: string;

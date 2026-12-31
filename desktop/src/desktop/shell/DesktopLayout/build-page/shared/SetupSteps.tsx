@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
-import { Button, CodeBlock, DisclosureButton, PaneLoading, StateMark, Text } from "@misty/ui";
-import { writeStep } from "@misty/work/spaces/shared_workspaces";
-import { readWorkspaceText } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_files";
-import type { SharedWorkspaceHere } from "./shared_native";
-import type { StepOutput } from "./use_joining";
+import {
+  Button,
+  CodeBlock,
+  DisclosureButton,
+  PaneLoading,
+  StateMark,
+  Text,
+} from "@misty-ui/desktop";
+import { writeStep } from "@misty/work/spaces/sharedWorkspaces";
+import { readWorkspaceText } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspaceFilesHelpers";
+import type { SharedWorkspaceHere } from "./sharedNative";
+import type { StepOutput } from "./useJoining";
 
 /** One file to look at before the steps run, opened in place. */
 function ReviewFile({

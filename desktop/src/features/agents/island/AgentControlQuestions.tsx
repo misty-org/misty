@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import { cn, Surface } from "@misty/ui";
+import { cn, Surface } from "@misty-ui/desktop";
 import { AgentActionQuestions, type AskOfBot } from "./AgentActionQuestions";
 import { AgentFolderQuestion } from "./AgentFolderQuestion";
-import { listenForFolderQuestions, useFolderQuestion } from "./folder_questions";
-import { listenForActionQuestions, useFloatingQuestions } from "./action_questions";
+import { listenForFolderQuestions, useFolderQuestion } from "./folderQuestions";
+import { listenForActionQuestions, useFloatingQuestions } from "./actionQuestions";
 
 const islandClass = cn(
   "pointer-events-auto fixed inset-x-0 bottom-4 layer-workspace-overlay mx-auto flex flex-col gap-2",

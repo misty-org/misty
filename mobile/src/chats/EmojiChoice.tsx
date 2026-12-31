@@ -8,13 +8,24 @@ import {
   withSkinTone,
   type EmojiCategoryKey,
   type EmojiData,
-} from "@misty/work/emoji/emoji_catalog";
-import { loadEmojiData } from "@misty/work/emoji/load_emoji";
-import { EmojiPanel, PaneLoading, type EmojiSection } from "@misty/ui-native";
-import { Bike, Clock, Flag, Gamepad2, Heart, Leaf, Lightbulb, Smile, Utensils, type LucideIcon } from "lucide-react-native";
+} from "@misty/work/emoji/emojiCatalog";
+import { loadEmojiData } from "@misty/work/emoji/loadEmoji";
+import { EmojiPanel, PaneLoading, type EmojiSection } from "@misty-ui/mobile";
+import {
+  Bike,
+  Clock,
+  Flag,
+  Gamepad2,
+  Heart,
+  Leaf,
+  Lightbulb,
+  Smile,
+  Utensils,
+  type LucideIcon,
+} from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { reasonOf } from "@/model/reason";
-import { useEmojiUse } from "@/model/emoji_store";
+import { useEmojiUse } from "@/model/emojiStore";
 
 const icons: Record<EmojiCategoryKey, LucideIcon> = {
   people: Smile,
@@ -43,19 +54,31 @@ export function EmojiChoice({ onPick }: { onPick: (emoji: string) => void }) {
   useEffect(load, [load]);
   const sections = useMemo((): EmojiSection[] => {
     if (!all) return [];
-    const used = lately.map((emoji) => ({ emoji, name: emojiName(findEmoji(all, emoji) ?? { names: [], surrogates: emoji }) || emoji }));
+    const used = lately.map((emoji) => ({
+      emoji,
+      name: emojiName(findEmoji(all, emoji) ?? { names: [], surrogates: emoji }) || emoji,
+    }));
     return [
       ...(used.length ? [{ id: "lately", title: "Used lately", icon: Clock, emojis: used }] : []),
       ...(Object.keys(emojiCategoryLabels) as EmojiCategoryKey[]).map((id) => ({
         id,
         title: emojiCategoryLabels[id],
         icon: icons[id],
-        emojis: (all[id] ?? []).map((emoji) => ({ emoji: withSkinTone(emoji, tone), name: emojiName(emoji) })),
+        emojis: (all[id] ?? []).map((emoji) => ({
+          emoji: withSkinTone(emoji, tone),
+          name: emojiName(emoji),
+        })),
       })),
     ];
   }, [all, lately, tone]);
   const search = useCallback(
-    (query: string) => (all ? searchEmoji(all, query, lately).map((emoji) => ({ emoji: withSkinTone(emoji, tone), name: emojiName(emoji) })) : []),
+    (query: string) =>
+      all
+        ? searchEmoji(all, query, lately).map((emoji) => ({
+            emoji: withSkinTone(emoji, tone),
+            name: emojiName(emoji),
+          }))
+        : [],
     [all, lately, tone],
   );
   if (!all) return <PaneLoading label="Loading emoji" problem={problem} onRetry={load} />;

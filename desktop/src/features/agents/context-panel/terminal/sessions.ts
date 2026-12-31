@@ -5,9 +5,9 @@ import {
   TERMINAL_STATE_EVENT,
   type TerminalOutputChunk,
   type TerminalState,
-} from "./terminal_api";
-import { forgetTerminalState, receiveTerminalState } from "./terminal_live";
-import { forgetTerminalPorts, scanTerminalOutputForPorts } from "./terminal_ports";
+} from "./terminalApi";
+import { forgetTerminalState, receiveTerminalState } from "./terminalLive";
+import { forgetTerminalPorts, scanTerminalOutputForPorts } from "./terminalPorts";
 
 const MAX_BUFFER_CHARS = 200_000;
 

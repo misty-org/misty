@@ -6,16 +6,16 @@ vi.mock("@/features/spaces", () => ({
   connectStatusControl: () => () => undefined,
 }));
 vi.mock("@/features/voice", () => ({ CallHost: () => <p>Calls</p> }));
-vi.mock("./presence_mirror", () => ({}));
+vi.mock("./presenceMirror", () => ({}));
 vi.mock("./MessageNotifier", () => ({ MessageNotifier: () => <p>Messages</p> }));
 const hooks = vi.hoisted(() => ({ useStatusUpdates: vi.fn(), useProfileUpdates: vi.fn() }));
-vi.mock("./status_store", () => ({
+vi.mock("./statusStore", () => ({
   useStatusUpdates: hooks.useStatusUpdates,
   setStatusFromApp: vi.fn(),
 }));
-vi.mock("./profile_updates", () => ({ useProfileUpdates: hooks.useProfileUpdates }));
+vi.mock("./profileUpdates", () => ({ useProfileUpdates: hooks.useProfileUpdates }));
 
-import { useSignedInAccount } from "@/shared/lib/signed_in_account";
+import { useSignedInAccount } from "@/shared/lib/signedInAccount";
 import { PresenceRoot } from "./PresenceRoot";
 
 afterEach(() => {

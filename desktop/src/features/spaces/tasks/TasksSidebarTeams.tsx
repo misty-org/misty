@@ -16,18 +16,24 @@ import {
   StarOff,
   type LucideIcon,
 } from "lucide-react";
-import { IconButton, MenuItem, MenuSeparator, NavBranch, usePointerReorder } from "@misty/ui";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
-import { projectRepositoryPort } from "@/features/spaces/code-review/project_ports";
-import { useProjectCheckout } from "@/features/spaces/code-review/project_repository_store";
-import { failed } from "./task_errors";
-import { sameScope, type TaskScope, type TeamPlace } from "./task_scope";
-import { sidebarParts } from "./tasks_sidebar";
-import { tasksAPI } from "./tasks_api";
+import {
+  IconButton,
+  MenuItem,
+  MenuSeparator,
+  NavBranch,
+  usePointerReorder,
+} from "@misty-ui/desktop";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import { projectRepositoryPort } from "@/features/spaces/code-review/projectPorts";
+import { useProjectCheckout } from "@/features/spaces/code-review/projectRepositoryStore";
+import { failed } from "./taskErrors";
+import { sameScope, type TaskScope, type TeamPlace } from "./taskScope";
+import { sidebarParts } from "./tasksSidebarHelpers";
+import { tasksAPI } from "./tasksApi";
 import { PlaceRow, PlaceSection } from "./TasksSidebarRow";
 import { TeamMark } from "./ToneIcon";
-import { teamActions } from "./use_team_actions";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { teamActions } from "./useTeamActions";
+import type { TasksPageState } from "./useTasksPageState";
 
 /** What stands under a team, in order. Some teams have no use for triage, cycles or a repository. */
 const teamRows: readonly { kind: TeamPlace; label: string; Icon: LucideIcon }[] = [

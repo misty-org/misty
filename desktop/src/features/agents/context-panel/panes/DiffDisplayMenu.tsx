@@ -7,8 +7,8 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
-} from "@misty/ui";
-import type { useDiffDisplay } from "@/features/settings/diff_display";
+} from "@misty-ui/desktop";
+import type { useDiffDisplay } from "@/features/settings/diffDisplay";
 
 /** How the changes are shown: their layout, wrapping and whitespace, and folding every file. */
 export function DiffDisplayMenu({

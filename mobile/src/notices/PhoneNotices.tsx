@@ -1,12 +1,12 @@
-import { noticePlace, sawNotices } from "@misty/work/notices/phone_notices";
+import { noticePlace, sawNotices } from "@misty/work/notices/phoneNotices";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { conversationOf, useChats } from "@/model/chat_store";
-import { defaultChatId } from "@/model/chat_types";
-import { keepNoticesSaved } from "@/model/notice_store";
+import { conversationOf, useChats } from "@/model/chatStore";
+import { defaultChatId } from "@/model/chatTypes";
+import { keepNoticesSaved } from "@/model/noticeStore";
 import { server } from "@/model/server";
-import { goHome } from "@/shell/go_home";
+import { goHome } from "@/shell/goHome";
 import type { PagesNavigation } from "@/shell/pages";
 import { clearAgentNotice, clearChatNotice, clearTaskNotice, onNoticeOpened } from "../../modules/notices";
 
@@ -22,7 +22,7 @@ export function PhoneNotices() {
           navigation.navigate("Chat", { id: place.conversationId || defaultChatId(place.spaceId) });
         } else if (place?.kind === "conversation") navigation.navigate("Conversation", { id: place.id });
         else if (place?.kind === "task") navigation.navigate("Task", { id: place.id, spaceId: place.spaceId });
-        else if (place?.kind === "tasks") goHome(navigation, "tasks");
+        else if (place?.kind === "tasks") navigation.navigate("Tasks");
         else if (place?.kind === "shared_workspace") {
           if (place.chatId) {
             navigation.navigate("SharedChat", {
@@ -38,7 +38,7 @@ export function PhoneNotices() {
           }
         } else if (place?.kind === "artifact") navigation.navigate("File", { id: place.artifactId });
         else if (place?.kind === "security") navigation.navigate("Sessions");
-        else if (place) goHome(navigation, "bots");
+        else if (place) goHome(navigation, "inbox");
       }),
     [navigation],
   );

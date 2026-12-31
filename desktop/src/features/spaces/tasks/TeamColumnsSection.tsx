@@ -15,7 +15,7 @@ import {
   reorderIds,
   taskStatusName,
   usePointerReorder,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   addedColumn,
   changedColumn,
@@ -23,8 +23,8 @@ import {
   columnNameLimit,
   fewestColumns,
   type ColumnDraft,
-} from "@misty/work/tasks/team_columns";
-import { type ColumnKind } from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/teamColumns";
+import { type ColumnKind } from "@misty/work/tasks/taskTypes";
 
 function RenameColumn({ name, onRename }: { name: string; onRename(name: string): void }) {
   const [open, setOpen] = useState(false);

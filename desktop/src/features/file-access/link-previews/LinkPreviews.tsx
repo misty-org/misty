@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { PaneLoading, Pressable, Text, Tooltip } from "@misty/ui";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { PaneLoading, Pressable, Text, Tooltip } from "@misty-ui/desktop";
 import { knownLinkPreview, loadLinkPreview, type LinkPreview } from "./api";
-import { extractLinks } from "@misty/work/spaces/message_links";
+import { extractLinks } from "@misty/work/spaces/messageLinks";
 import { useLinkPreviewSetting } from "./settings";
 
 export function LinkPreviews({

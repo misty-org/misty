@@ -1,7 +1,7 @@
 import { Archive, ArchiveRestore, Copy, Pencil, Trash2 } from "lucide-react";
-import { MenuItem, RenameItemDialog } from "@misty/ui";
+import { MenuItem, RenameItemDialog } from "@misty-ui/desktop";
 import type { StoredBotRecord } from "@/features/sessions";
-import { saveBotChange } from "./bot_cards";
+import { saveBotChange } from "./botCards";
 
 /** What a Bot offers wherever it is named: its row in the sidebar and its own header. */
 export function BotItems({

@@ -1,4 +1,4 @@
-import { Text } from "@misty/ui";
+import { Text } from "@misty-ui/desktop";
 
 export function PreviewMessage(props: {
   icon: React.ReactNode;

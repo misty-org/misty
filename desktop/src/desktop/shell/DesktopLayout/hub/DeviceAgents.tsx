@@ -6,14 +6,14 @@ import {
   PaneLoading,
   SettingsRow,
   SettingsSection,
-} from "@misty/ui";
-import { ENGINE_NAMES, type EngineId } from "@misty/work/engines/engine_names";
-import { askApp } from "@misty/work/host/app_requests";
-import type { ComputerAgent } from "@misty/work/host/computer_requests";
+} from "@misty-ui/desktop";
+import { ENGINE_NAMES, type EngineId } from "@misty/work/engines/engineNames";
+import { askApp } from "@misty/work/host/appRequests";
+import type { ComputerAgent } from "@misty/work/host/computerRequests";
 import type { UnifiedDevice } from "@/features/account";
 import { versionText } from "@/features/engine-config/clis";
 import { HubColumn } from "./HubColumn";
-import { reportError, useDeviceAnswer } from "./hub_device";
+import { reportError, useDeviceAnswer } from "./hubDevice";
 
 const nameOf = (id: string) => ENGINE_NAMES[id as EngineId] ?? id;
 

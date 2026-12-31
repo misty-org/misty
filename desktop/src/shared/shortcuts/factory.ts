@@ -1,4 +1,4 @@
-import type { ShortcutCommandDefinition, ShortcutScope } from "./shortcut_types";
+import type { ShortcutCommandDefinition, ShortcutScope } from "./shortcutTypes";
 
 interface CommandOptions {
   description: string;

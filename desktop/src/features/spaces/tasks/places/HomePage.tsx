@@ -9,23 +9,23 @@ import {
   TaskRow,
   Text,
   taskPriorities,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { cycleDays, cycleName, currentCycle } from "@misty/work/tasks/cycles";
 import {
   defaultProjectLook,
   projectsShown,
   type ProjectShown,
-} from "@misty/work/tasks/project_lists";
-import type { SpaceTask } from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/projectLists";
+import type { SpaceTask } from "@misty/work/tasks/taskTypes";
 import { startOfProject } from "@/features/spaces/tasks/NewProjectDialog";
 import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
 import { taskFacts } from "@/features/spaces/tasks/TaskFacts";
 import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
 import { TeamMenuItems } from "@/features/spaces/tasks/TasksSidebarTeams";
 import { CycleIcon, TeamMark } from "@/features/spaces/tasks/ToneIcon";
-import { teamActions } from "@/features/spaces/tasks/use_team_actions";
-import type { TaskPageActions } from "@/features/spaces/tasks/use_task_page_actions";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { teamActions } from "@/features/spaces/tasks/useTeamActions";
+import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { CycleProgress } from "./CyclesPage";
 import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
 import { ProjectRow } from "./ProjectList";

@@ -8,20 +8,22 @@ use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::engine::acp::{AcpAdapter, AcpSession};
-use crate::engine::adapter::{
+use crate::engine::harness::{
     EngineSession, ForkInput, NativeSession, OpenSession, RequestAnswer, RollbackTarget,
     RuntimePolicy, Selection, TurnInput,
 };
 use crate::engine::bot_lockdown::BotLockdownConfig;
-use crate::engine::claude::{ClaudeAdapter, ClaudeSession};
-use crate::engine::codex::protocol::CodexGoalStatus;
-use crate::engine::codex::{CodexAdapter, CodexSession};
 use crate::engine::engine::EngineKind;
 use crate::engine::gate::SharedGate;
 use crate::engine::ids::{RequestId, ThreadId, TurnId};
-use crate::engine::jsonl::{JsonlAdapter, JsonlProtocol, JsonlSession};
 use crate::engine::output::OutputSink;
+use crate::engine::providers::acp::{AcpAdapter, AcpSession};
+use crate::engine::providers::claude::results::noted;
+use crate::engine::providers::claude::{ClaudeAdapter, ClaudeSession};
+use crate::engine::providers::codex::protocol::CodexGoalStatus;
+use crate::engine::providers::codex::{CodexAdapter, CodexSession};
+use crate::engine::providers::jsonl::{JsonlAdapter, JsonlProtocol, JsonlSession};
+use crate::engine::providers::muse::{MuseAdapter, MuseSession};
 use crate::engine::redact::{keep_tail, redact_secrets};
 use crate::engine::transport::Spawner;
 use crate::engine::turn_runner::{
@@ -209,9 +211,6 @@ pub enum Call {
     CancelScheduledJob {
         id: String,
     },
-    SubagentSession {
-        subagent_id: String,
-    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -260,23 +259,10 @@ pub struct TrackedScheduledJob {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct TrackedSubagentSession {
-    pub subagent_id: String,
-    pub session_id: String,
-    pub engine: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prompt: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub summary: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct HostedBackgroundSnapshot {
     pub engine: String,
     pub tasks: Vec<TrackedBackgroundTask>,
     pub scheduled_jobs: Vec<TrackedScheduledJob>,
-    pub subagent_sessions: HashMap<String, TrackedSubagentSession>,
 }
 
 pub fn frame_keys(frame: &Value) -> Vec<String> {
@@ -413,7 +399,6 @@ impl Session for ClaudeSession {
                     let _ = session.stop_task(&id).await;
                     Ok(json!({ "cancelled": true }))
                 }
-                Call::SubagentSession { .. } => Ok(Value::Null),
                 Call::CodexGoalGet { .. }
                 | Call::CodexGoalSet { .. }
                 | Call::CodexGoalPause
@@ -495,11 +480,7 @@ impl Session for CodexSession {
                 }
                 Call::BackgroundSnapshot => {
                     let terminals = session.list_background_terminals().await;
-                    let subagent_threads = session.all_subagent_threads();
-                    Ok(json!({
-                        "terminals": terminals,
-                        "subagentThreads": subagent_threads,
-                    }))
+                    Ok(json!({ "terminals": terminals }))
                 }
                 Call::StopBackground { id, .. } => {
                     session.terminate_background_terminal(&id).await?;
@@ -508,18 +489,6 @@ impl Session for CodexSession {
                 Call::StopAllBackground => {
                     session.clean_background_terminals().await?;
                     Ok(Value::Null)
-                }
-                Call::SubagentSession { subagent_id } => {
-                    let found = session.subagent_thread_id(&subagent_id).map(|session_id| {
-                        TrackedSubagentSession {
-                            subagent_id,
-                            session_id,
-                            engine: "codex".into(),
-                            prompt: None,
-                            summary: None,
-                        }
-                    });
-                    serde_json::to_value(found).map_err(|error| error.to_string())
                 }
                 other => generic_call(other, session.running().await, session.background_pending()),
             }
@@ -568,6 +537,47 @@ impl Session for AcpSession {
                         .await
                         .map_err(|error| error.to_string())?;
                     serde_json::to_value(native).map_err(|error| error.to_string())
+                }
+                other => generic_call(other, session.running().await, session.background_pending()),
+            }
+        })
+    }
+}
+
+impl Session for MuseSession {
+    fn open_turn(&self) -> Option<TurnId> {
+        MuseSession::open_turn(self)
+    }
+
+    fn native_session(&self) -> Option<String> {
+        MuseSession::native_session(self)
+    }
+
+    fn answer_by(
+        &self,
+        request: RequestId,
+        answer: RequestAnswer,
+        by: String,
+    ) -> BoxFuture<'static, Result<(), String>> {
+        let session = self.clone();
+        Box::pin(async move {
+            session
+                .answer_by(request, answer, &by)
+                .await
+                .map_err(|error| error.to_string())
+        })
+    }
+
+    fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
+        let mut session = self.clone();
+        Box::pin(async move {
+            match call {
+                Call::Rollback { target } => {
+                    let snapshot = session
+                        .rollback(target)
+                        .await
+                        .map_err(|error| error.to_string())?;
+                    serde_json::to_value(snapshot).map_err(|error| error.to_string())
                 }
                 other => generic_call(other, session.running().await, session.background_pending()),
             }
@@ -632,10 +642,9 @@ fn generic_call(call: Call, running: bool, background: u32) -> Result<Value, Str
         | Call::CodexGoalPause
         | Call::CodexGoalResume
         | Call::CodexGoalClear => Err("Goals are only supported in Codex chats.".into()),
-        Call::BackgroundSnapshot
-        | Call::StopAllBackground
-        | Call::CancelScheduledJob { .. }
-        | Call::SubagentSession { .. } => Ok(Value::Null),
+        Call::BackgroundSnapshot | Call::StopAllBackground | Call::CancelScheduledJob { .. } => {
+            Ok(Value::Null)
+        }
     }
 }
 
@@ -645,7 +654,6 @@ struct TrackedBackground {
     parent_session_id: Option<String>,
     tasks: Vec<TrackedBackgroundTask>,
     scheduled_jobs: Vec<TrackedScheduledJob>,
-    subagent_sessions: HashMap<String, TrackedSubagentSession>,
     tool_inputs: HashMap<String, (String, Value)>,
     task_to_tool: HashMap<String, String>,
     tool_to_task: HashMap<String, String>,
@@ -681,9 +689,11 @@ fn append_tail(buf: &mut String, chunk: &str) {
     }
 }
 
-fn classify_claude_task_kind(task_type: &str, tool_name: Option<&str>) -> &'static str {
+pub(crate) fn classify_claude_task_kind(task_type: &str, tool_name: Option<&str>) -> &'static str {
     let lower = task_type.to_ascii_lowercase();
-    if lower.contains("monitor") || lower.contains("watch") {
+    // A monitor runs as a shell command too.
+    let monitors = tool_name.is_some_and(|name| name.to_ascii_lowercase().contains("monitor"));
+    if monitors || lower.contains("monitor") || lower.contains("watch") {
         return "monitor";
     }
     if lower.contains("agent") || lower.contains("subagent") {
@@ -694,8 +704,7 @@ fn classify_claude_task_kind(task_type: &str, tool_name: Option<&str>) -> &'stat
     }
     match tool_name {
         Some("Agent" | "Task") => "subagent",
-        Some("Bash") => "command",
-        Some(name) if name.to_ascii_lowercase().contains("monitor") => "monitor",
+        Some("Bash" | "PowerShell") => "command",
         _ => "task",
     }
 }
@@ -888,35 +897,6 @@ impl TrackedBackground {
             .find(|task| task.id == id || task.tool_use_id.as_deref() == Some(id))
     }
 
-    fn record_subagent_session(
-        &mut self,
-        subagent_id: &str,
-        session_id: String,
-        prompt: Option<String>,
-        summary: Option<String>,
-    ) {
-        if subagent_id.is_empty() || session_id.is_empty() {
-            return;
-        }
-        let entry = self
-            .subagent_sessions
-            .entry(subagent_id.to_owned())
-            .or_insert_with(|| TrackedSubagentSession {
-                subagent_id: subagent_id.to_owned(),
-                session_id: session_id.clone(),
-                engine: self.engine.clone(),
-                prompt: None,
-                summary: None,
-            });
-        entry.session_id = session_id;
-        if prompt.is_some() {
-            entry.prompt = prompt;
-        }
-        if summary.is_some() {
-            entry.summary = summary;
-        }
-    }
-
     fn observe(&mut self, engine: EngineKind, frame: &Value) {
         match engine {
             EngineKind::Claude => self.observe_claude(frame),
@@ -1042,18 +1022,6 @@ impl TrackedBackground {
                     let agent_type = str_field(frame, &["subagent_type", "agent_type"]);
                     let child_session =
                         extract_child_session_id(frame, self.parent_session_id.as_deref());
-                    if let Some(child_id) = child_session.clone() {
-                        let prompt = tool_input.and_then(|i| str_field(i, &["prompt"]));
-                        self.record_subagent_session(
-                            &task_id,
-                            child_id.clone(),
-                            prompt.clone(),
-                            None,
-                        );
-                        if let Some(tu) = tool_use_id.as_deref() {
-                            self.record_subagent_session(tu, child_id, prompt, None);
-                        }
-                    }
                     if let Some(existing) = self.find_task_mut(&task_id) {
                         existing.id = task_id;
                         if tool_use_id.is_some() {
@@ -1112,18 +1080,6 @@ impl TrackedBackground {
                         extract_child_session_id(patch, self.parent_session_id.as_deref()).or_else(
                             || extract_child_session_id(frame, self.parent_session_id.as_deref()),
                         );
-                    let tool_use_id = self.task_to_tool.get(&task_id).cloned();
-                    if let Some(child_id) = child_session.clone() {
-                        self.record_subagent_session(
-                            &task_id,
-                            child_id.clone(),
-                            None,
-                            output.clone(),
-                        );
-                        if let Some(tu) = tool_use_id.as_deref() {
-                            self.record_subagent_session(tu, child_id, None, output.clone());
-                        }
-                    }
                     if let Some(task) = self.find_task_mut(&task_id) {
                         if let Some(status) = status {
                             let normalized = match status.as_str() {
@@ -1149,8 +1105,6 @@ impl TrackedBackground {
                     let Some(task_id) = str_field(frame, &["task_id", "tool_use_id"]) else {
                         return;
                     };
-                    let tool_use_id = str_field(frame, &["tool_use_id", "toolUseId"])
-                        .or_else(|| self.task_to_tool.get(&task_id).cloned());
                     let summary = str_field(frame, &["summary", "output", "result"]);
                     let raw_status = str_field(frame, &["status"]).unwrap_or_default();
                     let status = match raw_status.as_str() {
@@ -1160,17 +1114,6 @@ impl TrackedBackground {
                     };
                     let child_session =
                         extract_child_session_id(frame, self.parent_session_id.as_deref());
-                    if let Some(child_id) = child_session.clone() {
-                        self.record_subagent_session(
-                            &task_id,
-                            child_id.clone(),
-                            None,
-                            summary.clone(),
-                        );
-                        if let Some(tu) = tool_use_id.as_deref() {
-                            self.record_subagent_session(tu, child_id, None, summary.clone());
-                        }
-                    }
                     if let Some(task) = self.find_task_mut(&task_id) {
                         task.status = status.into();
                         task.ended_at_ms.get_or_insert(now);
@@ -1261,13 +1204,11 @@ impl TrackedBackground {
                     };
                     let failed = block["is_error"].as_bool().unwrap_or(false);
                     let text = tool_result_text(block);
-                    let Some((tool_name, tool_input)) = self.tool_inputs.get(&tool_id).cloned()
-                    else {
+                    let Some((tool_name, _)) = self.tool_inputs.get(&tool_id).cloned() else {
                         continue;
                     };
                     if matches!(tool_name.as_str(), "Agent" | "Task") {
-                        let child_id = frame
-                            .get("toolUseResult")
+                        let child_id = noted(frame)
                             .and_then(|res| {
                                 extract_child_session_id(res, self.parent_session_id.as_deref())
                             })
@@ -1281,22 +1222,6 @@ impl TrackedBackground {
                                 )
                             });
                         if let Some(child_id) = child_id {
-                            let prompt = str_field(&tool_input, &["prompt"]);
-                            let summary = (!text.trim().is_empty()).then_some(text.clone());
-                            self.record_subagent_session(
-                                &tool_id,
-                                child_id.clone(),
-                                prompt.clone(),
-                                summary.clone(),
-                            );
-                            if let Some(task_id) = self.tool_to_task.get(&tool_id).cloned() {
-                                self.record_subagent_session(
-                                    &task_id,
-                                    child_id.clone(),
-                                    prompt,
-                                    summary,
-                                );
-                            }
                             if let Some(task) = self.find_task_mut(&tool_id) {
                                 task.child_session_id = Some(child_id);
                             }
@@ -1308,8 +1233,17 @@ impl TrackedBackground {
                         if failed {
                             self.scheduled_jobs.retain(|job| job.id != tool_id);
                         } else {
-                            let returned_id = frame
-                                .get("toolUseResult")
+                            // The time it really set, which its input only asks for.
+                            let next = noted(frame)
+                                .and_then(|res| res["scheduledFor"].as_i64())
+                                .filter(|next| *next > 0);
+                            if let (Some(next), Some(job)) = (
+                                next,
+                                self.scheduled_jobs.iter_mut().find(|job| job.id == tool_id),
+                            ) {
+                                job.next_run_at_ms = Some(next);
+                            }
+                            let returned_id = noted(frame)
                                 .and_then(|res| {
                                     str_field(res, &["id", "job_id", "jobId", "cron_id"])
                                 })
@@ -1360,6 +1294,37 @@ impl TrackedBackground {
                     }
                     return;
                 }
+                // Codex can name a helper only here, without the call that started it.
+                if item["type"].as_str() == Some("subAgentActivity") {
+                    let Some(child) = str_field(item, &["agentThreadId"]) else {
+                        return;
+                    };
+                    let starts = matches!(item["kind"].as_str(), Some("started" | "interacted"));
+                    let is_known = self.tasks.iter().any(|task| {
+                        task.child_session_id.as_ref() == Some(&child)
+                            || (task.kind == "subagent"
+                                && task.status == "running"
+                                && task.child_session_id.is_none())
+                    });
+                    if starts && !is_known {
+                        self.tasks.push(TrackedBackgroundTask {
+                            id: format!("agent:{child}"),
+                            tool_use_id: None,
+                            kind: "subagent".into(),
+                            label: str_field(item, &["agentPath"])
+                                .unwrap_or_else(|| "Codex subagent".to_owned()),
+                            command: None,
+                            pid: None,
+                            status: "running".into(),
+                            output_tail: String::new(),
+                            started_at_ms: now,
+                            ended_at_ms: None,
+                            agent_type: Some("codex".into()),
+                            child_session_id: Some(child),
+                        });
+                    }
+                    return;
+                }
                 if item["type"].as_str() == Some("collabAgentToolCall")
                     && item["tool"].as_str() == Some("spawnAgent")
                 {
@@ -1373,9 +1338,6 @@ impl TrackedBackground {
                         .and_then(Value::as_str)
                         .filter(|tid| !tid.is_empty())
                         .map(str::to_owned);
-                    if let Some(child_tid) = first_child.clone() {
-                        self.record_subagent_session(&id, child_tid, prompt.clone(), None);
-                    }
                     let label = prompt
                         .as_deref()
                         .and_then(|p| p.lines().find(|l| !l.trim().is_empty()))
@@ -1421,11 +1383,6 @@ impl TrackedBackground {
                         if let Some(ref summary) = said {
                             append_tail(&mut task.output_tail, summary);
                         }
-                    }
-                }
-                for entry in self.subagent_sessions.values_mut() {
-                    if entry.session_id == tid && said.is_some() {
-                        entry.summary = said.clone();
                     }
                 }
             }
@@ -1500,28 +1457,11 @@ impl TrackedBackground {
                 .filter(|job| job.status == "active")
                 .cloned()
                 .collect(),
-            subagent_sessions: self.subagent_sessions.clone(),
         }
     }
 
     fn merge_codex_extra(&mut self, extra: &Value, snapshot: &mut HostedBackgroundSnapshot) {
         let now = now_ms();
-        if let Some(threads) = extra.get("subagentThreads").and_then(Value::as_object) {
-            for (sub_id, child_tid) in threads {
-                if let Some(child_tid) = child_tid.as_str().filter(|s| !s.is_empty()) {
-                    snapshot
-                        .subagent_sessions
-                        .entry(sub_id.clone())
-                        .or_insert_with(|| TrackedSubagentSession {
-                            subagent_id: sub_id.clone(),
-                            session_id: child_tid.to_owned(),
-                            engine: "codex".into(),
-                            prompt: None,
-                            summary: None,
-                        });
-                }
-            }
-        }
         if let Some(terminals) = extra.get("terminals").and_then(Value::as_array) {
             for term in terminals {
                 let Some(id) = str_field(term, &["terminalId", "processId", "id"]) else {
@@ -1714,13 +1654,6 @@ impl<S: Session> Driver for Hosted<S> {
                     let cancelled = lock(&tracker).cancel_job(&id);
                     Ok(json!({ "cancelled": cancelled }))
                 }
-                Call::SubagentSession { subagent_id } => {
-                    if let Some(found) = lock(&tracker).subagent_sessions.get(&subagent_id).cloned()
-                    {
-                        return serde_json::to_value(found).map_err(|error| error.to_string());
-                    }
-                    session.call(Call::SubagentSession { subagent_id }).await
-                }
                 other => session.call(other).await,
             }
         })
@@ -1835,6 +1768,22 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
             if let Some(lockdown) = lockdown {
                 adapter = adapter.with_bot_lockdown(lockdown);
             }
+            if let Some(observer) = observer {
+                adapter = adapter.with_observer(observer);
+            }
+            if let Some(timeout) = spec.interrupt_timeout() {
+                adapter = adapter.with_interrupt_timeout(timeout);
+            }
+            let session = adapter.open(open, core.sink());
+            Arc::new(Hosted {
+                runner: TurnRunner::new(core, session),
+                skills,
+                tracker,
+            })
+        }
+        EngineKind::MUSE => {
+            let mut adapter =
+                MuseAdapter::new(spawner, gate).with_writable(spec.writable.clone());
             if let Some(observer) = observer {
                 adapter = adapter.with_observer(observer);
             }

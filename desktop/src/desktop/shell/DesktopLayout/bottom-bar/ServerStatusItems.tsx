@@ -1,9 +1,9 @@
-import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
+import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/serverChoice";
 import { useProxyStatus } from "@/features/engine-config/network";
 import { useSpacesConnection } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
-import { openServerDialog } from "@/shared/lib/server_dialog";
-import { Button, OverflowFadeText, StateMark } from "@misty/ui";
+import { openServerDialog } from "@/shared/lib/serverDialog";
+import { Button, OverflowFadeText, StateMark } from "@misty-ui/desktop";
 
 function useServerName(): string {
   const choice = useServerChoice((state) => state.choice);

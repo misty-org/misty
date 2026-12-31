@@ -9,9 +9,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk } from "@/features/file-access";
-import { finderTrash } from "@/features/file-manager/settings/files_choices";
+import { finderTrash } from "@/features/file-manager/settings/filesChoices";
 
 /**
  * Before anything first goes to a Trash macOS keeps closed to Misty, says that it comes back only

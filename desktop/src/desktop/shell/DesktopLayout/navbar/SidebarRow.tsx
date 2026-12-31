@@ -1,6 +1,6 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { useShortcutLabel } from "@/features/shortcuts";
-import { cn, Kbd, NavRow, OverflowFadeText } from "@misty/ui";
+import { cn, Kbd, NavRow, OverflowFadeText } from "@misty-ui/desktop";
 import { sidebarMarkSlotClass } from "@/desktop/shell/DesktopLayout/styles";
 
 export function SidebarShortcut({ command }: { command: string }) {

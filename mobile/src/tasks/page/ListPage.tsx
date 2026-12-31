@@ -1,20 +1,27 @@
-import { statusChoiceChange } from "@misty/work/tasks/task_columns";
-import type { TaskDraft } from "@misty/work/tasks/task_draft";
-import { viewListsFinished } from "@misty/work/tasks/task_display";
-import { taskGroups, type TaskGroup } from "@misty/work/tasks/task_groups";
-import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/task_types";
-import { Button, PaneLoading, SwipeRow, TaskGroupHeading } from "@misty/ui-native";
+import { statusChoiceChange } from "@misty/work/tasks/taskColumns";
+import type { TaskDraft } from "@misty/work/tasks/taskDraft";
+import { viewListsFinished } from "@misty/work/tasks/taskDisplay";
+import { taskGroups, type TaskGroup } from "@misty/work/tasks/taskGroups";
+import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/taskTypes";
+import { Button, PaneLoading, SwipeRow, TaskGroupHeading } from "@misty-ui/mobile";
 import { useShallow } from "zustand/react/shallow";
 import { Archive, Check, Ellipsis, Plus, RotateCcw } from "lucide-react-native";
 import { useMemo, useRef, useEffect, type ReactElement } from "react";
 import { FlatList, RefreshControl, type FlatListInstance } from "react-native";
 import { reasonOf } from "@/model/reason";
-import { me } from "@/model/chat_store";
-import { changeTask, isActive, isWholeSpace, teamsOf, useTaskPeople, useTasks } from "@/model/task_store";
+import { me } from "@/model/chatStore";
+import {
+  changeTask,
+  isActive,
+  isWholeSpace,
+  teamsOf,
+  useTaskPeople,
+  useTasks,
+} from "@/model/taskStore";
 import { useOpened } from "@/shell/opened";
 import { TaskItem } from "../TaskItem";
-import { usePlanning } from "./use_planning";
-import { useWasRead, type TasksPage } from "./use_tasks_page";
+import { usePlanning } from "./usePlanning";
+import { useWasRead, type TasksPage } from "./useTasksPage";
 
 type Row =
   | { type: "group"; id: string; group: TaskGroup; open: boolean }
@@ -34,18 +41,43 @@ export function useListGroups({ viewed, display, setup, scope, view }: TasksPage
   const { groupBy, folded } = display;
   return useMemo(() => {
     const isOpen = (group: TaskGroup) => folded.includes(group.key) === Boolean(group.read);
-    const waits = (group: TaskGroup) => Boolean(group.read) && !(group.read === "archived" ? read.archived : read.finished);
+    const waits = (group: TaskGroup) =>
+      Boolean(group.read) && !(group.read === "archived" ? read.archived : read.finished);
     const groups = taskGroups(viewed, groupBy, {
       teams: teamsOf(scope, teams),
-      labels: labels.filter((label) => label.space_id === (isWholeSpace(scope) ? scope : teams.find((team) => team.id === scope)?.space_id)),
+      labels: labels.filter(
+        (label) =>
+          label.space_id ===
+          (isWholeSpace(scope) ? scope : teams.find((team) => team.id === scope)?.space_id),
+      ),
       projects,
       cycles,
       members,
       me,
       setup,
     });
-    return { groups: viewListsFinished(view.id) ? groups : groups.filter((group) => !group.read), isOpen, waits, more: read.more };
-  }, [cycles, folded, groupBy, labels, members, projects, read.archived, read.finished, read.more, scope, setup, teams, view.id, viewed]);
+    return {
+      groups: viewListsFinished(view.id) ? groups : groups.filter((group) => !group.read),
+      isOpen,
+      waits,
+      more: read.more,
+    };
+  }, [
+    cycles,
+    folded,
+    groupBy,
+    labels,
+    members,
+    projects,
+    read.archived,
+    read.finished,
+    read.more,
+    scope,
+    setup,
+    teams,
+    view.id,
+    viewed,
+  ]);
 }
 
 /** Tasks under headings that fold, with a task's subtasks under it once it is opened. */
@@ -71,21 +103,31 @@ export function ListPage({
   onArchiveAll: (tasks: readonly SpaceTask[]) => void;
   room: number;
 }) {
-  const { ready, problem, tasks: known, teams, projects, cycles, load, loadFinished, loadArchived, changeDisplay } =
-    useTasks(
-      useShallow((state) => ({
-        ready: state.ready,
-        problem: state.problem,
-        tasks: state.tasks,
-        teams: state.teams,
-        projects: state.projects,
-        cycles: state.cycles,
-        load: state.load,
-        loadFinished: state.loadFinished,
-        loadArchived: state.loadArchived,
-        changeDisplay: state.changeDisplay,
-      })),
-    );
+  const {
+    ready,
+    problem,
+    tasks: known,
+    teams,
+    projects,
+    cycles,
+    load,
+    loadFinished,
+    loadArchived,
+    changeDisplay,
+  } = useTasks(
+    useShallow((state) => ({
+      ready: state.ready,
+      problem: state.problem,
+      tasks: state.tasks,
+      teams: state.teams,
+      projects: state.projects,
+      cycles: state.cycles,
+      load: state.load,
+      loadFinished: state.loadFinished,
+      loadArchived: state.loadArchived,
+      changeDisplay: state.changeDisplay,
+    })),
+  );
   const { display, scope, picked } = page;
   const opened = useOpened();
   const list = useRef<FlatListInstance>(null);
@@ -109,7 +151,11 @@ export function ListPage({
   const rows = useMemo(() => {
     const under = (task: SpaceTask, path: string, depth: number): Row[] => [
       { type: "task", id: `${path}/${task.id}`, task, depth },
-      ...(display.expanded.includes(task.id) && depth < deepest ? [...(parts.get(task.id) ?? [])].sort((a, b) => a.number - b.number).flatMap((child) => under(child, `${path}/${task.id}`, depth + 1)) : []),
+      ...(display.expanded.includes(task.id) && depth < deepest
+        ? [...(parts.get(task.id) ?? [])]
+            .sort((a, b) => a.number - b.number)
+            .flatMap((child) => under(child, `${path}/${task.id}`, depth + 1))
+        : []),
     ];
     // A heading with nothing under it is left out, unless what it holds was never asked for.
     const shown = groups.filter((group) => group.tasks.length || waits(group));
@@ -121,7 +167,11 @@ export function ListPage({
       return [
         heading,
         ...group.tasks.flatMap((task) => under(task, group.key, 0)),
-        ...(waits(group) && !problem ? [{ type: "wait" as const, id: `${group.key}/wait` }] : more && group.key === lastFinished ? [{ type: "more" as const, id: `${group.key}/more` }] : []),
+        ...(waits(group) && !problem
+          ? [{ type: "wait" as const, id: `${group.key}/wait` }]
+          : more && group.key === lastFinished
+            ? [{ type: "more" as const, id: `${group.key}/more` }]
+            : []),
       ];
     });
   }, [display.expanded, groups, isOpen, more, parts, problem, waits]);
@@ -129,19 +179,33 @@ export function ListPage({
   const unread = groups.some((group) => group.read && isOpen(group) && waits(group));
 
   // An open group of finished or archived tasks reads them, also when it was left open the last time.
-  const wants = groups.filter((group) => isOpen(group) && waits(group)).map((group) => group.read).join(" ");
+  const wants = groups
+    .filter((group) => isOpen(group) && waits(group))
+    .map((group) => group.read)
+    .join(" ");
   useEffect(() => {
     if (!ready) return;
     if (wants.includes("finished")) void loadFinished();
     if (wants.includes("archived")) void loadArchived();
   }, [loadArchived, loadFinished, ready, scope, wants]);
 
-  const flip = (key: "folded" | "expanded", id: string) => changeDisplay({ [key]: display[key].includes(id) ? display[key].filter((item) => item !== id) : [...display[key], id] });
+  const flip = (key: "folded" | "expanded", id: string) =>
+    changeDisplay({
+      [key]: display[key].includes(id)
+        ? display[key].filter((item) => item !== id)
+        : [...display[key], id],
+    });
   const expand = (task: SpaceTask) => {
     flip("expanded", task.id);
     // Finished ones aren't on the list yet.
-    if (!display.expanded.includes(task.id) && (parts.get(task.id)?.length ?? 0) < task.subtask_count)
-      void useTasks.getState().read(task.id, task.space_id).catch((reason) => useTasks.setState({ problem: reasonOf(reason) }));
+    if (
+      !display.expanded.includes(task.id) &&
+      (parts.get(task.id)?.length ?? 0) < task.subtask_count
+    )
+      void useTasks
+        .getState()
+        .read(task.id, task.space_id)
+        .catch((reason) => useTasks.setState({ problem: reasonOf(reason) }));
   };
   const order = () => rows.flatMap((row) => (row.type === "task" ? row.task : []));
 
@@ -152,20 +216,40 @@ export function ListPage({
     if (group.teamId) return { team_id: group.teamId };
     if (group.key === "none") return {};
     if (group.kind) return { status: group.kind, ...pickStatus(group.key) };
-    const { priority, assignee_user_id, label_ids, due_on, project_id, milestone_id, cycle_id } = group.change?.({ space_id: page.team?.space_id ?? "", label_ids: [] }) ?? {};
+    const { priority, assignee_user_id, label_ids, due_on, project_id, milestone_id, cycle_id } =
+      group.change?.({ space_id: page.team?.space_id ?? "", label_ids: [] }) ?? {};
     if (priority) return { priority };
     if (label_ids) return { label_ids };
     if (assignee_user_id !== undefined) return { assignee_user_id: assignee_user_id || undefined };
     if (due_on !== undefined) return { due_on: due_on || undefined };
-    if (project_id === undefined && milestone_id === undefined && cycle_id === undefined) return undefined;
-    const project = projects.find((item) => item.id === project_id || item.milestones.some((milestone) => milestone.id === milestone_id));
+    if (project_id === undefined && milestone_id === undefined && cycle_id === undefined)
+      return undefined;
+    const project = projects.find(
+      (item) =>
+        item.id === project_id ||
+        item.milestones.some((milestone) => milestone.id === milestone_id),
+    );
     const cycle = cycles.find((item) => item.id === cycle_id);
-    const teamId = cycle?.team_id ?? (isWholeSpace(scope) ? project?.team_ids.find((id) => teams.some((team) => team.id === id && isActive(team))) : undefined);
-    return { ...(teamId ? { team_id: teamId } : {}), project_id: project?.id, milestone_id: milestone_id || undefined, cycle_id: cycle?.id };
+    const teamId =
+      cycle?.team_id ??
+      (isWholeSpace(scope)
+        ? project?.team_ids.find((id) => teams.some((team) => team.id === id && isActive(team)))
+        : undefined);
+    return {
+      ...(teamId ? { team_id: teamId } : {}),
+      project_id: project?.id,
+      milestone_id: milestone_id || undefined,
+      cycle_id: cycle?.id,
+    };
   };
   const actionOf = (group: TaskGroup) => {
     if (picked) return undefined;
-    if (group.read === "finished" && group.key !== "canceled" && group.tasks.length) return { label: "Archive all completed", icon: Archive, onPress: () => onArchiveAll(group.tasks) };
+    if (group.read === "finished" && group.key !== "canceled" && group.tasks.length)
+      return {
+        label: "Archive all completed",
+        icon: Archive,
+        onPress: () => onArchiveAll(group.tasks),
+      };
     const start = startOf(group);
     return start && { label: "Add task", icon: Plus, onPress: () => page.add(start) };
   };
@@ -195,12 +279,32 @@ export function ListPage({
           {ready && nothing && !unread ? empty : null}
         </>
       }
-      ListEmptyComponent={ready ? undefined : <PaneLoading label="Reading your tasks" problem={problem} onRetry={() => void load()} />}
+      ListEmptyComponent={
+        ready ? undefined : (
+          <PaneLoading label="Reading your tasks" problem={problem} onRetry={() => void load()} />
+        )
+      }
       renderItem={({ item }) => {
         if (item.type === "wait") return <PaneLoading label="Reading them" />;
-        if (item.type === "more") return <Button variant="quiet" label="Show more" className="mx-3 my-1 self-start" onPress={() => void loadFinished(true)} />;
+        if (item.type === "more")
+          return (
+            <Button
+              variant="quiet"
+              label="Show more"
+              className="mx-3 my-1 self-start"
+              onPress={() => void loadFinished(true)}
+            />
+          );
         if (item.type === "group")
-          return <TaskGroupHeading title={item.group.title} count={waits(item.group) ? undefined : item.group.tasks.length} open={item.open} onToggle={() => flip("folded", item.group.key)} action={actionOf(item.group)} />;
+          return (
+            <TaskGroupHeading
+              title={item.group.title}
+              count={waits(item.group) ? undefined : item.group.tasks.length}
+              open={item.open}
+              onToggle={() => flip("folded", item.group.key)}
+              action={actionOf(item.group)}
+            />
+          );
         const { task, depth } = item;
         const row = {
           ...page.leftOut,
@@ -208,7 +312,9 @@ export function ListPage({
           depth,
           active: opened.is("Task", { id: task.id }),
           onPress: () => page.press(task, order()),
-          ...(task.subtask_count && depth < deepest ? { expanded: display.expanded.includes(task.id), onExpand: () => expand(task) } : {}),
+          ...(task.subtask_count && depth < deepest
+            ? { expanded: display.expanded.includes(task.id), onExpand: () => expand(task) }
+            : {}),
         };
         if (picked) return <TaskItem {...row} checked={picked.includes(task.id)} />;
         return (
@@ -216,11 +322,26 @@ export function ListPage({
             actions={[
               { label: "More", icon: Ellipsis, onPress: () => page.hold(task.id) },
               taskIsOpen(task)
-                ? { label: "Done", icon: Check, onPress: () => changeTask(task.id, { status: "done" }) }
-                : { label: "Reopen", icon: RotateCcw, onPress: () => changeTask(task.id, { status: "todo" }) },
+                ? {
+                    label: "Done",
+                    icon: Check,
+                    onPress: () => changeTask(task.id, { status: "done" }),
+                  }
+                : {
+                    label: "Reopen",
+                    icon: RotateCcw,
+                    onPress: () => changeTask(task.id, { status: "todo" }),
+                  },
             ]}
           >
-            {(rowActions) => <TaskItem {...rowActions} {...row} onLongPress={() => page.hold(task.id)} onStatus={() => page.hold(task.id, "status")} />}
+            {(rowActions) => (
+              <TaskItem
+                {...rowActions}
+                {...row}
+                onLongPress={() => page.hold(task.id)}
+                onStatus={() => page.hold(task.id, "status")}
+              />
+            )}
           </SwipeRow>
         );
       }}

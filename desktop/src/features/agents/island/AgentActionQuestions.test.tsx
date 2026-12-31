@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async () => undefined),
@@ -8,17 +8,17 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/features/agents/grants/local_site_grants", () => ({
+vi.mock("@/features/agents/grants/localSiteGrants", () => ({
   rememberSiteGrant: mocks.remember,
 }));
-vi.mock("@/features/agents/personal/agent_account", () => ({
+vi.mock("@/features/agents/personal/agentAccount", () => ({
   startTellingNativeTheAccount: vi.fn(),
 }));
-vi.mock("@/shared/lib/live_agents_port", () => ({
+vi.mock("@/shared/lib/liveAgentsPort", () => ({
   liveAgentName: (id: string) => (id === "a1" ? "Scout" : ""),
 }));
 
-const { useActionQuestions } = await import("./action_questions");
+const { useActionQuestions } = await import("./actionQuestions");
 const { AgentActionQuestions } = await import("./AgentActionQuestions");
 
 const question = (over: Record<string, unknown> = {}) => ({

@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SpaceWindowBridge } from "./SpaceWindowBridge";
-import { useSpacesStore } from "./list/use_spaces_store";
+import { useSpacesStore } from "./list/useSpacesStore";
 
 const windows = vi.hoisted(() => ({
   current: { spaceId: "s1" as string | null },

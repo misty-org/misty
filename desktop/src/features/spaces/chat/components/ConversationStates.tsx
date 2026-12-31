@@ -1,4 +1,4 @@
-import { EmptyState, ErrorState, Surface } from "@misty/ui";
+import { EmptyState, ErrorState, Surface } from "@misty-ui/desktop";
 import { ChatMessagesLoading } from "./ChatMessagesLoading";
 
 export function ConversationLoadState(props: { error: string; onRetry: () => void }) {

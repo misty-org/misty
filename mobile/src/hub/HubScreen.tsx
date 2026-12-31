@@ -1,12 +1,12 @@
-import { GroupRow, RowGroup } from "@misty/ui-native";
+import { GroupRow, RowGroup } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect } from "react";
-import { useAccount } from "@/model/account_store";
+import { useAccount } from "@/model/accountStore";
 import { serverName } from "@/model/servers";
 import { AgentRulesButton } from "@/permissions/AgentRulesButton";
 import { SettingsPage } from "@/settings/SettingsPage";
 import type { Pages } from "@/shell/pages";
-import { hubPages } from "@/shell/settings_pages";
+import { hubPages } from "@/shell/settingsPages";
 
 /** What the person's agents run on and with. */
 export function HubScreen({ navigation }: NativeStackScreenProps<Pages, "Hub">) {
@@ -18,8 +18,16 @@ export function HubScreen({ navigation }: NativeStackScreenProps<Pages, "Hub">) 
   return (
     <SettingsPage title="Hub" onBack={navigation.goBack} actions={<AgentRulesButton page="hub" />}>
       <RowGroup>
-        <GroupRow label={hubPages.Extensions.label} icon={hubPages.Extensions.icon} onPress={() => navigation.navigate("Extensions")} />
-        <GroupRow label={hubPages.HubAgents.label} icon={hubPages.HubAgents.icon} onPress={() => navigation.navigate("HubAgents")} />
+        <GroupRow
+          label={hubPages.Extensions.label}
+          icon={hubPages.Extensions.icon}
+          onPress={() => navigation.navigate("Extensions")}
+        />
+        <GroupRow
+          label={hubPages.HubAgents.label}
+          icon={hubPages.HubAgents.icon}
+          onPress={() => navigation.navigate("HubAgents")}
+        />
         <GroupRow
           label={hubPages.Computers.label}
           icon={hubPages.Computers.icon}

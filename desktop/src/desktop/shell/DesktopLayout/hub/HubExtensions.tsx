@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import type { FramedPageColumn } from "@misty/ui";
+import type { FramedPageColumn } from "@misty-ui/desktop";
 import { McpServersSection } from "@/features/engine-config/mcp";
 import { ExtensionsPage } from "./ExtensionsPage";
 import { HubColumn, HubSection } from "./HubColumn";
-import type { ExtensionView } from "./hub_parts";
-import { useExtensionHub } from "./use_extension_hub";
+import type { ExtensionView } from "./hubParts";
+import { useExtensionHub } from "./useExtensionHub";
 
 export interface ExtensionsPartProps {
   view: ExtensionView;

@@ -1,4 +1,4 @@
-import { Button, Emoji, Prose, ProseCallout } from "@misty/ui";
+import { Button, Emoji, Prose, ProseCallout } from "@misty-ui/desktop";
 import {
   CircleAlert,
   Image as ImageIcon,
@@ -24,17 +24,17 @@ import remarkMath from "remark-math";
 import { ReplyTable } from "@/features/agents/conversations/view/ReplyTable";
 import { CodeBlock, MarkdownSource } from "./MarkdownCodeBlock";
 import { FileLink } from "./fileLinks/FileLink";
-import { localPathOfFileUrl } from "@/shared/platform/open_external_link";
-import { isLinkableFilePath, toFileLink } from "./fileLinks/file_links";
-import { readableJson } from "@misty/work/markdown/readable_json";
-import { healMarkdown } from "@misty/work/markdown/heal_markdown";
-import { splitMarkdown } from "./streaming/markdown_chunks";
-import { createRevealPlan } from "./streaming/reveal_plan";
+import { localPathOfFileUrl } from "@/shared/platform/openExternalLink";
+import { isLinkableFilePath, toFileLink } from "./fileLinks/fileLinks";
+import { readableJson } from "@misty/work/markdown/readableJson";
+import { healMarkdown } from "@misty/work/markdown/healMarkdown";
+import { splitMarkdown } from "./streaming/markdownChunks";
+import { createRevealPlan } from "./streaming/revealPlan";
 import { RevealText } from "./streaming/RevealText";
-import { rehypeEmoji } from "./rehype_emoji";
-import type { StreamReveal } from "@misty/work/markdown/stream_reveal";
-import { useLiveReveal } from "./streaming/use_live_reveal";
-import { useMathPlugin } from "./use_math_plugin";
+import { rehypeEmoji } from "./rehypeEmoji";
+import type { StreamReveal } from "@misty/work/markdown/streamReveal";
+import { useLiveReveal } from "./streaming/useLiveReveal";
+import { useMathPlugin } from "./useMathPlugin";
 
 type HastPosition = { start: { offset?: number }; end: { offset?: number } };
 

@@ -16,7 +16,7 @@ import {
   SearchField,
   SuggestionItem,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk, type FileEntry } from "@/features/file-access";
 import { itemIcon } from "@/features/file-manager/views/FileItems";
 import { diskItem, parentOf, type FilesPlace } from "@/features/file-manager/model";

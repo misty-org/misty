@@ -14,7 +14,7 @@ import {
   FolderOpen,
   type LucideIcon,
 } from "lucide-react";
-import { cn, itemToneClass, itemTones, type ItemTone } from "@misty/ui";
+import { cn, itemToneClass, itemTones, type ItemTone } from "@misty-ui/desktop";
 
 const fileTypes: ReadonlyArray<readonly [LucideIcon, ItemTone, ReadonlySet<string>]> = [
   [FileArchive, itemTones.archive, new Set("zip rar 7z tar gz bz2 xz tgz zst".split(" "))],

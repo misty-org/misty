@@ -5,10 +5,10 @@ import {
   DialogHeader,
   DialogTitle,
   RowGroupStack,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { PullRequestControls } from "./PullRequestControls";
 import { RepositoryFixesSection } from "./RepositoryFixesSection";
-import { useReviewChat } from "./use_review";
+import { useReviewChat } from "./useReview";
 
 /** A chat's pull request, and what its repository starts new ones with. */
 export function PullRequestDialog({

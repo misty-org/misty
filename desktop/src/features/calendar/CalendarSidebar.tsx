@@ -8,11 +8,11 @@ import {
   SectionHeading,
   TagDot,
   type DayString,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { SidebarMigrationCard } from "@/features/migrations";
-import { calendarKindIds, calendarKinds, colorOfKind, type CalendarKindId } from "./calendar_kinds";
-import type { CalendarTask } from "./calendar_tasks";
-import type { CalendarLook } from "./calendar_view";
+import { calendarKindIds, calendarKinds, colorOfKind, type CalendarKindId } from "./calendarKinds";
+import type { CalendarTask } from "./calendarTasks";
+import type { CalendarLook } from "./calendarView";
 import { ColorChoices } from "./ColorChoices";
 
 /** How many tasks to plan are listed until the rest are asked for. */

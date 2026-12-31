@@ -1,5 +1,6 @@
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({
@@ -16,7 +17,7 @@ const calls = vi.hoisted(() => ({
 vi.mock("@/native/invoke", () => ({ invoke: calls.invoke }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 const owner = vi.hoisted(() => ({ account: "alice", profile: "profile", windowId: "window" }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/shell_modes", async (original) => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/shellModes", async (original) => ({
   ...(await original<object>()),
   useNavigationOwner: () => owner,
 }));
@@ -40,7 +41,7 @@ vi.mock("@/features/settings", () => ({
   searchSettings: () => [],
   useSettingsStore: (select: (state: { settings: null }) => unknown) => select({ settings: null }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/space_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/spaceNavigation", () => ({
   openWorkspaceRoute: (route: string) => calls.routes.push(route),
   openWorkspaceRouteIn: (route: string, place: string) => calls.routes.push(`${place}:${route}`),
 }));
@@ -61,6 +62,7 @@ vi.mock("@/features/spaces", () => {
   return {
     appRoute: (space: string, app: string) => `/spaces/${space}/apps/${app}`,
     MessageContextPreview: () => null,
+    spaceNavigationName: (space: { name?: string }) => space.name ?? "",
     TaskPreview: () => null,
     useSpacesStore: (select: (state: typeof spaces) => unknown) => select(spaces),
     kindIcon: { chat: kind, note: kind, image: kind, file: kind },
@@ -69,21 +71,27 @@ vi.mock("@/features/spaces", () => {
       return [];
     },
     useSpaceGallery: () => ({ items: [], loading: false }),
+    useSpaceConversationList: () => ({ data: [] }),
     useSearchableArtifacts: () => found,
     useWindowSpace: () => ({ id: "s1" }),
+    conversationPath: (space: string, conv: { id: string }) => `/spaces/${space}/chat/${conv.id}`,
+    spaceChatPath: (space: string) => `/spaces/${space}/chat`,
+    spacesAPI: {
+      createConversation: async () => ({ id: "dm1", title: "DM" }),
+    },
   };
 });
 
-import { useSearchDialog } from "./search_store";
+import { useSearchDialog } from "./searchStore";
 import { WorkspaceSearch } from "./WorkspaceSearch";
-import { useFileTarget } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_file_target";
+import { useFileTarget } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspaceFileTarget";
 import {
   archiveBuildThread,
   buildThreadPath,
   createBuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import type { WorkspaceView } from "@/features/app-windows";
-import { globalScopeKey } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+import { globalScopeKey } from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -93,6 +101,7 @@ const rows = () =>
   [...document.querySelectorAll<HTMLElement>(".misty-search-item")].map(
     (row) => row.querySelector(".misty-search-title")?.textContent ?? "",
   );
+const show = (search: ReactNode) => act(() => root.render(<MemoryRouter>{search}</MemoryRouter>));
 const type = (text: string) =>
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), text);
@@ -117,7 +126,7 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root.render(<WorkspaceSearch onOpen={() => undefined} />));
+  show(<WorkspaceSearch onOpen={() => undefined} />);
   await act(async () => useSearchDialog.getState().setOpen(true));
 });
 
@@ -171,18 +180,16 @@ const buildScope = () => {
 const windowScope = (space = "s1") =>
   JSON.stringify(["alice", crypto.randomUUID(), "window", space]);
 function jump(scope: string, tabs: WorkspaceView[] = []) {
-  act(() =>
-    root.render(
-      <WorkspaceSearch
-        onOpen={calls.selected}
-        jump={{ scope, spaceId: "s1", current: "active", tabs }}
-      />,
-    ),
+  show(
+    <WorkspaceSearch
+      onOpen={calls.selected}
+      jump={{ scope, spaceId: "s1", current: "active", tabs }}
+    />,
   );
 }
 
 describe("Workbench Quick Open", () => {
-  it("shows this window's threads and skips archived ones and tabs without sending search terms", async () => {
+  it("shows this window's threads, archived ones last, and skips tabs without sending search terms", async () => {
     thread(buildScope(), "Launch outside");
     const scope = buildScope();
     const id = thread(scope, "Launch review");
@@ -195,7 +202,7 @@ describe("Workbench Quick Open", () => {
     ]);
     type("w: launch");
     await settle();
-    expect(rows()).toEqual(["Launch review"]);
+    expect(rows()).toEqual(["Launch review", "Launch archive"]);
     expect(calls.searched).toEqual([]);
     expect(calls.fileSearch).not.toHaveBeenCalled();
     act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
@@ -209,19 +216,23 @@ describe("Workbench Quick Open", () => {
     expect(rows()).toEqual([]);
     expect(calls.searched).toEqual([]);
   });
-  it("switches search filters in place and suppresses underlying number commands", async () => {
+  it("narrows by a prefix, widens on Backspace, and suppresses underlying number commands", async () => {
     jump(windowScope(), [tab("review", "Budget review", "/spaces/s1/notes")]);
-    type("budget");
-    act(() => document.querySelector<HTMLElement>("button[aria-label=Workspaces]")!.click());
-    expect(input().value).toBe("w:budget");
-    expect(document.activeElement).toBe(input());
+    type("/theme");
+    expect(input().value).toBe("theme");
+    await settle();
+    expect(rows()).toEqual(["Toggle theme"]);
     act(() => {
       calls.shortcuts.get("workspace.tab_1")?.();
     });
     expect(calls.selected).not.toHaveBeenCalled();
-    act(() => document.querySelector<HTMLElement>("button[aria-label=Commands]")!.click());
-    expect(input().value).toBe("/budget");
+    type("");
+    act(() => {
+      input().dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+    });
+    type("budget");
     await settle();
+    expect(rows()).toContain("Budget review");
   });
   it("searches already authorized local files with ~ and skips Space text requests", async () => {
     calls.fileSearch.mockResolvedValue([
@@ -291,13 +302,8 @@ it.each([null, "s1"])("finds files with the scope the app gives it (Space %s)", 
   calls.invoke.mockResolvedValue([{ rel: "src/math.ts", isDir: false }]);
   act(() => useFileTarget.setState({ source }));
   const tabs = [tab("active", "Fix", buildThreadPath(id))];
-  act(() =>
-    root.render(
-      <WorkspaceSearch
-        onOpen={calls.selected}
-        jump={{ scope, spaceId, current: "active", tabs }}
-      />,
-    ),
+  show(
+    <WorkspaceSearch onOpen={calls.selected} jump={{ scope, spaceId, current: "active", tabs }} />,
   );
   type("~ math");
   await settle();

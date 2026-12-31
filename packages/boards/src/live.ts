@@ -1,8 +1,8 @@
 import { FILE_META, openRoomClient, type Transport, type TransportEvents } from "@misty/runtime";
-import { roomPeople, sameRoomPeople, type RoomPerson } from "@misty/work/realtime/room_people";
+import { roomPeople, sameRoomPeople, type RoomPerson } from "@misty/work/realtime/roomPeople";
 import type * as Y from "yjs";
-import { loadPage } from "@/features/spaces/page/page_codec";
-import { loadWhiteboard } from "@/features/spaces/whiteboard/whiteboard_codec";
+import { loadPage } from "@/features/spaces/page/pageCodec";
+import { loadWhiteboard } from "@/features/spaces/whiteboard/whiteboardCodec";
 import { tell, type Opening, type RoomHeard } from "./bridge";
 
 /** How long opening waits for the room before the file opens as a copy of its own. */

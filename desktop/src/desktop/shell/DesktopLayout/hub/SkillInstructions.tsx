@@ -17,12 +17,12 @@ import {
   PaneLoading,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
-import type { UnifiedExtensionItem } from "./extension_items";
+import type { UnifiedExtensionItem } from "./extensionItems";
 import { SkillHistorySection } from "./SkillHistorySection";
-import { splitSkillMarkdown, type SkillContentView } from "./skill_management";
-import { recordSkillVersion } from "./skill_store";
+import { splitSkillMarkdown, type SkillContentView } from "./skillManagement";
+import { recordSkillVersion } from "./skillStore";
 
 /** A skill's own text: read, edited, updated from its source and put back to an earlier version. */
 export function SkillInstructions({

@@ -9,7 +9,7 @@ import {
   Switch,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   isRequired,
   isService,
@@ -19,7 +19,7 @@ import {
   type ToolChoice,
   type Variable,
 } from "@misty/workflows";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 import { AccountField } from "./AccountField";
 import {
   AssignmentsField,

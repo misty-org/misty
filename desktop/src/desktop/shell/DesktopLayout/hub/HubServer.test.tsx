@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ServerStatus } from "@misty/work/account/server_info";
-import { clearCachedResources } from "@/api/cache/cached_resource";
+import type { ServerStatus } from "@misty/work/account/serverInfo";
+import { clearCachedResources } from "@/api/cache/cachedResource";
 import { APIRequestError } from "@/api/client/errors";
 
 const mocks = vi.hoisted(() => ({
@@ -14,16 +14,16 @@ vi.mock("@/api/client/request", async (original) => ({
   ...(await original<object>()),
   apiRequest: mocks.request,
 }));
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => undefined) }));
-vi.mock("@/api/deployment/server_choice", async (original) => ({
+vi.mock("@/api/deployment/serverChoice", async (original) => ({
   ...(await original<object>()),
   isMistyCloud: () => mocks.cloud,
   useServerChoice: (read: (state: { choice: unknown }) => unknown) =>
     read({ choice: { mode: "server", url: "https://misty.example.com/v1" } }),
 }));
 vi.mock("@/features/account", async () => ({
-  ...(await vi.importActual<object>("@/features/account/setup/server_address")),
+  ...(await vi.importActual<object>("@/features/account/setup/serverAddress")),
   accountAPI: { serverCapabilities: mocks.capabilities },
   ServerSection: () => <p>misty.example.com</p>,
   OwnerCodeForm: () => null,

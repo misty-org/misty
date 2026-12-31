@@ -1,12 +1,12 @@
 import { ProjectTrackerPicker } from "@/features/spaces/tasks/trackers/ProjectTrackerPicker";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
-import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/tracker_pages";
-import { usePullRequestStack } from "./use_pull_request_stack";
-import { usePullRequestList } from "./use_pull_request_list";
-import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "@misty/work/git/forge_words";
-import { checkoutChanged } from "@/shared/lib/checkout_updates";
-import { useSourceControl } from "@/features/settings/source_control";
-import { withMergePreference, useReviewRefresh, reviewInterval } from "./review_preferences";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/trackerPages";
+import { usePullRequestStack } from "./usePullRequestStack";
+import { usePullRequestList } from "./usePullRequestList";
+import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "@misty/work/git/forgeWords";
+import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
+import { useSourceControl } from "@/features/settings/sourceControl";
+import { withMergePreference, useReviewRefresh, reviewInterval } from "./reviewPreferences";
 import { ReviewGuide } from "./SourceDraftAction";
 import { OpenRequestTabs, type PrDetailTab } from "./OpenRequestTabs";
 import { useCallback, useLayoutEffect, useState } from "react";
@@ -19,20 +19,20 @@ import {
   notify,
   type PullRequestAction,
   type PullRequestActionDialogProps,
-} from "@misty/ui";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/project_repository";
+} from "@misty-ui/desktop";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/projectRepository";
 import { NewPullRequestDialog, PullRequestReviewDialog, type ReviewType } from "./PullRequestForms";
 import { PullRequestList } from "./PullRequestList";
-import { reviewThreadOwner, useThreadDrafts } from "./inline_review_threads";
+import { reviewThreadOwner, useThreadDrafts } from "./inlineReviewThreads";
 import { ProjectDiscussions } from "./PullRequestDiscussions";
-import { useReviewNotebook } from "./use_review_notebook";
-import { reviewerLookup } from "./reviewer_lookup";
-import { trackerFieldLookup } from "@/features/spaces/tasks/trackers/tracker_field_lookup";
-import { checkLogLookup } from "./check_log_lookup";
+import { useReviewNotebook } from "./useReviewNotebook";
+import { reviewerLookup } from "./reviewerLookup";
+import { trackerFieldLookup } from "@/features/spaces/tasks/trackers/trackerFieldLookup";
+import { checkLogLookup } from "./checkLogLookup";
 import { FixChecksDraft } from "./FixChecksDraft";
 import { PullRequestOverview } from "./PullRequestOverview";
-import { useDiffDisplay } from "@/features/settings/diff_display";
+import { useDiffDisplay } from "@/features/settings/diffDisplay";
 import { RepositoryDiffFiles } from "./RepositoryDiffFiles";
 
 export function ProjectPullRequestsView(props: Parameters<typeof CheckoutPullRequests>[0]) {

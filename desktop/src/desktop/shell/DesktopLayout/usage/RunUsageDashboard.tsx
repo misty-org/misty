@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
-import { Button, UsageDashboard, type UsageDisplay, type UsageProvider } from "@misty/ui";
+import { Button, UsageDashboard, type UsageDisplay, type UsageProvider } from "@misty-ui/desktop";
 import { UsageHeatmapDialog } from "./UsageHeatmapAndExport";
 import { setBrowserWebviewsSuspended, useSpaceWindowStore } from "@/features/app-windows";
 import {
@@ -11,9 +11,9 @@ import {
   type HistoryScope,
 } from "@/features/engine-config/usage";
 import { registerShortcutSurface } from "@/features/shortcuts";
-import { usageMetrics, usagePeriods } from "@/shared/shortcuts/picker_commands";
-import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { usageOwner, usagePreferences as preferences } from "./usage_preferences";
+import { usageMetrics, usagePeriods } from "@/shared/shortcuts/pickerCommands";
+import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/navbar/shellModes";
+import { usageOwner, usagePreferences as preferences } from "./usagePreferences";
 
 interface Props {
   providers: UsageProvider[];

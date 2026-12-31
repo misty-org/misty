@@ -1,17 +1,17 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
-import { Portal } from "@misty/ui";
-import { desktopOs } from "@/shared/platform/desktop_os";
+import { Portal } from "@misty-ui/desktop";
+import { desktopOs } from "@/shared/platform/desktopOs";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { FileActions } from "@/features/file-manager/file_actions";
+import type { FileActions } from "@/features/file-manager/fileActions";
 import { landingOf, parentOf, type FilesPlace } from "@/features/file-manager/model";
 import {
   activeTab,
   openTabOf,
   useTabsStore,
   type TabsState,
-} from "@/features/file-manager/store/tabs_store";
+} from "@/features/file-manager/store/tabsStore";
 
 interface Point {
   x: number;

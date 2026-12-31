@@ -14,12 +14,12 @@ import {
   taskStatuses,
   taskStatusName,
   type ButtonIcon,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { teamIcon } from "./TeamOptions";
 import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
-import { dueState, dueWords, plainDay } from "@misty/work/tasks/task_dates";
-import { fieldWords } from "@misty/work/tasks/task_fields";
+import { dueState, dueWords, plainDay } from "@misty/work/tasks/taskDates";
+import { fieldWords } from "@misty/work/tasks/taskFields";
 import { fieldIcons, TaskFieldValue } from "./TaskFieldValue";
 import { recurrenceWords } from "@misty/work/tasks/recurrence";
 import { ChipRow } from "./TaskDraftChips";
@@ -29,7 +29,7 @@ import {
   statusChoiceName,
   statusChoiceValue,
   statusChoices,
-} from "@misty/work/tasks/task_columns";
+} from "@misty/work/tasks/taskColumns";
 import {
   taskIsOpen,
   type TeamSetup,
@@ -38,8 +38,8 @@ import {
   type TaskChange,
   type TaskLabel,
   type TaskPriority,
-} from "@misty/work/tasks/task_types";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
+} from "@misty/work/tasks/taskTypes";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
 import { TaskDatePicker, TaskLabelPicker } from "./TaskPickers";
 import { PlanPickers } from "./TaskPlanProperties";
 import { projectOptions } from "./WorkOptions";

@@ -1,4 +1,4 @@
-import type { ApprovalPolicyMode, DeviceKind } from "@misty/work/host/host_types";
+import type { ApprovalPolicyMode, DeviceKind } from "@misty/work/host/hostTypes";
 
 export type {
   ApprovalPolicyMode,
@@ -6,7 +6,7 @@ export type {
   DeviceKind,
   HostEnvironmentSummary,
   HostProviderStatus,
-} from "@misty/work/host/host_types";
+} from "@misty/work/host/hostTypes";
 
 export function normalizeDeviceKind(raw?: string | null): DeviceKind {
   const normalized = (raw ?? "").trim().toLowerCase();

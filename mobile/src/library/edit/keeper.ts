@@ -1,7 +1,7 @@
 import { File } from "expo-file-system";
 import { useEffect, useMemo, useRef } from "react";
 import { AppState } from "react-native";
-import { latest, useLibrary } from "@/model/library_store";
+import { latest, useLibrary } from "@/model/libraryStore";
 import { keptFile } from "../contents";
 
 /** Writes the contents to an address, and says how large they are. */

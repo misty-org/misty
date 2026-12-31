@@ -16,14 +16,14 @@ import {
   SearchField,
   SectionHeading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   cliEngineDisplayName,
   cliSessionKey,
   type CliSessionEngine,
   type CliSessionFolderGroup,
   type DiscoveredCliSession,
-} from "@/native/session_import";
+} from "@/native/sessionImport";
 
 export type EngineFilter = "all" | CliSessionEngine;
 export type ImportView = "chats" | "setup";

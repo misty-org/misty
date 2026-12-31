@@ -8,16 +8,16 @@ import {
   MemberListHeader,
   MemberRow,
   type MemberPresence,
-} from "@misty/ui";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
+} from "@misty-ui/desktop";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
 import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
 import { MemberRolesMenu } from "@/features/spaces/roles/MemberRolesMenu";
-import { loadSpaceMembers } from "@/features/spaces/chat/load_space_members";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { memberColor, memberRoles, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
-import { useMemberPicture } from "@/features/spaces/members/member_pictures";
-import { usePersonOpener } from "@/features/spaces/members/person_opener";
-import { useAccountPresence } from "@/shared/lib/account_presence";
+import { loadSpaceMembers } from "@/features/spaces/chat/loadSpaceMembers";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { memberColor, memberRoles, useSpaceRoles } from "@/features/spaces/roles/useSpaceRoles";
+import { useMemberPicture } from "@/features/spaces/members/memberPictures";
+import { usePersonOpener } from "@/features/spaces/members/personOpener";
+import { useAccountPresence } from "@/shared/lib/accountPresence";
 import { ChatAvatar } from "./ChatAvatar";
 
 interface Row {
@@ -60,7 +60,9 @@ export const ChatMemberList = memo(function ChatMemberList(props: {
   const viewers = useSpacesStore((state) => state.presenceBySpace[spaceId]);
   const accounts = useAccountPresence((state) => state.byUser);
   const customStatuses = useAccountPresence((state) => state.customByUser);
+  const activities = useAccountPresence((state) => state.activityByUser);
   const myCustom = useAccountPresence((state) => state.myCustom);
+  const myActivity = useAccountPresence((state) => state.myActivity);
   const roles = useSpaceRoles(spaceId);
 
   const visibleTo = props.visibleTo;
@@ -89,7 +91,12 @@ export const ChatMemberList = memo(function ChatMemberList(props: {
     const here = new Set((viewers ?? []).map((viewer) => viewer.user_id));
     if (props.currentUserId) here.add(props.currentUserId);
     const rows: Row[] = visiblePeople
-      .filter((member) => !query || member.name.toLowerCase().includes(query))
+      .filter(
+        (member) =>
+          !query ||
+          member.name.toLowerCase().includes(query) ||
+          Boolean(member.username?.toLowerCase().includes(query)),
+      )
       .map((member) => {
         const isMe = member.user_id === props.currentUserId;
         const account = accounts[member.user_id];
@@ -101,7 +108,10 @@ export const ChatMemberList = memo(function ChatMemberList(props: {
         const custom = isMe
           ? myCustom || customStatuses[member.user_id] || ""
           : customStatuses[member.user_id] || "";
-        const line = presence === "offline" ? "" : custom;
+        const activity = isMe
+          ? myActivity || activities[member.user_id] || ""
+          : activities[member.user_id] || "";
+        const line = presence === "offline" ? "" : custom || activity;
         return { key: member.user_id, name: member.name, member, presence, line };
       })
       .sort((left, right) => left.name.localeCompare(right.name));
@@ -119,7 +129,7 @@ export const ChatMemberList = memo(function ChatMemberList(props: {
     let rest = rows;
     for (const role of (roles ?? []).filter((item) => item.hoist && !item.is_default))
       rest = take(
-        role.name,
+        role.icon ? `${role.icon} ${role.name}` : role.name,
         (item) => item.presence !== "offline" && topHoisted(item.member, roles) === role.id,
         rest,
       );
@@ -133,7 +143,9 @@ export const ChatMemberList = memo(function ChatMemberList(props: {
     props.currentUserId,
     accounts,
     customStatuses,
+    activities,
     myCustom,
+    myActivity,
     roles,
   ]);
 
@@ -201,6 +213,8 @@ function MemberItem(props: {
     props.member.user_id,
     props.member.avatar_version,
     props.member.portrait_slot,
+    props.space.id,
+    props.member.space_avatar_version,
   );
   const openPerson = usePersonOpener();
   const member = props.member;

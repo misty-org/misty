@@ -8,7 +8,7 @@ import {
   Kbd,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { CalendarDays, List } from "lucide-react";
 import { useState } from "react";
 import { GalleryRow, GallerySection } from "./GalleryLayout";

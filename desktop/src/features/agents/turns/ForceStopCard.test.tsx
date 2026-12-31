@@ -7,7 +7,7 @@ vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => false }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => undefined) }));
 
 import { ForceStopCard } from "./ForceStopCard";
-import { noteUnresponsive, useUnresponsiveStops } from "./unresponsive_stops";
+import { noteUnresponsive, useUnresponsiveStops } from "./unresponsiveStops";
 
 beforeEach(() => {
   invoke.mockReset();

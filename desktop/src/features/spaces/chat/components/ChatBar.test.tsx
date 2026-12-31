@@ -1,4 +1,4 @@
-import { personPortraits } from "@/shared/lib/person_portrait";
+import { personPortraits } from "@/shared/lib/personPortrait";
 import {
   act,
   cleanup,
@@ -18,16 +18,16 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: ui.notify,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useMessageNotices } from "@/shared/lib/message_notices";
-import { showPicturePreview } from "@/shared/lib/picture_previews";
-import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
-import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useMessageNotices } from "@/shared/lib/messageNotices";
+import { showPicturePreview } from "@/shared/lib/picturePreviews";
+import { useChatSidePanel } from "@/features/spaces/chat/chatSidePanelStore";
+import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chatSidebarPreferences";
 import { useChatBar } from "./ChatBarButtons";
 import { useMemberAvatarUrls } from "./ChatDisplay";
 import { ConversationLoadState, ConversationUnavailable } from "./ConversationStates";

@@ -12,11 +12,11 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { commentDraftPort, type CommentDraftTarget } from "@/shared/lib/comment_draft_port";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
-import { formatCommentThreadForAgent, type AgentCommentPayload } from "./artifact_comments_api";
+} from "@misty-ui/desktop";
+import { commentDraftPort, type CommentDraftTarget } from "@/shared/lib/commentDraftPort";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
+import { formatCommentThreadForAgent, type AgentCommentPayload } from "./artifactCommentsApi";
 
 function resolveDraftTargets(spaceId: string): CommentDraftTarget[] {
   const custom = commentDraftPort.maybe();

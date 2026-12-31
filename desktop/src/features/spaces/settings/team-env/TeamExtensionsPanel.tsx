@@ -13,7 +13,7 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { errorText } from "@/shared/lib/format";
 import {
@@ -23,7 +23,7 @@ import {
   stageTeamMcpServerLocally,
   syncSpaceTeamExtensionsToComputer,
   teamSkillLocalId,
-} from "@/features/extensions/team_extensions";
+} from "@/features/extensions/teamExtensions";
 import { mcpAPI } from "@/features/engine-config/mcp";
 import {
   useTeamEnvStore,

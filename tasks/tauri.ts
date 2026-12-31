@@ -1,14 +1,13 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { run } from "@tauri-apps/cli";
 import { fileURLToPath } from "node:url";
-import { prepareTauriDevelopment } from "./dev_signing.ts";
-import { prepareDesktopWorkers } from "./worker_bundle.ts";
-import { withBotComputer } from "./bot_computer.ts";
-import { buildCefHelper } from "./cef_helper.ts";
-import { withCefBundle } from "./cef_bundle.ts";
-import { ensureCefForTauri } from "./cef_fetch.ts";
-import { windowsResources } from "./windows_conpty.ts";
-import { replaceOldBuilds } from "./replace_old_builds.ts";
+import { prepareTauriDevelopment } from "./devSigning.ts";
+import { prepareDesktopWorkers } from "./workerBundle.ts";
+import { withBotComputer } from "./botComputer.ts";
+import { withCefBundle } from "./cefBundle.ts";
+import { ensureCefForTauri } from "./cefFetch.ts";
+import { windowsResources } from "./windowsConpty.ts";
+import { replaceOldBuilds } from "./replaceOldBuilds.ts";
 import { stopDescendants, whenStranded } from "./stranded.ts";
 
 let stopping = false;
@@ -29,17 +28,26 @@ try {
 }
 
 try {
+  if (
+    !process.env.RUSTC_WRAPPER &&
+    spawnSync("sccache", ["--version"], { stdio: "ignore" }).status === 0
+  ) {
+    process.env.RUSTC_WRAPPER = "sccache";
+  }
   const args = process.argv.slice(2);
   const cefDir = await ensureCefForTauri(args);
   if (cefDir) {
     process.env.CEF_PATH = cefDir;
   }
-  prepareDesktopWorkers(args);
-  buildCefHelper(args);
+  // Build misty-agents and misty-cef-helper together in one Cargo invocation on macOS dev so
+  // shared dependencies are resolved and compiled once instead of sequentially.
+  prepareDesktopWorkers(args, {
+    includeCefHelper: process.platform === "darwin" && args[0] === "dev",
+  });
   // Run the scan off the launcher event loop so large caches don't delay shutdown.
   let timer: NodeJS.Timeout | undefined;
   if (process.platform === "darwin" && args[0] === "dev") {
-    const script = fileURLToPath(new URL("./replace_old_builds.ts", import.meta.url));
+    const script = fileURLToPath(new URL("./replaceOldBuilds.ts", import.meta.url));
     timer = setInterval(
       () => {
         const child = spawn(process.execPath, [script, "--desktop-cache"], { stdio: "inherit" });

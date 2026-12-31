@@ -12,7 +12,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-cli
 
 # One workspace for Misty and its misty-agents program: one Cargo.lock, one target/ and one feature
 # resolution, so a dependency they share compiles once. `cargo build` builds the app; misty-agents is a
-# package of its own (crates/misty-agents), so the app never links the agents host or needs Zig for it:
+# package of its own (crates/misty-agents), so the app never links the agents host:
 # `cargo build -p misty-agents` (npm run tauri does it) builds the worker, shell and host beside it.
 [workspace]
 resolver = "2"
@@ -25,7 +25,10 @@ members = [
 [lib]
 name = "misty_lib"
 path = "src/lib.rs"
-crate-type = ["cdylib", "rlib"]
+# Windows CEF sandbox builds emit misty_lib.dll via `cargo rustc --lib --crate-type cdylib`.
+# Keeping `cdylib` out of the default crate-type avoids linking an unused dylib and leaking
+# unhashed `.rcgu.o` files on macOS and Linux.
+crate-type = ["rlib"]
 
 [[bin]]
 name = "misty-desktop"
@@ -227,66 +230,7 @@ opt-level = 2
 [profile.dev.package.serde_json]
 opt-level = 2
 
-[profile.dev.package.misty-docs-model]
-opt-level = 3
-[profile.dev.package.misty-docs-layout]
-opt-level = 3
-[profile.dev.package.misty-docs-render]
-opt-level = 3
-[profile.dev.package.misty-docs-edit]
-opt-level = 3
-[profile.dev.package.misty-docs-wasm]
-opt-level = 3
-[profile.dev.package.misty-docs-selection]
-opt-level = 3
-[profile.dev.package.misty-docs-transaction]
-opt-level = 3
-[profile.dev.package.misty-docs-review]
-opt-level = 3
-[profile.dev.package.misty-docs-command]
-opt-level = 3
-[profile.dev.package.misty-docs-io]
-opt-level = 3
-[profile.dev.package.misty-docs-import]
-opt-level = 3
-[profile.dev.package.misty-docs-export]
-opt-level = 3
-[profile.dev.package.misty-docs-ooxml]
-opt-level = 3
-[profile.dev.package.misty-docs-package]
-opt-level = 3
-[profile.dev.package.misty-docs-diff]
-opt-level = 3
-[profile.dev.package.misty-docs]
-opt-level = 3
-[profile.dev.package.misty-sheets-model]
-opt-level = 3
-[profile.dev.package.misty-sheets-formula]
-opt-level = 3
-[profile.dev.package.misty-sheets-package]
-opt-level = 3
-[profile.dev.package.misty-sheets-ooxml]
-opt-level = 3
-[profile.dev.package.misty-sheets-import]
-opt-level = 3
-[profile.dev.package.misty-sheets-export]
-opt-level = 3
-[profile.dev.package.misty-sheets-ods]
-opt-level = 3
-[profile.dev.package.misty-sheets-io]
-opt-level = 3
-[profile.dev.package.misty-sheets-transaction]
-opt-level = 3
-[profile.dev.package.misty-sheets-eval]
-opt-level = 3
-[profile.dev.package.misty-fonts]
-opt-level = 3
-[profile.dev.package.misty-sheets-layout]
-opt-level = 3
-[profile.dev.package.misty-sheets-render]
-opt-level = 3
-[profile.dev.package.misty-sheets-sdk]
-opt-level = 3
+# External text/layout/graphics crates: built once and never stepped into.
 [profile.dev.package.parley]
 opt-level = 3
 [profile.dev.package.fontique]
@@ -311,6 +255,77 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.quick-xml]
 opt-level = 3
+
+# Opt-in high-opt dev profile when profiling Docs/Sheets locally without paying
+# -O3 compile times on all ~30 internal office crates during normal desktop dev.
+[profile.dev-fast]
+inherits = "dev"
+[profile.dev-fast.package.misty-docs-model]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-layout]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-render]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-edit]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-wasm]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-selection]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-transaction]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-review]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-command]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-io]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-import]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-export]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-ooxml]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-package]
+opt-level = 3
+[profile.dev-fast.package.misty-docs-diff]
+opt-level = 3
+[profile.dev-fast.package.misty-docs]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-model]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-formula]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-package]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-ooxml]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-import]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-export]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-ods]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-io]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-transaction]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-eval]
+opt-level = 3
+[profile.dev-fast.package.misty-fonts]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-layout]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-render]
+opt-level = 3
+[profile.dev-fast.package.misty-sheets-sdk]
+opt-level = 3
+
+# Clean CI verification builds: disables incremental overhead and debug info.
+[profile.ci]
+inherits = "dev"
+debug = 0
+incremental = false
 
 # The helper programs, built by build.rs into a target folder of their own, one Cargo run per
 # profile. Each keeps what it had as a project of its own: small binaries that start and are

@@ -1,21 +1,42 @@
-import { matchesView, suggestedViewName, viewPreferences, withSavedView, type TrackerFilterValues, type TrackerPreferences, type TrackerState, type TrackerView } from "@misty/ui/review";
-import { ActionSheet, ConfirmSheet, IconButton, afterSheet } from "@misty/ui-native";
+import {
+  matchesView,
+  suggestedViewName,
+  viewPreferences,
+  withSavedView,
+  type TrackerFilterValues,
+  type TrackerPreferences,
+  type TrackerState,
+  type TrackerView,
+} from "@misty-ui/shared/review";
+import { ActionSheet, ConfirmSheet, IconButton, afterSheet } from "@misty-ui/mobile";
 import { Bookmark, BookmarkCheck, Pencil, Plus, Save, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { newId } from "@/model/turn_events";
+import { newId } from "@/model/turnEvents";
 import { NameSheet } from "@/shell/NameSheet";
-import { phoneWord } from "@/shell/this_phone";
-import { saveViews, useInboxViews, type InboxSource } from "./inbox_store";
+import { phoneWord } from "@/shell/thisPhone";
+import { saveViews, useInboxViews, type InboxSource } from "./inboxStore";
 
 /** Filters kept by name: opening one, saving the ones that are set, and changing or deleting one. */
-export function InboxViews({ source, filters, state, onApply }: { source: InboxSource; filters: TrackerFilterValues; state: TrackerState; onApply: (preferences: TrackerPreferences) => void }) {
+export function InboxViews({
+  source,
+  filters,
+  state,
+  onApply,
+}: {
+  source: InboxSource;
+  filters: TrackerFilterValues;
+  state: TrackerState;
+  onApply: (preferences: TrackerPreferences) => void;
+}) {
   const prs = source === "prs";
   const views = useInboxViews((kept) => kept[source]);
   const [chosen, setChosen] = useState<string>();
   const [sheet, setSheet] = useState<"menu" | "name" | "delete">();
   const [naming, setNaming] = useState<"new" | "update" | "rename">("new");
   const preferences = viewPreferences(filters, state);
-  const selected = views.find((view) => view.id === chosen) ?? views.find((view) => matchesView(view, preferences));
+  const selected =
+    views.find((view) => view.id === chosen) ??
+    views.find((view) => matchesView(view, preferences));
   const [held, setHeld] = useState<TrackerView>();
   const modified = selected && !matchesView(selected, preferences);
   const label = prs ? "Saved pull request views" : "Saved issue views";
@@ -32,12 +53,22 @@ export function InboxViews({ source, filters, state, onApply }: { source: InboxS
   const save = async (called: string) => {
     const id = naming === "new" ? newId() : held?.id;
     if (!id) return;
-    saveViews(source, (now) => withSavedView(now, { id, name: called, preferences }, naming === "new" ? undefined : { update: naming === "update" }));
+    saveViews(source, (now) =>
+      withSavedView(
+        now,
+        { id, name: called, preferences },
+        naming === "new" ? undefined : { update: naming === "update" },
+      ),
+    );
     setChosen(id);
   };
   return (
     <>
-      <IconButton label={label} icon={selected && !modified ? BookmarkCheck : Bookmark} onPress={() => setSheet("menu")} />
+      <IconButton
+        label={label}
+        icon={selected && !modified ? BookmarkCheck : Bookmark}
+        onPress={() => setSheet("menu")}
+      />
       <ActionSheet
         open={sheet === "menu"}
         onClose={close}
@@ -52,7 +83,9 @@ export function InboxViews({ source, filters, state, onApply }: { source: InboxS
             },
           })),
           { label: "Save current view", icon: Plus, onPress: () => name("new") },
-          ...(selected && modified ? [{ label: `Update ${selected.name}`, icon: Save, onPress: () => name("update") }] : []),
+          ...(selected && modified
+            ? [{ label: `Update ${selected.name}`, icon: Save, onPress: () => name("update") }]
+            : []),
           ...(selected
             ? [
                 { label: "Rename view", icon: Pencil, onPress: () => name("rename") },
@@ -64,7 +97,13 @@ export function InboxViews({ source, filters, state, onApply }: { source: InboxS
       <NameSheet
         open={sheet === "name"}
         onClose={close}
-        title={naming === "update" ? "Update filters" : naming === "rename" ? "Rename view" : "Save current view"}
+        title={
+          naming === "update"
+            ? "Update filters"
+            : naming === "rename"
+              ? "Rename view"
+              : "Save current view"
+        }
         start={naming === "new" ? suggestedViewName(filters.involvement, prs) : held?.name}
         keeps={naming !== "rename"}
         confirm="Save"

@@ -8,12 +8,12 @@ import {
   createUiMemory,
   notify,
   type DayString,
-} from "@misty/ui";
-import type { SpaceTask } from "@misty/work/tasks/task_types";
+} from "@misty-ui/desktop";
+import type { SpaceTask } from "@misty/work/tasks/taskTypes";
 import { useAuth } from "@/features/account";
 import { CalendarPage, planTask, type CalendarTask } from "@/features/calendar";
 import { useSpacesStore } from "@/features/spaces";
-import { TaskBeside, useTasksData } from "@/features/spaces/tasks_beside";
+import { TaskBeside, useTasksData } from "@/features/spaces/tasksBeside";
 import { errorText } from "@/shared/lib/format";
 
 const folded = createUiMemory<boolean>({
@@ -76,6 +76,7 @@ export function EverySpaceCalendar() {
       sidebarHeaderSlot={hidden ? null : sidebarHeader}
       sidebarSlot={hidden ? null : sidebar}
       onShowSidebar={() => folded.set(everywhere, false)}
+      onToggleSidebar={toggle}
       tasks={tasks}
       spaces={spaces}
       openTaskId={open?.id ?? null}

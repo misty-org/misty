@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { useDesktopBootstrap } from "./use_desktop_bootstrap";
+import { useDesktopBootstrap } from "./useDesktopBootstrap";
 
 function BootstrapProbe() {
   useDesktopBootstrap({ getRouteId: () => "agents" });

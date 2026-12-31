@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useBotsStore } from "@/features/sessions";
-import { openRouteEvent } from "@/shared/lib/open_route";
-import { makeBot, makeComputers, makeQuestion } from "./bots.test_support";
+import { openRouteEvent } from "@/shared/lib/openRoute";
+import { makeBot, makeComputers, makeQuestion } from "./bots.testSupport";
 
 const mocks = vi.hoisted(() => ({
   answer: vi.fn(),
@@ -14,20 +14,20 @@ vi.mock("@/features/account", async (original) => ({
   ...(await original<object>()),
   useAuth: () => ({ user: { id: "me" } }),
 }));
-vi.mock("@/features/account/remote_devices", async (original) => ({
+vi.mock("@/features/account/remoteDevices", async (original) => ({
   ...(await original<object>()),
   answerQuestion: mocks.answer,
 }));
-vi.mock("./bot_cards", () => ({ changeBot: mocks.change, ensureLeadBot: vi.fn() }));
-vi.mock("./bot_chats", async (original) => ({
+vi.mock("./botCards", () => ({ changeBot: mocks.change, ensureLeadBot: vi.fn() }));
+vi.mock("./botChats", async (original) => ({
   ...(await original<object>()),
   refreshWaiting: mocks.refresh,
 }));
-vi.mock("./use_computers", async (original) => ({
+vi.mock("./useComputers", async (original) => ({
   ...(await original<object>()),
   useComputers: () => makeComputers(),
 }));
-vi.mock("@/native/agent_control", () => ({
+vi.mock("@/native/agentControl", () => ({
   openBotSiteSignIn: mocks.open,
   finishBotSiteSignIn: vi.fn(),
 }));

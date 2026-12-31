@@ -6,15 +6,15 @@ import {
   normalizeDatasetWidths,
   type DatasetWidths,
   type WorkspaceDatasetProps,
-} from "@misty/ui";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
+} from "@misty-ui/desktop";
+import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
 import {
   digest,
   scopeKeys,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_recovery";
-import type { EditorOwner } from "./workspace_drafts";
-import { canPageDataset, readDatasetRange, type WorkspaceFile } from "./workspace_files";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceRecoveryHelpers";
+import type { EditorOwner } from "./workspaceDrafts";
+import { canPageDataset, readDatasetRange, type WorkspaceFile } from "./workspaceFilesHelpers";
 
 const preferences = createDeviceSettingMap<DatasetWidths>({
   scope: "shell.dataset-widths.v1",

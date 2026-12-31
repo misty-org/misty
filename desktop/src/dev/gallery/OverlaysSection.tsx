@@ -31,7 +31,7 @@ import {
   SheetTitle,
   Text,
   Tooltip,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useState } from "react";
 import { GalleryRow, GallerySection } from "./GalleryLayout";
 

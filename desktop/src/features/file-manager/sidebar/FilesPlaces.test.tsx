@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Source } from "@/features/file-access";
 import { answer, emit, flush, sent } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 vi.mock(
@@ -20,15 +20,15 @@ vi.mock("@/native/invoke", async () => ({
 vi.mock("@tauri-apps/api/event", async () => ({
   listen: (await import("@/features/file-manager/tests/native")).webview.getCurrentWebview().listen,
 }));
-vi.mock("@/shared/platform/open_external_link", () => ({
+vi.mock("@/shared/platform/openExternalLink", () => ({
   openExternalLink: vi.fn(async () => undefined),
   openSystemExternalLink: vi.fn(async () => undefined),
 }));
 
 import { thumbnailFor } from "@/features/file-manager/views/FileItems";
-import { leftOutLine, useLeftOutStore } from "@/features/file-manager/views/left_out";
+import { leftOutLine, useLeftOutStore } from "@/features/file-manager/views/leftOut";
 import { diskItem, sourceItem } from "@/features/file-manager/model";
-import { forgetFailedSignIn, startSignIn } from "@/features/file-manager/settings/sign_ins";
+import { forgetFailedSignIn, startSignIn } from "@/features/file-manager/settings/signIns";
 import {
   entry,
   openHome,

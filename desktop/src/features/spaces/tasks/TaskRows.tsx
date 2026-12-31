@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { taskFacts, taskMoments, taskPlaces } from "./TaskFacts";
 import { NewTaskRow } from "./NewTaskRow";
 import { TeamMark } from "./ToneIcon";
-import type { ShownGroup, TaskPageGroups } from "./use_task_page_groups";
-import type { Press, TaskPageActions } from "./use_task_page_actions";
-import type { TasksPageState } from "./use_tasks_page_state";
-import type { TaskShown } from "@misty/work/tasks/task_display";
-import type { SpaceTask } from "@misty/work/tasks/task_types";
+import { groupSays, type ShownGroup, type TaskPageGroups } from "./useTaskPageGroups";
+import type { Press, TaskPageActions } from "./useTaskPageActions";
+import type { TasksPageState } from "./useTasksPageState";
+import type { TaskShown } from "@misty/work/tasks/taskDisplay";
+import type { SpaceTask } from "@misty/work/tasks/taskTypes";
 
 export interface TaskViewProps {
   s: TasksPageState;
@@ -45,7 +45,10 @@ export function placesOf({ s, g, a }: Pick<TaskViewProps, "s" | "g" | "a">, task
     cycle: list.cycle,
   };
   const leaves = (fact: TaskShown) =>
-    Boolean(said[fact]) || g.groupBy === fact || display.hidden.includes(fact);
+    Boolean(said[fact]) ||
+    g.groupBy === fact ||
+    g.subGroupBy === fact ||
+    display.hidden.includes(fact);
   const team = leaves("team") ? undefined : s.teams.find((item) => item.id === task.team_id);
   return {
     places: [
@@ -65,11 +68,12 @@ export function GroupNewTask({
 }: Pick<TaskViewProps, "s" | "a"> & { group: ShownGroup }) {
   const preset = s.addingTo === group.key ? a.presetOf(group) : undefined;
   if (!preset) return null;
+  const groupTeam = groupSays(group, "teamId");
   const teamOf = (id: string) => s.teams.find((team) => team.id === id);
   return (
     <NewTaskRow
-      status={group.kind ?? s.seedIn(s.defaultTeam?.space_id ?? "").status ?? "todo"}
-      teamId={group.teamId ?? s.defaultTeam?.id ?? ""}
+      status={groupSays(group, "kind") ?? s.seedIn(s.defaultTeam?.space_id ?? "").status ?? "todo"}
+      teamId={groupTeam ?? s.defaultTeam?.id ?? ""}
       teams={
         s.list.project
           ? s.teams.filter((team) => s.list.project?.team_ids.includes(team.id))
@@ -77,7 +81,7 @@ export function GroupNewTask({
       }
       setups={s.data.setups}
       spaces={s.spaces}
-      fixed={Boolean(s.team ?? group.teamId)}
+      fixed={Boolean(s.team ?? groupTeam)}
       onAdd={(title, teamId) => a.add(title, a.presetOf(group, teamOf(teamId)) ?? {}, teamId)}
       onDone={() => s.setAddingTo(null)}
     />

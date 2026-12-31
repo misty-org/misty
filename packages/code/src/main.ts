@@ -10,7 +10,7 @@ import {
   BASIC_SETUP,
   PANEL_THEME,
   fileIndentation,
-} from "@/features/agents/context-panel/editor/editor_pane_setup";
+} from "@/features/agents/context-panel/editor/editorPaneSetup";
 import {
   clearEditorSearchQuery,
   createHiddenEditorSearchPanel,
@@ -18,9 +18,9 @@ import {
   dispatchEditorSearchQuery,
   editorSearchMatchInfo,
   selectEditorSearchMatchFromCursor,
-} from "@/features/agents/context-panel/editor/editor_search";
-import { editBetween } from "@misty/work/files/workspace_files";
-import { mergeTextThreeWay } from "@misty/work/project/three_way_merge";
+} from "@/features/agents/context-panel/editor/editorSearch";
+import { editBetween } from "@misty/work/files/workspaceFiles";
+import { mergeTextThreeWay } from "@misty/work/project/threeWayMerge";
 import type { CodeOpening, CodePage, CodeTold } from "./bridge";
 
 const web = window as typeof window & {

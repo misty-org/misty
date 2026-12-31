@@ -1,12 +1,23 @@
 import { portraits } from "@misty/work/people/portraits";
-import { Avatar, BottomSheet, Button, ColorSheet, Press, roleSwatches, SectionHeading, Spinner, SwatchRow, Text } from "@misty/ui-native";
+import {
+  Avatar,
+  BottomSheet,
+  Button,
+  ColorSheet,
+  Press,
+  roleSwatches,
+  SectionHeading,
+  Spinner,
+  SwatchRow,
+  Text,
+} from "@misty-ui/mobile";
 import { File, Paths } from "expo-file-system";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { ImageIcon, Trash2 } from "lucide-react-native";
 import { useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { parse } from "react-native-svg";
-import { useAttempt } from "./use_attempt";
+import { useAttempt } from "./useAttempt";
 
 const outlines = roleSwatches.map((swatch, index) => (index ? swatch : { name: "No outline" }));
 
@@ -44,7 +55,12 @@ export function PictureSheet({
     if (open) clear();
   }
   const pick = async () => {
-    const { canceled, assets } = await launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, quality: 0.9, exif: false });
+    const { canceled, assets } = await launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      quality: 0.9,
+      exif: false,
+    });
     if (!canceled && assets?.[0]) await onPicture(assets[0].uri);
   };
   const made = (png: string) => {
@@ -59,19 +75,60 @@ export function PictureSheet({
   const working = busy || Boolean(making);
   return (
     <>
-      <BottomSheet open={open && !mixing} onClose={onClose} title={title} footer={<Button size="lg" variant="primary" label="Done" disabled={working} onPress={onClose} className="mx-3 mt-4" />}>
+      <BottomSheet
+        open={open && !mixing}
+        onClose={onClose}
+        title={title}
+        footer={
+          <Button
+            size="lg"
+            variant="primary"
+            label="Done"
+            disabled={working}
+            onPress={onClose}
+            className="mx-3 mt-4"
+          />
+        }
+      >
         <View className="items-center gap-3 pb-2">
           <View>
             {face}
-            {working ? <View className="absolute inset-0 items-center justify-center rounded-full bg-scrim"><Spinner size="leading" color="cream-bright" /></View> : null}
+            {working ? (
+              <View className="absolute inset-0 items-center justify-center rounded-full bg-scrim">
+                <Spinner size="leading" color="cream-bright" />
+              </View>
+            ) : null}
           </View>
-          {problem ? <Text size="meta" tone="danger" className="px-6 text-center">{problem}</Text> : null}
+          {problem ? (
+            <Text size="meta" tone="danger" className="px-6 text-center">
+              {problem}
+            </Text>
+          ) : null}
           <View className="flex-row flex-wrap justify-center gap-2 px-3">
-            <Button label="Choose a photo" icon={ImageIcon} disabled={working} onPress={() => void attempt(pick)} />
-            {onRemove ? <Button variant="quiet" label="Remove picture" icon={Trash2} disabled={working} onPress={() => void attempt(onRemove)} /> : null}
+            <Button
+              label="Choose a photo"
+              icon={ImageIcon}
+              disabled={working}
+              onPress={() => void attempt(pick)}
+            />
+            {onRemove ? (
+              <Button
+                variant="quiet"
+                label="Remove picture"
+                icon={Trash2}
+                disabled={working}
+                onPress={() => void attempt(onRemove)}
+              />
+            ) : null}
           </View>
         </View>
-        <SwatchRow label="Outline" value={outline} swatches={outlines} onChange={(color) => void attempt(() => onOutline(color))} onOther={() => setMixing(true)} />
+        <SwatchRow
+          label="Outline"
+          value={outline}
+          swatches={outlines}
+          onChange={(color) => void attempt(() => onOutline(color))}
+          onOther={() => setMixing(true)}
+        />
         {drawn ? (
           <View className="pt-2">
             <SectionHeading title="Portraits" />
@@ -94,7 +151,13 @@ export function PictureSheet({
           </View>
         ) : null}
       </BottomSheet>
-      <ColorSheet open={open && mixing} onClose={() => setMixing(false)} title="Outline color" value={outline} onPick={(color) => onOutline(color)} />
+      <ColorSheet
+        open={open && mixing}
+        onClose={() => setMixing(false)}
+        title="Outline color"
+        value={outline}
+        onPick={(color) => onOutline(color)}
+      />
     </>
   );
 }
@@ -105,8 +168,20 @@ const side = 256;
 function Drawing({ art, onMade }: { art: string; onMade: (png: string) => void }) {
   const drawing = useRef<Svg>(null);
   return (
-    <View pointerEvents="none" style={{ position: "absolute", opacity: 0 }} onLayout={() => requestAnimationFrame(() => drawing.current?.toDataURL((png) => onMade(png.replace(/^data:[^,]*,/, "").replace(/\s/g, ""))))}>
-      <Svg ref={drawing} width={side} height={side} viewBox="0 0 64 64">{parse(art)?.children}</Svg>
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", opacity: 0 }}
+      onLayout={() =>
+        requestAnimationFrame(() =>
+          drawing.current?.toDataURL((png) =>
+            onMade(png.replace(/^data:[^,]*,/, "").replace(/\s/g, "")),
+          ),
+        )
+      }
+    >
+      <Svg ref={drawing} width={side} height={side} viewBox="0 0 64 64">
+        {parse(art)?.children}
+      </Svg>
     </View>
   );
 }

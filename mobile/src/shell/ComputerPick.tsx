@@ -1,4 +1,4 @@
-import { ActionSheet } from "@misty/ui-native";
+import { ActionSheet } from "@misty-ui/mobile";
 import { useState } from "react";
 import { useStore } from "@/model/store";
 
@@ -7,7 +7,10 @@ export function useComputerPick(asked?: string) {
   const computers = useStore((state) => state.computers);
   const [picked, setPicked] = useState(asked);
   const [choosing, setChoosing] = useState(false);
-  const computer = computers.find((item) => item.id === picked) ?? computers.find((item) => item.online) ?? computers[0];
+  const computer =
+    computers.find((item) => item.id === picked) ??
+    computers.find((item) => item.online) ??
+    computers[0];
   return {
     computer,
     line: computer && `${computer.name}${computer.online ? "" : ", offline"}`,

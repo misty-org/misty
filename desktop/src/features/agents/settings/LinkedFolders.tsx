@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Button, useNotice } from "@misty/ui";
-import { refreshWatchedCachedResources, useCachedResource } from "@/api/cache/cached_resource";
-import { folderName, messageOf } from "@/features/agents/grants/folder_words";
-import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { Button, useNotice } from "@misty-ui/desktop";
+import { refreshWatchedCachedResources, useCachedResource } from "@/api/cache/cachedResource";
+import { folderName, messageOf } from "@/features/agents/grants/folderWords";
+import { useAgentAccountId } from "@/features/agents/personal/agentAccount";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { invoke } from "@/native/invoke";
 

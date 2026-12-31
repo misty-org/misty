@@ -15,7 +15,7 @@ import {
   PaneLoading,
   RowGroupSection,
   RowGroupStack,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   sourcesAPI,
   type DuplicateSet,
@@ -24,7 +24,7 @@ import {
 } from "@/features/file-access";
 import { countText, formatBytes, messageOf } from "@/features/file-manager/format";
 import { nameOf, parentOf } from "@/features/file-manager/model";
-import { trashWords } from "@/features/file-manager/trash_words";
+import { trashWords } from "@/features/file-manager/trashWords";
 import { useTrashNotice } from "./UseTrashNotice";
 
 const keyOf = (copy: SourceCopy) => `${copy.source}:${copy.path}`;

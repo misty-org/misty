@@ -1,12 +1,22 @@
-import { offeredOptions, picks, toggledPick, typedValue } from "@misty/work/tasks/task_fields";
-import type { TeamField } from "@misty/work/tasks/task_types";
-import { Button, Field, OptionRow } from "@misty/ui-native";
+import { offeredOptions, picks, toggledPick, typedValue } from "@misty/work/tasks/taskFields";
+import type { TeamField } from "@misty/work/tasks/taskTypes";
+import { Button, Field, OptionRow } from "@misty-ui/mobile";
 import { useState } from "react";
 import { View } from "react-native";
 import { DayChoices } from "./DayChoices";
 
 /** Gives one of a team's own fields a value. `onChange` keeps the sheet open, for a field of several. */
-export function FieldChoices({ field, value, onPick, onChange }: { field: TeamField; value: string; onPick: (value: string) => void; onChange: (value: string) => void }) {
+export function FieldChoices({
+  field,
+  value,
+  onPick,
+  onChange,
+}: {
+  field: TeamField;
+  value: string;
+  onPick: (value: string) => void;
+  onChange: (value: string) => void;
+}) {
   switch (field.kind) {
     case "date":
       return <DayChoices value={value || undefined} onPick={onPick} />;
@@ -18,7 +28,14 @@ export function FieldChoices({ field, value, onPick, onChange }: { field: TeamFi
         </>
       );
     case "select":
-      return offeredOptions(field, value).map((option) => <OptionRow key={option} label={option} selected={option === value} onPress={() => onPick(option)} />);
+      return offeredOptions(field, value).map((option) => (
+        <OptionRow
+          key={option}
+          label={option}
+          selected={option === value}
+          onPress={() => onPick(option)}
+        />
+      ));
     case "multiselect":
       return offeredOptions(field, value).map((option) => (
         <OptionRow
@@ -37,7 +54,15 @@ export function FieldChoices({ field, value, onPick, onChange }: { field: TeamFi
   }
 }
 
-function Typed({ field, value, onPick }: { field: TeamField; value: string; onPick: (value: string) => void }) {
+function Typed({
+  field,
+  value,
+  onPick,
+}: {
+  field: TeamField;
+  value: string;
+  onPick: (value: string) => void;
+}) {
   const [typed, setTyped] = useState(value);
   const next = typedValue(field, typed);
   const save = () => {
@@ -51,11 +76,23 @@ function Typed({ field, value, onPick }: { field: TeamField; value: string; onPi
         value={typed}
         onChangeText={setTyped}
         keyboardType={field.kind === "number" ? "decimal-pad" : "default"}
-        error={next !== undefined ? undefined : typed.trim() ? "Enter a number." : "This field can’t be empty."}
+        error={
+          next !== undefined
+            ? undefined
+            : typed.trim()
+              ? "Enter a number."
+              : "This field can’t be empty."
+        }
         returnKeyType="done"
         onSubmitEditing={save}
       />
-      <Button size="lg" variant="primary" label="Save" disabled={next === undefined || next === value} onPress={save} />
+      <Button
+        size="lg"
+        variant="primary"
+        label="Save"
+        disabled={next === undefined || next === value}
+        onPress={save}
+      />
     </View>
   );
 }

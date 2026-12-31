@@ -1,6 +1,6 @@
 import { startedChat, type StartedWorkflow } from "@misty/work/build/triggers";
-import { newWorkflow } from "./workflow_actions";
-import { newId } from "./workflow_graph";
+import { newWorkflow } from "./workflowActions";
+import { newId } from "./workflowGraph";
 
 const at = (cron: string) => ({
   type: "schedule" as const,

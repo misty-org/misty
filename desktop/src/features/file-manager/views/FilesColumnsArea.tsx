@@ -1,18 +1,18 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { memo, useMemo } from "react";
-import { PropertyList, Text } from "@misty/ui";
+import { PropertyList, Text } from "@misty-ui/desktop";
 import { ColumnsView } from "./ColumnsView";
-import { dragAcross } from "@/features/file-manager/transfers/file_drag";
+import { dragAcross } from "@/features/file-manager/transfers/fileDrag";
 import { FilePreview } from "@/features/file-manager/inspector/FilePreview";
-import type { FilesSort } from "@/features/file-manager/settings/files_choices";
+import type { FilesSort } from "@/features/file-manager/settings/filesChoices";
 import { formatBytes, formatDate, kindOf } from "@/features/file-manager/format";
 import { ItemMenuFor } from "@/features/file-manager/ItemMenu";
 import { samePlace, type FileItem } from "@/features/file-manager/model";
-import { usePane } from "@/features/file-manager/pane_context";
-import { filtering, passes } from "@/features/file-manager/search/search_filters";
-import { useBrowser } from "@/features/file-manager/store/browser_store";
-import { useCut } from "@/features/file-manager/store/cut_store";
-import { useTabsStore } from "@/features/file-manager/store/tabs_store";
+import { usePane } from "@/features/file-manager/paneContext";
+import { filtering, passes } from "@/features/file-manager/search/searchFilters";
+import { useBrowser } from "@/features/file-manager/store/browserStore";
+import { useCut } from "@/features/file-manager/store/cutStore";
+import { useTabsStore } from "@/features/file-manager/store/tabsStore";
 
 function ColumnPreview({ item }: { item: FileItem }) {
   return (

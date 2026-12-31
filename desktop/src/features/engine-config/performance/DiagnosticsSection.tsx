@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Cpu, RefreshCw } from "lucide-react";
-import { Button, CodeBlock, Disclosure, OptionSelect, Text, notify } from "@misty/ui";
+import { Button, CodeBlock, Disclosure, OptionSelect, Text, notify } from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
 import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@/features/settings";
 import { useProfileWindowStore, useSpaceWindowStore } from "@/features/app-windows";
-import { useSignedInUserId } from "@/shared/lib/signed_in_account";
+import { useSignedInUserId } from "@/shared/lib/signedInAccount";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { RequestTraces } from "./RequestTraces";
 import { ResourceHistory } from "./ResourceHistory";

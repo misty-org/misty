@@ -4,7 +4,7 @@ import { lazyPart } from "@/shared/lib/LazyPart";
 import {
   openTrackerThread,
   startTrackerThread,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/task_workspace";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/taskWorkspace";
 
 const ExternalTrackerPanel = lazyPart(() =>
   import("@/desktop/shell/DesktopLayout/build-page/workspaces/ExternalTrackerPanel").then(

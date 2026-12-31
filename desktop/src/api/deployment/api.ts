@@ -1,4 +1,4 @@
-import { currentAPIBase, loadServerChoice } from "./server_choice";
+import { currentAPIBase, loadServerChoice } from "./serverChoice";
 
 const hostedScope = "hosted";
 

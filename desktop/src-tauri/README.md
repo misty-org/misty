@@ -30,10 +30,10 @@ Misty's desktop app in Rust, on Tauri 3 with its own Chromium. Two programs are 
 
 - A new command needs its handler, `permissions/app_commands.in` and `permissions/actions/actions.toml`. The steps are in
   [CONTRIBUTING.md](../../CONTRIBUTING.md).
-- Commands come from the pages, so check every path, id and argument again here. [docs/security.md](../../docs/security.md)
+- Commands come from the pages, so check every path, id and argument again here. [SECURITY.md](../../SECURITY.md)
   has the rules.
 - Code that runs agents belongs in `misty-agents`, not in the app, or it stops when the window closes.
 - Clippy forbids starting programs and opening files in ways that skip Misty's checks; `clippy.toml` says what to use.
 
-[docs/terminal-api.md](../../docs/terminal-api.md) describes the socket and `misty` command that programs in a Misty
+[AGENTS.md](../../AGENTS.md#terminals-for-scripts-and-agents) describes the socket and `misty` command that programs in a Misty
 terminal can use.

@@ -22,7 +22,7 @@ import {
   StateMark,
   Text,
   type DialogSize,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Info, MessageSquarePlus, Plus } from "lucide-react";
 import { useState } from "react";
 import { GalleryRow, GallerySection } from "./GalleryLayout";
@@ -165,13 +165,13 @@ export function StructureSection() {
             label="Run details"
             items={[
               { label: "Model", value: "claude-opus-with-a-long-model-name-that-fades" },
-              { label: "Folder", value: "~/misty-org/misty-ui/src" },
+              { label: "Folder", value: "~/misty-org/misty-ui/desktop/src" },
               { label: "State", value: <StateMark kind="done" /> },
             ]}
           />
           <PropertyList
             layout="stacked"
-            items={[{ label: "Path", value: "~/misty-org/misty-ui/src/display/Prose.tsx" }]}
+            items={[{ label: "Path", value: "~/misty-org/misty-ui/desktop/src/display/Prose.tsx" }]}
           />
         </div>
       </GalleryRow>
@@ -212,7 +212,7 @@ export function StructureSection() {
             <tbody>
               <tr>
                 <td>Prose</td>
-                <td>@misty/ui</td>
+                <td>@misty-ui/desktop</td>
               </tr>
             </tbody>
           </ProseTable>

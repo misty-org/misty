@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
-vi.mock("./webviews/host_shown", () => ({ hostShown: () => true }));
+vi.mock("./webviews/hostShown", () => ({ hostShown: () => true }));
 vi.mock("./place/WebPage", () => ({ WebPage: ({ id }: { id: string }) => <p>Page {id}</p> }));
 
 import { PersonBrowser } from "./PersonBrowser";
-import { addFavorite } from "./place/browser_actions";
-import { addTab, openBrowserFor, webTab, useBrowserTabs } from "./place/browser_tabs";
+import { addFavorite } from "./place/browserActions";
+import { addTab, openBrowserFor, webTab, useBrowserTabs } from "./place/browserTabs";
 
 const show = (panels = 1) =>
   render(

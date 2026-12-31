@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react";
-import { confirmProblems } from "@misty/work/devices/confirm_problems";
-import type { DeviceConfirmationRequest } from "@misty/work/devices/device_trust_types";
-import {
-  DOMAIN_DEVICE_CONFIRM,
-  deviceConfirmSignPayload,
-} from "@misty/work/devices/signed_records";
+import { confirmProblems } from "@misty/work/devices/confirmProblems";
+import type { DeviceConfirmationRequest } from "@misty/work/devices/deviceTrustTypes";
+import { DOMAIN_DEVICE_CONFIRM, deviceConfirmSignPayload } from "@misty/work/devices/signedRecords";
 import {
   Badge,
   Button,
@@ -23,15 +20,15 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   checkBiometricAvailability,
   signDeviceRecordWithBiometrics,
   type BiometricAvailability,
-} from "@/shared/lib/agent_control_port";
+} from "@/shared/lib/agentControlPort";
 import { APIRequestError } from "@/api/client/errors";
-import { deviceTrustAPI } from "@/features/account/api/device_trust";
-import { useThisDevice } from "@/features/account/devices/confirm_this_device";
+import { deviceTrustAPI } from "@/features/account/api/deviceTrust";
+import { useThisDevice } from "@/features/account/devices/confirmThisDevice";
 import { errorText } from "@/shared/lib/format";
 import { AccountRecoverySection } from "./AccountRecoverySection";
 
@@ -122,8 +119,8 @@ export function UnconfirmedDeviceBanner(props: {
       </div>
       <Text as="p" size="meta" tone="muted" wrap className="m-0">
         {props.deviceName
-          ? `"${props.deviceName}" needs approval from an already trusted device before it can access your account or Bots.`
-          : "This device needs approval from an already trusted device before it can access your account or Bots."}
+          ? `"${props.deviceName}" needs approval from an already trusted device before it can reach your computers, agents or Bots.`
+          : "This device needs approval from an already trusted device before it can reach your computers, agents or Bots."}
       </Text>
       {props.shortCode ? <ConfirmationCode code={props.shortCode} /> : null}
       <div className="flex items-center justify-between gap-2">
@@ -141,10 +138,12 @@ export function UnconfirmedDeviceBanner(props: {
 export function DeviceConfirmationDialog(props: {
   confirmation: DeviceConfirmationRequest | null;
   accountId: string;
+  /** The code, if the person typed it before this opened. */
+  typedCode?: string;
   onClose: () => void;
   onResolved: (updated: DeviceConfirmationRequest) => void;
 }) {
-  const { confirmation, accountId, onClose, onResolved } = props;
+  const { confirmation, accountId, typedCode = "", onClose, onResolved } = props;
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -152,7 +151,7 @@ export function DeviceConfirmationDialog(props: {
 
   useEffect(() => {
     if (!confirmation) return;
-    setCode("");
+    setCode(typedCode);
     setError("");
     let active = true;
     void checkBiometricAvailability()
@@ -165,7 +164,7 @@ export function DeviceConfirmationDialog(props: {
     return () => {
       active = false;
     };
-  }, [confirmation]);
+  }, [confirmation, typedCode]);
 
   const normalized = code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 

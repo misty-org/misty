@@ -1,15 +1,15 @@
 import { useMemo } from "react";
 import { History, Layers } from "lucide-react";
-import { MigrationDialog, Surface, Text, type MigrationSourceItem } from "@misty/ui";
+import { MigrationDialog, Surface, Text, type MigrationSourceItem } from "@misty-ui/desktop";
 import { closeMigrationModal, openMigrationModal } from "@/features/migrations";
-import { cliSessionKey } from "@/native/session_import";
+import { cliSessionKey } from "@/native/sessionImport";
 import { EarlierImports, ImportSetupConfirm, ImportSetupList, ImportSetupResults } from "./list/ImportSetup";
-import { normalizeRepositoryPath } from "./repository_registry";
+import { normalizeRepositoryPath } from "./repositoryRegistry";
 import { AgentProjectsImportPanel } from "./AgentProjectsImportPanel";
 import { SessionImportConfirmStep } from "./SessionImportConfirmStep";
 import { SessionImportResultStep } from "./SessionImportResultStep";
 import { SessionImportSelectStep, type ImportView } from "./SessionImportSelectStep";
-import { useAgentMigration, type AgentMigrationSource } from "./use_agent_migration";
+import { useAgentMigration, type AgentMigrationSource } from "./useAgentMigration";
 
 export function openSessionImportDialog(source?: AgentMigrationSource): void {
   openMigrationModal("agents", source ?? null);

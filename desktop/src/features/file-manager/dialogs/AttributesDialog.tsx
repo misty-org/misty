@@ -16,7 +16,7 @@ import {
   SettingsSection,
   RowGroupStack,
   Switch,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk, type FileInfo } from "@/features/file-access";
 import { messageOf } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";

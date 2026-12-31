@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { cn } from "@misty/ui";
+import { cn } from "@misty-ui/desktop";
 
 const DEFAULT_DURATION_MS = 900;
 const CELLS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];

@@ -1,6 +1,6 @@
-import { MenuRadioGroup, MenuRadioItem } from "@misty/ui";
-import type { CallDeviceKind } from "@misty/work/calls/call_home";
-import { useCallDevices } from "./call_devices";
+import { MenuRadioGroup, MenuRadioItem } from "@misty-ui/desktop";
+import type { CallDeviceKind } from "@misty/work/calls/callHome";
+import { useCallDevices } from "./callDevices";
 
 const systemDefault: Record<CallDeviceKind, string> = {
   audioinput: "System microphone",

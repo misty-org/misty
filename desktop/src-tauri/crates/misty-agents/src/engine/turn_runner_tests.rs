@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use futures_util::future::BoxFuture;
 
 use super::*;
-use crate::engine::adapter::{
+use crate::engine::harness::{
     Applied, ForkInput, NativeSession, RequestAnswer, RollbackTarget, RuntimePolicy, Selection,
     Snapshot,
 };
@@ -305,6 +305,35 @@ async fn an_unanswered_stop_becomes_a_force_stop_the_second_time() {
         "the adapter's late terminal is dropped"
     );
     assert!(!runner.core().reusable());
+}
+
+#[tokio::test]
+async fn a_helper_that_goes_on_stays_open_when_its_turn_ends() {
+    let (runner, seen) = runner(EngineKind::Codex, |_| {});
+    runner.send(input("t1", "ana", "hi"), "c1").await.unwrap();
+    let helper = Item::new(
+        ItemId::from("helper"),
+        ThreadId::from("thread"),
+        TurnId::from("t1"),
+        1,
+        ItemBody::Subagent {
+            subagent_id: "a".into(),
+            prompt: String::new(),
+            progress: None,
+            result: None,
+        },
+    );
+    feed(&runner, EngineOutput::upserted(&helper));
+    feed(&runner, EngineOutput::upserted(&tool("t1", "tool", 2)));
+    feed(&runner, EngineOutput::BackgroundWork { pending: 1 });
+    feed(
+        &runner,
+        terminal("t1", TerminalOutcome::Completed, Disposition::Reusable),
+    );
+    let last = items(&seen);
+    let of = |id: &str| last.iter().rfind(|item| item.id.as_str() == id).unwrap();
+    assert!(!of("helper").status.is_terminal());
+    assert_eq!(of("tool").status, ItemStatus::Completed);
 }
 
 #[tokio::test]

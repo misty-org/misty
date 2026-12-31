@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { Button, SettingsSection, Text } from "@misty/ui";
+import { Button, SettingsSection, Text } from "@misty-ui/desktop";
 import { readAPISessionGeneration } from "@/api/client/session";
 import {
   AccountRecoverySection,
@@ -17,10 +17,10 @@ import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@/features/
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/account/MobilePairingSection";
 import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/build-page/HostPicker";
-import type { DeviceSection } from "@/shared/lib/devices_dialog";
+import type { DeviceSection } from "@/shared/lib/devicesDialog";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { HubColumn, HubSection } from "./HubColumn";
 

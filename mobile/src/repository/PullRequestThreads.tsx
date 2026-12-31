@@ -1,8 +1,19 @@
-import { relativeTime } from "@misty/work/git/forge_words";
-import type { ReviewThread } from "@misty/work/git/repository_requests";
-import { capturedPatch } from "@misty/work/turns/turn_review";
-import { threadLabel, wholeHunk } from "@misty/ui/review";
-import { Badge, Button, ConfirmSheet, DiffBlock, Field, Markdown, Notice, Press, SectionHeading, Text } from "@misty/ui-native";
+import { relativeTime } from "@misty/work/git/forgeWords";
+import type { ReviewThread } from "@misty/work/git/repositoryRequests";
+import { capturedPatch } from "@misty/work/turns/turnReview";
+import { threadLabel, wholeHunk } from "@misty-ui/shared/review";
+import {
+  Badge,
+  Button,
+  ConfirmSheet,
+  DiffBlock,
+  Field,
+  Markdown,
+  Notice,
+  Press,
+  SectionHeading,
+  Text,
+} from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { View } from "react-native";
@@ -11,7 +22,7 @@ import { askWorkspace, useAsked, useDoing, workspaceChanged } from "@/model/aske
 import { useWorkspace } from "./AskedPage";
 import { Byline } from "./Byline";
 import { CommentAnswers } from "./CommentAnswers";
-import { forgeAt, notesChanged, targetOf } from "./review_store";
+import { forgeAt, notesChanged, targetOf } from "./reviewStore";
 
 type Pull = { number: number; url: string; headSha: string };
 const copy = (text: string) => void Clipboard.setStringAsync(text);
@@ -27,27 +38,81 @@ export function Threads(props: { pull: Pull; workspaceId: string }) {
 }
 
 /** They come a page at a time, and each page draws the one after it. */
-function ThreadPage({ pull, workspaceId, cursor }: { pull: Pull; workspaceId: string; cursor: string | null }) {
+function ThreadPage({
+  pull,
+  workspaceId,
+  cursor,
+}: {
+  pull: Pull;
+  workspaceId: string;
+  cursor: string | null;
+}) {
   const { computer } = useWorkspace(workspaceId);
   const { folder } = useWorkspaceFolder(workspaceId);
-  const { answer, problem, reload } = useAsked(computer?.id, "pulls.threads", { workspace: workspaceId, ...pull, cursor });
+  const { answer, problem, reload } = useAsked(computer?.id, "pulls.threads", {
+    workspace: workspaceId,
+    ...pull,
+    cursor,
+  });
   const [more, setMore] = useState(false);
   if (!answer)
     return problem ? (
-      <Notice tone="error" message={problem} action={{ label: "Try again", onPress: () => void reload() }} className="mx-3" />
+      <Notice
+        tone="error"
+        message={problem}
+        action={{ label: "Try again", onPress: () => void reload() }}
+        className="mx-3"
+      />
     ) : (
-      <Text tone="muted" className="px-4">Reading the discussions</Text>
+      <Text tone="muted" className="px-4">
+        Reading the discussions
+      </Text>
     );
-  if (!answer.threads.length && !cursor && !answer.next) return <Text tone="muted" className="px-4">No comments on the code yet.</Text>;
+  if (!answer.threads.length && !cursor && !answer.next)
+    return (
+      <Text tone="muted" className="px-4">
+        No comments on the code yet.
+      </Text>
+    );
   return (
     <>
-      {answer.threads.map((thread) => <Thread key={thread.id} thread={thread} folder={folder} pull={pull} cursor={cursor} workspaceId={workspaceId} />)}
-      {!answer.next ? null : more ? <ThreadPage pull={pull} workspaceId={workspaceId} cursor={answer.next} /> : <Button variant="quiet" label="Show more" className="self-center" onPress={() => setMore(true)} />}
+      {answer.threads.map((thread) => (
+        <Thread
+          key={thread.id}
+          thread={thread}
+          folder={folder}
+          pull={pull}
+          cursor={cursor}
+          workspaceId={workspaceId}
+        />
+      ))}
+      {!answer.next ? null : more ? (
+        <ThreadPage pull={pull} workspaceId={workspaceId} cursor={answer.next} />
+      ) : (
+        <Button
+          variant="quiet"
+          label="Show more"
+          className="self-center"
+          onPress={() => setMore(true)}
+        />
+      )}
     </>
   );
 }
 
-function Thread({ thread, folder, pull, cursor, workspaceId }: { thread: ReviewThread; /** Its project, once the computer said where it is. */ folder?: string; pull: Pull; cursor: string | null; workspaceId: string }) {
+function Thread({
+  thread,
+  folder,
+  pull,
+  cursor,
+  workspaceId,
+}: {
+  thread: ReviewThread;
+  /** Its project, once the computer said where it is. */ folder?: string;
+  pull: Pull;
+  cursor: string | null;
+  workspaceId: string;
+}) {
   const [open, setOpen] = useState(!thread.resolved);
   const [replying, setReplying] = useState(false);
   const [body, setBody] = useState("");
@@ -61,7 +126,10 @@ function Thread({ thread, folder, pull, cursor, workspaceId }: { thread: ReviewT
     });
   const settle = () =>
     void run("settle", async () => {
-      await askWorkspace(workspaceId, "pulls.thread", { ...target, action: { kind: thread.resolved ? "reopen" : "resolve" } });
+      await askWorkspace(workspaceId, "pulls.thread", {
+        ...target,
+        action: { kind: thread.resolved ? "reopen" : "resolve" },
+      });
       notesChanged(pull.url);
       setOpen(thread.resolved);
     });
@@ -75,13 +143,17 @@ function Thread({ thread, folder, pull, cursor, workspaceId }: { thread: ReviewT
         className="min-h-10 flex-row items-center gap-2 px-3 py-1.5"
         onPress={() => setOpen(!open)}
       >
-        <Text oneLine ellipsizeMode="head" size="meta" weight="medium" className="min-w-0 flex-1">{threadLabel(thread)}</Text>
+        <Text oneLine ellipsizeMode="head" size="meta" weight="medium" className="min-w-0 flex-1">
+          {threadLabel(thread)}
+        </Text>
         {thread.outdated ? <Badge label="Outdated" className="self-center" /> : null}
         {thread.resolved ? <Badge label="Resolved" tone="green" className="self-center" /> : null}
       </Press>
       {open ? (
         <View className="gap-3 px-3 pt-1 pb-3">
-          {thread.hunk ? <DiffBlock input={capturedPatch(thread.path, wholeHunk(thread.hunk))} last={8} /> : null}
+          {thread.hunk ? (
+            <DiffBlock input={capturedPatch(thread.path, wholeHunk(thread.hunk))} last={8} />
+          ) : null}
           {thread.comments.map((comment, index) => (
             <View key={comment.id ?? index} className="gap-1.5">
               <Byline author={comment.author} words={relativeTime(comment.createdAt)} />
@@ -94,19 +166,36 @@ function Thread({ thread, folder, pull, cursor, workspaceId }: { thread: ReviewT
                   summary={comment.reactions}
                   canUpdate={comment.reactions.canUpdate}
                   where="the pull request"
-                  onReact={(change) => told(forgeAt(folder).reviewReaction(targetOf(pull), cursor, thread.id, change))}
+                  onReact={(change) =>
+                    told(forgeAt(folder).reviewReaction(targetOf(pull), cursor, thread.id, change))
+                  }
                   onChange={async (change) => {
-                    if (change.kind === "edit") await told(forgeAt(folder).editReviewComment(targetOf(pull), cursor, thread.id, { commentId: change.commentId, revision: change.revision, body: change.body }));
+                    if (change.kind === "edit")
+                      await told(
+                        forgeAt(folder).editReviewComment(targetOf(pull), cursor, thread.id, {
+                          commentId: change.commentId,
+                          revision: change.revision,
+                          body: change.body,
+                        }),
+                      );
                   }}
                 />
               ) : null}
             </View>
           ))}
-          {thread.moreReplies ? <Text size="meta" tone="muted">There are more replies on the pull request’s own page.</Text> : null}
+          {thread.moreReplies ? (
+            <Text size="meta" tone="muted">
+              There are more replies on the pull request’s own page.
+            </Text>
+          ) : null}
           {problem ? <Notice tone="error" message={problem} /> : null}
           <View className="flex-row justify-end gap-2">
             <Button label="Reply" onPress={() => setReplying(true)} />
-            <Button label={thread.resolved ? "Reopen" : "Resolve"} busy={Boolean(doing)} onPress={settle} />
+            <Button
+              label={thread.resolved ? "Reopen" : "Resolve"}
+              busy={Boolean(doing)}
+              onPress={settle}
+            />
           </View>
         </View>
       ) : null}
@@ -118,12 +207,21 @@ function Thread({ thread, folder, pull, cursor, workspaceId }: { thread: ReviewT
         confirm="Reply"
         disabled={!body.trim()}
         onConfirm={async () => {
-          await askWorkspace(workspaceId, "pulls.thread", { ...target, action: { kind: "reply", body: body.trim() } });
+          await askWorkspace(workspaceId, "pulls.thread", {
+            ...target,
+            action: { kind: "reply", body: body.trim() },
+          });
           notesChanged(pull.url);
           setBody("");
         }}
       >
-        <Field label="Reply" multiline value={body} onChangeText={setBody} className="max-h-48 min-h-24" />
+        <Field
+          label="Reply"
+          multiline
+          value={body}
+          onChangeText={setBody}
+          className="max-h-48 min-h-24"
+        />
       </ConfirmSheet>
     </View>
   );

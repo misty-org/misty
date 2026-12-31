@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { act, cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { normalizePreviewHistory } from "./preview_history";
-import { usePreviewTarget } from "./preview_target";
+import { normalizePreviewHistory } from "./previewHistory";
+import { usePreviewTarget } from "./previewTarget";
 import { useWorkspacePreview } from "./WorkspacePreview";
 import { dispatchShortcutEvent } from "@/features/shortcuts";
 
@@ -17,7 +17,7 @@ const host = vi.hoisted(() => ({
   geometry: vi.fn(),
   keep: vi.fn(),
 }));
-vi.mock("@/shared/platform/native_invoke", () => ({
+vi.mock("@/shared/platform/nativeInvoke", () => ({
   invoke: async () => {
     throw new Error("Offline");
   },

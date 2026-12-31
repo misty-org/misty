@@ -1,20 +1,20 @@
 export { SignInsButton } from "./place/SignInsButton";
 export { BrowserTravel } from "./place/BrowserTravel";
-export { readOpenWebPage, useOpenWebPage } from "./place/open_web_page";
-export { newTab } from "./place/browser_actions";
+export { readOpenWebPage, useOpenWebPage } from "./place/openWebPage";
+export { newTab } from "./place/browserActions";
 export {
   forgetLocalServerTerminal,
   openLocalUrlInBrowser,
   reportLocalServers,
   useLocalServers,
   type LocalServerEntry,
-} from "./place/local_servers";
-export { personStore, showTab, useBrowserTabs } from "./place/browser_tabs";
-export { useLivePages } from "./place/web_pages";
-export { allBrowsingData, clearBrowsingData } from "./place/browsing_data";
+} from "./place/localServers";
+export { personStore, showTab, useBrowserTabs } from "./place/browserTabs";
+export { useLivePages } from "./place/webPages";
+export { allBrowsingData, clearBrowsingData } from "./place/browsingData";
 export { BrowserNavigationButtons } from "./webviews/BrowserNavigationButtons";
-export { visibleBrowserBounds } from "./webviews/browser_host_bounds";
-export { usePresentedPageHost } from "./webviews/presented_page_host";
+export { visibleBrowserBounds } from "./webviews/browserHostBounds";
+export { usePresentedPageHost } from "./webviews/presentedPageHost";
 export { BrowserRuntimeBridge } from "./webviews/BrowserRuntimeBridge";
 export { SiteIcon } from "./webviews/SiteIcon";
 export {
@@ -22,17 +22,17 @@ export {
   hideAdoptedBrowserPage,
   requestBrowserWebviewLayoutByRuntimeId,
   showAdoptedBrowserPage,
-} from "./webviews/browser_runtime";
-export { pageLabel } from "./webviews/page_label";
-export { prewarmTurn, shownPageBox, whenPageHostShown } from "./webviews/page_prewarm";
+} from "./webviews/browserRuntime";
+export { pageLabel } from "./webviews/pageLabel";
+export { prewarmTurn, shownPageBox, whenPageHostShown } from "./webviews/pagePrewarm";
 export {
   actOnPageMedia,
   closePageMedia,
   followPageMedia,
   setPageMuted,
   usePageMedia,
-} from "./media/page_media";
-export type { PlayingPage } from "./media/page_media";
+} from "./media/pageMedia";
+export type { PlayingPage } from "./media/pageMedia";
 export { BrowserSection } from "./settings/BrowserSection";
 export { BrowserMigrationDialog } from "./settings/BrowserMigrationDialog";
 export { WebsiteDataSection } from "./settings/WebsiteDataSection";

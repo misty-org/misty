@@ -7,7 +7,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{json, Value};
 
 use super::ticket::{State, Ticket};
-use crate::engine::items::{InputIntent, Item, ItemBody, PlanReviewState};
+use crate::engine::items::{InputIntent, Item, ItemBody, ItemStatus, PlanReviewState};
 use crate::engine::output::{DeltaField, EngineOutput, TerminalOutcome};
 
 /// Runs that look at other apps on the screen. What they saw is never saved.
@@ -29,6 +29,8 @@ pub(crate) struct Transcript {
     written: HashMap<String, usize>,
     /// The reply's newest message. The next one starts a new paragraph.
     message: Option<String>,
+    /// The words of each message in the reply. An agent can take one back.
+    drafts: HashMap<String, String>,
     /// Messages of agents inside this one, which aren't part of its reply.
     nested: HashSet<String>,
     waits_for: HashSet<String>,
@@ -125,6 +127,71 @@ fn is_step(body: &ItemBody) -> bool {
     }
 }
 
+/// A saved turn with the end of a step that went on after it. None when the turn has no such step open, and no helper
+/// the step belongs to.
+pub(crate) fn with_ended_step(document: &str, item: &Item) -> Option<String> {
+    let mut document: Value = serde_json::from_str(document).ok()?;
+    let whole = serde_json::to_value(item).ok()?;
+    let next = document["nextSeq"].clone();
+    let events = document["events"].as_array_mut()?;
+    let place = |id: &str| {
+        events.iter().position(|event| {
+            event["kind"] == "item" && event["payload"]["item"]["id"].as_str() == Some(id)
+        })
+    };
+    match (
+        place(item.id.as_str()),
+        item.parent_id.as_ref().and_then(|id| place(id.as_str())),
+    ) {
+        (Some(at), _) => {
+            let step = &mut events[at]["payload"]["item"];
+            if !is_open(step) {
+                return None;
+            }
+            *step = whole;
+        }
+        (None, Some(helper)) => {
+            let mut event = events[helper].clone();
+            event["seq"] = next.clone();
+            event["timestamp"] = json!(now());
+            event["payload"] = json!({ "item": whole });
+            events.push(event);
+            document["nextSeq"] = json!(next.as_u64()? + 1);
+        }
+        (None, None) => return None,
+    }
+    Some(document.to_string())
+}
+
+fn is_open(step: &Value) -> bool {
+    matches!(
+        step["status"].as_str(),
+        Some("pending" | "running" | "waiting")
+    )
+}
+
+/// Says of a step that nobody will hear its end.
+fn cut_off(step: &mut Value) -> bool {
+    let open = is_open(step);
+    if open {
+        step["status"] = json!("interrupted");
+        step["completedAtMs"] = json!(Utc::now().timestamp_millis());
+    }
+    open
+}
+
+/// A saved turn whose agent's program is gone, with everything in it that was still going on. None when nothing was.
+pub(crate) fn with_steps_cut_off(document: &str) -> Option<String> {
+    let mut document: Value = serde_json::from_str(document).ok()?;
+    let mut changed = false;
+    for event in document["events"].as_array_mut()? {
+        if event["kind"] == "item" {
+            changed |= cut_off(&mut event["payload"]["item"]);
+        }
+    }
+    changed.then(|| document.to_string())
+}
+
 impl Transcript {
     pub(crate) fn new(ticket: &Ticket) -> Self {
         let mut run = json!({
@@ -153,6 +220,7 @@ impl Transcript {
             steps: HashMap::new(),
             written: HashMap::new(),
             message: None,
+            drafts: HashMap::new(),
             nested: HashSet::new(),
             waits_for: HashSet::new(),
             model: Some(ticket.setup.run.model.clone()).filter(|model| !model.is_empty()),
@@ -260,6 +328,10 @@ impl Transcript {
         let next = self.message.as_deref() != Some(item);
         let apart = next && !self.reply.is_empty() && !self.reply.ends_with("\n\n");
         self.message = Some(item.to_owned());
+        self.drafts
+            .entry(item.to_owned())
+            .or_default()
+            .push_str(text);
         let text = if apart {
             format!("\n\n{text}")
         } else {
@@ -269,7 +341,36 @@ impl Transcript {
         self.write("text_delta", None, &text);
     }
 
+    /// The agent started this message over in another one.
+    fn unsay(&mut self, item: &str) {
+        let Some(draft) = self.drafts.remove(item) else {
+            return;
+        };
+        let Some(from) = self.reply.rfind(&draft) else {
+            return;
+        };
+        let to = from + draft.len();
+        self.reply.replace_range(from..to, "");
+        let mut at = 0;
+        for event in &mut self.events {
+            if event.kind != "text_delta" {
+                continue;
+            }
+            let Some(Value::String(said)) = event.payload.get_mut("delta") else {
+                continue;
+            };
+            let (start, end) = (at, at + said.len());
+            at = end;
+            if start < to && from < end {
+                said.replace_range(from.max(start) - start..to.min(end) - start, "");
+            }
+        }
+    }
+
     fn think(&mut self, item: &str, text: &str) {
+        if self.nested.contains(item) {
+            return;
+        }
         *self.written.entry(item.to_owned()).or_default() += text.len();
         self.write("reasoning_delta", Some(item), text);
     }
@@ -278,6 +379,14 @@ impl Transcript {
     fn rest<'t>(&self, item: &str, text: &'t str) -> &'t str {
         let written = self.written.get(item).copied().unwrap_or_default();
         text.get(written..).unwrap_or_default()
+    }
+
+    /// Keeps the words of an agent inside this one whole, with that agent and apart from the reply.
+    fn hear_inside(&mut self, item: &Item) -> bool {
+        self.nested.insert(item.id.as_str().to_owned());
+        let whole = json!({ "item": item });
+        self.put("item", item.id.as_str().to_owned(), whole);
+        item.status.is_terminal()
     }
 
     /// Adds one report. True when it should be saved at once: the state changed, or a step ended.
@@ -329,14 +438,20 @@ impl Transcript {
         match &item.body {
             ItemBody::AssistantMessage { text, .. } => {
                 if item.parent_id.is_some() {
-                    self.nested.insert(id.to_owned());
-                    return false;
+                    return self.hear_inside(item);
+                }
+                if text.is_empty() && item.status == ItemStatus::Cancelled {
+                    self.unsay(id);
+                    return true;
                 }
                 let rest = self.rest(id, text).to_owned();
                 self.say(id, &rest);
                 false
             }
             ItemBody::Reasoning { text, .. } => {
+                if item.parent_id.is_some() {
+                    return self.hear_inside(item);
+                }
                 let rest = self.rest(id, text).to_owned();
                 self.think(id, &rest);
                 false
@@ -385,10 +500,11 @@ impl Transcript {
                 match body {
                     ItemBody::InputRequest { request_id, .. } => {
                         let request = request_id.to_string();
-                        if item.status.is_terminal() {
-                            self.waits_for.remove(&request);
-                        } else {
+                        // The agent goes on without an answer to some questions.
+                        if item.status == ItemStatus::Waiting {
                             self.waits_for.insert(request);
+                        } else {
+                            self.waits_for.remove(&request);
                         }
                     }
                     ItemBody::ProposedPlan { review, .. } => {
@@ -413,6 +529,17 @@ impl Transcript {
             }
             _ => false,
         }
+    }
+
+    /// The agent's program closed, so what still went on after the turn is over too. True when there was something.
+    pub(crate) fn cut_off_steps(&mut self) -> bool {
+        let mut changed = false;
+        for event in &mut self.events {
+            if event.kind == "item" {
+                changed |= cut_off(&mut event.payload["item"]);
+            }
+        }
+        changed
     }
 
     /// Whether the agent ended its turn with a plan nobody has answered.

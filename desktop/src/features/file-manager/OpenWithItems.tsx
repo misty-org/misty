@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MenuItem, MenuSeparator, PaneLoading } from "@misty/ui";
+import { MenuItem, MenuSeparator, PaneLoading } from "@misty-ui/desktop";
 import { disk, type AppChoice } from "@/features/file-access";
 
 export function DiskOpenWithItems({ path, onOpen }: { path: string; onOpen(app: string): void }) {

@@ -1,10 +1,10 @@
-import type { WorkbenchItem } from "@misty/ui";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
-import type { SpaceTask } from "@misty/work/tasks/task_types";
+import type { WorkbenchItem } from "@misty-ui/desktop";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
+import type { SpaceTask } from "@misty/work/tasks/taskTypes";
 import { TaskMenuItems } from "./TaskMenus";
 import type { TaskViewProps } from "./TaskPanel";
-import type { TaskPageActions } from "./use_task_page_actions";
-import type { TasksPageState } from "./use_tasks_page_state";
+import type { TaskPageActions } from "./useTaskPageActions";
+import type { TasksPageState } from "./useTasksPageState";
 
 /** The Work workspace of a task: one it has, or what starts one. */
 export type WorkspaceFor = (task: {

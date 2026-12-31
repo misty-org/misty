@@ -15,13 +15,13 @@ vi.mock("@tauri-apps/api/core", async (original) => ({
   ...(await original<object>()),
   invoke: host.invoke,
 }));
-vi.mock("@/shared/platform/window_focus", () => ({
+vi.mock("@/shared/platform/windowFocus", () => ({
   onWindowFocus: (callback: () => void) => {
     host.focus = callback;
     return () => {};
   },
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: host.notice,
 }));
@@ -30,7 +30,7 @@ vi.mock("@/api/client/session", async (original) => ({
   readAPISessionGeneration: () => host.generation,
   isAPISessionTransitioning: () => false,
 }));
-vi.mock("@/features/account/sessions/use_user_store", () => ({ useUserStore: () => host.me }));
+vi.mock("@/features/account/sessions/useUserStore", () => ({ useUserStore: () => host.me }));
 vi.mock("@/features/settings", async (original) => ({
   ...(await original<object>()),
   useDevicePreferences: (select: (s: unknown) => unknown) => select({ edit: host.edit }),

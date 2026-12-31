@@ -1,6 +1,6 @@
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
 import { booleanSetting, SwitchControl } from "@/features/settings/SettingsControls";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
 
 function toggle(props: SettingsContentProps, section: string, key: string, fallback: boolean) {
   return {

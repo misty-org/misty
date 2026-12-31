@@ -1,10 +1,10 @@
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@misty/ui";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@misty-ui/desktop";
 import type { AgentProfile } from "@/shared/schemas";
 import { FileVersions } from "@/features/agents/grants/FileVersions";
-import { useFilesStore } from "./files/files_store";
+import { useFilesStore } from "./files/filesStore";
 import { nameOf } from "./ChatActivity";
 import { MemoryDialog } from "./MemoryDialog";
-import { useChatDialog } from "./side_panel_store";
+import { useChatDialog } from "./sidePanelStore";
 
 const close = () => useChatDialog.getState().close();
 

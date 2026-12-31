@@ -18,14 +18,14 @@ import {
   RowGroupStack,
   SearchField,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { dayName, dayOf } from "@misty/work/time/days";
-import { pageLabel } from "@/features/browser/webviews/page_label";
-import { openAddress } from "./browser_actions";
-import { changeLibrary, useBrowserLibrary, useBrowserTabs, type SavedSite } from "./browser_tabs";
+import { pageLabel } from "@/features/browser/webviews/pageLabel";
+import { openAddress } from "./browserActions";
+import { changeLibrary, useBrowserLibrary, useBrowserTabs, type SavedSite } from "./browserTabs";
 import { SiteMark } from "./SiteMark";
 import { forgetVisits, listVisits, type Visit } from "./suggestions";
-import { shownAddress } from "./web_address";
+import { shownAddress } from "./webAddress";
 
 const pageSize = 100;
 

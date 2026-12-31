@@ -1,7 +1,7 @@
 //! Plot construction: a chart becomes display-list geometry here.
 //!
 //! **This is a port, not a design.** The picture it builds is the one
-//! misty-ui's `sheets/src/editor.core.ts` has been drawing since charts landed
+//! misty-ui's `desktop/sheets/src/editor.core.ts` has been drawing since charts landed
 //! — `drawChartFrame` through `drawPie`, with the same padding, the same value
 //! extent, the same zero line, the same twelve-o'clock start and the same
 //! theme-accent series palette. It is here rather than there because a chart
@@ -66,7 +66,7 @@ use crate::display::{Align, DisplayList, PaintItem, Point, Rect};
 /// Twips in one CSS pixel at 96 dpi: 1440 / 96.
 ///
 /// Every geometric constant below is the canvas's pixel number times this, so
-/// the port can be diffed against misty-ui's `sheets/src/editor.core.ts` by
+/// the port can be diffed against misty-ui's `desktop/sheets/src/editor.core.ts` by
 /// eye.
 pub const PX: f64 = 15.0;
 
@@ -502,7 +502,7 @@ fn label_width(label: &str) -> f64 {
 /// Reserve the legend's side of the frame, shrinking `plot` to what is left.
 ///
 /// A line-for-line port of `legendBox` in misty-ui's
-/// `sheets/src/editor.core.ts`, including the order it mutates `plot` in: the
+/// `desktop/sheets/src/editor.core.ts`, including the order it mutates `plot` in: the
 /// legend comes off the frame *before* the axis titles do, or the two disagree
 /// about what is left.
 ///

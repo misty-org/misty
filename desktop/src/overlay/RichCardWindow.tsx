@@ -3,16 +3,16 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { BuddyRichCard } from "@misty/ui";
-import { safeDiagram } from "@misty/work/markdown/diagram_source";
+import { BuddyRichCard } from "@misty-ui/desktop";
+import { safeDiagram } from "@misty/work/markdown/diagramSource";
 import {
   buddyAPI,
   type BuddyRichCardPayload,
   type BuddyRichCardSnapshot,
   type Scene3dObject,
   type Scene3dSpec,
-} from "@/features/buddy/buddy_api";
-import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddy_controls";
+} from "@/features/buddy/buddyApi";
+import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddyControlsHelpers";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "rich-card";

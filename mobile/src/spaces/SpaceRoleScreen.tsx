@@ -1,15 +1,33 @@
-import { rolePatch, withPermission, type RoleDraft } from "@misty/work/spaces/role_draft";
-import { permissionGroups } from "@misty/work/spaces/role_permissions";
-import type { SpaceRoleDef } from "@misty/work/spaces/role_types";
-import { roleRights, withRole } from "@misty/work/spaces/space_rights";
-import { Button, ButtonPair, ChoiceGroup, ColorSheet, ConfirmSheet, EmptyState, Field, FormBody, IconButton, OptionRow, roleSwatches, RowGroup, SearchField, SectionHeading, SwatchRow, SwitchRow, Text } from "@misty/ui-native";
+import { rolePatch, withPermission, type RoleDraft } from "@misty/work/spaces/roleDraft";
+import { permissionGroups } from "@misty/work/spaces/rolePermissions";
+import type { SpaceRoleDef } from "@misty/work/spaces/roleTypes";
+import { roleRights, withRole } from "@misty/work/spaces/spaceRights";
+import {
+  Button,
+  ButtonPair,
+  ChoiceGroup,
+  ColorSheet,
+  ConfirmSheet,
+  EmptyState,
+  Field,
+  FormBody,
+  IconButton,
+  OptionRow,
+  roleSwatches,
+  RowGroup,
+  SearchField,
+  SectionHeading,
+  SwatchRow,
+  SwitchRow,
+  Text,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { me } from "@/model/chat_store";
-import { spaceApi, useSpaces, type SpaceRecord } from "@/model/space_store";
+import { me } from "@/model/chatStore";
+import { spaceApi, useSpaces, type SpaceRecord } from "@/model/spaceStore";
 import type { Pages } from "@/shell/pages";
 import { MemberFace } from "./MemberFace";
 import { SpacePage } from "./SpacePage";
@@ -21,7 +39,8 @@ export function SpaceRoleScreen({ route, navigation }: NativeStackScreenProps<Pa
   const { doing, problem, run } = useDoing();
   const [deleting, setDeleting] = useState(false);
   const find = ({ roles }: SpaceRecord) => roles.find((item) => item.id === roleId);
-  const canEdit = ({ space, members, roles }: SpaceRecord, role: SpaceRoleDef) => roleRights(space, roles, members.find((item) => item.user_id === me)?.role_ids).editable(role);
+  const canEdit = ({ space, members, roles }: SpaceRecord, role: SpaceRoleDef) =>
+    roleRights(space, roles, members.find((item) => item.user_id === me)?.role_ids).editable(role);
   return (
     <SpacePage
       spaceId={spaceId}
@@ -31,7 +50,14 @@ export function SpaceRoleScreen({ route, navigation }: NativeStackScreenProps<Pa
       problem={problem}
       actions={(record) => {
         const role = find(record);
-        return role && !role.is_default && canEdit(record, role) ? <IconButton label="Delete role" icon={Trash2} disabled={Boolean(doing)} onPress={() => setDeleting(true)} /> : null;
+        return role && !role.is_default && canEdit(record, role) ? (
+          <IconButton
+            label="Delete role"
+            icon={Trash2}
+            disabled={Boolean(doing)}
+            onPress={() => setDeleting(true)}
+          />
+        ) : null;
       }}
     >
       {(record) => {
@@ -44,10 +70,16 @@ export function SpaceRoleScreen({ route, navigation }: NativeStackScreenProps<Pa
               role={role}
               editable={canEdit(record, role)}
               doing={doing}
-              onSave={(patch) => run("save", () => change(() => spaceApi.updateRole(spaceId, roleId, patch)))}
+              onSave={(patch) =>
+                run("save", () => change(() => spaceApi.updateRole(spaceId, roleId, patch)))
+              }
               onGive={(userId, has) => {
                 const now = record.members.find((item) => item.user_id === userId)?.role_ids;
-                void run(userId, () => change(() => spaceApi.setMemberRoles(spaceId, userId, withRole(now, roleId, has))));
+                void run(userId, () =>
+                  change(() =>
+                    spaceApi.setMemberRoles(spaceId, userId, withRole(now, roleId, has)),
+                  ),
+                );
               }}
             />
             <ConfirmSheet
@@ -101,7 +133,10 @@ function RoleForm({
   const asked = query.trim().toLowerCase();
   const needle = wanted.trim().toLowerCase();
   const groups = permissionGroups
-    .map((group) => ({ ...group, permissions: group.permissions.filter(({ label }) => label.toLowerCase().includes(needle)) }))
+    .map((group) => ({
+      ...group,
+      permissions: group.permissions.filter(({ label }) => label.toLowerCase().includes(needle)),
+    }))
     .filter((group) => group.permissions.length);
   return (
     <FormBody
@@ -110,8 +145,21 @@ function RoleForm({
       foot={
         dirty ? (
           <ButtonPair>
-            <Button size="lg" variant="quiet" label="Discard" disabled={busy} onPress={() => setDraft({})} />
-            <Button size="lg" variant="primary" label="Save" busy={doing === "save"} disabled={busy || !shown.name.trim()} onPress={() => void onSave(patch).then((saved) => saved && setDraft({}))} />
+            <Button
+              size="lg"
+              variant="quiet"
+              label="Discard"
+              disabled={busy}
+              onPress={() => setDraft({})}
+            />
+            <Button
+              size="lg"
+              variant="primary"
+              label="Save"
+              busy={doing === "save"}
+              disabled={busy || !shown.name.trim()}
+              onPress={() => void onSave(patch).then((saved) => saved && setDraft({}))}
+            />
           </ButtonPair>
         ) : undefined
       }
@@ -122,12 +170,27 @@ function RoleForm({
             label="Show"
             value={tab}
             onChange={setTab}
-            options={[{ value: "permissions", label: "Permissions" }, { value: "members", label: "Members" }, { value: "look", label: "Look" }]}
+            options={[
+              { value: "permissions", label: "Permissions" },
+              { value: "members", label: "Members" },
+              { value: "look", label: "Look" },
+            ]}
           />
         </View>
       )}
-      {tab === "permissions" ? <SearchField label="Search permissions" value={wanted} onChangeText={setWanted} className="mx-3" /> : null}
-      {tab === "permissions" && !groups.length ? <Text tone="muted" className="px-6 pt-4 text-center">No permission matches “{wanted.trim()}”</Text> : null}
+      {tab === "permissions" ? (
+        <SearchField
+          label="Search permissions"
+          value={wanted}
+          onChangeText={setWanted}
+          className="mx-3"
+        />
+      ) : null}
+      {tab === "permissions" && !groups.length ? (
+        <Text tone="muted" className="px-6 pt-4 text-center">
+          No permission matches “{wanted.trim()}”
+        </Text>
+      ) : null}
       {tab === "permissions"
         ? groups.map((group) => (
             <View key={group.title}>
@@ -142,8 +205,12 @@ function RoleForm({
                       label={label}
                       line={line}
                       on={held || shown.permissions.includes(permission)}
-                      disabled={!editable || held || (role.is_default && permission === "administrator")}
-                      onChange={(on) => edit({ permissions: withPermission(shown.permissions, permission, on) })}
+                      disabled={
+                        !editable || held || (role.is_default && permission === "administrator")
+                      }
+                      onChange={(on) =>
+                        edit({ permissions: withPermission(shown.permissions, permission, on) })
+                      }
                     />
                   );
                 })}
@@ -153,25 +220,71 @@ function RoleForm({
         : null}
       {tab === "members" ? (
         <View>
-          {record.members.length > 8 ? <SearchField label="Search people" value={query} onChangeText={setQuery} className="mx-3 mb-2" /> : null}
+          {record.members.length > 8 ? (
+            <SearchField
+              label="Search people"
+              value={query}
+              onChangeText={setQuery}
+              className="mx-3 mb-2"
+            />
+          ) : null}
           {record.members
             .filter((member) => member.name.toLowerCase().includes(asked))
             .map((member) => {
               const has = Boolean(member.role_ids?.includes(role.id));
-              return <OptionRow key={member.user_id} many mark={<MemberFace id={member.user_id} name={member.name} />} label={member.name} selected={has} disabled={!editable || busy} onPress={() => onGive(member.user_id, !has)} />;
+              return (
+                <OptionRow
+                  key={member.user_id}
+                  many
+                  mark={<MemberFace id={member.user_id} name={member.name} />}
+                  label={member.name}
+                  selected={has}
+                  disabled={!editable || busy}
+                  onPress={() => onGive(member.user_id, !has)}
+                />
+              );
             })}
         </View>
       ) : null}
       {tab === "look" ? (
         <>
           <View className="px-3">
-            <Field label="Name" value={shown.name} onChangeText={(name) => edit({ name })} maxLength={64} editable={editable} returnKeyType="done" />
+            <Field
+              label="Name"
+              value={shown.name}
+              onChangeText={(name) => edit({ name })}
+              maxLength={64}
+              editable={editable}
+              returnKeyType="done"
+            />
           </View>
-          <SwatchRow label="Color" value={shown.color} swatches={roleSwatches} onChange={(color) => editable && edit({ color: color ?? "" })} onOther={editable ? () => setMixing(true) : undefined} />
-          <ColorSheet open={mixing} onClose={() => setMixing(false)} title="Role color" value={shown.color} onPick={(color) => edit({ color })} />
+          <SwatchRow
+            label="Color"
+            value={shown.color}
+            swatches={roleSwatches}
+            onChange={(color) => editable && edit({ color: color ?? "" })}
+            onOther={editable ? () => setMixing(true) : undefined}
+          />
+          <ColorSheet
+            open={mixing}
+            onClose={() => setMixing(false)}
+            title="Role color"
+            value={shown.color}
+            onPick={(color) => edit({ color })}
+          />
           <RowGroup>
-            <SwitchRow label="Listed apart in the member list" on={shown.hoist} disabled={!editable} onChange={(hoist) => edit({ hoist })} />
-            <SwitchRow label="Anyone can @mention it" on={shown.mentionable} disabled={!editable} onChange={(mentionable) => edit({ mentionable })} />
+            <SwitchRow
+              label="Listed apart in the member list"
+              on={shown.hoist}
+              disabled={!editable}
+              onChange={(hoist) => edit({ hoist })}
+            />
+            <SwitchRow
+              label="Anyone can @mention it"
+              on={shown.mentionable}
+              disabled={!editable}
+              onChange={(mentionable) => edit({ mentionable })}
+            />
           </RowGroup>
         </>
       ) : null}

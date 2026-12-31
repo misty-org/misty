@@ -1,15 +1,15 @@
 import { Search, Server } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
-import { BrowserSearchPanel } from "@misty/ui";
-import { browserSearchName } from "@/features/browser/browser_search";
+import { BrowserSearchPanel } from "@misty-ui/desktop";
+import { browserSearchName } from "@/features/browser/browserSearch";
 import {
   closeSearch,
   openAddress,
   searchEngine,
   useBrowserSearch,
   type SearchRequest,
-} from "./browser_actions";
-import { showTab, webTab } from "./browser_tabs";
+} from "./browserActions";
+import { showTab, webTab } from "./browserTabs";
 import { SiteMark } from "./SiteMark";
 import { forgetVisits, useSuggestions, type Suggestion } from "./suggestions";
 

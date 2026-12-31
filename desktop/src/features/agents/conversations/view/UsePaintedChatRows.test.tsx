@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { usePaintedChatRows, VIRTUALIZE_ROW_THRESHOLD } from "./use_painted_chat_rows";
+import { usePaintedChatRows, VIRTUALIZE_ROW_THRESHOLD } from "./usePaintedChatRows";
 
 afterEach(cleanup);
 

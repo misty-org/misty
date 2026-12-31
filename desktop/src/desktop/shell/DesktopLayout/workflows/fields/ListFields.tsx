@@ -8,9 +8,9 @@ import {
   SearchablePicker,
   Surface,
   Text,
-} from "@misty/ui";
-import { newId } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
-import { loadList, useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+} from "@misty-ui/desktop";
+import { newId } from "@/desktop/shell/DesktopLayout/workflows/workflowGraph";
+import { loadList, useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 import { ReferenceText } from "./ReferenceText";
 
 type Row = Record<string, unknown>;

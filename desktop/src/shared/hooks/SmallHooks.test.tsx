@@ -1,7 +1,7 @@
 import { cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chatCallItems, chatMoreItem } from "./ChatBarItems";
-import { useStableCallback } from "./use_stable_callback";
+import { useStableCallback } from "./useStableCallback";
 
 afterEach(() => {
   cleanup();

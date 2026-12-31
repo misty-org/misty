@@ -9,12 +9,12 @@ import {
   StateMark,
   Surface,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { setupInfo, type MachineState } from "@misty/work/build/machines";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { openMachineTool } from "./machine_part";
-import { downloadShare, OWN_COMPUTER_LINE, sizeName, stageWords } from "./machine_words";
-import { useMachineChat, useMachineRead, useMachineState } from "./use_machine";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { openMachineTool } from "./machinePart";
+import { downloadShare, OWN_COMPUTER_LINE, sizeName, stageWords } from "./machineWords";
+import { useMachineChat, useMachineRead, useMachineState } from "./useMachine";
 import { useMachineActions } from "./UseMachineActions";
 
 /** What went differently from what the owner chose: a bigger size, or files that didn't come back. */

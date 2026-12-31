@@ -1,7 +1,7 @@
-import type { ServerConversation } from "@misty/work/conversation/conversations_api";
-import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
-import type { EngineId } from "@misty/work/engines/engine_names";
-import type { QueuedMessage } from "@misty/work/host/queued_messages";
+import type { ServerConversation } from "@misty/work/conversation/conversationsApi";
+import type { ConversationTurn } from "@misty/work/conversation/savedTurns";
+import type { EngineId } from "@misty/work/engines/engineNames";
+import type { QueuedMessage } from "@misty/work/host/queuedMessages";
 
 // Shapes mirrored from the computers and server APIs.
 

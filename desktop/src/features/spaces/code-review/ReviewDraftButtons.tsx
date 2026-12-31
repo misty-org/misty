@@ -1,11 +1,11 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 import { Quote, Send } from "lucide-react";
-import { Button, notify } from "@misty/ui";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { workDraftPort } from "@/shared/lib/work_draft_port";
+import { Button, notify } from "@misty-ui/desktop";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { workDraftPort } from "@/shared/lib/workDraftPort";
 import { WorkDraftDialog } from "@/features/spaces/tasks/WorkDraftDialog";
-import { readLastDraftTarget } from "@/features/spaces/tasks/work_draft_preference";
-import type { ReviewDraftMode } from "./review_draft_prompts";
+import { readLastDraftTarget } from "@/features/spaces/tasks/workDraftPreference";
+import type { ReviewDraftMode } from "./reviewDraftPrompts";
 
 export interface ReviewDraftRequest {
   title: string;

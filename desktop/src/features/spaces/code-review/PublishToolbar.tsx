@@ -4,7 +4,7 @@ import {
   WorkingTreeToolbar,
   notify,
   type WorkingTreeToolbarProps,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   apiSessionInvalidEvent,
   isAPISessionTransitioning,
@@ -20,11 +20,11 @@ import {
   useProfileWindowStore,
 } from "@/features/app-windows";
 import { useSpacesStore } from "@/features/spaces/core";
-import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updates";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { useProjectRepositoryStore } from "./project_repository_store";
-import { publicationSource, type PublicationOwner } from "./repository_publish";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkoutUpdates";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { useProjectRepositoryStore } from "./projectRepositoryStore";
+import { publicationSource, type PublicationOwner } from "./repositoryPublish";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 
 type Props = Pick<PublicationOwner, "account" | "spaceId" | "folder"> & {
   branch: string;

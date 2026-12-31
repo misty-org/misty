@@ -20,11 +20,11 @@ import {
   PaneLoading,
   Textarea,
   workspaceChanges,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk, type TextFile } from "@/features/file-access";
 import { countText, messageOf } from "@/features/file-manager/format";
 import { nameOf, parentOf } from "@/features/file-manager/model";
-import { mergeText, type Take } from "@/features/file-manager/transfers/text_merge";
+import { mergeText, type Take } from "@/features/file-manager/transfers/textMerge";
 
 const takes = [
   { value: "left", label: "Left" },

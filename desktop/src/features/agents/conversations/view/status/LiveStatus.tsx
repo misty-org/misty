@@ -1,10 +1,10 @@
 import { useId, useState, type ReactNode } from "react";
-import { Button, Text, ToolBody, ToolList, TurnStatus, type StepKind } from "@misty/ui";
+import { Button, Text, ToolBody, ToolList, TurnStatus, type StepKind } from "@misty-ui/desktop";
 import { useProxyStatus } from "@/features/engine-config/network";
 import { openSettings } from "@/features/settings";
-import { useNow } from "@/shared/hooks/use_now";
+import { useNow } from "@/shared/hooks/useNow";
 import { Fold } from "@/features/agents/progress/WorkGroup";
-import { tookText } from "@misty/work/progress/step_view";
+import { tookText } from "@misty/work/progress/stepView";
 import { RollingStat } from "./RollingStat";
 
 export function LiveStatus({

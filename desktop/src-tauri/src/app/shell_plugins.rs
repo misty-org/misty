@@ -89,7 +89,7 @@ mod tests {
         let mut child = Command::new("node")
             .arg(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/../../tasks/tauri_shell_plugins.fixture.ts"
+                "/../../tasks/tauriShellPlugins.fixture.ts"
             ))
             .stdin(Stdio::piped())
             .spawn()

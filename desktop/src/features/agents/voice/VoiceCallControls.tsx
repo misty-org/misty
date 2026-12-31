@@ -12,8 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
   type ActionBarItem,
-} from "@misty/ui";
-import { useSavedCallVoice, type VoiceChoice } from "./call_voice_setting";
+} from "@misty-ui/desktop";
+import { useSavedCallVoice, type VoiceChoice } from "./callVoiceSetting";
 
 const COMPUTER_VOICE = "default";
 

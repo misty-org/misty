@@ -11,7 +11,7 @@ import {
   DialogContent,
   DialogTitle,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
 import {
   selectAppearancePreferences,

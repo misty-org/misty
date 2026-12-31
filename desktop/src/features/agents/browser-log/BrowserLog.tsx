@@ -8,10 +8,10 @@ import {
   Surface,
   Text,
   rowShapeTwoLine,
-} from "@misty/ui";
-import { offsetLabel } from "@/features/agents/activity/step_sentences";
-import { browserLogAPI, type BrowserLogRow } from "./browser_log_api";
-import { actionIcon, actionSentence, siteOf, verdictWords } from "./browser_log_sentences";
+} from "@misty-ui/desktop";
+import { offsetLabel } from "@/features/agents/activity/stepSentences";
+import { browserLogAPI, type BrowserLogRow } from "./browserLogApi";
+import { actionIcon, actionSentence, siteOf, verdictWords } from "./browserLogSentences";
 
 const PLAY_EVERY_MS = 1200;
 const SETTLE_MS = 300;

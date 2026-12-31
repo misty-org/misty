@@ -1,22 +1,40 @@
-import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
-import { ActionSheet, EmptyState, GroupRow, IconButton, Notice, PaneLoading, RowGroup, SectionHeading } from "@misty/ui-native";
+import type { TrustedDeviceRecord } from "@misty/work/devices/deviceTrustTypes";
+import {
+  ActionSheet,
+  EmptyState,
+  GroupRow,
+  IconButton,
+  Notice,
+  PaneLoading,
+  RowGroup,
+  SectionHeading,
+} from "@misty-ui/mobile";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Clock, Monitor, Plus, Settings2, ShieldAlert, Smartphone, Star, Trash2 } from "lucide-react-native";
+import {
+  Clock,
+  Monitor,
+  Plus,
+  Settings2,
+  ShieldAlert,
+  Smartphone,
+  Star,
+  Trash2,
+} from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { ProofSheet } from "@/account/Proof";
-import { useAttempt, useLoad } from "@/account/use_attempt";
+import { useAttempt, useLoad } from "@/account/useAttempt";
 import { agoText } from "@/account/words";
-import { client, useAccount } from "@/model/account_store";
-import type { AccountComputer } from "@/model/account_types";
-import { useBots } from "@/model/bot_store";
-import { useDeviceTrust } from "@/model/device_trust_store";
-import { useExtensionCache } from "@/model/extension_cache";
-import { pendingDevices } from "@/model/pending_devices";
+import { client, useAccount } from "@/model/accountStore";
+import type { AccountComputer } from "@/model/accountTypes";
+import { useBots } from "@/model/botStore";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
+import { useExtensionCache } from "@/model/extensionCache";
+import { pendingDevices } from "@/model/pendingDevices";
 import { useStore } from "@/model/store";
 import type { Pages } from "@/shell/pages";
-import { phoneName, phoneWord } from "@/shell/this_phone";
+import { phoneName, phoneWord } from "@/shell/thisPhone";
 import { SettingsPage } from "./SettingsPage";
 
 const COMPUTER_PLATFORMS = new Set(["macos", "windows", "linux"]);
@@ -24,7 +42,13 @@ const COMPUTER_PLATFORMS = new Set(["macos", "windows", "linux"]);
 /** Every computer and account device on this account, including trust controls and 24-hour recovery. */
 export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "Computers">) {
   const { computers, loadComputers } = useAccount();
-  const { devices, confirmations, currentDeviceId, currentConfirmation, load: loadTrust } = useDeviceTrust();
+  const {
+    devices,
+    confirmations,
+    currentDeviceId,
+    currentConfirmation,
+    load: loadTrust,
+  } = useDeviceTrust();
   const { problem, retry } = useLoad(loadComputers);
   const { problem: refused, attempt } = useAttempt();
   const [picked, setPicked] = useState<AccountComputer>();
@@ -47,7 +71,9 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
   const connect = () => navigation.navigate("ConnectComputer");
 
   const activeDevices = devices.filter((device) => !device.revoked_at);
-  const otherAccountDevices = activeDevices.filter((device) => !COMPUTER_PLATFORMS.has(device.platform));
+  const otherAccountDevices = activeDevices.filter(
+    (device) => !COMPUTER_PLATFORMS.has(device.platform),
+  );
   const pending = pendingDevices(confirmations);
   const trustValue =
     currentConfirmation && !currentConfirmation.confirmed
@@ -57,7 +83,11 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
         : "Trusted";
 
   return (
-    <SettingsPage title="Devices" onBack={navigation.goBack} actions={<IconButton label="Connect a computer" icon={Plus} onPress={connect} />}>
+    <SettingsPage
+      title="Devices"
+      onBack={navigation.goBack}
+      actions={<IconButton label="Connect a computer" icon={Plus} onPress={connect} />}
+    >
       {refused ? <Notice tone="error" className="mx-3" message={refused} /> : null}
       {affectedNote ? (
         <Notice
@@ -82,7 +112,11 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
           {pending.map((item) => (
             <GroupRow
               key={item.id}
-              icon={item.target_platform === "ios" || item.target_platform === "android" ? Smartphone : Monitor}
+              icon={
+                item.target_platform === "ios" || item.target_platform === "android"
+                  ? Smartphone
+                  : Monitor
+              }
               label={item.target_name || "New device"}
               line="Waits to be confirmed"
               value="Confirm"
@@ -115,7 +149,10 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
             ))}
           </RowGroup>
         ) : (
-          <EmptyState title="No computers yet" action={{ label: "Connect a computer", onPress: connect }} />
+          <EmptyState
+            title="No computers yet"
+            action={{ label: "Connect a computer", onPress: connect }}
+          />
         )}
       </View>
 
@@ -166,8 +203,18 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
         onClose={close}
         label={picked?.name ?? "Computer"}
         rows={[
-          ...(picked ? [{ label: "Open", icon: Settings2, onPress: () => navigation.navigate("Computer", { id: picked.id }) }] : []),
-          ...(picked && !picked.main ? [{ label: "Make main", icon: Star, onPress: () => void makeMain(picked.id) }] : []),
+          ...(picked
+            ? [
+                {
+                  label: "Open",
+                  icon: Settings2,
+                  onPress: () => navigation.navigate("Computer", { id: picked.id }),
+                },
+              ]
+            : []),
+          ...(picked && !picked.main
+            ? [{ label: "Make main", icon: Star, onPress: () => void makeMain(picked.id) }]
+            : []),
           {
             label: "Revoke & remove",
             icon: Trash2,
@@ -206,7 +253,9 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
         onProven={async (proof) => {
           if (!revokeDeviceTarget) return;
           const target = revokeDeviceTarget;
-          const { affectedBotIds } = await useDeviceTrust.getState().revokeDevice(target.device_id, proof);
+          const { affectedBotIds } = await useDeviceTrust
+            .getState()
+            .revokeDevice(target.device_id, proof);
           setRevokeDeviceTarget(null);
           await Promise.allSettled([loadComputers(), useBots.getState().load()]);
           setAffectedNote(

@@ -11,13 +11,13 @@ import {
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
-import { glyphSize, MistyMark } from "@misty/ui";
+import { glyphSize, MistyMark } from "@misty-ui/desktop";
 import {
   desktopPageFromRoute,
   spaceWorkspaceToolFromRoute,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { spaceIcons } from "@misty/ui";
+import { spaceIcons } from "@misty-ui/desktop";
 import { roomKinds } from "@/features/spaces";
 
 function Glyph({ icon: Icon }: { icon: LucideIcon }) {

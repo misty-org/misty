@@ -1,8 +1,8 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Button, ChoiceGroup, MonthGrid, dayString } from "@misty/ui";
-import { conditionFrom, conditionKinds } from "@misty/work/tasks/task_filters";
-import type { DateCondition as Condition } from "@misty/work/tasks/task_view";
+import { Button, ChoiceGroup, MonthGrid, dayString } from "@misty-ui/desktop";
+import { conditionFrom, conditionKinds } from "@misty/work/tasks/taskFilters";
+import type { DateCondition as Condition } from "@misty/work/tasks/taskView";
 
 /** The days a list is narrowed to. Each pick shows in the list at once. */
 export function DateCondition({

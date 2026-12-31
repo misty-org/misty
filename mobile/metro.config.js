@@ -13,7 +13,7 @@ const entry = path.join(__dirname, "index.ts");
 // Metro keeps its cache in a folder every copy of this project shares, so one copy can spoil another's. Each has its own here.
 config.cacheStores = ({ FileStore }) => [new FileStore({ root: path.join(__dirname, "node_modules/.cache/metro") })];
 
-config.watchFolders = [...(config.watchFolders ?? []), path.join(ui, "native"), path.join(ui, "src"), work];
+config.watchFolders = [...(config.watchFolders ?? []), path.join(ui, "mobile"), path.join(ui, "shared"), work];
 
 // Files the Library's samples come in. Metro packs them as they are.
 config.resolver.assetExts.push("docx", "xlsx", "pptx", "csv", "md", "txt", "canvas", "excalidraw", "html");
@@ -22,17 +22,18 @@ config.resolver.assetExts.push("docx", "xlsx", "pptx", "csv", "md", "txt", "canv
 // misty-ui has its own React for the desktop, so what it and the shared agent code import here comes from
 // this app instead. Both share a few files of misty-ui that don't draw.
 const uiParts = {
-  "@misty/ui/conversation": "src/patterns/channel/conversation_contract.ts",
-  "@misty/ui/diff-input": "src/patterns/diff_input.ts",
-  "@misty/ui/review": "src/patterns/review_contract.ts",
-  "@misty/ui/tasks": "src/patterns/task_contract.ts",
-  "@misty/ui/usage": "src/patterns/usage_contract.ts",
+  "@misty-ui/shared/conversation": "patterns/channel/conversationContract",
+  "@misty-ui/shared/diff-input": "patterns/diffInput",
+  "@misty-ui/shared/review": "patterns/reviewContract",
+  "@misty-ui/shared/tasks": "patterns/taskContract",
+  "@misty-ui/shared/usage": "patterns/usageContract",
+  "@misty-ui/shared/bot-faces": "icons/botSprites",
 };
 // The desktop draws diffs with the rest of this package, which needs a page. The phone only reads them with it.
-const diffReader = path.join(__dirname, "modules/diff_reader.js");
+const diffReader = path.join(__dirname, "modules/diffReader.js");
 config.resolver.resolveRequest = (context, name, platform) => {
   if (name.startsWith("@/")) return context.resolveRequest(context, path.join(__dirname, "src", name.slice(2)), platform);
-  if (uiParts[name]) return context.resolveRequest(context, path.join(ui, uiParts[name]), platform);
+  if (name.startsWith("@misty-ui/shared/")) return context.resolveRequest(context, path.join(ui, "shared/src", `${uiParts[name] ?? name.slice(17)}.ts`), platform);
   if (name === "@pierre/diffs") return context.resolveRequest(context, diffReader, platform);
   if (name.startsWith("@misty/work/")) return context.resolveRequest(context, path.join(work, "src", `${name.slice(12)}.ts`), platform);
   const from = context.originModulePath;

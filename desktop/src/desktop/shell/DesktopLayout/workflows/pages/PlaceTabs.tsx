@@ -1,5 +1,5 @@
-import { ChoiceGroup } from "@misty/ui";
-import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+import { ChoiceGroup } from "@misty-ui/desktop";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
 
 const data = [
   { value: "tables", label: "Tables" },

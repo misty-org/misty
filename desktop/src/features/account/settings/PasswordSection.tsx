@@ -1,6 +1,6 @@
 import { accountAPI } from "@/features/account/api/api";
-import { useAuth } from "@/features/account/sessions/auth_state";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { useAuth } from "@/features/account/sessions/authState";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import {
   AlertDialog,
@@ -16,7 +16,7 @@ import {
   FieldError,
   Input,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useEffect, useState } from "react";
 
 export function PasswordSection() {

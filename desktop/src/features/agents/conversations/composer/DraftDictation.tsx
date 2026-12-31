@@ -1,7 +1,7 @@
 // Keep the hold gesture and modifier release handling. Bind to one visible draft.
 import { draftSpeechOptions } from "@/shared/lib/speech";
 import { Channel } from "@tauri-apps/api/core";
-import { ComposerDictation } from "@misty/ui";
+import { ComposerDictation } from "@misty-ui/desktop";
 import {
   useLayoutEffect,
   useRef,
@@ -15,7 +15,7 @@ import { onSpaceWindowSwitch } from "@/features/app-windows";
 import { whisperServerAPI } from "@/features/buddy";
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
 import { invoke } from "@/native/invoke";
-import { voiceNoteFile } from "./voice_note";
+import { voiceNoteFile } from "./voiceNote";
 
 const holdThresholdMs = 300;
 const captureLimitMs = 300_000;

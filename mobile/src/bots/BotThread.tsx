@@ -1,16 +1,16 @@
-import { providerProblem } from "@misty/work/bots/provider_status";
-import type { QueuedMessage } from "@misty/work/host/queued_messages";
-import { ActionSheet, afterSheet, IconButton, Notice, PageHeader } from "@misty/ui-native";
+import { providerProblem } from "@misty/work/bots/providerStatus";
+import type { QueuedMessage } from "@misty/work/host/queuedMessages";
+import { ActionSheet, afterSheet, IconButton, Notice, PageHeader } from "@misty-ui/mobile";
 import { useIsFocused } from "@react-navigation/native";
 import { Ellipsis, Search, SlidersHorizontal } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
-import { useAgents } from "@/model/agent_store";
+import { useAgents } from "@/model/agentStore";
 import { useDoing } from "@/model/asked";
-import { useBot, useBots, useBotSync } from "@/model/bot_store";
-import { fileOfSent, useDraftFiles } from "@/model/draft_files";
+import { useBot, useBots, useBotSync } from "@/model/botStore";
+import { fileOfSent, useDraftFiles } from "@/model/draftFiles";
 import { useStore, type Message } from "@/model/store";
-import { stateOf } from "@/model/turn_reading";
+import { stateOf } from "@/model/turnReading";
 import type { Conversation } from "@/model/types";
 import type { PagesNavigation } from "@/shell/pages";
 import { Closed } from "@/work/Closed";
@@ -18,18 +18,34 @@ import { Transcript } from "@/work/Transcript";
 import { BotFace, useBotState } from "./BotRow";
 import { JobCards } from "./JobCards";
 import { NextMessages } from "./NextMessages";
-import { useOpenQuestions } from "./open_questions";
+import { useOpenQuestions } from "./openQuestions";
 import { QuestionBlock } from "./QuestionBlock";
 
 /** The chat with a Bot. It lives on one computer, so while that one is off the chat can only be read. */
-export function BotThread({ id, conversation, navigation }: { id: string; conversation: Conversation; navigation: PagesNavigation }) {
+export function BotThread({
+  id,
+  conversation,
+  navigation,
+}: {
+  id: string;
+  conversation: Conversation;
+  navigation: PagesNavigation;
+}) {
   useBotSync(id);
   const { bot, computer, agent, questions: asked, jobs } = useBot(id);
-  const questions = useOpenQuestions(asked.filter((question) => question.session_id === conversation.id));
+  const questions = useOpenQuestions(
+    asked.filter((question) => question.session_id === conversation.id),
+  );
   const face = useBotState(bot);
   const talk = useBots((state) => state.conversations.find((item) => item.id === conversation.id));
   const running = useBots((state) => state.runs.some((run) => run.session_id === conversation.id));
-  const news = useBots((state) => state.waiting.some((item) => item.conversation_id === conversation.id && (item.kind === "finished" || item.kind === "failed")));
+  const news = useBots((state) =>
+    state.waiting.some(
+      (item) =>
+        item.conversation_id === conversation.id &&
+        (item.kind === "finished" || item.kind === "failed"),
+    ),
+  );
   const { doing, problem, run } = useDoing();
   const [step, setStep] = useState<"menu" | "find">();
   const name = bot?.name ?? "This Bot";
@@ -44,13 +60,20 @@ export function BotThread({ id, conversation, navigation }: { id: string; conver
     if (unread) void readConversation(conversation.id).catch(() => undefined);
   }, [conversation.id, readConversation, unread]);
 
-  const send = useCallback(({ text, attachments }: Message) => tell(conversation.id, { text, attachments }), [conversation.id, tell]);
+  const send = useCallback(
+    ({ text, attachments }: Message) => tell(conversation.id, { text, attachments }),
+    [conversation.id, tell],
+  );
 
   const tellNow = (message: QueuedMessage) =>
     void run(message.id, async () => {
       await unsend(conversation.id, message.id);
       const { text, attachments } = message;
-      await tell(conversation.id, { text, ...(attachments.length ? { attachments } : {}), interrupt: true }).catch((reason: unknown) => {
+      await tell(conversation.id, {
+        text,
+        ...(attachments.length ? { attachments } : {}),
+        interrupt: true,
+      }).catch((reason: unknown) => {
         // It must not be lost, so it goes back to the message box.
         const { drafts, write } = useAgents.getState();
         write(conversation.id, [text, drafts[conversation.id]].filter(Boolean).join("\n\n"));
@@ -61,17 +84,38 @@ export function BotThread({ id, conversation, navigation }: { id: string; conver
     });
 
   const settings = () => navigation.navigate("Bot", { id });
-  const unsure = computer?.online && bot ? providerProblem(agent, bot.provider, computer.name) : null;
+  const unsure =
+    computer?.online && bot ? providerProblem(agent, bot.provider, computer.name) : null;
   const closed = !bot ? (
     <Closed line="This Bot was deleted. What you said stays here to read." />
   ) : !bot.default_device_id ? (
-    <Closed line={`${name} has no computer. Choose one in its settings.`} action={{ label: "Settings", onPress: settings }} />
+    <Closed
+      line={`${name} has no computer. Choose one in its settings.`}
+      action={{ label: "Settings", onPress: settings }}
+    />
   ) : !computer?.online ? (
-    <Closed line={`${computer?.name ?? "Its computer"} is off, so ${name} is offline. You can write when it is back on.`} />
+    <Closed
+      line={`${computer?.name ?? "Its computer"} is off, so ${name} is offline. You can write when it is back on.`}
+    />
   ) : bot.requires_reconfirm ? (
-    <Closed line={`Confirm ${name} on this device before it works again.`} action={{ label: "Confirm", busy: doing === "confirm", onPress: () => void run("confirm", () => useBots.getState().changeBot(bot, {}, `Confirm ${name}`)) }} />
+    <Closed
+      line={`Confirm ${name} on this device before it works again.`}
+      action={{
+        label: "Confirm",
+        busy: doing === "confirm",
+        onPress: () =>
+          void run("confirm", () => useBots.getState().changeBot(bot, {}, `Confirm ${name}`)),
+      }}
+    />
   ) : unsure ? (
-    <Closed line={unsure} action={{ label: "Check again", busy: doing === "check", onPress: () => void run("check", () => probe(computer.id, true)) }} />
+    <Closed
+      line={unsure}
+      action={{
+        label: "Check again",
+        busy: doing === "check",
+        onPress: () => void run("check", () => probe(computer.id, true)),
+      }}
+    />
   ) : undefined;
 
   return (
@@ -83,7 +127,9 @@ export function BotThread({ id, conversation, navigation }: { id: string; conver
           questions.length || problem ? (
             <View className="gap-2">
               {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
-              {questions[0] ? <QuestionBlock key={questions[0].id} question={questions[0]} /> : null}
+              {questions[0] ? (
+                <QuestionBlock key={questions[0].id} question={questions[0]} />
+              ) : null}
             </View>
           ) : undefined
         }
@@ -96,7 +142,9 @@ export function BotThread({ id, conversation, navigation }: { id: string; conver
               leading={bot && <BotFace bot={bot} state={face} />}
               onBack={navigation.goBack}
               onPress={bot ? settings : undefined}
-              actions={<IconButton label="Chat actions" icon={Ellipsis} onPress={() => setStep("menu")} />}
+              actions={
+                <IconButton label="Chat actions" icon={Ellipsis} onPress={() => setStep("menu")} />
+              }
             />
           ),
           intro: bot?.card.job || "Say hello.",
@@ -107,7 +155,9 @@ export function BotThread({ id, conversation, navigation }: { id: string; conver
               working={working && !closed}
               busy={doing}
               onTell={tellNow}
-              onRemove={(message) => void run(message.id, () => unsend(conversation.id, message.id))}
+              onRemove={(message) =>
+                void run(message.id, () => unsend(conversation.id, message.id))
+              }
             />
           ),
           after: (runId) => {
@@ -126,7 +176,9 @@ export function BotThread({ id, conversation, navigation }: { id: string; conver
         label="Chat actions"
         rows={[
           { label: "Find in chat", icon: Search, onPress: () => afterSheet(() => setStep("find")) },
-          ...(bot ? [{ label: `Settings of ${name}`, icon: SlidersHorizontal, onPress: settings }] : []),
+          ...(bot
+            ? [{ label: `Settings of ${name}`, icon: SlidersHorizontal, onPress: settings }]
+            : []),
         ]}
       />
     </>

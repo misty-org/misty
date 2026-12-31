@@ -1,21 +1,21 @@
 import { Globe, PanelRight } from "lucide-react";
 import { useRef, useState } from "react";
-import { EmptyState } from "@misty/ui";
-import { newTab } from "./place/browser_actions";
+import { EmptyState } from "@misty-ui/desktop";
+import { newTab } from "./place/browserActions";
 import type { BrowserDialog } from "./place/BrowserMenu";
 import { BrowserSearch } from "./place/BrowserSearch";
-import { useBrowserTabs } from "./place/browser_tabs";
+import { useBrowserTabs } from "./place/browserTabs";
 import { BrowserToolbar } from "./place/BrowserToolbar";
 import { ExtensionPopup } from "./place/ExtensionPopup";
 import { AddExtensionDialog } from "./place/ExtensionsDialog";
 import { FavoritesBar } from "./place/FavoritesBar";
-import { useFindRequest } from "./place/find_request";
+import { useFindRequest } from "./place/findRequest";
 import { PermissionDialog } from "./place/PermissionDialog";
-import { useBrowserPlace } from "./place/use_browser_place";
-import { useBrowserShortcuts } from "./place/use_browser_shortcuts";
-import { useWebPageEvents } from "./place/use_web_page_events";
+import { useBrowserPlace } from "./place/useBrowserPlace";
+import { useBrowserShortcuts } from "./place/useBrowserShortcuts";
+import { useWebPageEvents } from "./place/useWebPageEvents";
 import { WebPage } from "./place/WebPage";
-import { useLivePage } from "./place/web_pages";
+import { useLivePage } from "./place/webPages";
 
 /**
  * The person's own browser, in the toolkit beside a chat: their tabs with their profiles,

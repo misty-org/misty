@@ -12,7 +12,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const notices = vi.hoisted(() => ({
   seen: [] as { show: boolean; message: string; action?: { onSelect(): void } }[],
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   useNotice: (show: boolean, notice: { message: string; action?: { onSelect(): void } }) =>
     notices.seen.push({ show, ...notice }),
@@ -22,7 +22,7 @@ vi.mock("@/features/account", () => ({
     select({ me: { id: "me", username: "Mia" } }),
 }));
 const hub = vi.hoisted(() => ({ get: vi.fn(), send: vi.fn() }));
-vi.mock("@/api/realtime/realtime_extras", async (original) => ({
+vi.mock("@/api/realtime/realtimeExtras", async (original) => ({
   ...(await original<object>()),
   onRealtimeMessage: () => () => {},
   sendRealtimeMessage: hub.send,
@@ -34,17 +34,17 @@ vi.mock("@/features/spaces", () => ({
     select({ membersBySpace: { sp_1: [{ user_id: "ben", name: "Ben" }] } }),
 }));
 const live = vi.hoisted(() => ({ controls: {} as Record<string, unknown> }));
-vi.mock("@misty/work/calls/use_live_kit_call", () => ({ useLiveKitCall: () => live.controls }));
+vi.mock("@misty/work/calls/useLiveKitCall", () => ({ useLiveKitCall: () => live.controls }));
 vi.mock("./CallView", () => ({ CallWindows: () => null }));
 const shortcuts = vi.hoisted(() => ({ live: [] as boolean[] }));
-vi.mock("./use_call_shortcuts", () => ({
+vi.mock("./useCallShortcuts", () => ({
   useCallShortcuts: (_c: unknown, on: boolean) => shortcuts.live.push(on),
 }));
 
 import { CallSession } from "./CallSession";
 import { CallHost } from "./CallHost";
-import { useCallSession } from "./call_session_store";
-import { useCallStore, type ActiveCall } from "@misty/work/calls/call_store";
+import { useCallSession } from "./callSessionStore";
+import { useCallStore, type ActiveCall } from "@misty/work/calls/callStore";
 
 const track = (id: string) => ({
   sid: id,

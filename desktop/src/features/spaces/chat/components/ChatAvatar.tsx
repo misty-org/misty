@@ -1,6 +1,6 @@
-import { Avatar, AvatarFallback, AvatarImage, type AvatarSize } from "@misty/ui";
+import { Avatar, AvatarFallback, AvatarImage, type AvatarSize } from "@misty-ui/desktop";
 import { personTone } from "@/features/agents";
-import { personInitials } from "@/shared/lib/person_initials";
+import { personInitials } from "@/shared/lib/personInitials";
 
 export function ChatAvatar(props: {
   id: string;

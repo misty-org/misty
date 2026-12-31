@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { WorkSidebarList } from "./WorkSidebarList";
 
 beforeEach(() => {
@@ -27,7 +27,7 @@ it("folds a repo without opening it", () => {
   );
   expect(screen.getByRole("heading", { name: "Workspaces 1" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Activity 0" })).toBeTruthy();
-  expect(screen.getByRole("separator", { name: "Resize Workspaces and Activity" })).toBeTruthy();
+  expect(screen.queryByRole("separator")).toBeNull();
   const fold = screen.getByRole("button", { name: "Collapse Misty" });
   const repo = screen.getByRole("button", { name: "Misty" });
   expect(repo.querySelector('[data-slot="nav-row-count"]')?.textContent).toBe("2");
@@ -61,4 +61,8 @@ it("renders Workspaces, Activity, Bots in fixed order without move buttons", () 
 
   expect(sectionIds()).toEqual(["workspaces", "activity", "bots"]);
   expect(screen.queryByRole("button", { name: /^Move .* (up|down)$/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Collapse Bots" }));
+  expect(screen.queryByRole("button", { name: "Researcher" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Expand Bots" }));
+  expect(screen.getByRole("button", { name: "Researcher" })).toBeTruthy();
 });

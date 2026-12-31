@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { LinkRepositoryDialog, NewTeamDialog } from "./NewTeamDialog";
-import { useProjectRepositoryStore } from "@/features/spaces/code-review/project_repository_store";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import { useProjectRepositoryStore } from "@/features/spaces/code-review/projectRepositoryStore";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 
 const api = vi.hoisted(() => ({
   updateTeam: vi.fn(),
@@ -12,13 +12,13 @@ const api = vi.hoisted(() => ({
   remoteInfo: vi.fn(),
   cache: vi.fn(),
 }));
-vi.mock("./tasks_api", () => ({ tasksAPI: api }));
-vi.mock("@/shared/lib/file_pick", () => ({ pickPaths: api.pickPaths }));
-vi.mock("@/features/spaces/code-review/project_ports", () => ({
+vi.mock("./tasksApi", () => ({ tasksAPI: api }));
+vi.mock("@/shared/lib/filePick", () => ({ pickPaths: api.pickPaths }));
+vi.mock("@/features/spaces/code-review/projectPorts", () => ({
   projectRepositoryPort: { maybe: () => api, get: () => api },
 }));
-vi.mock("@/features/spaces/list/apply_realtime_event", () => ({ spaceTaskEvent: "task" }));
-vi.mock("@/features/spaces/api/space_resource", () => ({
+vi.mock("@/features/spaces/list/applyRealtimeEvent", () => ({ spaceTaskEvent: "task" }));
+vi.mock("@/features/spaces/api/spaceResource", () => ({
   peekSpaceResource: () => [team],
   setSpaceResource: api.cache,
 }));

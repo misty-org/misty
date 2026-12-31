@@ -3,7 +3,7 @@ export { loadLinkPreview } from "./link-previews/api";
 export { configureLinkPreviews } from "./link-previews/settings";
 export { FileNameIcon, type MistyPickerSource } from "./picker";
 export { EmbeddedUniversalPreview } from "./preview/EmbeddedUniversalPreview";
-export { previewKind, type PreviewKind } from "./preview/preview_format";
+export { previewKind, type PreviewKind } from "./preview/previewFormat";
 export type { PreviewText } from "./preview/EmbeddedUniversalPreviewView";
 export * from "./api/albums";
 export * from "./api/disk";
@@ -27,6 +27,6 @@ export {
   imageMimeTypes,
   officeExtensions,
   videoMimeTypes,
-} from "./preview/preview_media_tables";
+} from "./preview/previewMediaTables";
 export { PreviewMarkdown } from "./preview/PreviewMarkdown";
 export { ImageDiffView, isImageFilePath } from "./preview/ImageDiffView";

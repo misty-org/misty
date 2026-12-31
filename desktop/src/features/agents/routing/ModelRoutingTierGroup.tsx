@@ -18,12 +18,12 @@ import {
   RowTools,
   reorderIds,
   usePointerReorder,
-} from "@misty/ui";
-import type { EngineModel } from "@misty/work/engines/engine_models";
-import { engineName } from "@misty/work/engines/engine_names";
+} from "@misty-ui/desktop";
+import type { EngineModel } from "@misty/work/engines/engineModels";
+import { engineName } from "@misty/work/engines/engineNames";
 import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@/features/settings";
-import { matchingModelsForEntry } from "./model_routing_engine";
-import { moveRoutingTier, reorderTierEntries, type RoutingTier } from "./model_routing_store";
+import { matchingModelsForEntry } from "./modelRoutingEngine";
+import { moveRoutingTier, reorderTierEntries, type RoutingTier } from "./modelRoutingStore";
 
 /** One tier as a labelled group of its models, among the other groups of the page. */
 export function ModelRoutingTierGroup({

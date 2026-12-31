@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { FolderPlus, Hammer, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { Button, ButtonStack, EmptyState } from "@misty/ui";
+import { Button, ButtonStack, EmptyState } from "@misty-ui/desktop";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { AddProjectDialog } from "./AddProjectDialog";
-import { buildThreadPath, useBuildThreads, useBuildThreadsState } from "./build_threads";
-import { startDefaultBuildThread } from "./start_default_thread";
-import { useRepositoryRegistry, type LocalRepositoryEntry } from "./repository_registry";
+import { buildThreadPath, useBuildThreads, useBuildThreadsState } from "./buildThreads";
+import { startDefaultBuildThread } from "./startDefaultThread";
+import { useRepositoryRegistry, type LocalRepositoryEntry } from "./repositoryRegistry";
 
 export function BuildLanding({ account, scope }: { account: string; scope: string }) {
   const navigate = useNavigate();

@@ -1,15 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Space } from "@/features/spaces";
-import { testWorkspace } from "./shared.test_fixtures";
+import { testWorkspace } from "./shared.testFixtures";
 import { ShareWorkspaceDialog } from "./ShareWorkspaceDialog";
 
 vi.mock("@/features/agents", () => ({ useSignedInEngines: () => ["codex"] }));
-vi.mock("@/features/agents/engine_catalog", () => ({ engineDisplayName: (id: string) => id }));
+vi.mock("@/features/agents/engineCatalog", () => ({ engineDisplayName: (id: string) => id }));
 vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/catalog", () => ({
   useSpaceWorkspaces: () => ({ items: [] }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceFolder", () => ({
   pickWorkspaceFolder: vi.fn(),
   useWorkspaceFolders: () => ({}),
 }));
@@ -18,7 +18,7 @@ const share = vi.hoisted(() => ({
   found: {} as Record<string, unknown>,
   again: vi.fn(),
 }));
-vi.mock("./share_workspace", () => ({
+vi.mock("./shareWorkspace", () => ({
   createSharedWorkspace: share.create,
   useShareSuggestion: () => ({ ...share.found, again: share.again }),
   useShareableChats: () => [

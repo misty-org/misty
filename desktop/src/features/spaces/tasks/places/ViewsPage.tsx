@@ -16,17 +16,17 @@ import {
   RowGroupSection,
   SettingsRow,
   Tooltip,
-} from "@misty/ui";
-import { defaultProjectLook } from "@misty/work/tasks/project_lists";
-import type { SavedView } from "@misty/work/tasks/project_types";
-import { defaultDisplay } from "@misty/work/tasks/task_display";
-import { noFilter } from "@misty/work/tasks/task_view";
+} from "@misty-ui/desktop";
+import { defaultProjectLook } from "@misty/work/tasks/projectLists";
+import type { SavedView } from "@misty/work/tasks/projectTypes";
+import { defaultDisplay } from "@misty/work/tasks/taskDisplay";
+import { noFilter } from "@misty/work/tasks/taskView";
 import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
 import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
 import { ViewMark } from "@/features/spaces/tasks/ToneIcon";
 import { ViewMenuItems } from "@/features/spaces/tasks/ViewMenu";
-import { lookConfig } from "@/features/spaces/tasks/task_display";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { lookConfig } from "@/features/spaces/tasks/taskDisplay";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { PlaceBar, PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
 type ViewKind = SavedView["kind"];

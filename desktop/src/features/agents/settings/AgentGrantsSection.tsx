@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useCachedResource } from "@/api/cache/cached_resource";
+import { useCachedResource } from "@/api/cache/cachedResource";
 import { grantsAPI, groupGrants, lastUsedText } from "@/features/agents/grants/api";
-import { confirmAction } from "@/shared/lib/confirm_action";
-import { Button, PaneLoading } from "@misty/ui";
+import { confirmAction } from "@/shared/lib/confirmAction";
+import { Button, PaneLoading } from "@misty-ui/desktop";
 import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@/features/settings";
 
 export function AgentGrantsSection() {

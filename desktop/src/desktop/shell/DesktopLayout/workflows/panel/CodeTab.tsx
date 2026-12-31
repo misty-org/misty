@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Text, Textarea } from "@misty/ui";
+import { Button, Text, Textarea } from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
 import {
   useEditor,
   useEditorState,
   useWorkflow,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_editor";
-import { asWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_graph";
-import { withKept, workflowText } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import { asWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflowGraph";
+import { withKept, workflowText } from "@/desktop/shell/DesktopLayout/workflows/workflowFiles";
 
 /** The workflow as text. What is changed here is changed on the canvas once it reads. */
 export function CodeTab() {

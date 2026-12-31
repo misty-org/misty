@@ -1,10 +1,10 @@
-import "@/setup/settings_sections";
+import "@/setup/settingsSections";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CombinedDiffViewer, TurnReviewDialog } from "@misty/ui";
-import { useDiffDisplay } from "./diff_display";
+import { CombinedDiffViewer, TurnReviewDialog } from "@misty-ui/desktop";
+import { useDiffDisplay } from "./diffDisplay";
 import { useDevicePreferences as store, setSettingsStaging } from "./device-preferences/store";
-import type { DevicePreferencesState } from "./device-preferences/setting_resolution";
+import type { DevicePreferencesState } from "./device-preferences/settingResolution";
 import { projectPreferences } from "./device-preferences/registry";
 import { SettingsPageScope } from "./device-preferences/SettingScope";
 import { DiffsSection } from "./sections/DiffsSection";
@@ -23,7 +23,7 @@ vi.mock("./device-preferences/persistence", () => ({
     return next;
   },
 }));
-vi.mock("./preferences/use_settings_store", () => ({
+vi.mock("./preferences/useSettingsStore", () => ({
   useSettingsStore: {
     getState: () => ({ applyPreferenceValues: vi.fn(), previewPreferenceValues: vi.fn() }),
   },

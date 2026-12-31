@@ -3,10 +3,13 @@ import {
   ArrowDownAZ,
   ArrowDownWideNarrow,
   CalendarClock,
+  FileArchive,
   FileSearch,
+  FolderInput,
   FolderSync,
   Info,
   Layers,
+  MoreHorizontal,
   Plus,
   Upload,
 } from "lucide-react";
@@ -19,20 +22,23 @@ import {
   DropdownMenuContent,
   FramedBar,
   IconButton,
+  MenuItem,
+  MenuSeparator,
   MenuTrigger,
   Separator,
   ToolbarDivider,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
+import { openMigrationModal } from "@/features/migrations";
 import {
   ARTIFACT_VISUAL_LABELS,
   type ArtifactVisualKind,
-} from "@/features/spaces/artifacts/artifact_kinds";
-import { LibraryZipButton } from "@/features/spaces/artifacts/LibraryZipButton";
+} from "@/features/spaces/artifacts/artifactKinds";
+import { useLibraryZipExport } from "@/features/spaces/artifacts/LibraryZipButton";
 import { openDocumentSearchDialog } from "./DocumentSearchDialog";
 import { NewAnything } from "./LibraryMenus";
 import { useLibrary } from "./LibraryProvider";
-import { ALL, type HomeView, type Show } from "./library_home_view";
-import { kindOf } from "./library_shelf";
+import { ALL, type HomeView, type Show } from "./libraryHomeView";
+import { kindOf } from "./libraryShelf";
 
 const sortOptions = [
   {
@@ -54,60 +60,45 @@ const sortOptions = [
 export function LibraryHomeBar({ home }: { home: HomeView }) {
   const { spaceId, shelf, loaded, canWrite, upload, uploading, openDiskMirror } = useLibrary();
   const filtered = home.show !== ALL || home.kindFilter.length > 0 || home.updated !== ALL;
+  const hasItems = loaded && shelf.items.length > 0;
+  const detailsActive = hasItems && home.detailsShown;
   const kindOptions = useMemo(
     () => [...new Set(shelf.items.map((item) => kindOf(item)))] as ArtifactVisualKind[],
     [shelf.items],
   );
+  const zipFiles = useMemo(
+    () => shelf.items.filter((item) => kindOf(item) !== "page" && !item.notebook),
+    [shelf.items],
+  );
+  const zip = useLibraryZipExport({ space: spaceId, files: zipFiles });
   const search = (
-    <>
-      <CollectionSearch
-        aria-label="Search the library"
-        placeholder="Search the library"
-        containerClassName="min-w-0 max-w-80 flex-1"
-        value={home.query}
-        onChange={(event) => home.setQuery(event.target.value.slice(0, 2048))}
-        onClear={() => home.setQuery("")}
-      />
-      <IconButton label="Search inside documents" onClick={() => openDocumentSearchDialog(spaceId)}>
-        <FileSearch />
-      </IconButton>
-    </>
+    <CollectionSearch
+      aria-label="Search the library"
+      placeholder="Search the library"
+      disabled={!loaded}
+      containerClassName="min-w-0 max-w-80 flex-1"
+      value={home.query}
+      onChange={(event) => home.setQuery(event.target.value.slice(0, 2048))}
+      onClear={() => home.setQuery("")}
+    />
   );
   return (
-    <div className="@container/library-bar flex min-w-0 flex-col">
+    <div
+      ref={(node) => {
+        zip.anchorRef.current = node;
+      }}
+      className="@container/library-bar flex min-w-0 flex-col"
+    >
       <FramedBar
         aria-label="Library"
         start={
-          <div className="hidden min-w-0 flex-1 items-center gap-1 @[640px]/library-bar:flex">
-            {search}
-          </div>
+          <div className="hidden min-w-0 flex-1 items-center @lg/library-bar:flex">{search}</div>
         }
       >
-        {canWrite ? (
-          <>
-            <IconButton
-              label="Mirror documents to workspace folder"
-              disabled={!loaded}
-              onClick={() => openDiskMirror()}
-            >
-              <FolderSync />
-            </IconButton>
-            <IconButton
-              label={uploading ? "Uploading files" : "Upload files"}
-              disabled={uploading || !loaded}
-              onClick={() => upload({ shared: false })}
-            >
-              <Upload />
-            </IconButton>
-          </>
-        ) : null}
-        <LibraryZipButton
-          space={spaceId}
-          files={shelf.items.filter((item) => kindOf(item) !== "page" && !item.notebook)}
-        />
         <CollectionFilterMenu
           label="Filter library"
           active={filtered}
+          disabled={!loaded}
           onReset={() => {
             home.setShow(ALL);
             home.setKindFilter([]);
@@ -164,6 +155,7 @@ export function LibraryHomeBar({ home }: { home: HomeView }) {
         <CollectionSortMenu
           value={home.order}
           options={sortOptions}
+          disabled={!loaded}
           onChange={(next) => {
             home.setOrder(next);
             home.setDirection("asc");
@@ -172,28 +164,71 @@ export function LibraryHomeBar({ home }: { home: HomeView }) {
           onDirectionChange={home.setDirection}
         />
         <ToolbarDivider />
-        <CollectionViewToggle value={home.view} onChange={home.setView} />
+        <CollectionViewToggle value={home.view} onChange={home.setView} disabled={!loaded} />
         <ToolbarDivider />
         <IconButton
-          label={home.detailsShown ? "Hide details" : "Show details"}
-          aria-pressed={home.detailsShown}
+          label={detailsActive ? "Hide details" : "Show details"}
+          aria-pressed={detailsActive}
+          disabled={!hasItems}
           onClick={() => home.setDetailsShown(!home.detailsShown)}
         >
           <Info />
         </IconButton>
+        <DropdownMenu>
+          <MenuTrigger iconOnly icon={MoreHorizontal} label="More library actions" />
+          <DropdownMenuContent align="end">
+            <MenuItem
+              icon={FileSearch}
+              label="Search inside documents"
+              disabled={!loaded}
+              onSelect={() => openDocumentSearchDialog(spaceId)}
+            />
+            {canWrite || zip.ready ? <MenuSeparator /> : null}
+            {canWrite ? (
+              <>
+                <MenuItem
+                  icon={Upload}
+                  label="Upload files"
+                  disabled={uploading || !loaded}
+                  onSelect={() => upload({ shared: false })}
+                />
+                <MenuItem
+                  icon={FolderSync}
+                  label="Mirror to workspace folder"
+                  disabled={!loaded}
+                  onSelect={() => openDiskMirror()}
+                />
+              </>
+            ) : null}
+            {zip.ready ? (
+              <MenuItem icon={FileArchive} label="Download files as ZIP" onSelect={zip.open} />
+            ) : null}
+            {canWrite ? (
+              <>
+                <MenuSeparator />
+                <MenuItem
+                  icon={FolderInput}
+                  label="Import notes"
+                  onSelect={() => openMigrationModal("library")}
+                />
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {canWrite ? (
           <DropdownMenu>
-            <MenuTrigger variant="primary" icon={Plus} label="New" />
+            <MenuTrigger variant="primary" icon={Plus} label="New" disabled={!loaded} />
             <DropdownMenuContent align="end">
               <NewAnything shared={false} />
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
       </FramedBar>
-      <div className="@[640px]/library-bar:hidden">
+      <div className="@lg/library-bar:hidden">
         <Separator />
         <FramedBar size="tools" start={search} />
       </div>
+      {zip.dialog}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { BottomSheet, Button, ButtonPair, DiffBlock, PaneLoading, Text } from "@misty/ui-native";
+import { BottomSheet, Button, ButtonPair, DiffBlock, PaneLoading, Text } from "@misty-ui/mobile";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
@@ -50,22 +50,46 @@ export function SaveConflict({
       title="This file changed on the computer"
       footer={
         <View className="gap-2 px-3 pt-3">
-          {problem ? <Text size="meta" tone="danger" className="px-1">{problem}</Text> : null}
+          {problem ? (
+            <Text size="meta" tone="danger" className="px-1">
+              {problem}
+            </Text>
+          ) : null}
           <ButtonPair>
-            <Button size="lg" variant="secondary" label={`Use ${computer}’s`} disabled={!theirs || Boolean(doing)} onPress={() => theirs && onTheirs(theirs)} />
-            <Button size="lg" variant="danger" label="Replace with mine" busy={doing === "mine"} disabled={!theirs} onPress={() => theirs && shown !== undefined && void run("mine", () => onMine(theirs, shown))} />
+            <Button
+              size="lg"
+              variant="secondary"
+              label={`Use ${computer}’s`}
+              disabled={!theirs || Boolean(doing)}
+              onPress={() => theirs && onTheirs(theirs)}
+            />
+            <Button
+              size="lg"
+              variant="danger"
+              label="Replace with mine"
+              busy={doing === "mine"}
+              disabled={!theirs}
+              onPress={() =>
+                theirs && shown !== undefined && void run("mine", () => onMine(theirs, shown))
+              }
+            />
           </ButtonPair>
         </View>
       }
     >
       <View className="gap-3">
-        <Text tone="muted" className="px-4">Nothing was saved yet. Green is what you wrote here, and red is what {computer} has instead.</Text>
+        <Text tone="muted" className="px-4">
+          Nothing was saved yet. Green is what you wrote here, and red is what {computer} has
+          instead.
+        </Text>
         {theirs ? (
           <View className="px-3">
             <DiffBlock input={{ path, before: theirs.text, after: shown ?? "" }} />
           </View>
         ) : (
-          <View className="h-40"><PaneLoading label="Reading the file" problem={unread} onRetry={load} /></View>
+          <View className="h-40">
+            <PaneLoading label="Reading the file" problem={unread} onRetry={load} />
+          </View>
         )}
       </View>
     </BottomSheet>

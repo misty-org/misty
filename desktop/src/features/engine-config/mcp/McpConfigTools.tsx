@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, FileJson } from "lucide-react";
-import { Button, Text, Textarea } from "@misty/ui";
-import type { McpServerForm } from "./use_mcp_server_form";
+import { Button, Text, Textarea } from "@misty-ui/desktop";
+import type { McpServerForm } from "./useMcpServerForm";
 
 /** Fills the form from a pasted JSON config, and checks it before it is saved. */
 export function McpConfigTools({ form }: { form: McpServerForm }) {

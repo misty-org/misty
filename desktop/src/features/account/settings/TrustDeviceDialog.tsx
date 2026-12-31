@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { deviceCheckCode } from "@misty/work/devices/check_code";
+import { deviceCheckCode } from "@misty/work/devices/checkCode";
 import {
   Button,
   Dialog,
@@ -13,9 +13,9 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
-import type { AccountDeviceRow } from "@/features/account/api/account_types";
-import { trustDevice } from "@/features/account/devices/host_remote_control";
+} from "@misty-ui/desktop";
+import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
+import { trustDevice } from "@/features/account/devices/hostRemoteControl";
 import { errorText } from "@/shared/lib/format";
 
 /**

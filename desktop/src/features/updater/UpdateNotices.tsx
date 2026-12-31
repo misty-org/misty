@@ -1,4 +1,4 @@
-import { useNotice } from "@misty/ui";
+import { useNotice } from "@misty-ui/desktop";
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -7,9 +7,9 @@ import { invoke } from "@/native/invoke";
 import { settingsBoolean, useSettingsStore } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { ReleaseNotesDialog } from "./ReleaseNotesDialog";
-import { useAppUpdateRequired } from "@/api/client/app_version";
-import { requestUpdateCheck } from "./update_check_request";
-import { checkSelfUpdate, followSelfUpdate, useSelfUpdate } from "./self_update";
+import { useAppUpdateRequired } from "@/api/client/appVersion";
+import { requestUpdateCheck } from "./updateCheckRequest";
+import { checkSelfUpdate, followSelfUpdate, useSelfUpdate } from "./selfUpdate";
 
 const minCheckIntervalMs = 6 * 60 * 60_000;
 

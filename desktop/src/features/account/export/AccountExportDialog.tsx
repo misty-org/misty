@@ -11,14 +11,14 @@ import {
   Input,
   Text,
   useNotice,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import GoogleSignInButton from "@/features/account/components/GoogleSignInButton";
 import {
   accountExportError,
   requestAccountExport,
   saveAccountExport,
   type AccountExportProof,
-} from "./account_export";
+} from "./accountExport";
 
 export function AccountExportDialog(props: {
   open: boolean;

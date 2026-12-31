@@ -12,7 +12,7 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 const DOUBLE_TAP_WINDOW: Duration = Duration::from_millis(360);
 const HOLD_THRESHOLD: Duration = Duration::from_millis(220);
@@ -27,6 +27,9 @@ pub struct HotkeyConfig {
     /// System-wide chord to raise and focus Misty's main window (`"off"`, `"cmd+option+shift"`, `"ctrl+alt+shift"`, `"cmd+ctrl"`).
     #[serde(default)]
     pub show_app_shortcut: String,
+    /// System-wide hold-to-talk key for voice calls while another app is in front.
+    #[serde(default)]
+    pub call_ptt_shortcut: String,
     /// Whether global hooks are active.
     pub enabled: bool,
 }
@@ -45,6 +48,7 @@ impl Default for HotkeyConfig {
                 "right_alt".into()
             },
             show_app_shortcut: "off".into(),
+            call_ptt_shortcut: "off".into(),
             enabled: true,
         }
     }
@@ -65,6 +69,10 @@ pub enum HotkeyAction {
     DictationStop,
     /// Global show-app chord pressed → bring Misty's main window to front.
     ShowApp,
+    /// Global call hold-to-talk key pressed → unmute active call mic.
+    CallPttStart,
+    /// Global call hold-to-talk key released → mute active call mic.
+    CallPttStop,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -122,6 +130,19 @@ impl ModifierSnapshot {
             _ => false,
         }
     }
+
+    pub fn matches_call_ptt(&self, spec: &str) -> bool {
+        let s = spec.trim().to_ascii_lowercase();
+        match s.as_str() {
+            "right_option" | "right_alt" => {
+                self.right_alt && !self.ctrl && !self.shift && !self.cmd
+            }
+            "ctrl+shift" | "control+shift" => self.ctrl && self.shift && !self.alt && !self.cmd,
+            "option+shift" | "alt+shift" => self.alt && self.shift && !self.ctrl && !self.cmd,
+            "ctrl+option" | "ctrl+alt" => self.ctrl && self.alt && !self.shift && !self.cmd,
+            _ => false,
+        }
+    }
 }
 
 /// Pure, deterministic state machine for hold-to-talk + double-tap lock + dictation key.
@@ -134,6 +155,7 @@ pub struct HotkeyStateMachine {
     dictation_active: bool,
     dictation_pressed_at: Option<Instant>,
     show_app_active: bool,
+    call_ptt_active: bool,
 }
 
 impl Default for HotkeyStateMachine {
@@ -153,6 +175,7 @@ impl HotkeyStateMachine {
             dictation_active: false,
             dictation_pressed_at: None,
             show_app_active: false,
+            call_ptt_active: false,
         }
     }
 
@@ -185,6 +208,16 @@ impl HotkeyStateMachine {
             out.push(HotkeyAction::ShowApp);
         } else if !show_now {
             self.show_app_active = false;
+        }
+
+        // --- Global call Hold-to-talk key (independent of Buddy's enabled toggle) ---
+        let ptt_now = mods.matches_call_ptt(&config.call_ptt_shortcut);
+        if ptt_now && !self.call_ptt_active {
+            self.call_ptt_active = true;
+            out.push(HotkeyAction::CallPttStart);
+        } else if !ptt_now && self.call_ptt_active {
+            self.call_ptt_active = false;
+            out.push(HotkeyAction::CallPttStop);
         }
 
         if !config.enabled {
@@ -338,6 +371,12 @@ fn dispatch_actions(actions: Vec<HotkeyAction>) {
                 }
                 HotkeyAction::ShowApp => {
                     let _ = crate::app::tray::show_main_window(&handle);
+                }
+                HotkeyAction::CallPttStart => {
+                    let _ = handle.emit("misty://call-ptt", serde_json::json!({ "pressed": true }));
+                }
+                HotkeyAction::CallPttStop => {
+                    let _ = handle.emit("misty://call-ptt", serde_json::json!({ "pressed": false }));
                 }
             }
         });
@@ -529,6 +568,7 @@ mod tests {
             buddy_shortcut: "ctrl+option".into(),
             dictation_shortcut: "right_option".into(),
             show_app_shortcut: "off".into(),
+            call_ptt_shortcut: "off".into(),
             enabled: true,
         };
         let t0 = Instant::now();
@@ -560,6 +600,7 @@ mod tests {
             buddy_shortcut: "ctrl+option".into(),
             dictation_shortcut: "off".into(),
             show_app_shortcut: "off".into(),
+            call_ptt_shortcut: "off".into(),
             enabled: true,
         };
         let t0 = Instant::now();
@@ -613,6 +654,7 @@ mod tests {
             buddy_shortcut: "ctrl+option".into(),
             dictation_shortcut: "off".into(),
             show_app_shortcut: "off".into(),
+            call_ptt_shortcut: "off".into(),
             enabled: true,
         };
         let t0 = Instant::now();
@@ -647,6 +689,7 @@ mod tests {
             buddy_shortcut: "ctrl+option".into(),
             dictation_shortcut: "right_option".into(),
             show_app_shortcut: "cmd+option+shift".into(),
+            call_ptt_shortcut: "off".into(),
             enabled: false,
         };
         let t0 = Instant::now();

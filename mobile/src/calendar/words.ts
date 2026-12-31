@@ -1,6 +1,6 @@
-import type { CalendarEventRecord, CalendarItemKind } from "@misty/work/calendar/calendar_types";
-import { wallTimeOf } from "@misty/work/calendar/week_layout";
-import { dayDate, type DayString } from "@misty/ui-native";
+import type { CalendarEventRecord, CalendarItemKind } from "@misty/work/calendar/calendarTypes";
+import { wallTimeOf } from "@misty/work/calendar/weekLayout";
+import { dayDate, type DayString } from "@misty-ui/mobile";
 
 export const kindWords: Record<CalendarItemKind, string> = {
   work_session: "Work session",
@@ -25,5 +25,5 @@ export function whenWords(event: CalendarEventRecord, timezone: string): string 
 export const momentWords = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export const repeatWords = { none: "Does not repeat", daily: "Daily", weekly: "Weekly", monthly: "Monthly" } as const;
+export const repeatWords = { none: "Does not repeat", daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } as const;
 export type Repeats = keyof typeof repeatWords;

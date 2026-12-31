@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SquareTerminal } from "lucide-react";
-import { EmptyState, PaneLoading } from "@misty/ui";
-import { TerminalView } from "@/features/agents/work_screens";
-import { createExecutionPeerConnector, parsePairedTarget } from "./execution_host_terminal";
-import { forgetExpectedShell, isExpectedShell, type WorkspaceShell } from "./workspace_terminals";
+import { EmptyState, PaneLoading } from "@misty-ui/desktop";
+import { TerminalView } from "@/features/agents/workScreens";
+import { createExecutionPeerConnector, parsePairedTarget } from "./executionHostTerminal";
+import { forgetExpectedShell, isExpectedShell, type WorkspaceShell } from "./workspaceTerminals";
 
 /** The workspace's open terminal. With none open, it brings one back or starts one. */
 export function WorkspaceTerminal({

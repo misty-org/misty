@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as SettingsControlsModule from "@/features/settings/SettingsControls";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
 import { SettingsPageScope } from "@/features/settings/device-preferences/SettingScope";
 import { useDevicePreferences } from "@/features/settings/device-preferences/store";
 import { AppearanceSection, WindowSection } from "./AppearanceSection";
@@ -11,7 +11,7 @@ const zoomMocks = vi.hoisted(() => ({
   setAppZoom: vi.fn(),
 }));
 
-vi.mock("@/shared/hooks/use_app_zoom", () => ({
+vi.mock("@/shared/hooks/useAppZoom", () => ({
   appZoomToStoredScale: (zoom: number) => Math.round(zoom * 110) / 100,
   appZoomMin: 0.8,
   appZoomMax: 2,

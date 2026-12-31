@@ -1,29 +1,29 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import {
   addTab,
   groupTab,
   openBrowserFor,
   updateGroup,
   useBrowserTabs,
-} from "@/features/browser/place/browser_tabs";
-import { useBrowserSearch } from "@/features/browser/place/browser_actions";
+} from "@/features/browser/place/browserTabs";
+import { useBrowserSearch } from "@/features/browser/place/browserActions";
 import {
   addBrowserTab,
   resetAgentBrowser,
   setBrowserExpanded,
-} from "@/features/agents/agent-browser/agent_browser_store";
+} from "@/features/agents/agent-browser/agentBrowserStore";
 import { moveWebTab } from "@/features/browser/WebTabs";
 import { ChatSidePanelHeader } from "./ChatSidePanel";
-import { useSidePanel } from "./side_panel_store";
+import { useSidePanel } from "./sidePanelStore";
 
 vi.mock("@/shared/platform/os", async (original) => ({
   ...(await original<object>()),
   browserAvailable: () => true,
 }));
-vi.mock("./terminal/terminal_api", () => ({ terminalAPI: { list: async () => [] } }));
-vi.mock("./chat_activity_api", () => ({
+vi.mock("./terminal/terminalApi", () => ({ terminalAPI: { list: async () => [] } }));
+vi.mock("./chatActivityApi", () => ({
   useChatChanges: () => ({ data: [] }),
   useChangeTotals: () => ({ files: 0 }),
 }));

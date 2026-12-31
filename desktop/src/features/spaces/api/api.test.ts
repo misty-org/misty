@@ -17,7 +17,7 @@ vi.mock("@/native", async (importOriginal) => ({
 import { spaceErrorMessage, spaceRequest, spacesAPI } from "@/features/spaces/api/api";
 import { configureAPISession } from "@/api/client/session";
 import { isSpaceReferenceOnly, setSpaceReferenceOnly } from "@/features/spaces/api/connectivity";
-import { fileNameFromPath, maxWebviewUploadBytes } from "@/features/spaces/api/library_upload";
+import { fileNameFromPath, maxWebviewUploadBytes } from "@/features/spaces/api/libraryUpload";
 
 beforeEach(() => {
   accountSession.transitioning = false;
@@ -226,7 +226,7 @@ describe("spaceRequest account isolation", () => {
 
     await expect(
       spacesAPI.uploadLibraryPath("space-a", "/tmp/too-large.mov", "attachment"),
-    ).rejects.toThrow("limited to 10 MB");
+    ).rejects.toThrow("limited to 25 MB");
     expect(readBody).not.toHaveBeenCalled();
   });
 

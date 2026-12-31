@@ -1,12 +1,21 @@
-import type { PRLineNote } from "@misty/ui/review";
-import { ActionSheet, BottomSheet, Button, ButtonPair, ConfirmSheet, IconButton, PropertyChip, Text } from "@misty/ui-native";
+import type { PRLineNote } from "@misty-ui/shared/review";
+import {
+  ActionSheet,
+  BottomSheet,
+  Button,
+  ButtonPair,
+  ConfirmSheet,
+  IconButton,
+  PropertyChip,
+  Text,
+} from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { phoneWord } from "@/shell/this_phone";
-import { dropNotes, notesPrompt, verifyNotes, type ReviewPlace } from "./review_store";
+import { phoneWord } from "@/shell/thisPhone";
+import { dropNotes, notesPrompt, verifyNotes, type ReviewPlace } from "./reviewStore";
 
 /** The notes someone kept for themselves during a review. They are never posted. */
 export function PrivateNotesSheet({
@@ -50,28 +59,64 @@ export function PrivateNotesSheet({
       title="Private review notes"
       footer={
         <ButtonPair className="px-3 pt-4">
-          <Button size="lg" icon={Copy} label={copied ? "Copied" : "Copy notes"} disabled={!rows.length || Boolean(doing)} onPress={copy} />
-          <Button size="lg" variant="primary" label="Prepare private draft" busy={doing === "draft"} disabled={!rows.length} onPress={draft} />
+          <Button
+            size="lg"
+            icon={Copy}
+            label={copied ? "Copied" : "Copy notes"}
+            disabled={!rows.length || Boolean(doing)}
+            onPress={copy}
+          />
+          <Button
+            size="lg"
+            variant="primary"
+            label="Prepare private draft"
+            busy={doing === "draft"}
+            disabled={!rows.length}
+            onPress={draft}
+          />
         </ButtonPair>
       }
     >
       <View className="gap-3 px-3">
-        <Text size="meta" tone="muted" className="px-1">These notes stay on this {phoneWord} while Misty is open. Copy them or prepare a private draft before leaving.</Text>
+        <Text size="meta" tone="muted" className="px-1">
+          These notes stay on this {phoneWord} while Misty is open. Copy them or prepare a private
+          draft before leaving.
+        </Text>
         <View className="flex-row items-center justify-between gap-2">
-          <PropertyChip label="Include notes from" value={only ? only.slice(only.lastIndexOf("/") + 1) : "All files"} onPress={() => setChoosing(true)} />
-          <Button variant="quiet" label="Clear notes" disabled={!rows.length} onPress={() => setRemoving({ rows, open: true })} />
+          <PropertyChip
+            label="Include notes from"
+            value={only ? only.slice(only.lastIndexOf("/") + 1) : "All files"}
+            onPress={() => setChoosing(true)}
+          />
+          <Button
+            variant="quiet"
+            label="Clear notes"
+            disabled={!rows.length}
+            onPress={() => setRemoving({ rows, open: true })}
+          />
         </View>
         {rows.map((note) => (
           <View key={note.id} className="flex-row items-start gap-2 px-1">
             <View className="min-w-0 flex-1 gap-0.5">
               <Text weight="medium">{note.path}</Text>
-              <Text size="meta" tone="muted">{`${note.left ? "Original" : "Modified"} ${note.startLine ? `lines ${note.startLine}–${note.line}` : `line ${note.line}`}`}</Text>
+              <Text
+                size="meta"
+                tone="muted"
+              >{`${note.left ? "Original" : "Modified"} ${note.startLine ? `lines ${note.startLine}–${note.line}` : `line ${note.line}`}`}</Text>
               <Text selectable>{note.body}</Text>
             </View>
-            <IconButton label={`Remove note from ${note.path} line ${note.line}`} icon={Trash2} onPress={() => setRemoving({ rows: [note], open: true })} />
+            <IconButton
+              label={`Remove note from ${note.path} line ${note.line}`}
+              icon={Trash2}
+              onPress={() => setRemoving({ rows: [note], open: true })}
+            />
           </View>
         ))}
-        {problem ? <Text size="meta" tone="danger" className="px-1">{problem}</Text> : null}
+        {problem ? (
+          <Text size="meta" tone="danger" className="px-1">
+            {problem}
+          </Text>
+        ) : null}
       </View>
       <ActionSheet
         open={choosing}

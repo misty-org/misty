@@ -26,7 +26,7 @@ export {
   type LimitWaitStoreData,
   type PersistedLimitWait,
   type WaitDurationOption,
-} from "./limit_wait_store";
+} from "./limitWaitStore";
 
 export {
   DEFAULT_MODEL_ROUTING_CONFIG,
@@ -70,7 +70,7 @@ export {
   type RoutingTuple,
   type SwitchBackPolicy,
   type SwitchBackRecord,
-} from "./model_routing_store";
+} from "./modelRoutingStore";
 
 export {
   ROUTING_PROBLEM_OPTIONS,
@@ -90,11 +90,11 @@ export {
   type RoutingPlanResult,
   type RoutingTraceStep,
   type TierSwitchAlternative,
-} from "./model_routing_engine";
+} from "./modelRoutingEngine";
 
-export { probeAndTestModelRouting, type ModelProbeResult } from "./model_routing_probe";
+export { probeAndTestModelRouting, type ModelProbeResult } from "./modelRoutingProbe";
 
-export { useRoutingUsageSnapshots, useRoutingUsageStore } from "./routing_usage";
+export { useRoutingUsageSnapshots, useRoutingUsageStore } from "./routingUsage";
 
 export {
   AgentRoutingProvider,

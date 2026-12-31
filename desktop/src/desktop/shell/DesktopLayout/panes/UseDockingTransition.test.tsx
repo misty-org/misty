@@ -1,10 +1,10 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useDockingTransition } from "./use_docking_transition";
+import { useDockingTransition } from "./useDockingTransition";
 
 const suspend = vi.hoisted(() => vi.fn());
-vi.mock("@/features/app-windows/page-runtime/browser_overlay_runtime", async (importOriginal) => ({
+vi.mock("@/features/app-windows/page-runtime/browserOverlayRuntime", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   setBrowserWebviewsSuspended: suspend,
 }));

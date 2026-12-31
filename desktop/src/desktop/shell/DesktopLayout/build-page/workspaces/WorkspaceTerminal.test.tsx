@@ -2,18 +2,18 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const view = vi.hoisted(() => vi.fn());
-vi.mock("@/features/agents/work_screens", () => ({
+vi.mock("@/features/agents/workScreens", () => ({
   TerminalView: (props: { id: string; focused?: boolean }) => {
     view(props.id, props.focused);
     return null;
   },
 }));
-vi.mock("./execution_host_terminal", () => ({
+vi.mock("./executionHostTerminal", () => ({
   createExecutionPeerConnector: () => undefined,
   parsePairedTarget: () => undefined,
 }));
 import { WorkspaceTerminal } from "./WorkspaceTerminal";
-import { expectWorkspaceShell, showWorkspaceShell } from "./workspace_terminals";
+import { expectWorkspaceShell, showWorkspaceShell } from "./workspaceTerminals";
 
 afterEach(cleanup);
 

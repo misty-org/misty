@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { InboxItem } from "@misty/work/tasks/project_types";
-import type { TeamSetup } from "@misty/work/tasks/task_types";
+import type { InboxItem } from "@misty/work/tasks/projectTypes";
+import type { TeamSetup } from "@misty/work/tasks/taskTypes";
 import {
   goTo,
   held,
@@ -12,7 +12,7 @@ import {
   sidebar,
   task,
   view,
-} from "./TasksPage.test_support";
+} from "./TasksPage.testSupport";
 
 it("opens on the person's own tasks, and lists the Space's places and their teams beside them", async () => {
   open();

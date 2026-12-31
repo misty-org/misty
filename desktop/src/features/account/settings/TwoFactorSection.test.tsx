@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as UiModule from "@misty/ui";
+import type * as UiModule from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
@@ -13,13 +13,13 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   notify: mocks.notify,
 }));
 vi.mock("@/features/account/api/api", () => ({ accountAPI: mocks.api }));
 
-import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
 import { TwoFactorSection } from "./TwoFactorSection";
 
 const codes = ["aaaa-1111", "bbbb-2222", "cccc-3333", "dddd-4444"];

@@ -15,7 +15,7 @@ vi.mock("@/features/app-windows", async (original) => ({
   ...windows,
 }));
 
-import { useBrowserOverlaySuspension, useBrowserPointerSuspension } from "./use_browser_suspension";
+import { useBrowserOverlaySuspension, useBrowserPointerSuspension } from "./useBrowserSuspension";
 
 function Pointer() {
   useBrowserPointerSuspension();

@@ -7,14 +7,14 @@ import {
   InlineLink,
   MenuItem,
   Tooltip,
-} from "@misty/ui";
-import { resolveFilePath } from "./file_links";
+} from "@misty-ui/desktop";
+import { resolveFilePath } from "./fileLinks";
 import {
   copyChatFilePath,
   openChatFilePath,
   revealChatFilePath,
   useReplyFolder,
-} from "./open_chat_file";
+} from "./openChatFile";
 
 export function FileLink({
   href,

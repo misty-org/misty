@@ -1,5 +1,5 @@
-import { desktopOs } from "@/shared/platform/desktop_os";
-import { shortcutMatchesEvent } from "@misty/ui";
+import { desktopOs } from "@/shared/platform/desktopOs";
+import { shortcutMatchesEvent } from "@misty-ui/desktop";
 import type { ShortcutBindingPair, ShortcutPlatform, ShortcutScope } from "./registry";
 
 export {
@@ -8,7 +8,7 @@ export {
   normalizeShortcut,
   shortcutMatchesEvent,
   type ShortcutSlot,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 /** Linux uses the same keys as Windows. */
 export function detectShortcutPlatform(): ShortcutPlatform {

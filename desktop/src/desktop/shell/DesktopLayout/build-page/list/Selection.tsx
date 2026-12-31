@@ -1,9 +1,9 @@
 import { createContext, useMemo, useState } from "react";
 import { Archive, GitPullRequest, Network } from "lucide-react";
-import { ActionBar, Button, Text } from "@misty/ui";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import { ActionBar, Button, Text } from "@misty-ui/desktop";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { BulkPullRequestDialog } from "@/desktop/shell/DesktopLayout/build-page/review/BulkPullRequestDialog";
-import { useMakeSwarm } from "@/desktop/shell/DesktopLayout/build-page/swarm/use_make_swarm";
+import { useMakeSwarm } from "@/desktop/shell/DesktopLayout/build-page/swarm/useMakeSwarm";
 import { archiveChats } from "./ArchiveChat";
 
 export type ChatSelection = {

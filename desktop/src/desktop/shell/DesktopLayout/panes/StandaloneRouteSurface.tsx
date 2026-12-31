@@ -1,4 +1,4 @@
-import { PageHeader, Surface, windowToolbarClass } from "@misty/ui";
+import { PageHeader, Surface, windowToolbarClass } from "@misty-ui/desktop";
 import type { ReactNode } from "react";
 
 export function standaloneWorkspaceRouteTitle(pathname: string): string | null {

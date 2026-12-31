@@ -9,22 +9,22 @@ import {
   Text,
   deviceIcons,
   type devicePlatform,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   listReachableDevices,
   type DevicePickerRequirements,
-} from "@misty/work/devices/device_picker";
-import { trustedDevice } from "@misty/work/devices/device_rows";
-import { createDeviceTrustApi } from "@misty/work/devices/device_trust_api";
-import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
-import { parseHostId } from "@misty/work/project/remote_folder";
+} from "@misty/work/devices/devicePicker";
+import { trustedDevice } from "@misty/work/devices/deviceRows";
+import { createDeviceTrustApi } from "@misty/work/devices/deviceTrustApi";
+import type { TrustedDeviceRecord } from "@misty/work/devices/deviceTrustTypes";
+import { parseHostId } from "@misty/work/project/remoteFolder";
 import { apiRequest } from "@/api/client/request";
 import { useHostsStore } from "@/features/account";
 import { sessionDevices } from "@/features/environment";
-import { resolveReachableThreadDevice } from "@/features/agents/composer_controls";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
-import { useBuildThread } from "./build_threads";
-import { continueChatOnDevice } from "./workspaces/elsewhere/device_handoff";
+import { resolveReachableThreadDevice } from "@/features/agents/composerControls";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
+import { useBuildThread } from "./buildThreads";
+import { continueChatOnDevice } from "./workspaces/elsewhere/deviceHandoff";
 
 export interface DeviceReadiness {
   canSend: boolean;

@@ -1,9 +1,9 @@
 import { Navigate } from "react-router-dom";
 import { MessagesSquare } from "lucide-react";
-import { EmptyState, ErrorState, PaneLoading } from "@misty/ui";
-import { conversationPath } from "@/features/spaces/chat/chat_route";
-import { useSpaceConversationList } from "@/features/spaces/chat/space_conversations_resource";
-import { useDirectConversations } from "./direct_conversations";
+import { EmptyState, ErrorState, PaneLoading } from "@misty-ui/desktop";
+import { conversationPath } from "@/features/spaces/chat/chatRoute";
+import { useSpaceConversationList } from "@/features/spaces/chat/spaceConversationsResource";
+import { useDirectConversations } from "./directConversations";
 
 /** Opens the latest direct message in a Space. */
 export function DirectMessagesPage({ spaceId }: { spaceId: string }) {

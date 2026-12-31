@@ -9,16 +9,16 @@ import {
   MenuTrigger,
   PathLine,
   type PathLineSegment,
-} from "@misty/ui";
-import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflow_skills";
+} from "@misty-ui/desktop";
+import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflowSkills";
 import { cycleDays, cycleName } from "@misty/work/tasks/cycles";
-import type { FavoriteKind } from "@misty/work/tasks/project_types";
+import type { FavoriteKind } from "@misty/work/tasks/projectTypes";
 import { useReviewDraftController } from "@/features/spaces/code-review/ReviewDraftButtons";
 import { placeNames } from "./TasksSidebar";
 import { teamPlaceNames } from "./TasksSidebarTeams";
 import { CycleIcon, ProjectMark, TeamMark, ViewMark } from "./ToneIcon";
-import { inTeam, type OwnPlace, type SpacePlace } from "./task_scope";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { inTeam, type OwnPlace, type SpacePlace } from "./taskScope";
+import type { TasksPageState } from "./useTasksPageState";
 
 /** Where the page is, from the team down. Each step leads there, and the last one switches. */
 export function trailOf(s: TasksPageState): PathLineSegment[] {

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { ListRow, StateMark, Text } from "@misty/ui";
+import { ListRow, StateMark, Text } from "@misty-ui/desktop";
 import type { BlockLog } from "@misty/workflows";
 import { ApprovalCard } from "./ApprovalCard";
 import { BlockIcon } from "./BlockIcon";
-import { tookText, turnOf } from "./run_words";
+import { tookText, turnOf } from "./runWords";
 import { ValueView } from "./ValueView";
-import { askHost, type Question, type Run, type RunDetails } from "./workflow_host";
+import { askHost, type Question, type Run, type RunDetails } from "./workflowHost";
 
 const marks = {
   running: "working",

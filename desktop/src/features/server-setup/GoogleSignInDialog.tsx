@@ -13,11 +13,11 @@ import {
   InlineLink,
   Input,
   SecretField,
-} from "@misty/ui";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
+} from "@misty-ui/desktop";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
 import { ActionProgress } from "./ActionProgress";
-import { serverWizard } from "./server_wizard";
-import { useServerActionStore } from "./use_server_action_store";
+import { serverWizard } from "./serverWizard";
+import { useServerActionStore } from "./useServerActionStore";
 
 const googleClientsUrl = "https://console.cloud.google.com/apis/credentials";
 

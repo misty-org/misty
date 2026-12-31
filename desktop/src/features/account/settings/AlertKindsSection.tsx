@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, RotateCcw, Square } from "lucide-react";
-import { Button, IconButton } from "@misty/ui";
+import { Button, IconButton } from "@misty-ui/desktop";
 import {
   DEFAULT_DESKTOP_SEVERITIES,
   noticeKindOn,
@@ -8,7 +8,7 @@ import {
   withNoticeKind,
   type NoticeKind,
   type SeverityToggleMap,
-} from "@misty/work/notices/phone_notices";
+} from "@misty/work/notices/phoneNotices";
 import {
   accountAPI,
   computerDevicesOf,
@@ -27,8 +27,8 @@ import { CHIME_OPTIONS, playChime, type SoundChoice } from "@/shared/lib/chimes"
 import {
   severitiesForHost,
   useNotificationPreferences,
-} from "@/shared/lib/notification_preferences";
-import { setKindSound, useSoundPreferences } from "@/shared/lib/sound_preferences";
+} from "@/shared/lib/notificationPreferences";
+import { setKindSound, useSoundPreferences } from "@/shared/lib/soundPreferences";
 
 const THIS_COMPUTER = "__this_computer__";
 

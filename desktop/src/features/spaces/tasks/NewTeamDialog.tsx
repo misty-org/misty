@@ -17,21 +17,21 @@ import {
   Input,
   OptionSelect,
   Text,
-} from "@misty/ui";
-import { pickPaths } from "@/shared/lib/file_pick";
-import { projectRepositoryPort } from "@/features/spaces/code-review/project_ports";
-import { saveProjectRepository } from "./use_tasks";
-import { tasksAPI } from "./tasks_api";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+} from "@misty-ui/desktop";
+import { pickPaths } from "@/shared/lib/filePick";
+import { projectRepositoryPort } from "@/features/spaces/code-review/projectPorts";
+import { saveProjectRepository } from "./useTasks";
+import { tasksAPI } from "./tasksApi";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 import type { SpaceName } from "./TeamOptions";
 import {
   shortRepoName,
   useProjectRepositoryStore,
-} from "@/features/spaces/code-review/project_repository_store";
+} from "@/features/spaces/code-review/projectRepositoryStore";
 
-import { shareableRemote, typedRepository } from "@misty/work/tasks/team_source";
+import { shareableRemote, typedRepository } from "@misty/work/tasks/teamSource";
 
-import { useRepositoryKey } from "@/features/spaces/code-review/use_checkout_picker";
+import { useRepositoryKey } from "@/features/spaces/code-review/useCheckoutPicker";
 
 type SourceStep = "sources" | ProjectSource;
 

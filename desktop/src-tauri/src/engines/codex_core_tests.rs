@@ -1,5 +1,5 @@
 use super::*;
-use misty_agents::engine::adapter::TurnInput;
+use misty_agents::engine::harness::TurnInput;
 use misty_agents::engine::items::InputIntent;
 use misty_agents::engine::{EngineKind, ThreadId, TurnId};
 
@@ -106,7 +106,7 @@ fn a_plan_changes_nothing_until_it_is_approved() {
 
 #[test]
 fn a_recorded_codex_turn_projects_its_patch_and_command_as_tool_rows() {
-    use misty_agents::engine::codex::translate::{Effect, State};
+    use misty_agents::engine::providers::codex::translate::{Effect, State};
     use misty_agents::engine::output::EngineOutput;
     let fixture =
         include_str!("../../crates/misty-agents/testdata/codex/edit_passes_command_asks.ndjson");

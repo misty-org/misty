@@ -1,5 +1,5 @@
-import { Badge, cn, Pressable, Text } from "@misty/ui";
-import type { NamedThemeDefinition } from "@/features/settings/app_theme";
+import { Badge, cn, Pressable, Text } from "@misty-ui/desktop";
+import type { NamedThemeDefinition } from "@/features/settings/appTheme";
 
 /** A theme in the library: its name, its mode and its main colors. */
 export function ThemeTile({

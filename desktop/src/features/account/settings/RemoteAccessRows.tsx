@@ -17,17 +17,17 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row, useDevicePreferences } from "@/features/settings";
 import {
   readHostRemoteControl,
   readHostRemoteControlAudit,
   setHostRemoteControl,
-} from "@/features/account/devices/host_remote_control";
-import type { RemoteAuditEntry } from "@/features/account/devices/remote_control";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
+} from "@/features/account/devices/hostRemoteControl";
+import type { RemoteAuditEntry } from "@/features/account/devices/remoteControl";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
 import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
-import { onWindowFocus } from "@/shared/platform/window_focus";
+import { onWindowFocus } from "@/shared/platform/windowFocus";
 
 function formatAuditTime(atMs: number): string {
   if (!atMs) return "";

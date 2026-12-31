@@ -1,4 +1,4 @@
-import { Badge } from "@misty/ui";
+import { Badge } from "@misty-ui/desktop";
 import type { McpToolsListResult } from "./types";
 
 /** What the last check of a server found. */

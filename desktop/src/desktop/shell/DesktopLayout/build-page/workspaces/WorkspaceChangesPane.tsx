@@ -1,15 +1,15 @@
 import { useMemo, useState, type ComponentProps } from "react";
 import { FileDiff, FolderGit2, GitBranchPlus } from "lucide-react";
-import { EmptyState, OptionSelect, Text } from "@misty/ui";
-import { ProjectDiffsView } from "@/features/spaces/space_screens";
-import { threadFoldersPort } from "@/shared/lib/thread_folders_port";
+import { EmptyState, OptionSelect, Text } from "@misty-ui/desktop";
+import { ProjectDiffsView } from "@/features/spaces/spaceScreens";
+import { threadFoldersPort } from "@/shared/lib/threadFoldersPort";
 import {
   canInitializeGit,
   initializeGit,
-} from "@/desktop/shell/DesktopLayout/build-page/git_setup";
-import { hasPendingEditsIn } from "./files/pending_edits";
-import { readWorkspaceVersion } from "./files/workspace_files";
-import { lastSegment, type useVerifiedFolder } from "./workspace_folder";
+} from "@/desktop/shell/DesktopLayout/build-page/gitSetup";
+import { hasPendingEditsIn } from "./files/pendingEdits";
+import { readWorkspaceVersion } from "./files/workspaceFilesHelpers";
+import { lastSegment, type useVerifiedFolder } from "./workspaceFolder";
 import { ChatReview } from "@/desktop/shell/DesktopLayout/build-page/review/ChatReview";
 
 /** What changed in the workspace's checkout. */

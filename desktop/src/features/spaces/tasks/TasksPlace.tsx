@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { EmptyState, PaneLoading } from "@misty/ui";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import { EmptyState, PaneLoading } from "@misty-ui/desktop";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 import { TaskBreakdown } from "./TaskBreakdown";
 import { TaskListPage } from "./TaskListPage";
 import { TaskPage, TaskPanel } from "./TaskPanel";
@@ -18,10 +18,10 @@ import { ProjectsPage } from "./places/ProjectsPage";
 import { RepositoryPage } from "./places/RepositoryPage";
 import { TeamsPage } from "./places/TeamsPage";
 import { ViewsPage } from "./places/ViewsPage";
-import { useProjectCheckout } from "@/features/spaces/code-review/project_repository_store";
-import type { TaskPageActions } from "./use_task_page_actions";
-import type { TaskPageGroups } from "./use_task_page_groups";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { useProjectCheckout } from "@/features/spaces/code-review/projectRepositoryStore";
+import type { TaskPageActions } from "./useTaskPageActions";
+import type { TaskPageGroups } from "./useTaskPageGroups";
+import type { TasksPageState } from "./useTasksPageState";
 
 /** Whatever the page is at: an open task, a list of them, or one of the pages about them. */
 export function TasksPlace({

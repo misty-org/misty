@@ -12,13 +12,13 @@ import {
   MenuItem,
   MessageComposerStop,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { DraftDictation, MistyComposer } from "@/features/agents";
 import {
   ComposerUsage,
   HiddenQuestionBar,
   useVoiceNoteSetting,
-} from "@/features/agents/composer_controls";
+} from "@/features/agents/composerControls";
 import { errorText } from "@/shared/lib/format";
 import { SetAsideList } from "@/desktop/shell/DesktopLayout/build-page/composer/SetAsideList";
 import {
@@ -27,7 +27,7 @@ import {
   setAside,
   useSetAside,
   type AsidePrompt,
-} from "@/desktop/shell/DesktopLayout/build-page/composer/set_aside";
+} from "@/desktop/shell/DesktopLayout/build-page/composer/setAside";
 
 const tellError = (message: string) => notify({ tone: "error", message });
 const failed = (cause: unknown) => tellError(errorText(cause));

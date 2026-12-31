@@ -1,8 +1,8 @@
-import { listReachableDevices } from "@misty/work/devices/device_picker";
-import { BottomSheet, OptionRow, Text } from "@misty/ui-native";
+import { listReachableDevices } from "@misty/work/devices/devicePicker";
+import { BottomSheet, OptionRow, Text } from "@misty-ui/mobile";
 import { useMemo } from "react";
 import { View } from "react-native";
-import { useDeviceTrust } from "@/model/device_trust_store";
+import { useDeviceTrust } from "@/model/deviceTrustStore";
 
 /** The computers that can be reached now. The ones that can't do the job say why, and none is ever picked by itself. */
 export function DeviceSheet({
@@ -26,7 +26,11 @@ export function DeviceSheet({
   return (
     <BottomSheet open={open} onClose={onClose} title={title}>
       <View className="pb-3">
-        {note ? <Text size="meta" tone="muted" className="px-4 pb-2">{note}</Text> : null}
+        {note ? (
+          <Text size="meta" tone="muted" className="px-4 pb-2">
+            {note}
+          </Text>
+        ) : null}
         {reachable.length ? (
           reachable.map(({ device, eligible, unmetReasons }) => (
             <OptionRow

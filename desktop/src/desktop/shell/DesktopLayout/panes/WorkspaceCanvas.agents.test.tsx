@@ -12,7 +12,7 @@ import { WorkspaceCanvas } from "./WorkspaceCanvas";
 vi.mock("./WorkspaceDockTree", () => ({
   WorkspaceDockTree: () => <div>Workspace contents</div>,
 }));
-vi.mock("./dock_split_fit", () => ({
+vi.mock("./dockSplitFit", () => ({
   minimumForWorkspaceViews: () => ({ width: 280, height: 180 }),
 }));
 vi.mock("@/desktop/shell/DesktopLayout/navbar/WorkspaceSidebar", () => ({

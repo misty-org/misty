@@ -14,7 +14,7 @@ vi.mock("@/features/settings", () => ({
   useSettingsStore: { getState: () => ({ setActiveSection: settings.setActiveSection }) },
 }));
 
-const { useSettingsOverlay } = await import("./use_settings_overlay");
+const { useSettingsOverlay } = await import("./useSettingsOverlay");
 
 function setup() {
   const refreshUser = vi.fn(async () => undefined);

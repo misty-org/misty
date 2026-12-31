@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { RefreshCw, WifiOff } from "lucide-react";
-import { Button, Surface, Text } from "@misty/ui";
+import { Button, Surface, Text } from "@misty-ui/desktop";
 import { useHostsStore, useRemoteDevicesStore } from "@/features/account";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
 import {
   resolveBuildThreadHostState,
   type BuildThread,
   type BuildThreadHostState,
-} from "./build_threads";
+} from "./buildThreads";
 
 /**
  * Reactively checks whether a Build thread's owning computer is currently offline.

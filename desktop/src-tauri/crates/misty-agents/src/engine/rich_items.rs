@@ -160,6 +160,15 @@ fn extract_attr(input: &str, key: &str) -> Option<String> {
 }
 
 fn extract_mcp_apps(server: Option<&str>, tool_name: &str, output: &Value) -> Vec<ItemBody> {
+    // The app is asked for its tool by the name its own server gave it.
+    let tool_name = server
+        .and_then(|server| {
+            tool_name
+                .strip_prefix("mcp__")?
+                .strip_prefix(server)?
+                .strip_prefix("__")
+        })
+        .unwrap_or(tool_name);
     let mut apps = Vec::new();
     let mut seen_uris = HashSet::new();
 

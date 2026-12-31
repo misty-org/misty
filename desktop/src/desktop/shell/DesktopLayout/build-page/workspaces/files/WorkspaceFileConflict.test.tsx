@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useWorkspaceDisk } from "./use_workspace_disk";
+import { useWorkspaceDisk } from "./useWorkspaceDisk";
 import { WorkspaceFileConflict } from "./WorkspaceFileConflict";
 import {
   documentKey,
@@ -10,7 +10,7 @@ import {
   saveFile,
   useWorkspaceDrafts,
   type EditorOwner,
-} from "./workspace_drafts";
+} from "./workspaceDrafts";
 
 const local = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -20,12 +20,12 @@ const local = vi.hoisted(() => ({
   focused: true,
 }));
 vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));
-vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: local.confirm }));
+vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: local.confirm }));
 vi.mock("@/features/app-windows", () => ({
   setWorkspaceFileDirty: local.dirty,
   useWorkspaceViewFocused: () => local.focused,
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isChatEditorDirty: () => local.chatDirty,
 }));
 

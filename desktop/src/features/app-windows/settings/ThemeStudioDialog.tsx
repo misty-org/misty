@@ -18,8 +18,8 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { appThemeSnapshot } from "@/features/settings/app_theme";
+} from "@misty-ui/desktop";
+import { appThemeSnapshot } from "@/features/settings/appTheme";
 import {
   allThemes,
   applyNamedThemeForMode,
@@ -31,7 +31,7 @@ import {
   saveCustomTheme,
   writeThemePicks,
   type NamedThemeDefinition,
-} from "@/features/settings/app_theme";
+} from "@/features/settings/appTheme";
 import { errorText } from "@/shared/lib/format";
 import { ThemeTile } from "./ThemeTile";
 

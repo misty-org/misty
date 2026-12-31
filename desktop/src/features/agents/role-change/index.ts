@@ -4,7 +4,7 @@ export {
   undoChatRoleChange,
   type ChatRoleKind,
   type ChatRoleRecord,
-} from "./chat_role_change";
+} from "./chatRoleChange";
 export {
   ChatRoleChangeDialog,
   type ChatRoleChangeDialogProps,

@@ -1,8 +1,8 @@
-import "@/setup/settings_sections";
+import "@/setup/settingsSections";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { openSettingsEvent, searchSettings, type SettingsContentProps } from "@/features/settings";
-import { openRouteEvent } from "@/shared/lib/open_route";
+import { openRouteEvent } from "@/shared/lib/openRoute";
 import { settingsAreaEntry, settingsPage } from "@/features/settings/SettingsRegistry";
 import { MaintenanceSection } from "./MaintenanceSection";
 
@@ -25,7 +25,6 @@ vi.mock("@/shared/platform/tauri", async (original) => ({
 }));
 vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));
 vi.mock("@/features/agents", () => ({
-  KeepAwakeSection: () => <div>Keep devices awake</div>,
   terminalAPI: { modeTabs: host.inspect },
   useAgentAccountId: () => host.account,
 }));
@@ -44,10 +43,10 @@ vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/catalog", () => ({
   useWorkspaceCatalog: () => ({ items: [{ id: "w1", name: "Sample" }] }),
   useSpaceWorkspaces: () => ({ items: [{ id: "w1", name: "Sample" }] }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_thread", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceThread", () => ({
   workspaceThreadPath: (_scope: string, id: string) => "/build?thread=" + id,
 }));
-vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceFolder", () => ({
   useWorkspaceFolders: () => host.folders,
 }));
 
@@ -86,8 +85,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("is what the Hub's Health opens with, and can be searched for", () => {
-  expect(settingsAreaEntry("health")?.id).toBe("maintenance");
+it("is in the Hub's Health, after what is happening now, and can be searched for", () => {
+  expect(settingsAreaEntry("health")?.id).toBe("diagnostics");
+  expect(settingsPage("maintenance")?.area).toBe("health");
   expect(settingsPage("updates")?.area).toBe("general");
   expect(settingsPage("website-data")?.area).toBe("security");
   expect(settingsPage("agents-behavior")?.area).toBe("agents");
@@ -95,7 +95,7 @@ it("is what the Hub's Health opens with, and can be searched for", () => {
     expect(searchSettings(term).some((row) => row.page === "maintenance")).toBe(true);
 });
 
-it("reuses app update and startup preferences, and keeps provider review and diagnostics explicit", async () => {
+it("only points at the engines, worktrees and website data, and changes nothing itself", async () => {
   const requested = vi.fn();
   const routed = vi.fn();
   window.addEventListener(openSettingsEvent, requested);
@@ -103,21 +103,16 @@ it("reuses app update and startup preferences, and keeps provider review and dia
   try {
     render(view());
     await screen.findByText("1 shell");
-    expect(host.set).not.toHaveBeenCalled();
     expect(requested).not.toHaveBeenCalled();
-    expect(screen.getByText("Keep devices awake")).toBeTruthy();
-    fireEvent.click(screen.getByRole("switch", { name: "Check for updates automatically" }));
-    expect(host.set).toHaveBeenCalledWith("general", "auto_update_enabled", false);
-    fireEvent.click(screen.getByRole("switch", { name: "Reopen last session" }));
-    expect(host.set).toHaveBeenCalledWith("general", "reopen_last_session", false);
     fireEvent.click(button("View engines"));
-    fireEvent.click(button("Diagnostics"));
+    fireEvent.click(button("Manage worktrees"));
     fireEvent.click(button("Review storage"));
     expect(host.open).toHaveBeenCalledExactlyOnceWith("/hub?part=agents&at=engines-clis");
     expect(requested.mock.calls.map(([event]) => event.detail.section)).toEqual(["website-data"]);
-    expect(routed.mock.calls.map(([event]) => event.detail.route)).toContain(
-      "/hub?part=health&at=diagnostics&row=Resource+history",
-    );
+    expect(routed.mock.calls.map(([event]) => event.detail.route)).toEqual([
+      "/hub?part=git&at=worktrees&row=Managed+worktrees",
+    ]);
+    expect(host.set).not.toHaveBeenCalled();
     expect(host.invoke).not.toHaveBeenCalled();
   } finally {
     window.removeEventListener(openSettingsEvent, requested);

@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { usePreviewTarget } from "./preview_target";
+import { usePreviewTarget } from "./previewTarget";
 import { useWorkspacePreview } from "./WorkspacePreview";
 
 const host = vi.hoisted(() => ({ invoke: vi.fn(), openUrl: vi.fn(async () => undefined) }));

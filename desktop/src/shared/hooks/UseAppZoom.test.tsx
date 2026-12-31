@@ -9,7 +9,7 @@ vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ setZoom: setNativeZoom }),
 }));
 
-import { appZoomDefault, getAppliedAppZoom, setAppZoom, useAppZoom } from "./use_app_zoom";
+import { appZoomDefault, getAppliedAppZoom, setAppZoom, useAppZoom } from "./useAppZoom";
 
 describe("app zoom", () => {
   afterEach(() => {

@@ -1,17 +1,17 @@
-import { typeOfName } from "@misty/work/files/file_kinds";
-import { libraryFailures } from "@misty/work/files/library_list";
+import { typeOfName } from "@misty/work/files/fileKinds";
+import { libraryFailures } from "@misty/work/files/libraryList";
 import { invoke } from "@tauri-apps/api/core";
-import { readDeviceHeaders } from "@/api/client/device_headers";
+import { readDeviceHeaders } from "@/api/client/deviceHeaders";
 import { spaceRequest, SpaceRequestError } from "./api";
-import type { SpaceRequestInit } from "./space_request_types";
+import type { SpaceRequestInit } from "./spaceRequestTypes";
 import type {
   Artifact,
   ArtifactBytes,
   ArtifactPlace,
   ArtifactTags,
   ArtifactVersion,
-} from "@/features/spaces/artifacts/artifact_types";
-import { seedArtifact, seedArtifacts } from "@/features/spaces/artifacts/artifact_handoff";
+} from "@/features/spaces/artifacts/artifactTypes";
+import { seedArtifact, seedArtifacts } from "@/features/spaces/artifacts/artifactHandoff";
 
 const spacePath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/artifacts`;
 const artifactPath = (spaceId: string, id: string) =>

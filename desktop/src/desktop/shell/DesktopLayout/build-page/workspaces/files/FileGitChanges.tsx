@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { WorkspaceGitChanges } from "@misty/ui";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
+import { WorkspaceGitChanges } from "@misty-ui/desktop";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
 import { useShortcutLabel } from "@/features/shortcuts";
-import type { EditorOwner } from "./workspace_drafts";
-import { useEditorCommand } from "./use_editor_command";
-import { validRelative } from "./workspace_files";
+import type { EditorOwner } from "./workspaceDrafts";
+import { useEditorCommand } from "./useEditorCommand";
+import { validRelative } from "./workspaceFilesHelpers";
 
 const command = "editor.toggleChangesView";
 type Comparison = { pending: true } | { error: true } | { patch: string };

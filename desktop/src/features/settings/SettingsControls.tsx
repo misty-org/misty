@@ -7,7 +7,7 @@ import {
   Text,
   type MenuIcon,
   type SelectOption,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useContext } from "react";
 
 import { SettingsControlLabelContext } from "./components/DesktopSettingsUI";
@@ -149,4 +149,4 @@ export function SliderControl(props: {
 }
 
 export * from "./SettingsTextControls";
-export * from "./settings_values";
+export * from "./settingsValues";

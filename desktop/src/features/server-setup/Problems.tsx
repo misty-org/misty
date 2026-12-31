@@ -1,5 +1,5 @@
-import { FieldError, SettingsRow, SettingsSection, StateMark } from "@misty/ui";
-import type { ServerWizardProblem } from "./server_wizard";
+import { FieldError, SettingsRow, SettingsSection, StateMark } from "@misty-ui/desktop";
+import type { ServerWizardProblem } from "./serverWizard";
 
 /** What a check found wrong, each with how to fix it. */
 export function Problems({

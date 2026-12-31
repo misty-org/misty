@@ -33,7 +33,7 @@
 //! The common denominator, and the thing the complaint actually asks for, is a
 //! **grid of rows and columns that applies as you type**: rows are categories,
 //! columns are series. That is the shape this facade speaks, and it is the shape
-//! misty-ui's `docs/src/chart_data.ts` renders.
+//! misty-ui's `desktop/docs/src/chart_data.ts` renders.
 //!
 //! # One mutation path
 //!

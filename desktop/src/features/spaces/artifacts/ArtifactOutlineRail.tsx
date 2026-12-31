@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ListTree } from "lucide-react";
-import { IconButton, Pressable, Surface, Text, cn } from "@misty/ui";
+import { IconButton, Pressable, Surface, Text, cn } from "@misty-ui/desktop";
 
 export interface DocumentHeading {
   id: string;

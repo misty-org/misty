@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 //! The WASM bridge: JSON in, JSON out, through linear memory. No bindgen: the editor's loader
-//! (misty-ui's `canvas/database/formula/engine.ts`) calls `misty_canvas_alloc`, writes UTF-8 JSON,
+//! (misty-ui's `desktop/canvas/database/formula/engine.ts`) calls `misty_canvas_alloc`, writes UTF-8 JSON,
 //! calls `misty_canvas_call(op, ptr, len)`, reads `(ptr << 32) | len` back and frees both buffers.
 
 use std::alloc::{Layout, alloc, dealloc};

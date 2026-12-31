@@ -23,7 +23,7 @@ import {
   Text,
   Textarea,
   taskPriorityName,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   CalendarDays,
   CalendarRange,
@@ -32,7 +32,7 @@ import {
   MoreHorizontal,
   Repeat,
 } from "lucide-react";
-import { tasksAPI } from "./tasks_api";
+import { tasksAPI } from "./tasksApi";
 import { TaskDatePicker } from "./TaskPickers";
 import { TaskRepeatPicker } from "./TaskRepeat";
 import { TaskTextEditor } from "./TaskTextEditor";
@@ -47,16 +47,16 @@ import {
   statusChoiceChange,
   statusChoiceName,
   statusChoiceValue,
-} from "@misty/work/tasks/task_columns";
+} from "@misty/work/tasks/taskColumns";
 import {
   changedDraft,
   draftedTask,
   templatedDraft,
   type TaskDraft,
-} from "@misty/work/tasks/task_draft";
-import { orderedFields } from "@misty/work/tasks/task_fields";
-import { plainDay } from "@misty/work/tasks/task_dates";
-import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
+} from "@misty/work/tasks/taskDraft";
+import { orderedFields } from "@misty/work/tasks/taskFields";
+import { plainDay } from "@misty/work/tasks/taskDates";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/projectTypes";
 import type {
   TeamSetup,
   SpaceTeam,
@@ -65,7 +65,7 @@ import type {
   TaskLabel,
   TaskPriority,
   TaskTemplate,
-} from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskTypes";
 
 export interface NewTaskStart {
   /** Where it is made while there is no team yet. */

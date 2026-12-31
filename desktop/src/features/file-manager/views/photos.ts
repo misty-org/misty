@@ -1,5 +1,5 @@
 import { sourcesAPI, type ShownItem } from "@/features/file-access";
-import { invoke } from "@/shared/platform/native_invoke";
+import { invoke } from "@/shared/platform/nativeInvoke";
 import {
   shownItem,
   sourceItem,

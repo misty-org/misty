@@ -5,7 +5,7 @@ import type {
   ConversationCollaboration,
   ConversationMode,
   PermissionMode,
-} from "@misty/work/plans/plan_types";
+} from "@misty/work/plans/planTypes";
 
 const empty = (): ConversationCollaboration => ({
   mode: "act",

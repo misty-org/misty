@@ -16,7 +16,7 @@ import {
   Textarea,
   notify,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { readAPIAccountId } from "@/api/client/session";
 import {
   DesktopSettingsRow as Row,
@@ -32,8 +32,8 @@ import {
   setGlobalModelSelectionGuide,
   setWorkspaceModelSelectionGuide,
   useModelSelectionGuideState,
-} from "@/native/model_selection_guide";
-import { pickPaths } from "@/shared/lib/file_pick";
+} from "@/native/modelSelectionGuide";
+import { pickPaths } from "@/shared/lib/filePick";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 type EditorMode = "edit" | "preview";

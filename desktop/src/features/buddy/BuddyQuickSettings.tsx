@@ -1,6 +1,6 @@
 import { Lock, MousePointerClick, Volume2, type LucideIcon } from "lucide-react";
-import { AgentLogo, OptionSelect, Surface, Switch, Text, type BuddyMode } from "@misty/ui";
-import type { BuddyConfigPatch, BuddySnapshot } from "./buddy_controls";
+import { AgentLogo, OptionSelect, Surface, Switch, Text, type BuddyMode } from "@misty-ui/desktop";
+import type { BuddyConfigPatch, BuddySnapshot } from "./buddyControlsHelpers";
 import { BuddyIconLabel } from "./BuddyFold";
 
 function QuickSwitch({

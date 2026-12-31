@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { Check, RotateCcw, Send, Trash2 } from "lucide-react";
-import { Badge, IconButton, Pressable, RowTools, Surface, Text } from "@misty/ui";
+import { Badge, IconButton, Pressable, RowTools, Surface, Text } from "@misty-ui/desktop";
 import { TaskPersonFace, type TaskPeople } from "@/features/spaces/tasks/TaskFace";
 import {
   describeAnchor,
   splitCommentMentions,
   type ArtifactCommentThread,
-} from "./artifact_comments_api";
+} from "./artifactCommentsApi";
 import { CommentComposer } from "./CommentComposer";
 
 export function formatRelativeTime(iso: string): string {

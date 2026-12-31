@@ -8,16 +8,16 @@ import {
   MenuSeparator,
   RenameItemDialog,
   useConfirmDelete,
-} from "@misty/ui";
-import { atText } from "@/desktop/shell/DesktopLayout/workflows/run_words";
+} from "@misty-ui/desktop";
+import { atText } from "@/desktop/shell/DesktopLayout/workflows/runWords";
 import {
   askHost,
   attempt,
   type TableColumn,
   type TableInfo,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
 import { readCsv } from "./csv";
 import { Listing, matching, Name, Quiet } from "./Listing";
 import { DataTabs } from "./PlaceTabs";
@@ -75,11 +75,27 @@ export function TablesPage() {
         onSearch={setSearch}
         onOpen={({ id }) => open(id)}
         columns={[
-          { title: "Name", show: ({ name }) => <Name>{name}</Name> },
-          { title: "Columns", show: ({ columns }) => <Quiet>{columns.length}</Quiet> },
-          { title: "Rows", show: ({ rows }) => <Quiet>{rows.toLocaleString()}</Quiet> },
-          { title: "Created", show: ({ createdAt }) => <Quiet>{atText(createdAt)}</Quiet> },
-          { title: "Last updated", show: ({ updatedAt }) => <Quiet>{atText(updatedAt)}</Quiet> },
+          { title: "Name", show: ({ name }) => <Name>{name}</Name>, sort: ({ name }) => name },
+          {
+            title: "Columns",
+            show: ({ columns }) => <Quiet>{columns.length}</Quiet>,
+            sort: ({ columns }) => columns.length,
+          },
+          {
+            title: "Rows",
+            show: ({ rows }) => <Quiet>{rows.toLocaleString()}</Quiet>,
+            sort: ({ rows }) => rows,
+          },
+          {
+            title: "Created",
+            show: ({ createdAt }) => <Quiet>{atText(createdAt)}</Quiet>,
+            sort: ({ createdAt }) => createdAt,
+          },
+          {
+            title: "Last updated",
+            show: ({ updatedAt }) => <Quiet>{atText(updatedAt)}</Quiet>,
+            sort: ({ updatedAt }) => updatedAt,
+          },
         ]}
         actions={
           <>

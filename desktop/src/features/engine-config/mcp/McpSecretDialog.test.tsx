@@ -6,7 +6,7 @@ import {
   destinations,
   planSecretServer,
   type SecretServer,
-} from "./secret_reference";
+} from "./secretReference";
 import type { McpInventory } from "./types";
 const host = vi.hoisted(() => ({
   invoke: vi.fn(),

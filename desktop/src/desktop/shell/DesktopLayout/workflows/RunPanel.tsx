@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, ScrollText, Square } from "lucide-react";
-import { Badge, FramedBar, IconButton, Pressable, Text } from "@misty/ui";
-import { runState, tookText } from "./run_words";
+import { ChevronDown, ChevronUp, Eraser, ScrollText, Square } from "lucide-react";
+import { Badge, FramedBar, IconButton, Pressable, SearchField, Text } from "@misty-ui/desktop";
+import { runState, tookText } from "./runWords";
 import { RunQuestions, StepDetails, StepList } from "./RunSteps";
 import { ValueView } from "./ValueView";
-import { useEditorState } from "./workflow_editor";
-import { askHost, attempt } from "./workflow_host";
-import { openPlace } from "./workflow_paths";
+import { useEditor, useEditorState } from "./workflowEditor";
+import { openPlace } from "./workflowPaths";
 
 /** The bar under the canvas with the newest run, and its blocks when it is open. */
 export function RunBar({ open, onOpen }: { open: boolean; onOpen(open: boolean): void }) {
+  const editor = useEditor();
   const run = useEditorState((state) => state.run);
   const id = useEditorState((state) => state.id);
   const going = run && !run.endedAt;
@@ -37,11 +37,12 @@ export function RunBar({ open, onOpen }: { open: boolean; onOpen(open: boolean):
       }
     >
       {going ? (
-        <IconButton
-          label="Stop"
-          onClick={() => void attempt(() => askHost("cancel", { run: run.id }))}
-        >
+        <IconButton label="Stop" shortcut="⌘↩" onClick={() => void editor.cancelRun()}>
           <Square />
+        </IconButton>
+      ) : run ? (
+        <IconButton label="Clear" onClick={editor.clearRun}>
+          <Eraser />
         </IconButton>
       ) : null}
       <IconButton
@@ -58,9 +59,13 @@ export function RunBar({ open, onOpen }: { open: boolean; onOpen(open: boolean):
 }
 
 export function RunPanel() {
+  const editor = useEditor();
   const run = useEditorState((state) => state.run);
   const steps = useEditorState((state) => state.steps);
   const [picked, setPicked] = useState("");
+  const [search, setSearch] = useState("");
+  const word = search.trim().toLowerCase();
+  const shown = word ? steps.filter(({ name }) => name.toLowerCase().includes(word)) : steps;
   const step =
     steps.find((each) => each.key === picked) ??
     steps.find((each) => each.status === "failed") ??
@@ -74,7 +79,24 @@ export function RunPanel() {
   return (
     <div className="flex h-full min-h-0">
       <div className="misty-scrollbar-rounded flex w-72 shrink-0 flex-col overflow-y-auto border-r p-1.5">
-        <StepList steps={steps} selected={step?.key ?? ""} onSelect={setPicked} />
+        {steps.length > 8 ? (
+          <SearchField
+            wide
+            aria-label="Search the blocks"
+            placeholder="Search the blocks"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        ) : null}
+        <StepList
+          steps={shown}
+          selected={step?.key ?? ""}
+          onSelect={(key) => {
+            setPicked(key);
+            const block = steps.find((each) => each.key === key)?.blockId;
+            if (block) editor.select([block]);
+          }}
+        />
       </div>
       <div className="misty-scrollbar-rounded flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
         <RunQuestions run={run} />

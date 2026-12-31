@@ -1,4 +1,4 @@
-import { Button } from "@misty/ui";
+import { Button } from "@misty-ui/desktop";
 
 export function SignInButton({
   label,

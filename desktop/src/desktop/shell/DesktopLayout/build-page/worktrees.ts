@@ -3,12 +3,12 @@ import {
   isSimpleBranch,
   worktreeFolderName,
   worktreePrefix,
-} from "@misty/work/workspaces/worktree_names";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
+} from "@misty/work/workspaces/worktreeNames";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
 import { invoke } from "@/native/invoke";
-import { pathOf } from "@misty/work/project/remote_folder";
+import { pathOf } from "@misty/work/project/remoteFolder";
 
-export { allowedWorkspaceRef, worktreeFolderName } from "@misty/work/workspaces/worktree_names";
+export { allowedWorkspaceRef, worktreeFolderName } from "@misty/work/workspaces/worktreeNames";
 
 export interface WorktreeInfo {
   path: string;

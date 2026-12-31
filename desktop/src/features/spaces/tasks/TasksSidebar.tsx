@@ -29,18 +29,18 @@ import {
   OverflowFadeText,
   RowTools,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { SidebarMigrationCard } from "@/features/migrations";
 import { spaceNavigationName } from "@/features/spaces";
 import { chatSectionClass, sidebarMarkSlotClass } from "@/features/spaces/sidebar";
-import { inboxUnread } from "@misty/work/tasks/inbox_words";
+import { inboxUnread } from "@misty/work/tasks/inboxWords";
 import { SidebarFavorites } from "./TasksFavorites";
 import { PlaceRow, PlaceSection } from "./TasksSidebarRow";
 import { SidebarTeams } from "./TasksSidebarTeams";
-import { optionalPlaces, sidebarPlaces, tasksSidebar } from "./tasks_sidebar";
-import { placeShortcut, type OwnPlace, type SpacePlace } from "./task_scope";
-import type { TaskPageActions } from "./use_task_page_actions";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { optionalPlaces, sidebarPlaces, tasksSidebar } from "./tasksSidebarHelpers";
+import { placeShortcut, type OwnPlace, type SpacePlace } from "./taskScope";
+import type { TaskPageActions } from "./useTaskPageActions";
+import type { TasksPageState } from "./useTasksPageState";
 
 const ownPlaces: readonly { kind: OwnPlace; Icon: LucideIcon }[] = [
   { kind: "inbox", Icon: Inbox },

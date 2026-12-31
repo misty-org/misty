@@ -11,8 +11,8 @@ vi.mock("@/features/spaces/members/blocks", async (original) => ({
   useBlockedIds: () => blocks.ids,
 }));
 
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useSpaceChatScope, useSpaceChatStore } from "./use_space_chat_data";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceChatScope, useSpaceChatStore } from "./useSpaceChatData";
 
 const members = [
   { user_id: "me", name: "Me" },

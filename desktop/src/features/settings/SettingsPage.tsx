@@ -1,9 +1,9 @@
-import { Button, RowGroupStack, SearchField } from "@misty/ui";
+import { Button, RowGroupStack, SearchField } from "@misty-ui/desktop";
 import { memo, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { isDeviceSection, openDevicesDialog } from "@/shared/lib/devices_dialog";
-import { hubSectionRoute, isHubSection } from "@/shared/lib/hub_route";
-import { openServerDialog } from "@/shared/lib/server_dialog";
+import { isDeviceSection, openDevicesDialog } from "@/shared/lib/devicesDialog";
+import { hubSectionRoute, isHubSection } from "@/shared/lib/hubRoute";
+import { openServerDialog } from "@/shared/lib/serverDialog";
 import { useShallow } from "zustand/react/shallow";
 import { DesktopSettingsFrame, DesktopSettingsNotice } from "./components/DesktopSettingsUI";
 import { SettingsSaveBar } from "./components/SettingsSaveBar";
@@ -18,7 +18,7 @@ import {
   setSettingsStaging,
   useDevicePreferences,
 } from "./device-preferences/store";
-import { settingsErrorMessage } from "./settings_errors";
+import { settingsErrorMessage } from "./settingsErrors";
 import {
   settingsAreaEntry,
   settingsAreas,
@@ -27,9 +27,9 @@ import {
   settingsRegistry,
 } from "./SettingsRegistry";
 import { SettingsBlocks, useSettingsControls } from "./SettingsBlocks";
-import type { SettingsSection } from "./settings_types";
-import { useSettingsStore } from "./preferences/use_settings_store";
-import { useFocusSettingRow } from "./use_focus_setting_row";
+import type { SettingsSection } from "./settingsTypes";
+import { useSettingsStore } from "./preferences/useSettingsStore";
+import { useFocusSettingRow } from "./useFocusSettingRow";
 
 const navItems = (): DesktopSettingsNavEntry<SettingsSection>[] =>
   settingsAreaOrder.flatMap((area) => {

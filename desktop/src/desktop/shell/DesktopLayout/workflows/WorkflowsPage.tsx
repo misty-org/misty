@@ -1,6 +1,6 @@
 import { lazy } from "react";
-import { ToolSuspense } from "@misty/ui";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { ToolSuspense } from "@misty-ui/desktop";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 import { AccountsPage } from "./pages/AccountsPage";
 import { FilesPage } from "./pages/FilesPage";
 import { HomePage } from "./pages/HomePage";
@@ -10,8 +10,8 @@ import { LogsPage } from "./pages/LogsPage";
 import { SecretsPage } from "./pages/SecretsPage";
 import { TablePage } from "./pages/TablePage";
 import { TablesPage } from "./pages/TablesPage";
-import { useRunChatAnswers } from "./run_chat";
-import { workflowsPlace, type WorkflowPlace } from "./workflow_paths";
+import { useRunChatAnswers } from "./runChatHelpers";
+import { workflowsPlace, type WorkflowPlace } from "./workflowPaths";
 
 const WorkflowEditorPage = lazy(() =>
   import("./WorkflowEditorPage").then((m) => ({ default: m.WorkflowEditorPage })),

@@ -1,6 +1,6 @@
-import { Icon, projectIcons } from "@misty/ui-native";
+import { Icon, projectIcons } from "@misty-ui/mobile";
 import { Box } from "lucide-react-native";
-import { useProject } from "@/model/task_store";
+import { useProject } from "@/model/taskStore";
 
 /** The icon a project was given, or the one of any project. */
 export function ProjectMark({ id, size }: { id?: string; size?: "detail" }) {

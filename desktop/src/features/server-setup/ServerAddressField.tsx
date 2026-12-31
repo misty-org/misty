@@ -1,6 +1,6 @@
-import { Button, ButtonStack, CodeBlock, Field, Input, Text } from "@misty/ui";
+import { Button, ButtonStack, CodeBlock, Field, Input, Text } from "@misty-ui/desktop";
 import { Problems } from "./Problems";
-import type { ServerAddress } from "./use_server_address";
+import type { ServerAddress } from "./useServerAddress";
 
 /** Where the server is, whether it really is that one, and what stands in the way. */
 export function ServerAddressField({ server }: { server: ServerAddress }) {

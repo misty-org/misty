@@ -1,4 +1,4 @@
-import type { EstimateScale } from "./task_types";
+import type { EstimateScale } from "./taskTypes";
 
 const sizes = [
   { value: 1, label: "XS" },

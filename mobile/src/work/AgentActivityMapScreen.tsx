@@ -1,20 +1,43 @@
-import { helperName } from "@misty/work/turns/turn_body";
+import { helperName } from "@misty/work/turns/turnBody";
 import {
-  Badge, Button, ChoiceGroup, EmptyState, GroupRow, Icon, IconButton, PageHeader,
-  Press, RowGroup, SectionHeading, StateMark, Text, useThemeColor,
-  type ItemTone, type RunState,
-} from "@misty/ui-native";
+  Badge,
+  Button,
+  ChoiceGroup,
+  EmptyState,
+  GroupRow,
+  Icon,
+  IconButton,
+  PageHeader,
+  Press,
+  RowGroup,
+  SectionHeading,
+  StateMark,
+  Text,
+  useThemeColor,
+  type ItemTone,
+  type RunState,
+} from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import {
-  ArrowRight, Bot, MessageSquare, Monitor, Pause, Play, Radio, RefreshCw,
-  SkipBack, SkipForward, User, Waypoints,
+  ArrowRight,
+  Bot,
+  MessageSquare,
+  Monitor,
+  Pause,
+  Play,
+  Radio,
+  RefreshCw,
+  SkipBack,
+  SkipForward,
+  User,
+  Waypoints,
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, View, type GestureResponderEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBots } from "@/model/bot_store";
+import { useBots } from "@/model/botStore";
 import { isBotThread, useStore } from "@/model/store";
-import { readTurn, stateOf } from "@/model/turn_reading";
+import { readTurn, stateOf } from "@/model/turnReading";
 import type { PagesNavigation } from "@/shell/pages";
 
 type MobileTab = "floors" | "messages";
@@ -23,16 +46,36 @@ type MobileSpeed = 0.5 | 1 | 2 | 5;
 type MobileRole = "thread" | "worker" | "bot" | "coordinator";
 
 type MobileCommEvent = {
-  id: string; atMs: number; kind: MobileEventKind; fromId: string; fromLabel: string;
-  fromHostId: string; toId?: string; toLabel?: string; toHostId?: string; summary: string; body?: string;
+  id: string;
+  atMs: number;
+  kind: MobileEventKind;
+  fromId: string;
+  fromLabel: string;
+  fromHostId: string;
+  toId?: string;
+  toLabel?: string;
+  toHostId?: string;
+  summary: string;
+  body?: string;
 };
 type MobileDesk = {
-  id: string; label: string; role: MobileRole; hostId: string; state: RunState;
-  detail: string; messageCount: number; conversationId?: string; botId?: string;
+  id: string;
+  label: string;
+  role: MobileRole;
+  hostId: string;
+  state: RunState;
+  detail: string;
+  messageCount: number;
+  conversationId?: string;
+  botId?: string;
 };
 type MobileEdge = {
-  id: string; fromLabel: string; toLabel: string; crossHost: boolean;
-  messages: MobileCommEvent[]; lastAtMs: number;
+  id: string;
+  fromLabel: string;
+  toLabel: string;
+  crossHost: boolean;
+  messages: MobileCommEvent[];
+  lastAtMs: number;
 };
 
 const SPEEDS: readonly MobileSpeed[] = [0.5, 1, 2, 5];
@@ -49,8 +92,13 @@ const KIND_META: Record<MobileEventKind, { label: string; tone: ItemTone }> = {
   host_relay: { label: "Host relay", tone: "orange" },
   status: { label: "Status", tone: "amber" },
 };
-const clockFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const fmtClock = (ms: number) => (Number.isFinite(ms) && ms > 0 ? clockFmt.format(new Date(ms)) : "--:--:--");
+const clockFmt = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+const fmtClock = (ms: number) =>
+  Number.isFinite(ms) && ms > 0 ? clockFmt.format(new Date(ms)) : "--:--:--";
 const pairKey = (a: string, b: string) => (a < b ? `${a}::${b}` : `${b}::${a}`);
 
 /** Phone-sized Agent Activity Map with computer floors, message edges, and replay scrubber. */
@@ -84,8 +132,14 @@ export function AgentActivityMapScreen() {
   };
 
   const refresh = useCallback(() => {
-    void useStore.getState().loadAll().catch(() => undefined);
-    void useBots.getState().load().catch(() => undefined);
+    void useStore
+      .getState()
+      .loadAll()
+      .catch(() => undefined);
+    void useBots
+      .getState()
+      .load()
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -160,7 +214,9 @@ export function AgentActivityMapScreen() {
   const earliestMs = events.length > 0 ? events[0]!.atMs : playheadMs;
   const latestMs = events.length > 0 ? events[events.length - 1]!.atMs : playheadMs;
   const spanMs = Math.max(1, latestMs - earliestMs);
-  const activePlayhead = followLive ? latestMs : Math.max(earliestMs, Math.min(latestMs, playheadMs));
+  const activePlayhead = followLive
+    ? latestMs
+    : Math.max(earliestMs, Math.min(latestMs, playheadMs));
 
   useEffect(() => {
     if (!playing || events.length === 0) return;
@@ -250,13 +306,19 @@ export function AgentActivityMapScreen() {
     }));
     for (const [hostId, desks] of desksByHost.entries()) {
       if (!known.has(hostId) && desks.length > 0) {
-        list.push({ id: hostId, name: hostId === "unknown" ? "Unassigned computer" : hostId, online: true, desks });
+        list.push({
+          id: hostId,
+          name: hostId === "unknown" ? "Unassigned computer" : hostId,
+          online: true,
+          desks,
+        });
       }
     }
     return { floors: list, edges: [...edgeMap.values()].sort((a, b) => b.lastAtMs - a.lastAtMs) };
   }, [bots, computers, conversations, visibleEvents]);
 
-  const ratio = events.length <= 1 ? 1 : Math.max(0, Math.min(1, (activePlayhead - earliestMs) / spanMs));
+  const ratio =
+    events.length <= 1 ? 1 : Math.max(0, Math.min(1, (activePlayhead - earliestMs) / spanMs));
 
   const stepBy = (direction: -1 | 1) => {
     if (events.length === 0) return;
@@ -310,22 +372,40 @@ export function AgentActivityMapScreen() {
                 <SectionHeading
                   title={`Floor ${index + 1}, ${floor.name}`}
                   count={floor.desks.length}
-                  end={<Badge label={floor.online ? "Online" : "Offline"} tone={floor.online ? "green" : undefined} />}
+                  end={
+                    <Badge
+                      label={floor.online ? "Online" : "Offline"}
+                      tone={floor.online ? "green" : undefined}
+                    />
+                  }
                 />
                 {floor.desks.length === 0 ? (
-                  <Text size="meta" tone="muted" className="px-4 py-1">No active desks on this computer.</Text>
+                  <Text size="meta" tone="muted" className="px-4 py-1">
+                    No active desks on this computer.
+                  </Text>
                 ) : (
                   <RowGroup>
                     {floor.desks.map((desk) => (
                       <GroupRow
                         key={desk.id}
-                        icon={desk.role === "bot" || desk.role === "coordinator" ? Bot : desk.role === "worker" ? Waypoints : User}
+                        icon={
+                          desk.role === "bot" || desk.role === "coordinator"
+                            ? Bot
+                            : desk.role === "worker"
+                              ? Waypoints
+                              : User
+                        }
                         label={desk.label}
                         line={desk.detail}
                         end={
                           <View className="flex-row items-center gap-2">
-                            <Badge label={ROLE_META[desk.role].label} tone={ROLE_META[desk.role].tone} />
-                            {desk.messageCount > 0 ? <Text size="caption" tone="muted">{`${desk.messageCount}`}</Text> : null}
+                            <Badge
+                              label={ROLE_META[desk.role].label}
+                              tone={ROLE_META[desk.role].tone}
+                            />
+                            {desk.messageCount > 0 ? (
+                              <Text size="caption" tone="muted">{`${desk.messageCount}`}</Text>
+                            ) : null}
                             <StateMark state={floor.online ? desk.state : "idle"} />
                           </View>
                         }
@@ -333,7 +413,8 @@ export function AgentActivityMapScreen() {
                           desk.botId
                             ? () => navigation.navigate("Bot", { id: desk.botId! })
                             : desk.conversationId
-                              ? () => navigation.navigate("Conversation", { id: desk.conversationId! })
+                              ? () =>
+                                  navigation.navigate("Conversation", { id: desk.conversationId! })
                               : undefined
                         }
                       />
@@ -360,27 +441,47 @@ export function AgentActivityMapScreen() {
                     <View className="flex-row items-center justify-between gap-2">
                       <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
                         <Icon icon={MessageSquare} size="detail" color="cream-muted" />
-                        <Text oneLine weight="medium" tone="bright" className="shrink">{edge.fromLabel}</Text>
+                        <Text oneLine weight="medium" tone="bright" className="shrink">
+                          {edge.fromLabel}
+                        </Text>
                         <Icon icon={ArrowRight} size="detail" color="cream-muted" />
-                        <Text oneLine weight="medium" tone="default" className="shrink">{edge.toLabel}</Text>
+                        <Text oneLine weight="medium" tone="default" className="shrink">
+                          {edge.toLabel}
+                        </Text>
                       </View>
                       <Badge label={String(edge.messages.length)} />
                     </View>
                     <View className="flex-row items-center justify-between gap-2">
-                      <Text oneLine size="meta" tone="muted" className="flex-1">{latest?.summary || "Agent exchange"}</Text>
+                      <Text oneLine size="meta" tone="muted" className="flex-1">
+                        {latest?.summary || "Agent exchange"}
+                      </Text>
                       {edge.crossHost ? <Badge label="Relay" tone="orange" /> : null}
                     </View>
                   </Press>
                   {expanded ? (
-                    <View className="gap-2 pt-2" style={{ borderTopWidth: 1, borderTopColor: borderColor }}>
+                    <View
+                      className="gap-2 pt-2"
+                      style={{ borderTopWidth: 1, borderTopColor: borderColor }}
+                    >
                       {edge.messages.map((msg) => (
                         <View key={msg.id} className="gap-1 rounded-lg bg-charcoal-bg p-2.5">
                           <View className="flex-row items-center justify-between gap-2">
-                            <Badge label={KIND_META[msg.kind].label} tone={KIND_META[msg.kind].tone} />
-                            <Text size="caption" tone="muted">{fmtClock(msg.atMs)}</Text>
+                            <Badge
+                              label={KIND_META[msg.kind].label}
+                              tone={KIND_META[msg.kind].tone}
+                            />
+                            <Text size="caption" tone="muted">
+                              {fmtClock(msg.atMs)}
+                            </Text>
                           </View>
-                          <Text size="caption" weight="medium" tone="bright">{`${msg.fromLabel} to ${msg.toLabel || "agent"}`}</Text>
-                          <Text size="meta" tone="default">{msg.body || msg.summary}</Text>
+                          <Text
+                            size="caption"
+                            weight="medium"
+                            tone="bright"
+                          >{`${msg.fromLabel} to ${msg.toLabel || "agent"}`}</Text>
+                          <Text size="meta" tone="default">
+                            {msg.body || msg.summary}
+                          </Text>
                         </View>
                       ))}
                     </View>
@@ -393,7 +494,11 @@ export function AgentActivityMapScreen() {
       </ScrollView>
 
       <View
-        style={{ paddingBottom: Math.max(bottom, 12), borderTopWidth: 1, borderTopColor: borderColor }}
+        style={{
+          paddingBottom: Math.max(bottom, 12),
+          borderTopWidth: 1,
+          borderTopColor: borderColor,
+        }}
         className="gap-2 bg-charcoal-card px-4 pt-2.5"
       >
         <View className="flex-row items-center justify-between">
@@ -403,7 +508,9 @@ export function AgentActivityMapScreen() {
               {events.length > 0 ? `Event ${visibleEvents.length} / ${events.length}` : "No events"}
             </Text>
           </View>
-          <Text size="caption" tone="default">{fmtClock(activePlayhead)}</Text>
+          <Text size="caption" tone="default">
+            {fmtClock(activePlayhead)}
+          </Text>
         </View>
 
         <Press
@@ -414,22 +521,43 @@ export function AgentActivityMapScreen() {
           className="h-7 justify-center"
         >
           <View className="h-1.5 w-full rounded-full" style={{ backgroundColor: hoverColor }}>
-            <View className="h-full rounded-full" style={{ width: `${ratio * 100}%`, backgroundColor: followLive ? doneColor : workingColor }} />
+            <View
+              className="h-full rounded-full"
+              style={{
+                width: `${ratio * 100}%`,
+                backgroundColor: followLive ? doneColor : workingColor,
+              }}
+            />
             {events.slice(0, 60).map((event) => {
-              const pct = events.length <= 1 ? 100 : Math.max(0, Math.min(100, ((event.atMs - earliestMs) / spanMs) * 100));
+              const pct =
+                events.length <= 1
+                  ? 100
+                  : Math.max(0, Math.min(100, ((event.atMs - earliestMs) / spanMs) * 100));
               return (
-                <View key={event.id} className="absolute -top-0.5 h-2.5 w-0.5 rounded-full" style={{ left: `${pct}%`, backgroundColor: tickPalette[event.kind] }} />
+                <View
+                  key={event.id}
+                  className="absolute -top-0.5 h-2.5 w-0.5 rounded-full"
+                  style={{ left: `${pct}%`, backgroundColor: tickPalette[event.kind] }}
+                />
               );
             })}
           </View>
           {events.length > 0 ? (
-            <View className="absolute size-3 rounded-full" style={{ left: Math.max(0, trackWidth * ratio - 6), backgroundColor: brightColor }} />
+            <View
+              className="absolute size-3 rounded-full"
+              style={{ left: Math.max(0, trackWidth * ratio - 6), backgroundColor: brightColor }}
+            />
           ) : null}
         </Press>
 
         <View className="flex-row items-center justify-between gap-2">
           <View className="flex-row items-center gap-1">
-            <IconButton label="Step back" icon={SkipBack} disabled={events.length === 0 || visibleEvents.length <= 1} onPress={() => stepBy(-1)} />
+            <IconButton
+              label="Step back"
+              icon={SkipBack}
+              disabled={events.length === 0 || visibleEvents.length <= 1}
+              onPress={() => stepBy(-1)}
+            />
             <IconButton
               label={playing ? "Pause replay" : "Play replay"}
               icon={playing ? Pause : Play}
@@ -444,10 +572,20 @@ export function AgentActivityMapScreen() {
                 }
               }}
             />
-            <IconButton label="Step forward" icon={SkipForward} disabled={events.length === 0 || visibleEvents.length >= events.length} onPress={() => stepBy(1)} />
+            <IconButton
+              label="Step forward"
+              icon={SkipForward}
+              disabled={events.length === 0 || visibleEvents.length >= events.length}
+              onPress={() => stepBy(1)}
+            />
           </View>
           <View className="flex-row items-center gap-1.5">
-            <Button size="sm" variant="secondary" label={`${speed}x`} onPress={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!)} />
+            <Button
+              size="sm"
+              variant="secondary"
+              label={`${speed}x`}
+              onPress={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!)}
+            />
             <Button
               size="sm"
               variant={followLive ? "primary" : "secondary"}

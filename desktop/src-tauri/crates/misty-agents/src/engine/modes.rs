@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::engine::acp::consent;
 use crate::engine::capabilities::Capabilities;
-use crate::engine::engine::{AcpFlavor, EngineKind};
+use crate::engine::engine::EngineKind;
+use crate::engine::providers;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -116,7 +116,8 @@ impl ModeSupport {
 
 const ACP_ACCEPT_EDITS_IDS: [&str; 2] = ["accept-edits", "acceptEdits"];
 
-fn acp_accept_edits_id(acp_modes: &[String]) -> Option<&str> {
+/// The agent's own name for accepting edits, if it lists such a mode.
+pub fn accept_edits_id(acp_modes: &[String]) -> Option<&str> {
     acp_modes
         .iter()
         .map(String::as_str)
@@ -129,49 +130,14 @@ pub fn support(
     sandboxed: bool,
     acp_modes: &[String],
 ) -> ModeSupport {
-    let accept_edits = match engine {
-        EngineKind::Claude
-        | EngineKind::Codex
-        | EngineKind::Acp(
-            AcpFlavor::Agy
-            | AcpFlavor::OpenCode
-            | AcpFlavor::Cursor
-            | AcpFlavor::Kiro
-            | AcpFlavor::Pi
-            | AcpFlavor::Muse
-            | AcpFlavor::Fx,
-        ) => true,
-        EngineKind::Acp(AcpFlavor::Grok | AcpFlavor::Gemini) => false,
-        EngineKind::Acp(AcpFlavor::Generic) => acp_accept_edits_id(acp_modes).is_some(),
-        // They ask before each edit, and Misty answers for the ones inside the folder.
-        EngineKind::Acp(_) => true,
-    };
-    let auto_mode = match engine {
-        EngineKind::Claude
-        | EngineKind::Codex
-        | EngineKind::Acp(
-            AcpFlavor::Agy
-            | AcpFlavor::OpenCode
-            | AcpFlavor::Cursor
-            | AcpFlavor::Kiro
-            | AcpFlavor::Muse
-            | AcpFlavor::Fx,
-        ) => true,
-        EngineKind::Acp(AcpFlavor::Grok | AcpFlavor::Gemini) => false,
-        EngineKind::Acp(AcpFlavor::Generic) => acp_modes.iter().any(|id| id == "auto"),
-        EngineKind::Acp(flavor) => consent::has_auto(flavor),
-    };
-    let plan = caps.planning.emits_proposed_plan && engine != EngineKind::GEMINI;
-    let full_access = sandboxed
-        && !matches!(
-            engine,
-            EngineKind::Acp(AcpFlavor::Generic | AcpFlavor::Gemini)
-        );
+    let trust = providers::of(engine).trust(acp_modes);
+    let plan = caps.planning.emits_proposed_plan;
+    let full_access = sandboxed && trust.full_access;
     let mut offered = vec![MistyMode::Supervised];
-    if accept_edits {
+    if trust.accept_edits {
         offered.push(MistyMode::AcceptEdits);
     }
-    if auto_mode {
+    if trust.auto {
         offered.push(MistyMode::Auto);
     }
     if plan {
@@ -180,7 +146,7 @@ pub fn support(
     if full_access {
         offered.push(MistyMode::FullAccess);
     }
-    let default = if accept_edits {
+    let default = if trust.accept_edits {
         MistyMode::AcceptEdits
     } else {
         MistyMode::Supervised
@@ -226,16 +192,6 @@ pub enum NativeMode {
     },
 }
 
-/// fx names its automatic review `auto`, and `code` in older versions.
-fn fx_auto_id(acp_modes: &[String]) -> &'static str {
-    let has = |wanted: &str| acp_modes.iter().any(|id| id == wanted);
-    if has("code") && !has("auto") {
-        "code"
-    } else {
-        "auto"
-    }
-}
-
 pub fn claude_supervised_value(reported: &[String]) -> &'static str {
     if reported.is_empty() || reported.iter().any(|id| id == "manual") {
         "manual"
@@ -254,93 +210,26 @@ pub fn native(
     if !support.offers(mode) {
         return None;
     }
-    let owned = |text: &str| text.to_owned();
-    Some(match engine {
-        EngineKind::Claude => {
-            let permission_mode = match mode {
-                MistyMode::Supervised => claude_supervised_value(claude_reported),
-                MistyMode::AcceptEdits => "acceptEdits",
-                MistyMode::Auto => "auto",
-                MistyMode::Plan => "plan",
-                MistyMode::FullAccess => "bypassPermissions",
-            };
-            NativeMode::Claude {
-                permission_mode: owned(permission_mode),
-                skip_permissions: mode == MistyMode::FullAccess,
-            }
-        }
-        EngineKind::Codex => {
-            let (approval, sandbox) = match mode {
-                MistyMode::Supervised => ("untrusted", "read-only"),
-                MistyMode::AcceptEdits | MistyMode::Plan => ("untrusted", "workspace-write"),
-                MistyMode::Auto => ("on-request", "workspace-write"),
-                MistyMode::FullAccess => ("never", "workspace-write"),
-            };
-            NativeMode::Codex {
-                approval_policy: owned(approval),
-                sandbox: owned(sandbox),
-                plan: mode == MistyMode::Plan,
-            }
-        }
-        EngineKind::Acp(AcpFlavor::Grok) => NativeMode::Grok {
-            always_approve: mode == MistyMode::FullAccess,
-            plan: mode == MistyMode::Plan,
-        },
-        EngineKind::Acp(AcpFlavor::Gemini) if mode == MistyMode::Supervised => NativeMode::Acp {
-            mode_id: Some(owned("default")),
-        },
-        EngineKind::Acp(AcpFlavor::Gemini) => return None,
-        EngineKind::Acp(AcpFlavor::Agy) => {
-            let id = match mode {
-                MistyMode::Supervised => "default",
-                MistyMode::AcceptEdits => "accept-edits",
-                MistyMode::Auto => "auto",
-                MistyMode::Plan => "plan",
-                MistyMode::FullAccess => "auto",
-            };
-            NativeMode::Agy {
-                mode_id: owned(id),
-                sandbox: mode == MistyMode::FullAccess,
-            }
-        }
-        EngineKind::Acp(AcpFlavor::Kiro) => NativeMode::Kiro {
-            autopilot: mode == MistyMode::FullAccess,
-        },
-        EngineKind::Acp(AcpFlavor::Fx) => NativeMode::Acp {
-            mode_id: Some(owned(match mode {
-                MistyMode::Supervised | MistyMode::AcceptEdits | MistyMode::Plan => "ask",
-                MistyMode::Auto => fx_auto_id(acp_modes),
-                MistyMode::FullAccess => "full-access",
-            })),
-        },
-        EngineKind::Acp(AcpFlavor::OpenCode | AcpFlavor::Cursor | AcpFlavor::Muse) => {
-            NativeMode::Acp {
-                mode_id: match mode {
-                    MistyMode::Supervised => Some(owned("default")),
-                    MistyMode::AcceptEdits => Some(
-                        acp_accept_edits_id(acp_modes)
-                            .unwrap_or("accept-edits")
-                            .to_owned(),
-                    ),
-                    MistyMode::Auto => Some(owned("auto")),
-                    MistyMode::Plan => Some(owned("plan")),
-                    MistyMode::FullAccess => Some(owned("full-access")),
-                },
-            }
-        }
-        EngineKind::Acp(AcpFlavor::Generic) => NativeMode::Acp {
-            mode_id: match mode {
-                MistyMode::AcceptEdits => acp_accept_edits_id(acp_modes).map(owned),
-                MistyMode::Auto => Some(owned("auto")),
-                MistyMode::Plan => Some(owned("plan")),
-                _ => None,
-            },
-        },
-        EngineKind::Acp(flavor) => NativeMode::Asking {
-            asks: mode != MistyMode::FullAccess,
-            value: consent::value(flavor, mode).map(owned),
-        },
-    })
+    let listed = if acp_modes.is_empty() {
+        claude_reported
+    } else {
+        acp_modes
+    };
+    providers::of(engine).native_mode(mode, listed)
+}
+
+/// The mode of an agent that calls its modes by the usual names.
+pub fn by_usual_name(mode: MistyMode, listed: &[String]) -> NativeMode {
+    let id = match mode {
+        MistyMode::Supervised => "default",
+        MistyMode::AcceptEdits => accept_edits_id(listed).unwrap_or("accept-edits"),
+        MistyMode::Auto => "auto",
+        MistyMode::Plan => "plan",
+        MistyMode::FullAccess => "full-access",
+    };
+    NativeMode::Acp {
+        mode_id: Some(id.to_owned()),
+    }
 }
 
 #[cfg(test)]

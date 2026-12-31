@@ -1,6 +1,6 @@
-import { extensionOf, fileKind, fileKindNames, hidesExtension, type FileKind } from "@misty/work/files/file_kinds";
+import { extensionOf, fileKind, fileKindNames, hidesExtension, type FileKind } from "@misty/work/files/fileKinds";
 
-export { agoText, fileTitle as titleOf, formatBytes as sizeText } from "@misty/work/files/file_kinds";
+export { agoText, fileTitle as titleOf, formatBytes as sizeText } from "@misty/work/files/fileKinds";
 
 export const kindOf = (name: string): FileKind => fileKind(name);
 

@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { SharedComposer } from "./SharedComposer";
-import { testMember, testTurn } from "./shared.test_fixtures";
-import type { Sent } from "./use_shared_chat";
+import { testMember, testTurn } from "./shared.testFixtures";
+import type { Sent } from "./useSharedChat";
 
-vi.mock("@/features/agents/composer_controls", async (original) => ({
+vi.mock("@/features/agents/composerControls", async (original) => ({
   ...(await original<object>()),
   ComposerUsage: () => null,
 }));

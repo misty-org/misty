@@ -1,8 +1,8 @@
-import type { MessageAttachment } from "@misty/work/spaces/message_types";
-export type * from "@misty/work/spaces/member_types";
-export type * from "@misty/work/spaces/conversation_types";
+import type { MessageAttachment } from "@misty/work/spaces/messageTypes";
+export type * from "@misty/work/spaces/memberTypes";
+export type * from "@misty/work/spaces/conversationTypes";
 
-export type { MessageAttachment } from "@misty/work/spaces/message_types";
+export type { MessageAttachment } from "@misty/work/spaces/messageTypes";
 
 export interface StorageQuotaDimension {
   percentage_used?: number;

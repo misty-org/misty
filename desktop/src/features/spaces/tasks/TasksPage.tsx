@@ -1,27 +1,26 @@
 import { useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { PanelLeft } from "lucide-react";
-import { EmptyState, FramedPage, IconButton } from "@misty/ui";
+import { EmptyState, FramedPage, IconButton, Portal } from "@misty-ui/desktop";
 import type { Space } from "@/features/spaces/api/dto/core";
-import { useUnfocusedKeys } from "@/shared/hooks/use_unfocused_keys";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
-import { projectRepositoryPort } from "@/features/spaces/code-review/project_ports";
+import { useUnfocusedKeys } from "@/shared/hooks/useUnfocusedKeys";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
+import { projectRepositoryPort } from "@/features/spaces/code-review/projectPorts";
 import type { StartRepositoryWorkspace } from "@/features/spaces/code-review/ProjectRepositoryViews";
 import { taskViews, type WorkspaceFor } from "./TaskViewSetup";
 import { TasksDialogs } from "./TasksDialogs";
 import { trailOf } from "./TasksHeader";
 import { TasksPlace } from "./TasksPlace";
 import { TasksSidebar, TasksSidebarBar, TasksSidebarSectionBar } from "./TasksSidebar";
-import { taskPageKeys } from "./task_page_keys";
-import { tasksSidebar } from "./tasks_sidebar";
-import { useTaskPageActions } from "./use_task_page_actions";
-import { useTaskPageGroups } from "./use_task_page_groups";
-import { useTasksDestination } from "./use_tasks_destination";
-import { useTasksPageState } from "./use_tasks_page_state";
+import { taskPageKeys } from "./taskPageKeys";
+import { tasksSidebar } from "./tasksSidebarHelpers";
+import { useTaskPageActions } from "./useTaskPageActions";
+import { useTaskPageGroups } from "./useTaskPageGroups";
+import { useTasksDestination } from "./useTasksDestination";
+import { useTasksPageState } from "./useTasksPageState";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
-import { useTasksSidebarHost } from "./tasks_sidebar_host";
-import { useTasksTravel } from "./use_tasks_travel";
+import { useTasksSidebarHost } from "./tasksSidebarHost";
+import { useTasksTravel } from "./useTasksTravel";
 
 export interface TasksPageProps {
   /** The Space whose tasks these are. */
@@ -136,21 +135,20 @@ export function TasksPage({
     <div ref={s.root} className="contents" {...keys}>
       {claimShellSidebar ? (
         <>
-          {portalTarget
-            ? createPortal(
-                <div className="flex min-h-0 flex-1 flex-col gap-0.5 pt-(--ui-bar-inset)">
-                  <TasksSidebarSectionBar s={s} />
-                  {portalTop}
-                  <TasksSidebar
-                    s={s}
-                    a={a}
-                    flush
-                    reviews={hasRepositories && s.teams.some((team) => team.repository_url)}
-                  />
-                </div>,
-                portalTarget,
-              )
-            : null}
+          {portalTarget ? (
+            <Portal container={portalTarget}>
+              <div className="flex min-h-0 flex-1 flex-col gap-0.5 pt-(--ui-bar-inset)">
+                <TasksSidebarSectionBar s={s} />
+                {portalTop}
+                <TasksSidebar
+                  s={s}
+                  a={a}
+                  flush
+                  reviews={hasRepositories && s.teams.some((team) => team.repository_url)}
+                />
+              </div>
+            </Portal>
+          ) : null}
           <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{page}</div>
         </>
       ) : (

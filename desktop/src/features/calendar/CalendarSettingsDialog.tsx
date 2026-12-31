@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Plus, X } from "lucide-react";
 import {
   Dialog,
   DialogBody,
@@ -7,17 +8,20 @@ import {
   DialogTitle,
   Field,
   FieldError,
-  Input,
+  IconButton,
   OptionSelect,
+  SearchablePicker,
   Stepper,
   Switch,
   Text,
-} from "@misty/ui";
-import type { CalendarSettingsRecord, UsableHourWindow } from "@misty/work/calendar/calendar_types";
-import type { UpdateCalendarSettingsInput } from "./api/calendar_api";
+} from "@misty-ui/desktop";
+import type { CalendarSettingsRecord, UsableHourWindow } from "@misty/work/calendar/calendarTypes";
+import type { UpdateCalendarSettingsInput } from "./api/calendarApi";
 import { failed } from "./CalendarSidePanel";
-import { DEFAULT_CALENDAR_SETTINGS } from "./calendar_grid_adapter";
+import { DEFAULT_CALENDAR_SETTINGS } from "./calendarGridAdapter";
 import { errorText } from "@/shared/lib/format";
+import { clocks, mostZones, weekStarts, type CalendarLook } from "./calendarView";
+import { timeZoneOptions, zoneName } from "./timeZones";
 
 const WEEKDAYS: ReadonlyArray<{ day: number; label: string }> = [
   { day: 1, label: "Monday" },
@@ -67,19 +71,8 @@ function formOf(settings: CalendarSettingsRecord): SettingsForm {
   };
 }
 
-function isTimezone(name: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: name });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** What the form saves, or what is wrong with it. */
 function inputOf(form: SettingsForm): UpdateCalendarSettingsInput | string {
-  const timezone = form.timezone.trim();
-  if (!timezone || !isTimezone(timezone)) return "Enter a time zone such as America/Los_Angeles.";
   const usableHours: UsableHourWindow[] = [];
   for (const { day, label } of WEEKDAYS) {
     const entry = form.days[day];
@@ -88,7 +81,7 @@ function inputOf(form: SettingsForm): UpdateCalendarSettingsInput | string {
     usableHours.push({ day, start: entry.start, end: entry.end });
   }
   return {
-    timezone,
+    timezone: form.timezone,
     usable_hours: usableHours,
     max_session_minutes: form.maxSessionMinutes,
     reminder_minutes_before: form.reminderMinutes,
@@ -102,11 +95,15 @@ const SAVE_AFTER = 500;
 export function CalendarSettingsDialog(props: {
   open: boolean;
   settings: CalendarSettingsRecord | null;
+  /** How the calendar looks on this device. */
+  look: CalendarLook;
+  onLook: (change: Partial<CalendarLook>) => void;
   onClose: () => void;
   onSave: (input: UpdateCalendarSettingsInput) => Promise<unknown>;
 }) {
   const [form, setForm] = useState(() => formOf(props.settings ?? DEFAULT_CALENDAR_SETTINGS));
   const [error, setError] = useState("");
+  const { zones } = props.look;
   const unsaved = useRef<SettingsForm | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const saves = useRef<Promise<unknown>>(Promise.resolve());
@@ -145,8 +142,7 @@ export function CalendarSettingsDialog(props: {
     setError("");
     unsaved.current = next;
     clearTimeout(timer.current);
-    // A time zone is typed, so it is saved when it is left.
-    if (!("timezone" in patch)) timer.current = setTimeout(save, SAVE_AFTER);
+    timer.current = setTimeout(save, SAVE_AFTER);
   };
   const changeDay = (day: number, entry: DayDraft) =>
     change({ days: { ...form.days, [day]: entry } });
@@ -162,17 +158,72 @@ export function CalendarSettingsDialog(props: {
           <DialogTitle>Usable hours and calendar settings</DialogTitle>
         </DialogHeader>
         <DialogBody className="grid gap-4">
-          <Field label="Timezone">
-            <Input
-              value={form.timezone}
-              placeholder="America/Los_Angeles"
-              onChange={(event) => change({ timezone: event.target.value })}
-              onBlur={save}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") save();
-              }}
-            />
-          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Time zone">
+              <SearchablePicker
+                variant="field"
+                label="Time zone"
+                options={timeZoneOptions(form.timezone)}
+                value={form.timezone}
+                searchLabel="Search time zones"
+                emptyLabel="No time zones match"
+                onPick={(timezone) => change({ timezone })}
+              />
+            </Field>
+            <Field label="Also show">
+              <div className="flex min-w-0 flex-col items-start gap-1">
+                {zones.map((zone) => (
+                  <div key={zone} className="flex items-center">
+                    <Text size="control">{zoneName(zone)}</Text>
+                    <IconButton
+                      label={`Remove ${zoneName(zone)}`}
+                      size="sm"
+                      onClick={() =>
+                        props.onLook({ zones: zones.filter((other) => other !== zone) })
+                      }
+                    >
+                      <X />
+                    </IconButton>
+                  </div>
+                ))}
+                {zones.length < mostZones ? (
+                  <SearchablePicker
+                    label="Add a time zone"
+                    icon={Plus}
+                    options={timeZoneOptions().filter(
+                      ({ value }) => value !== form.timezone && !zones.includes(value),
+                    )}
+                    value={null}
+                    searchLabel="Search time zones"
+                    emptyLabel="No time zones match"
+                    onPick={(zone) => props.onLook({ zones: [...zones, zone] })}
+                  />
+                ) : null}
+              </div>
+            </Field>
+            <Field label="Week starts on">
+              <OptionSelect
+                aria-label="Week starts on"
+                value={String(props.look.weekStart)}
+                onValueChange={(value) => {
+                  const day = weekStarts.find((choice) => String(choice.value) === value);
+                  if (day) props.onLook({ weekStart: day.value });
+                }}
+                options={weekStarts.map(({ value, label }) => ({ value: String(value), label }))}
+              />
+            </Field>
+            <Field label="Time format">
+              <OptionSelect
+                aria-label="Time format"
+                value={props.look.clock}
+                onValueChange={(value) => {
+                  const clock = clocks.find((choice) => choice.value === value);
+                  if (clock) props.onLook({ clock: clock.value });
+                }}
+                options={clocks}
+              />
+            </Field>
+          </div>
 
           <div className="grid gap-2">
             <Text size="meta" weight="medium" tone="bright">

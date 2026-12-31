@@ -1,9 +1,9 @@
-import { EmptyState, ErrorState, PaneLoading, TaskTimeline } from "@misty/ui";
+import { EmptyState, ErrorState, PaneLoading, TaskTimeline } from "@misty-ui/desktop";
 import { TaskBoardView } from "./TaskBoardView";
 import { TaskList } from "./TaskList";
 import type { TaskViewProps } from "./TaskRows";
-import type { TasksPageState } from "./use_tasks_page_state";
-import { noFilter } from "@misty/work/tasks/task_view";
+import type { TasksPageState } from "./useTasksPageState";
+import { noFilter } from "@misty/work/tasks/taskView";
 
 const nothingIn: Record<string, string> = {
   mine: "Nothing on your plate",

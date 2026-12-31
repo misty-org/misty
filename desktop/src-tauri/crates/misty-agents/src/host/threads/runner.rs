@@ -10,7 +10,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::ticket::{Prepared, Ticket};
-use crate::engine::adapter::{RequestAnswer, TurnInput};
+use crate::engine::harness::{RequestAnswer, TurnInput};
 use crate::engine::items::InputIntent;
 use crate::engine::output::EngineOutput;
 use crate::engine::turn_runner::{SendOutcome, StopOutcome};

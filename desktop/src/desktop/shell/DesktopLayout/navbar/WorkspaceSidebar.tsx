@@ -1,10 +1,22 @@
 import { memo, useLayoutEffect, useRef, type ReactNode } from "react";
 import { MessagesSquare } from "lucide-react";
-import type { TabSide } from "@/shell/docking_layout";
+import type { TabSide } from "@/shell/dockingLayout";
 import { useWindowSpace } from "@/features/spaces";
-import { setTasksSidebarHost, useTasksSidebarHost } from "@/features/spaces/space_screens";
+import {
+  setLibrarySidebarHost,
+  setTasksSidebarHost,
+  useLibrarySidebarHost,
+  useTasksSidebarHost,
+} from "@/features/spaces/spaceScreens";
 import type { WorkspaceView } from "@/features/app-windows";
-import { cn, EmptyState, inwardSide, OverlaySideProvider, PaneFrame, Surface } from "@misty/ui";
+import {
+  cn,
+  EmptyState,
+  inwardSide,
+  OverlaySideProvider,
+  PaneFrame,
+  Surface,
+} from "@misty-ui/desktop";
 import { DirectMessagesSidebar } from "./DirectMessagesSidebar";
 import { SpaceNavigator } from "./SpaceNavigator";
 import { lazyPart } from "@/shared/lib/LazyPart";
@@ -13,9 +25,9 @@ import {
   BuildSidebarNav,
 } from "@/desktop/shell/DesktopLayout/build-page/BuildModeHeader";
 import { ModeSidebarHeader, WorkbenchViews } from "./ModeSidebar";
-import type { ChatsViewMode } from "./page_space_context";
-import { useNavigationOwner, type ShellMode } from "./shell_modes";
-import type { RailSection } from "./use_shell_navigation";
+import type { ChatsViewMode } from "./pageSpaceContext";
+import { useNavigationOwner, type ShellMode } from "./shellModes";
+import type { RailSection } from "./useShellNavigation";
 
 const BrowserSidebar = lazyPart(() =>
   import("@/features/browser/place").then((place) => place.BrowserSidebar),
@@ -37,12 +49,22 @@ function TasksSidebarHostSlot() {
       }
     };
   }, []);
+  return <div ref={ref} data-slot="tasks-sidebar-host" className="flex min-h-0 flex-1 flex-col" />;
+}
+
+function LibrarySidebarHostSlot() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    setLibrarySidebarHost(node);
+    return () => {
+      if (useLibrarySidebarHost.getState().host === node) {
+        setLibrarySidebarHost(null);
+      }
+    };
+  }, []);
   return (
-    <div
-      ref={ref}
-      data-slot="tasks-sidebar-host"
-      className="flex min-h-0 flex-1 flex-col"
-    />
+    <div ref={ref} data-slot="library-sidebar-host" className="flex min-h-0 flex-1 flex-col" />
   );
 }
 
@@ -85,15 +107,15 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebar(props: {
           >
             {props.section === "browser" ? (
               <BrowserSidebar />
-            ) : props.section === "automations" ||
-              props.section === "tasks" ||
-              workbench ? (
+            ) : props.section === "library" ? (
+              <>
+                <ModeSidebarHeader spaceId={space?.id ?? null} />
+                <LibrarySidebarHostSlot />
+              </>
+            ) : props.section === "automations" || props.section === "tasks" || workbench ? (
               <>
                 <BuildModeHeader />
-                <BuildSidebarNav
-                  activePage={props.section ?? "work"}
-                  onOpen={props.onOpen}
-                />
+                <BuildSidebarNav activePage={props.section ?? "work"} onOpen={props.onOpen} />
                 {props.section === "automations" ? (
                   <WorkflowsSidebar key={account} onOpen={props.onOpen} />
                 ) : props.section === "tasks" ? (

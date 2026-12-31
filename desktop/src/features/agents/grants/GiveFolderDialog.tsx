@@ -11,10 +11,10 @@ import {
   Field,
   notify,
   SearchablePicker,
-} from "@misty/ui";
-import { liveAgents } from "@/shared/lib/live_agents_port";
+} from "@misty-ui/desktop";
+import { liveAgents } from "@/shared/lib/liveAgentsPort";
 import { disk } from "@/features/file-access";
-import { folderName, messageOf } from "./folder_words";
+import { folderName, messageOf } from "./folderWords";
 
 export function GiveFolderDialog({
   path,

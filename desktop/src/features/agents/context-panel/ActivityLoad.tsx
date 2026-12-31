@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityMachineLoad } from "@misty/ui";
-import { readHostResources, type HostResources } from "@/native/host_resources";
+import { ActivityMachineLoad } from "@misty-ui/desktop";
+import { readHostResources, type HostResources } from "@/native/hostResources";
 import { formatBytes } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 

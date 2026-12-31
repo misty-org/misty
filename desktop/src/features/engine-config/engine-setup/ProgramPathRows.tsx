@@ -10,12 +10,12 @@ import {
   FieldError,
   Input,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { DesktopSettingsRow } from "@/features/settings";
 import { notifyCliConfigChanged } from "@/features/engine-config/channels/providers";
 import { engineName, type ConfigurableEngineId } from "@/features/engine-config/channels/engines";
-import { notifyCliManageChanged } from "@/native/cli_manage";
-import { pickPaths } from "@/shared/lib/file_pick";
+import { notifyCliManageChanged } from "@/native/cliManage";
+import { pickPaths } from "@/shared/lib/filePick";
 import { binKey, type EngineSettings, type SaveEngineSettings } from "./api";
 
 function stringOf(value: unknown): string | null {

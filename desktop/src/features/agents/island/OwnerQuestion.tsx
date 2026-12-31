@@ -7,15 +7,15 @@ import {
   QuestionPanel,
   SettingsRow,
   Text,
-} from "@misty/ui";
-import { answersFor, questionDetails, type BotAnswer } from "@misty/work/bots/bot_answers";
-import type { BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
+} from "@misty-ui/desktop";
+import { answersFor, questionDetails, type BotAnswer } from "@misty/work/bots/botAnswers";
+import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
 import { useAuth } from "@/features/account";
-import { answerQuestion } from "@/features/account/remote_devices";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { answerQuestion } from "@/features/account/remoteDevices";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import { errorText } from "@/shared/lib/format";
 
-export { useOpenQuestions } from "./open_questions";
+export { useOpenQuestions } from "./openQuestions";
 
 /** Reads the chosen agent engine from a start-agent question's details, if named. */
 function chosenAgentOf(question: BotApprovalQuestion): string {

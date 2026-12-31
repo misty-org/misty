@@ -8,15 +8,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { notify } from "@misty/ui";
-import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
-import { engineName } from "@misty/work/engines/engine_names";
-import type { ProviderLimits } from "@misty/work/usage/provider_usage";
+import { notify } from "@misty-ui/desktop";
+import type { ConversationTurn } from "@misty/work/conversation/savedTurns";
+import { engineName } from "@misty/work/engines/engineNames";
+import type { ProviderLimits } from "@misty/work/usage/providerUsage";
 import type { TerminalAgentId } from "@/features/agents";
 import {
   profileIdForEngine,
   useChatChoices,
-} from "@/features/agents/conversations/composer/controls/composer_choices";
+} from "@/features/agents/conversations/composer/controls/composerChoices";
 import {
   cancelLimitWait,
   consumeLimitWait,
@@ -24,8 +24,8 @@ import {
   useLimitWait,
   useWaitItOutHere,
   type PersistedLimitWait,
-} from "./limit_wait_store";
-import { formatTupleSummary } from "./model_routing_engine";
+} from "./limitWaitStore";
+import { formatTupleSummary } from "./modelRoutingEngine";
 import {
   routingTupleKey,
   useModelRoutingConfig,
@@ -33,20 +33,20 @@ import {
   type ActiveRoutingCountdown,
   type RoutingExhaustedRecord,
   type SwitchBackRecord,
-} from "./model_routing_store";
+} from "./modelRoutingStore";
 import {
   applyRoutingSelection,
   createPersistedThreadWait,
   type RoutingEngineOption,
   type SwitchTargetInput,
-} from "./routing_actions";
-import { useRoutingUsageSnapshots } from "./routing_usage";
+} from "./routingActions";
+import { useRoutingUsageSnapshots } from "./routingUsage";
 import {
   useAutoRoutingTrigger,
   useCountdownTicker,
   usePersistedWaitRunner,
   useSwitchBackWatcher,
-} from "./use_routing_effects";
+} from "./useRoutingEffects";
 
 export type { RoutingEngineOption, SwitchTargetInput };
 

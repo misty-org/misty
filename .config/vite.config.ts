@@ -4,28 +4,76 @@ import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { recoverDeadPages } from "../tasks/dead_page_watchdog.ts";
-import { thirdPartyLicensesPlugin } from "../tasks/desktop_licenses.ts";
+import { recoverDeadPages } from "../tasks/deadPageWatchdog.ts";
+import { thirdPartyLicensesPlugin } from "../tasks/desktopLicenses.ts";
 import { whenStranded } from "../tasks/stranded.ts";
 
 const desktop = resolve(import.meta.dirname, "../desktop");
+export const desktopSrcDir = resolve(desktop, "src");
+export const mistyUiDir = fileURLToPath(new URL("../../misty-ui", import.meta.url));
+
+export const SHARED_DEDUPE = [
+  "react",
+  "react-dom",
+  "lucide-react",
+  "yjs",
+  "y-protocols",
+  "react-resizable-panels",
+  "prosemirror-model",
+  "prosemirror-state",
+  "prosemirror-transform",
+  "prosemirror-view",
+  "@tiptap/core",
+  "@tiptap/pm",
+  "@tiptap/y-tiptap",
+  "@tiptap/extension-blockquote",
+  "@tiptap/extension-bold",
+  "@tiptap/extension-code",
+  "@tiptap/extension-code-block",
+  "@tiptap/extension-code-block-lowlight",
+  "@tiptap/extension-collaboration",
+  "@tiptap/extension-collaboration-caret",
+  "@tiptap/extension-document",
+  "@tiptap/extension-drag-handle-react",
+  "@tiptap/extension-hard-break",
+  "@tiptap/extension-heading",
+  "@tiptap/extension-highlight",
+  "@tiptap/extension-horizontal-rule",
+  "@tiptap/extension-image",
+  "@tiptap/extension-italic",
+  "@tiptap/extension-link",
+  "@tiptap/extension-list",
+  "@tiptap/extension-paragraph",
+  "@tiptap/extension-strike",
+  "@tiptap/extension-table",
+  "@tiptap/extension-text",
+  "@tiptap/extension-underline",
+  "@tiptap/extensions",
+  "@tiptap/react",
+  "@tiptap/suggestion",
+  "marked",
+  "lowlight",
+  "@dagrejs/dagre",
+  "pdfjs-dist",
+  "zustand",
+];
 
 function sharedUiDependencies(): string[] {
-  const ui = resolve(process.cwd(), "node_modules/@misty/ui");
   const read = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
   const dependencies = Object.keys(
-    (read(resolve(ui, "package.json")).dependencies ?? {}) as Record<string, string>,
+    (read(resolve(mistyUiDir, "desktop/package.json")).dependencies ?? {}) as Record<string, string>,
   );
   return dependencies
     .filter((name) => {
+      if (name.startsWith("@misty-ui/")) return false;
       try {
-        const main = read(resolve(ui, "node_modules", name, "package.json")).main;
+        const main = read(resolve(mistyUiDir, "node_modules", name, "package.json")).main;
         return !(typeof main === "string" && main.endsWith(".css"));
       } catch {
         return false;
       }
     })
-    .map((name) => `@misty/ui > ${name}`);
+    .map((name) => `@misty-ui/desktop > ${name}`);
 }
 
 function publicAppEnv(env: NodeJS.ProcessEnv) {
@@ -99,8 +147,7 @@ export default defineConfig(({ command, mode }) => {
   const env = process.env;
   if (
     !["desktop", "development", "production", "test"].includes(mode) ||
-    (env.VITE_MISTY_TARGET?.trim() &&
-      env.VITE_MISTY_TARGET.trim().toLowerCase() !== "desktop")
+    (env.VITE_MISTY_TARGET?.trim() && env.VITE_MISTY_TARGET.trim().toLowerCase() !== "desktop")
   ) {
     throw new Error(
       "Misty only supports the desktop app target. Use npm run tauri dev or npm run build.",
@@ -154,56 +201,11 @@ export default defineConfig(({ command, mode }) => {
     optimizeDeps: {
       entries: ["index.html"],
       include: sharedUiDependencies(),
-      exclude: ["@silvia-odwyer/photon", "@misty/ui"],
+      exclude: ["@silvia-odwyer/photon", "@misty-ui/desktop", "@misty-ui/shared"],
     },
     resolve: {
-      dedupe: [
-        "react",
-        "react-dom",
-        "lucide-react",
-        "yjs",
-        "y-protocols",
-        "prosemirror-model",
-        "prosemirror-state",
-        "prosemirror-transform",
-        "prosemirror-view",
-        "@tiptap/core",
-        "@tiptap/pm",
-        "@tiptap/y-tiptap",
-        "@tiptap/extension-blockquote",
-        "@tiptap/extension-bold",
-        "@tiptap/extension-code",
-        "@tiptap/extension-code-block",
-        "@tiptap/extension-code-block-lowlight",
-        "@tiptap/extension-collaboration",
-        "@tiptap/extension-collaboration-caret",
-        "@tiptap/extension-document",
-        "@tiptap/extension-drag-handle-react",
-        "@tiptap/extension-hard-break",
-        "@tiptap/extension-heading",
-        "@tiptap/extension-highlight",
-        "@tiptap/extension-horizontal-rule",
-        "@tiptap/extension-image",
-        "@tiptap/extension-italic",
-        "@tiptap/extension-link",
-        "@tiptap/extension-list",
-        "@tiptap/extension-paragraph",
-        "@tiptap/extension-strike",
-        "@tiptap/extension-table",
-        "@tiptap/extension-text",
-        "@tiptap/extension-underline",
-        "@tiptap/extensions",
-        "@tiptap/react",
-        "@tiptap/suggestion",
-        "marked",
-        "lowlight",
-        "@dagrejs/dagre",
-        "pdfjs-dist",
-        "zustand",
-      ],
-      alias: [
-        { find: "@", replacement: fileURLToPath(new URL("../desktop/src", import.meta.url)) },
-      ],
+      dedupe: SHARED_DEDUPE,
+      alias: [{ find: "@", replacement: desktopSrcDir }],
     },
     worker: {
       format: "es",
@@ -222,10 +224,7 @@ export default defineConfig(({ command, mode }) => {
     },
     server: {
       fs: {
-        allow: [
-          process.cwd(),
-          fileURLToPath(new URL("../../misty-ui", import.meta.url)),
-        ],
+        allow: [process.cwd(), mistyUiDir],
       },
       host: tauriDevHost ?? "127.0.0.1",
       port: desktopDevPort,
@@ -247,8 +246,6 @@ export default defineConfig(({ command, mode }) => {
               "**/target/**",
               "**/src-tauri/**",
               "**/release/**",
-              "**/mockups/**",
-              resolve(import.meta.dirname, "../.impeccable/**"),
             ],
           },
       hmr: frozen

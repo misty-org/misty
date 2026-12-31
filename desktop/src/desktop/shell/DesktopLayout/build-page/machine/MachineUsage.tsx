@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { Meter, RowGroupSection, Text } from "@misty/ui";
+import { Meter, RowGroupSection, Text } from "@misty-ui/desktop";
 import { machineUsage, type MachineSample } from "@misty/work/build/machines";
-import { mebibytes, toMillis } from "./machine_words";
-import { useMachineRead, type MachineChat } from "./use_machine";
+import { mebibytes, toMillis } from "./machineWords";
+import { useMachineRead, type MachineChat } from "./useMachine";
 
 const KEPT = 720;
 const WIDTH = 300;

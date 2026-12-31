@@ -1,4 +1,4 @@
-import { useNotice, type NoticeAction } from "@misty/ui";
+import { useNotice, type NoticeAction } from "@misty-ui/desktop";
 
 export function ErrorNotice({
   message,

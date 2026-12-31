@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { GitConflictDialog, notify, type GitConflictChange, type GitConflictFile } from "@misty/ui";
-import { checkoutChanged } from "@/shared/lib/checkout_updates";
-import { repositoryConflictAPI, hasPendingChatEditsIn } from "@/features/agents/project_repository";
+import {
+  GitConflictDialog,
+  notify,
+  type GitConflictChange,
+  type GitConflictFile,
+} from "@misty-ui/desktop";
+import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
+import { repositoryConflictAPI, hasPendingChatEditsIn } from "@/features/agents/projectRepository";
 import {
   setWorkspaceFileDirty,
   hasOtherWorkspaceFileChanges,

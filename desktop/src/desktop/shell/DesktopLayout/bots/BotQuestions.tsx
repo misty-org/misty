@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { Button, Text } from "@misty/ui";
-import { cardAfterAlways, signInPlace, type BotAnswer } from "@misty/work/bots/bot_answers";
-import type { BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
+import { Button, Text } from "@misty-ui/desktop";
+import { cardAfterAlways, signInPlace, type BotAnswer } from "@misty/work/bots/botAnswers";
+import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
 import { OwnerQuestion } from "@/features/agents";
 import type { StoredBotRecord } from "@/features/sessions";
-import { finishBotSiteSignIn, openBotSiteSignIn } from "@/native/agent_control";
-import { changeBot } from "./bot_cards";
-import type { BotComputer } from "./use_computers";
+import { finishBotSiteSignIn, openBotSiteSignIn } from "@/native/agentControl";
+import { changeBot } from "./botCards";
+import type { BotComputer } from "./useComputers";
 
 /** The sign-in page the owner opened from the panel over the window, for the Bot's chat to go on with. */
 const handedOver = new Map<string, string>();

@@ -8,7 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { WorkspaceView } from "@/features/app-windows";
 import {
   actOnPageMedia,
@@ -21,7 +21,7 @@ import {
 import {
   usePlayingSources,
   type PlayingSource,
-} from "@/desktop/shell/DesktopLayout/panes/page_media_views";
+} from "@/desktop/shell/DesktopLayout/panes/pageMediaViews";
 import { WorkspaceTabIcon } from "@/desktop/shell/DesktopLayout/panes/WorkspaceTabIcon";
 
 const MOST_SHOWN = 3;

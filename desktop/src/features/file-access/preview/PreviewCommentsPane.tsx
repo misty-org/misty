@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
-import { Button, IconButton, Input, Text } from "@misty/ui";
-import type { PreviewComment, PreviewComments } from "./use_preview_comments";
+import { Button, IconButton, Input, Text } from "@misty-ui/desktop";
+import type { PreviewComment, PreviewComments } from "./usePreviewComments";
 
 /** The comments beside a previewed document, with the box to add one. */
 export function PreviewCommentsPane<T extends PreviewComment>({

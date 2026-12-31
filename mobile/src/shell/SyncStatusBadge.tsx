@@ -1,6 +1,6 @@
-import { Badge, Press, StateMark } from "@misty/ui-native";
+import { Badge, Press, StateMark } from "@misty-ui/mobile";
 import { useMemo } from "react";
-import { useAgents } from "@/model/agent_store";
+import { useAgents } from "@/model/agentStore";
 import { useLive } from "@/model/live";
 import { useStore } from "@/model/store";
 
@@ -131,9 +131,7 @@ export function SyncStatusBadge({
   return (
     <Press
       accessibilityRole="button"
-      accessibilityLabel={
-        summary.detail ? `${summary.label}, ${summary.detail}` : summary.label
-      }
+      accessibilityLabel={summary.detail ? `${summary.label}, ${summary.detail}` : summary.label}
       onPress={onPress}
       hitSlop={6}
     >

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { addedMsOf, tagsText } from "@/features/file-manager/views/date_added";
+import { addedMsOf, tagsText } from "@/features/file-manager/views/dateAdded";
 import { kindOf } from "@/features/file-manager/format";
 import { itemShape, type FileItem } from "@/features/file-manager/model";
-import { arrangeOrder, type ArrangeAsk, type ArrangeRow } from "./arrange_rules";
+import { arrangeOrder, type ArrangeAsk, type ArrangeRow } from "./arrangeRules";
 
 const WORKER_AT = 5000;
 
@@ -45,7 +45,7 @@ const waiting = new Map<
 
 function arrangeElsewhere(items: FileItem[], ask: ArrangeAsk): Promise<number[]> {
   if (!worker) {
-    worker = new Worker(new URL("./arrange_worker.ts", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("./arrangeWorker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (event: MessageEvent<{ seq: number; order: number[] }>) => {
       const job = waiting.get(event.data.seq);
       waiting.delete(event.data.seq);

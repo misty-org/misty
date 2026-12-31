@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { checkoutChanged } from "@/shared/lib/checkout_updates";
+import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
 import { ProjectCommitsView } from "./ProjectCommitsView";
 
 const api = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   state: vi.fn(),
   apply: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   repositoryForgeAPI: api,
   repositoryCommitAPI: { state: api.state, apply: api.apply },
 }));

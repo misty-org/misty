@@ -27,10 +27,10 @@ import {
   notify,
   type ActionBarItem,
   type ForgeKind,
-} from "@misty/ui";
-import { relativeTime } from "@misty/work/git/forge_words";
-import type { ForgeIssue } from "@/features/agents/project_repository";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+} from "@misty-ui/desktop";
+import { relativeTime } from "@misty/work/git/forgeWords";
+import type { ForgeIssue } from "@/features/agents/projectRepository";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { ForgeUserAvatar, ForgeMarkdown, ForgeLabelBadge, IssueStateIcon } from "./ForgeVisuals";
 import { useIssueReactions } from "./IssueReactions";
 import { issueSubmitShortcut } from "./IssueDialog";

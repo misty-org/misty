@@ -8,13 +8,16 @@ export interface AccountStatus {
   custom_text?: string;
   custom_emoji?: string;
   custom_expires_at?: string | null;
+  activity?: string;
 }
 
 export interface ChosenStatus {
-  chosen: "online" | "dnd" | "invisible";
+  chosen: "online" | "idle" | "dnd" | "invisible";
   custom_text?: string;
   custom_emoji?: string;
   custom_expires_at?: string | null;
+  activity?: string;
+  share_activity?: boolean;
 }
 
 const json = (body: unknown) => ({ body: JSON.stringify(body) });

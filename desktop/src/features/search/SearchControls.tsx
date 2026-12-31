@@ -1,13 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import {
-  FileText,
-  Galaxy,
-  Hammer,
-  Layers,
-  MessagesSquare,
-  TerminalSquare,
-  X,
-} from "lucide-react";
+import { FileText, Galaxy, Hammer, Layers, MessagesSquare, TerminalSquare, X } from "lucide-react";
 import {
   Badge,
   CommandPaletteInput,
@@ -19,14 +11,9 @@ import {
   Text,
   cn,
   type CommandPaletteScopeOption,
-} from "@misty/ui";
-import type { SearchScope } from "@/shared/lib/scoped_search";
-import {
-  searchKinds,
-  type SearchDrilldown,
-  type SearchHit,
-  type SearchKind,
-} from "./search_types";
+} from "@misty-ui/desktop";
+import type { SearchScope } from "@/shared/lib/scopedSearch";
+import { searchKinds, type SearchDrilldown, type SearchHit, type SearchKind } from "./searchTypes";
 
 export type FilterKind = Exclude<SearchKind, "all">;
 
@@ -102,14 +89,11 @@ export function SearchControls({
 
   const handleValueChange = (next: string) => {
     if (!acting && !drilldown && !scope && !filter) {
-      if (next.length === 1 && next in triggerToKind) {
-        onSelectFilter(triggerToKind[next]!);
-        onChange("");
-        return;
-      }
-      if (next === "w:") {
-        onSelectFilter("workspaces");
-        onChange("");
+      // Typed or pasted, a prefix narrows the search and is never searched for itself.
+      const narrowed = parseInitialFilter(next);
+      if (narrowed.filter) {
+        onSelectFilter(narrowed.filter);
+        onChange(narrowed.text);
         return;
       }
     }
@@ -125,7 +109,7 @@ export function SearchControls({
               <Badge variant="outline" className="min-w-0">
                 <OverflowFadeText>{acting.title}</OverflowFadeText>
               </Badge>
-              <IconButton size="sm" label="Back to results" onClick={stopActing}>
+              <IconButton size="sm" label="Close actions" onClick={stopActing}>
                 <X />
               </IconButton>
             </span>
@@ -134,14 +118,18 @@ export function SearchControls({
               <Badge variant="outline" className="min-w-0">
                 <OverflowFadeText>{drilldown.label}</OverflowFadeText>
               </Badge>
-              <IconButton size="sm" label="Back to results" onClick={stopDrilldown}>
+              <IconButton size="sm" label="Close this list" onClick={stopDrilldown}>
                 <X />
               </IconButton>
             </span>
           ) : scope ? (
             <span className="flex flex-none items-center gap-0.5 pl-3">
               <Badge variant="outline">{scope.label}</Badge>
-              <IconButton size="sm" label="Search everything" onClick={() => clearScope?.()}>
+              <IconButton
+                size="sm"
+                label="Clear, and search everything"
+                onClick={() => clearScope?.()}
+              >
                 <X />
               </IconButton>
             </span>

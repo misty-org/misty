@@ -1,8 +1,24 @@
-import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibility_prompt";
-import { extensionCount, verdictBadges } from "@misty/work/extensions/extension_items";
-import type { ListedExtensionRepo, ScannedExtensionRepo } from "@misty/work/extensions/extension_requests";
-import { askApp } from "@misty/work/host/app_requests";
-import { ActionSheet, Badge, Button, ButtonPair, ConfirmSheet, EmptyState, Field, FormBody, GroupRow, Notice, RowGroup, SectionHeading } from "@misty/ui-native";
+import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibilityPrompt";
+import { extensionCount, verdictBadges } from "@misty/work/extensions/extensionItems";
+import type {
+  ListedExtensionRepo,
+  ScannedExtensionRepo,
+} from "@misty/work/extensions/extensionRequests";
+import { askApp } from "@misty/work/host/appRequests";
+import {
+  ActionSheet,
+  Badge,
+  Button,
+  ButtonPair,
+  ConfirmSheet,
+  EmptyState,
+  Field,
+  FormBody,
+  GroupRow,
+  Notice,
+  RowGroup,
+  SectionHeading,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
 import { FolderGit2, RefreshCw, Trash2 } from "lucide-react-native";
@@ -14,10 +30,19 @@ import { AskedPage } from "@/repository/AskedPage";
 import type { Pages } from "@/shell/pages";
 
 const facts = (repo: ListedExtensionRepo, formats?: string[]) =>
-  [extensionCount(repo.extensions), formats && (formats.join(", ") || "no standard manifest found"), `commit ${repo.commit.slice(0, 7)}`].filter(Boolean).join(", ");
+  [
+    extensionCount(repo.extensions),
+    formats && (formats.join(", ") || "no standard manifest found"),
+    `commit ${repo.commit.slice(0, 7)}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 /** The GitHub repositories a computer takes skills and MCP servers from. Each is checked before it is added. */
-export function ExtensionReposScreen({ route, navigation }: NativeStackScreenProps<Pages, "ExtensionRepos">) {
+export function ExtensionReposScreen({
+  route,
+  navigation,
+}: NativeStackScreenProps<Pages, "ExtensionRepos">) {
   const { computerId } = route.params;
   const computer = useStore((state) => state.computers.find((item) => item.id === computerId));
   const asked = useAsked(computerId, "extensions.list", {});
@@ -41,7 +66,16 @@ export function ExtensionReposScreen({ route, navigation }: NativeStackScreenPro
       await read();
     });
   return (
-    <AskedPage title="Extension repos" line={computer?.name} onBack={navigation.goBack} label="Reading extension repos" computer={computer} nowhere="This computer isn’t yours anymore" asked={asked} problem={problem}>
+    <AskedPage
+      title="Extension repos"
+      line={computer?.name}
+      onBack={navigation.goBack}
+      label="Reading extension repos"
+      computer={computer}
+      nowhere="This computer isn’t yours anymore"
+      asked={asked}
+      problem={problem}
+    >
       {({ repos }) => (
         <>
           <FormBody
@@ -50,11 +84,30 @@ export function ExtensionReposScreen({ route, navigation }: NativeStackScreenPro
             foot={
               found && found.verdict !== "blocked" ? (
                 <ButtonPair>
-                  <Button size="lg" variant="quiet" label="Cancel" disabled={Boolean(doing)} onPress={() => setFound(undefined)} />
-                  <Button size="lg" variant="primary" label={found.verdict === "warning" ? "Add with warnings" : "Add repo"} busy={doing === "add"} onPress={() => add(found)} />
+                  <Button
+                    size="lg"
+                    variant="quiet"
+                    label="Cancel"
+                    disabled={Boolean(doing)}
+                    onPress={() => setFound(undefined)}
+                  />
+                  <Button
+                    size="lg"
+                    variant="primary"
+                    label={found.verdict === "warning" ? "Add with warnings" : "Add repo"}
+                    busy={doing === "add"}
+                    onPress={() => add(found)}
+                  />
                 </ButtonPair>
               ) : (
-                <Button size="lg" variant="primary" label="Scan repo" busy={doing === "scan"} disabled={!url.trim()} onPress={() => scan(url)} />
+                <Button
+                  size="lg"
+                  variant="primary"
+                  label="Scan repo"
+                  busy={doing === "scan"}
+                  disabled={!url.trim()}
+                  onPress={() => scan(url)}
+                />
               )
             }
           >
@@ -79,15 +132,45 @@ export function ExtensionReposScreen({ route, navigation }: NativeStackScreenPro
               <View>
                 <SectionHeading title="Scan result" />
                 <RowGroup>
-                  <GroupRow icon={FolderGit2} label={found.name} line={facts(found, found.formats)} end={<Badge tone={verdictBadges[found.verdict].tone} label={verdictBadges[found.verdict].label} />} />
+                  <GroupRow
+                    icon={FolderGit2}
+                    label={found.name}
+                    line={facts(found, found.formats)}
+                    end={
+                      <Badge
+                        tone={verdictBadges[found.verdict].tone}
+                        label={verdictBadges[found.verdict].label}
+                      />
+                    }
+                  />
                   {found.findings.map((finding, index) => (
-                    <GroupRow key={index} label={finding.message} line={finding.path} end={<Badge tone={finding.critical ? "red" : "amber"} label={finding.critical ? "Blocked" : "Warning"} />} />
+                    <GroupRow
+                      key={index}
+                      label={finding.message}
+                      line={finding.path}
+                      end={
+                        <Badge
+                          tone={finding.critical ? "red" : "amber"}
+                          label={finding.critical ? "Blocked" : "Warning"}
+                        />
+                      }
+                    />
                   ))}
                 </RowGroup>
                 {found.extensions ? null : (
                   <Notice
-                    message={copied === found.url ? "The prompt was copied. Give it to an agent, and it writes the manifest this repository needs." : "No Misty, Claude, MCP, or SKILL.md manifest was found in it."}
-                    action={{ label: copied === found.url ? "Copied" : "Copy AI prompt", onPress: () => void Clipboard.setStringAsync(buildCompatibilityPrompt(found.url)).then(() => setCopied(found.url)) }}
+                    message={
+                      copied === found.url
+                        ? "The prompt was copied. Give it to an agent, and it writes the manifest this repository needs."
+                        : "No Misty, Claude, MCP, or SKILL.md manifest was found in it."
+                    }
+                    action={{
+                      label: copied === found.url ? "Copied" : "Copy AI prompt",
+                      onPress: () =>
+                        void Clipboard.setStringAsync(buildCompatibilityPrompt(found.url)).then(
+                          () => setCopied(found.url),
+                        ),
+                    }}
                     className="mx-3 mt-2"
                   />
                 )}
@@ -124,8 +207,20 @@ export function ExtensionReposScreen({ route, navigation }: NativeStackScreenPro
             rows={
               held
                 ? [
-                    { label: "Scan again", icon: RefreshCw, onPress: () => { setUrl(held.url); scan(held.url); } },
-                    { label: "Remove", icon: Trash2, danger: true, onPress: () => setSheet("remove") },
+                    {
+                      label: "Scan again",
+                      icon: RefreshCw,
+                      onPress: () => {
+                        setUrl(held.url);
+                        scan(held.url);
+                      },
+                    },
+                    {
+                      label: "Remove",
+                      icon: Trash2,
+                      danger: true,
+                      onPress: () => setSheet("remove"),
+                    },
                   ]
                 : []
             }

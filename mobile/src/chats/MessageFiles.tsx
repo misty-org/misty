@@ -1,9 +1,9 @@
-import { FileKindMark, Press, Spinner, Text } from "@misty/ui-native";
+import { FileKindMark, Press, Spinner, Text } from "@misty-ui/mobile";
 import { Image } from "expo-image";
 import { View } from "react-native";
 import { kindName, kindOf, sizeText, titleOf } from "@/library/kinds";
-import type { Message, MessageFile } from "@/model/chat_types";
-import { useSpaceFile } from "@/model/space_files";
+import type { Message, MessageFile } from "@/model/chatTypes";
+import { useSpaceFile } from "@/model/spaceFiles";
 
 type Held = { onPress: () => void; onLongPress?: () => void };
 
@@ -29,18 +29,40 @@ export function MessageFiles({
       {pictures.length ? (
         <View className="flex-row flex-wrap gap-1.5">
           {pictures.map((file) => (
-            <Picture key={file.id} spaceId={message.spaceId} file={file} small={pictures.length > 1} onPress={() => onFile(message, file)} onLongPress={onHold} />
+            <Picture
+              key={file.id}
+              spaceId={message.spaceId}
+              file={file}
+              small={pictures.length > 1}
+              onPress={() => onFile(message, file)}
+              onLongPress={onHold}
+            />
           ))}
         </View>
       ) : null}
       {others.map((file) => (
-        <Chip key={file.id} name={file.name} line={file.size ? sizeText(file.size) : kindName(file.name)} onPress={() => onFile(message, file)} onLongPress={onHold} />
+        <Chip
+          key={file.id}
+          name={file.name}
+          line={file.size ? sizeText(file.size) : kindName(file.name)}
+          onPress={() => onFile(message, file)}
+          onLongPress={onHold}
+        />
       ))}
       {library.map((file) =>
         file.name ? (
-          <Chip key={file.id} name={titleOf(file.name)} kindOfName={file.name} line={`In the library, ${sizeText(file.size)}`} onPress={() => onLibrary(file.id)} onLongPress={onHold} />
+          <Chip
+            key={file.id}
+            name={titleOf(file.name)}
+            kindOfName={file.name}
+            line={`In the library, ${sizeText(file.size)}`}
+            onPress={() => onLibrary(file.id)}
+            onLongPress={onHold}
+          />
         ) : (
-          <Text key={file.id} size="meta" tone="muted">A library file that was deleted</Text>
+          <Text key={file.id} size="meta" tone="muted">
+            A library file that was deleted
+          </Text>
         ),
       )}
     </View>
@@ -48,24 +70,50 @@ export function MessageFiles({
 }
 
 /** A picture is fetched as its message is drawn. If it can't be had, it is offered by name like any file. */
-function Picture({ spaceId, file, small, ...held }: { spaceId: string; file: MessageFile; small: boolean } & Held) {
+function Picture({
+  spaceId,
+  file,
+  small,
+  ...held
+}: { spaceId: string; file: MessageFile; small: boolean } & Held) {
   const { uri, problem } = useSpaceFile(spaceId, file);
   if (problem) return <Chip name={file.name} line={problem} {...held} />;
   const size = small ? { width: 126, height: 126 } : { width: 234, height: 175 };
   return (
-    <Press scrolls accessibilityRole="imagebutton" accessibilityLabel={`${file.name}, picture`} wash="rounded-lg bg-row-active" className="items-center justify-center overflow-hidden rounded-lg bg-row-hover" style={size} {...held}>
+    <Press
+      scrolls
+      accessibilityRole="imagebutton"
+      accessibilityLabel={`${file.name}, picture`}
+      wash="rounded-lg bg-row-active"
+      className="items-center justify-center overflow-hidden rounded-lg bg-row-hover"
+      style={size}
+      {...held}
+    >
       {uri ? <Image source={{ uri }} contentFit="cover" style={size} /> : <Spinner />}
     </Press>
   );
 }
 
-function Chip({ name, kindOfName = name, line, ...held }: { name: string; kindOfName?: string; line: string } & Held) {
+function Chip({
+  name,
+  kindOfName = name,
+  line,
+  ...held
+}: { name: string; kindOfName?: string; line: string } & Held) {
   return (
-    <Press scrolls accessibilityLabel={`${name}, ${line}`} wash="rounded-lg bg-row-active" className="max-w-full flex-row items-center gap-2.5 self-start rounded-lg bg-row-hover px-3 py-2" {...held}>
+    <Press
+      scrolls
+      accessibilityLabel={`${name}, ${line}`}
+      wash="rounded-lg bg-row-active"
+      className="max-w-full flex-row items-center gap-2.5 self-start rounded-lg bg-row-hover px-3 py-2"
+      {...held}
+    >
       <FileKindMark bare kind={kindOf(kindOfName)} />
       <View className="min-w-0 shrink">
         <Text oneLine>{name}</Text>
-        <Text oneLine size="caption" tone="muted">{line}</Text>
+        <Text oneLine size="caption" tone="muted">
+          {line}
+        </Text>
       </View>
     </Press>
   );

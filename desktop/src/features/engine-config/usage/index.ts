@@ -6,7 +6,7 @@ export {
   type LimitProviderId,
   type LimitWindow,
   type ProviderLimits,
-} from "./usage_api";
+} from "./usageApi";
 export {
   initialHistoryOptions,
   normalizeHistoryOptions,
@@ -17,4 +17,4 @@ export {
   type HistoryScope,
   type UsageSample,
 } from "./history/report";
-export { windowLength } from "@misty/work/usage/provider_usage";
+export { windowLength } from "@misty/work/usage/providerUsage";

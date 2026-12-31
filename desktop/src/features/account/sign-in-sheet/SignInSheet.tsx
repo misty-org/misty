@@ -1,5 +1,5 @@
 import { isAuthPath, isSignedOutPath, routes } from "@/shell/routes";
-import { useSetupStore } from "@/features/account/setup/use_setup_store";
+import { useSetupStore } from "@/features/account/setup/useSetupStore";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import {
   BackButton,
@@ -10,15 +10,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import RegisterForm from "@/features/account/components/RegisterForm";
 import SignInForm from "@/features/account/components/SignInForm";
 import { ChoosePasswordScreen } from "@/features/account/setup/ChoosePasswordScreen";
 import { CloudScreen } from "@/features/account/setup/CloudScreen";
-import { useSetupLinkStore } from "@/features/account/setup/setup_link_store";
-import { isSetupReason, setupReasonTitle, useSignInSheetStore } from "./sign_in_sheet_store";
+import { useSetupLinkStore } from "@/features/account/setup/setupLinkStore";
+import { isSetupReason, setupReasonTitle, useSignInSheetStore } from "./signInSheetStore";
 
 type Screen = "cloud" | "password" | "signin" | "register";
 

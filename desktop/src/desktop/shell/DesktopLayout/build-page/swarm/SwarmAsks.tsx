@@ -8,7 +8,7 @@ import {
   RowGroupStack,
   SectionHeading,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   COORDINATOR,
   answerInSwarm,
@@ -17,16 +17,16 @@ import {
   type SwarmAsk,
   type SwarmDetails,
 } from "@misty/work/build/swarms";
-import { skippedAnswer } from "@misty/work/turns/question_answers";
-import type { ItemOf } from "@misty/work/turns/turn_item_types";
+import { skippedAnswer } from "@misty/work/turns/questionAnswers";
+import type { ItemOf } from "@misty/work/turns/turnItemTypes";
 import { OwnerQuestion, useOpenQuestions } from "@/features/agents";
 import { EngineQuestionCard } from "@/features/agents/transcript";
 import { TurnApprovalCard } from "@/features/agents/transcript";
 import { TurnAnswersContext, type TurnAnswers } from "@/features/agents/transcript";
-import { refreshWaiting, useBotChats } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
+import { refreshWaiting, useBotChats } from "@/desktop/shell/DesktopLayout/bots/botChats";
 import { errorText } from "@/shared/lib/format";
-import { partTitle, timeWords } from "./swarm_words";
-import { useSwarmRead, type SwarmPlace } from "./use_swarms";
+import { partTitle, timeWords } from "./swarmWords";
+import { useSwarmRead, type SwarmPlace } from "./useSwarms";
 
 type Asked<K extends SwarmAsk["kind"]> = Extract<SwarmAsk, { kind: K }>;
 

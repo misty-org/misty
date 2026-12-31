@@ -23,7 +23,7 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   cliManageAPI,
   listenCliManageProgress,
@@ -31,7 +31,7 @@ import {
   type AvailableCliVersions,
   type CliManageInfo,
   type CliManageProgressEvent,
-} from "@/native/cli_manage";
+} from "@/native/cliManage";
 import { notifyCliConfigChanged } from "@/features/engine-config/channels/providers";
 import { engineName } from "@/features/engine-config/channels/engines";
 import { errorText } from "@/shared/lib/format";

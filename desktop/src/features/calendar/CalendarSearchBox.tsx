@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { SearchField, parseDateQuery, serverNow, type DayString } from "@misty/ui";
+import { SearchField, parseDateQuery, serverNow, type DayString } from "@misty-ui/desktop";
 
 /** The search over the calendar's sidebar. Enter on a date goes to it. */
 export function CalendarSearchBox({

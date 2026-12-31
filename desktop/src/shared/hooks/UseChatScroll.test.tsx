@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ComposerDock } from "@misty/ui";
-import { readChatScroll } from "./chat_scroll_memory";
-import { useChatScroll } from "./use_chat_scroll";
+import { ComposerDock } from "@misty-ui/desktop";
+import { readChatScroll } from "./chatScrollMemory";
+import { useChatScroll } from "./useChatScroll";
 
 function Chat({ channel, visible = true }: { channel: string; visible?: boolean }) {
   const { scrollRef, onScroll } = useChatScroll({ memoryKey: channel, ready: true, size: 1 });

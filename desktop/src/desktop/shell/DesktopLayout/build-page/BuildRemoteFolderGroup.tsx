@@ -10,10 +10,10 @@ import {
   Text,
   Tooltip,
   NavGroupHeading,
-} from "@misty/ui";
-import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+} from "@misty-ui/desktop";
+import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import type { UnifiedSessionStatus } from "@/features/sessions";
-import type { BuildThread } from "./build_threads";
+import type { BuildThread } from "./buildThreads";
 import { BuildThreadRow, StatusDot } from "./BuildThreadRow";
 
 export interface RemoteBuildFolderGroupData {

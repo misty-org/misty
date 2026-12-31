@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Text, VoiceModelControl } from "@misty/ui";
+import { Button, Text, VoiceModelControl } from "@misty-ui/desktop";
 import { whisperServerAPI, type WhisperServerStatus } from "@/features/buddy";
 import { DesktopSettingsRow as Row, openSettings } from "@/features/settings";
 import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
@@ -10,7 +10,7 @@ import {
   readModels,
   useModelDownload,
   type VoiceModel,
-} from "@/native/speech_models";
+} from "@/native/speechModels";
 
 interface Catalog {
   status: WhisperServerStatus;

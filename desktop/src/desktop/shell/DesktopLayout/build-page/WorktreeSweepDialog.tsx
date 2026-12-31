@@ -7,18 +7,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@misty/ui";
-import { useBuildThreads } from "./build_threads";
-import { useRepositoryRegistry } from "./repository_registry";
+} from "@misty-ui/desktop";
+import { useBuildThreads } from "./buildThreads";
+import { useRepositoryRegistry } from "./repositoryRegistry";
 import { useWorkspaceCatalog } from "./workspaces/catalog";
-import { useWorkspaceFolders } from "./workspaces/workspace_folder";
+import { useWorkspaceFolders } from "./workspaces/workspaceFolder";
 import {
   inspectWorktreeInventory,
   sweepRemoveWorktreeItem,
   type RepoWorktreeGroup,
   type WorktreeItemView,
-} from "./worktree_inventory";
-import { trustWorktreeSettle } from "./worktree_settle";
+} from "./worktreeInventory";
+import { trustWorktreeSettle } from "./worktreeSettle";
 import {
   SweepReviewStep,
   SweepRunningStep,

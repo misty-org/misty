@@ -13,11 +13,11 @@ import {
   ListRow,
   Text,
   notify,
-} from "@misty/ui";
-import { engineOn, firstBotCard } from "@misty/work/bots/bot_setup";
-import { createScheduledBotWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
-import { createBot } from "./bot_cards";
-import { useComputers } from "./use_computers";
+} from "@misty-ui/desktop";
+import { engineOn, firstBotCard } from "@misty/work/bots/botSetup";
+import { createScheduledBotWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflowFiles";
+import { createBot } from "./botCards";
+import { useComputers } from "./useComputers";
 import type { StoredBotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
 

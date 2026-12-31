@@ -8,12 +8,12 @@ import {
   NavRowLabel,
   Pressable,
   RowItem,
-} from "@misty/ui";
-import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+} from "@misty-ui/desktop";
+import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import { useSideQuestionStore } from "@/features/agents/transcript";
 import { SyncStatusDot } from "@/features/sync";
-import type { BuildSidebarThreadNode } from "./build_thread_tree";
-import type { BuildThread } from "./build_threads";
+import type { BuildSidebarThreadNode } from "./buildThreadTree";
+import type { BuildThread } from "./buildThreads";
 import { BuildThreadCard } from "./BuildThreadCard";
 import { BuildThreadRow, deepestLevel, rowIndent, StatusDot } from "./BuildThreadRow";
 import { engineIcon } from "./workspaces/WorkspaceEngineIcon";
@@ -99,7 +99,8 @@ export const BuildSideChatItem = memo(function BuildSideChatItem({
   const side = useSideQuestionStore((state) => state.byConversation[conversationId]);
   if (!side?.open) return null;
   const latest = side.exchanges.at(-1);
-  const label = latest?.question.trim() || side.pendingQuestion?.trim() || "Side chat";
+  const label =
+    latest?.question.trim() || side.pendingQuestion?.trim() || side.helper?.title || "Side chat";
   const working = side.exchanges.some((item) => item.status === "running");
 
   return (

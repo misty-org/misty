@@ -1,4 +1,4 @@
-import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
+import type { GlobalAiMessage } from "@misty/work/conversation/conversationTypes";
 import {
   Checkbox,
   ConfirmDeleteDialog,
@@ -10,7 +10,7 @@ import {
   Text,
   notify,
   type MessageTool,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   ArrowUp,
   Copy,
@@ -36,7 +36,7 @@ import {
 import {
   buildPromptLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
-} from "@misty/work/conversation/prompt_link";
+} from "@misty/work/conversation/promptLink";
 import {
   ensureReadAloudProbed,
   stopReadAloud,
@@ -44,7 +44,7 @@ import {
   toggleReadAloud,
   useIsReadingMessage,
   useReadAloudAvailable,
-} from "./read_aloud";
+} from "./readAloud";
 
 export interface TurnTruncatePreview {
   /** Number of turns strictly after the target turn that will also be removed. */

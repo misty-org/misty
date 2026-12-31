@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
@@ -273,16 +274,63 @@ async fn download(app: &AppHandle, mut update: Update) -> Result<(), String> {
     Ok(())
 }
 
+/// What the updater can open. A Mac's update comes as `.tar.xz`, about a quarter smaller than gzip, and the updater only opens
+/// gzip, so the system's own `tar` repacks it. Its signature was checked when it was downloaded.
+#[cfg(target_os = "macos")]
+fn installable(update: &[u8]) -> Result<Cow<'_, [u8]>, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    const XZ: &[u8] = b"\xFD7zXZ\0";
+    if !update.starts_with(XZ) {
+        return Ok(Cow::Borrowed(update));
+    }
+    let mut tar = Command::new("/usr/bin/tar")
+        .args(["-czf", "-", "--options", "gzip:compression-level=1", "@-"])
+        .env("COPYFILE_DISABLE", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(text)?;
+    let mut input = tar.stdin.take().ok_or("The update couldn't be opened.")?;
+    let (sent, unpacked) = std::thread::scope(|scope| {
+        let sending = scope.spawn(move || input.write_all(update));
+        let unpacked = tar.wait_with_output();
+        (sending.join(), unpacked)
+    });
+    let unpacked = unpacked.map_err(text)?;
+    if !unpacked.status.success() || !matches!(sent, Ok(Ok(()))) {
+        let reason = String::from_utf8_lossy(&unpacked.stderr);
+        return Err(format!("The update couldn't be opened. {}", reason.trim()));
+    }
+    Ok(Cow::Owned(unpacked.stdout))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn installable(update: &[u8]) -> Result<Cow<'_, [u8]>, String> {
+    Ok(Cow::Borrowed(update))
+}
+
 #[tauri::command]
-pub fn app_self_update_install(webview: tauri::Webview, app: AppHandle) -> Result<(), String> {
+pub async fn app_self_update_install(
+    webview: tauri::Webview,
+    app: AppHandle,
+) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only the main workspace can restart Misty".into());
     }
     let Some(pending) = lock(&PENDING).take() else {
         return Err("There's no update ready yet.".into());
     };
-    if let Err(error) = pending.update.install(&pending.bytes) {
-        let error = text(error);
+    let (pending, installed) = tauri::async_runtime::spawn_blocking(move || {
+        let installed = installable(&pending.bytes)
+            .and_then(|update| pending.update.install(update).map_err(text));
+        (pending, installed)
+    })
+    .await
+    .map_err(text)?;
+    if let Err(error) = installed {
         *lock(&PENDING) = Some(pending);
         return Err(error);
     }

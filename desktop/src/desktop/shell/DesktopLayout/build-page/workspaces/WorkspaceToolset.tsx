@@ -1,12 +1,12 @@
 import type { ComponentProps, ReactNode } from "react";
-import type { WorkspaceEntry } from "@misty/ui";
+import type { WorkspaceEntry } from "@misty-ui/desktop";
 import type { WorkspaceTools } from "@/features/agents";
-import { PortsPane, type PortShellRef } from "@/features/agents/tool_host";
+import { PortsPane, type PortShellRef } from "@/features/agents/toolHost";
 import { SimulatorSection } from "@/features/devices/hub";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { WorkspaceChangesPane } from "./WorkspaceChangesPane";
 import { UnlinkedFolder, WorkspaceFilesPane } from "./WorkspaceFilesPane";
-import type { useVerifiedFolder } from "./workspace_folder";
+import type { useVerifiedFolder } from "./workspaceFolder";
 
 type FilesPane = ComponentProps<typeof WorkspaceFilesPane>;
 

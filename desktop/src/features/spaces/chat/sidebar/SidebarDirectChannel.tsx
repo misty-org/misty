@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CountMark, NavRow, NavRowLabel, PresenceFace } from "@misty/ui";
+import { CountMark, NavRow, NavRowLabel, PresenceFace } from "@misty-ui/desktop";
 import {
   ChatAvatar,
   conversationName,
@@ -8,8 +8,8 @@ import {
   useSpacesStore,
   type SpaceConversation,
 } from "@/features/spaces";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { useAccountPresence } from "@/shared/lib/account_presence";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
+import { useAccountPresence } from "@/shared/lib/accountPresence";
 import { faceSlotClass } from "./styles";
 
 export function SidebarDirectChannel(props: {

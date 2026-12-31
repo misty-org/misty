@@ -11,14 +11,14 @@ import {
   RowTools,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   removeSwarmNote,
   setSwarmNote,
   swarmNotes,
   type SwarmNote,
 } from "@misty/work/build/swarms";
-import { useSavedText, useSwarmAction, useSwarmRead, type SwarmPlace } from "./use_swarms";
+import { useSavedText, useSwarmAction, useSwarmRead, type SwarmPlace } from "./useSwarms";
 
 const MOST = 2_000;
 

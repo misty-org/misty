@@ -1,4 +1,4 @@
-import { imageTitle, readImageTitle } from "@misty/work/tasks/task_writing";
+import { imageTitle, readImageTitle } from "@misty/work/tasks/taskWriting";
 import type { Written } from "@/library/edit/markdown";
 
 /** Puts something on lines of its own, with the caret after it or where `at` says it goes. */

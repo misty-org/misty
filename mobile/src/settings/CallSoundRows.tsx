@@ -1,7 +1,7 @@
-import type { CallSound } from "@misty/work/calls/call_home";
-import { RowGroup, SectionHeading, SwitchRow } from "@misty/ui-native";
+import type { CallSound } from "@misty/work/calls/callHome";
+import { RowGroup, SectionHeading, SwitchRow } from "@misty-ui/mobile";
 import { View } from "react-native";
-import { callSoundNames, useCallSounds } from "@/calls/call_sounds";
+import { callSoundNames, useCallSounds } from "@/calls/callSounds";
 
 /** The sounds of a call, each on or off. */
 export function CallSoundRows() {
@@ -11,7 +11,12 @@ export function CallSoundRows() {
       <SectionHeading title="Call sounds" />
       <RowGroup>
         {(Object.keys(callSoundNames) as CallSound[]).map((sound) => (
-          <SwitchRow key={sound} label={callSoundNames[sound]} on={!off.includes(sound)} onChange={(on) => setOn(sound, on)} />
+          <SwitchRow
+            key={sound}
+            label={callSoundNames[sound]}
+            on={!off.includes(sound)}
+            onChange={(on) => setOn(sound, on)}
+          />
         ))}
       </RowGroup>
     </View>

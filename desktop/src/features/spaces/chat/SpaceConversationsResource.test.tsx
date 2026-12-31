@@ -2,7 +2,7 @@ import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
 import {
   applySpaceChatReadMarker,
   markSpaceChatReadLocally,
@@ -13,7 +13,7 @@ import {
   useSpaceChannelCategoryList,
   useSpaceConversationList,
   useSpaceEveryoneUnread,
-} from "./space_conversations_resource";
+} from "./spaceConversationsResource";
 
 const api = vi.hoisted(() => ({ conversations: vi.fn() }));
 

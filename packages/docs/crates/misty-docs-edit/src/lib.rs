@@ -1478,7 +1478,7 @@ impl EditError {
     /// variant has one.
     ///
     /// The `refused: ` prefix is the host's marker for "already explained, pass
-    /// it through verbatim" (misty-ui's `docs/src/edit_errors.ts`), the same
+    /// it through verbatim" (misty-ui's `desktop/docs/src/edit_errors.ts`), the same
     /// contract [`crate::breaks::BreakRefusal::reason`] uses. Every other variant is
     /// internal vocabulary the host must translate, and returns `None`.
     ///

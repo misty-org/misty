@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, type ReactNode } from "react";
-import { Portal, Surface, ViewHeader, ViewportLayer } from "@misty/ui";
+import { Portal, Surface, ViewHeader, ViewportLayer } from "@misty-ui/desktop";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 function setWindowFullscreen(on: boolean) {

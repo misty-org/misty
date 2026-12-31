@@ -1,8 +1,27 @@
-import { formatCount, modelCost, modelFacts, usageSummary, type UsageChartMetric } from "@misty/ui/usage";
-import { askApp } from "@misty/work/host/app_requests";
-import { limitProviderNames, type LimitProviderId } from "@misty/work/usage/provider_usage";
-import { unpackReport, usagePeriods, type UsagePeriod } from "@misty/work/usage/usage_requests";
-import { AgentLogo, Button, ChoiceGroup, EmptyState, GroupRow, Notice, Press, RowGroup, SectionHeading, SeriesDot, Text, UsageChart } from "@misty/ui-native";
+import {
+  formatCount,
+  modelCost,
+  modelFacts,
+  usageSummary,
+  type UsageChartMetric,
+} from "@misty-ui/shared/usage";
+import { askApp } from "@misty/work/host/appRequests";
+import { limitProviderNames, type LimitProviderId } from "@misty/work/usage/providerUsage";
+import { unpackReport, usagePeriods, type UsagePeriod } from "@misty/work/usage/usageRequests";
+import {
+  AgentLogo,
+  Button,
+  ChoiceGroup,
+  EmptyState,
+  GroupRow,
+  Notice,
+  Press,
+  RowGroup,
+  SectionHeading,
+  SeriesDot,
+  Text,
+  UsageChart,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMemo, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, Share, View } from "react-native";
@@ -15,7 +34,13 @@ import type { Pages } from "@/shell/pages";
 import { Limits } from "./Limits";
 
 type Shown = "limits" | UsageChartMetric;
-type PageProps = { computer: Computer | undefined; line?: string; choose: () => void; onBack: () => void; over: ReactNode };
+type PageProps = {
+  computer: Computer | undefined;
+  line?: string;
+  choose: () => void;
+  onBack: () => void;
+  over: ReactNode;
+};
 
 const nameOf = (id: string) => limitProviderNames[id as LimitProviderId] ?? id;
 
@@ -57,22 +82,50 @@ function LimitsPage({ computer, line, choose, onBack, over }: PageProps) {
       await askAgain(computer.id, "usage.limits", {});
     });
   return (
-    <AskedPage title="Usage" line={line} onPress={choose} onBack={onBack} over={over} label="Reading usage" computer={computer} nowhere="None of your computers has Misty yet" asked={asked} problem={problem}>
+    <AskedPage
+      title="Usage"
+      line={line}
+      onPress={choose}
+      onBack={onBack}
+      over={over}
+      label="Reading usage"
+      computer={computer}
+      nowhere="None of your computers has Misty yet"
+      asked={asked}
+      problem={problem}
+    >
       {({ providers }) => (
         <ScrollView
           className="flex-1"
           contentContainerClassName="w-full max-w-3xl self-center gap-3 pt-3"
           contentContainerStyle={{ paddingBottom: bottom + 18 }}
-          refreshControl={<RefreshControl refreshing={doing === "refresh"} onRefresh={() => void ask("refresh", { refresh: true })} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={doing === "refresh"}
+              onRefresh={() => void ask("refresh", { refresh: true })}
+            />
+          }
         >
-          <Limits providers={providers} computer={computer?.name ?? "that computer"} doing={doing} onCheck={(check) => ask(check, { check })} />
+          <Limits
+            providers={providers}
+            computer={computer?.name ?? "that computer"}
+            doing={doing}
+            onCheck={(check) => ask(check, { check })}
+          />
         </ScrollView>
       )}
     </AskedPage>
   );
 }
 
-function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps & { metric: UsageChartMetric }) {
+function HistoryPage({
+  computer,
+  line,
+  choose,
+  onBack,
+  over,
+  metric,
+}: PageProps & { metric: UsageChartMetric }) {
   const [days, setDays] = useState<UsagePeriod>(7);
   const asked = useAsked(computer?.online ? computer.id : undefined, "usage.history", { days });
   const [hidden, setHidden] = useState<string[]>([]);
@@ -81,20 +134,41 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
   const { bottom } = useSafeAreaInsets();
   const packed = asked.answer?.report;
   const report = useMemo(() => packed && unpackReport(packed), [packed]);
-  const visible = useMemo(() => report?.providers.filter((id) => !hidden.includes(id)) ?? [], [report, hidden]);
+  const visible = useMemo(
+    () => report?.providers.filter((id) => !hidden.includes(id)) ?? [],
+    [report, hidden],
+  );
   const period = (
     <View className="gap-2">
       {over}
       <View className="px-3">
-        <ChoiceGroup label="How far back" value={`${days}` as const} options={usagePeriods} onChange={(value) => setDays(Number(value) as UsagePeriod)} />
+        <ChoiceGroup
+          label="How far back"
+          value={`${days}` as const}
+          options={usagePeriods}
+          onChange={(value) => setDays(Number(value) as UsagePeriod)}
+        />
       </View>
     </View>
   );
   return (
-    <AskedPage title="Usage" line={line} onPress={choose} onBack={onBack} over={period} label="Reading usage" computer={computer} nowhere="None of your computers has Misty yet" asked={asked}>
+    <AskedPage
+      title="Usage"
+      line={line}
+      onPress={choose}
+      onBack={onBack}
+      over={period}
+      label="Reading usage"
+      computer={computer}
+      nowhere="None of your computers has Misty yet"
+      asked={asked}
+    >
       {({ truncated }) => {
         if (!report) return null;
-        const { models, priced, headline, beside, runs, savings, unpricedNote } = usageSummary(report, metric);
+        const { models, priced, headline, beside, runs, savings, unpricedNote } = usageSummary(
+          report,
+          metric,
+        );
         const shownModels = models.filter((model) => visible.includes(model.provider));
         return (
           <ScrollView
@@ -111,14 +185,31 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
               />
             }
           >
-            {truncated ? <Notice message="Showing the latest 50,000 runs in the last 90 days." className="mx-3" /> : null}
+            {truncated ? (
+              <Notice
+                message="Showing the latest 50,000 runs in the last 90 days."
+                className="mx-3"
+              />
+            ) : null}
             {report.totals.records ? (
               <>
                 <View className="gap-0.5 px-4">
-                  <Text size="title" tone="bright" weight="semibold" className="tabular-nums">{headline}</Text>
-                  <Text tone="muted" className="tabular-nums">{beside}, {runs}</Text>
-                  {savings ? <Text size="meta" tone="done" className="tabular-nums">{savings}</Text> : null}
-                  {unpricedNote ? <Text size="meta" tone="muted">{unpricedNote}</Text> : null}
+                  <Text size="title" tone="bright" weight="semibold" className="tabular-nums">
+                    {headline}
+                  </Text>
+                  <Text tone="muted" className="tabular-nums">
+                    {beside}, {runs}
+                  </Text>
+                  {savings ? (
+                    <Text size="meta" tone="done" className="tabular-nums">
+                      {savings}
+                    </Text>
+                  ) : null}
+                  {unpricedNote ? (
+                    <Text size="meta" tone="muted">
+                      {unpricedNote}
+                    </Text>
+                  ) : null}
                 </View>
                 {report.providers.length > 1 ? (
                   <View className="flex-row flex-wrap gap-1 px-3">
@@ -133,7 +224,9 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
                           accessibilityState={{ checked: on }}
                           wash="rounded-lg bg-row-active"
                           className={`min-h-9 flex-row items-center gap-2 rounded-lg px-2.5 ${on ? "bg-row-hover" : "opacity-50"}`}
-                          onPress={() => setHidden(on ? [...hidden, id] : hidden.filter((each) => each !== id))}
+                          onPress={() =>
+                            setHidden(on ? [...hidden, id] : hidden.filter((each) => each !== id))
+                          }
                         >
                           <SeriesDot index={index} />
                           <Text size="meta">{nameOf(id)}</Text>
@@ -143,7 +236,15 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
                   </View>
                 ) : null}
                 {visible.length && (metric === "tokens" || priced) ? (
-                  <View className="px-4"><UsageChart key={days} report={report} providers={visible} metric={metric} label={nameOf} /></View>
+                  <View className="px-4">
+                    <UsageChart
+                      key={days}
+                      report={report}
+                      providers={visible}
+                      metric={metric}
+                      label={nameOf}
+                    />
+                  </View>
                 ) : null}
                 {shownModels.length ? (
                   <View>
@@ -167,7 +268,9 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
                               <View className="flex-row flex-wrap gap-y-2 px-2.5 pt-1 pb-3">
                                 {modelFacts(model).map(([name, value]) => (
                                   <View key={name} accessible className="w-1/2 pr-2">
-                                    <Text size="meta" tone="muted">{name}</Text>
+                                    <Text size="meta" tone="muted">
+                                      {name}
+                                    </Text>
                                     <Text className="tabular-nums">{value}</Text>
                                   </View>
                                 ))}
@@ -190,7 +293,12 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
                       const lines = [
                         `Misty Usage (${days}d on ${computer?.name ?? "computer"})`,
                         `${headline} (${runs} runs)`,
-                        ...shownModels.slice(0, 5).map((m) => `- ${m.model}: ${formatCount(m.totalTokens)} tokens ${modelCost(m)}`),
+                        ...shownModels
+                          .slice(0, 5)
+                          .map(
+                            (m) =>
+                              `- ${m.model}: ${formatCount(m.totalTokens)} tokens ${modelCost(m)}`,
+                          ),
                       ];
                       void Share.share({ message: lines.join("\n") }).catch(() => undefined);
                     }}

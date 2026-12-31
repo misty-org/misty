@@ -1,19 +1,35 @@
-import { afterSheet, BottomSheet, Button, FileKindMark, OptionRow, SearchField, Text } from "@misty/ui-native";
-import { artifactTypeLabel, libraryMatches } from "@misty/work/files/library_list";
-import { libraryExportLimit, zipEntryName, zipFile } from "@misty/work/files/zip_file";
+import {
+  afterSheet,
+  BottomSheet,
+  Button,
+  FileKindMark,
+  OptionRow,
+  SearchField,
+  Text,
+} from "@misty-ui/mobile";
+import { artifactTypeLabel, libraryMatches } from "@misty/work/files/libraryList";
+import { libraryExportLimit, zipEntryName, zipFile } from "@misty/work/files/zipFile";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { reasonOf } from "@/model/reason";
-import { latest } from "@/model/library_store";
-import type { LibraryFile } from "@/model/library_types";
-import { bytesOf } from "@/model/space_files";
+import { latest } from "@/model/libraryStore";
+import type { LibraryFile } from "@/model/libraryTypes";
+import { bytesOf } from "@/model/spaceFiles";
 import { contentsOf } from "./contents";
 import { kindOf, sizeText } from "./kinds";
 
 /** Picks files of the Library and hands them on as one ZIP. */
-export function LibraryZipSheet({ files, open, onClose }: { files: LibraryFile[]; open: boolean; onClose: () => void }) {
+export function LibraryZipSheet({
+  files,
+  open,
+  onClose,
+}: {
+  files: LibraryFile[];
+  open: boolean;
+  onClose: () => void;
+}) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [done, setDone] = useState<number>();
@@ -21,7 +37,9 @@ export function LibraryZipSheet({ files, open, onClose }: { files: LibraryFile[]
   /** The packing that is wanted. Closing the sheet leaves it behind. */
   const wanted = useRef(0);
   const needle = query.trim().toLocaleLowerCase();
-  const shown = files.filter((file) => libraryMatches({ name: file.name, mime: file.mime ?? "" }, needle));
+  const shown = files.filter((file) =>
+    libraryMatches({ name: file.name, mime: file.mime ?? "" }, needle),
+  );
   const chosen = files.filter((file) => picked.has(file.id));
   const total = chosen.reduce((sum, file) => sum + latest(file).size, 0);
   const blocked = chosen.length > libraryExportLimit.count || total > libraryExportLimit.bytes;
@@ -78,7 +96,11 @@ export function LibraryZipSheet({ files, open, onClose }: { files: LibraryFile[]
       title="Download files as ZIP"
       footer={
         <View className="gap-2 px-3 pt-3">
-          {problem || blocked ? <Text size="meta" tone="danger" className="px-1">{problem ?? "Choose fewer files or a smaller total size."}</Text> : null}
+          {problem || blocked ? (
+            <Text size="meta" tone="danger" className="px-1">
+              {problem ?? "Choose fewer files or a smaller total size."}
+            </Text>
+          ) : null}
           <View className="flex-row gap-2">
             <Button size="lg" variant="quiet" label="Cancel" onPress={close} className="flex-1" />
             <Button
@@ -93,14 +115,30 @@ export function LibraryZipSheet({ files, open, onClose }: { files: LibraryFile[]
         </View>
       }
     >
-      <Text size="meta" tone="muted" className="px-4 pb-2">Select up to 100 files totaling 32 MB.</Text>
-      <SearchField label="Search by name or type" value={query} onChangeText={setQuery} editable={!busy} className="mx-3 mb-2" />
+      <Text size="meta" tone="muted" className="px-4 pb-2">
+        Select up to 100 files totaling 32 MB.
+      </Text>
+      <SearchField
+        label="Search by name or type"
+        value={query}
+        onChangeText={setQuery}
+        editable={!busy}
+        className="mx-3 mb-2"
+      />
       <OptionRow
         many
         label={`${chosen.length} selected (${sizeText(total)})`}
         selected={all}
         disabled={busy || !shown.length}
-        onPress={() => pick(new Set(all ? [...picked].filter((id) => !shown.some((file) => file.id === id)) : [...picked, ...shown.map((file) => file.id)]))}
+        onPress={() =>
+          pick(
+            new Set(
+              all
+                ? [...picked].filter((id) => !shown.some((file) => file.id === id))
+                : [...picked, ...shown.map((file) => file.id)],
+            ),
+          )
+        }
       />
       {shown.map((file) => (
         <OptionRow
@@ -114,7 +152,11 @@ export function LibraryZipSheet({ files, open, onClose }: { files: LibraryFile[]
           onPress={() => toggle(file.id)}
         />
       ))}
-      {shown.length ? null : <Text tone="muted" className="px-4 pt-6 text-center">No matching files</Text>}
+      {shown.length ? null : (
+        <Text tone="muted" className="px-4 pt-6 text-center">
+          No matching files
+        </Text>
+      )}
     </BottomSheet>
   );
 }

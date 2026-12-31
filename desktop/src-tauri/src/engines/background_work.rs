@@ -4,17 +4,11 @@
 //! - What the chat waits for and its loop, kept by the background program (`host::build::chats`)
 //! - Active Misty wakes stored in `<host_dir>/misty.db` (`local_wake_events`)
 //! - Running workflows linked to this conversation via `ClientMessage::Workflows`
-//! - Native subagent continuation (`subagent_continue_prepare`) using captured child
-//!   session/thread IDs when available.
 
-use std::collections::HashMap;
-use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use misty_agents::engine::adapter::NativeSession;
 use misty_agents::engine::hosted::{
     Call, HostedBackgroundSnapshot, TrackedBackgroundTask, TrackedScheduledJob,
-    TrackedSubagentSession,
 };
 use misty_core::protocol::{ClientMessage, EngineInfo, Reply};
 use misty_core::storage::store::Store;
@@ -24,8 +18,7 @@ use tauri::{AppHandle, Manager as _, State, Webview};
 
 use crate::app::runtime::MistyRuntime;
 
-use super::store;
-use super::thread_turns::{self, PendingNativeResume};
+use super::thread_turns;
 
 #[path = "managed_commands.rs"]
 mod managed_commands;
@@ -138,7 +131,6 @@ pub struct BackgroundWorkSnapshot {
     pub scheduled_jobs: Vec<BackgroundScheduledJobItem>,
     pub wakes: Vec<BackgroundWakeItem>,
     pub workflows: Vec<BackgroundWorkflowItem>,
-    pub subagent_sessions: HashMap<String, String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -150,31 +142,6 @@ pub struct StopAllBackgroundResult {
     pub cancelled_wakes: usize,
     pub stopped_workflows: usize,
     pub total_stopped: usize,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SubagentContinueRequest {
-    pub source_conversation_id: String,
-    pub target_conversation_id: String,
-    pub engine: String,
-    pub folder: String,
-    pub subagent_id: String,
-    #[serde(default)]
-    pub subagent_session_id: Option<String>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SubagentContinueResult {
-    /// `"subagent_native_fork"` when a child subagent session/thread ID was captured and persisted
-    /// as a deferred native fork on `target_conversation_id`, or `"fallback"` when the caller
-    /// should fall back to parent `thread_fork_prepare` / seeded transcript continuation.
-    pub mode: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub native_session_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
 }
 
 fn matches_conversation(info: &EngineInfo, account: &str, conversation_id: &str) -> bool {
@@ -528,11 +495,6 @@ pub async fn background_work_list(
                 for job in hosted.scheduled_jobs {
                     snapshot.scheduled_jobs.push(map_scheduled_job(job));
                 }
-                for (sub_id, entry) in hosted.subagent_sessions {
-                    if !entry.session_id.is_empty() {
-                        snapshot.subagent_sessions.insert(sub_id, entry.session_id);
-                    }
-                }
             }
         }
     }
@@ -828,142 +790,4 @@ pub async fn background_work_stop_all(
         + result.stopped_workflows;
 
     Ok(result)
-}
-
-fn is_remote_folder(folder: &str) -> bool {
-    folder.starts_with("device:") || folder.starts_with("ssh:")
-}
-
-#[tauri::command]
-pub async fn subagent_continue_prepare(
-    webview: Webview,
-    state: State<'_, MistyRuntime>,
-    request: SubagentContinueRequest,
-) -> Result<SubagentContinueResult, String> {
-    let account = thread_turns::window_account(&webview)?;
-    let owner = account.clone();
-    let _ = super::chat_folder::folder_name(&request.source_conversation_id)?;
-    let _ = super::chat_folder::folder_name(&request.target_conversation_id)?;
-    if request.source_conversation_id == request.target_conversation_id {
-        return Err("A continued subagent chat must have its own ID.".into());
-    }
-
-    let engine = request.engine.trim().to_owned();
-    if engine != "claude" && engine != "codex" {
-        return Ok(SubagentContinueResult {
-            mode: "fallback",
-            native_session_id: None,
-            note: Some(
-                "Only Claude and Codex subagents support native session continuation.".into(),
-            ),
-        });
-    }
-
-    if is_remote_folder(&request.folder) {
-        return Ok(SubagentContinueResult {
-            mode: "fallback",
-            native_session_id: None,
-            note: Some(
-                "Continuing subagent from its captured transcript on remote folders.".into(),
-            ),
-        });
-    }
-
-    let db = state.environment.store();
-    {
-        let db_clone = db.clone();
-        let target_conv = request.target_conversation_id.clone();
-        let _ = tokio::task::spawn_blocking(move || {
-            thread_turns::clear_pending_resume(&db_clone, &target_conv);
-        })
-        .await;
-    }
-
-    if !request.folder.is_empty() {
-        let db_clone = db.clone();
-        let account_clone = account.clone();
-        let folder = request.folder.clone();
-        tokio::task::spawn_blocking(move || -> Result<(), String> {
-            let path = Path::new(&folder);
-            if !path.is_absolute()
-                || !store::is_linked(&db_clone, &account_clone, path).unwrap_or(false)
-            {
-                return Err("Only linked folders can be used to continue a subagent.".into());
-            }
-            Ok(())
-        })
-        .await
-        .map_err(|error| error.to_string())??;
-    }
-
-    let mut captured_session = request
-        .subagent_session_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(str::to_owned);
-
-    if captured_session.is_none() && !request.subagent_id.trim().is_empty() {
-        let sessions = find_live_sessions(&account, &request.source_conversation_id).await;
-        for info in sessions.into_iter().filter(|info| info.engine == engine) {
-            if let Ok(value) = engine_call(
-                &info.session,
-                Call::SubagentSession {
-                    subagent_id: request.subagent_id.clone(),
-                },
-            )
-            .await
-            {
-                if let Ok(Some(found)) =
-                    serde_json::from_value::<Option<TrackedSubagentSession>>(value)
-                {
-                    if !found.session_id.trim().is_empty() {
-                        captured_session = Some(found.session_id);
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    let Some(child_session_id) = captured_session else {
-        return Ok(SubagentContinueResult {
-            mode: "fallback",
-            native_session_id: None,
-            note: None,
-        });
-    };
-
-    let pending = PendingNativeResume {
-        account: account.clone(),
-        engine,
-        folder: request.folder.clone(),
-        session: NativeSession {
-            session_id: child_session_id.clone(),
-            last_turn: None,
-            last_message: None,
-            fork: true,
-        },
-        rollback_before_turn: None,
-    };
-
-    {
-        let db_clone = db.clone();
-        let target_conv = request.target_conversation_id.clone();
-        tokio::task::spawn_blocking(move || {
-            thread_turns::write_pending_resume(&db_clone, &target_conv, &pending)
-        })
-        .await
-        .map_err(|error| error.to_string())??;
-    }
-
-    if thread_turns::window_account(&webview)? != owner {
-        return Err("This thread isn't yours.".into());
-    }
-
-    Ok(SubagentContinueResult {
-        mode: "subagent_native_fork",
-        native_session_id: Some(child_session_id),
-        note: None,
-    })
 }

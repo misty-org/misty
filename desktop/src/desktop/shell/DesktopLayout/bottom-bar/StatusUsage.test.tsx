@@ -17,20 +17,20 @@ vi.mock("@/features/app-windows", () => ({
     read({ identity: { spaceId: world.space } }),
   setBrowserWebviewsSuspended: world.suspend,
 }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/shell_modes", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/shellModes", () => ({
   useNavigationOwner: () => ({ account: "local", profile: world.profile, windowId: "one" }),
 }));
 vi.mock("@/features/settings", () => ({
   openSettings: world.settings,
   useSettingsStore: { getState: () => ({ shortcuts: null }) },
 }));
-vi.mock("@/shared/lib/hub_route", () => ({ openHubSection: world.settings }));
+vi.mock("@/shared/lib/hubRoute", () => ({ openHubSection: world.settings }));
 vi.mock("@/shared/shortcuts/bindings", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   detectShortcutPlatform: () => "macos" as const,
 }));
 vi.mock("@/native/invoke", () => ({ invoke: world.read }));
-vi.mock("@/shared/platform/native_invoke", () => ({
+vi.mock("@/shared/platform/nativeInvoke", () => ({
   invoke: async (command: string, args: { document?: unknown }) => {
     if (command === "settings_session_state") return { revision: 0, state: world.persisted };
     if (command === "settings_session_commit") world.persisted = args.document;

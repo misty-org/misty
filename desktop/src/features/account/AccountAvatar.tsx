@@ -4,11 +4,11 @@ import {
   useNativeSessionStore,
   useUserStore,
 } from "@/features/account";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatar_palette";
-import { Avatar, AvatarFallback, AvatarImage, cn, type AvatarSize } from "@misty/ui";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
+import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatarPalette";
+import { Avatar, AvatarFallback, AvatarImage, cn, type AvatarSize } from "@misty-ui/desktop";
 import { useShallow } from "zustand/react/shallow";
-import { emailName, initialsForProfile } from "./account_menu_text";
+import { emailName, initialsForProfile } from "./accountMenuText";
 
 export function useAccountFace(portraitSlot?: number | null) {
   const currentUser = useNativeSessionStore((state) => state.status?.currentUser ?? null);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppWindow, RotateCw } from "lucide-react";
-import { Button, CodeBlock, Disclosure, PaneLoading, Surface, Text } from "@misty/ui";
+import { Button, CodeBlock, Disclosure, PaneLoading, Surface, Text } from "@misty-ui/desktop";
 import type {
   McpAppResourceMeta,
   McpAppTool,
@@ -8,7 +8,7 @@ import type {
   McpCallToolResult,
   McpReadResourceResult,
 } from "@misty/runtime/mcp-apps";
-import type { ItemOf } from "@misty/work/turns/turn_item_types";
+import type { ItemOf } from "@misty/work/turns/turnItemTypes";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { McpAppSandboxFrame } from "./McpAppSandboxFrame";

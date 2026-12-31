@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { TextInput, type TextInputInstance } from "react-native";
-import { useFreshKeyboard } from "./fresh_keyboard";
+import { useFreshKeyboard } from "./freshKeyboard";
 
 /**
  * The words around the caret, and what is selected of them. A new `key` is another piece of text. When

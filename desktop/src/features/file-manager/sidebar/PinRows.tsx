@@ -26,7 +26,7 @@ import {
   RenameItemDialog,
   Text,
   usePointerReorder,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { sourcesAPI, type SourcePlaces } from "@/features/file-access";
 import { CopiesDialog } from "@/features/file-manager/dialogs/CopiesDialog";
 import { EverywhereDuplicatesDialog } from "@/features/file-manager/dialogs/EverywhereDuplicatesDialog";
@@ -34,9 +34,9 @@ import { KeepCopyDialog } from "@/features/file-manager/dialogs/KeepCopyDialog";
 import { LeftOutDialog } from "@/features/file-manager/dialogs/LeftOutDialog";
 import { SizesDialog } from "@/features/file-manager/dialogs/SizesDialog";
 import { messageOf } from "@/features/file-manager/format";
-import { useLeftOut } from "@/features/file-manager/views/left_out";
+import { useLeftOut } from "@/features/file-manager/views/leftOut";
 import { samePlace, type FilesPlace } from "@/features/file-manager/model";
-import { goPress, type GoTo } from "@/features/file-manager/tabs/new_tab_press";
+import { goPress, type GoTo } from "@/features/file-manager/tabs/newTabPress";
 import {
   askUnpin,
   movePin,

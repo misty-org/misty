@@ -1,15 +1,15 @@
 import { Fragment } from "react";
-import { NavGroupHeading, reorderIds, usePointerReorder } from "@misty/ui";
+import { NavGroupHeading, reorderIds, usePointerReorder } from "@misty-ui/desktop";
 import type { UnifiedSessionStatus } from "@/features/sessions";
-import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
-import { buildThreadPath, type BuildThread } from "./build_threads";
-import type { BuildSidebarThreadNode } from "./build_thread_tree";
-import { reorderPinnedBuildThreads } from "./build_thread_actions";
+import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
+import { buildThreadPath, type BuildThread } from "./buildThreads";
+import type { BuildSidebarThreadNode } from "./buildThreadTree";
+import { reorderPinnedBuildThreads } from "./buildThreadActions";
 import { BuildThreadRow } from "./BuildThreadRow";
 import { BuildSideChatItem, BuildThreadTreeBranch } from "./BuildSidebarTreeBranch";
 import { useSideQuestionStore } from "@/features/agents/transcript";
 import { archiveChats } from "./list/ArchiveChat";
-import type { LocalRepositoryEntry } from "./repository_registry";
+import type { LocalRepositoryEntry } from "./repositoryRegistry";
 
 /** The pinned chats, each with the agents it started, in the order the person gave them. */
 export function BuildPinnedThreads({

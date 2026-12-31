@@ -1,14 +1,24 @@
 import { inviteTyped } from "@misty/work/spaces/invitations";
-import type { SpaceInvitation } from "@misty/work/spaces/space_types";
-import { BottomSheet, Button, ButtonPair, Field, Notice } from "@misty/ui-native";
+import type { SpaceInvitation } from "@misty/work/spaces/spaceTypes";
+import { BottomSheet, Button, ButtonPair, Field, Notice } from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { spaceApi, useSpace } from "@/model/space_store";
+import { spaceApi, useSpace } from "@/model/spaceStore";
 
 /** Invites someone by email or username. Its link can be copied, in case the email doesn't come. */
-export function InviteSheet({ spaceId, open, onClose, onInvited }: { spaceId: string; open: boolean; onClose: () => void; onInvited?: () => void }) {
+export function InviteSheet({
+  spaceId,
+  open,
+  onClose,
+  onInvited,
+}: {
+  spaceId: string;
+  open: boolean;
+  onClose: () => void;
+  onInvited?: () => void;
+}) {
   const name = useSpace(spaceId)?.space.name ?? "this Space";
   const [who, setWho] = useState("");
   const [sent, setSent] = useState<{ who: string; invitation: SpaceInvitation }>();
@@ -39,8 +49,21 @@ export function InviteSheet({ spaceId, open, onClose, onInvited }: { spaceId: st
       title={`Invite to ${name}`}
       footer={
         <ButtonPair className="px-3 pt-4">
-          <Button size="lg" variant="quiet" label={sent ? "Done" : "Cancel"} disabled={Boolean(doing)} onPress={onClose} />
-          <Button size="lg" variant="primary" label="Invite" busy={doing === "invite"} disabled={!who.trim()} onPress={invite} />
+          <Button
+            size="lg"
+            variant="quiet"
+            label={sent ? "Done" : "Cancel"}
+            disabled={Boolean(doing)}
+            onPress={onClose}
+          />
+          <Button
+            size="lg"
+            variant="primary"
+            label="Invite"
+            busy={doing === "invite"}
+            disabled={!who.trim()}
+            onPress={invite}
+          />
         </ButtonPair>
       }
     >
@@ -48,7 +71,14 @@ export function InviteSheet({ spaceId, open, onClose, onInvited }: { spaceId: st
         {sent ? (
           <Notice
             message={copied ? "Link copied" : `Invitation sent to ${sent.who}`}
-            action={link && !copied ? { label: "Copy link", onPress: () => void Clipboard.setStringAsync(link).then(() => setCopied(true)) } : undefined}
+            action={
+              link && !copied
+                ? {
+                    label: "Copy link",
+                    onPress: () => void Clipboard.setStringAsync(link).then(() => setCopied(true)),
+                  }
+                : undefined
+            }
           />
         ) : null}
         <Field

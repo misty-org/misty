@@ -1,4 +1,4 @@
-import { askBuild } from "./build_requests";
+import { askBuild } from "./buildRequests";
 
 /** What a chat asked to be woken for. */
 export type ChatWait = {

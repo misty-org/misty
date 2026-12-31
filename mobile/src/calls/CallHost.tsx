@@ -1,14 +1,14 @@
-import { useCallStore } from "@misty/work/calls/call_store";
-import { featured } from "@misty/work/calls/call_stage_order";
-import { callLine } from "@misty/work/calls/call_words";
-import type { CallControls } from "@misty/work/calls/call_types";
-import { CallControl, CallLeave, CallStrip, Notice } from "@misty/ui-native";
+import { useCallStore } from "@misty/work/calls/callStore";
+import { featured } from "@misty/work/calls/callStageOrder";
+import { callLine } from "@misty/work/calls/callWords";
+import type { CallControls } from "@misty/work/calls/callTypes";
+import { CallControl, CallLeave, CallStrip, Notice } from "@misty-ui/mobile";
 import { Mic, MicOff } from "lucide-react-native";
 import { memo, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
-import { usePhoneCall } from "@/model/call_store";
+import { usePhoneCall } from "@/model/callStore";
 import { keepPicture, onSmall } from "../../modules/calls";
 import { engine } from "./engine";
 
@@ -28,16 +28,28 @@ function CallPictureHost({ active }: { active: boolean }) {
   const kept = active && Boolean(video);
   useEffect(() => keepPicture(kept), [kept]);
   if (!small) return null;
-  return <View className="absolute inset-0 bg-charcoal-bg">{video ? <engine.Picture whole video={video} /> : null}</View>;
+  return (
+    <View className="absolute inset-0 bg-charcoal-bg">
+      {video ? <engine.Picture whole video={video} /> : null}
+    </View>
+  );
 }
 
 /**
  * Holds the call over every page, so it goes on wherever the person is. Away from the call's own page
  * its strip takes the top of the screen, and the pages start under it.
  */
-export function CallHost({ onCallPage, onOpen, children }: { onCallPage: boolean; onOpen: () => void; children: ReactNode }) {
+export function CallHost({
+  onCallPage,
+  onOpen,
+  children,
+}: {
+  onCallPage: boolean;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
   const active = useCallStore((state) => state.active);
-  const maxPeople = useCallStore((state) => state.config?.max_people ?? 8);
+  const maxPeople = useCallStore((state) => state.config?.max_people ?? 15);
   const micOn = usePhoneCall((state) => state.controls?.micOn);
   const reconnecting = usePhoneCall((state) => Boolean(state.controls?.reconnecting));
   const news = usePhoneCall((state) => state.news);
@@ -47,7 +59,10 @@ export function CallHost({ onCallPage, onOpen, children }: { onCallPage: boolean
 
   useEffect(() => useCallStore.getState().loadConfig(), []);
   // Leaving a call takes what it showed with it.
-  useEffect(() => () => usePhoneCall.setState({ controls: null, pinned: null, sharerId: null }), [room]);
+  useEffect(
+    () => () => usePhoneCall.setState({ controls: null, pinned: null, sharerId: null }),
+    [room],
+  );
   const show = useCallback((next: CallControls) => usePhoneCall.setState({ controls: next }), []);
 
   const strip = Boolean(active) && !onCallPage;
@@ -55,9 +70,16 @@ export function CallHost({ onCallPage, onOpen, children }: { onCallPage: boolean
   const live = active?.state === "live";
   return (
     <View className="flex-1 bg-charcoal-bg">
-      {active ? <Session key={active.room} call={active} maxPeople={maxPeople} onControls={show} /> : null}
+      {active ? (
+        <Session key={active.room} call={active} maxPeople={maxPeople} onControls={show} />
+      ) : null}
       {active && strip ? (
-        <CallStrip title={active.place.name} line={callLine(live, reconnecting)} waiting={!live || reconnecting} onPress={onOpen}>
+        <CallStrip
+          title={active.place.name}
+          line={callLine(live, reconnecting)}
+          waiting={!live || reconnecting}
+          onPress={onOpen}
+        >
           <CallControl
             small
             label={micOn ? "Mute" : "Unmute"}

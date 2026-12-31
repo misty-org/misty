@@ -4,8 +4,8 @@ import { syntaxTree } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { workspaceDocuments, documentHeading } from "./workspace_documents";
-import { markdownSourceLinks, suggestDocumentLinks } from "./markdown_source_links";
+import { workspaceDocuments, documentHeading } from "./workspaceDocuments";
+import { markdownSourceLinks, suggestDocumentLinks } from "./markdownSourceLinks";
 import WorkspaceMarkdownDocument from "./WorkspaceMarkdownDocument";
 import WorkspaceSourcePreview from "@/features/agents/context-panel/editor/WorkspaceSourcePreview";
 
@@ -16,24 +16,24 @@ const mocks = vi.hoisted(() => ({
   dirty: vi.fn(),
   claim: vi.fn(() => () => {}),
 }));
-vi.mock("@misty/ui", async (load) => ({ ...(await load<object>()), notify: mocks.notice }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: mocks.external }));
+vi.mock("@misty-ui/desktop", async (load) => ({ ...(await load<object>()), notify: mocks.notice }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: mocks.external }));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn() }));
 vi.mock("@/features/app-windows", () => ({
   useWorkspaceViewFocused: () => true,
   useWorkspaceViewId: () => "view",
   useSpaceWindowStore: () => "space",
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isMarkdownFile: (name: string) => /\.(md|markdown|mdx)$/i.test(name),
 }));
-vi.mock("@/features/agents/personal/agent_account", () => ({ useAgentAccountId: () => "account" }));
-vi.mock("@/features/agents/context-panel/files/files_store", () => ({
+vi.mock("@/features/agents/personal/agentAccount", () => ({ useAgentAccountId: () => "account" }));
+vi.mock("@/features/agents/context-panel/files/filesStore", () => ({
   fileName: (path: string) => path.split("/").at(-1),
   useFilesStore: (pick: (state: unknown) => unknown) =>
     pick({ saveFile: mocks.save, setFileDirty: mocks.dirty }),
 }));
-vi.mock("@/features/agents/context-panel/project_api", () => ({ errorText: String }));
+vi.mock("@/features/agents/context-panel/projectApi", () => ({ errorText: String }));
 vi.mock("@/features/agents/context-panel/editor/HtmlPreview", () => ({ HtmlPreview: () => null }));
 vi.mock("@/features/agents/context-panel/editor/FilePreviewPane", () => ({
   FilePreviewPane: () => null,
@@ -41,7 +41,7 @@ vi.mock("@/features/agents/context-panel/editor/FilePreviewPane", () => ({
 vi.mock("@/features/agents/context-panel/editor/MarkdownPreview", () => ({
   MarkdownPreview: () => null,
 }));
-vi.mock("@/features/agents/context-panel/editor/editor_settings", () => ({
+vi.mock("@/features/agents/context-panel/editor/editorSettings", () => ({
   useEditorWordWrap: () => false,
 }));
 vi.mock("@/features/shortcuts", () => ({ claimShortcuts: mocks.claim }));

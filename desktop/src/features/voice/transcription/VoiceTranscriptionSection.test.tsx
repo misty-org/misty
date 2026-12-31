@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import "@/setup/settings_sections";
+import "@/setup/settingsSections";
 import { searchSettings } from "@/features/settings/components/SettingsSearchResults";
 import { VoiceTranscriptionSection } from "./VoiceTranscriptionSection";
-import { isLocalServer } from "@/native/speech_models";
+import { isLocalServer } from "@/native/speechModels";
 
 const host = vi.hoisted(() => ({
   status: vi.fn(),

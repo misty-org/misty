@@ -68,7 +68,7 @@ fn import_config() -> misty_sheets_sdk::SessionConfig {
     c.limits.spreadsheet.max_shared_strings = MAX_IMPORT_CELLS + 1;
     c
 }
-/// The grid a new sheet starts with (as misty-ui's `canvas/sheet/model.ts`).
+/// The grid a new sheet starts with (as misty-ui's `desktop/canvas/sheet/model.ts`).
 pub const NEW_ROWS: usize = 100;
 pub const NEW_COLS: usize = 26;
 
@@ -280,7 +280,7 @@ fn style_json(st: &Style) -> Option<String> {
 }
 
 /// A cell style's key in the block's `styles` (as `styleKey` in misty-ui's
-/// `canvas/sheet/model.ts`: FNV-1a over the JSON's UTF-16 code units, base 36), so equal styles
+/// `desktop/canvas/sheet/model.ts`: FNV-1a over the JSON's UTF-16 code units, base 36), so equal styles
 /// share one entry.
 pub fn style_key(json: &str) -> String {
     let mut h: u32 = 0x811c_9dc5;

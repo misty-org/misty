@@ -13,15 +13,13 @@ export const useBeside = () => {
 };
 
 /** What `PagesBeside` has open beside the list. */
-export const Opened = createContext<{ first?: Route<string>; /** The list has the window whenever nothing is open. */ fills: boolean }>({ fills: false });
+export const Opened = createContext<{ first?: Route<string> }>({});
 
 /** What is open beside the list, for a row to show that it is the one. On a phone nothing ever is. */
 export function useOpened() {
-  const { first, fills } = useContext(Opened);
+  const { first } = useContext(Opened);
   return {
     any: Boolean(first),
-    /** The list is over the whole window. */
-    covered: fills && !first,
     is: <Name extends keyof Pages>(name: Name, params?: Partial<Pages[Name]>) => {
       if (first?.name !== name) return false;
       const has: Record<string, unknown> = { ...first.params };

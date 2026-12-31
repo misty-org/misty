@@ -1,6 +1,6 @@
 import { Check, Mic, MousePointerClick, ScanEye, type LucideIcon } from "lucide-react";
-import { Badge, Button, Text } from "@misty/ui";
-import type { BuddyPermissionKind } from "./buddy_controls";
+import { Badge, Button, Text } from "@misty-ui/desktop";
+import type { BuddyPermissionKind } from "./buddyControlsHelpers";
 import { BuddyFold, BuddyIconLabel } from "./BuddyFold";
 
 function PermissionRow({

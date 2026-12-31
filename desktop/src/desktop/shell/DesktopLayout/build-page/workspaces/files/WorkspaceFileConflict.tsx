@@ -4,8 +4,8 @@ import {
   WorkspaceExternalChange,
   WorkspaceReloadedNotice,
   type WorkspaceDiskAction,
-} from "@misty/ui";
-import { confirmAction } from "@/shared/lib/confirm_action";
+} from "@misty-ui/desktop";
+import { confirmAction } from "@/shared/lib/confirmAction";
 import {
   documentKey,
   editFile,
@@ -15,8 +15,8 @@ import {
   useWorkspaceDrafts,
   type Draft,
   type EditorOwner,
-} from "./workspace_drafts";
-import type { useWorkspaceDisk } from "./use_workspace_disk";
+} from "./workspaceDrafts";
+import type { useWorkspaceDisk } from "./useWorkspaceDisk";
 
 type Choice = { draft: Draft; raw: string };
 type ConflictProps = {

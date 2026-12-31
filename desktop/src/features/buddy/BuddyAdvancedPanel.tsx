@@ -1,8 +1,8 @@
-import { Button, Input, OptionSelect, Switch } from "@misty/ui";
+import { Button, Input, OptionSelect, Switch } from "@misty-ui/desktop";
 import { useCallback, useEffect, useState } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
-import { buddyAPI, type BuddyTtsProvider, type BuddyTtsState } from "./buddy_api";
-import type { BuddyHotkeyConfig } from "@/native/buddy_hotkeys";
+import { buddyAPI, type BuddyTtsProvider, type BuddyTtsState } from "./buddyApi";
+import type { BuddyHotkeyConfig } from "@/native/buddyHotkeys";
 import { BuddyProactiveSettings } from "./BuddyProactiveSettings";
 
 export function BuddyAdvancedPanel({ onError }: { onError: (msg: string) => void }) {

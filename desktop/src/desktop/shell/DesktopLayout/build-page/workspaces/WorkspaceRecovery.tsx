@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, NavRow, NavRowLabel, Text } from "@misty/ui";
+import { Button, NavRow, NavRowLabel, Text } from "@misty-ui/desktop";
 
 /** What went wrong with the workspace's folder and terminals, each with its way back. */
 export function WorkspaceRecovery({

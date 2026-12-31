@@ -1,17 +1,17 @@
 import { createElement, isValidElement, type ReactNode } from "react";
 import { Hash, User, Users } from "lucide-react";
-import { BotIcon } from "@misty/ui";
+import { BotIcon } from "@misty-ui/desktop";
 import { pageOfRoute, paneViewLabel, type WorkspaceView } from "@/features/app-windows";
 import { useAuth } from "@/features/account";
 import { useBotsStore } from "@/features/sessions";
 import { conversationName, isPrivateAudience, useSpaceConversationList } from "@/features/spaces";
-import { botsPlace } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
+import { botsPlace } from "@/desktop/shell/DesktopLayout/bots/botChats";
 import {
   buildThreadRouteId,
   useBuildThreads,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { engineIcon } from "@/desktop/shell/DesktopLayout/build-page/workspaces/WorkspaceEngineIcon";
-import { hubParts, hubPlace } from "@/desktop/shell/DesktopLayout/hub/hub_parts";
+import { hubParts, hubPlace } from "@/desktop/shell/DesktopLayout/hub/hubParts";
 import { WorkspaceTabIcon } from "./WorkspaceTabIcon";
 
 const conversationOf = (route: string) =>

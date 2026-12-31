@@ -1,18 +1,19 @@
-import type { ComponentProps } from "react";
+import { useRef, type ComponentProps } from "react";
+import { mayBeChatCommand } from "@misty/work/composer/chatCommands";
 import type { TerminalAgentId } from "@/features/agents";
 import {
   composeComposerMenus,
   useAtMentionMenu,
   useSlashCommandMenu,
-} from "@/features/agents/composer_controls";
+} from "@/features/agents/composerControls";
 import { openSideQuestion, parseSideQuestionCommand } from "@/features/agents/transcript";
-import type { useChatCommands } from "./composer/use_chat_commands";
-import type { useBuildThreadSender } from "./use_build_thread_send";
-import { wordsFor, type ChatFile } from "./workspaces/chat_files";
-import { resolveTargetDeviceChoice } from "./workspaces/elsewhere/device_handoff";
+import type { useChatCommands } from "./composer/useChatCommands";
+import type { useBuildThreadSender } from "./useBuildThreadSend";
+import { wordsFor, type ChatFile } from "./workspaces/chatFiles";
+import { resolveTargetDeviceChoice } from "./workspaces/elsewhere/deviceHandoff";
 import { ThreadComposer } from "./workspaces/ThreadComposer";
 import type { useChatReply } from "./workspaces/UseChatReply";
-import { useSessionDraft } from "./workspaces/use_session_draft";
+import { useSessionDraft } from "./workspaces/useSessionDraft";
 
 /**
  * A thread's message box with its `/` and `@` lists. What is being written lives here and not in the
@@ -56,6 +57,7 @@ export function BuildThreadComposer({
   "value" | "setDraft" | "popup" | "onKeyDown" | "onSubmit" | "attachedChips"
 >) {
   const [draft, setDraft] = useSessionDraft(scope, threadId, threadId);
+  const readingCommand = useRef(false);
   const slashMenu = useSlashCommandMenu({
     value: draft,
     onChange: setDraft,
@@ -99,10 +101,24 @@ export function BuildThreadComposer({
       }
     }
     if (sending) return;
-    if (!files.length && commands.run(draft)) return;
-    const message = atMenu.withMentions(reply.takeReply(words));
-    atMenu.clearMentions();
-    void deliverPrompt(message, { draft: reply.quote ? message : draft, files });
+    const deliver = () => {
+      const message = atMenu.withMentions(reply.takeReply(words));
+      atMenu.clearMentions();
+      void deliverPrompt(message, { draft: reply.quote ? message : draft, files });
+    };
+    if (files.length || !mayBeChatCommand(draft)) {
+      deliver();
+      return;
+    }
+    // A second press while it is read would do it twice.
+    if (readingCommand.current) return;
+    readingCommand.current = true;
+    void commands
+      .run(draft)
+      .then((done) => done || deliver())
+      .finally(() => {
+        readingCommand.current = false;
+      });
   };
 
   return (

@@ -9,22 +9,22 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Separator, SuggestionItem, SuggestionPopup } from "@misty/ui";
-import { detectFileTrigger } from "@misty/work/composer/file_references";
+import { Separator, SuggestionItem, SuggestionPopup } from "@misty-ui/desktop";
+import { detectFileTrigger } from "@misty/work/composer/fileReferences";
 import { useBrowserTabs } from "@/features/browser";
 import { useSessionRegistry } from "@/features/sessions";
 import {
   useTerminalStore,
   type TerminalTab,
-} from "@/features/agents/context-panel/terminal/terminal_store";
+} from "@/features/agents/context-panel/terminal/terminalStore";
 import { matchingOptions, mentionOptions, type MentionOption } from "./AtMentionOptions";
 import {
   appendMentionContext,
   type AtMentionArtifact,
   type AtMentionChat,
   type AtMentionReference,
-} from "./at_mention_references";
-import { useMentionArtifacts, useMentionRepo } from "./use_mention_sources";
+} from "./atMentionReferences";
+import { useMentionArtifacts, useMentionRepo } from "./useMentionSources";
 
 export interface UseAtMentionMenuInput {
   value: string;

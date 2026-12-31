@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { ChatFileChange } from "@/features/agents/context-panel/chat_activity_api";
-import { filesAPI } from "@/features/agents/context-panel/files/files_api";
+import type { ChatFileChange } from "@/features/agents/context-panel/chatActivityApi";
+import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
 import { ImageDiffView } from "@/features/file-access";
 
 /** An image the chat changed, before and after. */

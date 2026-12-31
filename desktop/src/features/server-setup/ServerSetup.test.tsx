@@ -1,22 +1,22 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ServerWizardProgress, ServerWizardState } from "./server_wizard";
+import type { ServerWizardProgress, ServerWizardState } from "./serverWizard";
 
 const token = "cf-token-typed-by-the-person";
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/features/account", async () => ({
-  ...(await vi.importActual<object>("@/features/account/setup/server_address")),
+  ...(await vi.importActual<object>("@/features/account/setup/serverAddress")),
   OwnerCodeForm: () => null,
   useAuth: () => ({ user: null, logout: vi.fn() }),
 }));
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => undefined) }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: vi.fn() }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: vi.fn() }));
 
 import { ServerSetup } from "./ServerSetup";
-import { useServerActionStore } from "./use_server_action_store";
-import { useServerWizardStore } from "./use_server_wizard_store";
+import { useServerActionStore } from "./useServerActionStore";
+import { useServerWizardStore } from "./useServerWizardStore";
 
 const left: ServerWizardProgress = {
   address: "root@203.0.113.5",

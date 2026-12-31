@@ -4,13 +4,14 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::engine::adapter::{
+use crate::engine::harness::{
     AdapterError, EngineSession, InterruptError, SteerError, SteerInput, TurnInput,
 };
 use crate::engine::approvals::may_owner_steer_or_stop;
 use crate::engine::engine::EngineKind;
 use crate::engine::ids::{derive_item_id, ItemId, ThreadId, TurnId};
 use crate::engine::items::{Attachment, Item, ItemBody, ItemStatus, NoticeLevel};
+use crate::engine::outlived::can_outlive;
 use crate::engine::output::{
     Disposition, EngineOutput, Failure, FailureClass, OutputSink, TerminalOutcome, TurnTerminal,
 };
@@ -173,6 +174,8 @@ struct State {
     last: Option<Open>,
     items: BTreeMap<ItemId, Item>,
     compacting: bool,
+    /// How much the agent says goes on in the background.
+    background: u32,
     ordinal: u32,
     settled: Vec<TurnId>,
     disposition: Option<Disposition>,
@@ -305,6 +308,10 @@ impl RunnerCore {
                         outputs
                     }
                 }
+                EngineOutput::BackgroundWork { pending } => {
+                    state.background = pending;
+                    vec![EngineOutput::BackgroundWork { pending }]
+                }
                 other => vec![other],
             }
         };
@@ -393,10 +400,23 @@ impl RunnerCore {
         let now = now_ms();
         let mut out = Vec::new();
         let status = terminal.outcome.item_status();
+        // The agent leaves a helper or command open on purpose while it goes on without its turn.
+        let broken = terminal.disposition == Disposition::Broken;
+        let goes_on =
+            |item: &Item| !broken && state.background > 0 && item.turn_id == terminal.turn_id;
+        let left: Vec<ItemId> = state
+            .items
+            .values()
+            .filter(|item| goes_on(item) && can_outlive(&item.body))
+            .map(|item| item.id.clone())
+            .collect();
         let open_ids: Vec<ItemId> = state
             .items
             .iter()
-            .filter(|(_, item)| item.turn_id == terminal.turn_id)
+            .filter(|(_, item)| broken || item.turn_id == terminal.turn_id)
+            .filter(|(id, item)| {
+                !left.contains(id) && !item.parent_id.as_ref().is_some_and(|id| left.contains(id))
+            })
             .map(|(id, _)| id.clone())
             .collect();
         for id in open_ids {
@@ -461,6 +481,15 @@ impl RunnerCore {
         state.compacting = false;
         state.disposition = Some(terminal.disposition);
         state.mark_settled(terminal.turn_id.clone());
+        // Told again with every turn, because work of an earlier turn may go on as well.
+        if state.background > 0 {
+            if broken {
+                state.background = 0;
+            }
+            out.push(EngineOutput::BackgroundWork {
+                pending: state.background,
+            });
+        }
         out.push(EngineOutput::Terminal(terminal));
         let wake = wake.filter(|_| self.resumes());
         if let Some(wake) = wake.clone() {
@@ -652,6 +681,10 @@ where
                         let mut state = self.core.state();
                         if state.open.as_ref().is_some_and(|open| open.turn == turn) {
                             state.open = None;
+                        }
+                        // The agent just went on by itself, so the message waits for that.
+                        if error == AdapterError::ThreadInUse {
+                            return Ok(SendOutcome::Queue(QueueReason::NoSteering));
                         }
                         Err(error)
                     }

@@ -5,24 +5,24 @@ import {
   Text,
   type MenuIcon,
   type SearchablePickerOption,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { cycleDays, cycleName, cyclesInOrder } from "@misty/work/tasks/cycles";
 import { estimateChoices } from "@misty/work/tasks/estimates";
-import { projectChoices, type ProjectSubject } from "@misty/work/tasks/project_lists";
+import { projectChoices, type ProjectSubject } from "@misty/work/tasks/projectLists";
 import {
   projectIsOpen,
   type ProjectHealth,
   type SpaceProject,
   type TeamCycle,
-} from "@misty/work/tasks/project_types";
-import { projectStatusMarks } from "@misty/work/tasks/project_words";
-import type { ProjectStatus } from "@misty/work/tasks/project_types";
+} from "@misty/work/tasks/projectTypes";
+import { projectStatusMarks } from "@misty/work/tasks/projectWords";
+import type { ProjectStatus } from "@misty/work/tasks/projectTypes";
 import type {
   EstimateScale,
   SpaceTeam,
   TaskPriority,
   TeamSetup,
-} from "@misty/work/tasks/task_types";
+} from "@misty/work/tasks/taskTypes";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { ProjectMark, TeamMark } from "./ToneIcon";
 

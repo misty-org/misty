@@ -17,7 +17,7 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   useNotice: ui.useNotice,
   notify: ui.notify,
@@ -37,15 +37,15 @@ vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ),
   isJumbo: (text: string) => text === "🎉",
 }));
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
-import { openRouteEvent } from "@/shared/lib/open_route";
-import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
+import { openRouteEvent } from "@/shared/lib/openRoute";
+import { useChatSidePanel } from "@/features/spaces/chat/chatSidePanelStore";
 import { ChatMessageList } from "./ChatMessageList";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import { SpaceChatThread, type SpaceChatThreadProps } from "./SpaceChatThread";
-import { usePinnedStore } from "./pinned_store";
-import { handlers, message, rowOf } from "./chat_message_list.test_support";
+import { usePinnedStore } from "./pinnedStore";
+import { handlers, message, rowOf } from "./chatMessageList.testSupport";
 
 function list(overrides: Partial<SpaceChatMessagesProps> = {}) {
   const props: SpaceChatMessagesProps = {

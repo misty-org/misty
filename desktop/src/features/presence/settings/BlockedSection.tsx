@@ -1,4 +1,4 @@
-import { Button, notify, PaneLoading } from "@misty/ui";
+import { Button, notify, PaneLoading } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import {
   ChatAvatar,
@@ -7,7 +7,7 @@ import {
   useMemberPicture,
   type BlockedPerson,
 } from "@/features/spaces";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
+import { avatarOutline } from "@/shared/lib/avatarDecoration";
 
 function BlockedFace({ person }: { person: BlockedPerson }) {
   const picture = useMemberPicture(person.user_id, person.avatar_version ?? 0);

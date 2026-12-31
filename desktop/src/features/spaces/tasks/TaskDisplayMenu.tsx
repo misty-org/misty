@@ -22,7 +22,7 @@ import {
   SettingsRow,
   Switch,
   TogglePills,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   addedFacts,
   displayChanged,
@@ -36,10 +36,10 @@ import {
   type TaskDisplay,
   type TaskLayout,
   type TaskShown,
-} from "@misty/work/tasks/task_display";
-import type { TaskSortField } from "@misty/work/tasks/task_view";
-import { groupingFits } from "./use_task_page_groups";
-import type { TasksPageState } from "./use_tasks_page_state";
+} from "@misty/work/tasks/taskDisplay";
+import type { TaskSortField } from "@misty/work/tasks/taskView";
+import { groupingFits } from "./useTaskPageGroups";
+import type { TasksPageState } from "./useTasksPageState";
 
 const layoutIcons: Record<TaskLayout, typeof List> = {
   list: List,
@@ -105,6 +105,7 @@ export function TaskDisplayMenu({
       set: (on: boolean) => onChange({ hiddenFields: having(display.hiddenFields, field.id, !on) }),
     })),
   ];
+  const groupedBy = board && display.groupBy === "none" ? "status" : display.groupBy;
   const row = (label: string, control: ReactNode) => (
     <SettingsRow compact label={label}>
       {control}
@@ -150,7 +151,7 @@ export function TaskDisplayMenu({
                     "Grouping",
                     <OptionSelect
                       aria-label="Grouping"
-                      value={board && display.groupBy === "none" ? "status" : display.groupBy}
+                      value={groupedBy}
                       onValueChange={(value) =>
                         onChange({ groupBy: value as TaskDisplay["groupBy"] })
                       }
@@ -159,6 +160,21 @@ export function TaskDisplayMenu({
                       )}
                     />,
                   )}
+                  {groupedBy === "none"
+                    ? null
+                    : row(
+                        "Sub-grouping",
+                        <OptionSelect
+                          aria-label="Sub-grouping"
+                          value={display.subGroupBy === groupedBy ? "none" : display.subGroupBy}
+                          onValueChange={(value) =>
+                            onChange({ subGroupBy: value as TaskDisplay["subGroupBy"] })
+                          }
+                          options={optionsOf(groupingNames).filter(
+                            ({ value }) => value !== groupedBy && groupingFits(value, s),
+                          )}
+                        />,
+                      )}
                   {row(
                     "Ordering",
                     <span className="flex shrink-0 items-center gap-1">

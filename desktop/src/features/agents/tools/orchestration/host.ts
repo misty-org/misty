@@ -1,21 +1,21 @@
 // Misty binds to the local conversation instead of an Electron pane.
-import { itemsOfEvents } from "@misty/work/turns/run_items";
-import { turnView } from "@misty/work/turns/turn_view";
+import { itemsOfEvents } from "@misty/work/turns/runItems";
+import { turnView } from "@misty/work/turns/turnView";
 import { invoke } from "@/native/invoke";
-import { localDocuments } from "@/features/agents/conversations/state/local_chats";
-import { assertDelegationScope } from "@/features/agents/runs/local-run/delegation_target";
-import { readRunFollow } from "@/features/agents/runs/invocations/invocation_subscription";
-import { loadRunEntry, recordedRuns, type RunEntry } from "@/features/agents/tools/run_contexts";
+import { localDocuments } from "@/features/agents/conversations/state/localChats";
+import { assertDelegationScope } from "@/features/agents/runs/local-run/delegationTarget";
+import { readRunFollow } from "@/features/agents/runs/invocations/invocationSubscription";
+import { loadRunEntry, recordedRuns, type RunEntry } from "@/features/agents/tools/runContexts";
 import { LocalToolRejected, type LocalToolRequest } from "@/features/agents/tools/host";
-import { childrenOf, clip, type Child } from "@/features/agents/tools/delegation_tools";
-import { delegatedWorker, launchDelegation } from "@/features/agents/tools/delegation_runs";
-import { archiveMessages, archiveBudget, pageMessages } from "./worker_output";
-import { assignment, callFor, matchesPlacement, recoverChild } from "./dispatch_recovery";
+import { childrenOf, clip, type Child } from "@/features/agents/tools/delegationTools";
+import { delegatedWorker, launchDelegation } from "@/features/agents/tools/delegationRuns";
+import { archiveMessages, archiveBudget, pageMessages } from "./workerOutput";
+import { assignment, callFor, matchesPlacement, recoverChild } from "./dispatchRecovery";
 import {
   modelSelectionGuideForRun,
   sameWorkerSelection,
   selectedWorkerRef,
-} from "./worker_selection";
+} from "./workerSelection";
 import { commands, reads, workerActions, type Command } from "./contract";
 import {
   active,

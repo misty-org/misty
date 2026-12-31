@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ModelPicker } from "@misty/ui";
-import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
-import { hydrateShortcutsSnapshot } from "@/native/settings_plugins";
+import { ModelPicker } from "@misty-ui/desktop";
+import { useSettingsStore } from "@/features/settings/preferences/useSettingsStore";
+import { hydrateShortcutsSnapshot } from "@/native/settingsPlugins";
 import { dispatchShortcutEvent, registerShortcutHandler } from "./Runtime";
-import { registerModelShortcuts, registerShortcutSurface } from "./shortcut_surface";
+import { registerModelShortcuts, registerShortcutSurface } from "./shortcutSurface";
 
 const platform = vi.hoisted(() => ({ current: "macos" as "macos" | "windows" }));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(async () => {}) }));

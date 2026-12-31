@@ -19,5 +19,5 @@ export {
   type MigrationSurface,
   type MigrationSurfaceSpec,
   type MigrationUndoHandler,
-} from "./migration_surfaces";
+} from "./migrationSurfaces";
 export { SidebarMigrationCard, type SidebarMigrationCardProps } from "./SidebarMigrationCard";

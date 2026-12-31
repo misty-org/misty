@@ -1,4 +1,4 @@
-import { glyphSlotClass } from "@misty/ui";
+import { glyphSlotClass } from "@misty-ui/desktop";
 // All leading slots share the same width even when an identity face is larger.
 export const sidebarMarkSlotClass = [
   glyphSlotClass,

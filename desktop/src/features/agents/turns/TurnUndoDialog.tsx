@@ -10,15 +10,15 @@ import {
   Text,
   Tooltip,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   turnUndoApply,
   type TurnUndoFilePreview,
   type TurnUndoPreview,
   type TurnUndoResult,
-} from "@/native/turn_undo";
-import { engineDisplayName } from "@/features/agents/personal/engine_display_name";
-import { recordTurnUndone } from "./turn_undo_store";
+} from "@/native/turnUndo";
+import { engineDisplayName } from "@/features/agents/personal/engineDisplayName";
+import { recordTurnUndone } from "./turnUndoStore";
 
 export interface TurnUndoDialogProps {
   open: boolean;

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { canPageDataset, readDatasetRange } from "./workspace_files";
+import { canPageDataset, readDatasetRange } from "./workspaceFilesHelpers";
 import { WorkspaceFiles } from "./WorkspaceFiles";
-import { useWorkspaceDrafts, discardFile, saveAllFiles, documentKey } from "./workspace_drafts";
+import { useWorkspaceDrafts, discardFile, saveAllFiles, documentKey } from "./workspaceDrafts";
 
 const local = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -11,8 +11,8 @@ const local = vi.hoisted(() => ({
   review: vi.fn(),
   chatDirty: false,
 }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: local.open }));
-vi.mock("@/shared/platform/native_invoke", () => ({
+vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: local.open }));
+vi.mock("@/shared/platform/nativeInvoke", () => ({
   invoke: async () => {
     throw Error("Offline");
   },
@@ -25,10 +25,10 @@ vi.mock("@/features/app-windows", () => ({
 }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/shortcuts", () => ({ useShortcutLabel: () => "Cmd+P" }));
-vi.mock("@/desktop/shell/DesktopLayout/search/search_store", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/search/searchStore", () => ({
   useSearchDialog: { getState: () => ({ setOpen: vi.fn() }) },
 }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isChatEditorDirty: () => local.chatDirty,
   isHtmlFile: (path: string) => path.endsWith(".html"),
   isMarkdownFile: () => false,

@@ -55,7 +55,7 @@ use crate::{EMU_PER_TWIP_I64, EditResult, HistoryKind, WasmDocument, to_js};
 // ---------------------------------------------------------------------------
 // The object-geometry refusal family
 //
-// misty-ui's `docs/src/edit_errors.ts` passes a refusal through verbatim when it
+// misty-ui's `desktop/docs/src/edit_errors.ts` passes a refusal through verbatim when it
 // is MARKED and replaces every other one with a single generic sentence — "That
 // edit isn't supported for this selection yet". Every refusal in this family was
 // a bare `String`, so two dozen different causes — an object in the line of

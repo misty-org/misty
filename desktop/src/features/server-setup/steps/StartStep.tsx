@@ -1,5 +1,5 @@
-import { Button, InlineLink, SettingsRow, SettingsSection, StepPage } from "@misty/ui";
-import type { SetupStepProps } from "@/features/server-setup/setup_step_props";
+import { Button, InlineLink, SettingsRow, SettingsSection, StepPage } from "@misty-ui/desktop";
+import type { SetupStepProps } from "@/features/server-setup/setupStepProps";
 
 const needs = [
   {

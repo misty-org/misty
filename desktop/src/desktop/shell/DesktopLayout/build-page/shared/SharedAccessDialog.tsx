@@ -23,10 +23,10 @@ import {
   Switch,
   Text,
   useNow,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { Space } from "@/features/spaces";
 import { useAuth } from "@/features/account";
-import { useSpaceTeams } from "@/features/spaces/tasks_beside";
+import { useSpaceTeams } from "@/features/spaces/tasksBeside";
 import { errorText } from "@/shared/lib/format";
 import {
   inviteKindLabel,
@@ -37,15 +37,15 @@ import {
   transferExpiryLabel,
   type QueuedInviteTarget,
   type SharedWorkspaceAccess,
-} from "@misty/work/spaces/shared_workspace_access";
+} from "@misty/work/spaces/sharedWorkspaceAccess";
 import {
   memberOf,
   type SharedAccessScope,
   type SharedWorkspace,
-} from "@misty/work/spaces/shared_workspaces";
+} from "@misty/work/spaces/sharedWorkspaces";
 import { SharedFace } from "./SharedFaces";
-import { setSharedQuestionSharing } from "./shared_actions";
-import { useSpacePeople } from "./shared_people";
+import { setSharedQuestionSharing } from "./sharedActions";
+import { useSpacePeople } from "./sharedPeople";
 import {
   addSharedAccessTeam,
   cancelSharedWorkspaceInvite,
@@ -54,7 +54,7 @@ import {
   removeSharedAccessTeam,
   sendSharedBatchInvites,
   updateSharedAccessScope,
-} from "./share_workspace";
+} from "./shareWorkspace";
 
 function inviteActionLabel(count: number): string {
   if (count <= 0) return "Invite";

@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BotJobChange, BotJobRecord, BotJobReport } from "@misty/work/bots/bot_job_types";
+import type { BotJobChange, BotJobRecord, BotJobReport } from "@misty/work/bots/botJobTypes";
 import { useBotsStore } from "@/features/sessions";
 import { useSpacesStore } from "@/features/spaces";
 import { BotJobCards } from "./BotJobCards";
-import { makeBot, makeJob } from "./bots.test_support";
+import { makeBot, makeJob } from "./bots.testSupport";
 
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
@@ -14,11 +14,11 @@ const mocks = vi.hoisted(() => ({
   changeBot: vi.fn(),
   createBot: vi.fn(),
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: mocks.notify,
 }));
-vi.mock("@misty/work/host/host_requests", async (original) => ({
+vi.mock("@misty/work/host/hostRequests", async (original) => ({
   ...(await original<object>()),
   hostTransport: () => ({ request: mocks.host }),
 }));
@@ -26,8 +26,8 @@ vi.mock("@/features/spaces", async (original) => ({
   ...(await original<object>()),
   spaceRequest: mocks.spaceRequest,
 }));
-vi.mock("./bot_cards", () => ({ changeBot: mocks.changeBot, createBot: mocks.createBot }));
-vi.mock("@/api/account_events", () => ({ subscribeAccountEvents: () => () => undefined }));
+vi.mock("./botCards", () => ({ changeBot: mocks.changeBot, createBot: mocks.createBot }));
+vi.mock("@/api/accountEvents", () => ({ subscribeAccountEvents: () => () => undefined }));
 
 const bot = makeBot();
 const change: BotJobChange = {

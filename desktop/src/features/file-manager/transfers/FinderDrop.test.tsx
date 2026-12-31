@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emit, flush, resetNative } from "@/features/file-manager/tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("@/features/file-manager/tests/native")).invoke,
 }));
 vi.mock(
@@ -15,7 +15,7 @@ vi.mock("@tauri-apps/api/window", () => ({
     scaleFactor: async () => 2,
   }),
 }));
-vi.mock("@/shared/platform/desktop_os", () => ({ desktopOs: () => "macos" }));
+vi.mock("@/shared/platform/desktopOs", () => ({ desktopOs: () => "macos" }));
 vi.mock("@/shared/platform/tauri", () => ({
   hasTauriInternals: () => true,
   safeTauriAssetUrl: (path: string) => path,
@@ -23,9 +23,9 @@ vi.mock("@/shared/platform/tauri", () => ({
 
 import { FinderDrop, targetAt } from "./FinderDrop";
 import type { FilesPlace } from "@/features/file-manager/model";
-import type { PaneAPI } from "@/features/file-manager/pane_context";
-import { createBrowserStore } from "@/features/file-manager/store/browser_store";
-import { createTabsStore, TabsContext } from "@/features/file-manager/store/tabs_store";
+import type { PaneAPI } from "@/features/file-manager/paneContext";
+import { createBrowserStore } from "@/features/file-manager/store/browserStore";
+import { createTabsStore, TabsContext } from "@/features/file-manager/store/tabsStore";
 
 const at = { x: 10, y: 20 };
 const drive = { kind: "source", source: "g", name: "Drive", path: "a", writable: true } as const;

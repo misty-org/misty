@@ -37,17 +37,17 @@ import {
   type ActionBarItem,
   type ForgeKind,
   type PullRequestAction,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   prStateLabel,
   prStateTone,
   pullRequestMoves,
   relativeTime,
   reviewBadge,
-} from "@misty/work/git/forge_words";
-import type { ForgePullRequest } from "@/features/agents/project_repository";
-import type { PullRequestBlockerThread } from "@misty/work/git/pr_blockers";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+} from "@misty/work/git/forgeWords";
+import type { ForgePullRequest } from "@/features/agents/projectRepository";
+import type { PullRequestBlockerThread } from "@misty/work/git/prBlockers";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { ForgeLabelBadge, ForgeUserAvatar } from "./ForgeVisuals";
 import {
   PullRequestActivitySection,
@@ -59,8 +59,8 @@ import { useReviewDraftController } from "./ReviewDraftButtons";
 import {
   formatPullRequestCommentDraft,
   formatPullRequestDescriptionDraft,
-} from "./review_draft_prompts";
-import { usePullRequestNumber } from "./pull_request_overview";
+} from "./reviewDraftPrompts";
+import { usePullRequestNumber } from "./pullRequestOverviewHelpers";
 
 interface Controls {
   stack?: PullRequestStackPanelProps;

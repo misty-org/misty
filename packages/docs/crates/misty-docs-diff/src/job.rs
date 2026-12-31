@@ -12,7 +12,7 @@
 //! `budget` units of work and returns, the [`Progress`] it returns is real (it
 //! counts blocks actually projected), and
 //! [`DiffJob::cancel`] takes effect at the next step boundary. The host decides
-//! the thread. That is the same shape misty-ui's `docs/src/background_measure.ts`
+//! the thread. That is the same shape misty-ui's `desktop/docs/src/background_measure.ts`
 //! already uses to measure the rest of a long document between frames, and it is
 //! what lets this work in a Worker **or** on the main thread without the engine
 //! knowing which.

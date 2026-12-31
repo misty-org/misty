@@ -12,7 +12,7 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   chatPull,
   fixChecks,
@@ -27,15 +27,15 @@ import {
   type MergeMethod,
   type PullChoice,
 } from "@misty/work/build/fixes";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { fixWords, isOpenPull, mergeWords, methodName, pullBadge } from "./pull_words";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { fixWords, isOpenPull, mergeWords, methodName, pullBadge } from "./pullWords";
 import {
   tellFailure,
   useReviewAction,
   useReviewChat,
   useReviewRead,
   type ReviewChat,
-} from "./use_review";
+} from "./useReview";
 
 export function useChatPull(chat: ReviewChat | undefined) {
   return useReviewRead<ChatPull>(

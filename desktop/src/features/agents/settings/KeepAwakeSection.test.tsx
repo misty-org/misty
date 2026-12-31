@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NoticeViewport } from "@misty/ui";
+import { NoticeViewport } from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({
   settings: vi.fn(),
@@ -14,7 +14,7 @@ vi.mock("@/features/agents/runs/invocations/api", () => ({
     updateKeepAwake: mocks.updateKeepAwake,
   },
 }));
-vi.mock("@/features/agents/runs/jobs/keep_awake", () => ({
+vi.mock("@/features/agents/runs/jobs/keepAwake", () => ({
   setKeepAwakeForAgents: mocks.setKeepAwake,
 }));
 vi.mock("@/features/settings", () => ({

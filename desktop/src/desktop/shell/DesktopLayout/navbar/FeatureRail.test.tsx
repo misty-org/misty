@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDeviceSettings, settleDeviceSettings } from "@/tests/fake_device_settings";
+import { fakeDeviceSettings, settleDeviceSettings } from "@/tests/fakeDeviceSettings";
 
 const native = vi.hoisted(() => ({
   current: undefined as unknown as ReturnType<typeof fakeDeviceSettings>,
@@ -10,12 +10,12 @@ const shell = vi.hoisted(() => ({
   revealDest: vi.fn(),
   shortcuts: new Map<string, () => void>(),
 }));
-vi.mock("@/shared/platform/native_invoke", () => ({
+vi.mock("@/shared/platform/nativeInvoke", () => ({
   invoke: (command: string, args?: Record<string, unknown>) => native.current.invoke(command, args),
 }));
 vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "me" }));
 vi.mock("@/features/app-windows", async () => ({
-  ...(await import("@/features/app-windows/tabs/route_surface")),
+  ...(await import("@/features/app-windows/tabs/routeSurface")),
   useProfileWindowStore: () => ({ profile: { id: "personal" }, windowId: "one" }),
   useSpaceWindowStore: (select: (state: unknown) => unknown) =>
     select({ identity: { spaceId: "design" } }),
@@ -39,8 +39,8 @@ vi.mock("@/features/voice", () => ({
     </>
   ),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/bots/bot_chats", () => ({ useBotsCount: () => 2 }));
-vi.mock("@/desktop/shell/DesktopLayout/workflows/workflows_waiting", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/bots/botChats", () => ({ useBotsCount: () => 2 }));
+vi.mock("@/desktop/shell/DesktopLayout/workflows/workflowsWaiting", () => ({
   useWorkflowsWaiting: () => [],
 }));
 vi.mock("@/features/shortcuts", () => ({
@@ -50,7 +50,7 @@ vi.mock("@/features/shortcuts", () => ({
 vi.mock("@/desktop/shell/DesktopLayout/bottom-bar/StatusActions", () => ({
   useShellUnread: () => 0,
 }));
-vi.mock("./use_shell_navigation", () => ({
+vi.mock("./useShellNavigation", () => ({
   revealPage: shell.reveal,
   revealDestination: shell.revealDest,
 }));

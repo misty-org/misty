@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiMocks, xtermMocks, resizeMocks, fontMocks } from "./terminal_view.fixture";
+import { apiMocks, xtermMocks, resizeMocks, fontMocks } from "./terminalView.fixture";
 import { TerminalView } from "./TerminalView";
 import { DEFAULT_MONO_STACK, TERMINAL_FONT_SIZE } from "@/shared/lib/terminal/appearance";
 import {
@@ -10,7 +10,7 @@ import {
   receiveTerminalClosed,
   receiveTerminalOutput,
 } from "./sessions";
-import { TERMINAL_GONE } from "./terminal_api";
+import { TERMINAL_GONE } from "./terminalApi";
 
 const ID = "tab-1";
 const CWD = "/tmp/project";

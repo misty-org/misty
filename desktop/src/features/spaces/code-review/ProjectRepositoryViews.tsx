@@ -1,27 +1,35 @@
-import { issueTask } from "@misty/work/git/issue_draft";
+import { issueTask } from "@misty/work/git/issueDraft";
 import { GithubProjectButton } from "./GithubProjectButton";
 import { useState } from "react";
-import { formatForgeError } from "@misty/work/git/forge_words";
+import { formatForgeError } from "@misty/work/git/forgeWords";
 import { useUserStore } from "@/features/account/core";
 import { useProfileWindowStore } from "@/features/app-windows";
-import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/tracker_pages";
-import { trackerProvider } from "@misty/work/tasks/team_source";
+import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/trackerPages";
+import { trackerProvider } from "@misty/work/tasks/teamSource";
 import { WorkbenchTrackerInbox } from "@/features/spaces/tasks/trackers/TrackerInbox";
 import { ExternalLink, GitBranch } from "lucide-react";
-import { Button, ButtonStack, FramedBar, IconButton, RowGroup, Text, notify } from "@misty/ui";
-import { useCheckoutPicker, useRepositoryKey } from "./use_checkout_picker";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { repositoryForgeAPI, type ForgeIssue } from "@/features/agents/project_repository";
-import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
+import {
+  Button,
+  ButtonStack,
+  FramedBar,
+  IconButton,
+  RowGroup,
+  Text,
+  notify,
+} from "@misty-ui/desktop";
+import { useCheckoutPicker, useRepositoryKey } from "./useCheckoutPicker";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
+import { repositoryForgeAPI, type ForgeIssue } from "@/features/agents/projectRepository";
+import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
 import { ProjectIssuesView } from "./ProjectIssuesView";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { type SpaceTeam } from "@misty/work/tasks/task_types";
+import { type SpaceTeam } from "@misty/work/tasks/taskTypes";
 import {
   shortRepoName,
   repoWebUrl,
   useProjectCheckout,
   useProjectRepositoryStore,
-} from "./project_repository_store";
+} from "./projectRepositoryStore";
 
 export type ProjectRepoSurface = "issues" | "prs";
 

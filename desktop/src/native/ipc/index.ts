@@ -1,1 +1,1 @@
-export type * from "./ipc_types";
+export type * from "./ipcTypes";

@@ -11,29 +11,29 @@ import {
   SplitPanes,
   Text,
   notify,
-} from "@misty/ui";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { noChangesLine } from "@misty/work/git/working_tree";
+} from "@misty-ui/desktop";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { noChangesLine } from "@misty/work/git/workingTree";
 import { FileNameIcon } from "@/features/file-access";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import {
   hasPendingChatEditsIn,
   repositoryForgeAPI,
   type WorkingDiffScope,
-} from "@/features/agents/project_repository";
+} from "@/features/agents/projectRepository";
 import { ProjectCommitsView } from "./ProjectCommitsView";
-import { useCheckoutGit } from "./use_checkout_git";
-import { useSubmodules } from "./use_submodules";
-import { useWorkingTree } from "./use_working_tree";
+import { useCheckoutGit } from "./useCheckoutGit";
+import { useSubmodules } from "./useSubmodules";
+import { useWorkingTree } from "./useWorkingTree";
 import { WorkingTreePatches } from "./WorkingTreePatches";
 import { WorkingTreeConflict, type ReadConflictFile } from "./WorkingTreeConflict";
 import { ResolveWorkspaceConflict } from "./ResolveWorkspaceConflict";
 import { CommitBox } from "./CommitBox";
 import { SubmodulePicker } from "./SubmodulePicker";
 import { SourceDraftAction } from "./SourceDraftAction";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 import { CheckoutToolbar } from "./CheckoutToolbar";
-import { spaceTasksPath } from "@/features/spaces/tasks/tasks_route";
+import { spaceTasksPath } from "@/features/spaces/tasks/tasksRoute";
 
 export function ProjectDiffsView(props: Parameters<typeof CheckoutChanges>[0]) {
   return (

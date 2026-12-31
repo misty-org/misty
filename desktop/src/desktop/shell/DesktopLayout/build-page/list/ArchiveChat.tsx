@@ -11,9 +11,9 @@ import {
   DialogTitle,
   FieldError,
   notify,
-} from "@misty/ui";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
+} from "@misty-ui/desktop";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
 import { useSessionRegistry } from "@/features/sessions";
 import {
   archiveBuildThread,
@@ -22,9 +22,9 @@ import {
   updateBuildThread,
   useBuildThreads,
   type BuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { failureText } from "@/desktop/shell/DesktopLayout/build-page/worktrees";
-import { chatHost, lookAtChat, useChatFacts } from "./chat_facts";
+import { chatHost, lookAtChat, useChatFacts } from "./chatFacts";
 
 const useArchiving = create<{ scope: string; threads: BuildThread[] }>(() => ({
   scope: "",

@@ -8,7 +8,7 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { Badge, cn, IconButton, StateMark, Surface, Text } from "@misty/ui";
+import { Badge, cn, IconButton, StateMark, Surface, Text } from "@misty-ui/desktop";
 import {
   isContainer,
   isTrigger,
@@ -19,9 +19,9 @@ import {
   type Field,
 } from "@misty/workflows";
 import { BlockIcon } from "./BlockIcon";
-import { formOf, isUnfinished, useEditor, useEditorState } from "./workflow_editor";
-import { changeBlock, containerSize, removeBlocks, waysOut } from "./workflow_graph";
-import { useList } from "./workflow_lists";
+import { formOf, isUnfinished, useEditor, useEditorState } from "./workflowEditor";
+import { changeBlock, containerSize, removeBlocks, waysOut } from "./workflowGraph";
+import { useList } from "./workflowLists";
 
 export type BlockNode = Node<{ block: Block }>;
 

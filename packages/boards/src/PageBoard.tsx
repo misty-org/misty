@@ -1,17 +1,39 @@
-import { FormFactorProvider, LibraryFileBlock, LibraryItemIcon, NoticeViewport } from "@misty/ui";
-import { PageEditor, refreshAssets, type PageApi, type PageHost } from "@misty/ui/page";
-import { emojiName, searchEmoji, type EmojiData } from "@misty/work/emoji/emoji_catalog";
-import { loadEmojiData } from "@misty/work/emoji/load_emoji";
+import {
+  FormFactorProvider,
+  LibraryFileBlock,
+  LibraryItemIcon,
+  NoticeViewport,
+} from "@misty-ui/desktop";
+import { PageEditor, refreshAssets, type PageApi, type PageHost } from "@misty-ui/desktop/page";
+import { emojiName, searchEmoji, type EmojiData } from "@misty/work/emoji/emojiCatalog";
+import { loadEmojiData } from "@misty/work/emoji/loadEmoji";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Lock } from "lucide-react";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as Y from "yjs";
-import { emojiCategories } from "@/features/spaces/chat/emoji/emoji_categories";
-import { blocksOf, markPlaced, reconcileNotebook } from "@/features/spaces/page/notebook_blocks";
-import { loadPage, pageMeta, savePage } from "@/features/spaces/page/page_codec";
-import { pageItems } from "@/features/spaces/page/page_items";
-import { pageMath } from "@/features/spaces/page/page_math";
-import { keepFile, makeNew, makeSaver, readAsset, tell, type Board, type Listed, type Opening } from "./bridge";
+import { emojiCategories } from "@/features/spaces/chat/emoji/emojiCategories";
+import { blocksOf, markPlaced, reconcileNotebook } from "@/features/spaces/page/notebookBlocks";
+import { loadPage, pageMeta, savePage } from "@/features/spaces/page/pageCodec";
+import { pageItems } from "@/features/spaces/page/pageItems";
+import { pageMath } from "@/features/spaces/page/pageMath";
+import {
+  keepFile,
+  makeNew,
+  makeSaver,
+  readAsset,
+  tell,
+  type Board,
+  type Listed,
+  type Opening,
+} from "./bridge";
 import type { LiveBoard } from "./live";
 
 const SCHEME = "misty-artifact:";
@@ -49,7 +71,13 @@ function OtherPages({ doc, notebook }: { doc: Y.Doc; notebook: string }) {
   }, [doc]);
   const there = blocksOf(doc);
   const pages = library.filter((item) => item.notebookId === notebook && !there.has(item.id));
-  return pages.length ? <div className="grid pb-3">{pages.map(({ id }) => <Shown key={id} id={id} />)}</div> : null;
+  return pages.length ? (
+    <div className="grid pb-3">
+      {pages.map(({ id }) => (
+        <Shown key={id} id={id} />
+      ))}
+    </div>
+  ) : null;
 }
 
 function useEmoji(): PageHost["emoji"] {
@@ -58,13 +86,26 @@ function useEmoji(): PageHost["emoji"] {
   return useMemo(
     () => ({
       sections: all ? emojiCategories(all, 0) : [],
-      search: (query) => (all ? searchEmoji(all, query, []).slice(0, mostFound).map((found) => ({ emoji: found.emoji, name: emojiName(found) })) : []),
+      search: (query) =>
+        all
+          ? searchEmoji(all, query, [])
+              .slice(0, mostFound)
+              .map((found) => ({ emoji: found.emoji, name: emojiName(found) }))
+          : [],
     }),
     [all],
   );
 }
 
-export function PageBoard({ opening, live, onBoard }: { opening: Opening; live: LiveBoard | null; onBoard: (board: Board) => void }) {
+export function PageBoard({
+  opening,
+  live,
+  onBoard,
+}: {
+  opening: Opening;
+  live: LiveBoard | null;
+  onBoard: (board: Board) => void;
+}) {
   const doc = useMemo(() => {
     if (live) return live.room.doc;
     const made = new Y.Doc();
@@ -79,13 +120,24 @@ export function PageBoard({ opening, live, onBoard }: { opening: Opening; live: 
   const emoji = useEmoji();
 
   useLayoutEffect(() => {
-    store.set(library.map((item) => ({ id: item.id, title: item.title, icon: <LibraryItemIcon kind={item.kind} icon={item.icon} /> })), true);
+    store.set(
+      library.map((item) => ({
+        id: item.id,
+        title: item.title,
+        icon: <LibraryItemIcon kind={item.kind} icon={item.icon} />,
+      })),
+      true,
+    );
   }, [library, store]);
 
   useEffect(() => {
     const undoing = () => {
       const editor = page.current?.editor;
-      return editor && (yUndoPluginKey.getState(editor.state) as { undoManager?: Y.UndoManager } | undefined)?.undoManager;
+      return (
+        editor &&
+        (yUndoPluginKey.getState(editor.state) as { undoManager?: Y.UndoManager } | undefined)
+          ?.undoManager
+      );
     };
     const saver = makeSaver(() => savePage(doc));
     saver.start();
@@ -138,8 +190,15 @@ export function PageBoard({ opening, live, onBoard }: { opening: Opening; live: 
     if (!opening.notebook || !opening.editable || !live) return;
     const inside = library.filter((item) => item.notebookId === opening.id && !item.onlyYou);
     // One that this phone doesn't list may be someone else's, so only a page that moved is taken out.
-    const left = (id: string) => library.some((item) => item.id === id && (item.notebookId !== opening.id || Boolean(item.onlyYou)));
-    reconcileNotebook(doc, inside.map((item) => item.id), left);
+    const left = (id: string) =>
+      library.some(
+        (item) => item.id === id && (item.notebookId !== opening.id || Boolean(item.onlyYou)),
+      );
+    reconcileNotebook(
+      doc,
+      inside.map((item) => item.id),
+      left,
+    );
   }, [doc, library, live, opening]);
 
   const host = useMemo<PageHost>(
@@ -148,11 +207,18 @@ export function PageBoard({ opening, live, onBoard }: { opening: Opening; live: 
         const saved = await keepFile(file);
         assets.current.set(saved.id, URL.createObjectURL(file));
         onProgress?.(1);
-        return { url: SCHEME + saved.id, mime: file.type || "application/octet-stream", size: file.size, name: file.name };
+        return {
+          url: SCHEME + saved.id,
+          mime: file.type || "application/octet-stream",
+          size: file.size,
+          name: file.name,
+        };
       },
       members: async (query) => {
         const wanted = query.trim().toLowerCase();
-        return opening.people.filter((person) => !wanted || person.name.toLowerCase().includes(wanted));
+        return opening.people.filter(
+          (person) => !wanted || person.name.toLowerCase().includes(wanted),
+        );
       },
       resolveAsset(src) {
         if (!src.startsWith(SCHEME)) return null;

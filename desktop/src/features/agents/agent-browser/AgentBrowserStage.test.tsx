@@ -15,18 +15,18 @@ vi.mock("@/features/app-windows", () => ({
   useBrowserRuntimeStore: (select: (s: { presented: Record<string, boolean> }) => unknown) =>
     select({ presented: m.presented }),
 }));
-vi.mock("@/features/agents/tools/run_contexts", () => ({ loadRunEntry: m.loadRunEntry }));
-vi.mock("@/features/agents/tabs/agent_tabs", () => ({
+vi.mock("@/features/agents/tools/runContexts", () => ({ loadRunEntry: m.loadRunEntry }));
+vi.mock("@/features/agents/tabs/agentTabs", () => ({
   setShownAgentTab: m.setShown,
   wakeAgentTab: m.wake,
 }));
-vi.mock("./use_agent_page_geometry", () => ({
+vi.mock("./useAgentPageGeometry", () => ({
   agentPageKey: (id: string) => `agent-page:${id}`,
   useAgentPageGeometry: () => undefined,
 }));
 
 import { AgentBrowserStage } from "./AgentBrowserStage";
-import { useAgentBrowser } from "./agent_browser_store";
+import { useAgentBrowser } from "./agentBrowserStore";
 
 const seedTab = (viewId: string, url = "https://a.test") =>
   useAgentBrowser.setState({ chats: {}, tabs: { s1: { scopeId: "s1", viewId, title: "", url } } });

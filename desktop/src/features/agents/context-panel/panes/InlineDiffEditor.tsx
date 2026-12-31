@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, RotateCcw, X } from "lucide-react";
-import { Badge, Button, Spinner, Text, Textarea, notify } from "@misty/ui";
-import { filesAPI } from "@/features/agents/context-panel/files/files_api";
-import { checkoutChanged } from "@/shared/lib/checkout_updates";
+import { Badge, Button, Spinner, Text, Textarea, notify } from "@misty-ui/desktop";
+import { filesAPI } from "@/features/agents/context-panel/files/filesApi";
+import { checkoutChanged } from "@/shared/lib/checkoutUpdates";
 
 type SaveState = "loading" | "saved" | "dirty" | "saving" | "conflict" | "error";
 

@@ -1,14 +1,21 @@
 import { useRef, useState } from "react";
 import { Copy, Pencil, Trash2 } from "lucide-react";
-import { Button, ChannelMessage, ChoiceGroup, MessageTools, Surface, Text } from "@misty/ui";
-import type { ProjectHealth, ProjectUpdate, SpaceProject } from "@misty/work/tasks/project_types";
-import { healthNames, projectHealths } from "@misty/work/tasks/project_words";
-import { who } from "@misty/work/tasks/task_activity";
+import {
+  Button,
+  ChannelMessage,
+  ChoiceGroup,
+  MessageTools,
+  Surface,
+  Text,
+} from "@misty-ui/desktop";
+import type { ProjectHealth, ProjectUpdate, SpaceProject } from "@misty/work/tasks/projectTypes";
+import { healthNames, projectHealths } from "@misty/work/tasks/projectWords";
+import { who } from "@misty/work/tasks/taskActivity";
 import { TaskPersonFace } from "@/features/spaces/tasks/TaskFace";
 import { TaskTextEditor } from "@/features/spaces/tasks/TaskTextEditor";
-import { failed } from "@/features/spaces/tasks/task_errors";
-import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { failed } from "@/features/spaces/tasks/taskErrors";
+import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { HealthMark } from "@/features/spaces/tasks/WorkOptions";
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });

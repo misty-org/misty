@@ -5,7 +5,7 @@ import {
   terminalFontFamily,
   terminalTheme,
 } from "@/shared/lib/terminal/appearance";
-import { loadXterm } from "@/shared/lib/terminal/xterm_loader";
+import { loadXterm } from "@/shared/lib/terminal/xtermLoader";
 import {
   Button,
   cn,
@@ -24,10 +24,10 @@ import {
   Surface,
   Text,
   DialogFooter,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { engineName } from "@/features/engine-config/channels/engines";
-import { listenSignIn, signInAPI, type SignInRequest, type SignInStarted } from "./sign_in_api";
-import { uiPx } from "@misty/ui";
+import { listenSignIn, signInAPI, type SignInRequest, type SignInStarted } from "./signInApi";
+import { uiPx } from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
 
 export function SignInDialog({

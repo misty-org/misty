@@ -1,4 +1,4 @@
-import { SplitHandle, SplitPane, SplitPanes } from "@misty/ui";
+import { SplitHandle, SplitPane, SplitPanes } from "@misty-ui/desktop";
 import type { ReactNode } from "react";
 
 export function ChatStageSplit({ stage, children }: { stage?: ReactNode; children: ReactNode }) {

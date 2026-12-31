@@ -1,9 +1,9 @@
-import { parseMarkdownDocLinkHref, remarkMarkdownDocLinks } from "./markdown_doc_links";
+import { parseMarkdownDocLinkHref, remarkMarkdownDocLinks } from "./markdownDocLinks";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { InlineLink, Prose, ProseTable, notify } from "@misty/ui";
-import { openSystemExternalLink } from "@/shared/platform/open_external_link";
-import { workspaceLinkTarget, type FileTarget } from "./workspace_files";
+import { InlineLink, Prose, ProseTable, notify } from "@misty-ui/desktop";
+import { openSystemExternalLink } from "@/shared/platform/openExternalLink";
+import { workspaceLinkTarget, type FileTarget } from "./workspaceFilesHelpers";
 
 // Workspace documents cannot use chat's path resolver or image transport.
 // Never load a URL, image or arbitrary mark-up merely by rendering a file.

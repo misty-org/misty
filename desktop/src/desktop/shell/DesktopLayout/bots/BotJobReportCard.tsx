@@ -18,22 +18,22 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import type { BotJobRecord } from "@misty/work/bots/bot_job_types";
-import { formatDollarsCents } from "@misty/work/bots/bot_card_words";
+} from "@misty-ui/desktop";
+import type { BotJobRecord } from "@misty/work/bots/botJobTypes";
+import { formatDollarsCents } from "@misty/work/bots/botCardWords";
 import {
   detectProofMismatch,
   factBadge,
   formatDurationSeconds,
   UNCHECKED_LINE,
-} from "@misty/work/bots/bot_job_words";
-import { createPagesApi } from "@misty/work/pages/pages_api";
-import type { OwnerPageRecord } from "@misty/work/pages/page_types";
+} from "@misty/work/bots/botJobWords";
+import { createPagesApi } from "@misty/work/pages/pagesApi";
+import type { OwnerPageRecord } from "@misty/work/pages/pageTypes";
 import { apiRequest } from "@/api/client/request";
 import { MistyMarkdown } from "@/features/agents";
 import { spaceRequest, useSpacesStore } from "@/features/spaces";
 import { errorText } from "@/shared/lib/format";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 
 /** What Misty recorded while a Bot worked, folded away under its answer in the flow of the chat, with what still waits for the owner. */
 export function BotJobReportCard({ job, answered }: { job: BotJobRecord; answered: boolean }) {

@@ -1,8 +1,9 @@
-import { Clock, CornerDownRight, Folder, GitBranch, Monitor, WifiOff } from "lucide-react";
-import { HoverCardRow, HoverCardTitle, StateMark } from "@misty/ui";
+import { Bot, Clock, CornerDownRight, Folder, GitBranch, Monitor, WifiOff } from "lucide-react";
+import { HoverCardRow, HoverCardTitle, StateMark } from "@misty-ui/desktop";
 import type { UnifiedSessionStatus } from "@/features/sessions";
-import type { BuildThread } from "./build_threads";
-import { getLocalRepositories, repositoryNameFromPath } from "./repository_registry";
+import type { BuildThread } from "./buildThreads";
+import { getLocalRepositories, repositoryNameFromPath } from "./repositoryRegistry";
+import { threadAgentNames } from "./workspaces/WorkspaceEngineIcon";
 
 const time: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
 
@@ -48,6 +49,7 @@ export function BuildThreadCard({
     : thread.remoteOnly
       ? thread.hostDeviceName
       : thread.deviceName;
+  const agents = startedAgent ? undefined : threadAgentNames(thread);
   return (
     <>
       <HoverCardTitle>{startedAgent ?? thread.title}</HoverCardTitle>
@@ -55,6 +57,7 @@ export function BuildThreadCard({
         <HoverCardRow icon={<CornerDownRight />}>{`Started by ${thread.title}`}</HoverCardRow>
       ) : null}
       <HoverCardRow icon={<Folder />}>{folderNameOf(thread, scope)}</HoverCardRow>
+      {agents ? <HoverCardRow icon={<Bot />}>{agents}</HoverCardRow> : null}
       {thread.worktreeBranch ? (
         <HoverCardRow icon={<GitBranch />}>{thread.worktreeBranch}</HoverCardRow>
       ) : null}

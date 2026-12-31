@@ -10,16 +10,44 @@ import {
   DialogTitle,
   Field,
   Input,
+  OptionSelect,
   Text,
   cn,
-} from "@misty/ui";
-import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatar_palette";
+} from "@misty-ui/desktop";
+import type { SpaceTemplateId } from "@/features/spaces/api/dto/entities";
+import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatarPalette";
 import { spaceInitials } from "@/features/spaces/components/SpaceAvatar";
 import { JoinWithInvite } from "./JoinWithInvite";
 import { CreateSpaceInvitePeople } from "./CreateSpaceInvitePeople";
-import type { useCreateSpaceDialog } from "./use_create_space_dialog";
+import type { useCreateSpaceDialog } from "./useCreateSpaceDialog";
+
+const TEMPLATE_OPTIONS: Array<{ value: SpaceTemplateId; label: string; hint: string }> = [
+  { value: "", label: "Blank", hint: "Starts with #general only." },
+  {
+    value: "engineering",
+    label: "Engineering",
+    hint: "Adds #announcements, #architecture, #releases, #bugs forum, #standup voice, and Maintainer/Engineer roles.",
+  },
+  {
+    value: "product",
+    label: "Product",
+    hint: "Adds #announcements, #roadmap, #feedback forum, #launches, #weekly-sync voice, and Product lead/Contributor roles.",
+  },
+  {
+    value: "design",
+    label: "Design",
+    hint: "Adds #announcements, #critique forum, #design-system, #inspiration, #studio voice, and Design lead/Designer roles.",
+  },
+  {
+    value: "small_team",
+    label: "Small team",
+    hint: "Adds #announcements, #updates, #random, #hangout voice, and Lead/Member roles.",
+  },
+];
 
 export function CreateSpaceDialog({ dialog }: { dialog: ReturnType<typeof useCreateSpaceDialog> }) {
+  const activeTemplate =
+    TEMPLATE_OPTIONS.find((item) => item.value === dialog.template) ?? TEMPLATE_OPTIONS[0]!;
   return (
     <Dialog
       open={dialog.open}
@@ -58,6 +86,18 @@ export function CreateSpaceDialog({ dialog }: { dialog: ReturnType<typeof useCre
                 />
               </Field>
             </div>
+
+            <Field label="Starter template" hint={activeTemplate.hint}>
+              <OptionSelect
+                value={dialog.template}
+                disabled={dialog.creating}
+                onValueChange={(value) => dialog.setTemplate(value as SpaceTemplateId)}
+                options={TEMPLATE_OPTIONS.map((item) => ({
+                  value: item.value,
+                  label: item.label,
+                }))}
+              />
+            </Field>
 
             <CreateSpaceInvitePeople
               people={dialog.people}

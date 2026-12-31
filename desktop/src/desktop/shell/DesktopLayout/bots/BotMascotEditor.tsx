@@ -19,7 +19,7 @@ import {
   type BotMascotEyewear,
   type BotMascotShape,
   type BotMascotSpec,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 const faceName = (id: string) =>
   id.replace(/-/g, " ").replace(/^./, (letter) => letter.toUpperCase());

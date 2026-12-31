@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from "lucide-react";
-import { ComposerStatusRow, IconButton } from "@misty/ui";
-import { useAnyPageLabel, type PageContextInput } from "./any_page_context";
-import { useBuddyPanel } from "./buddy_panel_store";
+import { ComposerStatusRow, IconButton } from "@misty-ui/desktop";
+import { useAnyPageLabel, type PageContextInput } from "./anyPageContext";
+import { useBuddyPanel } from "./buddyPanelStore";
 
 /** Which page Buddy is told about, and the button that stops it. */
 export function AnyPageNote({ context }: { context: PageContextInput }) {

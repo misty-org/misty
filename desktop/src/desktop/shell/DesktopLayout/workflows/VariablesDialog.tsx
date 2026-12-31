@@ -10,10 +10,10 @@ import {
   IconButton,
   Input,
   OptionSelect,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { Variable, VariableType } from "@misty/workflows";
-import { useEditor, useWorkflow } from "./workflow_editor";
-import { newId } from "./workflow_graph";
+import { useEditor, useWorkflow } from "./workflowEditor";
+import { newId } from "./workflowGraph";
 
 const types = [
   { value: "text", label: "Text" },

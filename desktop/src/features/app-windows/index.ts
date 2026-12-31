@@ -1,28 +1,28 @@
-export * from "./panes/dock_sizes";
-export * from "./panes/dock_tree";
-export * from "./panes/layout_tabs";
-export * from "./tabs/workspace_views";
-export * from "./panes/pane_navigation";
-export * from "./tabs/account_scope";
-export * from "./profiles/profile_window";
-export * from "./tabs/space_window";
-export * from "./tabs/route_surface";
-export { enterSpaceOfRoute, spaceOfRoute } from "./tabs/route_space";
+export * from "./panes/dockSizes";
+export * from "./panes/dockTree";
+export * from "./panes/layoutTabs";
+export * from "./tabs/workspaceViews";
+export * from "./panes/paneNavigation";
+export * from "./tabs/accountScope";
+export * from "./profiles/profileWindow";
+export * from "./tabs/spaceWindow";
+export * from "./tabs/routeSurface";
+export { enterSpaceOfRoute, spaceOfRoute } from "./tabs/routeSpace";
 export * from "./tabs/pages";
-export { useWindowDockingLayout } from "./panes/use_window_docking_layout";
-export * from "./tabs/use_workspace_store";
-export { closedItemViews, type ClosedWorkspaceItem } from "./tabs/closed_workspace_items";
-export { useFocusedPaneHistory } from "./panes/use_focused_pane_history";
-export { paneHistoryEntries } from "./panes/pane_history";
-export { pressAsksForNewTab } from "./tabs/new_tab_press";
-export { useFocusedPageTravel, useReportPageTravel } from "./panes/page_travel";
-export * from "./tabs/use_workspace_view_title";
-export * from "./tabs/workspace_default_view";
-export * from "./tabs/workspace_view_operations";
+export { useWindowDockingLayout } from "./panes/useWindowDockingLayout";
+export * from "./tabs/useWorkspaceStore";
+export { closedItemViews, type ClosedWorkspaceItem } from "./tabs/closedWorkspaceItems";
+export { useFocusedPaneHistory } from "./panes/useFocusedPaneHistory";
+export { paneHistoryEntries } from "./panes/paneHistory";
+export { pressAsksForNewTab } from "./tabs/newTabPress";
+export { useFocusedPageTravel, useReportPageTravel } from "./panes/pageTravel";
+export * from "./tabs/useWorkspaceViewTitle";
+export * from "./tabs/workspaceDefaultView";
+export * from "./tabs/workspaceViewOperations";
 export * from "./tabs/WorkspaceViewRouteScope";
 
 export { StablePaneLayout } from "./panes/StablePaneLayout";
-export { dockLeaves, dockTreeViews } from "./panes/dock_tree";
+export { dockLeaves, dockTreeViews } from "./panes/dockTree";
 export {
   activeLayoutView,
   allLayoutPanes,
@@ -33,11 +33,11 @@ export {
   paneViewLabel,
   tabLabel,
   workspaceTabsById,
-} from "./panes/layout_tabs";
-export { useDockingMode } from "./panes/docking_mode";
-export { liftPanePresentation } from "./panes/pane_drag_presentation";
-export { panePlacement } from "./panes/pane_placement";
-export { usePaneSwapMode, type PaneSwapDirection } from "./panes/pane_swap_mode";
+} from "./panes/layoutTabs";
+export { useDockingMode } from "./panes/dockingMode";
+export { liftPanePresentation } from "./panes/paneDragPresentation";
+export { panePlacement } from "./panes/panePlacement";
+export { usePaneSwapMode, type PaneSwapDirection } from "./panes/paneSwapMode";
 export {
   closeWindow,
   consumePendingNewWindowRoute,
@@ -51,13 +51,13 @@ export {
   openRouteInNewWindow,
   useProfileWindowStore,
   type ProfileEntry,
-} from "./profiles/profile_window";
+} from "./profiles/profileWindow";
 export { UnsavedQuitGuard } from "./recovery/UnsavedQuitGuard";
 export {
   continueWithTemporaryWorkspace,
   useWorkspaceRecoveryState,
-} from "./recovery/native_workspace_recovery";
-export { flushWorkspaceRecovery } from "./recovery/recovery_storage";
+} from "./recovery/nativeWorkspaceRecovery";
+export { flushWorkspaceRecovery } from "./recovery/recoveryStorage";
 export {
   hasOtherWorkspaceFileChanges,
   hasWorkspaceFileChanges,
@@ -65,9 +65,9 @@ export {
   reserveMistyUpdate,
   setWorkspaceFileDirty,
   workspaceViewHasUnsavedChanges,
-} from "./recovery/unsaved_changes";
-export { useWorkspaceRecoveryRetry } from "./recovery/use_workspace_recovery_retry";
-export { nativeWorkspaceRecoveryEnabled } from "./recovery/workspace_recovery_platform";
+} from "./recovery/unsavedChanges";
+export { useWorkspaceRecoveryRetry } from "./recovery/useWorkspaceRecoveryRetry";
+export { nativeWorkspaceRecoveryEnabled } from "./recovery/workspaceRecoveryPlatform";
 
 export {
   releaseWorkspaceViewRouteHistory,
@@ -75,24 +75,24 @@ export {
   useWorkspaceViewId,
   useWorkspaceViewShown,
 } from "./tabs/WorkspaceViewRouteScope";
-export { accountScopeFor, localAccountScope } from "./tabs/account_scope";
+export { accountScopeFor, localAccountScope } from "./tabs/accountScope";
 export {
   type DockSplitDirection,
   type WorkspaceDockNode,
   type WorkspaceLayout,
   type WorkspaceTab,
   type WorkspaceView,
-} from "./tabs/workspace_views";
-export { workspaceSurfaceFromRoute } from "./tabs/route_surface";
+} from "./tabs/workspaceViews";
+export { workspaceSurfaceFromRoute } from "./tabs/routeSurface";
 export {
   onSpaceWindowSwitch,
   spaceWindow,
   switchSpaceWindow,
   useSpaceWindowStore,
   type SpaceWindowIdentity,
-} from "./tabs/space_window";
-export { useWorkspaceStore } from "./tabs/use_workspace_store";
-export { startWorkspaceSides } from "./tabs/workspace_sides";
+} from "./tabs/spaceWindow";
+export { useWorkspaceStore } from "./tabs/useWorkspaceStore";
+export { startWorkspaceSides } from "./tabs/workspaceSides";
 
 export { LinkPreviewsRow } from "./settings/LinkPreviewsRow";
 export { AccessibilitySection } from "./settings/AccessibilitySection";
@@ -106,14 +106,14 @@ export {
   setContentBackdropOpacity,
   triggerScreensaverPreview,
   useContentBackdrop,
-} from "./settings/content_backdrop_store";
+} from "./settings/contentBackdropStore";
 
 export {
   browserBlockingOverlayOpen,
   browserNoticeShown,
   collectTrackedOverlayElements,
   isOverlayRelevantNode,
-} from "./page-runtime/browser_blocking_overlay";
+} from "./page-runtime/browserBlockingOverlay";
 export {
   hasBrowserWebviewSuspensions,
   isBrowserLayoutMoving,
@@ -121,7 +121,7 @@ export {
   setBrowserPointerGestureActive,
   setBrowserWebviewsSuspended,
   useBrowserOverlay,
-} from "./page-runtime/browser_overlay_runtime";
+} from "./page-runtime/browserOverlayRuntime";
 export {
   adoptedPages,
   browserRuntimeResumeEvent,
@@ -135,25 +135,25 @@ export {
   setBrowserPagePresented,
   setBrowserRuntimeKeepLive,
   visibleRuntimeIds,
-} from "./page-runtime/browser_runtime_sets";
-export { useBrowserRuntimeStore } from "./page-runtime/browser_runtime_store";
+} from "./page-runtime/browserRuntimeSets";
+export { useBrowserRuntimeStore } from "./page-runtime/browserRuntimeStore";
 export {
   cancelDeferredHide,
   completeHandoff,
   deferHideUntilHandoff,
   markBrowserPerf,
   onBrowserSettled,
-} from "./page-runtime/browser_switch_handoff";
-export { type BrowserBounds, type BrowserTheme } from "./page-runtime/page_runtime_types";
+} from "./page-runtime/browserSwitchHandoff";
+export { type BrowserBounds, type BrowserTheme } from "./page-runtime/pageRuntimeTypes";
 
-export { startProfileWindow } from "./profiles/profile_window";
+export { startProfileWindow } from "./profiles/profileWindow";
 
 export {
   spacesDirectory,
   spacesSnapshot,
   windowSpace,
   type SpaceSummary,
-} from "./space-directory/space_directory";
+} from "./space-directory/spaceDirectory";
 export { MenuBarSection } from "./settings/MenuBarSection";
 export { TrayVisibility } from "./TrayVisibility";
 export { DesktopColors, DesktopColorEditor } from "./settings/DesktopColors";

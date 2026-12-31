@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Track } from "livekit-client";
-import { useNotice } from "@misty/ui";
+import { useNotice } from "@misty-ui/desktop";
 import { useUserStore } from "@/features/account";
 import { useSpacesStore } from "@/features/spaces";
-import type { ActiveCall } from "@misty/work/calls/call_store";
-import { callPath, useCallSession } from "./call_session_store";
-import { useLiveKitCall } from "@misty/work/calls/use_live_kit_call";
-import { callNotices } from "@misty/work/calls/call_words";
-import { useCallShortcuts } from "./use_call_shortcuts";
+import type { ActiveCall } from "@misty/work/calls/callStore";
+import { callPath, useCallSession } from "./callSessionStore";
+import { useLiveKitCall } from "@misty/work/calls/useLiveKitCall";
+import { callNotices } from "@misty/work/calls/callWords";
+import { useCallShortcuts } from "./useCallShortcuts";
 
 function TrackAudio({ track, muted }: { track: Track; muted: boolean }) {
   const ref = useRef<HTMLAudioElement>(null);

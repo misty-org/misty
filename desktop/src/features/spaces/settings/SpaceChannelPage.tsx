@@ -12,14 +12,14 @@ import {
   SettingsSection,
   type ChoiceGroupOption,
   type PermissionChoiceValue,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type {
   ChannelOverwrite,
   SpaceConversation,
   SpacePermission,
 } from "@/features/spaces/api/dto/entities";
 import { useSettingsDraftEntry } from "@/features/spaces/components/SettingsDrafts";
-import { channelPermissionGroups } from "@misty/work/spaces/role_permissions";
+import { channelPermissionGroups } from "@misty/work/spaces/rolePermissions";
 import {
   accessEntries,
   choiceOf,
@@ -28,7 +28,7 @@ import {
   withChoice,
   withoutEntry,
   type Who,
-} from "@misty/work/spaces/channel_access";
+} from "@misty/work/spaces/channelAccess";
 import { PlaceRules } from "@/features/permissions";
 import type { SpaceRolesState } from "./RolesPage";
 
@@ -70,7 +70,7 @@ export function SpaceChannelPage(props: {
       : null,
   );
 
-  const groups = channelPermissionGroups(channel.kind);
+  const groups = channelPermissionGroups(channel.kind === "voice" ? "voice" : "text");
 
   const entries = accessEntries(
     overwrites,

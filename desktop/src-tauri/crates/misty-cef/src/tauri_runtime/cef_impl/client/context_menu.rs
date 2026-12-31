@@ -96,6 +96,11 @@ const DEVTOOLS_COMMANDS: &[&CStr] = &[
     resources::IDC_DEV_TOOLS_TOGGLE,
 ];
 
+/// Custom menu ids for dev tools actions in Alloy-style webviews (such as transparent app
+/// windows), where CEF's default context menu does not include built-in Reload/Inspect entries.
+const MENU_ID_INSPECT: c_int = 26501;
+const MENU_ID_RELOAD: c_int = 26502;
+
 /// What [`cef_id_for_command_id_name`] answers for an IDC name the running CEF
 /// build does not know, and also what CEF reports as the command id of an entry
 /// that has none (a separator, or an out of range index). An unresolved name
@@ -198,12 +203,65 @@ wrap_context_menu_handler! {
         for id in &command_ids.devtools {
           model.remove(*id);
         }
+      } else {
+        let has_inspect = command_ids
+          .devtools
+          .iter()
+          .any(|id| model.index_of(*id) >= 0);
+        if !has_inspect {
+          if model.count() > 0 {
+            model.add_separator();
+          }
+          model.add_item(MENU_ID_RELOAD, Some(&CefString::from("Reload")));
+          model.add_item(MENU_ID_INSPECT, Some(&CefString::from("Inspect")));
+        }
       }
 
       remove_redundant_separators(model);
 
       // An empty model is left empty on purpose: CEF then shows no menu at all,
       // which is the right outcome for a menu with nothing in it.
+    }
+
+    fn on_context_menu_command(
+      &self,
+      browser: Option<&mut Browser>,
+      _frame: Option<&mut Frame>,
+      params: Option<&mut ContextMenuParams>,
+      command_id: c_int,
+      _event_flags: EventFlags,
+    ) -> c_int {
+      if !self.devtools_enabled {
+        return 0;
+      }
+      if command_id == MENU_ID_RELOAD {
+        if let Some(browser) = browser {
+          browser.reload();
+          return 1;
+        }
+        return 0;
+      }
+      if command_id != MENU_ID_INSPECT {
+        return 0;
+      }
+      let Some(host) = browser.and_then(|b| b.host()) else {
+        return 0;
+      };
+      let point = params.map(|p| Point {
+        x: p.xcoord(),
+        y: p.ycoord(),
+      });
+      let window = WindowInfo {
+        runtime_style: RuntimeStyle::ALLOY,
+        ..Default::default()
+      };
+      host.show_dev_tools(
+        Some(&window),
+        None,
+        Some(&BrowserSettings::default()),
+        point.as_ref(),
+      );
+      1
     }
   }
 }

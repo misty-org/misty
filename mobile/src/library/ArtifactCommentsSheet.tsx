@@ -12,14 +12,14 @@ import {
   Spinner,
   Text,
   TextField,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { Check, MessageSquare, RotateCcw, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Face } from "@/chats/Face";
-import { useChats } from "@/model/chat_store";
-import type { Person } from "@/model/chat_types";
-import type { LibraryFile } from "@/model/library_types";
+import { useChats } from "@/model/chatStore";
+import type { Person } from "@/model/chatTypes";
+import type { LibraryFile } from "@/model/libraryTypes";
 import { reasonOf } from "@/model/reason";
 import { server } from "@/model/server";
 import {
@@ -30,7 +30,7 @@ import {
   type ArtifactCommentReply,
   type ArtifactCommentThread,
   type CommentFilter,
-} from "./artifact_comments_helpers";
+} from "./artifactCommentsHelpers";
 import { agoText, titleOf } from "./kinds";
 
 function MentionPicker({

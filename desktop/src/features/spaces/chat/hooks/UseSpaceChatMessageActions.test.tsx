@@ -5,7 +5,7 @@ import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import {
   useSpaceChatMessageActions,
   type SpaceChatMessageActionsOptions,
-} from "./use_space_chat_message_actions";
+} from "./useSpaceChatMessageActions";
 const api = vi.hoisted(() => ({ sendConversationMessage: vi.fn() }));
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
   ...(await importOriginal<typeof SpacesAPIModule>()),

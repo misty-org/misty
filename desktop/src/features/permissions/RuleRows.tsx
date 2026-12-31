@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { OptionSelect, SettingsRow, Switch, Textarea } from "@misty/ui";
+import { OptionSelect, SettingsRow, Switch, Textarea } from "@misty-ui/desktop";
 import {
   choices,
   choiceWords,
@@ -14,8 +14,8 @@ import {
   type DocumentPlace,
   type PageRules,
   type PermissionDocument,
-} from "@misty/work/permissions/page_rules";
-import type { PermissionDocuments } from "./use_permission_documents";
+} from "@misty/work/permissions/pageRules";
+import type { PermissionDocuments } from "./usePermissionDocuments";
 
 type Edit = (edit: (rules: PageRules) => PageRules) => void;
 

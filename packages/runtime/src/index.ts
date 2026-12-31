@@ -1,10 +1,10 @@
 /** What the app uses to work in a Space: live rooms, room transports and the tools agents call. */
 export { MistyError } from "./errors.js";
-export { openOtRoom } from "./ot_room.js";
-export type { OtPeer, OtRoomClient } from "./ot_room.js";
+export { openOtRoom } from "./otRoom.js";
+export type { OtPeer, OtRoomClient } from "./otRoom.js";
 export { FILE_META } from "./room.js";
-export type { BridgeRoom } from "./bridge_room.js";
-export { openRoomClient } from "./room_client.js";
+export type { BridgeRoom } from "./bridgeRoom.js";
+export { openRoomClient } from "./roomClient.js";
 export {
   ACTION_CATALOG,
   PERMANENTLY_DISALLOWED_ACTIONS,
@@ -31,7 +31,7 @@ export type {
 } from "./tools/domains.js";
 export { jsonResult, textResult } from "./tools/router.js";
 export type { DomainRouter } from "./tools/router.js";
-export { decodeToolInput } from "./tools/structured_input.js";
+export { decodeToolInput } from "./tools/structuredInput.js";
 export { CLOSE_CODES } from "./transport.js";
 export type {
   OpenRequest,
@@ -40,4 +40,4 @@ export type {
   TransportConnection,
   TransportEvents,
 } from "./transport.js";
-export { webSocketTransport } from "./transport_websocket.js";
+export { webSocketTransport } from "./transportWebsocket.js";

@@ -16,10 +16,10 @@ import {
   OptionSelect,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { ChatLoop } from "@misty/work/build/chats";
-import { loopPace } from "@misty/work/composer/chat_commands";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { loopPace } from "@misty/work/composer/chatCommands";
+import { createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
 import { errorText } from "@/shared/lib/format";
 import {
   endLoop,
@@ -28,7 +28,7 @@ import {
   startLoop,
   useChatLoop,
   useLoopDialog,
-} from "./chat_loop";
+} from "./chatLoop";
 
 // Which ended loop the person already saw, so its row goes away for good.
 const seenEnds = createDeviceSettingMap<string>({

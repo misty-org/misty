@@ -19,7 +19,7 @@ import {
 } from "@/features/app-windows";
 import type { EngineId } from "@/features/engine-config/channels";
 import { useSpacesStore } from "@/features/spaces";
-import { useMessageNotices } from "@/shared/lib/message_notices";
+import { useMessageNotices } from "@/shared/lib/messageNotices";
 import {
   Button,
   InlineLink,
@@ -28,7 +28,7 @@ import {
   SettingsRow,
   StepPage,
   Switch,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { SpaceStep } from "./SpaceStep";
 
 const setupOwner = () =>

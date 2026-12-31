@@ -10,15 +10,15 @@ import {
   SettingsRow,
   SettingsSection,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { useSettingsDraft } from "@/features/spaces/components/SettingsDrafts";
 import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
 import { DeleteSpaceDialog } from "@/features/spaces/components/SpaceLifecycleDialogs";
-import { useSpaceLifecycleActions } from "@/features/spaces/components/use_space_lifecycle_actions";
+import { useSpaceLifecycleActions } from "@/features/spaces/components/useSpaceLifecycleActions";
 import { useSpacePictureEditor } from "@/features/spaces/components/UseSpacePictureEditor";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { canDeleteSpace, canEditSpace } from "@misty/work/spaces/space_settings_pages";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { canDeleteSpace, canEditSpace } from "@misty/work/spaces/spaceSettingsPages";
 
 export function SpaceGeneralSection({ space }: { space: Space }) {
   if (!canEditSpace(space)) return null;

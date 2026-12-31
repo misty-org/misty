@@ -15,18 +15,18 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   DOMAIN_BOT_CARD,
   DOMAIN_DEVICE_REVOKE,
   botCardSignPayload,
   deviceRevokeSignPayload,
-} from "@misty/work/devices/signed_records";
+} from "@misty/work/devices/signedRecords";
 import {
   recordLocalDeviceRevocation,
   signDeviceRecordWithBiometrics,
-} from "@/shared/lib/agent_control_port";
-import { deviceTrustAPI, type OwnerBotTrustSummary } from "@/features/account/api/device_trust";
+} from "@/shared/lib/agentControlPort";
+import { deviceTrustAPI, type OwnerBotTrustSummary } from "@/features/account/api/deviceTrust";
 import { errorText } from "@/shared/lib/format";
 
 export interface RemovableDeviceTarget {

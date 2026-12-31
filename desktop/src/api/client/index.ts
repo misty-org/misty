@@ -1,4 +1,4 @@
-export * from "./base_url";
+export * from "./baseUrl";
 export * from "./errors";
 export * from "./http";
 export * from "./request";

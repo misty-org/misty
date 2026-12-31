@@ -1,31 +1,48 @@
-import { artifactFileScheme, readImageTitle, taskFileScheme } from "@misty/work/tasks/task_writing";
-import { Press, Spinner, Text } from "@misty/ui-native";
+import { artifactFileScheme, readImageTitle, taskFileScheme } from "@misty/work/tasks/taskWriting";
+import { Press, Spinner, Text } from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { Image } from "expo-image";
 import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import { reasonOf } from "@/model/reason";
-import { latest, useLibrary } from "@/model/library_store";
-import { useSpaceFile } from "@/model/space_files";
+import { latest, useLibrary } from "@/model/libraryStore";
+import { useSpaceFile } from "@/model/spaceFiles";
 import type { PagesNavigation } from "@/shell/pages";
 
 type Drawn = { alt: string; title: string };
 
 /** A picture in a task's words: a file of the task, an artifact of its Space, or one on the web. */
 export function TaskImage({ url, spaceId, ...drawn }: Drawn & { url: string; spaceId: string }) {
-  if (url.startsWith(taskFileScheme)) return <Attached id={url.slice(taskFileScheme.length)} spaceId={spaceId} {...drawn} />;
-  if (url.startsWith(artifactFileScheme)) return <FromLibrary id={url.slice(artifactFileScheme.length)} spaceId={spaceId} {...drawn} />;
-  return <Picture uri={url} onPress={() => void Linking.openURL(url).catch(() => undefined)} {...drawn} />;
+  if (url.startsWith(taskFileScheme))
+    return <Attached id={url.slice(taskFileScheme.length)} spaceId={spaceId} {...drawn} />;
+  if (url.startsWith(artifactFileScheme))
+    return <FromLibrary id={url.slice(artifactFileScheme.length)} spaceId={spaceId} {...drawn} />;
+  return (
+    <Picture
+      uri={url}
+      onPress={() => void Linking.openURL(url).catch(() => undefined)}
+      {...drawn}
+    />
+  );
 }
 
 /** The addresses that can be drawn. */
-export const isDrawn = (url: string) => url.startsWith(taskFileScheme) || url.startsWith(artifactFileScheme) || /^https:\/\//i.test(url);
+export const isDrawn = (url: string) =>
+  url.startsWith(taskFileScheme) || url.startsWith(artifactFileScheme) || /^https:\/\//i.test(url);
 
 function Attached({ id, spaceId, ...drawn }: Drawn & { id: string; spaceId: string }) {
   const navigation = useNavigation<PagesNavigation>();
   const name = drawn.alt || "Picture";
   const { uri, problem, retry } = useSpaceFile(spaceId, { id, name });
-  return <Picture uri={uri} problem={problem} onRetry={retry} onPress={() => navigation.navigate("Attachment", { id, spaceId, name, size: 0 })} {...drawn} />;
+  return (
+    <Picture
+      uri={uri}
+      problem={problem}
+      onRetry={retry}
+      onPress={() => navigation.navigate("Attachment", { id, spaceId, name, size: 0 })}
+      {...drawn}
+    />
+  );
 }
 
 function FromLibrary({ id, spaceId, ...drawn }: Drawn & { id: string; spaceId: string }) {
@@ -39,12 +56,16 @@ function FromLibrary({ id, spaceId, ...drawn }: Drawn & { id: string; spaceId: s
   useEffect(() => {
     let shown = true;
     const { load, downloadContent } = useLibrary.getState();
-    const work = version === undefined || name === undefined ? load(spaceId).then(() => undefined) : downloadContent(spaceId, id, version, name);
+    const work =
+      version === undefined || name === undefined
+        ? load(spaceId).then(() => undefined)
+        : downloadContent(spaceId, id, version, name);
     work.then(
       (got) => {
         if (!shown) return;
         if (got) setUri(got);
-        else if (!useLibrary.getState().files.some((item) => item.id === id)) setProblem("This artifact is gone.");
+        else if (!useLibrary.getState().files.some((item) => item.id === id))
+          setProblem("This artifact is gone.");
       },
       (reason) => shown && setProblem(reasonOf(reason)),
     );
@@ -54,10 +75,25 @@ function FromLibrary({ id, spaceId, ...drawn }: Drawn & { id: string; spaceId: s
     setProblem(undefined);
     setTries((count) => count + 1);
   };
-  return <Picture uri={uri} problem={problem} onRetry={retry} onPress={() => navigation.navigate("File", { id })} {...drawn} />;
+  return (
+    <Picture
+      uri={uri}
+      problem={problem}
+      onRetry={retry}
+      onPress={() => navigation.navigate("File", { id })}
+      {...drawn}
+    />
+  );
 }
 
-function Picture({ uri, problem, onRetry, onPress, alt, title }: Drawn & { uri?: string; problem?: string; onRetry?: () => void; onPress: () => void }) {
+function Picture({
+  uri,
+  problem,
+  onRetry,
+  onPress,
+  alt,
+  title,
+}: Drawn & { uri?: string; problem?: string; onRetry?: () => void; onPress: () => void }) {
   const [shape, setShape] = useState(1.5);
   const [failed, setFailed] = useState(false);
   const { width, caption } = readImageTitle(title);
@@ -77,16 +113,30 @@ function Picture({ uri, problem, onRetry, onPress, alt, title }: Drawn & { uri?:
             source={{ uri }}
             contentFit="contain"
             style={{ width: "100%", height: "100%" }}
-            onLoad={({ source }) => source.width && source.height && setShape(source.width / source.height)}
+            onLoad={({ source }) =>
+              source.width && source.height && setShape(source.width / source.height)
+            }
             onError={() => setFailed(true)}
           />
         ) : (
           <View className="flex-1 items-center justify-center p-3">
-            {wrong ? <Text size="meta" tone="muted" className="text-center">{`${wrong}${onRetry ? " Press to try again." : ""}`}</Text> : <Spinner label="Opening the picture" />}
+            {wrong ? (
+              <Text
+                size="meta"
+                tone="muted"
+                className="text-center"
+              >{`${wrong}${onRetry ? " Press to try again." : ""}`}</Text>
+            ) : (
+              <Spinner label="Opening the picture" />
+            )}
           </View>
         )}
       </Press>
-      {caption ? <Text size="meta" tone="muted" className="text-center">{caption}</Text> : null}
+      {caption ? (
+        <Text size="meta" tone="muted" className="text-center">
+          {caption}
+        </Text>
+      ) : null}
     </View>
   );
 }

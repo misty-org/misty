@@ -1,10 +1,10 @@
 import type { WorkspaceView } from "@/features/app-windows";
 import { preloadSpaceSection, spaceArtifactsPath, useWindowSpace } from "@/features/spaces";
 import { loadSpaceArtifacts } from "@/features/spaces/artifacts";
-import { spaceIcons } from "@misty/ui";
+import { spaceIcons } from "@misty-ui/desktop";
 import { useFocusedRoute } from "./SpaceNavigator";
 import { SidebarRow } from "./SidebarRow";
-import { openSidebarRoute } from "./space_navigation";
+import { openSidebarRoute } from "./spaceNavigation";
 
 export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
   const space = useWindowSpace();

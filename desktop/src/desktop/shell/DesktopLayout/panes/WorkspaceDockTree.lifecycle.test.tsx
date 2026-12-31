@@ -1,4 +1,4 @@
-import { setWorkspaceFileDirty } from "@/features/app-windows/recovery/unsaved_changes";
+import { setWorkspaceFileDirty } from "@/features/app-windows/recovery/unsavedChanges";
 import { createDockLeaf, insertDockSplit, type WorkspaceView } from "@/features/app-windows";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { SftpServerKey } from "@/features/file-access";
 
 export function SftpTrustDialog({

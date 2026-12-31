@@ -23,8 +23,8 @@ import {
   type BotIconState,
   type WorkbenchRow,
   type WorkbenchSection,
-} from "@misty/ui";
-import { botSummary, type BotConversation } from "@misty/work/bots/bot_conversations";
+} from "@misty-ui/desktop";
+import { botSummary, type BotConversation } from "@misty/work/bots/botConversations";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
 import { WorkSidebarList } from "@/features/work/WorkSidebarList";
@@ -33,9 +33,9 @@ import {
   openWorkspaceRouteIn,
   openWorkspaceRouteInTab,
   type OpenPlace,
-} from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
-import { archiveBot, cloneBot, removeBot } from "./bot_cards";
-import { botsPath, botsPlace, isBotsRoute, useBotChats } from "./bot_chats";
+} from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
+import { archiveBot, cloneBot, removeBot } from "./botCards";
+import { botsPath, botsPlace, isBotsRoute, useBotChats } from "./botChats";
 import { BotItems, RenameBotDialog } from "./BotItems";
 import { BotWorkersOverviewDialog } from "./BotWorkersPanel";
 import { BotResultsDashboardDialog } from "./BotResultsDashboard";

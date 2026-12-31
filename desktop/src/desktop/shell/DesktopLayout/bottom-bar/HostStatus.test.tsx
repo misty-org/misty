@@ -1,10 +1,10 @@
-import { sessionDestination } from "@/desktop/shell/DesktopLayout/build-page/workspaces/open_workspace_session";
-vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/open_workspace_session", () => ({
+import { sessionDestination } from "@/desktop/shell/DesktopLayout/build-page/workspaces/openWorkspaceSession";
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/openWorkspaceSession", () => ({
   sessionDestination: vi.fn(() => "/build?thread=task"),
 }));
-import type * as MistyUI from "@misty/ui";
+import type * as MistyUI from "@misty-ui/desktop";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const host = vi.hoisted(() => ({
@@ -21,11 +21,11 @@ const host = vi.hoisted(() => ({
   desktop: true,
   space: "one",
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof MistyUI>()),
   notify: vi.fn(),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceFolder", () => ({
   useWorkspaceFolders: () => undefined,
 }));
 vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/catalog", () => ({
@@ -33,7 +33,7 @@ vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/catalog", () => ({
   useSpaceWorkspaces: () => ({ items: [] }),
 }));
 vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: host.open }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openExternalLink: host.open }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.desktop }));
 vi.mock("@/features/spaces", () => ({
   useWindowSpace: () => ({ id: host.space }),
@@ -46,21 +46,21 @@ vi.mock("@/features/agents", () => ({
   readResourceSessions: host.sessions,
   controlResourceSession: host.control,
 }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/use_shell_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/useShellNavigation", () => ({
   revealDestination: host.reveal,
 }));
 vi.mock("@/features/app-windows", () => ({
   useSpaceWindowStore: (select: (s: unknown) => unknown) =>
     select({ identity: { spaceId: host.space } }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/shell_modes", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/shellModes", () => ({
   useNavigationOwner: () => ({ account: "alice", profile: "p", windowId: "w" }),
   navigationKey: (...args: unknown[]) => JSON.stringify(args),
   globalScopeKey: (a: string, p: string, w: string) => JSON.stringify([a, p, w, host.space]),
   globalPagePath: (route: string) => `/spaces/${host.space}/${route}`,
   localPagePath: (id: string, route: string) => `/spaces/${id}/${route}`,
 }));
-import { AgentDashboardContext, BottomBarModeContext } from "./bottom_bar_open_context";
+import { AgentDashboardContext, BottomBarModeContext } from "./bottomBarOpenContext";
 import { ResourceStatus } from "./HostStatus";
 
 beforeEach(() => {

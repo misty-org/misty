@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { SearchField } from "@misty/ui";
-import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
-import { hydrateShortcutsSnapshot } from "@/native/settings_plugins";
+import { SearchField } from "@misty-ui/desktop";
+import { useSettingsStore } from "@/features/settings/preferences/useSettingsStore";
+import { hydrateShortcutsSnapshot } from "@/native/settingsPlugins";
 import { dispatchShortcutEvent } from "./Runtime";
 
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(async () => {}) }));

@@ -1,6 +1,6 @@
 import { MessageCircleQuestion } from "lucide-react";
-import { Button, ComposerStatusRow } from "@misty/ui";
-import { showQuestion, useHiddenQuestions } from "./question_drafts";
+import { Button, ComposerStatusRow } from "@misty-ui/desktop";
+import { showQuestion, useHiddenQuestions } from "./questionDrafts";
 
 /** Brings back what an agent asked, after it was put away to read the chat. */
 export function HiddenQuestionBar({ conversationId }: { conversationId?: string }) {

@@ -4,6 +4,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use misty_core::protocol::{HostEvent, RemoteAuditEntry};
 use serde_json::{json, Value};
@@ -153,8 +154,41 @@ pub(crate) struct RemoteControl {
     pub(in crate::host) binary_override: Mutex<Option<PathBuf>>,
 }
 
+const CAPABILITIES_SCHEMA_VERSION: u32 = 1;
+const ABILITIES_REFRESH_INTERVAL: Duration = Duration::from_secs(600);
+
+fn normalized_arch() -> &'static str {
+    match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        other => other,
+    }
+}
+
+fn command_lock_kind() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "macos_seatbelt"
+    } else if cfg!(target_os = "linux") {
+        "linux_landlock"
+    } else {
+        "none"
+    }
+}
+
+fn auth_state_label(state: misty_core::protocol::AuthState) -> &'static str {
+    match state {
+        misty_core::protocol::AuthState::SignedIn => "signed_in",
+        misty_core::protocol::AuthState::SignedOut => "signed_out",
+        misty_core::protocol::AuthState::Expired => "expired",
+        misty_core::protocol::AuthState::Unknown => "unknown",
+    }
+}
+
 /// What the server keeps about a computer, without paths, accounts or anything else that is private.
-fn abilities(agents: &[misty_core::protocol::HostProviderStatus]) -> Value {
+fn abilities(
+    agents: &[misty_core::protocol::HostProviderStatus],
+    desktop_attached: bool,
+    mcp_servers: Vec<String>,
+) -> Value {
     let known = |state| {
         !matches!(
             state,
@@ -169,15 +203,27 @@ fn abilities(agents: &[misty_core::protocol::HostProviderStatus]) -> Value {
                 "installed": agent.installed,
                 // An agent that can't say is tried, rather than kept from the owner.
                 "signed_in": agent.installed && known(agent.auth_state),
+                "auth_state": auth_state_label(agent.auth_state),
                 "version": agent.version.as_deref().unwrap_or("").chars().take(60).collect::<String>(),
             })
         })
         .collect();
+    let lock_kind = command_lock_kind();
+    let mut supported_ops = vec!["agents", "bots", "terminals", "files"];
+    if desktop_attached {
+        supported_ops.push("browser");
+    }
     json!({
+        "schema_version": CAPABILITIES_SCHEMA_VERSION,
+        "arch": normalized_arch(),
+        "headless": !desktop_attached,
         "clis": clis,
-        "browser_available": cfg!(target_os = "macos"),
-        "command_lock_support": cfg!(any(target_os = "macos", target_os = "linux")),
-        "biometric_step_up": cfg!(target_os = "macos"),
+        "mcp_servers": mcp_servers,
+        "supported_ops": supported_ops,
+        "browser_available": desktop_attached,
+        "command_lock": lock_kind,
+        "command_lock_support": lock_kind != "none",
+        "biometric_step_up": desktop_attached && cfg!(target_os = "macos"),
         "misty_version": env!("CARGO_PKG_VERSION"),
     })
 }
@@ -565,10 +611,36 @@ impl RemoteControl {
     /// Tells the owner's other devices what this computer can run, so they offer only what works here.
     /// Asking every agent CLI takes seconds, so it has a thread of its own.
     pub(crate) fn tell_abilities(self: &Arc<Self>) {
+        self.tell_abilities_with_refresh(false);
+    }
+
+    pub(crate) fn tell_abilities_with_refresh(self: &Arc<Self>, refresh: bool) {
         let this = self.clone();
         std::thread::spawn(move || {
-            let agents = this.providers.probe(&computer_name(), false);
-            this.tell_if_new(abilities(&agents));
+            let agents = this.providers.probe(&computer_name(), refresh);
+            let desktop_attached = this.clients.apps() > 0;
+            let mcp_servers =
+                crate::host::bots::bot_extensions::configured_mcp_server_names(&this.account_id());
+            this.tell_if_new(abilities(&agents, desktop_attached, mcp_servers));
+        });
+    }
+
+    /// Slow background refresh so newly installed or signed-in CLIs show up without restarting the daemon.
+    pub(crate) fn start_abilities_refresh_loop(self: &Arc<Self>) {
+        let this = Arc::downgrade(self);
+        self.runtime.spawn(async move {
+            let mut ticker = tokio::time::interval(ABILITIES_REFRESH_INTERVAL);
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            ticker.tick().await;
+            loop {
+                ticker.tick().await;
+                let Some(remote) = this.upgrade() else {
+                    break;
+                };
+                if remote.realtime.status().connected {
+                    remote.tell_abilities_with_refresh(true);
+                }
+            }
         });
     }
 
@@ -577,10 +649,18 @@ impl RemoteControl {
         if told.as_ref() == Some(&abilities) {
             return;
         }
+        *told = Some(abilities.clone());
+        drop(told);
+        let mut payload = abilities;
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert(
+                "updated_at_ms".to_owned(),
+                json!(misty_core::clock::now_ms()),
+            );
+        }
         let mut hello = self.hello();
-        hello["capabilities"] = abilities.clone();
+        hello["capabilities"] = payload;
         self.realtime.send_raw(hello.to_string());
-        *told = Some(abilities);
     }
 
     /// A new connection may be to a server that never heard it.

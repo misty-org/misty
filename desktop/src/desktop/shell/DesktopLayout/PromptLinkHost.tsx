@@ -6,7 +6,7 @@ import {
 } from "@/api/client/session";
 import { currentProfile, setBrowserWebviewsSuspended, spaceWindow } from "@/features/app-windows";
 import { WorkDraftDialog } from "@/features/spaces";
-import { closePromptReview, usePromptReview, type PromptReview } from "@/shared/lib/prompt_review";
+import { closePromptReview, usePromptReview, type PromptReview } from "@/shared/lib/promptReview";
 
 function current(review: PromptReview) {
   return (

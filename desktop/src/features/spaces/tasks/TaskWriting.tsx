@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Text, Textarea } from "@misty/ui";
-import type { UploadedTaskFile } from "@misty/work/tasks/task_writing";
+import { Button, Text, Textarea } from "@misty-ui/desktop";
+import type { UploadedTaskFile } from "@misty/work/tasks/taskWriting";
 import { TaskTextEditor, type TaskEditorHandle } from "./TaskTextEditor";
-import type { KnownTask } from "./task_editor_extensions";
+import type { KnownTask } from "./taskEditorExtensions";
 
 /** How long typing rests before it is saved. */
 const saveDelay = 700;

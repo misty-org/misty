@@ -1,4 +1,4 @@
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import { Faces } from "@/chats/Face";
 import { nameTo, useJoined } from "./people";
 

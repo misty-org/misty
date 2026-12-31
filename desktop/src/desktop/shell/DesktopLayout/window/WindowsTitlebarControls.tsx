@@ -1,8 +1,8 @@
-import { Portal, Pressable, Text, Tooltip } from "@misty/ui";
+import { Portal, Pressable, Text, Tooltip } from "@misty-ui/desktop";
 import { useCallback, useRef, type ReactNode, type RefObject } from "react";
 import { CloseGlyph, MaximizeGlyph, MinimizeGlyph, RestoreGlyph } from "./RestoreGlyph";
 import * as styles from "@/desktop/shell/DesktopLayout/styles";
-import { useNativeMaximizeButton } from "./use_native_maximize_button";
+import { useNativeMaximizeButton } from "./useNativeMaximizeButton";
 
 export const windowsCaptionSlotId = "misty-windows-caption-slot";
 

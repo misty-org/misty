@@ -1,11 +1,11 @@
-import { Button, PasswordField, Text } from "@misty/ui-native";
+import { Button, PasswordField, Text } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useRef, useState } from "react";
 import { View, type TextInputInstance } from "react-native";
 import { PasswordRules, rulesRoom } from "@/account/PasswordRules";
 import { goodPassword } from "@/account/rules";
-import { useAttempt } from "@/account/use_attempt";
-import { client } from "@/model/account_store";
+import { useAttempt } from "@/account/useAttempt";
+import { client } from "@/model/accountStore";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
@@ -24,7 +24,16 @@ export function PasswordScreen({ navigation }: NativeStackScreenProps<Pages, "Pa
       title="Password"
       clear={rulesRoom}
       onBack={navigation.goBack}
-      foot={<Button size="lg" variant="primary" label="Change password" busy={busy} disabled={!ready} onPress={() => void save()} />}
+      foot={
+        <Button
+          size="lg"
+          variant="primary"
+          label="Change password"
+          busy={busy}
+          disabled={!ready}
+          onPress={() => void save()}
+        />
+      }
     >
       <View className="gap-5 px-3">
         <PasswordField
@@ -40,10 +49,20 @@ export function PasswordScreen({ navigation }: NativeStackScreenProps<Pages, "Pa
           onSubmitEditing={() => nextField.current?.focus()}
         />
         <View className="gap-2.5">
-          <PasswordField fresh ref={nextField} label="New password" value={next} onChangeText={setNext} returnKeyType="done" onSubmitEditing={() => void save()} />
+          <PasswordField
+            fresh
+            ref={nextField}
+            label="New password"
+            value={next}
+            onChangeText={setNext}
+            returnKeyType="done"
+            onSubmitEditing={() => void save()}
+          />
           <PasswordRules password={next} />
         </View>
-        <Text size="meta" tone="muted" className="px-1">Every other device has to sign in again with the new password.</Text>
+        <Text size="meta" tone="muted" className="px-1">
+          Every other device has to sign in again with the new password.
+        </Text>
       </View>
     </SettingsPage>
   );

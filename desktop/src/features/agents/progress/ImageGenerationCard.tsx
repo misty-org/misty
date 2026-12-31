@@ -15,16 +15,16 @@ import {
   Text,
   glyphSlotClass,
   notify,
-} from "@misty/ui";
-import type { ProgressTool } from "@misty/work/progress/progress_timeline";
+} from "@misty-ui/desktop";
+import type { ProgressTool } from "@misty/work/progress/progressTimeline";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { revealInSystem } from "@/shared/platform/open_external_link";
+import { revealInSystem } from "@/shared/platform/openExternalLink";
 import {
   downloadImage,
   parseImageGenerationStep,
   simplifyAspectRatio,
   type ResolvedImage,
-} from "./image_generation";
+} from "./imageGeneration";
 
 export function ImageGenerationCard({
   step,

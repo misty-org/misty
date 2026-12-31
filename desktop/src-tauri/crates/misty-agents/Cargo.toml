@@ -34,6 +34,8 @@ daemon = [
     "dep:tracing",
     "dep:tracing-subscriber",
     "dep:url",
+    "dep:wezterm-surface",
+    "dep:wezterm-term",
 ]
 
 [[bin]]
@@ -64,7 +66,7 @@ tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 uuid = { version = "1", features = ["v4"] }
 
-# Daemon-only (host, workflows, ghostty-vt, misty-agents binary)
+# Daemon-only (host, workflows, wezterm-term, misty-agents binary)
 anyhow = { version = "1", optional = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"], optional = true }
 bytes = { version = "1", optional = true }
@@ -89,6 +91,8 @@ toml = { version = "1", optional = true }
 tracing = { version = "0.1", optional = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
 url = { version = "2", optional = true }
+wezterm-surface = { git = "https://github.com/wezterm/wezterm.git", rev = "5bd1a6af071cb65279e1bd0bd2aa2b455adb0050", optional = true }
+wezterm-term = { git = "https://github.com/wezterm/wezterm.git", rev = "5bd1a6af071cb65279e1bd0bd2aa2b455adb0050", optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"

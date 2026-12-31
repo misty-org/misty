@@ -1,13 +1,13 @@
 import { useAuth } from "@/features/account";
 import { FeatureRail, useRailAutoHide } from "@/desktop/shell/DesktopLayout/navbar/FeatureRail";
 import { ChatsViewToggle } from "@/desktop/shell/DesktopLayout/navbar/ModeSidebar";
-import { useStatusBarVisibility } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { useShellNavigation } from "@/desktop/shell/DesktopLayout/navbar/use_shell_navigation";
+import { useStatusBarVisibility } from "@/desktop/shell/DesktopLayout/navbar/shellModes";
+import { useShellNavigation } from "@/desktop/shell/DesktopLayout/navbar/useShellNavigation";
 import { PromptLinkHost } from "@/desktop/shell/DesktopLayout/PromptLinkHost";
 import { DockingMode } from "./DockingMode";
 import { PaneSwapMode } from "./PaneSwapMode";
 import { routes } from "@/shell";
-import type { TabSide } from "@/shell/docking_layout";
+import type { TabSide } from "@/shell/dockingLayout";
 import {
   consumePendingNewWindowRoute,
   dockLeaves,
@@ -43,7 +43,7 @@ import { TopEdge } from "@/desktop/shell/DesktopLayout/window/TopEdge";
 import {
   BottomBarModeContext,
   BottomBarOpenContext,
-} from "@/desktop/shell/DesktopLayout/bottom-bar/bottom_bar_open_context";
+} from "@/desktop/shell/DesktopLayout/bottom-bar/bottomBarOpenContext";
 import { AgentDashboardHost } from "@/desktop/shell/DesktopLayout/usage/AgentDashboardHost";
 import { WorkspaceBottomBar } from "@/desktop/shell/DesktopLayout/bottom-bar/WorkspaceBottomBar";
 import { WindowBar } from "@/desktop/shell/DesktopLayout/window/WindowBar";
@@ -52,19 +52,19 @@ import {
   enterSpaceOf,
   openWorkspaceRoute,
   openWorkspaceRouteInTab,
-} from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
-import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/open_route";
+} from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
+import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/openRoute";
 import { useWindowSpace } from "@/features/spaces";
 import type { WorkspaceTab } from "@/features/app-windows";
-import { useWorkspaceCanvasShortcuts } from "./use_workspace_canvas_shortcuts";
-import { useSpaceLanding } from "@/desktop/shell/DesktopLayout/navbar/use_space_landing";
-import { useWorkspaceTabShortcuts } from "./use_workspace_tab_shortcuts";
-import { AppWorkspaceShell, cn, PaneFrame } from "@misty/ui";
+import { useWorkspaceCanvasShortcuts } from "./useWorkspaceCanvasShortcuts";
+import { useSpaceLanding } from "@/desktop/shell/DesktopLayout/navbar/useSpaceLanding";
+import { useWorkspaceTabShortcuts } from "./useWorkspaceTabShortcuts";
+import { AppWorkspaceShell, cn, PaneFrame } from "@misty-ui/desktop";
 import { ContentBackdropLayer } from "./ContentBackdropLayer";
-import { hasWallpaperEffects, useWallpaperEffects } from "./wallpaper_effects";
-import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
+import { hasWallpaperEffects, useWallpaperEffects } from "./wallpaperEffects";
+import { useSidebarCollapsedStore } from "@/shell/sidebarCollapsed";
 import { RailAccount } from "@/desktop/shell/DesktopLayout/account/SidebarAccountBar";
-import { useBuddyPanel } from "@/desktop/shell/DesktopLayout/page-agents/buddy_panel_store";
+import { useBuddyPanel } from "@/desktop/shell/DesktopLayout/page-agents/buddyPanelStore";
 
 const BuddyPanel = lazy(() =>
   import("@/desktop/shell/DesktopLayout/page-agents/BuddyPanel").then((m) => ({
@@ -189,7 +189,7 @@ export function WorkspaceCanvas(props: {
   const buildToolHandler = useMemo<NativeDomainHandler>(
     () => async (action, input, context) => {
       const { createBuildDomainHandler } =
-        await import("@/desktop/shell/DesktopLayout/build-page/build_domain_handler");
+        await import("@/desktop/shell/DesktopLayout/build-page/buildDomainHandler");
       return createBuildDomainHandler(() => buildScopeRef.current)(action, input, context);
     },
     [],
@@ -202,6 +202,7 @@ export function WorkspaceCanvas(props: {
     "tasks",
     "automations",
     "chats",
+    "library",
     "browser",
   ].includes(navigation.section);
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);

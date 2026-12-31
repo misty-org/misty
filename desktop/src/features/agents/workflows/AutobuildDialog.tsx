@@ -15,14 +15,14 @@ import {
   Text,
   Textarea,
   cn,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   buildAutobuildLoopPrompt,
   useAutobuildStore,
   type AutobuildRun,
   type CriterionStatus,
   type RubricCriterion,
-} from "./autobuild_store";
+} from "./autobuildStore";
 
 export function AutobuildDialog({
   open,

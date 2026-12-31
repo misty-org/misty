@@ -9,9 +9,9 @@ import {
   PaneLoading,
   Text,
   composerScrollClass,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useAuth } from "@/features/account";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import {
   AgentConversationTranscript,
   TurnAnswersContext,
@@ -19,22 +19,22 @@ import {
   seedTurnItems,
   type TurnAnswers,
 } from "@/features/agents/transcript";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
-} from "@misty/work/spaces/shared_build_chats";
-import { withSenders } from "@misty/work/spaces/shared_build_work";
-import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+} from "@misty/work/spaces/sharedBuildChats";
+import { withSenders } from "@misty/work/spaces/sharedBuildWork";
+import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import { CloseSplit } from "@/desktop/shell/DesktopLayout/build-page/CloseSplit";
-import { useTranscriptScroll } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_transcript_scroll";
-import { workspaceAgentProfile } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_agent_profile";
+import { useTranscriptScroll } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useTranscriptScroll";
+import { workspaceAgentProfile } from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceAgentProfile";
 import { SharedChatCopyDialog } from "./SharedChatCopyDialog";
-import { useOpenSharedBuildChat } from "./shared_build_chat_store";
+import { useOpenSharedBuildChat } from "./sharedBuildChatStore";
 import { SharedBuildComposer } from "./SharedBuildComposer";
 import { SharedBuildFaces, SharedBuildHistory, SharedBuildPreviews } from "./SharedBuildTogether";
-import { useSharedBuildTogether } from "./shared_build_work_store";
-import { sharedConversation, type SharedTurnView } from "./shared_transcript";
+import { useSharedBuildTogether } from "./sharedBuildWorkStore";
+import { sharedConversation, type SharedTurnView } from "./sharedTranscript";
 
 const readOnlyAnswers: TurnAnswers = {
   mayAnswer: () => false,

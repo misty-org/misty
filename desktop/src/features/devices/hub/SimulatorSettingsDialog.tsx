@@ -20,9 +20,9 @@ import {
   notify,
   renderIcon,
   type IconSource,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
-import type { SimulatorDevice } from "@/features/devices/api/simulators_api";
+import type { SimulatorDevice } from "@/features/devices/api/simulatorsApi";
 
 function GroupTitle({ icon, title }: { icon: IconSource; title: string }) {
   return (

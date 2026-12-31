@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { CountMark, DisclosureButton, NavBranch, NavRow, NavRowLabel } from "@misty/ui";
+import { Lock } from "lucide-react";
+import { CountMark, DisclosureButton, NavBranch, NavRow, NavRowLabel } from "@misty-ui/desktop";
 import type { SpaceThread } from "@/features/spaces/api/dto/entities";
-import { spansToText } from "@/features/spaces/chat/components/message_text";
+import { spansToText } from "@/features/spaces/chat/components/messageText";
 
 const firstThreads = 5;
 
@@ -30,11 +31,16 @@ export function SidebarTextThreads({
   if (!all && active && !shown.includes(active)) shown[firstThreads - 1] = active;
   const hiddenUnread = all
     ? 0
-    : mine.reduce((sum, thread) => sum + (shown.includes(thread) ? 0 : thread.unread_count), 0);
+    : mine.reduce(
+        (sum, thread) => sum + (shown.includes(thread) || thread.muted ? 0 : thread.unread_count),
+        0,
+      );
   return (
     <NavBranch>
       {shown.map((thread) => {
         const picked = openThread === thread.root.id;
+        const unread = thread.muted ? 0 : thread.unread_count;
+        const label = thread.name || spansToText(thread.root.content) || "Thread";
         return (
           <NavRow
             key={thread.root.id}
@@ -44,11 +50,15 @@ export function SidebarTextThreads({
             className="text-meta"
             onClick={(event) => onOpenThread(thread.root.id, event)}
           >
-            <NavRowLabel bright={picked || thread.unread_count > 0} className="min-w-0 text-meta">
-              {spansToText(thread.root.content) || "Message"}
+            {thread.is_private ? <Lock className="shrink-0" aria-hidden="true" /> : null}
+            <NavRowLabel
+              bright={picked || unread > 0}
+              className={`min-w-0 text-meta ${thread.muted ? "opacity-60" : ""}`}
+            >
+              {label}
             </NavRowLabel>
             <span className="flex-1" />
-            <CountMark count={thread.unread_count} label={`${thread.unread_count} unread`} />
+            <CountMark count={unread} label={`${unread} unread`} />
           </NavRow>
         );
       })}

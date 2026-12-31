@@ -1,12 +1,12 @@
-import { readMistyLink } from "@misty/work/links/misty_link";
+import { readMistyLink } from "@misty/work/links/mistyLink";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
-import { useChats } from "@/model/chat_store";
-import { defaultChatId } from "@/model/chat_types";
-import { useLibrary } from "@/model/library_store";
-import { useOpenedLink } from "@/model/opened_link";
+import { useChats } from "@/model/chatStore";
+import { defaultChatId } from "@/model/chatTypes";
+import { useLibrary } from "@/model/libraryStore";
+import { useOpenedLink } from "@/model/openedLink";
 import { NewSpaceSheet } from "@/spaces/NewSpaceSheet";
-import { goHome } from "./go_home";
+import { goHome } from "./goHome";
 import type { PagesNavigation } from "./pages";
 
 /** While someone sets up, only the page a computer's code is typed on is there. Any other link waits for the app. */

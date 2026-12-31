@@ -1,4 +1,4 @@
-import { ChannelWelcome } from "@misty/ui";
+import { ChannelWelcome } from "@misty-ui/desktop";
 import type { AgentProfile } from "@/shared/schemas";
 import { AgentAvatar } from "@/features/agents/personal/AgentPicture";
 

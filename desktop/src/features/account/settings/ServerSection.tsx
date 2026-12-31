@@ -1,6 +1,6 @@
-import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
-import { useAuth } from "@/features/account/sessions/auth_state";
-import { serverHost } from "@/features/account/setup/server_setup";
+import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/serverChoice";
+import { useAuth } from "@/features/account/sessions/authState";
+import { serverHost } from "@/features/account/setup/serverSetup";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 
 export function ServerSection() {

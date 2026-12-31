@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { FileEditor, type WorkspaceEditorBinding } from "./EditorPane";
-import { useEditorWordWrap } from "./editor_settings";
-import type { FileContent } from "@/features/agents/context-panel/files/files_api";
+import { useEditorWordWrap } from "./editorSettings";
+import type { FileContent } from "@/features/agents/context-panel/files/filesApi";
 
 function observeTheme(changed: () => void) {
   const observer = new MutationObserver(changed);

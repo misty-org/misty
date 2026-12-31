@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, ErrorState, notify, PaneLoading, useConfirmDelete } from "@misty/ui";
+import { Button, ErrorState, notify, PaneLoading, useConfirmDelete } from "@misty-ui/desktop";
 import { disk, type BackupSettings } from "@/features/file-access";
 import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@/features/settings";
 import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
-import { createDeviceSetting } from "@/shared/lib/device_setting";
-import { pickPaths } from "@/shared/lib/file_pick";
+import { createDeviceSetting } from "@/shared/lib/deviceSetting";
+import { pickPaths } from "@/shared/lib/filePick";
 import { formatDate, messageOf } from "@/features/file-manager/format";
 
 const GB = 1024 * 1024 * 1024;

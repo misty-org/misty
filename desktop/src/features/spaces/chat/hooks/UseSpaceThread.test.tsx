@@ -3,8 +3,8 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureAPISession } from "@/api/client/session";
 import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
-import { useSpaceThread } from "./use_space_thread";
+import { spacesResyncEvent } from "@/features/spaces/list/spacesResync";
+import { useSpaceThread } from "./useSpaceThread";
 
 const api = vi.hoisted(() => ({
   threadReplies: vi.fn(),

@@ -10,7 +10,7 @@ import {
   PropertyList,
   Text,
   type PropertyListItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { copy } from "./copy";
 import type { McpProbePlan } from "./types";
 

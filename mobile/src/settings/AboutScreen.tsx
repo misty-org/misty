@@ -1,9 +1,20 @@
-import { GroupRow, MistyMark, RowGroup, Text } from "@misty/ui-native";
+import { GroupRow, MistyMark, RowGroup, Text } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Bug, Code, FileText, LifeBuoy, PackageOpen, Scale, Server, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react-native";
+import {
+  Bug,
+  Code,
+  FileText,
+  LifeBuoy,
+  PackageOpen,
+  Scale,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react-native";
 import { View } from "react-native";
 import { openLink, openProblemReportDraft } from "@/account/links";
-import { useAccount } from "@/model/account_store";
+import { useAccount } from "@/model/accountStore";
 import { serverName } from "@/model/servers";
 import type { Pages } from "@/shell/pages";
 import { appVersion } from "./names";
@@ -27,19 +38,43 @@ export function AboutScreen({ navigation }: NativeStackScreenProps<Pages, "About
       </View>
       <RowGroup>
         <GroupRow label="Server" icon={Server} value={serverName(server)} />
-        <GroupRow label="What’s new" icon={Sparkles} onPress={() => navigation.navigate("WhatsNew")} />
+        <GroupRow
+          label="What’s new"
+          icon={Sparkles}
+          onPress={() => navigation.navigate("WhatsNew")}
+        />
       </RowGroup>
       <RowGroup>
         <GroupRow label="Terms of service" icon={FileText} onPress={() => void openLink("terms")} />
-        <GroupRow label="Privacy policy" icon={ShieldCheck} onPress={() => void openLink("privacy")} />
+        <GroupRow
+          label="Privacy policy"
+          icon={ShieldCheck}
+          onPress={() => void openLink("privacy")}
+        />
         <GroupRow label="License" icon={Scale} onPress={() => void openLink("license")} />
-        <GroupRow label="Third-party notices" icon={PackageOpen} onPress={() => navigation.navigate("Licenses")} />
+        <GroupRow
+          label="Third-party notices"
+          icon={PackageOpen}
+          onPress={() => navigation.navigate("Licenses")}
+        />
         <GroupRow label="View source" icon={Code} onPress={() => void openLink("source")} />
       </RowGroup>
       <RowGroup>
-        <GroupRow label="Report a problem" icon={Bug} onPress={() => void openProblemReportDraft()} />
-        <GroupRow label="Contact support" icon={LifeBuoy} onPress={() => void openLink("support")} />
-        <GroupRow label="Report a security problem" icon={ShieldAlert} onPress={() => void openLink("security")} />
+        <GroupRow
+          label="Report a problem"
+          icon={Bug}
+          onPress={() => void openProblemReportDraft()}
+        />
+        <GroupRow
+          label="Contact support"
+          icon={LifeBuoy}
+          onPress={() => void openLink("support")}
+        />
+        <GroupRow
+          label="Report a security problem"
+          icon={ShieldAlert}
+          onPress={() => void openLink("security")}
+        />
       </RowGroup>
     </SettingsPage>
   );

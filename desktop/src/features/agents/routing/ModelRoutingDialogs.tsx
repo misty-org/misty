@@ -14,16 +14,16 @@ import {
   Input,
   OptionSelect,
   type SelectOption,
-} from "@misty/ui";
-import type { EngineModel } from "@misty/work/engines/engine_models";
-import { engineName } from "@misty/work/engines/engine_names";
-import { matchingModelsForEntry } from "./model_routing_engine";
+} from "@misty-ui/desktop";
+import type { EngineModel } from "@misty/work/engines/engineModels";
+import { engineName } from "@misty/work/engines/engineNames";
+import { matchingModelsForEntry } from "./modelRoutingEngine";
 import {
   addRoutingTier,
   addTierEntry,
   renameRoutingTier,
   type RoutingEntryKind,
-} from "./model_routing_store";
+} from "./modelRoutingStore";
 
 const ENTRY_KIND_OPTIONS: readonly { value: RoutingEntryKind; label: string }[] = [
   { value: "model", label: "One model" },

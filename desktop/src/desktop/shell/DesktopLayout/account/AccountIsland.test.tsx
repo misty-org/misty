@@ -28,7 +28,7 @@ vi.mock("@/features/presence", () => ({
   useStatusMirror: () => undefined,
 }));
 
-import { NoticeViewport } from "@misty/ui";
+import { NoticeViewport } from "@misty-ui/desktop";
 import { RailAccount } from "./SidebarAccountBar";
 import { AccountIsland } from "./AccountIsland";
 

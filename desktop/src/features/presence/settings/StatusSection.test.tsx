@@ -39,9 +39,9 @@ vi.mock("@/features/settings/SettingsTextControls", () => ({
 }));
 vi.mock("@/features/presence/api", () => ({ presenceAPI: { setMyStatus: vi.fn() } }));
 
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 import { presenceAPI, type ChosenStatus } from "@/features/presence/api";
-import { useStatusStore } from "@/features/presence/status_store";
+import { useStatusStore } from "@/features/presence/statusStore";
 import { StatusSection } from "./StatusSection";
 
 const api = vi.mocked(presenceAPI);

@@ -14,13 +14,13 @@ import {
   IconButton,
   Input,
   OptionSelect,
-} from "@misty/ui";
-import type { SavedView } from "@misty/work/tasks/project_types";
+} from "@misty-ui/desktop";
+import type { SavedView } from "@misty/work/tasks/projectTypes";
 import { ToneIcon, iconNamed } from "./ToneIcon";
 import { ToneIconPicker } from "./ToneIconPicker";
-import { looks } from "./task_display";
-import { tasksAPI } from "./tasks_api";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { looks } from "./taskDisplay";
+import { tasksAPI } from "./tasksApi";
+import type { TasksPageState } from "./useTasksPageState";
 
 export interface NewViewStart {
   kind: SavedView["kind"];

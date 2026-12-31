@@ -15,12 +15,12 @@ import {
   Text,
   Tooltip,
   notify,
-} from "@misty/ui";
-import { askApp } from "@misty/work/host/app_requests";
-import type { PackedUsageReport } from "@misty/work/usage/usage_requests";
+} from "@misty-ui/desktop";
+import { askApp } from "@misty/work/host/appRequests";
+import type { PackedUsageReport } from "@misty/work/usage/usageRequests";
 import type { UsageSample } from "@/features/engine-config/usage";
-import { computerDevicesOf, useHostsStore } from "@/features/account/remote_devices";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
+import { computerDevicesOf, useHostsStore } from "@/features/account/remoteDevices";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
 
 export type TaggedUsageSample = UsageSample & { hostId?: string };
 

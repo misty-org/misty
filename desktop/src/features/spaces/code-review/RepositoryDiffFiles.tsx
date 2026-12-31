@@ -9,33 +9,33 @@ import {
   notify,
   type DiffDisplay,
   type PRLineDraft,
-} from "@misty/ui";
-import { formatForgeError } from "@misty/work/git/forge_words";
+} from "@misty-ui/desktop";
+import { formatForgeError } from "@misty/work/git/forgeWords";
 import { FileNameIcon } from "@/features/file-access";
 import {
   repositoryForgeAPI,
   type ForgePullRequest,
   type GitPatchDiff,
-} from "@/features/agents/project_repository";
-import type { createCommitCompareReads } from "./git_history_commit_compare";
-import { usePrivateNotes, type useReviewNotebook } from "./use_review_notebook";
+} from "@/features/agents/projectRepository";
+import type { createCommitCompareReads } from "./gitHistoryCommitCompare";
+import { usePrivateNotes, type useReviewNotebook } from "./useReviewNotebook";
 import { PrivateDiffNotes } from "./PrivateDiffNotes";
-import { useReviewViewKey } from "./review_view_key";
-import type { ThreadDrafts } from "./inline_review_threads";
+import { useReviewViewKey } from "./reviewViewKey";
+import type { ThreadDrafts } from "./inlineReviewThreads";
 import { PullRequestDiscussions } from "./PullRequestDiscussions";
-import { pullRequestScope } from "./pull_request_scope";
-import { useDiffTour } from "./use_diff_tour";
+import { pullRequestScope } from "./pullRequestScope";
+import { useDiffTour } from "./useDiffTour";
 import { WorkDraftDialog } from "@/features/spaces/tasks/WorkDraftDialog";
-import { useFileReview } from "./use_file_review";
-import { useFileSteps } from "./use_file_steps";
-import { formatMultilineCommentBody } from "./gitlab_inline_review";
+import { useFileReview } from "./useFileReview";
+import { useFileSteps } from "./useFileSteps";
+import { formatMultilineCommentBody } from "./gitlabInlineReview";
 import { GitLabBatchReviewBar } from "./GitLabBatchReviewBar";
 import { ReviewDraftButtons, useReviewDraftController } from "./ReviewDraftButtons";
 import {
   formatPullRequestFileDraft,
   formatPullRequestFilesSummaryDraft,
   type ReviewDraftMode,
-} from "./review_draft_prompts";
+} from "./reviewDraftPrompts";
 
 type Props = {
   spaceId?: string;

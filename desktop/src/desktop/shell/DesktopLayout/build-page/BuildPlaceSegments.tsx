@@ -18,12 +18,12 @@ import {
   MenuSeparator,
   MenuSubmenu,
   type PathLineSegment,
-} from "@misty/ui";
-import type { BuildThread } from "./build_threads";
+} from "@misty-ui/desktop";
+import type { BuildThread } from "./buildThreads";
 import { RunPlaceItems } from "./machine/RunPlaceItems";
-import { requestBuildFoldersEdit, requestWorktreeBranchEdit } from "./worktree_prefs";
+import { requestBuildFoldersEdit, requestWorktreeBranchEdit } from "./worktreePrefs";
 import type { WorktreeInfo } from "./worktrees";
-import type { WorkspaceFolder } from "./workspaces/workspace_folder";
+import type { WorkspaceFolder } from "./workspaces/workspaceFolder";
 
 /** Where a Build thread works, after its computer: its folder, then its branch. Before it starts, the
  * branch opens the choice between the folder itself and a worktree of its own. A folder without Git

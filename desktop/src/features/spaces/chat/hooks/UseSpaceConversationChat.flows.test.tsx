@@ -3,9 +3,9 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { configureAPISession } from "@/api/client/session";
-import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
-import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
-import { useSpaceConversationChat } from "./use_space_conversation_chat";
+import { forgetSpaceResources } from "@/features/spaces/api/spaceResource";
+import { spacesResyncEvent } from "@/features/spaces/list/spacesResync";
+import { useSpaceConversationChat } from "./useSpaceConversationChat";
 
 const api = vi.hoisted(() => ({ conversations: vi.fn(), conversationMessages: vi.fn() }));
 

@@ -1,8 +1,8 @@
-import { useCallStage } from "@misty/work/calls/call_stage_order";
-import { callReactions } from "@misty/work/calls/call_reactions";
-import { useCallStore } from "@misty/work/calls/call_store";
-import { callLine, callNotices, whoIsHere } from "@misty/work/calls/call_words";
-import type { CallControls, CallPerson } from "@misty/work/calls/call_types";
+import { useCallStage } from "@misty/work/calls/callStageOrder";
+import { callReactions } from "@misty/work/calls/callReactions";
+import { useCallStore } from "@misty/work/calls/callStore";
+import { callLine, callNotices, whoIsHere } from "@misty/work/calls/callWords";
+import type { CallControls, CallPerson } from "@misty/work/calls/callTypes";
 import {
   Button,
   CallBar,
@@ -18,15 +18,26 @@ import {
   PageHeader,
   PaneLoading,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ellipsis, Hand, HeadphoneOff, Headphones, Mic, MicOff, Smile, Video, VideoOff, Volume2 } from "lucide-react-native";
+import {
+  Ellipsis,
+  Hand,
+  HeadphoneOff,
+  Headphones,
+  Mic,
+  MicOff,
+  Smile,
+  Video,
+  VideoOff,
+  Volume2,
+} from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Face } from "@/chats/Face";
-import { usePhoneCall } from "@/model/call_store";
-import { me, useChats } from "@/model/chat_store";
+import { usePhoneCall } from "@/model/callStore";
+import { me, useChats } from "@/model/chatStore";
 import type { Pages } from "@/shell/pages";
 import { CallPersonSheet } from "./CallPersonSheet";
 import { CallSoundSheet } from "./CallSoundSheet";
@@ -49,10 +60,24 @@ export function CallScreen({ navigation }: NativeStackScreenProps<Pages, "Call">
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader
         title={active?.place.name ?? "Call"}
-        line={!active ? undefined : live && !controls?.reconnecting ? `${others + 1} in the call` : callLine(live, Boolean(controls?.reconnecting))}
+        line={
+          !active
+            ? undefined
+            : live && !controls?.reconnecting
+              ? `${others + 1} in the call`
+              : callLine(live, Boolean(controls?.reconnecting))
+        }
         leading={<Icon icon={Volume2} color="cream-muted" />}
         onBack={navigation.goBack}
-        actions={active ? <IconButton label="Sound, camera and screen" icon={Ellipsis} onPress={() => setAdjusting(true)} /> : null}
+        actions={
+          active ? (
+            <IconButton
+              label="Sound, camera and screen"
+              icon={Ellipsis}
+              onPress={() => setAdjusting(true)}
+            />
+          ) : null
+        }
       />
       {!active ? (
         <EmptyState title="Join a call from a voice channel in Social" />
@@ -73,21 +98,40 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
   const known = useChats((state) => state.people);
   const [heldId, setHeldId] = useState<string>();
   const [reacting, setReacting] = useState(false);
-  const { people, sharers, sharer, focus, corner, rest } = useCallStage(controls.people, pinned, sharerId);
+  const { people, sharers, sharer, focus, corner, rest } = useCallStage(
+    controls.people,
+    pinned,
+    sharerId,
+  );
   // One picture goes with the person when they leave Misty: whoever is in front, or else the first with a camera.
-  const kept = focus?.kind === "screen" ? undefined : focus?.kind === "person" && !focus.person.self && focus.person.camera ? focus.person : people.find((person) => !person.self && person.camera);
-  const nameOf = (person: CallPerson) => (person.self ? "You" : (known.find((item) => item.id === person.id)?.name ?? "Someone"));
+  const kept =
+    focus?.kind === "screen"
+      ? undefined
+      : focus?.kind === "person" && !focus.person.self && focus.person.camera
+        ? focus.person
+        : people.find((person) => !person.self && person.camera);
+  const nameOf = (person: CallPerson) =>
+    person.self ? "You" : (known.find((item) => item.id === person.id)?.name ?? "Someone");
   const alone = people.length === 1;
 
   const face = (person: CallPerson, size: "lg" | "xl") => {
     const who = known.find((item) => item.id === person.id);
-    return <Face person={who ?? { id: person.id, name: nameOf(person), presence: "online" }} size={size} />;
+    return (
+      <Face
+        person={who ?? { id: person.id, name: nameOf(person), presence: "online" }}
+        size={size}
+      />
+    );
   };
   const tile = (person: CallPerson, size: "lg" | "xl") => (
     <CallTile
       key={person.id}
       name={nameOf(person)}
-      picture={person.camera ? <engine.Picture video={person.camera} mirror={person.self} stays={person === kept} /> : undefined}
+      picture={
+        person.camera ? (
+          <engine.Picture video={person.camera} mirror={person.self} stays={person === kept} />
+        ) : undefined
+      }
       face={face(person, size)}
       speaking={person.speaking}
       muted={!person.micOn}
@@ -105,13 +149,26 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
   let front;
   if (focus?.kind === "person") front = tile(focus.person, "xl");
   else if (focus?.kind === "screen" && focus.person.screen)
-    front = <CallTile zooms name={`${nameOf(focus.person)}’s screen`} picture={<engine.Picture whole stays video={focus.person.screen} />} />;
+    front = (
+      <CallTile
+        zooms
+        name={`${nameOf(focus.person)}’s screen`}
+        picture={<engine.Picture whole stays video={focus.person.screen} />}
+      />
+    );
   else if (focus)
     front = (
       <View className="flex-1 items-center justify-center gap-3 rounded-xl bg-control-hover px-6">
         {face(focus.person, "xl")}
-        <Text tone="muted" className="text-center">{nameOf(focus.person)} is sharing their screen</Text>
-        <Button size="lg" variant="primary" label="Watch" onPress={() => controls.watch(focus.person.id, true)} />
+        <Text tone="muted" className="text-center">
+          {nameOf(focus.person)} is sharing their screen
+        </Text>
+        <Button
+          size="lg"
+          variant="primary"
+          label="Watch"
+          onPress={() => controls.watch(focus.person.id, true)}
+        />
       </View>
     );
 
@@ -120,17 +177,43 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
       <View className="min-h-0 flex-1 gap-2 px-3 pt-3">
         {controls.reconnecting ? <Notice message={callNotices.reconnecting} /> : null}
         {controls.offerLowerHand ? (
-          <Notice message={callNotices.handUp.message} action={{ label: callNotices.handUp.action, onPress: controls.toggleHand }} />
+          <Notice
+            message={callNotices.handUp.message}
+            action={{ label: callNotices.handUp.action, onPress: controls.toggleHand }}
+          />
         ) : null}
-        {controls.screenOn ? <Notice message="You’re sharing your screen" action={{ label: "Stop", onPress: () => controls.toggleScreen() }} /> : null}
-        {alone ? <Text size="meta" tone="muted" className="py-1 text-center">{whoIsHere([])}</Text> : null}
-        <CallStage focus={front} pip={corner ? tile(corner, "lg") : undefined} dimmed={controls.reconnecting}>
+        {controls.screenOn ? (
+          <Notice
+            message="You’re sharing your screen"
+            action={{ label: "Stop", onPress: () => controls.toggleScreen() }}
+          />
+        ) : null}
+        {alone ? (
+          <Text size="meta" tone="muted" className="py-1 text-center">
+            {whoIsHere([])}
+          </Text>
+        ) : null}
+        <CallStage
+          focus={front}
+          pip={corner ? tile(corner, "lg") : undefined}
+          dimmed={controls.reconnecting}
+        >
           {rest.map((person) => tile(person, small ? "lg" : "xl"))}
         </CallStage>
         {focus && (sharers.length > 1 || focus.kind !== "offer") ? (
           <View className="flex-row flex-wrap gap-2">
-            {focus.kind === "person" ? <Button label="Show everyone" onPress={() => usePhoneCall.setState({ pinned: null })} /> : null}
-            {focus.kind === "screen" ? <Button label="Stop watching" onPress={() => controls.watch(focus.person.id, false)} /> : null}
+            {focus.kind === "person" ? (
+              <Button
+                label="Show everyone"
+                onPress={() => usePhoneCall.setState({ pinned: null })}
+              />
+            ) : null}
+            {focus.kind === "screen" ? (
+              <Button
+                label="Stop watching"
+                onPress={() => controls.watch(focus.person.id, false)}
+              />
+            ) : null}
             {focus.kind !== "person" && sharers.length > 1
               ? sharers.map((person) => (
                   <Button
@@ -147,7 +230,12 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
       </View>
       {reacting ? <CallReactions reactions={callReactions} onPick={controls.react} /> : null}
       <CallBar>
-        <CallControl label={controls.micOn ? "Mute" : "Unmute"} icon={controls.micOn ? Mic : MicOff} off={!controls.micOn} onPress={controls.toggleMic} />
+        <CallControl
+          label={controls.micOn ? "Mute" : "Unmute"}
+          icon={controls.micOn ? Mic : MicOff}
+          off={!controls.micOn}
+          onPress={controls.toggleMic}
+        />
         <CallControl
           label={controls.deafened ? "Undeafen" : "Deafen"}
           icon={controls.deafened ? HeadphoneOff : Headphones}
@@ -160,8 +248,18 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
           off={!controls.cameraOn}
           onPress={controls.toggleCamera}
         />
-        <CallControl label={controls.handUp ? "Lower hand" : "Raise hand"} icon={Hand} on={controls.handUp} onPress={controls.toggleHand} />
-        <CallControl label={reacting ? "Hide reactions" : "Reactions"} icon={Smile} on={reacting} onPress={() => setReacting(!reacting)} />
+        <CallControl
+          label={controls.handUp ? "Lower hand" : "Raise hand"}
+          icon={Hand}
+          on={controls.handUp}
+          onPress={controls.toggleHand}
+        />
+        <CallControl
+          label={reacting ? "Hide reactions" : "Reactions"}
+          icon={Smile}
+          on={reacting}
+          onPress={() => setReacting(!reacting)}
+        />
         <CallLeave onPress={controls.leave} />
       </CallBar>
       <CallPersonSheet

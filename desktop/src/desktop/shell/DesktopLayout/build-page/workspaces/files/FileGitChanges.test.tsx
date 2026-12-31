@@ -3,7 +3,7 @@ import { afterEach, beforeEach, it, vi, expect } from "vitest";
 import { FileGitChanges } from "./FileGitChanges";
 
 const mocks = vi.hoisted(() => ({ diff: vi.fn(), source: undefined as unknown }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   repositoryForgeAPI: { workingDiff: mocks.diff },
 }));
 vi.mock("@/features/shortcuts", () => ({
@@ -11,7 +11,7 @@ vi.mock("@/features/shortcuts", () => ({
   useShortcutLabel: () => "",
   shortcutBindingMatches: (_: string, e: KeyboardEvent) => e.key === "F6",
 }));
-vi.mock("./workspace_file_target", () => ({
+vi.mock("./workspaceFileTarget", () => ({
   useFileTarget: Object.assign(() => mocks.source, { getState: () => ({ source: mocks.source }) }),
 }));
 const owner = {

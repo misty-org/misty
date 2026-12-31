@@ -1,6 +1,6 @@
-import "@/setup/feature_seams_desktop";
-import "@/setup/settings_sections";
-import { initializeHostAgentsRuntime } from "@/features/agents/host_agents_runtime";
+import "@/setup/featureSeamsDesktop";
+import "@/setup/settingsSections";
+import { initializeHostAgentsRuntime } from "@/features/agents/hostAgentsRuntime";
 import type * as AppShell from "@/shell";
 import type { SettingsSection } from "@/features/settings";
 import { fireEvent } from "@testing-library/react";
@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as SettingsStoreModule from "./preferences/use_settings_store";
+import type * as SettingsStoreModule from "./preferences/useSettingsStore";
 
 import SettingsWorkspace from "./SettingsPage";
 import { preloadSettingsSections, settingsAreaEntry, settingsAreaOrder } from "./SettingsRegistry";
@@ -65,7 +65,7 @@ vi.mock("@/shell", async (importOriginal) => {
     useAppStore,
   };
 });
-vi.mock("./preferences/use_settings_store", async (importOriginal) => {
+vi.mock("./preferences/useSettingsStore", async (importOriginal) => {
   const actual = await importOriginal<typeof SettingsStoreModule>();
   const useSettingsStore = (selector?: (state: unknown) => unknown) =>
     selector ? selector(mocks.settingsState) : mocks.settingsState;

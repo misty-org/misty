@@ -1,13 +1,13 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { afterEach, expect, it, vi } from "vitest";
-import { readHostResources } from "@/native/host_resources";
+import { readHostResources } from "@/native/hostResources";
 import {
   activityItems,
   defaultActivity,
   moveActivitySection,
   showActivitySection,
-} from "./activity_details";
+} from "./activityDetails";
 import { ActivityLoad } from "./ActivityLoad";
 
 const host = vi.hoisted(() => vi.fn());

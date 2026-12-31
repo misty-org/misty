@@ -6,5 +6,5 @@ export {
   spaceChatFindKey,
   useChatFindStore,
   workspaceSessionFindKey,
-} from "./find_store";
-export { findStringMatches, highlightSupported, type TextSearchOptions } from "./dom_text_search";
+} from "./findStore";
+export { findStringMatches, highlightSupported, type TextSearchOptions } from "./domTextSearch";

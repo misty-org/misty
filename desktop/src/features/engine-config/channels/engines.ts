@@ -8,7 +8,7 @@ import {
   supportsAccountProfiles,
   type EngineId,
   type ProfileCapableEngineId,
-} from "@misty/work/engines/engine_names";
+} from "@misty/work/engines/engineNames";
 
 export {
   ENGINE_DOCS_URLS,
@@ -28,6 +28,7 @@ export const OFFICIAL_EDITABLE_ENGINES: readonly EngineId[] = ["claude", "codex"
 
 /** Additional coding agents surfaced in Settings › Providers / Channels alongside the standard five. */
 export const EXTRA_PROVIDER_ENGINES: readonly string[] = [
+  "muse",
   "amp",
   "reasonix",
   "openrouter",

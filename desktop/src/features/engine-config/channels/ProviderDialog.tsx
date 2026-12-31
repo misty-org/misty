@@ -1,4 +1,11 @@
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@misty/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@misty-ui/desktop";
 import type { ConfigurableEngineId } from "./engines";
 import {
   ClaudeFormSections,
@@ -7,9 +14,9 @@ import {
   ProviderBasicFields,
   ProviderPresetSections,
 } from "./ProviderFormSections";
-import { useProviderForm, type ProviderFormValue } from "./use_provider_form";
+import { useProviderForm, type ProviderFormValue } from "./useProviderForm";
 
-export type { ProviderFormValue } from "./use_provider_form";
+export type { ProviderFormValue } from "./useProviderForm";
 
 export function ProviderDialog({
   engine,

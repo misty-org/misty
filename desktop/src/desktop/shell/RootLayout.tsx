@@ -1,4 +1,4 @@
-import { cn, Surface, Text } from "@misty/ui";
+import { cn, Surface, Text } from "@misty-ui/desktop";
 import { RenderErrorBoundary } from "@/desktop/shell/RenderErrorBoundary";
 import { AuthProvider, useAuth } from "@/features/account";
 import { useNativeSessionStore } from "@/features/account";
@@ -8,13 +8,13 @@ import { useShortcutHandler } from "@/features/shortcuts";
 import { ShortcutRuntime } from "@/setup/ShortcutRuntime";
 import { HostAlerts } from "@/features/agents";
 import { TrayVisibility } from "@/features/app-windows";
-import { useAppZoom } from "@/shared/hooks/use_app_zoom";
+import { useAppZoom } from "@/shared/hooks/useAppZoom";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { platform as osPlatform } from "@/shared/platform/os";
 import { useEffect, useRef } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
-import { installMistyDeepLinkHandler } from "@/routing/deep_links";
+import { installMistyDeepLinkHandler } from "@/routing/deepLinks";
 function AppZoomController() {
   const appZoom = useAppZoom();
   useShortcutHandler("app.zoom_in", appZoom.zoomIn);
@@ -61,7 +61,7 @@ export function RootLayout(props: {
     if (!hasTauriInternals()) return;
     let stop: (() => void) | undefined;
     let left = false;
-    void import("./DesktopLayout/build-page/workspaces/files/agent_reviews").then((reviews) => {
+    void import("./DesktopLayout/build-page/workspaces/files/agentReviews").then((reviews) => {
       if (!left) stop = reviews.watchAgentEdits();
     });
     return () => {

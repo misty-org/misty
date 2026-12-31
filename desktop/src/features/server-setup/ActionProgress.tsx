@@ -5,10 +5,10 @@ import {
   SettingsRow,
   SettingsSection,
   StateMark,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Problems } from "./Problems";
-import type { ServerWizardStage } from "./server_wizard";
-import type { ServerActionRun } from "./use_server_action_store";
+import type { ServerWizardStage } from "./serverWizard";
+import type { ServerActionRun } from "./useServerActionStore";
 
 const stageNames: Record<ServerWizardStage, string> = {
   server: "Reach the server",

@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { SidebarPlaces } from "./SidebarPlaces";
-import { useSearchPlaces } from "@/desktop/shell/DesktopLayout/search/search_places";
-import { openSidebarRoute, openWorkspaceRoute } from "./space_navigation";
+import { useSearchPlaces } from "@/desktop/shell/DesktopLayout/search/searchPlaces";
+import { openSidebarRoute, openWorkspaceRoute } from "./spaceNavigation";
 
 vi.mock("@/features/spaces", () => ({
   useWindowSpace: () => ({ id: "mine" }),
@@ -18,7 +18,7 @@ vi.mock("@/features/shortcuts", () => ({
   useShortcutLabel: () => "",
 }));
 vi.mock("./SpaceNavigator", () => ({ useFocusedRoute: () => "/build" }));
-vi.mock("./space_navigation", () => ({ openSidebarRoute: vi.fn(), openWorkspaceRoute: vi.fn() }));
+vi.mock("./spaceNavigation", () => ({ openSidebarRoute: vi.fn(), openWorkspaceRoute: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -33,16 +33,17 @@ it("shows Library in Space navigation and omits retired Hub, Projects, and Agent
   expect(openSidebarRoute).toHaveBeenLastCalledWith("/spaces/mine/artifacts", open);
   const { result } = renderHook(() => useSearchPlaces(open));
   expect(result.current.map((place) => place.id)).toEqual([
-    "work",
+    "build",
     "tasks",
-    "social",
-    "artifacts",
-    "bots",
     "automations",
-    "calendar",
-    "hub",
     "browser",
     "files",
+    "calendar",
+    "social",
+    "artifacts",
+    "hub",
+    "inbox",
+    "settings",
   ]);
   result.current.find((place) => place.id === "artifacts")?.open();
   expect(openWorkspaceRoute).toHaveBeenLastCalledWith("/spaces/mine/artifacts", open);

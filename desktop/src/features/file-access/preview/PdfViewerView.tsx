@@ -1,4 +1,4 @@
-import type { PreviewErrorComponent } from "./preview_types";
+import type { PreviewErrorComponent } from "./previewTypes";
 import { ChevronDown, ChevronUp, ListTree, MessageSquare } from "lucide-react";
 import {
   Badge,
@@ -11,16 +11,16 @@ import {
   Text,
   ZoomControl,
   uiPx,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
-import { readPdfOutline, type PdfOutlineItem } from "./pdf_outline";
+import { readPdfOutline, type PdfOutlineItem } from "./pdfOutline";
 import { PdfOutlinePane } from "./PdfOutlinePane";
 import { PreviewCommentsPane } from "./PreviewCommentsPane";
-import { usePreviewComments, type PreviewComment } from "./use_preview_comments";
+import { usePreviewComments, type PreviewComment } from "./usePreviewComments";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 

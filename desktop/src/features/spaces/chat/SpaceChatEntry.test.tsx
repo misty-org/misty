@@ -2,10 +2,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
 import { SpaceChatEntry } from "./SpaceChatEntry";
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
-vi.mock("./hooks/use_space_chat_access", () => ({
+vi.mock("./hooks/useSpaceChatAccess", () => ({
   useSpaceChatAccess: () => ({ isOwner: false, canWriteMessages: true }),
 }));
 vi.mock("./SpaceChat", () => ({
@@ -23,7 +23,7 @@ vi.mock("./SpaceChat", () => ({
     </div>
   ),
 }));
-vi.mock("./sidebar/use_space_conversations", () => ({
+vi.mock("./sidebar/useSpaceConversations", () => ({
   useSpaceConversations: () => ({ conversations: [], loading: false, upsert: vi.fn() }),
 }));
 afterEach(cleanup);

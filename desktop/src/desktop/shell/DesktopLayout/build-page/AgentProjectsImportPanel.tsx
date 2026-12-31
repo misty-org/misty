@@ -12,8 +12,8 @@ import {
   SearchField,
   Surface,
   Text,
-} from "@misty/ui";
-import type { DiscoveredAgentProject } from "@/native/session_import";
+} from "@misty-ui/desktop";
+import type { DiscoveredAgentProject } from "@/native/sessionImport";
 
 export interface AgentProjectsImportPanelProps {
   projects: readonly DiscoveredAgentProject[];

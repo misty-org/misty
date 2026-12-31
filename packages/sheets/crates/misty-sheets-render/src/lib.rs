@@ -511,7 +511,7 @@ fn draw_wedge(
 /// picture, and a `twoCellAnchor` records the result — so fitting it inside and
 /// centring it would put the picture somewhere the file does not say it is.
 /// Note that the editor canvas does letterbox (`drawImages` in misty-ui's
-/// `sheets/src/editor.core.ts`), so the two disagree today; the canvas is the
+/// `desktop/sheets/src/editor.core.ts`), so the two disagree today; the canvas is the
 /// one that does not match Excel, and that is tracked rather than silently
 /// copied here.
 fn draw_image(

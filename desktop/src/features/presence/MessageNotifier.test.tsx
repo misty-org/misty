@@ -17,15 +17,18 @@ const spaces = vi.hoisted(() => {
     isChatOnScreen: vi.fn(() => false),
     conversationPath: (spaceId: string, chat: { id: string }) => `/spaces/${spaceId}/c/${chat.id}`,
     spaceChatPath: (spaceId: string) => `/spaces/${spaceId}`,
+    peekSpaceConversation: () => undefined,
+    spaceReadEvent: "misty:space-read",
+    spaceRequest: vi.fn(() => Promise.resolve(undefined)),
   };
 });
 vi.mock("@/features/spaces", () => spaces);
 const sounds = vi.hoisted(() => ({ playCallSound: vi.fn() }));
 vi.mock("@/features/voice", () => sounds);
 const status = vi.hoisted(() => ({ isDoNotDisturb: vi.fn(() => false) }));
-vi.mock("./status_store", () => status);
+vi.mock("./statusStore", () => status);
 
-import { useMessageNotices } from "@/shared/lib/message_notices";
+import { useMessageNotices } from "@/shared/lib/messageNotices";
 import { MessageNotifier } from "./MessageNotifier";
 
 let next = 0;

@@ -19,12 +19,12 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { accountAPI } from "@/features/account/api/api";
-import type { AccountDeviceRow } from "@/features/account/api/account_types";
-import { sendHostRequest, useHostsStore } from "@/features/account/devices/remote_control";
-import { hostStatus } from "@/features/account/devices/host_transport";
-import type { HostStatusResult } from "@misty/work/host/host_types";
+import type { AccountDeviceRow } from "@/features/account/api/accountTypes";
+import { sendHostRequest, useHostsStore } from "@/features/account/devices/remoteControl";
+import { hostStatus } from "@/features/account/devices/hostTransport";
+import type { HostStatusResult } from "@misty/work/host/hostTypes";
 import { errorText } from "@/shared/lib/format";
 
 interface HostInfoReply {

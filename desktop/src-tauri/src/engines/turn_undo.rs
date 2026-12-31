@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use misty_agents::engine::adapter::{NativeSession, RollbackTarget};
+use misty_agents::engine::harness::{NativeSession, RollbackTarget};
 use misty_agents::engine::TurnId;
 use misty_core::storage::store::Store;
 use reqwest::Method;

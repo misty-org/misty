@@ -1,22 +1,50 @@
-import { spaceCan } from "@misty/work/spaces/space_rights";
+import { spaceCan } from "@misty/work/spaces/spaceRights";
 import {
   createSharedWorkspaceAccessApi,
   type SharedWorkspaceTransfer,
-} from "@misty/work/spaces/shared_workspace_access";
-import { memberOf, type SharedChat, type SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
-import { ActionSheet, afterSheet, Button, ConfirmSheet, EmptyState, GroupRow, IconButton, Notice, PageHeader, PaneLoading, RowGroup, SectionHeading, SwitchRow, Text } from "@misty/ui-native";
+} from "@misty/work/spaces/sharedWorkspaceAccess";
+import {
+  memberOf,
+  type SharedChat,
+  type SharedWorkspace,
+} from "@misty/work/spaces/sharedWorkspaces";
+import {
+  ActionSheet,
+  afterSheet,
+  Button,
+  ConfirmSheet,
+  EmptyState,
+  GroupRow,
+  IconButton,
+  Notice,
+  PageHeader,
+  PaneLoading,
+  RowGroup,
+  SectionHeading,
+  SwitchRow,
+  Text,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Archive, ArchiveRestore, ArrowRightLeft, Ellipsis, LogOut, MessageSquare, Pencil, Users } from "lucide-react-native";
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowRightLeft,
+  Ellipsis,
+  LogOut,
+  MessageSquare,
+  Pencil,
+  Users,
+} from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Face } from "@/chats/Face";
 import { shortTime } from "@/chats/time";
-import { me } from "@/model/chat_store";
-import { ownerServer } from "@/model/owner_server";
+import { me } from "@/model/chatStore";
+import { ownerServer } from "@/model/ownerServer";
 import { reasonOf } from "@/model/reason";
-import { useShared } from "@/model/shared_store";
-import { useSpace } from "@/model/space_store";
+import { useShared } from "@/model/sharedStore";
+import { useSpace } from "@/model/spaceStore";
 import { say } from "@/notices/passing";
 import { AgentRulesButton } from "@/permissions/AgentRulesButton";
 import { NameSheet } from "@/shell/NameSheet";
@@ -28,12 +56,15 @@ import { SharedQueue } from "./SharedQueue";
 import { SharedTransferBanner } from "./SharedTransferBanner";
 import { SharedTransferSheet } from "./SharedTransferSheet";
 import { Stopped } from "./Stopped";
-import { useSharedWorkspace } from "./use_shared";
+import { useSharedWorkspace } from "./useShared";
 
 const accessApi = createSharedWorkspaceAccessApi(ownerServer);
 
 /** A workspace several people of a Space work in, one message at a time, each on their own computer. */
-export function SharedWorkspaceScreen({ route, navigation }: NativeStackScreenProps<Pages, "SharedWorkspace">) {
+export function SharedWorkspaceScreen({
+  route,
+  navigation,
+}: NativeStackScreenProps<Pages, "SharedWorkspace">) {
   const { spaceId, id } = route.params;
   const { workspace, loaded, problem } = useSharedWorkspace(spaceId, id);
   if (workspace) return <Opened workspace={workspace} problem={problem} navigation={navigation} />;
@@ -41,9 +72,16 @@ export function SharedWorkspaceScreen({ route, navigation }: NativeStackScreenPr
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader title="Shared workspace" onBack={navigation.goBack} />
       {loaded ? (
-        <EmptyState title="This workspace isn’t available" line="It was removed, or you aren’t in its Space anymore." />
+        <EmptyState
+          title="This workspace isn’t available"
+          line="It was removed, or you aren’t in its Space anymore."
+        />
       ) : (
-        <PaneLoading label="Opening the workspace" problem={problem} onRetry={() => void useShared.getState().load(spaceId)} />
+        <PaneLoading
+          label="Opening the workspace"
+          problem={problem}
+          onRetry={() => void useShared.getState().load(spaceId)}
+        />
       )}
     </View>
   );
@@ -51,7 +89,15 @@ export function SharedWorkspaceScreen({ route, navigation }: NativeStackScreenPr
 
 const noChats: SharedChat[] = [];
 
-function Opened({ workspace, problem, navigation }: { workspace: SharedWorkspace; problem?: string; navigation: PagesNavigation }) {
+function Opened({
+  workspace,
+  problem,
+  navigation,
+}: {
+  workspace: SharedWorkspace;
+  problem?: string;
+  navigation: PagesNavigation;
+}) {
   const { id, space_id: spaceId, name } = workspace;
   const { bottom } = useSafeAreaInsets();
   const chats = useShared((state) => state.chats[id]) ?? noChats;
@@ -103,26 +149,68 @@ function Opened({ workspace, problem, navigation }: { workspace: SharedWorkspace
       setSavingQuestions(false);
     }
   };
-  const openChat = (chatId?: string) => navigation.navigate("SharedChat", { spaceId, workspaceId: id, id: chatId });
+  const openChat = (chatId?: string) =>
+    navigation.navigate("SharedChat", { spaceId, workspaceId: id, id: chatId });
   const archive = async (away: boolean) => {
     const notice = `shared:${id}`;
     try {
       await change(workspace, { archived: away });
-      say({ id: notice, message: `${away ? "Archived" : "Restored"} “${name}”`, action: { label: "Undo", onPress: () => void change(workspace, { archived: !away }).catch((reason: unknown) => say({ id: notice, tone: "error", message: reasonOf(reason) })) } });
+      say({
+        id: notice,
+        message: `${away ? "Archived" : "Restored"} “${name}”`,
+        action: {
+          label: "Undo",
+          onPress: () =>
+            void change(workspace, { archived: !away }).catch((reason: unknown) =>
+              say({ id: notice, tone: "error", message: reasonOf(reason) }),
+            ),
+        },
+      });
     } catch (reason) {
       say({ id: notice, tone: "error", message: reasonOf(reason) });
     }
   };
   const rows = [
-    ...(!archived ? [{ label: "Access", icon: Users, onPress: () => afterSheet(() => setStep("access")) }] : []),
+    ...(!archived
+      ? [{ label: "Access", icon: Users, onPress: () => afterSheet(() => setStep("access")) }]
+      : []),
     ...(pendingTransfer && (pendingTransfer.can_accept || pendingTransfer.can_cancel || manages)
-      ? [{ label: "Pending transfer", icon: ArrowRightLeft, onPress: () => afterSheet(() => setStep("transfer")) }]
+      ? [
+          {
+            label: "Pending transfer",
+            icon: ArrowRightLeft,
+            onPress: () => afterSheet(() => setStep("transfer")),
+          },
+        ]
       : manages && !archived
-        ? [{ label: "Transfer ownership", icon: ArrowRightLeft, onPress: () => afterSheet(() => setStep("transfer")) }]
+        ? [
+            {
+              label: "Transfer ownership",
+              icon: ArrowRightLeft,
+              onPress: () => afterSheet(() => setStep("transfer")),
+            },
+          ]
         : []),
-    ...(manages && !archived ? [{ label: "Rename", icon: Pencil, onPress: () => afterSheet(() => setStep("rename")) }] : []),
-    ...(manages ? [archived ? { label: "Restore", icon: ArchiveRestore, onPress: () => void archive(false) } : { label: "Archive", icon: Archive, onPress: () => void archive(true) }] : []),
-    ...(mine ? [{ label: "Leave", icon: LogOut, danger: true, onPress: () => afterSheet(() => setStep("leave")) }] : []),
+    ...(manages && !archived
+      ? [{ label: "Rename", icon: Pencil, onPress: () => afterSheet(() => setStep("rename")) }]
+      : []),
+    ...(manages
+      ? [
+          archived
+            ? { label: "Restore", icon: ArchiveRestore, onPress: () => void archive(false) }
+            : { label: "Archive", icon: Archive, onPress: () => void archive(true) },
+        ]
+      : []),
+    ...(mine
+      ? [
+          {
+            label: "Leave",
+            icon: LogOut,
+            danger: true,
+            onPress: () => afterSheet(() => setStep("leave")),
+          },
+        ]
+      : []),
   ];
   return (
     <View className="flex-1 bg-charcoal-bg">
@@ -133,13 +221,32 @@ function Opened({ workspace, problem, navigation }: { workspace: SharedWorkspace
         actions={
           <>
             <AgentRulesButton page="work" />
-            {rows.length ? <IconButton label="Workspace actions" icon={Ellipsis} onPress={() => setStep("menu")} /> : null}
+            {rows.length ? (
+              <IconButton
+                label="Workspace actions"
+                icon={Ellipsis}
+                onPress={() => setStep("menu")}
+              />
+            ) : null}
           </>
         }
       />
-      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-5 pt-3" contentContainerStyle={{ paddingBottom: bottom + 24 }}>
-        {problem ? <Notice tone="error" message={problem} action={{ label: "Try again", onPress: () => void loadChats(spaceId, id) }} className="mx-3" /> : null}
-        {archived ? <Notice message="This workspace is archived. You can still read it." className="mx-3" /> : null}
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="w-full max-w-3xl self-center gap-5 pt-3"
+        contentContainerStyle={{ paddingBottom: bottom + 24 }}
+      >
+        {problem ? (
+          <Notice
+            tone="error"
+            message={problem}
+            action={{ label: "Try again", onPress: () => void loadChats(spaceId, id) }}
+            className="mx-3"
+          />
+        ) : null}
+        {archived ? (
+          <Notice message="This workspace is archived. You can still read it." className="mx-3" />
+        ) : null}
         <Stopped workspace={workspace} />
         {pendingTransfer ? (
           <SharedTransferBanner
@@ -155,12 +262,30 @@ function Opened({ workspace, problem, navigation }: { workspace: SharedWorkspace
           <SectionHeading title="Chats" count={chats.length || undefined} />
           {chats.length ? (
             <RowGroup>
-              {chats.map((chat) => <GroupRow key={chat.id} icon={MessageSquare} label={chat.title || "New chat"} line={`${nameTo(personOf(chat.created_by))}, ${shortTime(Date.parse(chat.created_at))}`} onPress={() => openChat(chat.id)} />)}
+              {chats.map((chat) => (
+                <GroupRow
+                  key={chat.id}
+                  icon={MessageSquare}
+                  label={chat.title || "New chat"}
+                  line={`${nameTo(personOf(chat.created_by))}, ${shortTime(Date.parse(chat.created_at))}`}
+                  onPress={() => openChat(chat.id)}
+                />
+              ))}
             </RowGroup>
           ) : (
-            <Text size="meta" tone="muted" className="px-4">Nobody has written here yet.</Text>
+            <Text size="meta" tone="muted" className="px-4">
+              Nobody has written here yet.
+            </Text>
           )}
-          {mine?.ready && !archived ? <Button size="lg" variant="primary" label="New chat" className="mx-3 mt-2" onPress={() => openChat()} /> : null}
+          {mine?.ready && !archived ? (
+            <Button
+              size="lg"
+              variant="primary"
+              label="New chat"
+              className="mx-3 mt-2"
+              onPress={() => openChat()}
+            />
+          ) : null}
         </View>
         {joined.length ? (
           <View className="gap-1">
@@ -169,7 +294,24 @@ function Opened({ workspace, problem, navigation }: { workspace: SharedWorkspace
               {joined.map((person) => {
                 const member = memberOf(workspace, person.id);
                 const here = workspace.online.includes(person.id);
-                return <GroupRow key={person.id} face={<Face person={person} size="sm" />} label={nameTo(person)} line={[member?.device_name, member?.ready ? (member.online ? "Ready" : "Computer is off") : "Still joining"].filter(Boolean).join(", ")} value={here ? "Here now" : undefined} />;
+                return (
+                  <GroupRow
+                    key={person.id}
+                    face={<Face person={person} size="sm" />}
+                    label={nameTo(person)}
+                    line={[
+                      member?.device_name,
+                      member?.ready
+                        ? member.online
+                          ? "Ready"
+                          : "Computer is off"
+                        : "Still joining",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                    value={here ? "Here now" : undefined}
+                  />
+                );
               })}
             </RowGroup>
           </View>
@@ -199,7 +341,14 @@ function Opened({ workspace, problem, navigation }: { workspace: SharedWorkspace
         canCreate={manages && !archived}
         onChanged={reloadTransfers}
       />
-      <NameSheet open={step === "rename"} onClose={close} title="Rename workspace" start={name} confirm="Rename" onConfirm={(to) => change(workspace, { name: to })} />
+      <NameSheet
+        open={step === "rename"}
+        onClose={close}
+        title="Rename workspace"
+        start={name}
+        confirm="Rename"
+        onConfirm={(to) => change(workspace, { name: to })}
+      />
       <ConfirmSheet
         danger
         open={step === "leave"}

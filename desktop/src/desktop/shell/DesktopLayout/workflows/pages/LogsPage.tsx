@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Play, RefreshCw, ScrollText, Workflow as WorkflowIcon } from "lucide-react";
 import {
   Badge,
@@ -7,7 +7,8 @@ import {
   EmptyState,
   IconButton,
   MenuItem,
-} from "@misty/ui";
+  ToolSuspense,
+} from "@misty-ui/desktop";
 import type { RunStatus, RunTrigger } from "@misty/workflows";
 import {
   atText,
@@ -15,21 +16,25 @@ import {
   statusWords,
   tookText,
   triggerWords,
-} from "@/desktop/shell/DesktopLayout/workflows/run_words";
-import { runNow } from "@/desktop/shell/DesktopLayout/workflows/workflow_actions";
-import { download } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+} from "@/desktop/shell/DesktopLayout/workflows/runWords";
+import { restoreDraft, runNow } from "@/desktop/shell/DesktopLayout/workflows/workflowActions";
+import { download } from "@/desktop/shell/DesktopLayout/workflows/workflowFiles";
 import {
   askHost,
   attempt,
   onWorkflowEvent,
   type Run,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { openChat, openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+  type RunDetails,
+} from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { editorForRun } from "@/desktop/shell/DesktopLayout/workflows/workflowEditor";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { openChat, openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
 import { writeCsv } from "./csv";
 import { Listing, Name, Quiet } from "./Listing";
 import { RunDetailsPane } from "./RunDetailsPane";
 import { RunsDashboard } from "./RunsDashboard";
+
+const RunSnapshot = lazy(() => import("./RunSnapshot"));
 
 const any = "any";
 const day = 86_400_000;
@@ -40,14 +45,29 @@ const spans = [
   { value: any, label: "Any time" },
 ];
 
+const lengths = [
+  { value: any, label: "Any length" },
+  { value: "10", label: "Over 10 seconds" },
+  { value: "60", label: "Over a minute" },
+  { value: "600", label: "Over 10 minutes" },
+  { value: "3600", label: "Over an hour" },
+];
+
+const lengthOf = ({ startedAt, endedAt }: Run) => (endedAt ?? Date.now()) - startedAt;
+
 /** Whatever ran, newest first. `at` is a run, or `workflow:` and the workflow whose runs to show. */
 export function LogsPage({ at }: { at: string }) {
-  const workflows = useList("overview").items?.workflows ?? [];
+  const overview = useList("overview").items;
+  const workflows = overview?.workflows ?? [];
+  const folders = overview?.folders ?? [];
   const [view, setView] = useState<"logs" | "dashboard">("logs");
   const [workflow, setWorkflow] = useState(any);
   const [status, setStatus] = useState(any);
   const [trigger, setTrigger] = useState(any);
   const [span, setSpan] = useState(any);
+  const [folder, setFolder] = useState(any);
+  const [length, setLength] = useState(any);
+  const [past, setPast] = useState<RunDetails | null>(null);
   const [search, setSearch] = useState("");
   const [runs, setRuns] = useState<Run[]>();
   const [problem, setProblem] = useState("");
@@ -101,7 +121,7 @@ export function LogsPage({ at }: { at: string }) {
 
   const save = () =>
     void attempt(async () => {
-      const rows = (runs ?? []).map((run) => [
+      const rows = (shown ?? []).map((run) => [
         run.workflowName,
         new Date(run.startedAt).toISOString(),
         statusWords[run.status],
@@ -113,6 +133,23 @@ export function LogsPage({ at }: { at: string }) {
       download("workflow-logs.csv", writeCsv([head, ...rows]), "text/csv");
     });
 
+  const canvas = useMemo(
+    () => (past?.snapshot ? editorForRun({ ...past, snapshot: past.snapshot }) : null),
+    [past],
+  );
+  const show = (id: string) => {
+    setOpen(id);
+    setPast(null);
+  };
+  const inFolder = new Set(
+    workflows.filter((each) => each.folderId === folder).map(({ id }) => id),
+  );
+  const shown = runs?.filter(
+    (run) =>
+      (folder === any || inFolder.has(run.workflowId)) &&
+      (length === any || lengthOf(run) >= Number(length) * 1000),
+  );
+
   const pick = (label: string, value: string, onChange: (value: string) => void) => ({
     label,
     submenu: true,
@@ -120,17 +157,17 @@ export function LogsPage({ at }: { at: string }) {
     defaultValue: any,
     onChange,
   });
-  const filtered = [workflow, status, trigger, span].some((each) => each !== any);
+  const filtered = [workflow, status, trigger, span, folder, length].some((each) => each !== any);
   return (
     <Listing
       title="Logs"
-      items={runs}
+      items={shown}
       problem={problem}
       reload={() => void read()}
       search={search}
       onSearch={setSearch}
       selected={open}
-      onOpen={(run) => setOpen(run.id)}
+      onOpen={(run) => show(run.id)}
       menu={(run) => (
         <>
           {run.chats.map((chat, index) => (
@@ -151,9 +188,22 @@ export function LogsPage({ at }: { at: string }) {
         </>
       )}
       body={
-        view === "dashboard" && runs ? (
+        canvas && past ? (
+          <ToolSuspense label="Opening the workflow" what="the workflow">
+            <RunSnapshot
+              key={past.id}
+              editor={canvas}
+              onBack={() => setPast(null)}
+              onRestore={
+                workflows.some(({ id }) => id === past.workflowId)
+                  ? () => void restoreDraft(past.workflowId, past.snapshot!)
+                  : undefined
+              }
+            />
+          </ToolSuspense>
+        ) : view === "dashboard" && shown ? (
           <RunsDashboard
-            runs={runs}
+            runs={shown}
             days={span === any ? 30 : Number(span)}
             onWorkflow={(id) => {
               setWorkflow(id);
@@ -163,19 +213,30 @@ export function LogsPage({ at }: { at: string }) {
         ) : undefined
       }
       columns={[
-        { title: "Workflow", show: ({ workflowName }) => <Name>{workflowName}</Name> },
-        { title: "Date", show: ({ startedAt }) => <Quiet>{atText(startedAt)}</Quiet> },
+        {
+          title: "Workflow",
+          show: ({ workflowName }) => <Name>{workflowName}</Name>,
+          sort: ({ workflowName }) => workflowName,
+        },
+        {
+          title: "Date",
+          show: ({ startedAt }) => <Quiet>{atText(startedAt)}</Quiet>,
+          sort: ({ startedAt }) => startedAt,
+        },
         {
           title: "Status",
           show: (run) => <Badge tone={runState(run).tone}>{runState(run).words}</Badge>,
+          sort: (run) => runState(run).words,
         },
         {
           title: "Trigger",
           show: (run) => <Quiet>{run.event ?? triggerWords[run.trigger]}</Quiet>,
+          sort: (run) => run.event ?? triggerWords[run.trigger],
         },
         {
           title: "Duration",
           show: ({ startedAt, endedAt }) => <Quiet>{tookText(startedAt, endedAt)}</Quiet>,
+          sort: lengthOf,
         },
       ]}
       actions={
@@ -199,6 +260,8 @@ export function LogsPage({ at }: { at: string }) {
               setStatus(any);
               setTrigger(any);
               setSpan(any);
+              setFolder(any);
+              setLength(any);
             }}
             groups={[
               {
@@ -229,6 +292,18 @@ export function LogsPage({ at }: { at: string }) {
                 ],
               },
               { ...pick("When", span, setSpan), options: spans },
+              { ...pick("Duration", length, setLength), options: lengths },
+              ...(folders.length
+                ? [
+                    {
+                      ...pick("Folder", folder, setFolder),
+                      options: [
+                        { value: any, label: "Every folder" },
+                        ...folders.map(({ id, name }) => ({ value: id, label: name })),
+                      ],
+                    },
+                  ]
+                : []),
             ]}
           />
           <IconButton label="Export CSV" disabled={!runs?.length} onClick={save}>
@@ -253,10 +328,10 @@ export function LogsPage({ at }: { at: string }) {
               width: 420,
               minWidth: 320,
               onClose: () => {
-                setOpen("");
+                show("");
                 if (at === open) openPlace({ view: "logs" });
               },
-              content: <RunDetailsPane key={open} id={open} />,
+              content: <RunDetailsPane key={open} id={open} canvas={canvas} onCanvas={setPast} />,
             }
           : undefined
       }

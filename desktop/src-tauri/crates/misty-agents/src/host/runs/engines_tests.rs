@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use crate::engine::adapter::{RuntimePolicy, Selection};
+use crate::engine::harness::{RuntimePolicy, Selection};
 use crate::engine::approvals::ApprovalDecision;
 use crate::engine::items::{ItemBody, ItemStatus};
 use crate::engine::modes::MistyMode;

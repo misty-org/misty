@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { deferred } from "@/tests/deferred";
 
 const loader = vi.hoisted(() => ({ knownPageIcon: vi.fn(), loadPageIcon: vi.fn() }));
-vi.mock("./site_icon_loader", () => loader);
+vi.mock("./siteIconLoader", () => loader);
 
 import { SiteIcon } from "./SiteIcon";
 

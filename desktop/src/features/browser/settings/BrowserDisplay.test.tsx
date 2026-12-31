@@ -1,8 +1,8 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { serializeBounds } from "@/features/app-windows/page-runtime/browser_runtime_sets";
-import { defaultDisplay, pageOrigin, presentationFor, viewportOptions } from "./browser_display";
-import { useBrowserDisplay } from "@/features/browser/use_browser_display";
+import { serializeBounds } from "@/features/app-windows/page-runtime/browserRuntimeSets";
+import { defaultDisplay, pageOrigin, presentationFor, viewportOptions } from "./browserDisplay";
+import { useBrowserDisplay } from "@/features/browser/useBrowserDisplay";
 
 const settings = vi.hoisted(() => ({ document: {} as Record<string, unknown> }));
 vi.mock("@/features/settings", () => ({

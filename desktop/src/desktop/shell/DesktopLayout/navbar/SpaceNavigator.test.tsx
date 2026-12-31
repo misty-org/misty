@@ -2,9 +2,9 @@ import { SpaceSections } from "@/features/spaces/chat/sidebar/SpaceSections";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
-import { voiceActivity } from "@/features/spaces/calls_port";
-import { useMessageNotices } from "@/shared/lib/message_notices";
+import { TooltipProvider } from "@misty-ui/desktop";
+import { voiceActivity } from "@/features/spaces/callsPort";
+import { useMessageNotices } from "@/shared/lib/messageNotices";
 
 type Conversation = {
   id: string;
@@ -96,6 +96,7 @@ vi.mock("@/features/spaces", () => ({
   spaceChatPath: (space: string) => `/spaces/${space}/social/misty`,
   SpaceInvitations: () => null,
   useSpaceEveryoneUnread: () => world.everyoneUnread,
+  useSpaceEveryoneMentions: () => 0,
   channelLayout: (conversations: Conversation[]) => ({
     loose: [],
     categories: [
@@ -172,7 +173,7 @@ vi.mock("./ModeSidebar", () => ({
     return <nav aria-label="Workbench" />;
   },
 }));
-vi.mock("./space_navigation", () => ({
+vi.mock("./spaceNavigation", () => ({
   openSidebarRoute: vi.fn((route: string) => world.opened.push(route)),
 }));
 

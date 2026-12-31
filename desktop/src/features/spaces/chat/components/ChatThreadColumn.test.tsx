@@ -20,7 +20,7 @@ vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   isJumbo: () => false,
 }));
 
-import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useChatSidePanel } from "@/features/spaces/chat/chatSidePanelStore";
 import { ChatThreadColumn, ChatThreadHeader } from "./ChatThreadColumn";
 
 let ids = 0;

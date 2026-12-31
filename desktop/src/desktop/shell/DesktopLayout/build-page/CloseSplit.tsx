@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { IconButton } from "@misty/ui";
+import { IconButton } from "@misty-ui/desktop";
 import { dockLeaves, useWorkspaceStore } from "@/features/app-windows";
 
 /** Closes this side of a split, at the end of its header. Nothing while the page isn't split. */

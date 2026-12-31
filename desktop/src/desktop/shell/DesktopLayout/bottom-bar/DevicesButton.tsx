@@ -8,8 +8,8 @@ import {
   IconButton,
   ToolSuspense,
   lazyTool,
-} from "@misty/ui";
-import { useDevicesDialog } from "@/shared/lib/devices_dialog";
+} from "@misty-ui/desktop";
+import { useDevicesDialog } from "@/shared/lib/devicesDialog";
 
 const HubDevices = lazyTool(() =>
   import("@/desktop/shell/DesktopLayout/hub/HubDevices").then((m) => ({

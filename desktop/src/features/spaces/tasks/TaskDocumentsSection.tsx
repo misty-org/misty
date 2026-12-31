@@ -11,16 +11,16 @@ import {
   Text,
   Badge,
   notify,
-} from "@misty/ui";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+} from "@misty-ui/desktop";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
-import type { Artifact, ArtifactDocType } from "@/features/spaces/artifacts/artifact_types";
-import { DOC_TYPE_LIST, docTypeMeta } from "@/features/spaces/artifacts/doc_types";
-import { useSpaceArtifacts } from "@/features/spaces/artifacts/use_space_artifacts";
-import { startLibraryItem } from "@/features/spaces/library/library_new";
-import { titleOf } from "@/features/spaces/library/library_shelf";
-import { libraryItemPath } from "@/features/spaces/rooms/room_kinds";
+import { announceArtifact } from "@/features/spaces/artifacts/artifactEvents";
+import type { Artifact, ArtifactDocType } from "@/features/spaces/artifacts/artifactTypes";
+import { DOC_TYPE_LIST, docTypeMeta } from "@/features/spaces/artifacts/docTypes";
+import { useSpaceArtifacts } from "@/features/spaces/artifacts/useSpaceArtifacts";
+import { startLibraryItem } from "@/features/spaces/library/libraryNew";
+import { titleOf } from "@/features/spaces/library/libraryShelf";
+import { libraryItemPath } from "@/features/spaces/rooms/roomKinds";
 
 export function TaskDocumentsSection({
   spaceId,

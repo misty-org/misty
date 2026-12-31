@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beginEditorPathMove } from "./editor_path_move";
-import { prepareExplorerMove } from "./file_explorer_move";
-import { createFileHistory } from "./file_explorer_undo";
-import { editors } from "./file_explorer_writes";
-import { editFile, useWorkspaceDrafts } from "./workspace_drafts";
+import { beginEditorPathMove } from "./editorPathMove";
+import { prepareExplorerMove } from "./fileExplorerMove";
+import { createFileHistory } from "./fileExplorerUndo";
+import { editors } from "./fileExplorerWrites";
+import { editFile, useWorkspaceDrafts } from "./workspaceDrafts";
 import { WorkspaceFiles } from "./WorkspaceFiles";
 
 const local = vi.hoisted(() => ({
@@ -15,8 +15,8 @@ const local = vi.hoisted(() => ({
   source: undefined as unknown,
   confirm: vi.fn(),
 }));
-vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: local.confirm }));
-vi.mock("@/desktop/shell/DesktopLayout/search/search_store", () => ({
+vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: local.confirm }));
+vi.mock("@/desktop/shell/DesktopLayout/search/searchStore", () => ({
   useSearchDialog: { getState: () => ({ setOpen: vi.fn() }) },
 }));
 vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));
@@ -27,7 +27,7 @@ vi.mock("@/features/app-windows", () => ({
 }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/shortcuts", () => ({ useShortcutLabel: () => "" }));
-vi.mock("@/features/agents/project_repository", () => ({
+vi.mock("@/features/agents/projectRepository", () => ({
   isChatEditorDirty: local.dirty,
   hasPendingChatEditsIn: local.dirtyChildren,
   isHtmlFile: () => false,
@@ -36,7 +36,7 @@ vi.mock("@/features/agents/project_repository", () => ({
     <span>{binding.text}</span>
   ),
 }));
-vi.mock("./workspace_file_target", () => ({ useFileTarget: { getState: () => local } }));
+vi.mock("./workspaceFileTarget", () => ({ useFileTarget: { getState: () => local } }));
 
 const owner = {
   scope: JSON.stringify(["alice", "person", "window", "space"]),

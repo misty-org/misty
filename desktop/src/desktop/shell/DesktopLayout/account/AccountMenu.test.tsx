@@ -1,8 +1,8 @@
-import "@/setup/feature_seams_desktop";
+import "@/setup/featureSeamsDesktop";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DropdownMenu, DropdownMenuTrigger } from "@misty/ui";
+import { DropdownMenu, DropdownMenuTrigger } from "@misty-ui/desktop";
 import { AccountMenu } from "./AccountMenu";
 
 let mockUser: { id: string; email: string; username: string } | null = {

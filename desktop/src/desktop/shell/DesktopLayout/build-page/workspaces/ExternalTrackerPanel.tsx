@@ -5,19 +5,19 @@ import {
   type ExternalIssueActions,
   type ExternalTrackerProvider,
   type TrackerToken,
-} from "@misty/ui";
-import { linkedTrackerThread } from "./task_workspace";
+} from "@misty-ui/desktop";
+import { linkedTrackerThread } from "./taskWorkspace";
 import { invoke } from "@/native/invoke";
-import { addJiraSite } from "./jira_helpers";
+import { addJiraSite } from "./jiraHelpers";
 import { JiraSitesBar } from "./JiraSitesBar";
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import {
   issueWorkspaceName,
   trackerLookup,
   trackerProblems,
   validJiraSite,
   type TrackerStatus,
-} from "@misty/work/git/tracker_references";
+} from "@misty/work/git/trackerReferences";
 import {
   findTrackerIssues,
   isConnected,
@@ -25,7 +25,7 @@ import {
   readTracker,
   sameConnection,
   saveTrackerIssue,
-} from "./tracker_connection";
+} from "./trackerConnection";
 
 interface Props {
   scope: string;

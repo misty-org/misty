@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { PanelRight, X } from "lucide-react";
-import { FramedBar, IconButton, SearchField, Text } from "@misty/ui";
+import { FramedBar, IconButton, SearchField, Text } from "@misty-ui/desktop";
 
 /** The bar over the details: the open item's own header, a fallback search on touch/collapsed views, or a quiet label. */
 export function CalendarDetailsBar({

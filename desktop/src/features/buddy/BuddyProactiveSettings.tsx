@@ -1,8 +1,8 @@
-import { Button, IconButton, Input, OptionSelect, Switch } from "@misty/ui";
+import { Button, IconButton, Input, OptionSelect, Switch } from "@misty-ui/desktop";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
-import { buddyAPI, type BuddyProactiveSnapshot } from "./buddy_api";
+import { buddyAPI, type BuddyProactiveSnapshot } from "./buddyApi";
 
 /** What Buddy looks through on its own: its morning scan, sources, accounts and routines. */
 export function BuddyProactiveSettings({ onError }: { onError: (msg: string) => void }) {

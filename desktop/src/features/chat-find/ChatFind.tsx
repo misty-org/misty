@@ -13,11 +13,11 @@ import {
   FIND_MATCH_HIGHLIGHT,
   FindBar,
   FindRuler,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { highlightSupported } from "./dom_text_search";
-import { findMessageMatches, type FindMatch } from "./find_matches";
-import { useChatFindStore } from "./find_store";
+import { highlightSupported } from "./domTextSearch";
+import { findMessageMatches, type FindMatch } from "./findMatches";
+import { useChatFindStore } from "./findStore";
 
 const history: string[] = [];
 const mac = () => navigator.platform.toLowerCase().includes("mac");

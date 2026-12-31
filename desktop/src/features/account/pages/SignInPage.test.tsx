@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type * as ReactRouter from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mistyCloudServer, useServerChoice } from "@/api/deployment/server_choice";
+import { mistyCloudServer, useServerChoice } from "@/api/deployment/serverChoice";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -43,14 +43,14 @@ vi.mock("@/features/account/AuthContext", () => ({
   }),
 }));
 
-vi.mock("@/features/account/sessions/use_account_store", () => ({
+vi.mock("@/features/account/sessions/useAccountStore", () => ({
   accountSignIn: mocks.accountSignIn,
 }));
 
-import { NoticeViewport } from "@misty/ui";
+import { NoticeViewport } from "@misty-ui/desktop";
 import SignIn from "./SignInPage";
-import { useSetupStore } from "@/features/account/setup/use_setup_store";
-import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/session_errors";
+import { useSetupStore } from "@/features/account/setup/useSetupStore";
+import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/sessionErrors";
 
 function setInputValue(input: HTMLInputElement, value: string) {
   const valueSetter = Object.getOwnPropertyDescriptor(

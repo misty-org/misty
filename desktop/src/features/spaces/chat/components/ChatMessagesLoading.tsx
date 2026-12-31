@@ -1,4 +1,4 @@
-import { PaneLoading, cn } from "@misty/ui";
+import { PaneLoading, cn } from "@misty-ui/desktop";
 
 export function ChatMessagesLoading({ framed = false }: { framed?: boolean }) {
   return (

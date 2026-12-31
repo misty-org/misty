@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
-import { useSessionDraft } from "./use_session_draft";
-import { useSlashCommandMenu } from "@/features/agents/composer_controls";
+import { useSessionDraft } from "./useSessionDraft";
+import { useSlashCommandMenu } from "@/features/agents/composerControls";
 import { openSideQuestion, parseSideQuestionCommand } from "@/features/agents/transcript";
 import { ThreadComposer } from "./ThreadComposer";
 

@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode, type RefObject } from "react";
 import { PanelRight, X } from "lucide-react";
-import { FramedBar, IconButton, Popover, PopoverAnchor, PopoverContent } from "@misty/ui";
+import { FramedBar, IconButton, Popover, PopoverAnchor, PopoverContent } from "@misty-ui/desktop";
 
 /** The open item beside its block, while the panel that would hold it is hidden. */
 export function CalendarItemPopover(props: {

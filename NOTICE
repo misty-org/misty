@@ -65,15 +65,12 @@ Under the MIT License (text at the end of this section)
   dom-accessibility-api (https://github.com/eps1lon/dom-accessibility-api)
     Copyright (c) 2020 Sebastian Silbermann
     Bundled into the page runtime.
-  portable-pty (https://github.com/wezterm/wezterm)
+  WezTerm / portable-pty & wezterm-term (https://github.com/wezterm/wezterm)
     Copyright (c) 2018 Wez Furlong
-    desktop/src-tauri/crates/misty-core/src/pty.
-  Ghostty (https://github.com/ghostty-org/ghostty)
-    Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors
-    libghostty-vt, the terminal engine the agents host builds.
+    desktop/src-tauri/crates/misty-core/src/pty and the terminal engine in misty-agents.
   lobe-icons (https://github.com/lobehub/lobe-icons)
     Copyright (c) 2023 LobeHub
-    Engine and provider marks, through @misty/ui. The marks belong to their owners.
+    Engine and provider marks, through @misty-ui/desktop. The marks belong to their owners.
 
   MIT License
 
@@ -136,7 +133,7 @@ Under the BSD 3-Clause License (text at the end of this section)
 
   MapLibre GL JS (https://github.com/maplibre/maplibre-gl-js)
     Copyright (c) 2023, MapLibre contributors; Copyright (c) 2020, Mapbox
-    The map in Files, through @misty/ui.
+    The map in Files, through @misty-ui/desktop.
   Chromium Embedded Framework (https://bitbucket.org/chromiumembedded/cef)
     Copyright (c) 2008-2026 Marshall A. Greenblatt
     Embedded Chromium engine (`desktop/src-tauri/crates/misty-cef`) and proprietary-codec CEF binary
@@ -188,7 +185,7 @@ Fonts, icons and data
     Caladea, Copyright (c) 2012 Huerta Tipografia
   Lucide icons (https://lucide.dev), ISC and MIT: packages/canvas/icons/LICENSE-lucide.txt
   Twemoji (https://github.com/jdecked/twemoji), by Twitter, Inc and other contributors, CC BY 4.0
-    (https://creativecommons.org/licenses/by/4.0/), through @misty/ui
+    (https://creativecommons.org/licenses/by/4.0/), through @misty-ui/desktop
   The map in Files: map data (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright),
     with the OpenMapTiles schema (https://openmaptiles.org), from OpenFreeMap (https://openfreemap.org)
   ECMA-376 shape definitions, (c) Ecma International:

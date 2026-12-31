@@ -1,15 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/lib/live_agents_port", () => ({
+vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@/shared/lib/liveAgentsPort", () => ({
   liveAgentName: (id: string) => (id === "a1" ? "Atlas" : ""),
 }));
 
-const { useFolderQuestion } = await import("./folder_questions");
+const { useFolderQuestion } = await import("./folderQuestions");
 const { AgentFolderQuestion } = await import("./AgentFolderQuestion");
 
 const question = {

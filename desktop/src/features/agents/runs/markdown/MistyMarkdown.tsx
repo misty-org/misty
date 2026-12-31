@@ -1,4 +1,4 @@
-import type { Prose } from "@misty/ui";
+import type { Prose } from "@misty-ui/desktop";
 import { lazy, memo, Suspense, type ComponentProps } from "react";
 
 const loadView = () => import("./MistyMarkdownView");

@@ -1,11 +1,20 @@
-import { afterSheet, ActionSheet, BottomSheet, Button, FileKindMark, Icon, Spinner, Text } from "@misty/ui-native";
+import {
+  afterSheet,
+  ActionSheet,
+  BottomSheet,
+  Button,
+  FileKindMark,
+  Icon,
+  Spinner,
+  Text,
+} from "@misty-ui/mobile";
 import { Upload } from "lucide-react-native";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useChats } from "@/model/chat_store";
-import type { LibraryFile } from "@/model/library_types";
+import { useChats } from "@/model/chatStore";
+import type { LibraryFile } from "@/model/libraryTypes";
 import { titleOf } from "./kinds";
-import { makeFile } from "./new_file";
+import { makeFile } from "./newFile";
 import { uploadFiles } from "./upload";
 
 const pages = [
@@ -17,7 +26,17 @@ const pages = [
 ] as const;
 
 /** Makes something new in the open Space's Library, or in one of its notebooks. */
-export function NewFileSheet({ open, notebook, onClose, onAdded }: { open: boolean; notebook?: LibraryFile; onClose: () => void; onAdded: (id: string) => void }) {
+export function NewFileSheet({
+  open,
+  notebook,
+  onClose,
+  onAdded,
+}: {
+  open: boolean;
+  notebook?: LibraryFile;
+  onClose: () => void;
+  onAdded: (id: string) => void;
+}) {
   const openSpace = useChats((state) => state.spaceId);
   const spaceId = notebook?.spaceId ?? openSpace;
   const { doing, problem, setProblem, run } = useDoing();
@@ -29,11 +48,14 @@ export function NewFileSheet({ open, notebook, onClose, onAdded }: { open: boole
     if (added.length === 1) onAdded(added[0]!);
   };
   // The phone's own file picker, and what is said meanwhile, can't rise while this sheet is leaving.
-  const start = (what: string, work: () => Promise<void>) => () => afterSheet(() => run(what, work));
+  const start = (what: string, work: () => Promise<void>) => () =>
+    afterSheet(() => run(what, work));
   const row = (kind: (typeof pages)[number][0] | "notebook", label: string) => ({
     label,
     face: <FileKindMark bare kind={kind} />,
-    onPress: start(`Making the ${label.toLowerCase()}`, async () => onAdded(await makeFile(spaceId, kind, place))),
+    onPress: start(`Making the ${label.toLowerCase()}`, async () =>
+      onAdded(await makeFile(spaceId, kind, place)),
+    ),
   });
   return (
     <>
@@ -44,7 +66,11 @@ export function NewFileSheet({ open, notebook, onClose, onAdded }: { open: boole
         rows={[
           ...(notebook ? [] : [row("notebook", "Notebook")]),
           ...pages.map(([kind, label]) => row(kind, label)),
-          { label: "Upload files", face: <Icon icon={Upload} size="detail" color="cream-muted" />, onPress: start("", upload) },
+          {
+            label: "Upload files",
+            face: <Icon icon={Upload} size="detail" color="cream-muted" />,
+            onPress: start("", upload),
+          },
         ]}
       />
       <BottomSheet
@@ -52,12 +78,26 @@ export function NewFileSheet({ open, notebook, onClose, onAdded }: { open: boole
         onClose={() => setProblem(undefined)}
         title={problem ? "This couldn’t be added" : undefined}
         label="Adding to the library"
-        footer={problem ? <Button size="lg" variant="secondary" label="Close" onPress={() => setProblem(undefined)} className="mx-3 mt-3" /> : undefined}
+        footer={
+          problem ? (
+            <Button
+              size="lg"
+              variant="secondary"
+              label="Close"
+              onPress={() => setProblem(undefined)}
+              className="mx-3 mt-3"
+            />
+          ) : undefined
+        }
       >
         {problem ? (
-          <Text tone="muted" className="px-4">{problem}</Text>
+          <Text tone="muted" className="px-4">
+            {problem}
+          </Text>
         ) : (
-          <View className="items-center py-6"><Spinner label={doing} /></View>
+          <View className="items-center py-6">
+            <Spinner label={doing} />
+          </View>
         )}
       </BottomSheet>
     </>

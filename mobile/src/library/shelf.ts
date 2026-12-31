@@ -1,4 +1,4 @@
-import type { LibraryFile } from "@/model/library_types";
+import type { LibraryFile } from "@/model/libraryTypes";
 
 /** Where something stands in its list, as everyone has it. */
 const placeOf = (file: LibraryFile) => file.position ?? (file.createdAt ?? 0) / 1000;

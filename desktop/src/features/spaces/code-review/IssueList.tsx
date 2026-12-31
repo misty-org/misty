@@ -19,7 +19,7 @@ import {
   Text,
   type ForgeKind,
   type ActionBarItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   everyIssue,
   issueAuthors,
@@ -31,9 +31,9 @@ import {
   type IssueSearch,
   type IssueSort,
   type IssueStateFilter,
-} from "@misty/work/git/issue_list";
-import { forgeLabelName, relativeTime } from "@misty/work/git/forge_words";
-import type { ForgeIssue } from "@/features/agents/project_repository";
+} from "@misty/work/git/issueList";
+import { forgeLabelName, relativeTime } from "@misty/work/git/forgeWords";
+import type { ForgeIssue } from "@/features/agents/projectRepository";
 import { ForgeLabelBadge, ForgeUserAvatar, IssueStateIcon } from "./ForgeVisuals";
 
 function menuAction<T extends string>(

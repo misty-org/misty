@@ -1,17 +1,17 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+import type { SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import { JoinChecklist } from "./JoinChecklist";
-import { testMember, testWorkspace } from "./shared.test_fixtures";
-import type { SharedWorkspaceHere } from "./shared_native";
-import type { Joining } from "./use_joining";
+import { testMember, testWorkspace } from "./shared.testFixtures";
+import type { SharedWorkspaceHere } from "./sharedNative";
+import type { Joining } from "./useJoining";
 
 const engine = vi.hoisted(() => ({ state: "get" }));
 vi.mock("@/features/agents", () => ({
   EngineNextStep: ({ state }: { state: string }) => <button>{`Next: ${state}`}</button>,
   useEngineReadiness: () => ({ view: {}, state: engine.state }),
 }));
-vi.mock("@/features/agents/engine_catalog", () => ({ engineDisplayName: () => "Claude Code" }));
+vi.mock("@/features/agents/engineCatalog", () => ({ engineDisplayName: () => "Claude Code" }));
 const devices = vi.hoisted(() => ({ list: [] as object[], load: vi.fn() }));
 vi.mock("@/features/account", () => ({
   computerDevicesOf: (list: object[]) => list,
@@ -19,7 +19,7 @@ vi.mock("@/features/account", () => ({
     select({ devices: devices.list, load: devices.load }),
 }));
 const readText = vi.hoisted(() => vi.fn());
-vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_files", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspaceFilesHelpers", () => ({
   readWorkspaceText: readText,
 }));
 

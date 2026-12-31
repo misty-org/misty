@@ -9,18 +9,18 @@ import {
   type RefObject,
 } from "react";
 import { GitFork, ScrollText, SquareSlash } from "lucide-react";
-import { SuggestionItem, SuggestionPopup } from "@misty/ui";
-import { engineCatalog } from "@/features/agents/engines/engines_api";
-import type { EngineCatalog } from "@misty/work/composer/engine_catalog_types";
+import { SuggestionItem, SuggestionPopup } from "@misty-ui/desktop";
+import { engineCatalog } from "@/features/agents/engines/enginesApi";
+import type { EngineCatalog } from "@misty/work/composer/engineCatalogTypes";
 import {
   applySlashSelection,
   buildSlashMenuItems,
   detectSlashTrigger,
   type BuiltInSlashCommand,
   type SlashMenuItem,
-} from "@misty/work/composer/slash_commands";
-import { askApp } from "@misty/work/host/app_requests";
-import { parseHostId, parseRemoteFolder } from "@misty/work/project/remote_folder";
+} from "@misty/work/composer/slashCommands";
+import { askApp } from "@misty/work/host/appRequests";
+import { parseHostId, parseRemoteFolder } from "@misty/work/project/remoteFolder";
 
 const EMPTY_CATALOG: EngineCatalog = { commands: [], skills: [] };
 const REMOTE_CATALOG_TTL_MS = 5 * 60_000;

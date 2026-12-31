@@ -22,23 +22,23 @@ import {
   notify,
   OverflowFadeText,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { BrowserLog } from "@/features/agents/browser-log/BrowserLog";
 import {
   closeBrowserLog,
   openBrowserLog,
   useBrowserLog,
-} from "@/features/agents/browser-log/browser_log_store";
-import { agentTab } from "@/features/agents/tabs/agent_tabs";
-import { isChatPage } from "@/features/agents/tabs/agent_tab_records";
+} from "@/features/agents/browser-log/browserLogStore";
+import { agentTab } from "@/features/agents/tabs/agentTabs";
+import { isChatPage } from "@/features/agents/tabs/agentTabRecords";
 import { BrowserNavigationButtons, SignInsButton } from "@/features/browser";
-import { searchEngine, webAddress } from "@/features/browser/web_address";
+import { searchEngine, webAddress } from "@/features/browser/webAddress";
 import { AgentBrowserStage } from "./AgentBrowserStage";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
-import { useAgentBrowser } from "./agent_browser_store";
-import { useAgentBrowserPip } from "./agent_browser_pip_store";
-import { hostAddress } from "./host_address";
+import { useAgentBrowser } from "./agentBrowserStore";
+import { useAgentBrowserPip } from "./agentBrowserPipStore";
+import { hostAddress } from "./hostAddress";
 
 /** The pages a chat's agents have open, with the page held while an agent drives it. */
 export function AgentBrowser({ conversationId }: { conversationId: string }) {

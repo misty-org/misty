@@ -14,7 +14,7 @@ import {
   Text,
   notify,
   type MigrationSourceItem,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { apiRequest } from "@/api/client/request";
 import {
   closeMigrationModal,
@@ -29,7 +29,7 @@ import {
   parseDiscordExport,
   parseSlackZipExport,
   type ParsedSocialExport,
-} from "./social_migration_parser";
+} from "./socialMigrationParser";
 
 type SocialSourceId = "slack" | "discord";
 

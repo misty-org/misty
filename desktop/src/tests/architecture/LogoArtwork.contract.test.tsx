@@ -1,12 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHAT_ENGINES, engineName, hasChat } from "@misty/work/engines/engine_names";
+import { CHAT_ENGINES, engineName, hasChat } from "@misty/work/engines/engineNames";
 import { ENGINE_IDS } from "@/features/engine-config/channels/engines";
-import { PRESETS } from "@/features/engine-config/channels/provider_presets";
-import { hasMark, markFor, marks } from "@misty/ui";
-import { agentMarksByHand, agentsWithoutLogo } from "../../../../../misty-ui/scripts/agent_logos";
-import { desktopRoot } from "./repository_policy";
+import { PRESETS } from "@/features/engine-config/channels/providerPresets";
+import { hasMark, markFor, marks } from "@misty-ui/desktop";
+import { agentMarksByHand, agentsWithoutLogo } from "../../../../../misty-ui/scripts/agentLogos";
+import { desktopRoot } from "./repositoryPolicy";
 
 const repo = resolve(desktopRoot, "..");
 const read = (path: string) => readFileSync(resolve(repo, path), "utf8");
@@ -28,11 +28,11 @@ const allowed: Readonly<Record<string, string>> = {
   "desktop/src/features/agents/settings/FoldersSection.tsx":
     "Bots and workspaces by name, not agents",
   "desktop/src/features/agents/skills/SkillsPage.tsx": "only gathers the skills; it draws nothing",
-  "desktop/src/desktop/shell/DesktopLayout/build-page/workspaces/use_workspace_agent_launcher.ts":
+  "desktop/src/desktop/shell/DesktopLayout/build-page/workspaces/useWorkspaceAgentLauncher.ts":
     "only the choices; the chats that offer them draw them with their logos",
-  "desktop/src/features/agents/routing/model_routing_store.ts":
+  "desktop/src/features/agents/routing/modelRoutingStore.ts":
     "only the list; ModelRoutingTierGroup draws it with the logos",
-  "desktop/src/features/agents/routing/model_routing_probe.ts":
+  "desktop/src/features/agents/routing/modelRoutingProbe.ts":
     "only the answer; ModelRoutingTester draws it with the logo",
   "desktop/src/features/agents/routing/ModelRoutingDialogs.tsx":
     "only saves the name; ModelRoutingTierGroup draws it with the logo",
@@ -88,9 +88,7 @@ describe("logo artwork", () => {
 
 describe("the agents Misty offers", () => {
   it("offers a chat with exactly the agents its own engine can run", () => {
-    // The engine knows Muse and refuses it: it changes files without asking.
-    const runs = native.filter((id) => id !== "muse");
-    expect([...CHAT_ENGINES].sort()).toEqual([...runs].sort());
+    expect([...CHAT_ENGINES].sort()).toEqual([...native].sort());
   });
 
   const site = resolve(repo, "../misty-website/src/pages/Home/midnight/AgentLogos.tsx");

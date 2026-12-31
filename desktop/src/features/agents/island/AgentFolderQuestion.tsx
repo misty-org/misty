@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Button, notify } from "@misty/ui";
-import { messageOf } from "@/features/agents/grants/folder_words";
+import { Button, notify } from "@misty-ui/desktop";
+import { messageOf } from "@/features/agents/grants/folderWords";
 import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 import type { FolderAnswer, FolderQuestion } from "@/features/file-access";
-import { liveAgentName } from "@/shared/lib/live_agents_port";
-import { answerFolderQuestion, folderQuestionText, useFolderQuestion } from "./folder_questions";
+import { liveAgentName } from "@/shared/lib/liveAgentsPort";
+import { answerFolderQuestion, folderQuestionText, useFolderQuestion } from "./folderQuestions";
 
 /** A second click meant for the last question must not answer the next one. */
 const SETTLE = 500;

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { SettingsSection } from "@misty/ui";
+import { SettingsSection } from "@misty-ui/desktop";
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { McpServerToolsPanel } from "@/features/engine-config/mcp";
 import type { McpToolsListResult } from "@/features/engine-config/mcp";
-import { useMcpInventory } from "@/features/engine-config/mcp_inventory";
+import { useMcpInventory } from "@/features/engine-config/mcpInventory";
 import { errorText } from "@/shared/lib/format";
-import type { UnifiedExtensionItem } from "./extension_items";
+import type { UnifiedExtensionItem } from "./extensionItems";
 
 /** The tools an MCP server on this computer offers, each of which can be turned off. */
 export function ExtensionToolsSection({ item }: { item: UnifiedExtensionItem }) {

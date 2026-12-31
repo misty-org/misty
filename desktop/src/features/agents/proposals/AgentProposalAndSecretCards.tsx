@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Check, KeyRound, Lock, ShieldAlert, X } from "lucide-react";
-import { Badge, Button, CodeBlock, Input, Spinner, Text, notify } from "@misty/ui";
+import { Badge, Button, CodeBlock, Input, Spinner, Text, notify } from "@misty-ui/desktop";
 import type { GlobalAiMessage } from "@/features/agents/transcript";
-import { upsertSecretMetadata } from "@/features/agents/secrets/secret_metadata_store";
+import { upsertSecretMetadata } from "@/features/agents/secrets/secretMetadataStore";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { executeApproveProposal, executeDeclineProposal } from "./agent_proposal_actions";
+import { executeApproveProposal, executeDeclineProposal } from "./agentProposalActions";
 import {
   useAgentProposalsStore,
   type AgentProposalItem,
   type AgentProposalKind,
   type HostProposalsFile,
   type SecretRequestItem,
-} from "./agent_proposals_store";
+} from "./agentProposalsStore";
 
 const KIND_LABELS: Record<AgentProposalKind, string> = {
   trigger: "Trigger proposal",

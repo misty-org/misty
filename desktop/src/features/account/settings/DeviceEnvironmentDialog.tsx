@@ -22,7 +22,7 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   generateEnvironmentToml,
   normalizeDeviceKind,
@@ -36,7 +36,7 @@ import {
   hostEnvironmentApply,
   hostEnvironmentGet,
   hostProvidersProbe,
-} from "@/features/account/devices/host_transport";
+} from "@/features/account/devices/hostTransport";
 import { invoke } from "@/native/invoke";
 import { errorText } from "@/shared/lib/format";
 

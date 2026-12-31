@@ -1,12 +1,24 @@
-import type { CalendarChangeRecord, CalendarEventRecord } from "@misty/work/calendar/calendar_types";
-import { BottomSheet, Button, ButtonPair, GroupRow, Notice, RowGroup, SectionHeading, Text } from "@misty/ui-native";
+import type {
+  CalendarChangeRecord,
+  CalendarEventRecord,
+} from "@misty/work/calendar/calendarTypes";
+import {
+  BottomSheet,
+  Button,
+  ButtonPair,
+  GroupRow,
+  Notice,
+  RowGroup,
+  SectionHeading,
+  Text,
+} from "@misty-ui/mobile";
 import { RotateCcw } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useBots } from "@/model/bot_store";
-import { useCalendar } from "@/model/calendar_store";
-import { useCalendarTimezone } from "./day_plan";
+import { useBots } from "@/model/botStore";
+import { useCalendar } from "@/model/calendarStore";
+import { useCalendarTimezone } from "./dayPlan";
 import { momentWords, whenWords } from "./words";
 
 /** What a change does to each item, one line each. */
@@ -27,7 +39,8 @@ function linesOf(change: CalendarChangeRecord, timezone: string): string[] {
 /** What Bots suggest for the calendar, and what they already changed on it. */
 export function ChangesSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const timezone = useCalendarTimezone();
-  const { suggestions, recentChanges, acceptSuggestion, declineSuggestion, undoChange } = useCalendar();
+  const { suggestions, recentChanges, acceptSuggestion, declineSuggestion, undoChange } =
+    useCalendar();
   const bots = useBots((state) => state.bots);
   const [left, setLeft] = useState<string>();
   const { doing, problem, setProblem, run } = useDoing();
@@ -40,7 +53,11 @@ export function ChangesSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
   }
   const byWhom = (change: CalendarChangeRecord) =>
-    change.actor_kind === "bot" ? (bots.find((bot) => bot.id === change.actor_bot_id)?.name ?? "A Bot") : change.actor_kind === "server" ? "Misty" : "You";
+    change.actor_kind === "bot"
+      ? (bots.find((bot) => bot.id === change.actor_bot_id)?.name ?? "A Bot")
+      : change.actor_kind === "server"
+        ? "Misty"
+        : "You";
   return (
     <BottomSheet open={open} onClose={onClose} title="Bot changes">
       <View className="gap-3 pb-2">
@@ -49,20 +66,48 @@ export function ChangesSheet({ open, onClose }: { open: boolean; onClose: () => 
         <SectionHeading title="Bot suggestions" count={suggestions.length} />
         {suggestions.length ? (
           suggestions.map((change) => (
-            <View key={change.id} className="mx-3 gap-2.5 rounded-xl border-[0.5px] border-charcoal-border-strong bg-composer p-3">
+            <View
+              key={change.id}
+              className="mx-3 gap-2.5 rounded-xl border-[0.5px] border-charcoal-border-strong bg-composer p-3"
+            >
               <View className="gap-1">
-                <Text tone="bright" weight="medium">{change.note || "Proposed schedule update"}</Text>
-                <Text size="caption" tone="muted">{`${byWhom(change)}, ${momentWords(change.created_at)}`}</Text>
+                <Text tone="bright" weight="medium">
+                  {change.note || "Proposed schedule update"}
+                </Text>
+                <Text
+                  size="caption"
+                  tone="muted"
+                >{`${byWhom(change)}, ${momentWords(change.created_at)}`}</Text>
               </View>
-              {linesOf(change, timezone).map((line, at) => <Text key={at} size="meta" tone="muted">{line}</Text>)}
+              {linesOf(change, timezone).map((line, at) => (
+                <Text key={at} size="meta" tone="muted">
+                  {line}
+                </Text>
+              ))}
               <ButtonPair>
-                <Button size="md" variant="quiet" label="Decline" busy={doing === `no:${change.id}`} disabled={Boolean(doing)} onPress={() => void run(`no:${change.id}`, () => declineSuggestion(change.id))} />
-                <Button size="md" variant="primary" label="Accept" busy={doing === `yes:${change.id}`} disabled={Boolean(doing)} onPress={() => void run(`yes:${change.id}`, () => acceptSuggestion(change.id))} />
+                <Button
+                  size="md"
+                  variant="quiet"
+                  label="Decline"
+                  busy={doing === `no:${change.id}`}
+                  disabled={Boolean(doing)}
+                  onPress={() => void run(`no:${change.id}`, () => declineSuggestion(change.id))}
+                />
+                <Button
+                  size="md"
+                  variant="primary"
+                  label="Accept"
+                  busy={doing === `yes:${change.id}`}
+                  disabled={Boolean(doing)}
+                  onPress={() => void run(`yes:${change.id}`, () => acceptSuggestion(change.id))}
+                />
               </ButtonPair>
             </View>
           ))
         ) : (
-          <Text tone="muted" className="px-4">No pending suggestions</Text>
+          <Text tone="muted" className="px-4">
+            No pending suggestions
+          </Text>
         )}
         <SectionHeading title="Bot change history" count={recentChanges.length} />
         {recentChanges.length ? (
@@ -80,14 +125,18 @@ export function ChangesSheet({ open, onClose }: { open: boolean; onClose: () => 
                     label="Undo"
                     busy={doing === change.id}
                     disabled={Boolean(doing)}
-                    onPress={() => void run(change.id, async () => setLeft(await undoChange(change.id)))}
+                    onPress={() =>
+                      void run(change.id, async () => setLeft(await undoChange(change.id)))
+                    }
                   />
                 }
               />
             ))}
           </RowGroup>
         ) : (
-          <Text tone="muted" className="px-4">No recent Bot changes</Text>
+          <Text tone="muted" className="px-4">
+            No recent Bot changes
+          </Text>
         )}
       </View>
     </BottomSheet>

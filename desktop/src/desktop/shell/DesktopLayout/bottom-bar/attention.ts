@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { useSpacesStore } from "@/features/spaces";
 import { invoke } from "@/native/invoke";
-import { useMessageNotices } from "@/shared/lib/message_notices";
+import { useMessageNotices } from "@/shared/lib/messageNotices";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 export type PlaceMark = { count: number };

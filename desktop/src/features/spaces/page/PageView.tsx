@@ -26,7 +26,7 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   PageComments,
   PageEditor,
@@ -37,34 +37,34 @@ import {
   type PageCommentMentionEvent,
   type PageCommentThread,
   type PageVersion,
-} from "@misty/ui/page";
+} from "@misty-ui/desktop/page";
 import { useAuth } from "@/features/account";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { useArtifactReviewDraft } from "@/features/spaces/artifacts/ArtifactReviewActions";
 import { ArtifactVersionDiffDialog } from "@/features/spaces/artifacts/ArtifactVersionDiffDialog";
-import type { Artifact, ArtifactVersion } from "@/features/spaces/artifacts/artifact_types";
+import type { Artifact, ArtifactVersion } from "@/features/spaces/artifacts/artifactTypes";
 import { useReviewDraftController } from "@/features/spaces/code-review/ReviewDraftButtons";
-import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflow_skills";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflowSkills";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 import {
   SendCommentToAgentDialog,
   artifactCommentsAPI,
   type AgentCommentPayload,
 } from "@/features/spaces/comments";
 import { useLibrary } from "@/features/spaces/library/LibraryProvider";
-import { toggleWidePage, useWidePage } from "@/features/spaces/library/library_memory";
-import { titleOf } from "@/features/spaces/library/library_shelf";
+import { toggleWidePage, useWidePage } from "@/features/spaces/library/libraryMemory";
+import { titleOf } from "@/features/spaces/library/libraryShelf";
 import { RoomFrame, roomTitle, useRoomPanel, type RoomSide } from "@/features/spaces/rooms/RoomBar";
-import { useRoomPresence } from "@/features/spaces/rooms/room_presence";
-import { useJsonRoom } from "@/features/spaces/rooms/use_json_room";
-import { personColor } from "@/shared/lib/person_tone";
-import { pageExportPort } from "./page_api";
-import { pageCodec, pageMeta } from "./page_codec";
-import type { PageExportFormat } from "./page_export";
-import { pageHistory } from "./page_history";
-import { importInto } from "./page_import";
-import { usePageTitle } from "./page_title";
-import { useBlockFromAddress, useLooking, useNotebookBlocks } from "./page_view_hooks";
+import { useRoomPresence } from "@/features/spaces/rooms/roomPresence";
+import { useJsonRoom } from "@/features/spaces/rooms/useJsonRoom";
+import { personColor } from "@/shared/lib/personTone";
+import { pageExportPort } from "./pageApi";
+import { pageCodec, pageMeta } from "./pageCodec";
+import type { PageExportFormat } from "./pageExport";
+import { pageHistory } from "./pageHistory";
+import { importInto } from "./pageImport";
+import { usePageTitle } from "./pageTitle";
+import { useBlockFromAddress, useLooking, useNotebookBlocks } from "./pageViewHooks";
 import { PageUnder } from "./PageUnder";
 import { usePageHost } from "./PageHost";
 
@@ -205,7 +205,7 @@ function OpenPage({
     const title = String(pageMeta(doc).get("title") ?? "").trim() || roomTitle(artifact.name);
     const file = (item: string) => {
       const found = shelf.find(item);
-      return found ? titleOf(found) : "Page";
+      return found ? titleOf(found) : "Note";
     };
     void exporter?.(format, doc, title, { file }).catch(() =>
       notify({ message: "The page couldn't be exported.", tone: "error" }),

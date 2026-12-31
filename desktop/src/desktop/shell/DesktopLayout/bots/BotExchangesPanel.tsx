@@ -15,18 +15,18 @@ import {
   notify,
   type BotExchangeStatus,
   type BotExchangeTaint,
-} from "@misty/ui";
-import { createBotExchangesApi } from "@misty/work/bots/bot_exchanges_api";
-import type { BotExchangeKind, BotExchangeRecord } from "@misty/work/bots/bot_exchange_types";
-import { sendBotToBot } from "@misty/work/bots/bot_errands";
+} from "@misty-ui/desktop";
+import { createBotExchangesApi } from "@misty/work/bots/botExchangesApi";
+import type { BotExchangeKind, BotExchangeRecord } from "@misty/work/bots/botExchangeTypes";
+import { sendBotToBot } from "@misty/work/bots/botErrands";
 import { apiRequest } from "@/api/client/request";
-import { signHostRequest } from "@/features/account/remote_devices";
+import { signHostRequest } from "@/features/account/remoteDevices";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { formatDollarsCents } from "@misty/work/bots/bot_card_words";
-import { botsPath } from "./bot_chats";
-import { useBotNews } from "./use_bot_news";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { formatDollarsCents } from "@misty/work/bots/botCardWords";
+import { botsPath } from "./botChats";
+import { useBotNews } from "./useBotNews";
 
 const KIND_OPTIONS = [
   { value: "ask" as const, label: "Ask" },

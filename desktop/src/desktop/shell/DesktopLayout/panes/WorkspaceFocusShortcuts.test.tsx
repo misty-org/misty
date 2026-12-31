@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { dispatchShortcutEvent, claimShortcuts } from "@/features/shortcuts";
-import { useWorkspaceFocusShortcuts } from "./use_workspace_focus_shortcuts";
+import { useWorkspaceFocusShortcuts } from "./useWorkspaceFocusShortcuts";
 
 vi.mock("@/shared/shortcuts/bindings", async (original) => ({
   ...(await original<object>()),

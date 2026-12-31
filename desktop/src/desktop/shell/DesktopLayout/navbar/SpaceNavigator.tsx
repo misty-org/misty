@@ -12,10 +12,10 @@ import {
   useBlockedBySecondFactor,
   useWindowSpace,
 } from "@/features/spaces";
-import { ErrorState, PaneLoading } from "@misty/ui";
+import { ErrorState, PaneLoading } from "@misty-ui/desktop";
 import { SidebarPlaces } from "./SidebarPlaces";
 import { WorkbenchViews } from "./ModeSidebar";
-import { openSidebarRoute } from "./space_navigation";
+import { openSidebarRoute } from "./spaceNavigation";
 
 export function useFocusedRoute(): string {
   return useWorkspaceStore((state) => {

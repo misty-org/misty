@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { PhotoMap } from "@misty/ui";
+import { PhotoMap } from "@misty-ui/desktop";
 import { albumsAPI, onFilesEvent, sourcesEvent, type LocatedItem } from "@/features/file-access";
 import { shownItem } from "@/features/file-manager/model";
 

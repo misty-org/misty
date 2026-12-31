@@ -1,5 +1,5 @@
 import type { ITheme } from "@xterm/xterm";
-import { terminalPaletteKeys, terminalColorTokens } from "@misty/ui";
+import { terminalPaletteKeys, terminalColorTokens } from "@misty-ui/desktop";
 
 export const TERMINAL_FONT_SIZE = 12.5;
 export const DEFAULT_MONO_STACK =

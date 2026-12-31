@@ -1,5 +1,5 @@
-import { TypingLine } from "@misty/ui";
-import { typingLabel } from "@/shared/lib/typing_label";
+import { TypingLine } from "@misty-ui/desktop";
+import { typingLabel } from "@/shared/lib/typingLabel";
 
 export interface SharedChatTypingBarProps {
   /** Teammates currently typing in this shared chat. */

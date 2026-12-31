@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { notify } from "@misty/ui";
+import { notify } from "@misty-ui/desktop";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { DropdownControl } from "@/features/settings/SettingsControls";
 import { TextControl } from "@/features/settings/SettingsTextControls";
 import type { ChosenStatus } from "@/features/presence/api";
-import { useStatusStore } from "@/features/presence/status_store";
+import { useStatusStore } from "@/features/presence/statusStore";
 
 const clearAfterChoices = [
   { value: "never", label: "Don't clear" },
@@ -27,6 +27,7 @@ function expiry(after: string): string | null {
 
 const shows = [
   { value: "online", label: "Online" },
+  { value: "idle", label: "Idle" },
   { value: "dnd", label: "Do not disturb" },
   { value: "invisible", label: "Invisible" },
 ];

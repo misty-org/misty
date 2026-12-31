@@ -12,10 +12,10 @@ import {
   PaneLoading,
   PropertyList,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useRemoteDevicesStore } from "@/features/account";
-import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
-import { pairedInventory, requireMachine, type Machine } from "./paired_terminal";
+import { thisComputerDeviceId } from "@/features/agents/personal/useAgentsStore";
+import { pairedInventory, requireMachine, type Machine } from "./pairedTerminal";
 
 type Report = { projects: number; sessions: number };
 type Props = { scope: string; machine: Machine };

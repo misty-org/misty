@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { CompanionCursor, type CompanionMood } from "@misty/ui";
+import { CompanionCursor, type CompanionMood } from "@misty-ui/desktop";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "cursor";

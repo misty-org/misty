@@ -1,15 +1,15 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { MessageSquare } from "lucide-react";
-import { Button, IconButton, PlacedIn, SidePanel, Surface } from "@misty/ui";
+import { Button, IconButton, PlacedIn, SidePanel, Surface } from "@misty-ui/desktop";
 import { useArtifactReviewDraft } from "@/features/spaces/artifacts/ArtifactReviewActions";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
 import { useLibraryChrome } from "@/features/spaces/library/LibraryProvider";
 import { roomTitle } from "@/features/spaces/rooms/RoomBar";
 import {
   useArtifactComments,
   type ArtifactCommentAnchor,
   type ArtifactCommentKind,
-} from "./artifact_comments_api";
+} from "./artifactCommentsApi";
 import { ArtifactCommentsDrawer } from "./ArtifactCommentsDrawer";
 
 /** Standard Comments toolbar button with live open thread counter. */

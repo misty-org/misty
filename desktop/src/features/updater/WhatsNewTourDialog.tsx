@@ -17,9 +17,9 @@ import {
   Surface,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { create } from "zustand";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 
 const TOUR_SEEN_KEY = "misty.whatsNewTour.seenVersion.v1";
 

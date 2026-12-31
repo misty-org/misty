@@ -1,5 +1,5 @@
-import { AgentLogo, SearchablePicker } from "@misty/ui";
-import { useList } from "./workflow_lists";
+import { AgentLogo, SearchablePicker } from "@misty-ui/desktop";
+import { useList } from "./workflowLists";
 
 /** Which of the person's agents answers. */
 export function AgentPicker({ value, onChange }: { value: string; onChange(value: string): void }) {

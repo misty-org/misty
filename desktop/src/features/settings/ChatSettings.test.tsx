@@ -1,9 +1,9 @@
-import "@/setup/settings_sections";
+import "@/setup/settingsSections";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readSideThreadOpenTarget, sideThreadOpenTarget } from "./chat_options";
+import { readSideThreadOpenTarget, sideThreadOpenTarget } from "./chatOptions";
 import { useDevicePreferences as store, setSettingsStaging } from "./device-preferences/store";
-import type { DevicePreferencesState } from "./device-preferences/setting_resolution";
+import type { DevicePreferencesState } from "./device-preferences/settingResolution";
 import { projectPreferences } from "./device-preferences/registry";
 import { SettingsPageScope } from "./device-preferences/SettingScope";
 import { ChatSection } from "./sections/ChatSection";
@@ -21,7 +21,7 @@ vi.mock("./device-preferences/persistence", () => ({
     return next;
   },
 }));
-vi.mock("./preferences/use_settings_store", () => ({
+vi.mock("./preferences/useSettingsStore", () => ({
   useSettingsStore: {
     getState: () => ({ applyPreferenceValues: vi.fn(), previewPreferenceValues: vi.fn() }),
   },

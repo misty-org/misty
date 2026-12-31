@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::engine::engine::{AcpFlavor, EngineKind};
+use crate::engine::engine::EngineKind;
+use crate::engine::providers;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -168,167 +169,8 @@ pub struct Capabilities {
     pub caps: CapsCapabilities,
 }
 
-const CLAUDE: Capabilities = Capabilities {
-    sessions: SessionCapabilities {
-        supports_model_switch_in_session: false,
-        supports_runtime_mode_switch_in_session: true,
-        pending_requests_survive_restart: false,
-    },
-    threads: ThreadCapabilities {
-        can_read_thread_snapshot: false,
-        can_rollback_thread: true,
-        can_fork_thread: true,
-        can_fork_from_turn: true,
-        exposes_native_thread_id: true,
-    },
-    turns: TurnCapabilities {
-        exposes_native_turn_id: false,
-        emits_turn_started: true,
-        emits_turn_completed: true,
-        supports_interrupt: true,
-        supports_native_resume: true,
-        supports_active_steering: true,
-        active_steering_interrupts_tools: false,
-        active_steering_accepts_attachments: true,
-        active_steering_during_compaction: false,
-        supports_queued_messages: true,
-        terminal_status_quality: TerminalQuality::Strong,
-    },
-    streaming: StreamingCapabilities {
-        streams_assistant_text: true,
-        streams_reasoning: true,
-        streams_tool_output: false,
-        streams_plan_text: false,
-    },
-    tools: ToolCapabilities {
-        exposes_tool_item_ids: true,
-        emits_tool_started: true,
-        emits_tool_completed: true,
-        supports_mcp_tools: true,
-        accepts_images: true,
-    },
-    approvals: ApprovalCapabilities {
-        supports_command_approval: true,
-        supports_file_read_approval: true,
-        supports_file_change_approval: true,
-        approvals_have_native_request_ids: true,
-        approval_callbacks_are_live_only: true,
-        approvals_can_originate_from_subagents: true,
-    },
-    planning: PlanningCapabilities {
-        emits_todo_list: true,
-        emits_proposed_plan: true,
-        supports_structured_questions: true,
-    },
-    subagents: SubagentCapabilities {
-        supports_subagents: true,
-        emits_subagent_lifecycle: true,
-    },
-    checkpointing: CheckpointCapabilities {
-        provider_can_rollback_conversation: true,
-        provider_can_read_conversation_snapshot: false,
-    },
-    identity: IdentityCapabilities {
-        native_thread_ids: RefStrength::Strong,
-        native_turn_ids: RefStrength::None,
-        native_item_ids: RefStrength::Strong,
-        native_request_ids: RefStrength::Strong,
-    },
-    runtime_policy: RuntimePolicyCapabilities {
-        enforcement: Enforcement::Native,
-    },
-    limits: LimitsCapabilities {
-        reports_limits: true,
-        source: LimitsSource::Native,
-    },
-    caps: CapsCapabilities {
-        native_budget: true,
-        reports_cost: true,
-        counts_during_turn: true,
-    },
-};
-
-const CODEX: Capabilities = Capabilities {
-    sessions: SessionCapabilities {
-        supports_model_switch_in_session: true,
-        supports_runtime_mode_switch_in_session: true,
-        pending_requests_survive_restart: false,
-    },
-    threads: ThreadCapabilities {
-        can_read_thread_snapshot: true,
-        can_rollback_thread: true,
-        can_fork_thread: true,
-        can_fork_from_turn: true,
-        exposes_native_thread_id: true,
-    },
-    turns: TurnCapabilities {
-        exposes_native_turn_id: true,
-        emits_turn_started: true,
-        emits_turn_completed: true,
-        supports_interrupt: true,
-        supports_native_resume: true,
-        supports_active_steering: true,
-        active_steering_interrupts_tools: false,
-        active_steering_accepts_attachments: true,
-        active_steering_during_compaction: false,
-        supports_queued_messages: true,
-        terminal_status_quality: TerminalQuality::Strong,
-    },
-    streaming: StreamingCapabilities {
-        streams_assistant_text: true,
-        streams_reasoning: true,
-        streams_tool_output: true,
-        streams_plan_text: true,
-    },
-    tools: ToolCapabilities {
-        exposes_tool_item_ids: true,
-        emits_tool_started: true,
-        emits_tool_completed: true,
-        supports_mcp_tools: true,
-        accepts_images: true,
-    },
-    approvals: ApprovalCapabilities {
-        supports_command_approval: true,
-        supports_file_read_approval: true,
-        supports_file_change_approval: true,
-        approvals_have_native_request_ids: true,
-        approval_callbacks_are_live_only: true,
-        approvals_can_originate_from_subagents: true,
-    },
-    planning: PlanningCapabilities {
-        emits_todo_list: true,
-        emits_proposed_plan: true,
-        supports_structured_questions: true,
-    },
-    subagents: SubagentCapabilities {
-        supports_subagents: true,
-        emits_subagent_lifecycle: true,
-    },
-    checkpointing: CheckpointCapabilities {
-        provider_can_rollback_conversation: true,
-        provider_can_read_conversation_snapshot: true,
-    },
-    identity: IdentityCapabilities {
-        native_thread_ids: RefStrength::Strong,
-        native_turn_ids: RefStrength::Strong,
-        native_item_ids: RefStrength::Strong,
-        native_request_ids: RefStrength::Strong,
-    },
-    runtime_policy: RuntimePolicyCapabilities {
-        enforcement: Enforcement::Native,
-    },
-    limits: LimitsCapabilities {
-        reports_limits: true,
-        source: LimitsSource::Native,
-    },
-    caps: CapsCapabilities {
-        native_budget: false,
-        reports_cost: false,
-        counts_during_turn: true,
-    },
-};
-
-const ACP_GENERIC: Capabilities = Capabilities {
+/// What an agent that speaks ACP can do as long as it says nothing else.
+pub const ACP: Capabilities = Capabilities {
     sessions: SessionCapabilities {
         supports_model_switch_in_session: false,
         supports_runtime_mode_switch_in_session: false,
@@ -408,44 +250,9 @@ const ACP_GENERIC: Capabilities = Capabilities {
     },
 };
 
-fn grok() -> Capabilities {
-    let mut caps = ACP_GENERIC;
-    caps.planning.emits_proposed_plan = true;
-    caps.runtime_policy.enforcement = Enforcement::Native;
-    caps
-}
-
-fn gemini() -> Capabilities {
-    let mut caps = ACP_GENERIC;
-    caps.turns.supports_native_resume = true;
-    caps.planning.supports_structured_questions = false;
-    caps
-}
-
-fn agy() -> Capabilities {
-    let mut caps = ACP_GENERIC;
-    caps.sessions.supports_model_switch_in_session = true;
-    caps.sessions.supports_runtime_mode_switch_in_session = true;
-    caps.turns.supports_native_resume = true;
-    caps.turns.supports_active_steering = true;
-    caps.turns.active_steering_interrupts_tools = false;
-    caps.turns.active_steering_accepts_attachments = true;
-    caps.subagents.supports_subagents = true;
-    caps.subagents.emits_subagent_lifecycle = true;
-    caps.runtime_policy.enforcement = Enforcement::Native;
-    caps
-}
-
-fn devin() -> Capabilities {
-    let mut caps = named_acp(false, false);
-    caps.turns.supports_active_steering = true;
-    caps.turns.active_steering_interrupts_tools = false;
-    caps.turns.active_steering_accepts_attachments = false;
-    caps
-}
-
-fn named_acp(supports_resume: bool, supports_plan: bool) -> Capabilities {
-    let mut caps = ACP_GENERIC;
+/// An ACP agent Misty knows, whose model and mode can be changed.
+pub fn named_acp(supports_resume: bool, supports_plan: bool) -> Capabilities {
+    let mut caps = ACP;
     caps.sessions.supports_model_switch_in_session = true;
     caps.sessions.supports_runtime_mode_switch_in_session = true;
     caps.turns.supports_native_resume = supports_resume;
@@ -454,40 +261,15 @@ fn named_acp(supports_resume: bool, supports_plan: bool) -> Capabilities {
     caps
 }
 
-fn pi() -> Capabilities {
-    let mut caps = named_acp(true, false);
-    caps.planning.emits_todo_list = false;
-    caps.planning.supports_structured_questions = false;
-    caps.tools.supports_mcp_tools = false;
-    caps.tools.accepts_images = true;
-    caps.caps.reports_cost = true;
+pub fn with_helpers(mut caps: Capabilities) -> Capabilities {
+    caps.subagents.supports_subagents = true;
+    caps.subagents.emits_subagent_lifecycle = true;
     caps
 }
 
 impl Capabilities {
     pub fn for_engine(engine: EngineKind) -> Self {
-        match engine {
-            EngineKind::Claude => CLAUDE,
-            EngineKind::Codex => CODEX,
-            EngineKind::Acp(AcpFlavor::Generic) => ACP_GENERIC,
-            EngineKind::Acp(AcpFlavor::Grok) => grok(),
-            EngineKind::Acp(AcpFlavor::Agy) => agy(),
-            EngineKind::Acp(AcpFlavor::Gemini) => gemini(),
-            EngineKind::Acp(AcpFlavor::OpenCode) => named_acp(true, true),
-            EngineKind::Acp(AcpFlavor::Cursor) => named_acp(true, true),
-            EngineKind::Acp(AcpFlavor::Kiro) => named_acp(true, false),
-            EngineKind::Acp(AcpFlavor::Pi) => pi(),
-            EngineKind::Acp(AcpFlavor::Muse) => named_acp(false, false),
-            EngineKind::Acp(AcpFlavor::Fx) => named_acp(false, false),
-            EngineKind::Acp(AcpFlavor::Devin) => devin(),
-            EngineKind::Acp(AcpFlavor::Ante) => {
-                let mut caps = named_acp(false, false);
-                caps.tools.supports_mcp_tools = false;
-                caps
-            }
-            // Whether each can resume is read from its own handshake.
-            EngineKind::Acp(_) => named_acp(false, false),
-        }
+        providers::of(engine).capabilities()
     }
 
     pub fn apply_acp_initialize(&mut self, result: &Value) {

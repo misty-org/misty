@@ -1,10 +1,10 @@
 import { FolderPlus } from "lucide-react";
-import { ListRow, MenuItem, notify, RowGroupSection } from "@misty/ui";
+import { ListRow, MenuItem, notify, RowGroupSection } from "@misty-ui/desktop";
 import { addMachineRepository, machineRepositories } from "@misty/work/build/machines";
-import { diskPathOf } from "@misty/work/project/remote_folder";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
-import { folderHost, useMachineAction, useMachineRead, type MachineChat } from "./use_machine";
+import { diskPathOf } from "@misty/work/project/remoteFolder";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
+import { folderHost, useMachineAction, useMachineRead, type MachineChat } from "./useMachine";
 
 /** The repositories copied into a chat's computer. */
 export function MachineRepositories({

@@ -1,18 +1,18 @@
-import { sessionDestination } from "@/desktop/shell/DesktopLayout/build-page/workspaces/open_workspace_session";
-vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/open_workspace_session", () => ({
+import { sessionDestination } from "@/desktop/shell/DesktopLayout/build-page/workspaces/openWorkspaceSession";
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/openWorkspaceSession", () => ({
   sessionDestination: vi.fn(() => "/build?thread=task"),
 }));
 import { useContext } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { deferred } from "@/tests/deferred";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { dispatchShortcutEvent, invokeShortcutCommand } from "@/features/shortcuts";
 import {
   AgentDashboardContext,
   BottomBarModeContext,
-} from "@/desktop/shell/DesktopLayout/bottom-bar/bottom_bar_open_context";
+} from "@/desktop/shell/DesktopLayout/bottom-bar/bottomBarOpenContext";
 import { AgentDashboardHost } from "./AgentDashboardHost";
 
 const state = vi.hoisted(() => ({
@@ -36,13 +36,13 @@ vi.mock("@/features/app-windows", () => ({
   useSpaceWindowStore: (get: (s: typeof state) => string) => get(state),
 }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/shell_modes", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/shellModes", () => ({
   navigationKey: (...args: string[]) => args.join("-"),
   globalScopeKey: (a: string, p: string, w: string) => [a, p, w, state.identity.spaceId].join("-"),
   globalPagePath: (page: string) => state.identity.spaceId + "/" + page,
   useNavigationOwner: () => ({ account: state.account, profile: "profile", windowId: "window" }),
 }));
-vi.mock("@/desktop/shell/DesktopLayout/navbar/use_shell_navigation", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/navbar/useShellNavigation", () => ({
   revealDestination: state.reveal,
 }));
 vi.mock("@/features/settings", () => ({

@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
-import { Button, IconButton, Input, Text } from "@misty/ui";
-import { newKvRow, type KvDraftRow } from "./mcp_server_draft";
-import type { McpServerForm } from "./use_mcp_server_form";
+import { Button, IconButton, Input, Text } from "@misty-ui/desktop";
+import { newKvRow, type KvDraftRow } from "./mcpServerDraft";
+import type { McpServerForm } from "./useMcpServerForm";
 
 /** Named secrets of a server, its headers or environment variables, one to a row. */
 export function McpKeyValueRows({

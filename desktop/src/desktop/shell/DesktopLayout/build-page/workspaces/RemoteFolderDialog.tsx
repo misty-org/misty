@@ -14,7 +14,7 @@ import {
   PaneLoading,
   Text,
   TreeRow,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { computerDevicesOf, useRemoteDevicesStore } from "@/features/account";
 import {
   allowSshFolder,
@@ -23,17 +23,17 @@ import {
   SshSetup,
   useRemoteTargetHealth,
 } from "@/features/remote-projects";
-import { folderOn } from "@misty/work/project/remote_folder";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
+import { folderOn } from "@misty/work/project/remoteFolder";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
 import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/build-page/HostPicker";
-import { readHostRemotesStatus } from "@/desktop/shell/DesktopLayout/build-page/ssh_hosts";
+import { readHostRemotesStatus } from "@/desktop/shell/DesktopLayout/build-page/sshHosts";
 import { failureText } from "@/desktop/shell/DesktopLayout/build-page/worktrees";
 import {
   listRemoteFolders,
   useRemoteFolderQuestion,
   type RemoteFolderQuestion,
   type RemoteListing,
-} from "./remote_folder_pick";
+} from "./remoteFolderPick";
 
 /** Asks for a folder on another of the person's computers or on an SSH server. */
 export function RemoteFolderDialog({ account }: { account: string }) {

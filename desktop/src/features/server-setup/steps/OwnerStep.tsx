@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, notify, StepPage } from "@misty/ui";
+import { Button, notify, StepPage } from "@misty-ui/desktop";
 import {
   checkServerCanChange,
   chooseServer,
   isMistyCloud,
   useServerChoice,
-} from "@/api/deployment/server_choice";
+} from "@/api/deployment/serverChoice";
 import { parseServerAddress, serverHost, useAuth } from "@/features/account";
 import { OwnerAccount } from "@/features/server-setup/OwnerAccount";
 import { Problems } from "@/features/server-setup/Problems";
-import type { SetupStepProps } from "@/features/server-setup/setup_step_props";
+import type { SetupStepProps } from "@/features/server-setup/setupStepProps";
 import { errorText } from "@/shared/lib/format";
 import { routes } from "@/shell/routes";
 

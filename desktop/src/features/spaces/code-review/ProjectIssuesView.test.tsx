@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import { followProjectCheckouts, useProjectRepositoryStore } from "./projectRepositoryStore";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 import { ProjectIssuesView } from "./ProjectIssuesView";
 
 const api = vi.hoisted(() => ({
@@ -16,15 +16,15 @@ const api = vi.hoisted(() => ({
   onCreateTask: vi.fn(),
   onStartWorkspace: vi.fn(),
 }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/agents", () => ({
   useAgentAccountId: () => "person",
   MistyMarkdown: ({ children }: { children: string }) => <span>{children}</span>,
 }));
-vi.mock("./issue_templates", () => ({
+vi.mock("./issueTemplates", () => ({
   issueTemplateSource: (...args: unknown[]) => api.source(...args),
 }));
-vi.mock("@/shared/platform/desktop_os", () => ({ desktopOs: () => "windows" }));
+vi.mock("@/shared/platform/desktopOs", () => ({ desktopOs: () => "windows" }));
 
 const issue = (number: number) => ({
   number,

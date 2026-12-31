@@ -2,9 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { create } from "zustand";
-import { notify } from "@misty/ui";
+import { notify } from "@misty-ui/desktop";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { addTab, browserStore, useBrowserTabs } from "./browser_tabs";
+import { addTab, browserStore, useBrowserTabs } from "./browserTabs";
 
 export interface Extension {
   id: string;

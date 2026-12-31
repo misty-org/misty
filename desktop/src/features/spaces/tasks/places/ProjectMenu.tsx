@@ -17,14 +17,14 @@ import {
   PriorityMark,
   TaskStatusMark,
   notify,
-} from "@misty/ui";
-import type { ProjectChange, SpaceProject } from "@misty/work/tasks/project_types";
-import { projectLink } from "@misty/work/tasks/task_copy";
-import { projectStatusMarks } from "@misty/work/tasks/project_words";
-import { failed } from "@/features/spaces/tasks/task_errors";
-import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
-import type { TaskPageActions } from "@/features/spaces/tasks/use_task_page_actions";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+} from "@misty-ui/desktop";
+import type { ProjectChange, SpaceProject } from "@misty/work/tasks/projectTypes";
+import { projectLink } from "@misty/work/tasks/taskCopy";
+import { projectStatusMarks } from "@misty/work/tasks/projectWords";
+import { failed } from "@/features/spaces/tasks/taskErrors";
+import { tasksAPI } from "@/features/spaces/tasks/tasksApi";
+import type { TaskPageActions } from "@/features/spaces/tasks/useTaskPageActions";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { projectSubjectOptions } from "@/features/spaces/tasks/WorkOptions";
 import { projectFrom } from "./ProjectFacts";
 

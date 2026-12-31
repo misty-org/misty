@@ -75,9 +75,9 @@ export async function agentsMock() {
 
 /** The transcript as its messages and the approvals waiting in them. */
 export async function transcriptMock() {
-  const { useTurnAnswers } = await import("@/features/agents/turns/turn_answers");
-  const { useTurnItemsStore: turnStore } = await import("@/features/agents/turns/turn_items_store");
-  const { itemList } = await import("@misty/work/turns/turn_items");
+  const { useTurnAnswers } = await import("@/features/agents/turns/turnAnswers");
+  const { useTurnItemsStore: turnStore } = await import("@/features/agents/turns/turnItemsStore");
+  const { itemList } = await import("@misty/work/turns/turnItems");
   return {
     AgentConversationTranscript: ({
       view,

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,12 +10,12 @@ vi.mock("./fileLinks/FileLink", () => ({
     <span data-file={path}>{children}</span>
   ),
 }));
-vi.mock("./streaming/shiki_tokens", () => ({
+vi.mock("./streaming/shikiTokens", () => ({
   closedFence: (text: string) => /```\s*$/.test(text.trim()),
   useCodeTokens: (code: string) =>
     host.tokens ? code.split("\n").map((line) => [{ content: line, color: "rgb(1, 2, 3)" }]) : null,
 }));
-vi.mock("./use_math_plugin", () => ({ useMathPlugin: () => null }));
+vi.mock("./useMathPlugin", () => ({ useMathPlugin: () => null }));
 
 import { MistyMarkdown } from "./MistyMarkdownView";
 

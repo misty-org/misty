@@ -10,12 +10,12 @@ import {
   Tag,
   Users,
 } from "lucide-react";
-import { TaskStatusMark, type MenuIcon } from "@misty/ui";
+import { TaskStatusMark, type MenuIcon } from "@misty-ui/desktop";
 import { cycleName } from "@misty/work/tasks/cycles";
 import { ProjectMark, TeamMark, ViewMark } from "./ToneIcon";
 import { placeNames } from "./TasksSidebar";
-import type { OwnPlace, SpacePlace } from "./task_scope";
-import type { TasksPageState } from "./use_tasks_page_state";
+import type { OwnPlace, SpacePlace } from "./taskScope";
+import type { TasksPageState } from "./useTasksPageState";
 
 export interface PlaceChoice {
   id: string;

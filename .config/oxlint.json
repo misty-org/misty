@@ -1,0 +1,140 @@
+{
+  "$schema": "../node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react"],
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "ignorePatterns": ["**/node_modules/**", "**/dist/**", "desktop/src-tauri/**", ".config/**", "**/*.min.js"],
+  "rules": {
+    "no-empty": ["error", { "allowEmptyCatch": true }],
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }],
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": ["error", { "prefer": "type-imports", "fixStyle": "separate-type-imports" }],
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/desktop/src/shared/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/api/*", "@/desktop/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*", "@/native/*"],
+                "message": "shared/ must not depend on any layer above it."
+              },
+              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/desktop/src/api/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/desktop/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*"],
+                "message": "api/ must not depend on application or features."
+              },
+              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/desktop/src/native/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/api/*", "@/desktop/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*"],
+                "message": "native/ must not depend on application layers."
+              },
+              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/desktop/src/features/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/desktop/*", "@/overlay/*", "@/routing/*", "@/setup/*"],
+                "message": "features/ must not import from desktop, overlay, routing or setup."
+              },
+              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/desktop/src/{desktop,overlay,routing,setup,shell,dev}/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/features/*/*/*/*"],
+                "message": "Import a feature through its public entrypoint, not its internals."
+              },
+              { "regex": "^\\.\\./", "message": "Import from another folder with @/, never a trail of ../." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/desktop/src/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "Network access belongs in desktop/src/api/ or a feature's api/ folder."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "**/desktop/src/api/**/*.{ts,tsx}",
+        "**/desktop/src/features/*/api/**/*.{ts,tsx}",
+        "**/desktop/src/features/*/*/api/**/*.{ts,tsx}",
+        "**/desktop/src/features/*/*/*/api/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": [
+        "**/*.test.{ts,tsx}",
+        "**/*.testFixtures.{ts,tsx}",
+        "**/desktop/src/tests/**/*.{ts,tsx}"
+      ],
+      "env": { "node": true, "browser": true },
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "no-restricted-imports": "off",
+        "no-restricted-globals": "off"
+      }
+    }
+  ]
+}

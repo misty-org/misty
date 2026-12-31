@@ -2,7 +2,7 @@
 // Copyright 2026 CasualOffice
 
 //! Board rendering: a standalone SVG fitted to the content in the light palette (a port of the
-//! web `exportBoardSvg`, misty-ui's `canvas/board/export.ts`, incl. bound and elbow arrows
+//! web `exportBoardSvg`, misty-ui's `desktop/canvas/board/export.ts`, incl. bound and elbow arrows
 //! from `connectors.ts`), and a PNG rendered from it with `resvg` and an embedded font.
 //!
 //! Input is the logical JSON from [`crate::doc_to_json`] (`boards/<id>/{shapes, order}`).
@@ -441,7 +441,7 @@ fn embedded_paths(v: &Value) -> Vec<String> {
     if out.len() == a.len() { out } else { vec![] }
 }
 
-/// The registry kind of an icon shape (misty-ui's `canvas/board/icons.ts`).
+/// The registry kind of an icon shape (misty-ui's `desktop/canvas/board/icons.ts`).
 const ICON_KIND: &str = "icon:node";
 /// Icon labels: 13 px semibold, 17 px lines, below the box or 10 px to its right.
 const ICON_LABEL_SIZE: f64 = 13.0;

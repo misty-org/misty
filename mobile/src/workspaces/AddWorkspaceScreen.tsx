@@ -1,11 +1,23 @@
-import { Button, ButtonPair, ChoiceGroup, EmptyState, Field, FormBody, GroupRow, Notice, PageHeader, RowGroup, SectionHeading } from "@misty/ui-native";
+import {
+  Button,
+  ButtonPair,
+  ChoiceGroup,
+  EmptyState,
+  Field,
+  FormBody,
+  GroupRow,
+  Notice,
+  PageHeader,
+  RowGroup,
+  SectionHeading,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Monitor } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useChats } from "@/model/chat_store";
-import { askWorkspaces } from "@/model/workspace_store";
+import { useChats } from "@/model/chatStore";
+import { askWorkspaces } from "@/model/workspaceStore";
 import { useComputerPick } from "@/shell/ComputerPick";
 import type { Pages } from "@/shell/pages";
 import { PlacePicker, placeOf, type Trail } from "./PlacePicker";
@@ -13,7 +25,10 @@ import { PlacePicker, placeOf, type Trail } from "./PlacePicker";
 type How = "folder" | "clone";
 
 /** Opens a computer's folder as a workspace of the open Space, or clones a repository to it. */
-export function AddWorkspaceScreen({ route, navigation }: NativeStackScreenProps<Pages, "AddWorkspace">) {
+export function AddWorkspaceScreen({
+  route,
+  navigation,
+}: NativeStackScreenProps<Pages, "AddWorkspace">) {
   const { computer, line, choose, sheet } = useComputerPick(route.params?.computerId);
   const [how, setHow] = useState<How>("folder");
   const [url, setUrl] = useState("");
@@ -26,7 +41,14 @@ export function AddWorkspaceScreen({ route, navigation }: NativeStackScreenProps
     void run("add", async () => {
       if (!computer || !place) return;
       const { workspace } =
-        how === "clone" ? await askWorkspaces(computer.id, "workspaces.clone", { url: url.trim(), place, issue, space }) : await askWorkspaces(computer.id, "workspaces.add", { place, issue, space });
+        how === "clone"
+          ? await askWorkspaces(computer.id, "workspaces.clone", {
+              url: url.trim(),
+              place,
+              issue,
+              space,
+            })
+          : await askWorkspaces(computer.id, "workspaces.add", { place, issue, space });
       navigation.replace("Workspace", { id: workspace.id });
     });
   const folder = trail.at(-1)?.name;
@@ -41,7 +63,13 @@ export function AddWorkspaceScreen({ route, navigation }: NativeStackScreenProps
             <>
               {problem ? <Notice tone="error" message={problem} /> : null}
               <ButtonPair>
-                <Button size="lg" variant="quiet" label="Cancel" disabled={Boolean(doing)} onPress={navigation.goBack} />
+                <Button
+                  size="lg"
+                  variant="quiet"
+                  label="Cancel"
+                  disabled={Boolean(doing)}
+                  onPress={navigation.goBack}
+                />
                 <Button
                   size="lg"
                   variant="primary"

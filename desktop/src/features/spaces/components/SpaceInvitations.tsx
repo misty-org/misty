@@ -3,10 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createSharedWorkspaceAccessApi,
   type SharedWorkspaceInvite,
-} from "@misty/work/spaces/shared_workspace_access";
-import { subscribeAccountEvents } from "@/api/account_events";
+} from "@misty/work/spaces/sharedWorkspaceAccess";
+import { subscribeAccountEvents } from "@/api/accountEvents";
 import { apiRequest } from "@/api/client/request";
-import { shellSwitchSpace } from "@/shell/shell_navigation_port";
+import { shellSwitchSpace } from "@/shell/shellNavigationPort";
 import { useUserStore } from "@/features/account";
 import {
   blockedBySecondFactor,
@@ -14,7 +14,7 @@ import {
   notifySecondFactorNeeded,
   useSpacesStore,
 } from "@/features/spaces";
-import { IconButton, ListRow, NavGroupHeading, notify } from "@misty/ui";
+import { IconButton, ListRow, NavGroupHeading, notify } from "@misty-ui/desktop";
 
 export function SpaceInvitations() {
   const invitations = useSpacesStore((state) => state.invitations);

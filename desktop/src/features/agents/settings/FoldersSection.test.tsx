@@ -1,21 +1,21 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { NoticeViewport, TooltipProvider } from "@misty-ui/desktop";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@/shared/platform/nativeInvoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/platform/tauri", () => ({
   hasTauriInternals: () => true,
   safeTauriAssetUrl: (path: string) => path,
 }));
-vi.mock("@/shared/lib/live_agents_port", () => ({
+vi.mock("@/shared/lib/liveAgentsPort", () => ({
   liveAgents: () => [],
   liveAgentName: (id: string) => ({ a1: "Scout", a2: "Atlas" })[id] ?? "",
 }));
-vi.mock("@/features/agents/personal/agent_account", () => ({ useAgentAccountId: () => "me" }));
+vi.mock("@/features/agents/personal/agentAccount", () => ({ useAgentAccountId: () => "me" }));
 
-import { clearCachedResources } from "@/api/cache/cached_resource";
+import { clearCachedResources } from "@/api/cache/cachedResource";
 import { FoldersSection } from "./FoldersSection";
 
 const folder = (over: Record<string, unknown> = {}) => ({

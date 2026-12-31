@@ -9,7 +9,7 @@ vi.mock(
     // @ts-expect-error The build has no types of its own.
     import("@/../../node_modules/react-resizable-panels/dist/react-resizable-panels.browser.development.esm.js"),
 );
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("./tests/native")).invoke,
 }));
 vi.mock("@tauri-apps/api/webview", async () => (await import("./tests/native")).webview);
@@ -22,7 +22,7 @@ vi.mock("@tauri-apps/api/event", async () => ({
   listen: (await import("./tests/native")).webview.getCurrentWebview().listen,
 }));
 
-import { useSavedTabs } from "./store/saved_tabs";
+import { useSavedTabs } from "./store/savedTabs";
 import {
   auxClick,
   entry,

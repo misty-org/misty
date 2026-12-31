@@ -11,15 +11,15 @@ import {
   Spinner,
   Text,
   type SelectOption,
-} from "@misty/ui";
-import type { EngineModel } from "@misty/work/engines/engine_models";
-import { supportsAccountProfiles } from "@misty/work/engines/engine_names";
-import type { AccountProfileView } from "@/native/account_profiles";
+} from "@misty-ui/desktop";
+import type { EngineModel } from "@misty/work/engines/engineModels";
+import { supportsAccountProfiles } from "@misty/work/engines/engineNames";
+import type { AccountProfileView } from "@/native/accountProfiles";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { ROUTING_PROBLEM_OPTIONS } from "./model_routing_engine";
-import { probeAndTestModelRouting, type ModelProbeResult } from "./model_routing_probe";
-import type { ModelRoutingConfig, RoutingProblemKind } from "./model_routing_store";
-import { useRoutingUsageSnapshots } from "./routing_usage";
+import { ROUTING_PROBLEM_OPTIONS } from "./modelRoutingEngine";
+import { probeAndTestModelRouting, type ModelProbeResult } from "./modelRoutingProbe";
+import type { ModelRoutingConfig, RoutingProblemKind } from "./modelRoutingStore";
+import { useRoutingUsageSnapshots } from "./routingUsage";
 
 const LOCAL_PROFILE_VALUE = "__local__";
 const DEFAULT_MODEL_VALUE = "__default__";

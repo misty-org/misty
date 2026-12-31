@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { Lock, Plus } from "lucide-react";
-import { Button, EmptyState, ListRow, RowGroupSection, Text } from "@misty/ui";
-import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import { Button, EmptyState, ListRow, RowGroupSection, Text } from "@misty-ui/desktop";
+import type { SpaceTeam } from "@misty/work/tasks/taskTypes";
 import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
 import { TeamMenuItems } from "@/features/spaces/tasks/TasksSidebarTeams";
 import { TeamMark } from "@/features/spaces/tasks/ToneIcon";
-import { teamActions } from "@/features/spaces/tasks/use_team_actions";
-import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { teamActions } from "@/features/spaces/tasks/useTeamActions";
+import type { TasksPageState } from "@/features/spaces/tasks/useTasksPageState";
 import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
 const people = (count: number) => (count === 1 ? "1 person" : `${count} people`);

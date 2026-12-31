@@ -1,4 +1,4 @@
-import { Spinner } from "@misty/ui-native";
+import { Spinner } from "@misty-ui/mobile";
 import { Directory, File, Paths } from "expo-file-system";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -14,7 +14,13 @@ const page = `<!doctype html><html><head><meta charset="utf-8">
 <script>const video=document.querySelector("video"),say=(what)=>window.ReactNativeWebView.postMessage(what);video.addEventListener("error",()=>say("failed"));video.addEventListener("loadedmetadata",()=>say("shown"))</script></body></html>`;
 
 /** A WebM video on iOS, whose own player doesn't know the format but whose web view does. The page is alone with its video. */
-export function WebmViewer({ uri, onProblem }: { uri: string; onProblem: (error: unknown) => void }) {
+export function WebmViewer({
+  uri,
+  onProblem,
+}: {
+  uri: string;
+  onProblem: (error: unknown) => void;
+}) {
   const [at, setAt] = useState<{ page: string; folder: string }>();
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -48,12 +54,24 @@ export function WebmViewer({ uri, onProblem }: { uri: string; onProblem: (error:
           allowsFullscreenVideo
           mediaPlaybackRequiresUserAction={false}
           contentInsetAdjustmentBehavior="never"
-          onMessage={({ nativeEvent: { data } }) => (data === "shown" ? setShown(true) : onProblem(new Error("This version of iOS can't play this video. Share a copy to open it in another app.")))}
+          onMessage={({ nativeEvent: { data } }) =>
+            data === "shown"
+              ? setShown(true)
+              : onProblem(
+                  new Error(
+                    "This version of iOS can't play this video. Share a copy to open it in another app.",
+                  ),
+                )
+          }
           onError={() => onProblem(new Error("This file couldn't be opened."))}
           style={{ flex: 1, backgroundColor: "transparent", opacity: shown ? 1 : 0 }}
         />
       ) : null}
-      {shown ? null : <View pointerEvents="none" className="absolute inset-0 items-center justify-center"><Spinner label="Opening" size="leading" /></View>}
+      {shown ? null : (
+        <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+          <Spinner label="Opening" size="leading" />
+        </View>
+      )}
     </View>
   );
 }

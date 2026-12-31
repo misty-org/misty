@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 
 const env = vi.hoisted(() => ({
   status: {
@@ -23,7 +23,7 @@ vi.mock("@/native/invoke", () => ({
   }),
 }));
 
-import { resetProxyStatusForTests } from "@/features/engine-config/network/use_proxy_status";
+import { resetProxyStatusForTests } from "@/features/engine-config/network/useProxyStatus";
 import { LiveStatus } from "./LiveStatus";
 
 beforeEach(() => {

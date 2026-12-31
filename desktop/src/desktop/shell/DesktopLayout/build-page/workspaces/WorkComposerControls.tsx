@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ActionBarItem, PathLineSegment, devicePlatform } from "@misty/ui";
+import type { ActionBarItem, PathLineSegment, devicePlatform } from "@misty-ui/desktop";
 import {
   mistyModes,
   resolveEngineMode,
   type EngineModeOption,
-} from "@misty/work/engines/engine_modes";
+} from "@misty/work/engines/engineModes";
 import {
   engineModeItem,
   modelEffortItem,
@@ -18,11 +18,11 @@ import {
   useEngineModes,
   usePermissionMode,
   useCollaborationStore,
-} from "@/features/agents/composer_controls";
-import { mistyEngine, modelNamed, usablePick } from "@misty/work/engines/engine_models";
+} from "@/features/agents/composerControls";
+import { mistyEngine, modelNamed, usablePick } from "@misty/work/engines/engineModels";
 import { resolveProjectTarget, useRemoteTargetHealth } from "@/features/remote-projects";
-import { parseRemoteFolder } from "@misty/work/project/remote_folder";
-import { useAgentsOn } from "./elsewhere/agents_elsewhere";
+import { parseRemoteFolder } from "@misty/work/project/remoteFolder";
+import { useAgentsOn } from "./elsewhere/agentsElsewhere";
 import {
   WorkspaceDeviceMenu,
   type DeviceReadiness,

@@ -9,7 +9,7 @@ import {
   SecretField,
   StateMark,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   disk,
   onFilesEvent,
@@ -27,15 +27,15 @@ import {
 import { TextControl } from "@/features/settings/SettingsControls";
 import { AddLocationDialog } from "@/features/file-manager/dialogs/AddLocationDialog";
 import { messageOf } from "@/features/file-manager/format";
-import { leftOutLine, useLeftOut, useLoadLeftOut } from "@/features/file-manager/views/left_out";
-import { useFailedSignIn } from "./sign_ins";
+import { leftOutLine, useLeftOut, useLoadLeftOut } from "@/features/file-manager/views/leftOut";
+import { useFailedSignIn } from "./signIns";
 import {
   isStorage,
   removalOf,
   serviceNamed,
   type AddedStorage,
   type StorageService,
-} from "./storage_services";
+} from "./storageServices";
 
 type Accounts =
   | { status: "loading" }

@@ -1,7 +1,7 @@
-import { cn, Input, Textarea } from "@misty/ui";
+import { cn, Input, Textarea } from "@misty-ui/desktop";
 import { type ChangeEvent } from "react";
 
-import { settingsDisabledControlClass } from "./settings_constants";
+import { settingsDisabledControlClass } from "./settingsConstants";
 
 import { useSettingsControlLabel } from "./SettingsControls";
 

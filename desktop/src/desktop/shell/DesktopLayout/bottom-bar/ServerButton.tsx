@@ -9,10 +9,10 @@ import {
   IndicatorDot,
   ToolSuspense,
   lazyTool,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { useSpacesConnection } from "@/features/spaces";
 import { useSyncStatusStore, useSyncSummary, type SyncItemState } from "@/features/sync";
-import { useServerDialog } from "@/shared/lib/server_dialog";
+import { useServerDialog } from "@/shared/lib/serverDialog";
 
 const HubServer = lazyTool(() =>
   import("@/desktop/shell/DesktopLayout/hub/HubServer").then((m) => ({

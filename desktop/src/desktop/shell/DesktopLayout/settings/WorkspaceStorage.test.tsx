@@ -21,7 +21,7 @@ vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/catalog", () => {
     useSpaceWorkspaces: catalog,
   };
 });
-vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_folder", () => ({
+vi.mock("@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceFolder", () => ({
   useWorkspaceFolders: () => host.folders,
 }));
 const view = (scope = "personal") => <WorkspaceStorage scope={scope} onOpen={host.open} />;

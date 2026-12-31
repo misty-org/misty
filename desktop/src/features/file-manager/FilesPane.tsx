@@ -11,11 +11,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Portal, Surface, type CollectionItem } from "@misty/ui";
+import { Portal, Surface, type CollectionItem } from "@misty-ui/desktop";
 import type { IndexStatus } from "@/features/file-access";
-import { keyCommands } from "./views/browser_parts";
+import { keyCommands } from "./views/browserParts";
 import { ColumnsArea } from "./views/FilesColumnsArea";
-import { canCreateIn, canPasteIn } from "./file_actions";
+import { canCreateIn, canPasteIn } from "./fileActions";
 import {
   canDropIn,
   carryFiles,
@@ -23,24 +23,24 @@ import {
   draggedItems,
   dragOut,
   takesDrop,
-} from "./transfers/file_drag";
+} from "./transfers/fileDrag";
 import { collectionItem } from "./views/FileItems";
-import { useFilesChoices, type FilesSort } from "./settings/files_choices";
-import { handleFilesKey } from "./files_keys";
+import { useFilesChoices, type FilesSort } from "./settings/filesChoices";
+import { handleFilesKey } from "./filesKeys";
 import { FilesMain, type BackgroundMenu, type MainListing } from "./FilesMain";
 import { PaneFooter, PaneInspector, PaneQuickLook, PaneToolbar } from "./FilesPaneParts";
 import { ItemMenuFor } from "./ItemMenu";
-import { finderOrdered } from "./views/list_folder";
+import { finderOrdered } from "./views/listFolder";
 import { browsable, placeInside, placeKey, takesItems, type FileItem } from "./model";
-import { wantsNewTab } from "./tabs/new_tab_press";
+import { wantsNewTab } from "./tabs/newTabPress";
 import { UnpinDialog } from "./sidebar/PinRows";
-import { PaneContext, usePane, type PaneAPI } from "./pane_context";
+import { PaneContext, usePane, type PaneAPI } from "./paneContext";
 import { useArranged } from "./store/arrange";
-import { BrowserStoreContext, useBrowser } from "./store/browser_store";
-import { useListing } from "./store/listing_cache";
-import { useTabsStore } from "./store/tabs_store";
-import { useIndexSearch, useIndexStatus } from "./views/use_listing";
-import { filtering, narrowOf, passes } from "./search/search_filters";
+import { BrowserStoreContext, useBrowser } from "./store/browserStore";
+import { useListing } from "./store/listingCache";
+import { useTabsStore } from "./store/tabsStore";
+import { useIndexSearch, useIndexStatus } from "./views/useListing";
+import { filtering, narrowOf, passes } from "./search/searchFilters";
 
 /** Where the active pane draws its toolbar and inspector; the other pane is given none. */
 export interface PaneSlots {

@@ -15,8 +15,8 @@ import {
   Input,
   Text,
   WorkspaceBranchChoice,
-} from "@misty/ui";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
+} from "@misty-ui/desktop";
+import { repositoryForgeAPI } from "@/features/agents/projectRepository";
 import { useWorktreeDefaults } from "@/features/settings";
 import {
   allowedWorkspaceRef,
@@ -24,9 +24,9 @@ import {
   suggestedWorktreeBase,
   worktreeFolderName,
   worktreePrefix,
-} from "@misty/work/workspaces/worktree_names";
-import { setRepoWorktreePrefix, useRepoWorktreePrefix } from "./worktree_prefs";
-import { readRepoMistyConfig } from "./worktree_settle";
+} from "@misty/work/workspaces/worktreeNames";
+import { setRepoWorktreePrefix, useRepoWorktreePrefix } from "./worktreePrefs";
+import { readRepoMistyConfig } from "./worktreeSettle";
 import {
   composeWorktreeBranch,
   generateWorktreeSlug,

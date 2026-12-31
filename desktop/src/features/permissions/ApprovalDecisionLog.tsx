@@ -22,8 +22,8 @@ import {
   Textarea,
   notify,
   type CollectionFilterGroup,
-} from "@misty/ui";
-import { confirmAction } from "@/shared/lib/confirm_action";
+} from "@misty-ui/desktop";
+import { confirmAction } from "@/shared/lib/confirmAction";
 import { errorText } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
@@ -36,7 +36,7 @@ import {
   type ApprovalDecisionEntry,
   type DecisionSource,
   type LoggedDecision,
-} from "./auto_policy_api";
+} from "./autoPolicyApi";
 
 type DecisionFilter = "all" | LoggedDecision;
 

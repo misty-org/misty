@@ -1,4 +1,4 @@
-import type { SecurityVerdict } from "@misty/work/extensions/extension_items";
+import type { SecurityVerdict } from "@misty/work/extensions/extensionItems";
 import type { MistyExtension, MistyExtensionManifest } from "./adapter";
 
 export type SecuritySeverity = "info" | "warning" | "critical";

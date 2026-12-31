@@ -1,4 +1,4 @@
-import { cn } from "@misty/ui";
+import { cn } from "@misty-ui/desktop";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export const REVEAL_FOLD_EVENT = "misty-reveal-fold";

@@ -1,11 +1,19 @@
-import type { CallControls, CallPerson } from "@misty/work/calls/call_types";
-import { volumeLevels } from "@misty/work/calls/call_words";
-import { spaceCan } from "@misty/work/spaces/space_rights";
-import { ActionSheet, type ActionRow } from "@misty/ui-native";
-import { Hand, Maximize2, MicOff, Minimize2, UserMinus, Volume2, VolumeX } from "lucide-react-native";
+import type { CallControls, CallPerson } from "@misty/work/calls/callTypes";
+import { volumeLevels } from "@misty/work/calls/callWords";
+import { spaceCan } from "@misty/work/spaces/spaceRights";
+import { ActionSheet, type ActionRow } from "@misty-ui/mobile";
+import {
+  Hand,
+  Maximize2,
+  MicOff,
+  Minimize2,
+  UserMinus,
+  Volume2,
+  VolumeX,
+} from "lucide-react-native";
 import { useState } from "react";
-import { usePhoneCall } from "@/model/call_store";
-import { useSpace } from "@/model/space_store";
+import { usePhoneCall } from "@/model/callStore";
+import { useSpace } from "@/model/spaceStore";
 
 /** What the person can do about someone in the call. How loud they are is for this phone only. */
 export function CallPersonSheet({
@@ -40,12 +48,37 @@ export function CallPersonSheet({
   ];
   if (id !== me) {
     for (const { value, label } of volumeLevels)
-      rows.push({ label, icon: Volume2, selected: shown.volume === value, onPress: () => controls.setVolume(id, value) });
-    rows.push({ label: "Mute for me", icon: VolumeX, selected: shown.volume === 0, onPress: () => controls.setVolume(id, shown.volume === 0 ? 1 : 0) });
+      rows.push({
+        label,
+        icon: Volume2,
+        selected: shown.volume === value,
+        onPress: () => controls.setVolume(id, value),
+      });
+    rows.push({
+      label: "Mute for me",
+      icon: VolumeX,
+      selected: shown.volume === 0,
+      onPress: () => controls.setVolume(id, shown.volume === 0 ? 1 : 0),
+    });
     if (spaceCan(space, "members.remove")) {
-      if (shown.hand) rows.push({ label: "Lower their hand", icon: Hand, onPress: () => controls.lowerHandOf(id) });
-      if (shown.micOn) rows.push({ label: "Mute for everyone", icon: MicOff, onPress: () => controls.moderate(id, "mute") });
-      rows.push({ label: "Remove from call", icon: UserMinus, danger: true, onPress: () => controls.moderate(id, "remove") });
+      if (shown.hand)
+        rows.push({
+          label: "Lower their hand",
+          icon: Hand,
+          onPress: () => controls.lowerHandOf(id),
+        });
+      if (shown.micOn)
+        rows.push({
+          label: "Mute for everyone",
+          icon: MicOff,
+          onPress: () => controls.moderate(id, "mute"),
+        });
+      rows.push({
+        label: "Remove from call",
+        icon: UserMinus,
+        danger: true,
+        onPress: () => controls.moderate(id, "remove"),
+      });
     }
   }
   return <ActionSheet open={Boolean(person)} onClose={onClose} label={name(shown)} rows={rows} />;

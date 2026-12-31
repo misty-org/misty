@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import JSZip from "jszip";
-import type { ItemOf } from "@misty/work/turns/turn_item_types";
+import type { ItemOf } from "@misty/work/turns/turnItemTypes";
 import { EngineQuestionCard } from "./EngineQuestionCard";
-import { forgetQuestionDrafts } from "./question_drafts";
+import { forgetQuestionDrafts } from "./questionDrafts";
 
 const pick = vi.hoisted(() => vi.fn());
 const answer = vi.hoisted(() => vi.fn());
-vi.mock("@/shared/lib/file_pick", () => ({ pickFile: pick }));
+vi.mock("@/shared/lib/filePick", () => ({ pickFile: pick }));
 vi.mock("@/native/invoke", () => ({ invoke: answer }));
 
 const check = vi.fn();
@@ -332,7 +332,7 @@ it("refuses credentials in documents before displaying or sending them", async (
 });
 
 it("binds locally extracted PDF text to the reviewed question", async () => {
-  const mock = await import("./question_pdf");
+  const mock = await import("./questionPdf");
   vi.spyOn(mock, "questionPdfText").mockResolvedValueOnce("The PDF contents");
   renderAll();
   await choose("brief.pdf", "%PDF-1.7");

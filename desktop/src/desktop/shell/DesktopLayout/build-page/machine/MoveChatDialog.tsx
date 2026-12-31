@@ -14,27 +14,27 @@ import {
   RowGroupSection,
   RowGroupStack,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   moveChat,
   moveTargets,
   type MoveResult,
   type MoveTarget,
 } from "@misty/work/build/machines";
-import { parseHostId, parseRemoteFolder } from "@misty/work/project/remote_folder";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
+import { parseHostId, parseRemoteFolder } from "@misty/work/project/remoteFolder";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
 import { errorText } from "@/shared/lib/format";
 import {
   updateBuildThread,
   type BuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { openBranchThere, sameProjectThere } from "./open_branch_there";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { openBranchThere, sameProjectThere } from "./openBranchThere";
 import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/build-page/HostPicker";
 import {
   continueChatOnDevice,
   inspectStayedBehindFiles,
   type StayedBehindFile,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/elsewhere/device_handoff";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/elsewhere/deviceHandoff";
 
 const LISTED = 8;
 

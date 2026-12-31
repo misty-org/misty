@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NoticeViewport } from "@misty/ui";
+import { NoticeViewport } from "@misty-ui/desktop";
 import type * as SettingsModule from "@/features/settings";
 
 const mocks = vi.hoisted(() => ({
@@ -13,8 +13,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.native }));
-vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: mocks.confirm }));
-vi.mock("@/features/agents/personal/use_agents_store", () => ({
+vi.mock("@/shared/lib/confirmAction", () => ({ confirmAction: mocks.confirm }));
+vi.mock("@/features/agents/personal/useAgentsStore", () => ({
   agentsDeviceSnapshot: mocks.snapshot,
   shareFolder: mocks.share,
   forgetFolder: mocks.forget,
@@ -29,7 +29,7 @@ vi.mock("@/features/settings", async (importOriginal) => ({
   },
 }));
 
-import { clearCachedResources } from "@/api/cache/cached_resource";
+import { clearCachedResources } from "@/api/cache/cachedResource";
 import { AgentFoldersSection } from "./FeatureSections";
 
 const ui = () =>

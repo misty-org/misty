@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { InputField } from "@misty/workflows";
 import { GivenFields } from "./ApprovalCard";
 

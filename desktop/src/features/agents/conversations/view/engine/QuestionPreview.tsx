@@ -1,7 +1,7 @@
 import { memo } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Prose, ProseTable } from "@misty/ui";
+import { Prose, ProseTable } from "@misty-ui/desktop";
 
 // Provider text is display only. Do not resolve workspace paths, render HTML,
 // navigate links or fetch remote images just because a question was shown.

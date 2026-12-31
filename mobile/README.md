@@ -45,11 +45,13 @@ A development build signs in to the development Misty Cloud. To use a server on 
 "Use another server" on the welcome page and enter its address, such as `localhost:8081`. An Android
 emulator reaches this computer after `adb reverse tcp:8081 tcp:8081`.
 
-- `src/shell`: the top bar, tabs and search, and `Beside`, which puts the open page beside them on an iPad
-- `src/work`: conversations, approvals and starting new work. A conversation is kept in the server's
-  own format, and `packages/work` reads it for both apps: `src/model/turn_reading.ts` only joins them.
+- `src/shell`: the five tabs (Build, Inbox, Social, Search and Profile) and the bars around them, and `Beside`, which puts the open page beside them on an iPad
+- `src/inbox`: what waits for the person from every Space, answered where it stands
+- `src/profile`: the person's own page, and the way to the Hub and Settings
+- `src/work`: the Build page, conversations, approvals and starting new work. A conversation is kept in the server's
+  own format, and `packages/work` reads it for both apps: `src/model/turnReading.ts` only joins them.
   `src/work/composer` is the message box. What an agent offers comes from the computer that runs it,
-  and `src/model/agent_store.ts` keeps it, so it can still be picked while that computer sleeps
+  and `src/model/agentStore.ts` keeps it, so it can still be picked while that computer sleeps
 - `src/chats`: Spaces, channels, direct messages and threads
 - `src/tasks`: task lists, the task page and adding a task
 - `src/repository`: diffs, pull requests, issues and reviews
@@ -83,7 +85,7 @@ emulator reaches this computer after `adb reverse tcp:8081 tcp:8081`.
   `packages/work/src/calls` decides everything about it, as on the desktop.
   The simulator has no camera, and a Mac may not lend it a microphone, so check those on a phone
 - `src/settings`: the profile, security, computers and the app's own settings
-- Components come from `misty-ui/native`. Add a missing one there, not here.
+- Components come from `misty-ui/mobile`. Add a missing one there, not here.
 
 Code for one platform goes in its own file beside the shared one: `Name.android.tsx` beside `Name.tsx`.
 Use one only where the phones truly differ. Those are the views that zoom and scroll both ways, the keyboard's helpers and a call's speaker choice.

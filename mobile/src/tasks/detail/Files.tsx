@@ -1,5 +1,13 @@
-import type { SpaceTask, TaskAttachment } from "@misty/work/tasks/task_types";
-import { ActionSheet, FileKindMark, GroupRow, IconButton, Notice, RowGroup, SectionHeading } from "@misty/ui-native";
+import type { SpaceTask, TaskAttachment } from "@misty/work/tasks/taskTypes";
+import {
+  ActionSheet,
+  FileKindMark,
+  GroupRow,
+  IconButton,
+  Notice,
+  RowGroup,
+  SectionHeading,
+} from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { Ellipsis, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
@@ -7,9 +15,9 @@ import { View } from "react-native";
 import { DraftFiles, useFilesOf } from "@/shell/DraftFiles";
 import { kindOf, sizeText } from "@/library/kinds";
 import { useDoing } from "@/model/asked";
-import { me } from "@/model/chat_store";
-import { useDraftFiles } from "@/model/draft_files";
-import { useTasks } from "@/model/task_store";
+import { me } from "@/model/chatStore";
+import { useDraftFiles } from "@/model/draftFiles";
+import { useTasks } from "@/model/taskStore";
 import type { PagesNavigation } from "@/shell/pages";
 
 /** Where files picked for a task wait until the server has them. */
@@ -23,13 +31,20 @@ export function Files({ task, attachments }: { task: SpaceTask; attachments: Tas
   const [held, setHeld] = useState<{ file: TaskAttachment; open: boolean }>();
   const removing = useDoing();
   const { problem, run } = useDoing();
-  const uploaded = waiting.flatMap((file) => (file.state === "ready" && file.space ? file.space.attachment.id : [])).join(" ");
+  const uploaded = waiting
+    .flatMap((file) => (file.state === "ready" && file.space ? file.space.attachment.id : []))
+    .join(" ");
   const attach = useCallback(
     (ids: string[]) =>
       void run("attach", async () => {
         await useTasks.getState().act(task.id, (api) => api.attach(task.space_id, task.id, ids));
         const { byDraft, put } = useDraftFiles.getState();
-        put(draft, (byDraft[draft] ?? []).filter((file) => !file.space || !ids.includes(file.space.attachment.id)));
+        put(
+          draft,
+          (byDraft[draft] ?? []).filter(
+            (file) => !file.space || !ids.includes(file.space.attachment.id),
+          ),
+        );
       }),
     [draft, run, task.id, task.space_id],
   );
@@ -41,8 +56,23 @@ export function Files({ task, attachments }: { task: SpaceTask; attachments: Tas
   return (
     <View className="pt-2">
       <SectionHeading title="Files" count={attachments.length || undefined} />
-      {waiting.length ? <View className="px-3 pb-2"><DraftFiles draft={draft} /></View> : null}
-      {problem ? <Notice tone="error" message={problem} action={uploaded ? { label: "Try again", onPress: () => attach(uploaded.split(" ")) } : undefined} className="mx-3 mb-2" /> : null}
+      {waiting.length ? (
+        <View className="px-3 pb-2">
+          <DraftFiles draft={draft} />
+        </View>
+      ) : null}
+      {problem ? (
+        <Notice
+          tone="error"
+          message={problem}
+          action={
+            uploaded
+              ? { label: "Try again", onPress: () => attach(uploaded.split(" ")) }
+              : undefined
+          }
+          className="mx-3 mb-2"
+        />
+      ) : null}
       {attachments.length ? (
         <RowGroup>
           {attachments.map((file) => (
@@ -52,18 +82,51 @@ export function Files({ task, attachments }: { task: SpaceTask; attachments: Tas
               label={file.name}
               lines={1}
               line={sizeText(file.byte_size)}
-              onPress={() => navigation.navigate("Attachment", { id: file.id, spaceId: task.space_id, name: file.name, size: file.byte_size })}
-              end={file.uploader_user_id === me || task.can_manage ? <IconButton label={`More for ${file.name}`} icon={Ellipsis} onPress={() => setHeld({ file, open: true })} /> : undefined}
+              onPress={() =>
+                navigation.navigate("Attachment", {
+                  id: file.id,
+                  spaceId: task.space_id,
+                  name: file.name,
+                  size: file.byte_size,
+                })
+              }
+              end={
+                file.uploader_user_id === me || task.can_manage ? (
+                  <IconButton
+                    label={`More for ${file.name}`}
+                    icon={Ellipsis}
+                    onPress={() => setHeld({ file, open: true })}
+                  />
+                ) : undefined
+              }
             />
           ))}
         </RowGroup>
       ) : null}
-      {removing.problem ? <Notice tone="error" message={removing.problem} className="mx-3 mt-2" /> : null}
+      {removing.problem ? (
+        <Notice tone="error" message={removing.problem} className="mx-3 mt-2" />
+      ) : null}
       <ActionSheet
         open={Boolean(held?.open)}
         onClose={() => setHeld((now) => now && { ...now, open: false })}
         label={held?.file.name ?? "File"}
-        rows={held ? [{ label: "Remove", icon: Trash2, danger: true, onPress: () => void removing.run("remove", () => useTasks.getState().act(task.id, (api) => api.detach(task.space_id, task.id, held.file.id))) }] : []}
+        rows={
+          held
+            ? [
+                {
+                  label: "Remove",
+                  icon: Trash2,
+                  danger: true,
+                  onPress: () =>
+                    void removing.run("remove", () =>
+                      useTasks
+                        .getState()
+                        .act(task.id, (api) => api.detach(task.space_id, task.id, held.file.id)),
+                    ),
+                },
+              ]
+            : []
+        }
       />
     </View>
   );

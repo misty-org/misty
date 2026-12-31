@@ -1,13 +1,28 @@
-import { chatProof, reviewProofItem, type ChatProof, type ProofItem } from "@misty/work/build/proof";
-import { Badge, Button, EmptyState, GroupRow, RowGroup, Text } from "@misty/ui-native";
+import {
+  chatProof,
+  reviewProofItem,
+  type ChatProof,
+  type ProofItem,
+} from "@misty/work/build/proof";
+import { Badge, Button, EmptyState, GroupRow, RowGroup, Text } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Circle, CircleCheck, CircleSlash, CircleX, Film, FlaskConical, Image as Picture, LoaderCircle, type LucideIcon } from "lucide-react-native";
+import {
+  Circle,
+  CircleCheck,
+  CircleSlash,
+  CircleX,
+  Film,
+  FlaskConical,
+  Image as Picture,
+  LoaderCircle,
+  type LucideIcon,
+} from "lucide-react-native";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import type { Conversation } from "@/model/types";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { BuildList, BuildPage, Part, useChatBuild } from "./BuildPage";
-import { checkBadge, checkLine, pictureLine } from "./proof_words";
+import { checkBadge, checkLine, pictureLine } from "./proofWords";
 
 /** What shows that a chat's work is right: its list, the commands that really ran, and pictures. */
 export function ProofScreen({ route, navigation }: NativeStackScreenProps<Pages, "ChatProof">) {
@@ -18,23 +33,56 @@ export function ProofScreen({ route, navigation }: NativeStackScreenProps<Pages,
   );
 }
 
-function Proof({ conversation, navigation }: { conversation: Conversation; navigation: PagesNavigation }) {
+function Proof({
+  conversation,
+  navigation,
+}: {
+  conversation: Conversation;
+  navigation: PagesNavigation;
+}) {
   const chat = { conversation: conversation.id };
-  const { computer, asked } = useChatBuild(conversation, "proof", "proof", (host) => chatProof(chat, host));
+  const { computer, asked } = useChatBuild(conversation, "proof", "proof", (host) =>
+    chatProof(chat, host),
+  );
   const { doing, problem, run } = useDoing();
   const review = (item: ProofItem) =>
-    void run(item.id, async () => asked.take(await reviewProofItem({ ...chat, item_id: item.id, reviewed: !item.reviewed }, computer?.id)));
+    void run(item.id, async () =>
+      asked.take(
+        await reviewProofItem(
+          { ...chat, item_id: item.id, reviewed: !item.reviewed },
+          computer?.id,
+        ),
+      ),
+    );
   return (
-    <BuildList conversation={conversation} title="Proof" label="Reading the proof" computer={computer} asked={asked} problem={problem} onBack={navigation.goBack}>
+    <BuildList
+      conversation={conversation}
+      title="Proof"
+      label="Reading the proof"
+      computer={computer}
+      asked={asked}
+      problem={problem}
+      onBack={navigation.goBack}
+    >
       {(proof) =>
         !proof.items.length && !proof.checks.length && !proof.pictures.length ? (
-          <EmptyState title="No proof yet" line="Commands the agent runs to check its work show here, with its pictures and list." />
+          <EmptyState
+            title="No proof yet"
+            line="Commands the agent runs to check its work show here, with its pictures and list."
+          />
         ) : (
           <>
             {proof.items.length ? (
               <Part title="Checklist" count={proof.items.length}>
                 {proof.items.map((item) => (
-                  <Item key={item.id} item={item} proof={proof} busy={doing === item.id} held={Boolean(doing)} onReview={() => review(item)} />
+                  <Item
+                    key={item.id}
+                    item={item}
+                    proof={proof}
+                    busy={doing === item.id}
+                    held={Boolean(doing)}
+                    onReview={() => review(item)}
+                  />
                 ))}
               </Part>
             ) : null}
@@ -52,7 +100,12 @@ function Proof({ conversation, navigation }: { conversation: Conversation; navig
                         lines={2}
                         end={<Badge {...badge} />}
                         spoken={badge.label}
-                        onPress={() => navigation.navigate("ProofCheck", { conversationId: conversation.id, checkId: check.id })}
+                        onPress={() =>
+                          navigation.navigate("ProofCheck", {
+                            conversationId: conversation.id,
+                            checkId: check.id,
+                          })
+                        }
                       />
                     );
                   })}
@@ -69,7 +122,12 @@ function Proof({ conversation, navigation }: { conversation: Conversation; navig
                       label={picture.label || (picture.kind === "video" ? "Recording" : "Picture")}
                       line={pictureLine(picture)}
                       lines={2}
-                      onPress={() => navigation.navigate("ProofPicture", { conversationId: conversation.id, picture })}
+                      onPress={() =>
+                        navigation.navigate("ProofPicture", {
+                          conversationId: conversation.id,
+                          picture,
+                        })
+                      }
                     />
                   ))}
                 </RowGroup>
@@ -83,26 +141,61 @@ function Proof({ conversation, navigation }: { conversation: Conversation; navig
 }
 
 /** How one line of the list stands, from the checks behind it and not from what the agent says. */
-function stands(item: ProofItem, proof: ChatProof): { icon: LucideIcon; words: string; tone?: "danger" | "waiting" } {
+function stands(
+  item: ProofItem,
+  proof: ChatProof,
+): { icon: LucideIcon; words: string; tone?: "danger" | "waiting" } {
   const checks = proof.checks.filter((check) => item.proof_ids.includes(check.id));
   const pictures = proof.pictures.filter((picture) => item.proof_ids.includes(picture.id));
   if (item.skipped) return { icon: CircleSlash, words: `Not done: ${item.skipped}` };
-  if (checks.some((check) => check.state === "running")) return { icon: LoaderCircle, words: "Its check is running" };
+  if (checks.some((check) => check.state === "running"))
+    return { icon: LoaderCircle, words: "Its check is running" };
   const failed = checks.filter((check) => check.state === "failed" || check.state === "timed_out");
-  if (!item.done) return failed.length ? { icon: CircleX, words: "Its check failed", tone: "danger" } : { icon: Circle, words: "Not done yet" };
-  if (item.stale) return { icon: CircleCheck, words: checks.length ? "Marked as done. No check passed on the code as it is now." : "Marked as done, without a check that shows it", tone: "waiting" };
-  const shown = [...checks.map((check) => check.label || check.command), ...pictures.map((picture) => picture.label || "Picture")];
+  if (!item.done)
+    return failed.length
+      ? { icon: CircleX, words: "Its check failed", tone: "danger" }
+      : { icon: Circle, words: "Not done yet" };
+  if (item.stale)
+    return {
+      icon: CircleCheck,
+      words: checks.length
+        ? "Marked as done. No check passed on the code as it is now."
+        : "Marked as done, without a check that shows it",
+      tone: "waiting",
+    };
+  const shown = [
+    ...checks.map((check) => check.label || check.command),
+    ...pictures.map((picture) => picture.label || "Picture"),
+  ];
   return { icon: CircleCheck, words: shown.length ? `Shown by ${shown.join(", ")}` : "Done" };
 }
 
-function Item({ item, proof, busy, held, onReview }: { item: ProofItem; proof: ChatProof; busy: boolean; held: boolean; onReview: () => void }) {
+function Item({
+  item,
+  proof,
+  busy,
+  held,
+  onReview,
+}: {
+  item: ProofItem;
+  proof: ChatProof;
+  busy: boolean;
+  held: boolean;
+  onReview: () => void;
+}) {
   const { icon, words, tone } = stands(item, proof);
   return (
     <View className="gap-1 pb-2">
       <RowGroup>
-        <GroupRow icon={icon} iconColor={tone === "danger" ? "danger" : undefined} label={item.label} />
+        <GroupRow
+          icon={icon}
+          iconColor={tone === "danger" ? "danger" : undefined}
+          label={item.label}
+        />
       </RowGroup>
-      <Text size="meta" tone={tone ?? "muted"} className="px-6">{words}</Text>
+      <Text size="meta" tone={tone ?? "muted"} className="px-6">
+        {words}
+      </Text>
       <Button
         size="sm"
         variant={item.reviewed ? "secondary" : "quiet"}

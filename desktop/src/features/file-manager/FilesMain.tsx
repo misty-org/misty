@@ -25,15 +25,15 @@ import {
   type CollectionDrag,
   type CollectionItem,
   type CollectionZoom,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { closedBySystem, disk } from "@/features/file-access";
 import type { FilesView } from "./FilesToolbar";
 import { fileColumns } from "./views/FileItems";
-import { isMac, keys } from "./key_labels";
+import { isMac, keys } from "./keyLabels";
 import { placeKey, type FilesPlace } from "./model";
-import { useItemsFocus } from "./views/use_items_focus";
-import { useDiskAccess } from "./settings/use_disk_grant";
-import { useKeptScroll } from "./views/use_kept_scroll";
+import { useItemsFocus } from "./views/useItemsFocus";
+import { useDiskAccess } from "./settings/useDiskGrant";
+import { useKeptScroll } from "./views/useKeptScroll";
 
 export interface MainListing {
   status: "loading" | "failed" | "ready";

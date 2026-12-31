@@ -1,9 +1,9 @@
-import { MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSubmenu, Text } from "@misty/ui";
+import { MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSubmenu, Text } from "@misty-ui/desktop";
 import type { MachineSize, RunPlace } from "@misty/work/build/machines";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { OWN_COMPUTER_LINE, sizeWords, TOO_BIG } from "./machine_words";
-import { chooseRunPlace, placeName, placeOf } from "./run_place";
-import { tellFailure, useMachineChat, useMachineSizes, useMachineState } from "./use_machine";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { OWN_COMPUTER_LINE, sizeWords, TOO_BIG } from "./machineWords";
+import { chooseRunPlace, placeName, placeOf } from "./runPlace";
+import { tellFailure, useMachineChat, useMachineSizes, useMachineState } from "./useMachine";
 
 const isPlace = (value: string): value is RunPlace => value in placeName;
 

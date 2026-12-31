@@ -10,8 +10,8 @@ import {
   PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
-} from "@misty/ui";
-import { hasNews } from "@misty/work/bots/bot_conversations";
+} from "@misty-ui/desktop";
+import { hasNews } from "@misty/work/bots/botConversations";
 import { activeLayoutView, useWorkspaceStore } from "@/features/app-windows";
 import { useNotificationCenter } from "@/features/notifications";
 import { useBotsStore, useSessionRegistry, type UnifiedSessionStatus } from "@/features/sessions";
@@ -22,31 +22,31 @@ import {
   checkSelfUpdate,
   isNoReleaseError,
 } from "@/features/updater";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
 import { routes } from "@/shell/routes";
-import { botsPath, useBotChats } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
-import { useWorkflowsWaiting } from "@/desktop/shell/DesktopLayout/workflows/workflows_waiting";
+import { botsPath, useBotChats } from "@/desktop/shell/DesktopLayout/bots/botChats";
+import { useWorkflowsWaiting } from "@/desktop/shell/DesktopLayout/workflows/workflowsWaiting";
 import { InboxPopover } from "./InboxPopover";
 import {
   inboxCount,
   type InboxUpdateNotice,
   type LiveInboxActivityItem,
   type LiveInboxItem,
-} from "./inbox_items";
+} from "./inboxItems";
 import {
   globalScopeKey,
   useNavigationOwner,
-} from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
+} from "@/desktop/shell/DesktopLayout/navbar/shellModes";
 import {
   buildThreadPath,
   buildThreadRouteId,
   useBuildThreads,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
 import {
   sessionNeedsApproval,
   useWorkspaceStructuredSessionStore,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspace_structured_session_store";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/workspaceStructuredSessionStore";
 
 export function useInboxState() {
   const update = useSelfUpdate();
@@ -127,7 +127,7 @@ export function useInboxState() {
           engine: thread.engine,
           botState: "working",
         });
-      } else if (stands === "done" || (!stands && reg === "done" && thread.id !== activeThreadId)) {
+      } else if (stands === "done") {
         doneEntries.push({
           id: `done-thread:${thread.id}`,
           title: thread.title,
@@ -221,7 +221,6 @@ export function useInboxState() {
     needsYouEntries.push(...workflowsWaiting);
     return { live: needsYouEntries, working: workingEntries, done: doneEntries };
   }, [
-    activeThreadId,
     botChats,
     botWaiting,
     botsById,

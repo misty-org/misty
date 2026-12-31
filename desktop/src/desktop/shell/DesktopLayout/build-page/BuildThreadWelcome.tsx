@@ -1,6 +1,6 @@
-import { ChannelWelcome } from "@misty/ui";
+import { ChannelWelcome } from "@misty-ui/desktop";
 import { AgentAvatar } from "@/features/agents";
-import type { workspaceAgentProfile } from "./workspaces/workspace_agent_profile";
+import type { workspaceAgentProfile } from "./workspaces/workspaceAgentProfile";
 
 /** An empty thread welcome header. */
 export function BuildThreadWelcome({

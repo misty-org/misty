@@ -1,5 +1,5 @@
 export { SpaceSwitcher, useSpaceSwitcher } from "./chat/sidebar/SpaceSwitcher";
-export { useChatUnread, useSpacesUnread } from "./chat/sidebar/use_chat_unread";
+export { useChatUnread, useSpacesUnread } from "./chat/sidebar/useChatUnread";
 export { chatSectionClass, faceSlotClass, sidebarMarkSlotClass } from "./chat/sidebar/styles";
 export { ChatsViewToggle, ModeSidebarHeader, type ChatsViewMode } from "./chat/sidebar/ModeSidebar";
 export { SpaceSidebarLayout } from "./chat/sidebar/SpaceSidebarLayout";

@@ -1,8 +1,8 @@
 import { Users } from "lucide-react";
-import { MenuItem } from "@misty/ui";
+import { MenuItem } from "@misty-ui/desktop";
 import { useWindowSpace } from "@/features/spaces";
-import { shareWorkspace } from "./shared_actions";
-import { sharedHere } from "./shared_native";
+import { shareWorkspace } from "./sharedActions";
+import { sharedHere } from "./sharedNative";
 
 /** Shares a private workspace with its Space. A folder without Git can't be, and the row says why. */
 export function ShareWorkspaceItem({

@@ -89,7 +89,7 @@
       ["@livekit/react-native-expo-plugin", { "android": { "audioType": "communication", "enableScreenShareService": true } }],
       "expo-sharing",
       "expo-video",
-      "./plugins/screen_broadcast.js",
+      "./plugins/screenBroadcast.js",
       "./plugins/android.js"
     ],
     "experiments": {

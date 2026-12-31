@@ -1,5 +1,9 @@
-import { inFolder, type WorkspaceEntry, type WorkspaceFileChange } from "@misty/work/files/workspace_files";
-import { ConfirmSheet, TextField } from "@misty/ui-native";
+import {
+  inFolder,
+  type WorkspaceEntry,
+  type WorkspaceFileChange,
+} from "@misty/work/files/workspaceFiles";
+import { ConfirmSheet, TextField } from "@misty-ui/mobile";
 import { useState } from "react";
 
 export type FolderStep =
@@ -51,13 +55,30 @@ export function FolderSheets({
         confirm={words.confirm}
         disabled={!next || next === entry?.name}
         onConfirm={async () => {
-          if (naming?.do === "rename") return void (await change({ action: "rename", ...on, name: next }));
+          if (naming?.do === "rename")
+            return void (await change({ action: "rename", ...on, name: next }));
           const path = inFolder(folder, next);
-          await change({ action: naming?.do === "createFolder" ? "createFolder" : "createFile", path });
+          await change({
+            action: naming?.do === "createFolder" ? "createFolder" : "createFile",
+            path,
+          });
           if (naming?.do === "createFile") onMade(path);
         }}
       >
-        {(submit) => <TextField label={words.label} value={name} onChangeText={setName} autoFocus autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />}
+        {(submit) => (
+          <TextField
+            label={words.label}
+            value={name}
+            onChangeText={setName}
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            returnKeyType="done"
+            submitBehavior="submit"
+            onSubmitEditing={submit}
+          />
+        )}
       </ConfirmSheet>
       <ConfirmSheet
         open={step?.do === "duplicate"}

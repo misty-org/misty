@@ -417,7 +417,7 @@ async fn an_approved_computer_becomes_a_device_and_its_host_connects() {
     );
     let paths = desk.computer.paths(&record.session).unwrap();
     assert!(
-        !Settings::load(paths.dir.join("settings.json"))
+        Settings::load(paths.dir.join("settings.json"))
             .kept()
             .remote_control
     );

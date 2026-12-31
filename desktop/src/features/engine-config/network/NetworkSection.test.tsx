@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NoticeViewport, TooltipProvider, resetNotices } from "@misty/ui";
+import { NoticeViewport, TooltipProvider, resetNotices } from "@misty-ui/desktop";
 
 const native = vi.hoisted(() => ({
   proxy: { enabled: false, url: null as string | null },
@@ -22,8 +22,8 @@ vi.mock("@/native/invoke", () => ({
 }));
 
 import { NetworkSection } from "./NetworkSection";
-import { PROXY_CHANGED_EVENT, resetProxyStatusForTests } from "./use_proxy_status";
-import { clearCachedResources } from "@/api/cache/cached_resource";
+import { PROXY_CHANGED_EVENT, resetProxyStatusForTests } from "./useProxyStatus";
+import { clearCachedResources } from "@/api/cache/cachedResource";
 
 function show() {
   return render(

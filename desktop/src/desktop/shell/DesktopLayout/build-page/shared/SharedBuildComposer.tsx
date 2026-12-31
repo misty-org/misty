@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { CornerDownRight } from "lucide-react";
-import { Button, ComposerDock, ComposerStatusRow } from "@misty/ui";
+import { Button, ComposerDock, ComposerStatusRow } from "@misty-ui/desktop";
 import {
   waitingMessages,
   type SharedBuildDoes,
   type SharedBuildTogether,
-} from "@misty/work/spaces/shared_build_work";
+} from "@misty/work/spaces/sharedBuildWork";
 import { ThreadComposer } from "@/desktop/shell/DesktopLayout/build-page/workspaces/ThreadComposer";
-import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/use_session_draft";
+import { useSessionDraft } from "@/desktop/shell/DesktopLayout/build-page/workspaces/useSessionDraft";
 import { SharedChatTypingBar } from "./SharedChatTypingBar";
 import { SharedBuildQuestions, SharedBuildWaiting } from "./SharedBuildTogether";
 

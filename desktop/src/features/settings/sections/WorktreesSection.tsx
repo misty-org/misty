@@ -9,12 +9,12 @@ import {
   SelectValue,
   Text,
   notify,
-} from "@misty/ui";
-import { worktreePrefix } from "@misty/work/workspaces/worktree_names";
+} from "@misty-ui/desktop";
+import { worktreePrefix } from "@misty/work/workspaces/worktreeNames";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
 import { SwitchControl } from "@/features/settings/SettingsControls";
-import { worktreeDefaults, type AgentWorktreePolicy } from "@/features/settings/worktree_defaults";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
+import { worktreeDefaults, type AgentWorktreePolicy } from "@/features/settings/worktreeDefaults";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
 import { invoke } from "@/native/invoke";
 
 export function WorktreesSection({

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
-vi.mock("@/shared/platform/native_invoke", () => ({
+vi.mock("@/shared/platform/nativeInvoke", () => ({
   invoke: vi.fn(async (command: string, args?: { engine?: string }) => {
     const engine = args?.engine ?? "";
     switch (command) {
@@ -42,7 +42,7 @@ vi.mock("@/shared/platform/native_invoke", () => ({
 }));
 
 import { useSetupStore } from "@/features/account";
-import { resetCliStatusForTests } from "@/features/engine-config/clis/use_cli_version_status";
+import { resetCliStatusForTests } from "@/features/engine-config/clis/useCliVersionStatus";
 import { engineSetupState } from "@/features/agents";
 import { useSpacesStore } from "@/features/spaces";
 import { SetupPage } from "./SetupPage";

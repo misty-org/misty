@@ -8,8 +8,8 @@ import {
   TableHeader,
   TableRow,
   Text,
-} from "@misty/ui";
-import type { BotResultsRow } from "./bot_results_rows";
+} from "@misty-ui/desktop";
+import type { BotResultsRow } from "./botResultsRows";
 
 export function BotResultsTable({ rows }: { rows: readonly BotResultsRow[] }) {
   return (

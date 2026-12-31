@@ -17,22 +17,57 @@ import {
   TypingLine,
   keyboardDismissMode,
   type MessageTool,
-} from "@misty/ui-native";
-import type { SpacePermission } from "@misty/work/spaces/role_types";
-import { goesOn, isSameDay } from "@misty/work/spaces/message_groups";
-import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/upload_limits";
+} from "@misty-ui/mobile";
+import type { SpacePermission } from "@misty/work/spaces/roleTypes";
+import { goesOn, isSameDay } from "@misty/work/spaces/messageGroups";
+import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/uploadLimits";
 import { dayName } from "@misty/work/time/days";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
-import { Copy, Hash, Library, MessagesSquare, Pencil, Pin, PinOff, Plus, Reply, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import { AppState, FlatList, View, type FlatListInstance, type TextInputInstance } from "react-native";
-import { chatName, conversationOf, isDirect, me, messageLine, othersIn, useChats, useMessages } from "@/model/chat_store";
-import type { Chat, Message, MessageFile } from "@/model/chat_types";
-import { useDraftFiles } from "@/model/draft_files";
-import { latest as latestVersion, useLibrary } from "@/model/library_store";
+import {
+  Copy,
+  Hash,
+  Library,
+  MessagesSquare,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Reply,
+  Trash2,
+} from "lucide-react-native";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
+import {
+  AppState,
+  FlatList,
+  View,
+  type FlatListInstance,
+  type TextInputInstance,
+} from "react-native";
+import {
+  chatName,
+  conversationOf,
+  isDirect,
+  me,
+  messageLine,
+  othersIn,
+  useChats,
+  useMessages,
+} from "@/model/chatStore";
+import type { Chat, Message, MessageFile } from "@/model/chatTypes";
+import { useDraftFiles } from "@/model/draftFiles";
+import { latest as latestVersion, useLibrary } from "@/model/libraryStore";
 import { showViewing } from "@/model/live";
-import { useNameColors, useSpace } from "@/model/space_store";
+import { useNameColors, useSpace } from "@/model/spaceStore";
 import { DraftFiles, useFilePicks, useFilesOf } from "@/shell/DraftFiles";
 import { MessageBox } from "@/shell/MessageBox";
 import type { PagesNavigation } from "@/shell/pages";
@@ -44,7 +79,7 @@ import { titleOf } from "@/library/kinds";
 import { MessageRow } from "./MessageRow";
 import { PersonSheet } from "./PersonSheet";
 import { askedFor, withMention } from "./mention";
-import { useTypingSignal } from "./typing_signal";
+import { useTypingSignal } from "./typingSignal";
 
 type Entry =
   | { type: "day"; id: string; label: string }
@@ -53,7 +88,11 @@ type Entry =
   | { type: "message"; id: string; message: Message; grouped: boolean };
 
 /** The history as rows, newest first, since the list is drawn from the bottom up. */
-function entriesOf(messages: readonly Message[], newFrom: string | undefined, root: Message | undefined): Entry[] {
+function entriesOf(
+  messages: readonly Message[],
+  newFrom: string | undefined,
+  root: Message | undefined,
+): Entry[] {
   const entries: Entry[] = [];
   let before: Message | undefined;
   for (const message of root ? [root, ...messages] : messages) {
@@ -73,7 +112,11 @@ function entriesOf(messages: readonly Message[], newFrom: string | undefined, ro
       !broken &&
       !message.bySystem &&
       !before?.bySystem &&
-      goesOn(before && { author: before.authorId, at: before.at }, { author: message.authorId, at: message.at, reply: Boolean(message.replyTo) });
+      goesOn(before && { author: before.authorId, at: before.at }, {
+        author: message.authorId,
+        at: message.at,
+        reply: Boolean(message.replyTo),
+      });
     entries.push({ type: "message", id: message.id, message, grouped });
     before = message;
   }
@@ -215,7 +258,9 @@ function ChatComposerFoot({
           ready={!editing && files.length + libraryIds.length > 0}
           held={saving || (!editing && files.some((file) => file.state !== "ready"))}
           leading={
-            editing || !canUpload ? undefined : <IconButton label="Add" icon={Plus} onPress={onOpenAdd} />
+            editing || !canUpload ? undefined : (
+              <IconButton label="Add" icon={Plus} onPress={onOpenAdd} />
+            )
           }
           context={
             <>
@@ -251,14 +296,27 @@ function ChatComposerFoot({
 }
 
 /** A chat's history and its message box. With `root` it is that message's thread. */
-export function ChatView({ chat, root, messageId, finding = false, onFound }: { chat: Chat; root?: Message; messageId?: string; finding?: boolean; onFound?: () => void }) {
+export function ChatView({
+  chat,
+  root,
+  messageId,
+  finding = false,
+  onFound,
+}: {
+  chat: Chat;
+  root?: Message;
+  messageId?: string;
+  finding?: boolean;
+  onFound?: () => void;
+}) {
   const navigation = useNavigation<PagesNavigation>();
   const people = useChats((state) => state.people);
   const key = root?.id ?? chat.id;
   const history = useChats((state) => state.history[key]);
   const problem = useChats((state) => state.problems[key]);
   const pins = useChats((state) => state.pins[chat.id]);
-  const { send, edit, remove, react, setDraft, setPinned, loadOlder, dismiss } = useChats.getState();
+  const { send, edit, remove, react, setDraft, setPinned, loadOlder, dismiss } =
+    useChats.getState();
   const messages = useMessages(key);
   const list = useRef<FlatListInstance>(null);
   const input = useRef<TextInputInstance>(null);
@@ -275,7 +333,10 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
   const [adding, setAdding] = useState<"menu" | "library">();
   const [libraryIds, setLibraryIds] = useState<string[]>([]);
   const files = useFilesOf(key);
-  const place = useMemo(() => ({ spaceId: chat.spaceId, conversationId: conversationOf(chat) }), [chat]);
+  const place = useMemo(
+    () => ({ spaceId: chat.spaceId, conversationId: conversationOf(chat) }),
+    [chat],
+  );
   const picks = useFilePicks(key, MAX_CHAT_ATTACHMENTS - libraryIds.length, place);
   const colors = useNameColors(chat.spaceId);
   const library = useLibrary((state) => state.files);
@@ -285,7 +346,9 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
   const [newFrom, setNewFrom] = useState<string | null>();
   useEffect(() => {
     if (newFrom === undefined && history) {
-      setNewFrom((unreadThen && messages.filter((item) => item.authorId !== me).at(-unreadThen)?.id) || null);
+      setNewFrom(
+        (unreadThen && messages.filter((item) => item.authorId !== me).at(-unreadThen)?.id) || null,
+      );
     }
   }, [history, messages, newFrom, unreadThen]);
 
@@ -296,7 +359,14 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat.id, root?.id]);
   useEffect(() => void load(), [load]);
-  useEffect(() => void useChats.getState().loadPins(chat.id).catch(() => undefined), [chat.id]);
+  useEffect(
+    () =>
+      void useChats
+        .getState()
+        .loadPins(chat.id)
+        .catch(() => undefined),
+    [chat.id],
+  );
 
   const newest = messages.findLast((item) => !item.sending)?.seq;
   useEffect(() => {
@@ -304,15 +374,33 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
     if (root) useChats.getState().readThread(root);
     else useChats.getState().read(chat.id);
   }, [chat.id, chat.unread, focused, newest, root]);
-  useEffect(() => (focused ? showViewing({ spaceId: chat.spaceId, place: "channel", itemId: conversationOf(chat) }) : undefined), [chat, focused]);
+  useEffect(
+    () =>
+      focused
+        ? showViewing({ spaceId: chat.spaceId, place: "channel", itemId: conversationOf(chat) })
+        : undefined,
+    [chat, focused],
+  );
 
-  const entries = useMemo(() => entriesOf(messages, newFrom ?? undefined, root), [messages, newFrom, root]);
+  const entries = useMemo(
+    () => entriesOf(messages, newFrom ?? undefined, root),
+    [messages, newFrom, root],
+  );
   const latest = useRef(entries);
   useEffect(() => void (latest.current = entries), [entries]);
 
-  const inside = useMemo(() => people.filter((person) => chat.memberIds.includes(person.id)), [chat.memberIds, people]);
+  const inside = useMemo(
+    () => people.filter((person) => chat.memberIds.includes(person.id)),
+    [chat.memberIds, people],
+  );
   const record = useSpace(chat.spaceId);
-  const roles = useMemo(() => (isDirect(chat) ? [] : (record?.roles ?? []).filter((role) => role.mentionable && !role.is_default)), [chat, record]);
+  const roles = useMemo(
+    () =>
+      isDirect(chat)
+        ? []
+        : (record?.roles ?? []).filter((role) => role.mentionable && !role.is_default),
+    [chat, record],
+  );
   // Bots aren't in a chat, but whoever owns one can ask it there.
   const mine = useMemo(() => people.filter((person) => person.ownerId === me), [people]);
   const mentions = useMemo(() => mine.map((item) => item.name), [mine]);
@@ -355,7 +443,10 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
     input.current?.focus();
   }, []);
   const hold = useCallback((message: Message) => setHeld({ message, open: true }), []);
-  const openThread = useCallback((id: string) => navigation.navigate("Thread", { id, spaceId: chat.spaceId }), [chat.spaceId, navigation]);
+  const openThread = useCallback(
+    (id: string) => navigation.navigate("Thread", { id, spaceId: chat.spaceId }),
+    [chat.spaceId, navigation],
+  );
 
   const submit = (written: string) => {
     const said = written.trim();
@@ -376,7 +467,12 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
       replyTo: answering?.id,
       threadOf: root?.id,
       attachments: files.flatMap((file) => file.space?.attachment ?? []),
-      library: linked.map((file) => ({ id: file.id, name: file.name, size: latestVersion(file).size, current_version: latestVersion(file).version })),
+      library: linked.map((file) => ({
+        id: file.id,
+        name: file.name,
+        size: latestVersion(file).size,
+        current_version: latestVersion(file).version,
+      })),
       onStart: () => {
         setDraft(key, "");
         useDraftFiles.getState().put(key, []);
@@ -391,45 +487,78 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
       .finally(() => setSaving(false));
   };
 
-  const openFile = useCallback(({ spaceId }: Message, { id, name: called, size }: MessageFile) => navigation.navigate("Attachment", { id, spaceId, name: called, size }), [navigation]);
-  const openLibrary = useCallback((id: string) => navigation.navigate("File", { id }), [navigation]);
+  const openFile = useCallback(
+    ({ spaceId }: Message, { id, name: called, size }: MessageFile) =>
+      navigation.navigate("Attachment", { id, spaceId, name: called, size }),
+    [navigation],
+  );
+  const openLibrary = useCallback(
+    (id: string) => navigation.navigate("File", { id }),
+    [navigation],
+  );
   const toolsFor = (message: Message): MessageTool[] => {
     const mine = message.authorId === me;
     const pinned = Boolean(pins?.some((row) => row.id === message.id));
     if (message.bySystem) return [];
     return [
-      { id: "reply", label: "Reply", icon: Reply, onSelect: () => afterSheet(() => answer(message)) },
+      {
+        id: "reply",
+        label: "Reply",
+        icon: Reply,
+        onSelect: () => afterSheet(() => answer(message)),
+      },
       ...(mine
-        ? [{
-            id: "edit",
-            label: "Edit",
-            icon: Pencil,
-            onSelect: () =>
-              afterSheet(() => {
-                setAnswering(undefined);
-                setEditing({ message, text: message.text });
-                input.current?.focus();
-              }),
-          }]
+        ? [
+            {
+              id: "edit",
+              label: "Edit",
+              icon: Pencil,
+              onSelect: () =>
+                afterSheet(() => {
+                  setAnswering(undefined);
+                  setEditing({ message, text: message.text });
+                  input.current?.focus();
+                }),
+            },
+          ]
         : []),
       ...(root
         ? []
-        : [{
-            id: "thread",
-            label: message.replies ? "Open thread" : "Create thread",
-            icon: MessagesSquare,
-            onSelect: () => openThread(message.id),
-          }]),
-      ...(may("messages.pin") ? [{
-        id: "pin",
-        label: pinned ? "Unpin" : "Pin",
-        icon: pinned ? PinOff : Pin,
-        onSelect: () => void setPinned(message, !pinned),
-      }] : []),
-      { id: "copy", label: "Copy", icon: Copy, onSelect: () => void Clipboard.setStringAsync(message.text) },
+        : [
+            {
+              id: "thread",
+              label: message.replies ? "Open thread" : "Create thread",
+              icon: MessagesSquare,
+              onSelect: () => openThread(message.id),
+            },
+          ]),
+      ...(may("messages.pin")
+        ? [
+            {
+              id: "pin",
+              label: pinned ? "Unpin" : "Pin",
+              icon: pinned ? PinOff : Pin,
+              onSelect: () => void setPinned(message, !pinned),
+            },
+          ]
+        : []),
+      {
+        id: "copy",
+        label: "Copy",
+        icon: Copy,
+        onSelect: () => void Clipboard.setStringAsync(message.text),
+      },
       // The message a thread hangs from is deleted in its channel, not from inside the thread.
       ...((mine || (allowed && may("messages.manage"))) && message.id !== root?.id
-        ? [{ id: "delete", label: "Delete", icon: Trash2, danger: true, onSelect: () => void remove(message) }]
+        ? [
+            {
+              id: "delete",
+              label: "Delete",
+              icon: Trash2,
+              danger: true,
+              onSelect: () => void remove(message),
+            },
+          ]
         : []),
     ];
   };
@@ -474,7 +603,11 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
         }
       >
         <View className="flex-1">
-          {opened ? null : <View className="absolute inset-0 z-10"><PaneLoading label="Opening the chat" problem={problem} onRetry={() => void load()} /></View>}
+          {opened ? null : (
+            <View className="absolute inset-0 z-10">
+              <PaneLoading label="Opening the chat" problem={problem} onRetry={() => void load()} />
+            </View>
+          )}
           <FlatList
             ref={list}
             inverted
@@ -497,12 +630,18 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
             onEndReached={() => void loadOlder(key)}
             ListFooterComponent={
               root ? undefined : history !== "complete" ? (
-                <View className="h-14 items-center justify-center">{history === "loading" ? <Spinner label="Loading older messages" /> : null}</View>
+                <View className="h-14 items-center justify-center">
+                  {history === "loading" ? <Spinner label="Loading older messages" /> : null}
+                </View>
               ) : (
                 <ChannelWelcome
                   mark={
                     isDirect(chat) ? (
-                      others.length === 1 ? <Face person={others[0]!} size="xl" /> : <ChatFace chat={chat} people={people} />
+                      others.length === 1 ? (
+                        <Face person={others[0]!} size="xl" />
+                      ) : (
+                        <ChatFace chat={chat} people={people} />
+                      )
                     ) : (
                       <Icon icon={Hash} size={40} color="cream-muted" />
                     )
@@ -515,7 +654,12 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
             renderItem={({ item }) => {
               if (item.type === "day") return <ChannelDivider label={item.label} />;
               if (item.type === "new") return <ChannelDivider kind="new" label="New" />;
-              if (item.type === "replies") return <ChannelDivider label={`${item.count} ${item.count === 1 ? "reply" : "replies"}`} />;
+              if (item.type === "replies")
+                return (
+                  <ChannelDivider
+                    label={`${item.count} ${item.count === 1 ? "reply" : "replies"}`}
+                  />
+                );
               return (
                 <MessageRow
                   message={item.message}
@@ -542,7 +686,9 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
       <MessageSheet
         open={Boolean(held?.open)}
         onClose={() => setHeld((now) => now && { ...now, open: false })}
-        onReact={may("messages.react") ? (emoji) => held && void react(held.message, emoji) : undefined}
+        onReact={
+          may("messages.react") ? (emoji) => held && void react(held.message, emoji) : undefined
+        }
         emojiPanel={(onPick) => <EmojiChoice onPick={onPick} />}
         tools={held ? toolsFor(held.message) : []}
       />
@@ -550,10 +696,31 @@ export function ChatView({ chat, root, messageId, finding = false, onFound }: { 
         open={adding === "menu"}
         onClose={() => setAdding(undefined)}
         label="Add"
-        rows={[...picks.rows, { label: "Library file", icon: Library, onPress: () => afterSheet(() => setAdding("library")) }]}
+        rows={[
+          ...picks.rows,
+          {
+            label: "Library file",
+            icon: Library,
+            onPress: () => afterSheet(() => setAdding("library")),
+          },
+        ]}
       />
-      <LibraryPickSheet spaceId={chat.spaceId} open={adding === "library"} picked={libraryIds} most={MAX_CHAT_ATTACHMENTS - files.length} onClose={() => setAdding(undefined)} onPick={setLibraryIds} />
-      {root ? null : <FindInChat chatId={chat.id} open={finding} onClose={() => onFound?.()} onPick={(id) => void jump(id)} />}
+      <LibraryPickSheet
+        spaceId={chat.spaceId}
+        open={adding === "library"}
+        picked={libraryIds}
+        most={MAX_CHAT_ATTACHMENTS - files.length}
+        onClose={() => setAdding(undefined)}
+        onPick={setLibraryIds}
+      />
+      {root ? null : (
+        <FindInChat
+          chatId={chat.id}
+          open={finding}
+          onClose={() => onFound?.()}
+          onPick={(id) => void jump(id)}
+        />
+      )}
       <PersonSheet personId={personId} onClose={() => setPersonId(undefined)} />
     </>
   );

@@ -7,14 +7,14 @@ import {
   type BuddyCaptionState,
   type BuddyProactiveCardItem,
   type BuddyMode,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   buddyAPI,
   type BuddyDictationEvent,
   type BuddyNotchGeometry,
   type BuddyProactiveSnapshot,
-} from "@/features/buddy/buddy_api";
-import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddy_controls";
+} from "@/features/buddy/buddyApi";
+import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddyControlsHelpers";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "buddy";

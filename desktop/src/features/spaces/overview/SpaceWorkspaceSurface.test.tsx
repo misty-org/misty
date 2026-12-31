@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WorkspaceView } from "@/features/app-windows/core";
-import { NoticeViewport, resetNotices } from "@misty/ui";
+import { NoticeViewport, resetNotices } from "@misty-ui/desktop";
 import { SpaceWorkspaceSurface } from "./SpaceWorkspaceSurface";
 const state = vi.hoisted(() => ({
   user: { id: "one" } as { id: string } | null,
@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
   setViewingSpace: vi.fn(),
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: state.user }) }));
-vi.mock("@/features/spaces/list/use_spaces_store", () => ({
+vi.mock("@/features/spaces/list/useSpacesStore", () => ({
   useSpacesStore: (select: (value: typeof state) => unknown) => select(state),
 }));
 vi.mock("./SpaceSectionView", () => ({

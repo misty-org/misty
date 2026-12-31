@@ -1,6 +1,6 @@
 import { Music } from "lucide-react";
 import { useRef, useState } from "react";
-import { MediaPlayerCard, Surface } from "@misty/ui";
+import { MediaPlayerCard, Surface } from "@misty-ui/desktop";
 
 export function PreviewAudio({
   url,

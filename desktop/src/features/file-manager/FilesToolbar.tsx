@@ -33,7 +33,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { type ReactNode, type RefObject } from "react";
-import { usePlacesStore } from "./sidebar/use_files_places";
+import { usePlacesStore } from "./sidebar/useFilesPlaces";
 import {
   ActionBar,
   CollectionFilterMenu,
@@ -54,7 +54,7 @@ import {
   type ActionBarItem,
   type CollectionZoom,
   type PathFieldSegment,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { ShortcutText } from "@/features/shortcuts";
 import { FilesSearch, type SearchSuggest } from "./search/FilesSearch";
 import {
@@ -65,11 +65,11 @@ import {
   sizeOptions,
   whereOptions,
   type FilesFilters,
-} from "./search/search_filters";
-import { keys } from "./key_labels";
-import type { FilesSort, FilesView } from "./settings/files_choices";
+} from "./search/searchFilters";
+import { keys } from "./keyLabels";
+import type { FilesSort, FilesView } from "./settings/filesChoices";
 
-export type { FilesView } from "./settings/files_choices";
+export type { FilesView } from "./settings/filesChoices";
 
 const views: { value: FilesView; label: string; icon: LucideIcon }[] = [
   { value: "grid", label: "Grid view", icon: LayoutGrid },

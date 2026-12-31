@@ -15,17 +15,17 @@ import {
   Text,
   Textarea,
   notify,
-} from "@misty/ui";
-import { computerDevicesOf, useHostsStore } from "@/features/account/devices/remote_control";
+} from "@misty-ui/desktop";
+import { computerDevicesOf, useHostsStore } from "@/features/account/devices/remoteControl";
 import {
   hostEnvironmentApply,
   hostEnvironmentGet,
-} from "@/features/account/devices/host_transport";
-import { directAppsAPI } from "@/api/direct_apps";
+} from "@/features/account/devices/hostTransport";
+import { directAppsAPI } from "@/api/directApps";
 import { mcpAPI } from "@/features/engine-config/mcp";
-import { loadExtensionHubState } from "@/features/extensions/github_repos";
+import { loadExtensionHubState } from "@/features/extensions/githubRepos";
 import { generateEnvironmentToml, type ApprovalPolicyMode } from "@/features/environment";
-import type { HostEnvironmentSummary } from "@misty/work/host/host_types";
+import type { HostEnvironmentSummary } from "@misty/work/host/hostTypes";
 import { invoke } from "@/native/invoke";
 import { errorText } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";

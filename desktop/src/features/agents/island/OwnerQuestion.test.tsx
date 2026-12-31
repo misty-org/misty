@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
+import type { BotApprovalQuestion } from "@misty/work/bots/botJobTypes";
 
 const mocks = vi.hoisted(() => ({ answer: vi.fn() }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("@/features/account/remote_devices", () => ({ answerQuestion: mocks.answer }));
+vi.mock("@/features/account/remoteDevices", () => ({ answerQuestion: mocks.answer }));
 
 const { OwnerQuestion, useOpenQuestions } = await import("./OwnerQuestion");
 

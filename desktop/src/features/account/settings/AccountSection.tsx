@@ -1,12 +1,21 @@
 import { accountAPI } from "@/features/account/api/api";
-import type { AccountMeResponse } from "@/features/account/api/account_types";
+import type { AccountMeResponse } from "@/features/account/api/accountTypes";
 import { AccountDeleteDialog } from "@/features/account/export/AccountDeleteDialog";
 import { AccountExportDialog } from "@/features/account/export/AccountExportDialog";
-import { useAuth } from "@/features/account/sessions/auth_state";
-import { signOutSheetPort } from "@/features/account/account_seams";
-import { openSignInSheet } from "@/features/account/setup/server_setup";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
-import { Button, Input, PaneLoading, Text, useNotice } from "@misty/ui";
+import { useAuth } from "@/features/account/sessions/authState";
+import { signOutSheetPort } from "@/features/account/accountSeams";
+import { openSignInSheet } from "@/features/account/setup/serverSetup";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
+import {
+  Button,
+  Input,
+  PaneLoading,
+  Switch,
+  Text,
+  Textarea,
+  notify,
+  useNotice,
+} from "@misty-ui/desktop";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@/features/settings";
 import { AccountBannerRow } from "./AccountBannerRow";
@@ -64,12 +73,153 @@ function AccountValue(props: { children: string }) {
   );
 }
 
+function ProfileFields({ account }: { account: AccountMeResponse }) {
+  const [displayName, setDisplayName] = useState(account.display_name ?? "");
+  const [pronouns, setPronouns] = useState(account.pronouns ?? "");
+  const [aboutMe, setAboutMe] = useState(account.about_me ?? "");
+  const [shareActivity, setShareActivity] = useState(Boolean(account.share_activity));
+
+  useEffect(() => {
+    setDisplayName(account.display_name ?? "");
+    setPronouns(account.pronouns ?? "");
+    setAboutMe(account.about_me ?? "");
+    setShareActivity(Boolean(account.share_activity));
+  }, [account.display_name, account.pronouns, account.about_me, account.share_activity]);
+
+  const commitPatch = async (
+    patch: {
+      display_name?: string;
+      about_me?: string;
+      pronouns?: string;
+      share_activity?: boolean;
+    },
+    undoPatch: {
+      display_name?: string;
+      about_me?: string;
+      pronouns?: string;
+      share_activity?: boolean;
+    },
+    label: string,
+  ) => {
+    try {
+      const saved = await accountAPI.updateProfile(patch);
+      useUserStore.getState().patchMe(saved);
+      notify({
+        message: `${label} updated.`,
+        action: {
+          label: "Undo",
+          onSelect: () => {
+            void accountAPI
+              .updateProfile(undoPatch)
+              .then((restored) => useUserStore.getState().patchMe(restored))
+              .catch(() => undefined);
+          },
+        },
+      });
+    } catch (cause) {
+      setDisplayName(account.display_name ?? "");
+      setPronouns(account.pronouns ?? "");
+      setAboutMe(account.about_me ?? "");
+      setShareActivity(Boolean(account.share_activity));
+      notify({
+        message:
+          cause instanceof Error ? cause.message : `Could not update ${label.toLowerCase()}.`,
+        tone: "error",
+      });
+    }
+  };
+
+  return (
+    <>
+      <Row label="Display name" description="Shown across Spaces unless you pick a Space name.">
+        <Input
+          aria-label="Display name"
+          className="w-60 min-w-0"
+          maxLength={64}
+          placeholder={account.username}
+          value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)}
+          onBlur={() => {
+            const next = displayName.trim();
+            if (next !== (account.display_name ?? "")) {
+              void commitPatch(
+                { display_name: next },
+                { display_name: account.display_name ?? "" },
+                "Display name",
+              );
+            }
+          }}
+        />
+      </Row>
+      <Row label="Pronouns">
+        <Input
+          aria-label="Pronouns"
+          className="w-60 min-w-0"
+          maxLength={40}
+          placeholder="Optional"
+          value={pronouns}
+          onChange={(event) => setPronouns(event.target.value)}
+          onBlur={() => {
+            const next = pronouns.trim();
+            if (next !== (account.pronouns ?? "")) {
+              void commitPatch(
+                { pronouns: next },
+                { pronouns: account.pronouns ?? "" },
+                "Pronouns",
+              );
+            }
+          }}
+        />
+      </Row>
+      <Row label="About me" description="Shown on your profile card in Spaces.">
+        <Textarea
+          aria-label="About me"
+          className="w-72 min-w-0"
+          rows={3}
+          maxLength={300}
+          placeholder="Tell people a bit about yourself"
+          value={aboutMe}
+          onChange={(event) => setAboutMe(event.target.value)}
+          onBlur={() => {
+            const next = aboutMe.trim();
+            if (next !== (account.about_me ?? "")) {
+              void commitPatch(
+                { about_me: next },
+                { about_me: account.about_me ?? "" },
+                "About me",
+              );
+            }
+          }}
+        />
+      </Row>
+      <Row
+        label="Share current activity"
+        description="Show 'In a call' or 'Working in Build' beside your status. Project names are never shared."
+      >
+        <Switch
+          aria-label="Share current activity"
+          checked={shareActivity}
+          onCheckedChange={(checked) => {
+            setShareActivity(checked);
+            void commitPatch(
+              { share_activity: checked },
+              { share_activity: Boolean(account.share_activity) },
+              "Activity sharing",
+            );
+          }}
+        />
+      </Row>
+    </>
+  );
+}
+
 function AccountDetails({ account }: { account: AccountMeResponse }) {
   return (
     <>
       <AccountPictureRow account={account} />
       <AccountBannerRow account={account} />
       <UsernameRow account={account} />
+      <ProfileFields account={account} />
       <Row label="Email">
         <AccountValue>{account.email}</AccountValue>
       </Row>

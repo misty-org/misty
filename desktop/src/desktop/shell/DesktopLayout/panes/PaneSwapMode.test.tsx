@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dockLeaves, workspaceSurfaceFromRoute } from "@/features/app-windows";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/useWorkspaceStore";
 
 const native = vi.hoisted(() => ({
   tauri: false,

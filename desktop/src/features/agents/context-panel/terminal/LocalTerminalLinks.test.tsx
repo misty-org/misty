@@ -1,13 +1,13 @@
 import type { ILink, ILinkProvider, Terminal } from "@xterm/xterm";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { TooltipProvider } from "@misty-ui/desktop";
 import { ConfirmActionHost } from "@/setup/ConfirmActionHost";
-import { useConfirmRequest } from "@/shared/lib/confirm_action";
-import { localTerminalLinks } from "./local_links";
+import { useConfirmRequest } from "@/shared/lib/confirmAction";
+import { localTerminalLinks } from "./localLinks";
 
 const open = vi.hoisted(() => vi.fn());
-vi.mock("./open_target", () => ({ openTerminalUrl: open, openTerminalPath: vi.fn() }));
+vi.mock("./openTarget", () => ({ openTerminalUrl: open, openTerminalPath: vi.fn() }));
 beforeEach(() => {
   vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
   open.mockClear();

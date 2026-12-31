@@ -29,7 +29,7 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   spacesAPI: api,
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("@/features/spaces/chat/sidebar/use_space_conversations", () => ({
+vi.mock("@/features/spaces/chat/sidebar/useSpaceConversations", () => ({
   useSpaceConversations: () => ({
     conversations: channels.list,
     categories: [],
@@ -37,16 +37,16 @@ vi.mock("@/features/spaces/chat/sidebar/use_space_conversations", () => ({
     reload: channels.reload,
   }),
 }));
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<object>()),
   notify: notices.notify,
 }));
 
-import { TooltipProvider } from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
+import { TooltipProvider } from "@misty-ui/desktop";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
 import { SpaceSettings } from "./SpaceSettings";
-import { useRolesView, type RolesPick } from "./roles_view_store";
+import { useRolesView, type RolesPick } from "./rolesViewStore";
 
 function role(patch: Partial<SpaceRoleDef>): SpaceRoleDef {
   return {

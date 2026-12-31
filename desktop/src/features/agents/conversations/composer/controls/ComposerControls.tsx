@@ -23,9 +23,9 @@ import {
   type ActionBarItem,
   type ActionBarMode,
   type ModelPickerSpeed,
-} from "@misty/ui";
-import { chooseMode } from "@/features/agents/plans/permission_mode";
-import type { EngineModeKind, EngineModeOption } from "@misty/work/engines/engine_modes";
+} from "@misty-ui/desktop";
+import { chooseMode } from "@/features/agents/plans/permissionMode";
+import type { EngineModeKind, EngineModeOption } from "@misty/work/engines/engineModes";
 import {
   effortLabel,
   effortNote,
@@ -34,15 +34,15 @@ import {
   shownModel,
   usablePick,
   type EngineModel,
-} from "@misty/work/engines/engine_models";
-import { engineModels } from "@/features/agents/engines/engines_api";
+} from "@misty/work/engines/engineModels";
+import { engineModels } from "@/features/agents/engines/enginesApi";
 import {
   useComposerChoices,
   useEngineLastModels,
   useModelEfforts,
   type ComposerChoices,
-} from "./composer_choices";
-import { chatEffort } from "./engine_options";
+} from "./composerChoices";
+import { chatEffort } from "./engineOptions";
 export {
   ProfilePickerControl,
   profilePickerItem,

@@ -13,12 +13,12 @@ import {
   Field,
   Input,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { chatWork, setChatLimit, type ChatLimit, type ChatWork } from "@misty/work/build/chats";
-import { useCurrentDeviceId } from "@/features/account/remote_devices";
-import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import { useCurrentDeviceId } from "@/features/account/remoteDevices";
+import type { BuildThread } from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
 import { failureText } from "@/desktop/shell/DesktopLayout/build-page/worktrees";
-import { chatHost, lookAtChat, useChatFacts } from "./chat_facts";
+import { chatHost, lookAtChat, useChatFacts } from "./chatFacts";
 
 const SAVE_AFTER_MS = 700;
 

@@ -10,10 +10,10 @@ import {
   RowTools,
   SecretField,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { Trash2 } from "lucide-react";
 import { machineVariables, setMachineHosts, setMachineVariable } from "@misty/work/build/machines";
-import { tellFailure, useMachineAction, useMachineRead, type MachineChat } from "./use_machine";
+import { tellFailure, useMachineAction, useMachineRead, type MachineChat } from "./useMachine";
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const HOST = /^(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{2,}$/;

@@ -1,12 +1,26 @@
-import { ChoiceRow, DiffBlock, RowGroup, SectionHeading, SwitchRow, type DiffColorScheme } from "@misty/ui-native";
+import {
+  ChoiceRow,
+  DiffBlock,
+  RowGroup,
+  SectionHeading,
+  SwitchRow,
+  type DiffColorScheme,
+} from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { View } from "react-native";
-import { useDiffLook } from "@/model/diff_look";
+import { useDiffLook } from "@/model/diffLook";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
-const colorNames: Record<DiffColorScheme, string> = { "red-green": "Green and red", "blue-orange": "Blue and orange" };
-const example = { path: "greeting.txt", before: "Good morning\nSee you at nine\n", after: "Good morning\nSee you at ten\n" };
+const colorNames: Record<DiffColorScheme, string> = {
+  "red-green": "Green and red",
+  "blue-orange": "Blue and orange",
+};
+const example = {
+  path: "greeting.txt",
+  before: "Good morning\nSee you at nine\n",
+  after: "Good morning\nSee you at ten\n",
+};
 
 /** How changes in files look, in a review, a commit, a pull request and an agent's steps. */
 export function DiffsScreen({ navigation }: NativeStackScreenProps<Pages, "Diffs">) {
@@ -14,7 +28,12 @@ export function DiffsScreen({ navigation }: NativeStackScreenProps<Pages, "Diffs
   return (
     <SettingsPage title="Diffs" onBack={navigation.goBack}>
       <RowGroup>
-        <SwitchRow label="Wrap long lines" line="Off, a long line scrolls sideways" on={wrap} onChange={(next) => useDiffLook.setState({ wrap: next })} />
+        <SwitchRow
+          label="Wrap long lines"
+          line="Off, a long line scrolls sideways"
+          on={wrap}
+          onChange={(next) => useDiffLook.setState({ wrap: next })}
+        />
         <SwitchRow
           label="Hide whitespace changes"
           line="Ignore changes to indentation and trailing spaces"
@@ -26,10 +45,17 @@ export function DiffsScreen({ navigation }: NativeStackScreenProps<Pages, "Diffs
         <SectionHeading title="Diff colors" />
         <RowGroup>
           {(Object.keys(colorNames) as DiffColorScheme[]).map((value) => (
-            <ChoiceRow key={value} label={colorNames[value]} selected={colors === value} onPress={() => useDiffLook.setState({ colors: value })} />
+            <ChoiceRow
+              key={value}
+              label={colorNames[value]}
+              selected={colors === value}
+              onPress={() => useDiffLook.setState({ colors: value })}
+            />
           ))}
         </RowGroup>
-        <View className="px-3 pt-3"><DiffBlock input={example} /></View>
+        <View className="px-3 pt-3">
+          <DiffBlock input={example} />
+        </View>
       </View>
     </SettingsPage>
   );

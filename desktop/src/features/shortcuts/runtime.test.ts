@@ -1,6 +1,6 @@
-import "@/setup/feature_seams_desktop";
-import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import "@/setup/featureSeamsDesktop";
+import { useSettingsStore } from "@/features/settings/preferences/useSettingsStore";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/useWorkspaceStore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchShortcutEvent, invokeShortcutCommand, registerShortcutHandler } from "./Runtime";
 import { detectShortcutPlatform } from "@/shared/shortcuts/bindings";

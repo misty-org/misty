@@ -16,7 +16,7 @@ import {
   SheetTitle,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
 import {
   buildRevisionDiffPreview,
@@ -24,7 +24,7 @@ import {
   useTeamEnvStore,
   type SpacePermissionHistoryEntry,
   type TeamHistoryPage,
-} from "./team_env_api";
+} from "./teamEnvApi";
 
 const PAGE_LABELS: Record<TeamHistoryPage, string> = {
   plain_policy: "Approval policy",

@@ -1,14 +1,18 @@
-import type { SignedBotRecord } from "@misty/work/bots/bot_card_types";
-import { publishOwnerBotMention, updateOwnerBotMention, type OwnerBotMention } from "@misty/work/bots/bots_api";
-import { BottomSheet, Button, Field, MessageText, Notice, Text } from "@misty/ui-native";
+import type { SignedBotRecord } from "@misty/work/bots/botCardTypes";
+import {
+  publishOwnerBotMention,
+  updateOwnerBotMention,
+  type OwnerBotMention,
+} from "@misty/work/bots/botsApi";
+import { BottomSheet, Button, Field, MessageText, Notice, Text } from "@misty-ui/mobile";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { authorOf } from "@/chats/Face";
-import { botDraftOf } from "@/model/bot_mentions";
-import { useChats, useMessage } from "@/model/chat_store";
-import { requirePresenceStepUp } from "@/model/presence_lock";
-import { ownerServer } from "@/model/owner_server";
+import { botDraftOf } from "@/model/botMentions";
+import { useChats, useMessage } from "@/model/chatStore";
+import { requirePresenceStepUp } from "@/model/presenceLock";
+import { ownerServer } from "@/model/ownerServer";
 import { useStore } from "@/model/store";
 
 /** A message that asked for the Bot, and the reply its owner reads and changes before anyone else sees it. */
@@ -42,7 +46,15 @@ export function MentionSheet({
   }, [chatId]);
   const written = useMemo(() => botDraftOf(chat, mention), [chat, mention]);
   const [taken, setTaken] = useState("");
-  if (mention && written && !written.live && written.text && taken !== mention.id && !reply && !mention.draft_body) {
+  if (
+    mention &&
+    written &&
+    !written.live &&
+    written.text &&
+    taken !== mention.id &&
+    !reply &&
+    !mention.draft_body
+  ) {
     setTaken(mention.id);
     setReply(written.text);
   }
@@ -54,7 +66,12 @@ export function MentionSheet({
       onClose();
     });
   const change = (edit: { status?: "dismissed"; draftBody?: string }) => (from: OwnerBotMention) =>
-    updateOwnerBotMention(ownerServer, { botId: bot.id, mentionId: from.id, expectedRevision: from.revision, ...edit });
+    updateOwnerBotMention(ownerServer, {
+      botId: bot.id,
+      mentionId: from.id,
+      expectedRevision: from.revision,
+      ...edit,
+    });
   const published = mention?.status === "published";
   return (
     <BottomSheet
@@ -105,7 +122,13 @@ export function MentionSheet({
     >
       <View className="gap-4 px-3 pb-1">
         <View className="rounded-xl bg-row-hover px-3.5 py-3">
-          {message ? <MessageText text={message.text} mentions={message.mentions.map((item) => item.name)} /> : <Text tone="muted">{message === null ? "The message was deleted." : "Opening the message"}</Text>}
+          {message ? (
+            <MessageText text={message.text} mentions={message.mentions.map((item) => item.name)} />
+          ) : (
+            <Text tone="muted">
+              {message === null ? "The message was deleted." : "Opening the message"}
+            </Text>
+          )}
         </View>
         {problem ? <Notice tone="error" message={problem} /> : null}
         {published ? (
@@ -119,7 +142,11 @@ export function MentionSheet({
           <Field
             multiline
             label="Reply"
-            hint={written?.live ? `${bot.name} is still writing. Only you see this until you publish it.` : "Only you see this until you publish it."}
+            hint={
+              written?.live
+                ? `${bot.name} is still writing. Only you see this until you publish it.`
+                : "Only you see this until you publish it."
+            }
             value={reply}
             onChangeText={setReply}
             className="min-h-28"

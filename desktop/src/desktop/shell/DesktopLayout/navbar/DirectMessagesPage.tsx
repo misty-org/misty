@@ -1,9 +1,9 @@
 import { Navigate } from "react-router-dom";
-import { EmptyState, PaneLoading } from "@misty/ui";
+import { EmptyState, PaneLoading } from "@misty-ui/desktop";
 import { useWorkspaceViewShown, type WorkspaceView } from "@/features/app-windows";
 import { spaceArtifactsPath, useSpacesStore, useWindowSpace } from "@/features/spaces";
 import { DirectMessagesPage as DirectMessages } from "@/features/spaces/sidebar";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 
 export default function DirectMessagesPage({ tab }: { tab: WorkspaceView }) {
   const space = useWindowSpace();

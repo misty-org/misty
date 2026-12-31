@@ -9,7 +9,7 @@ import {
   Switch,
   Text,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import type { ServiceInfo } from "@misty/workflows";
 import { ServiceIcon } from "@/desktop/shell/DesktopLayout/workflows/BlockIcon";
 import { AccountDialog } from "@/desktop/shell/DesktopLayout/workflows/fields/AccountDialog";
@@ -17,8 +17,8 @@ import {
   askHost,
   attempt,
   type Account,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
 import { Listing, Name, Quiet } from "./Listing";
 import { SignInTabs } from "./PlaceTabs";
 

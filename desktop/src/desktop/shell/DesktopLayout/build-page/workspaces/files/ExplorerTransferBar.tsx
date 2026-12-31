@@ -13,14 +13,14 @@ import {
   OptionSelect,
   OverflowFadeText,
   notify,
-} from "@misty/ui";
-import { confirmAction } from "@/shared/lib/confirm_action";
+} from "@misty-ui/desktop";
+import { confirmAction } from "@/shared/lib/confirmAction";
 import { filesAPI } from "@/features/agents";
 import {
   normalizeRepositoryPath,
   useRepositoryRegistry,
-} from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
-import { extractDroppedFilePaths, planCrossCheckoutTransfer } from "./explorer_transfers";
+} from "@/desktop/shell/DesktopLayout/build-page/repositoryRegistry";
+import { extractDroppedFilePaths, planCrossCheckoutTransfer } from "./explorerTransfers";
 
 export async function handleExplorerFileDrop(
   dataTransfer: DataTransfer,

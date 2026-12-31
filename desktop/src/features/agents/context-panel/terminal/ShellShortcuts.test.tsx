@@ -3,9 +3,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { useRef } from "react";
 import type { Terminal } from "@xterm/xterm";
 import { useSettingsStore } from "@/features/settings";
-import { terminalCommands } from "@/shared/shortcuts/terminal_commands";
+import { terminalCommands } from "@/shared/shortcuts/terminalCommands";
 import { deferred } from "@/tests/deferred";
-import { useShellShortcuts } from "./shell_shortcuts";
+import { useShellShortcuts } from "./shellShortcuts";
 
 function bindings(assign: Record<string, string> = {}, mac = true) {
   useSettingsStore.setState({

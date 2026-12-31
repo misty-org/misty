@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Columns3, Download, Plus, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Columns3, Download, Plus, Table2, Trash2, X } from "lucide-react";
 import {
   Button,
-  Checkbox,
   Dialog,
   DialogBody,
   DialogContent,
@@ -17,95 +16,28 @@ import {
   IconButton,
   Input,
   OptionSelect,
+  notify,
   PaneLoading,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  SearchField,
   Text,
-} from "@misty/ui";
-import { download, fileNameOf } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
+} from "@misty-ui/desktop";
+import { download, fileNameOf } from "@/desktop/shell/DesktopLayout/workflows/workflowFiles";
 import {
   askHost,
   attempt,
   onWorkflowEvent,
   type TableColumn,
   type TableInfo,
-} from "@/desktop/shell/DesktopLayout/workflows/workflow_host";
-import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflow_lists";
-import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
+} from "@/desktop/shell/DesktopLayout/workflows/workflowHost";
+import { useList } from "@/desktop/shell/DesktopLayout/workflows/workflowLists";
+import { openPlace } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
 import { writeCsv } from "./csv";
+import { arranged, readCell, type TableOrder, type TableRowData } from "./tableCells";
+import { TableGrid, type RowChange } from "./TableGrid";
 
-type Row = { id: string } & Record<string, unknown>;
-
-const cellText = (value: unknown) =>
-  value === null || value === undefined
-    ? ""
-    : typeof value === "object"
-      ? JSON.stringify(value)
-      : String(value);
-
-function readCell(text: string, type: TableColumn["type"]): unknown {
-  if (type === "text") return text;
-  if (!text.trim()) return null;
-  if (type === "number") {
-    const number = Number(text);
-    if (Number.isNaN(number)) throw new Error("That column holds numbers.");
-    return number;
-  }
-  if (type === "boolean") return /^(true|yes|1)$/i.test(text.trim());
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error("That column holds JSON.");
-  }
-}
-
-function Cell({
-  row,
-  column,
-  onSave,
-}: {
-  row: Row;
-  column: TableColumn;
-  onSave(value: unknown): void;
-}) {
-  const now = cellText(row[column.name]);
-  const [text, setText] = useState(now);
-  useEffect(() => setText(now), [now]);
-  if (column.type === "boolean")
-    return (
-      <Checkbox
-        aria-label={column.name}
-        checked={row[column.name] === true}
-        onCheckedChange={(on) => onSave(on === true)}
-      />
-    );
-  return (
-    <Input
-      aria-label={column.name}
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") setText(now);
-      }}
-      onBlur={() => {
-        if (text === now) return;
-        void attempt(async () => {
-          try {
-            onSave(readCell(text, column.type));
-          } catch (error) {
-            setText(now);
-            throw error;
-          }
-        });
-      }}
-    />
-  );
-}
+/** What some rows held before a change and hold after it. */
+type Step = { row: string; before: Record<string, unknown>; after: Record<string, unknown> }[];
+const mostSteps = 100;
 
 const types = [
   { value: "text", label: "Text" },
@@ -198,37 +130,48 @@ const pageSize = 200;
 export function TablePage({ id }: { id: string }) {
   const { items, problem, reload } = useList("tables");
   const table = items?.find((each) => each.id === id);
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<TableRowData[] | null>(null);
   const [total, setTotal] = useState(0);
   const [shown, setShown] = useState(pageSize);
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [columns, setColumns] = useState(false);
+  const [search, setSearch] = useState("");
+  const [order, setOrder] = useState<TableOrder | null>(null);
+  const past = useRef<Step[]>([]);
+  const future = useRef<Step[]>([]);
+  // A search and an order are for all of the rows, not only those that were read so far.
+  const everything = Boolean(search.trim()) || order !== null;
 
   const read = useCallback(async () => {
     const found = await attempt(async () => {
-      const all: Row[] = [];
+      const all: TableRowData[] = [];
       let count = 0;
       do {
-        const page = await askHost<{ rows: Row[]; total: number }>("table.rows", {
+        const page = await askHost<{ rows: TableRowData[]; total: number }>("table.rows", {
           table: id,
           from: all.length,
         });
         all.push(...page.rows);
         count = page.total;
         if (!page.rows.length) break;
-      } while (all.length < Math.min(shown, count));
+      } while (all.length < (everything ? count : Math.min(shown, count)));
       return { all, count };
     });
     if (!found) return;
     setRows(found.all);
     setTotal(found.count);
-  }, [id, shown]);
+  }, [id, shown, everything]);
   useEffect(() => {
     void read();
     return onWorkflowEvent((event) => {
       if (event.kind === "changed" && event.what === "table") void read();
     });
   }, [read]);
+
+  const arrangedRows = useMemo(
+    () => arranged(rows ?? [], table?.columns ?? [], search, order),
+    [rows, table?.columns, search, order],
+  );
 
   if (!table)
     return problem ? (
@@ -244,11 +187,90 @@ export function TablePage({ id }: { id: string }) {
       <PaneLoading label="Opening the table" />
     );
 
+  const write = (step: { row: string; data: Record<string, unknown> }[]) => {
+    const changed = new Map(step.map(({ row, data }) => [row, data]));
+    setRows((now) =>
+      (now ?? []).map((row) => (changed.has(row.id) ? { ...row, ...changed.get(row.id) } : row)),
+    );
+    void attempt(async () => {
+      try {
+        for (const { row, data } of step) await askHost("table.set", { table: id, row, data });
+      } catch (error) {
+        await read();
+        throw error;
+      }
+    });
+  };
+  const typeOf = new Map(table.columns.map(({ name, type }) => [name, type]));
+  const valuesOf = (data: RowChange["data"]) =>
+    Object.fromEntries(
+      Object.entries(data).map(([name, given]) => [
+        name,
+        "text" in given ? readCell(given.text, typeOf.get(name) ?? "text") : given.value,
+      ]),
+    );
+  const change = (changes: readonly RowChange[]) =>
+    void attempt(async () => {
+      const old = new Map((rows ?? []).map((row) => [row.id, row]));
+      const step: Step = changes.map(({ row, data }) => {
+        const after = valuesOf(data);
+        const before = Object.fromEntries(
+          Object.keys(after).map((name) => [name, old.get(row)?.[name] ?? null]),
+        );
+        return { row, before, after };
+      });
+      past.current = [...past.current.slice(1 - mostSteps), step];
+      future.current = [];
+      write(step.map(({ row, after }) => ({ row, data: after })));
+    });
+  const undo = () => {
+    const step = past.current.pop();
+    if (!step) return;
+    future.current.push(step);
+    write(step.map(({ row, before }) => ({ row, data: before })));
+  };
+  const redo = () => {
+    const step = future.current.pop();
+    if (!step) return;
+    past.current.push(step);
+    write(step.map(({ row, after }) => ({ row, data: after })));
+  };
+  const add = (made: readonly RowChange["data"][]) =>
+    void attempt(async () => {
+      await askHost("table.add", { table: id, rows: made.map(valuesOf) });
+    });
+  const drop = (gone: readonly string[]) =>
+    void attempt(async () => {
+      const kept = (rows ?? []).filter((row) => gone.includes(row.id));
+      await askHost("table.drop", { rows: gone });
+      setPicked((now) => now.filter((each) => !gone.includes(each)));
+      notify({
+        message: gone.length === 1 ? "1 row deleted" : `${gone.length} rows deleted`,
+        action: {
+          label: "Undo",
+          // They come back at the end, where new rows go.
+          onSelect: () =>
+            void attempt(() =>
+              askHost("table.add", {
+                table: id,
+                rows: kept.map((row) =>
+                  Object.fromEntries(
+                    table.columns
+                      .filter(({ name }) => row[name] !== undefined)
+                      .map(({ name }) => [name, row[name]]),
+                  ),
+                ),
+              }),
+            ),
+        },
+      });
+    });
+
   const saveAs = () =>
     void attempt(async () => {
-      const all: Row[] = [];
+      const all: TableRowData[] = [];
       for (;;) {
-        const page = await askHost<{ rows: Row[]; total: number }>("table.rows", {
+        const page = await askHost<{ rows: TableRowData[]; total: number }>("table.rows", {
           table: id,
           from: all.length,
         });
@@ -273,20 +295,17 @@ export function TablePage({ id }: { id: string }) {
               <Text size="control" weight="medium">
                 {table.name}
               </Text>
+              <SearchField
+                aria-label="Search the rows"
+                placeholder="Search the rows"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
             </>
           }
         >
           {picked.length ? (
-            <Button
-              variant="danger"
-              icon={Trash2}
-              onClick={() =>
-                void attempt(async () => {
-                  await askHost("table.drop", { rows: picked });
-                  setPicked([]);
-                })
-              }
-            >
+            <Button variant="danger" icon={Trash2} onClick={() => drop(picked)}>
               {picked.length === 1 ? "Delete 1 row" : `Delete ${picked.length} rows`}
             </Button>
           ) : null}
@@ -296,11 +315,7 @@ export function TablePage({ id }: { id: string }) {
           <Button variant="secondary" icon={Columns3} onClick={() => setColumns(true)}>
             Columns
           </Button>
-          <Button
-            variant="primary"
-            icon={Plus}
-            onClick={() => void attempt(() => askHost("table.add", { table: id, rows: [{}] }))}
-          >
+          <Button variant="primary" icon={Plus} onClick={() => add([{}])}>
             New row
           </Button>
         </FramedBar>
@@ -309,71 +324,35 @@ export function TablePage({ id }: { id: string }) {
       {!rows ? (
         <PaneLoading label="Opening the rows" />
       ) : !rows.length ? (
-        <EmptyState title="No rows yet" />
+        <EmptyState
+          icon={Table2}
+          title="No rows yet"
+          action={{ label: "New row", icon: Plus, onClick: () => add([{}]) }}
+        />
+      ) : !arrangedRows.length ? (
+        <EmptyState title="Nothing matches" />
       ) : (
-        <div className="misty-scrollbar-rounded h-full overflow-auto px-3 pb-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead aria-label="Pick" className="w-8" />
-                {table.columns.map(({ name }) => (
-                  <TableHead key={name}>{name}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={picked.includes(row.id) ? "selected" : undefined}
-                >
-                  <TableCell>
-                    <Checkbox
-                      aria-label="Pick this row"
-                      checked={picked.includes(row.id)}
-                      onCheckedChange={(on) =>
-                        setPicked(
-                          on === true
-                            ? [...picked, row.id]
-                            : picked.filter((each) => each !== row.id),
-                        )
-                      }
-                    />
-                  </TableCell>
-                  {table.columns.map((column) => (
-                    <TableCell key={column.name} className="min-w-40">
-                      <Cell
-                        row={row}
-                        column={column}
-                        onSave={(value) => {
-                          setRows((now) =>
-                            (now ?? []).map((each) =>
-                              each.id === row.id ? { ...each, [column.name]: value } : each,
-                            ),
-                          );
-                          void attempt(() =>
-                            askHost("table.set", {
-                              table: id,
-                              row: row.id,
-                              data: { [column.name]: value },
-                            }),
-                          );
-                        }}
-                      />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {rows.length < total ? (
-            <div className="flex justify-center pt-3">
+        <TableGrid
+          rows={arrangedRows}
+          columns={table.columns}
+          picked={picked}
+          onPicked={setPicked}
+          order={order}
+          onOrder={setOrder}
+          onColumns={() => setColumns(true)}
+          onChange={change}
+          onAdd={add}
+          onDelete={drop}
+          onUndo={undo}
+          onRedo={redo}
+          foot={
+            rows.length < total ? (
               <Button variant="quiet" onClick={() => setShown(rows.length + pageSize)}>
                 Show more
               </Button>
-            </div>
-          ) : null}
-        </div>
+            ) : null
+          }
+        />
       )}
       {columns ? <ColumnsDialog table={table} onClose={() => setColumns(false)} /> : null}
     </FramedPage>

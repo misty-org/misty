@@ -15,7 +15,7 @@ import {
   OverflowFadeText,
   RowActions,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   AppWindow,
   Brain,

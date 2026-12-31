@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useAgentPageGeometry } from "./use_agent_page_geometry";
+import { useAgentPageGeometry } from "./useAgentPageGeometry";
 
 const browser = vi.hoisted(() => ({
   hideAdoptedBrowserPage: vi.fn((_id: string, _grace?: number) => Promise.resolve()),

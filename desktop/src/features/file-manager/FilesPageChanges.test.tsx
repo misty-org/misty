@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answer, emit, refuse, sent } from "./tests/native";
 
-vi.mock("@/shared/platform/native_invoke", async () => ({
+vi.mock("@/shared/platform/nativeInvoke", async () => ({
   invoke: (await import("./tests/native")).invoke,
 }));
 vi.mock("@tauri-apps/api/webview", async () => (await import("./tests/native")).webview);
@@ -15,7 +15,7 @@ vi.mock("@tauri-apps/api/event", async () => ({
   listen: (await import("./tests/native")).webview.getCurrentWebview().listen,
 }));
 
-import { isMac } from "./key_labels";
+import { isMac } from "./keyLabels";
 import { entry, folders, openHome, page, readyFiles, row, when } from "./tests/FilesPageSetup";
 
 beforeEach(readyFiles);

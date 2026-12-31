@@ -1,2 +1,2 @@
-export type { SpaceRole } from "@misty/work/spaces/member_types";
-export type { MessageSpan } from "@misty/work/spaces/message_types";
+export type { SpaceRole } from "@misty/work/spaces/memberTypes";
+export type { MessageSpan } from "@misty/work/spaces/messageTypes";

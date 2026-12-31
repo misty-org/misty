@@ -1,4 +1,4 @@
-import { openExternalLink } from "@/shared/platform/open_external_link";
+import { openExternalLink } from "@/shared/platform/openExternalLink";
 import { BookOpen, Download, Layers, LogOut, RefreshCw } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { DesktopSettingsRow, DesktopSettingsSection } from "@/features/settings";
@@ -13,7 +13,7 @@ import {
   Text,
   Tooltip,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   ENGINE_DOCS_URLS,
   ENGINE_NAMES,
@@ -21,7 +21,7 @@ import {
   engineSpec,
   type EngineId,
 } from "@/features/engine-config/channels/engines";
-import { OTHER_AGENT_HELP } from "@misty/work/engines/engine_names";
+import { OTHER_AGENT_HELP } from "@misty/work/engines/engineNames";
 import { notifyCliConfigChanged } from "@/features/engine-config/channels/providers";
 import { geminiRequirement, geminiSignIn, supportedGemini } from "@/features/engine-config/gemini";
 import {
@@ -29,13 +29,13 @@ import {
   listenCliManageProgress,
   notifyCliManageChanged,
   type CliManageProgressEvent,
-} from "@/native/cli_manage";
+} from "@/native/cliManage";
 import { errorText } from "@/shared/lib/format";
 import type { CliVersionStatus } from "./api";
 import { CliVersionDialog } from "./CliVersionDialog";
 import { SignInButton } from "./SignInButton";
 import { SignInDialog } from "./SignInDialog";
-import { useCliVersionStatus } from "./use_cli_version_status";
+import { useCliVersionStatus } from "./useCliVersionStatus";
 
 function openDocs(url: string) {
   void openExternalLink(url).catch(() =>

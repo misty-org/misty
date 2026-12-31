@@ -1,7 +1,7 @@
-import { reportSystemError } from "@/shared/platform/system_errors";
+import { reportSystemError } from "@/shared/platform/systemErrors";
 import { useAuth } from "@/features/account";
 import { useEffect, useRef } from "react";
-import { useSpacesStore } from "./list/use_spaces_store";
+import { useSpacesStore } from "./list/useSpacesStore";
 
 let pendingRealtimeDisconnectTimer: number | null = null;
 

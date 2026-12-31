@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { OptionSelect, Text, type PullRequestThread } from "@misty/ui";
+import { OptionSelect, Text, type PullRequestThread } from "@misty-ui/desktop";
 import { ReviewDraftButtons } from "./ReviewDraftButtons";
 import {
   formatPullRequestThreadDraft,
   formatPullRequestThreadsDraft,
   type ReviewDraftMode,
-} from "./review_draft_prompts";
+} from "./reviewDraftPrompts";
 
 function threadPickerLabel(thread: PullRequestThread, index: number): string {
   const path = thread.path?.trim();

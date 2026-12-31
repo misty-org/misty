@@ -1,5 +1,5 @@
-import type { WorkspaceDraft, WorkspaceEntry } from "@misty/ui";
-import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import type { WorkspaceDraft, WorkspaceEntry } from "@misty-ui/desktop";
+import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/deviceSettingMap";
 import { useMemo } from "react";
 import { createHooks } from "@/shared/lib/seams";
 

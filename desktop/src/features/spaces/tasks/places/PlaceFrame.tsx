@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FramedBar, FramedPage, type FramedPageColumn } from "@misty/ui";
+import { FramedBar, FramedPage, type FramedPageColumn } from "@misty-ui/desktop";
 
 /** A page of the Tasks page that isn't a list of tasks: its header, then what it holds. */
 export function PlaceFrame({

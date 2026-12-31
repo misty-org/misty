@@ -9,7 +9,7 @@ import {
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { findNext, findPrevious, replaceAll, replaceNext } from "@codemirror/search";
-import { FindBar } from "@misty/ui";
+import { FindBar } from "@misty-ui/desktop";
 import {
   EDITOR_SEARCH_MATCH_LIMIT,
   EMPTY_EDITOR_SEARCH_MATCH_INFO,
@@ -27,9 +27,9 @@ import {
   SEED_SELECTION_MAX_CHARS,
   cancelIdle,
   requestIdle,
-} from "./editor_search";
+} from "./editorSearch";
 
-export type { EditorSearchDirection, EditorSearchFocusRequest } from "./editor_search";
+export type { EditorSearchDirection, EditorSearchFocusRequest } from "./editorSearch";
 
 interface EditorSearchPanelProps {
   view: EditorView | null;

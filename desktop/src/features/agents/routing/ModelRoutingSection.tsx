@@ -15,13 +15,13 @@ import {
   reorderIds,
   useConfirmDelete,
   usePointerReorder,
-} from "@misty/ui";
-import type { EngineModel } from "@misty/work/engines/engine_models";
-import { OFFERED_ENGINES, engineName } from "@misty/work/engines/engine_names";
-import { listEngineModels, useEnginesList } from "@/features/agents/engines/engines_api";
+} from "@misty-ui/desktop";
+import type { EngineModel } from "@misty/work/engines/engineModels";
+import { OFFERED_ENGINES, engineName } from "@misty/work/engines/engineNames";
+import { listEngineModels, useEnginesList } from "@/features/agents/engines/enginesApi";
 import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@/features/settings";
-import { accountProfilesAPI, type AccountProfileView } from "@/native/account_profiles";
-import { AUTO_WAIT_CAP_OPTIONS, formatWaitCapLabel } from "./limit_wait_store";
+import { accountProfilesAPI, type AccountProfileView } from "@/native/accountProfiles";
+import { AUTO_WAIT_CAP_OPTIONS, formatWaitCapLabel } from "./limitWaitStore";
 import {
   ROUTING_STEP_META,
   deleteRoutingTier,
@@ -39,7 +39,7 @@ import {
   type RoutingStepId,
   type RoutingTier,
   type SwitchBackPolicy,
-} from "./model_routing_store";
+} from "./modelRoutingStore";
 import { AddTierEntryDialog, TierNameDialog, type TierDialogState } from "./ModelRoutingDialogs";
 import { ModelRoutingTester } from "./ModelRoutingTester";
 import { ModelRoutingTierGroup } from "./ModelRoutingTierGroup";

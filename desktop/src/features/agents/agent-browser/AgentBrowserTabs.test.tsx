@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TabStrip } from "@misty/ui";
+import { TabStrip } from "@misty-ui/desktop";
 import { browserPageScope, useBrowserPages } from "./AgentBrowserTabs";
 import {
   addBrowserTab,
@@ -8,15 +8,15 @@ import {
   resetAgentBrowser,
   setBrowserExpanded,
   useAgentBrowser,
-} from "./agent_browser_store";
+} from "./agentBrowserStore";
 
 const host = vi.hoisted(() => ({ close: vi.fn(), external: vi.fn() }));
-vi.mock("@/features/agents/tabs/agent_tabs", () => ({
+vi.mock("@/features/agents/tabs/agentTabs", () => ({
   agentTab: () => ({ busy: 0 }),
   closeAgentTab: host.close,
 }));
 vi.mock("@/features/browser", () => ({ SiteIcon: () => null }));
-vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: host.external }));
+vi.mock("@/shared/platform/openExternalLink", () => ({ openSystemExternalLink: host.external }));
 
 function Header() {
   const pages = useBrowserPages("chat")!;

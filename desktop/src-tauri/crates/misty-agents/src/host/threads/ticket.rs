@@ -6,7 +6,7 @@ use misty_core::protocol::agent_runs::AgentRun;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::engine::adapter::NativeSession;
+use crate::engine::harness::NativeSession;
 use crate::engine::hosted::HostedSpec;
 use crate::engine::items::Attachment;
 use crate::engine::turn_runner::Caps;

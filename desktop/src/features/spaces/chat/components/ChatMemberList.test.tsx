@@ -31,16 +31,16 @@ vi.mock("@/features/agents", async (original) => ({
 vi.mock("@/features/spaces/roles/MemberRolesMenu", () => ({
   MemberRolesMenu: (props: { children: unknown }) => props.children,
 }));
-vi.mock("@/features/spaces/chat/sidebar/use_space_conversations", () => ({
+vi.mock("@/features/spaces/chat/sidebar/useSpaceConversations", () => ({
   useSpaceConversations: (spaceId: string) => ({
     conversations: spaceId ? conversations.value : [],
   }),
 }));
 
-import { useAccountPresence } from "@/shared/lib/account_presence";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useVoicePresence } from "@/features/spaces/list/voice_presence";
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
+import { useAccountPresence } from "@/shared/lib/accountPresence";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useVoicePresence } from "@/features/spaces/list/voicePresence";
+import { useSpaceRolesStore } from "@/features/spaces/roles/useSpaceRoles";
 import { ChatMemberList } from "./ChatMemberList";
 
 const space = { id: "sp", name: "Crew", role: "member" } as unknown as Space;

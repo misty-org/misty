@@ -1,13 +1,13 @@
 import { accountAPI } from "@/features/account/api/api";
-import type { AccountMeResponse } from "@/features/account/api/account_types";
-import { useAccountBannerUrl } from "@/features/account/hooks/use_account_banner_url";
+import type { AccountMeResponse } from "@/features/account/api/accountTypes";
+import { useAccountBannerUrl } from "@/features/account/hooks/useAccountBannerUrl";
 import { BannerDialog } from "@/features/account/profile/BannerDialog";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
-import { Button, Surface, useNotice } from "@misty/ui";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { Button, Surface, useNotice } from "@misty-ui/desktop";
 import { useState } from "react";
 import { DesktopSettingsRow as Row } from "@/features/settings";
-import { pickFile } from "@/shared/lib/file_pick";
-import { PICTURE_TYPES } from "@/shared/lib/square_png";
+import { pickFile } from "@/shared/lib/filePick";
+import { PICTURE_TYPES } from "@/shared/lib/squarePng";
 
 export function AccountBannerRow({ account }: { account: AccountMeResponse }) {
   const [file, setFile] = useState<File | null>(null);

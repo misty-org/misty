@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -16,12 +17,37 @@ import {
   TableRow,
   Text,
   type FramedPageColumn,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 
 export interface Column<Item> {
   title: string;
   /** What it shows. The first column opens the row. */
   show(item: Item): ReactNode;
+  /** What its rows are put in order by, when its title is pressed. */
+  sort?(item: Item): string | number;
+}
+
+/** The items in the order of the column that was pressed last; first up, then down, then as they came. */
+function useSorted<Item>(items: readonly Item[] | undefined, columns: readonly Column<Item>[]) {
+  const [order, setOrder] = useState<{ title: string; down: boolean } | null>(null);
+  const by = columns.find(({ title }) => title === order?.title)?.sort;
+  const sorted = useMemo(() => {
+    if (!items || !by) return items;
+    const compare = (a: Item, b: Item) => {
+      const [one, other] = [by(a), by(b)];
+      return typeof one === "number" && typeof other === "number"
+        ? one - other
+        : String(one).localeCompare(String(other), undefined, { numeric: true });
+    };
+    return items.toSorted((a, b) => (order?.down ? compare(b, a) : compare(a, b)));
+    // A column's `sort` is made anew on every render, but only its title says which one it is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, order]);
+  const press = (title: string) =>
+    setOrder((now) =>
+      now?.title !== title ? { title, down: false } : now.down ? null : { title, down: true },
+    );
+  return { sorted, order, press };
 }
 
 /** One of the page's lists as a table: a search, its buttons, then a row for each thing. */
@@ -64,6 +90,7 @@ export function Listing<Item extends { id: string }>({
   /** Stands in place of the table. */
   body?: ReactNode;
 }) {
+  const { sorted, order, press } = useSorted(items, columns);
   return (
     <FramedPage
       end={end}
@@ -109,14 +136,33 @@ export function Listing<Item extends { id: string }>({
           <Table>
             <TableHeader>
               <TableRow>
-                {columns.map((column) => (
-                  <TableHead key={column.title}>{column.title}</TableHead>
-                ))}
+                {columns.map(({ title: name, sort }) => {
+                  const own = order?.title === name ? order : null;
+                  return (
+                    <TableHead
+                      key={name}
+                      aria-sort={own ? (own.down ? "descending" : "ascending") : undefined}
+                    >
+                      {sort ? (
+                        <Pressable
+                          wash="text"
+                          className="flex items-center gap-1"
+                          onClick={() => press(name)}
+                        >
+                          {name}
+                          {own ? own.down ? <ArrowDown /> : <ArrowUp /> : null}
+                        </Pressable>
+                      ) : (
+                        name
+                      )}
+                    </TableHead>
+                  );
+                })}
                 {menu ? <TableHead aria-label="Actions" /> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((item) => (
+              {(sorted ?? items).map((item) => (
                 <TableRow
                   key={item.id}
                   className="group/row"

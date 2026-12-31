@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as UiModule from "@misty/ui";
+import type * as UiModule from "@misty-ui/desktop";
 
 type Notice = { message: string; action?: { label: string; onSelect(): void } };
 
@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
 }));
 
-vi.mock("@misty/ui", async (original) => ({
+vi.mock("@misty-ui/desktop", async (original) => ({
   ...(await original<typeof UiModule>()),
   notify: mocks.notify,
   useNotice: (show: boolean, options: Notice) => {
@@ -32,28 +32,28 @@ vi.mock("@misty/ui", async (original) => ({
 }));
 vi.mock("@/features/account/api/api", () => ({ accountAPI: mocks.api }));
 vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/lib/file_pick", () => ({ pickFile: mocks.pickFile }));
-vi.mock("@/features/account/hooks/use_account_avatar_url", () => ({
+vi.mock("@/shared/lib/filePick", () => ({ pickFile: mocks.pickFile }));
+vi.mock("@/features/account/hooks/useAccountAvatarUrl", () => ({
   useAccountAvatarUrl: (id?: string, version?: number) => (id && version ? "blob:face" : ""),
   seedAccountAvatar: vi.fn(),
 }));
-vi.mock("@/features/account/sessions/use_account_store", () => ({
+vi.mock("@/features/account/sessions/useAccountStore", () => ({
   accountFetchBanner: mocks.banner,
   accountFetchAvatar: () => new Promise(() => undefined),
 }));
-vi.mock("@/features/account/setup/server_setup", () => ({ openSignInSheet: mocks.signIn }));
+vi.mock("@/features/account/setup/serverSetup", () => ({ openSignInSheet: mocks.signIn }));
 vi.mock("@/features/account/profile/BannerDialog", () => ({
   BannerDialog: ({ file }: { file: File | null }) =>
     file ? <div role="dialog" aria-label={`Banner ${file.name}`} /> : null,
 }));
 
-import { AuthContext } from "@/features/account/sessions/auth_state";
-import type { AuthContextValue } from "@/features/account/sessions/auth_session";
-import { useUserStore } from "@/features/account/sessions/use_user_store";
-import { useDeviceApprovalStore } from "@/features/account/devices/device_approval_store";
+import { AuthContext } from "@/features/account/sessions/authState";
+import type { AuthContextValue } from "@/features/account/sessions/authSession";
+import { useUserStore } from "@/features/account/sessions/useUserStore";
+import { useDeviceApprovalStore } from "@/features/account/devices/deviceApprovalStore";
 import { AccountRemovalSection, AccountSection } from "./AccountSection";
 import { SessionsSection } from "./SessionsSection";
-import { useSessionsStore } from "./sessions_store";
+import { useSessionsStore } from "./sessionsStore";
 
 const account = {
   id: "u1",

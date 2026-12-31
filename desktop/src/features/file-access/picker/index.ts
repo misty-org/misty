@@ -1,2 +1,2 @@
-export type { MistyPickerSource } from "./misty_picker_options";
+export type { MistyPickerSource } from "./mistyPickerOptions";
 export { FileNameIcon } from "./FileNameIcon";

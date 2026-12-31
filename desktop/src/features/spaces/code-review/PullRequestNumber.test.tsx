@@ -9,7 +9,10 @@ vi.mock("@/shared/shortcuts/bindings", async (original) => ({
   detectShortcutPlatform: () => "macos",
 }));
 vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
-vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: vi.fn() }));
+vi.mock("@misty-ui/desktop", async (original) => ({
+  ...(await original<object>()),
+  notify: vi.fn(),
+}));
 
 const dispatch = (event: KeyboardEvent) => dispatchShortcutEvent(event);
 beforeEach(() => {

@@ -14,7 +14,7 @@ vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
   spacesAPI: apiMocks,
 }));
 
-import { useSpaceConversationChat } from "./use_space_conversation_chat";
+import { useSpaceConversationChat } from "./useSpaceConversationChat";
 
 let latest: ReturnType<typeof useSpaceConversationChat>;
 

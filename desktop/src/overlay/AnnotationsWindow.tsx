@@ -9,9 +9,9 @@ import {
   type ScreenAnnotationGlow,
   type ScreenAnnotationItem,
   type UserStroke,
-} from "@misty/ui";
-import { buddyAPI } from "@/features/buddy/buddy_api";
-import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddy_controls";
+} from "@misty-ui/desktop";
+import { buddyAPI } from "@/features/buddy/buddyApi";
+import { buddyControls, type BuddySnapshot } from "@/features/buddy/buddyControlsHelpers";
 import { applyCachedAppTheme } from "@/features/settings";
 
 document.documentElement.dataset.view = "annotations";

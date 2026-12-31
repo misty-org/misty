@@ -294,7 +294,14 @@ fn route(payload: &Value) {
             let tool = data["tool"].as_str().unwrap_or("");
             let message = data["message"].as_str().unwrap_or("");
             if let Some(wire) = data["toolUseId"].as_str() {
-                close_tool(run_id, Some(wire), tool, Some(message.to_string()), None);
+                close_tool(
+                    run_id,
+                    Some(wire),
+                    tool,
+                    Some(message.to_string()),
+                    None,
+                    &[],
+                );
             }
             let text = if message.is_empty() {
                 format!("{tool} was refused.")
@@ -328,10 +335,13 @@ fn route(payload: &Value) {
                     "questions": cards,
                 }),
             );
-            send_to(
-                run_id,
-                json!({ "type": "assistant.status", "phase": "awaiting_input" }),
-            );
+            // The agent goes on without an answer to some questions.
+            if data["goesOn"] != true {
+                send_to(
+                    run_id,
+                    json!({ "type": "assistant.status", "phase": "awaiting_input" }),
+                );
+            }
         }
         "waiting" => send_to(
             run_id,
@@ -555,7 +565,20 @@ fn message(run_id: &str, data: &Value) {
         }
         (true, Some(result)) => {
             let failed = result_failed(result);
-            close_tool(run_id, wire.as_deref(), &name, failed, Some(result));
+            let pictures: Vec<String> = data["pictures"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|path| path.as_str().map(str::to_owned))
+                .collect();
+            close_tool(
+                run_id,
+                wire.as_deref(),
+                &name,
+                failed,
+                Some(result),
+                &pictures,
+            );
         }
     }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { CloudOff, Library } from "lucide-react";
 import {
   CollectionItems,
   CollectionPage,
@@ -12,22 +13,23 @@ import {
   PaneLoading,
   type CollectionItem,
   type LibraryCreateItem,
-} from "@misty/ui";
-import { libraryMatches, updatedSince } from "@misty/work/files/library_list";
+} from "@misty-ui/desktop";
+import { libraryMatches, updatedSince } from "@misty/work/files/libraryList";
+import { openMigrationModal } from "@/features/migrations";
 import {
   artifactVersionsText,
   formatArtifactBytes,
   formatArtifactRelativeDate,
   sortArtifacts,
-} from "@/features/spaces/artifacts/artifact_kinds";
-import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { useArtifactThumbs } from "@/features/spaces/artifacts/use_artifact_content";
-import { prefetchLibraryArtifact, warmLibraryKind } from "./library_warmup";
+} from "@/features/spaces/artifacts/artifactKinds";
+import type { Artifact } from "@/features/spaces/artifacts/artifactTypes";
+import { useArtifactThumbs } from "@/features/spaces/artifacts/useArtifactContent";
+import { prefetchLibraryArtifact, warmLibraryKind } from "./libraryWarmup";
 import { useLibrary } from "./LibraryProvider";
 import { ItemIcon, ItemMenu } from "./LibraryMenus";
 import { LibrarySelectionBar } from "./LibrarySelectionBar";
-import { ALL, type HomeView, type Section } from "./library_home_view";
-import { isShared, kindName, kindOf, titleOf } from "./library_shelf";
+import { ALL, type HomeView, type Section } from "./libraryHomeView";
+import { isShared, kindName, kindOf, titleOf } from "./libraryShelf";
 
 function useCards(items: Artifact[]) {
   const { shelf, nameOf, open } = useLibrary();
@@ -178,10 +180,22 @@ export function LibraryHome({ home }: { home: HomeView }) {
   );
   const createItems: LibraryCreateItem[] = [
     {
+      kind: "page",
+      label: "Note",
+      onCreate: () => start("page", { shared: false }),
+      onPrepare: () => void warmLibraryKind("page"),
+    },
+    {
       kind: "docs",
-      label: "Docs",
+      label: "Doc",
       onCreate: () => start("docs", { shared: false }),
       onPrepare: () => void warmLibraryKind("docs"),
+    },
+    {
+      kind: "sheets",
+      label: "Sheet",
+      onCreate: () => start("sheets", { shared: false }),
+      onPrepare: () => void warmLibraryKind("sheets"),
     },
     {
       kind: "slides",
@@ -190,22 +204,16 @@ export function LibraryHome({ home }: { home: HomeView }) {
       onPrepare: () => void warmLibraryKind("slides"),
     },
     {
-      kind: "sheets",
-      label: "Sheets",
-      onCreate: () => start("sheets", { shared: false }),
-      onPrepare: () => void warmLibraryKind("sheets"),
+      kind: "whiteboard",
+      label: "Whiteboard",
+      onCreate: () => start("whiteboard", { shared: false }),
+      onPrepare: () => void warmLibraryKind("whiteboard"),
     },
     {
       kind: "notebook",
       label: "Notebook",
       onCreate: () => start("notebook", { shared: false }),
       onPrepare: () => void warmLibraryKind("page"),
-    },
-    {
-      kind: "whiteboard",
-      label: "Whiteboard",
-      onCreate: () => start("whiteboard", { shared: false }),
-      onPrepare: () => void warmLibraryKind("whiteboard"),
     },
   ];
 
@@ -214,7 +222,8 @@ export function LibraryHome({ home }: { home: HomeView }) {
   if (!loaded)
     return error ? (
       <ErrorState
-        title="The library couldn't load"
+        icon={CloudOff}
+        title="The library couldn’t load"
         line={error}
         action={{ label: "Try again", variant: "secondary", onClick: retry }}
       />
@@ -232,15 +241,33 @@ export function LibraryHome({ home }: { home: HomeView }) {
     return (
       <CollectionPage>
         {showCreate ? <LibraryCreateShelf items={createItems} /> : null}
-        <EmptyState
-          title={
-            show === "shared"
-              ? "Nothing shared yet"
-              : show === "private"
-                ? "Nothing private yet"
-                : "Nothing in your library yet"
-          }
-        />
+        <div className="flex min-h-0 flex-1">
+          <EmptyState
+            icon={showCreate ? Library : undefined}
+            title={
+              show === "shared"
+                ? "Nothing shared yet"
+                : show === "private"
+                  ? "Nothing private yet"
+                  : "Nothing in your library yet"
+            }
+            explain={showCreate}
+            line={
+              showCreate
+                ? "Start with a page, document, or notebook above, or bring in existing notes."
+                : undefined
+            }
+            action={
+              showCreate
+                ? {
+                    label: "Import notes",
+                    variant: "secondary",
+                    onClick: () => openMigrationModal("library"),
+                  }
+                : undefined
+            }
+          />
+        </div>
       </CollectionPage>
     );
   }
@@ -248,7 +275,7 @@ export function LibraryHome({ home }: { home: HomeView }) {
   if (!items.length) {
     return (
       <CollectionPage>
-        <EmptyState title="No items match" line="Try another search or filter." />
+        <EmptyState title="No items match" explain line="Try another search or filter." />
       </CollectionPage>
     );
   }

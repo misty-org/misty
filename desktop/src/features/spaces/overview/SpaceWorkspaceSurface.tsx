@@ -3,14 +3,14 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/account";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
 import type { WorkspaceView } from "@/features/app-windows/core";
-import { EmptyState, ErrorState, PaneLoading, Surface } from "@misty/ui";
+import { EmptyState, ErrorState, PaneLoading, Surface } from "@misty-ui/desktop";
 import { NoSpaces } from "@/features/spaces/create/NoSpaces";
 import { SpaceSectionView } from "./SpaceSectionView";
 import { windowSpace } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { defaultSpaceRoute } from "@/features/spaces/routes/default_space_route";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { useSpaceRoute } from "@/features/spaces/routes/space_route";
+import { defaultSpaceRoute } from "@/features/spaces/routes/defaultSpaceRoute";
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useSpaceRoute } from "@/features/spaces/routes/spaceRoute";
 import { SpacePageShortcuts } from "@/features/spaces/components/SpacePageShortcuts";
 export function SpaceWorkspaceSurface({ tab }: { tab: WorkspaceView }) {
   const { user } = useAuth();

@@ -17,25 +17,25 @@ import { useCallback, useEffect, useMemo, useState, type RefObject } from "react
 import type { WorkspaceView } from "@/features/app-windows";
 import { openSettings } from "@/features/settings";
 import { spaceNavigationName, useWindowSpace } from "@/features/spaces";
-import { CommandPalette, Separator, Text } from "@misty/ui";
+import { CommandPalette, Separator, Text } from "@misty-ui/desktop";
 import {
   openWorkspaceRoute,
   openWorkspaceRouteIn,
-} from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+} from "@/desktop/shell/DesktopLayout/navbar/spaceNavigation";
 import { matchScore } from "@/features/search";
 import {
   parseInitialFilter,
   SearchControls,
   type FilterKind,
 } from "@/features/search/SearchControls";
-import { grouped } from "@misty/work/search/search_groups";
+import { grouped } from "@misty/work/search/searchGroups";
 import { icon } from "./SearchIcons";
-import { usePinnedCommands, useSearchDialog, useSearchUses } from "./search_store";
-import type { OpenIn, SearchDrilldown, SearchHit, SearchKind } from "./search_types";
+import { usePinnedCommands, useSearchDialog, useSearchUses } from "./searchStore";
+import type { OpenIn, SearchDrilldown, SearchHit, SearchKind } from "./searchTypes";
 import { useSearchHits } from "./UseSearchHits";
-import { useSearchPlaces } from "./search_places";
+import { useSearchPlaces } from "./searchPlaces";
 import { SearchKeys, SearchResults, type HitAction } from "./SearchResults";
-import { useQuickOpenInteraction, useRecentTabShortcuts, type QuickOpenSource } from "./quick_open";
+import { useQuickOpenInteraction, useRecentTabShortcuts, type QuickOpenSource } from "./quickOpen";
 
 const splits: { place: OpenIn; label: string; key: string; Icon: LucideIcon }[] = [
   { place: "right", label: "Split right", key: "→", Icon: PanelRight },
@@ -86,10 +86,7 @@ export function SearchBody({
   const text = raw.trim();
   const kind: SearchKind = scope ? "files" : (filter ?? "all");
   const typed = text.length > 0;
-  const query = useMemo(
-    () => ({ text, kind: filter ?? undefined }),
-    [text, filter],
-  );
+  const query = useMemo(() => ({ text, kind: filter ?? undefined }), [text, filter]);
 
   const openRoute = useCallback(
     (route: string) => {
@@ -161,9 +158,10 @@ export function SearchBody({
     return localFiles.hits.length ? [...localFiles.hits, ...everything.hits] : everything.hits;
   }, [drilldownHits, scopedHits, localFiles.hits, everything.hits]);
 
-  const waiting = drilldownHits || scopedHits
-    ? false
-    : everything.waiting || localFiles.waiting || personalFiles.waiting;
+  const waiting =
+    drilldownHits || scopedHits
+      ? false
+      : everything.waiting || localFiles.waiting || personalFiles.waiting;
 
   const groups = useMemo<[string, SearchHit[]][]>(() => {
     if (drilldown) {
@@ -176,7 +174,17 @@ export function SearchBody({
       return everything.zeroGroups;
     }
     return grouped(hits, kind, typed);
-  }, [drilldown, drilldownHits, scope, scopedHits, launching, everything.zeroGroups, hits, kind, typed]);
+  }, [
+    drilldown,
+    drilldownHits,
+    scope,
+    scopedHits,
+    launching,
+    everything.zeroGroups,
+    hits,
+    kind,
+    typed,
+  ]);
 
   const startDrilldown = (next: SearchDrilldown) => {
     setDrilldown(next);

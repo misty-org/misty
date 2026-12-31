@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
+import { useSettingsStore } from "@/features/settings/preferences/useSettingsStore";
 import { registerPreferenceWriter } from "./bridge";
 import {
   effectiveValues,
@@ -7,7 +7,7 @@ import {
   initialPreferencesState,
   savedPreferencesState,
   type DevicePreferencesState,
-} from "./setting_resolution";
+} from "./settingResolution";
 import { mutateState, readState } from "./persistence";
 import {
   resolvedSignature,
@@ -16,7 +16,7 @@ import {
   type Context,
   type DevicePreferencesStore,
   type PendingEdit,
-} from "./store_types";
+} from "./storeTypes";
 
 let context: Context | null = null,
   epoch = 0;

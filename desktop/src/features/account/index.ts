@@ -3,21 +3,21 @@ export { AccountClosingNotice } from "./notices/AccountClosingNotice";
 export { AccountSuspendedNotice } from "./notices/AccountSuspendedNotice";
 export { ServerAlertsNotice } from "./notices/ServerAlertsNotice";
 export { ConfirmThisDevice } from "./settings/DeviceConfirmationDialog";
-export { readHostRemoteControlAudit, setHostRemoteControl } from "./devices/host_remote_control";
-export * from "./hooks/use_account_avatar_url";
-export * from "./hooks/use_account_banner_url";
+export { readHostRemoteControlAudit, setHostRemoteControl } from "./devices/hostRemoteControl";
+export * from "./hooks/useAccountAvatarUrl";
+export * from "./hooks/useAccountBannerUrl";
 export * from "./hooks/UseAccountPictureEditor";
 export { BannerDialog } from "./profile/BannerDialog";
 export { default as RegisterPage } from "./pages/RegisterPage";
-export { SavedAccountSessionUnavailableError } from "./sessions/session_errors";
+export { SavedAccountSessionUnavailableError } from "./sessions/sessionErrors";
 export { default as SignInPage } from "./pages/SignInPage";
-export * from "./sessions/account_events";
-export * from "./sessions/use_account_store";
-export * from "./sessions/use_auth_token_store";
-export * from "./sessions/use_user_store";
+export * from "./sessions/accountEvents";
+export * from "./sessions/useAccountStore";
+export * from "./sessions/useAuthTokenStore";
+export * from "./sessions/useUserStore";
 export { SignInSheet } from "./sign-in-sheet/SignInSheet";
 export { openSignOutSheet } from "./sign-in-sheet/SignOutSheet";
-export { openSignInSheet, useSignInSheetStore } from "./sign-in-sheet/sign_in_sheet_store";
+export { openSignInSheet, useSignInSheetStore } from "./sign-in-sheet/signInSheetStore";
 
 export { useNativeSessionStore } from "./native-session";
 
@@ -39,7 +39,7 @@ export {
   type CurrentDeviceConfirmationResponse,
   type OwnerBotTrustSummary,
   type RemoveDeviceResult,
-} from "./api/device_trust";
+} from "./api/deviceTrust";
 export { ThisComputerSection } from "./settings/ThisComputerSection";
 export { SessionsSection } from "./settings/SessionsSection";
 export {
@@ -49,7 +49,7 @@ export {
   sendHostRequest,
   useHostsStore,
   useRemoteDevicesStore,
-} from "./devices/remote_control";
+} from "./devices/remoteControl";
 export type {
   HostChangesResult,
   HostEngineSession,
@@ -59,13 +59,13 @@ export type {
   HostSubscribeInitial,
   HostTerminalInfo,
   TerminalStreamEvent,
-} from "@misty/work/host/host_types";
+} from "@misty/work/host/hostTypes";
 export {
   isComputerPlatform,
   listUnifiedDevices,
   toUnifiedDevice,
   type UnifiedDevice,
-} from "./devices/device_compatibility";
+} from "./devices/deviceCompatibility";
 export {
   hostAnswerApproval,
   hostAttachTerminal,
@@ -78,17 +78,17 @@ export {
   hostTransport,
   hostTransportPort,
   relayHostTransport,
-} from "./devices/host_transport";
+} from "./devices/hostTransport";
 export { TwoFactorSection } from "./settings/TwoFactorSection";
 export { DeviceApprovalDialog } from "./devices/DeviceApprovalDialog";
-export { openDeviceApproval } from "./devices/device_approval_store";
+export { openDeviceApproval } from "./devices/deviceApprovalStore";
 export {
   deviceCodeFromLink,
   deviceCodePlaceholder,
   formatDeviceCode,
   isDeviceCode,
-} from "./devices/device_code";
-export { deviceSignInAPI, type DeviceSignInStart } from "./devices/device_sign_in_api";
+} from "./devices/deviceCode";
+export { deviceSignInAPI, type DeviceSignInStart } from "./devices/deviceSignInApi";
 export {
   pairVerificationDigits,
   phonePairingAPI,
@@ -97,22 +97,22 @@ export {
   type PhonePairingOffer,
   type PhonePairingState,
   type PhonePairingStatus,
-} from "./devices/phone_pairing";
-export { useSessionsStore } from "./settings/sessions_store";
+} from "./devices/phonePairing";
+export { useSessionsStore } from "./settings/sessionsStore";
 export { DevicePreferencesBridge } from "./DevicePreferencesBridge";
 export { SecurityNotices } from "./SecurityNotices";
-export { accountResets, deviceDataErasers } from "./account_seams";
+export { accountResets, deviceDataErasers } from "./accountSeams";
 
 export { default as SignInForm } from "./components/SignInForm";
 export { default as OwnerCodeForm } from "./components/OwnerCodeForm";
-export { useFinishSignIn } from "./sign-in-sheet/use_finish_sign_in";
-export { parseServerAddress, serverHost } from "./setup/server_address";
-export { useSetupStore } from "./setup/use_setup_store";
+export { useFinishSignIn } from "./sign-in-sheet/useFinishSignIn";
+export { parseServerAddress, serverHost } from "./setup/serverAddress";
+export { useSetupStore } from "./setup/useSetupStore";
 
-export { deliverGoogleSignInCode } from "./google/google_sign_in_code";
-export { notifyAccountScopeReset } from "./sessions/account_store";
-export { openSetupDeepLink } from "./setup/setup_links";
-export { openOnWebsite } from "./open_on_website";
+export { deliverGoogleSignInCode } from "./google/googleSignInCode";
+export { notifyAccountScopeReset } from "./sessions/accountStore";
+export { openSetupDeepLink } from "./setup/setupLinks";
+export { openOnWebsite } from "./openOnWebsite";
 export { AccountAvatar, useAccountFace } from "./AccountAvatar";
-export { emailName, initialsForProfile, settingsFallbackRoute } from "./account_menu_text";
+export { emailName, initialsForProfile, settingsFallbackRoute } from "./accountMenuText";
 export { accountAPI } from "./api/api";

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { RenameItemDialog, useConfirmDelete } from "@misty/ui";
+import { RenameItemDialog, useConfirmDelete } from "@misty-ui/desktop";
 import type { Conflict, Failure, Plan, PutBackDoubt, Resolution } from "@/features/file-access";
-import { forgetFailedSignIn, useFailedSignIn } from "@/features/file-manager/settings/sign_ins";
+import { forgetFailedSignIn, useFailedSignIn } from "@/features/file-manager/settings/signIns";
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArrangeDialog, type ArrangeAsk } from "./ArrangeDialog";
 import { AttributesDialog } from "./AttributesDialog";

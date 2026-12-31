@@ -12,17 +12,40 @@ import {
   type DocumentPlace,
   type PageRules,
   type PermissionDocument,
-} from "@misty/work/permissions/page_rules";
-import { ActionSheet, BottomSheet, ChoiceGroup, Field, GroupRow, Notice, RowGroup, SwitchRow, Text } from "@misty/ui-native";
+} from "@misty/work/permissions/pageRules";
+import {
+  ActionSheet,
+  BottomSheet,
+  ChoiceGroup,
+  Field,
+  GroupRow,
+  Notice,
+  RowGroup,
+  SwitchRow,
+  Text,
+} from "@misty-ui/mobile";
 import { useState } from "react";
 import { View } from "react-native";
-import { usePermissions } from "@/model/permission_store";
+import { usePermissions } from "@/model/permissionStore";
 
 export type Edit = (edit: (rules: PageRules) => PageRules) => void;
 
-type Rule = { label: string; line?: string; value: string; words: Record<string, string>; options: readonly string[]; onPick: (value: string) => void };
+type Rule = {
+  label: string;
+  line?: string;
+  value: string;
+  words: Record<string, string>;
+  options: readonly string[];
+  onPick: (value: string) => void;
+};
 
-const choiceRule = (label: string, line: string | undefined, value: Choice, onPick: (choice: Choice) => void, words = choiceWords): Rule => ({
+const choiceRule = (
+  label: string,
+  line: string | undefined,
+  value: Choice,
+  onPick: (choice: Choice) => void,
+  words = choiceWords,
+): Rule => ({
   label,
   line,
   value,
@@ -39,9 +62,17 @@ export function PageRuleRows({ document, onEdit }: { document: PermissionDocumen
   const all: Rule[] = [
     choiceRule("Read", words.read, rules.read, (read) => onEdit((now) => ({ ...now, read }))),
     ...Object.entries(words.groups).map(([group, { label, line }]) =>
-      choiceRule(label, line, rules.change[group] ?? "ask", (choice) => onEdit((now) => ({ ...now, change: { ...now.change, [group]: choice } }))),
+      choiceRule(label, line, rules.change[group] ?? "ask", (choice) =>
+        onEdit((now) => ({ ...now, change: { ...now.change, [group]: choice } })),
+      ),
     ),
-    choiceRule("Share outside", "Put something from here in another Space, or send it out of Misty.", rules.share_outside, (share_outside) => onEdit((now) => ({ ...now, share_outside })), shareWords),
+    choiceRule(
+      "Share outside",
+      "Put something from here in another Space, or send it out of Misty.",
+      rules.share_outside,
+      (share_outside) => onEdit((now) => ({ ...now, share_outside })),
+      shareWords,
+    ),
     {
       label: "Most changes",
       value: String(rules.changes_per_hour),
@@ -79,7 +110,11 @@ export function PageRuleRows({ document, onEdit }: { document: PermissionDocumen
         open={open}
         onClose={() => setOpen(false)}
         title={picked.label}
-        rows={picked.options.map((option) => ({ label: picked.words[option] ?? option, selected: option === picked.value, onPress: () => option !== picked.value && picked.onPick(option) }))}
+        rows={picked.options.map((option) => ({
+          label: picked.words[option] ?? option,
+          selected: option === picked.value,
+          onPress: () => option !== picked.value && picked.onPick(option),
+        }))}
       />
     </>
   );
@@ -129,7 +164,19 @@ const placeParts = [
 ] as const;
 
 /** The rules of one channel, team, page or shared workspace, which can only be stricter. */
-export function PlaceRuleSheet({ spaceId, document, place: given, onEdit, onClose }: { spaceId: string; document: PermissionDocument; place?: DocumentPlace; onEdit: Edit; onClose: () => void }) {
+export function PlaceRuleSheet({
+  spaceId,
+  document,
+  place: given,
+  onEdit,
+  onClose,
+}: {
+  spaceId: string;
+  document: PermissionDocument;
+  place?: DocumentPlace;
+  onEdit: Edit;
+  onClose: () => void;
+}) {
   const refused = usePermissions((state) => state.refused);
   const [last, setLast] = useState(given);
   if (given && given !== last) setLast(given);
@@ -146,9 +193,16 @@ export function PlaceRuleSheet({ spaceId, document, place: given, onEdit, onClos
         {refused ? <Notice tone="error" message={refused} className="mx-3" /> : null}
         {placeParts.map(([part, label]) => (
           <View key={part} className="gap-1.5 px-4">
-            <Text size="meta" tone="muted" weight="medium">{label}</Text>
+            <Text size="meta" tone="muted" weight="medium">
+              {label}
+            </Text>
             {document.can_edit ? (
-              <ChoiceGroup label={label} value={own?.[part] ?? "yes"} options={choices.map((value) => ({ value, label: placeWords[value] }))} onChange={(choice) => onEdit((now) => withPlace(now, key, { [part]: choice }))} />
+              <ChoiceGroup
+                label={label}
+                value={own?.[part] ?? "yes"}
+                options={choices.map((value) => ({ value, label: placeWords[value] }))}
+                onChange={(choice) => onEdit((now) => withPlace(now, key, { [part]: choice }))}
+              />
             ) : (
               <Text>{placeWords[own?.[part] ?? "yes"]}</Text>
             )}
@@ -161,7 +215,10 @@ export function PlaceRuleSheet({ spaceId, document, place: given, onEdit, onClos
               line={rememberLine[place.kind]}
               on={place.remember}
               disabled={!place.can_change}
-              onChange={(on) => place.kind !== "workspace" && void usePermissions.getState().remember(spaceId, place.kind, place.id, on)}
+              onChange={(on) =>
+                place.kind !== "workspace" &&
+                void usePermissions.getState().remember(spaceId, place.kind, place.id, on)
+              }
             />
           </RowGroup>
         ) : null}

@@ -1,11 +1,11 @@
-import type { FoundHit } from "@misty/work/search/search_types";
-import { FileKindMark, Icon, TaskStatusMark } from "@misty/ui-native";
+import type { FoundHit } from "@misty/work/search/searchTypes";
+import { FileKindMark, Icon, TaskStatusMark } from "@misty-ui/mobile";
 import { ListTodo, MessageCircle, type LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Face } from "@/chats/Face";
 import { kindOf } from "@/library/kinds";
-import { useChats } from "@/model/chat_store";
-import { useTasks } from "@/model/task_store";
+import { useChats } from "@/model/chatStore";
+import { useTasks } from "@/model/taskStore";
 import type { PagesNavigation } from "@/shell/pages";
 
 export type Go = (navigation: PagesNavigation) => void;

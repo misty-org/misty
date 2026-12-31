@@ -7,7 +7,7 @@ import {
   SettingsSection,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   arrangeSwarm,
   changeSwarm,
@@ -17,7 +17,7 @@ import {
 } from "@misty/work/build/swarms";
 import { SwarmSetupFields } from "./SwarmSetupFields";
 import { SwarmTemplates } from "./SwarmTemplates";
-import { useSavedText, useSwarmAction, useSwarmRead, type SwarmPlace } from "./use_swarms";
+import { useSavedText, useSwarmAction, useSwarmRead, type SwarmPlace } from "./useSwarms";
 
 type Texts = { goal: string; goal_cut: boolean; instructions: string };
 

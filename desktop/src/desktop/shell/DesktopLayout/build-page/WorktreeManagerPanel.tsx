@@ -10,24 +10,24 @@ import {
   Text,
   notify,
   type CollectionFilterGroup,
-} from "@misty/ui";
-import { useBuildThreads } from "./build_threads";
-import { useRepositoryRegistry } from "./repository_registry";
+} from "@misty-ui/desktop";
+import { useBuildThreads } from "./buildThreads";
+import { useRepositoryRegistry } from "./repositoryRegistry";
 import { ScriptTrustDialog, type ScriptTrustPrompt } from "./ScriptTrustDialog";
 import { useWorkspaceCatalog } from "./workspaces/catalog";
-import { useWorkspaceFolders } from "./workspaces/workspace_folder";
+import { useWorkspaceFolders } from "./workspaces/workspaceFolder";
 import {
   inspectWorktreeInventory,
   sweepRemoveWorktreeItem,
   type RepoWorktreeGroup,
   type WorktreeItemView,
-} from "./worktree_inventory";
+} from "./worktreeInventory";
 import { WorktreeDeleteConfirmDialog, WorktreeRepoSection } from "./WorktreeManagerRows";
-import { trustWorktreeSettle } from "./worktree_settle";
+import { trustWorktreeSettle } from "./worktreeSettle";
 import { WorktreeSweepDialog } from "./WorktreeSweepDialog";
 import { failureText } from "./worktrees";
-import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflow_skills";
-import { commentDraftPort } from "@/shared/lib/comment_draft_port";
+import { WORKFLOW_SKILL_MAP } from "@misty/work/composer/workflowSkills";
+import { commentDraftPort } from "@/shared/lib/commentDraftPort";
 
 type StatusFilter = "all" | "clean" | "dirty" | "merged" | "stale" | "in-use";
 type SortOrder = "newest" | "oldest" | "branch";

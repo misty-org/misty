@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Clock, Cpu, RotateCcw, Settings } from "lucide-react";
-import { Badge, Button, IconButton, Meter, Surface, Text } from "@misty/ui";
+import { Badge, Button, IconButton, Meter, Surface, Text } from "@misty-ui/desktop";
 import { openSettings } from "@/features/settings";
-import { openHubSection } from "@/shared/lib/hub_route";
-import { formatCountdownDuration, formatResetClockTime } from "./limit_wait_store";
-import { formatTupleSummary } from "./model_routing_engine";
+import { openHubSection } from "@/shared/lib/hubRoute";
+import { formatCountdownDuration, formatResetClockTime } from "./limitWaitStore";
+import { formatTupleSummary } from "./modelRoutingEngine";
 import { SwitchTargetMenu } from "./RoutingActionMenus";
 import { useAgentRoutingContext } from "./RoutingContext";
 

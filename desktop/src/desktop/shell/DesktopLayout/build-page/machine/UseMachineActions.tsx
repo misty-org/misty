@@ -8,7 +8,7 @@ import {
   MenuSubmenu,
   notify,
   useConfirmDelete,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import {
   chooseChatPlace,
   removeMachine,
@@ -21,10 +21,10 @@ import {
 import {
   updateBuildThread,
   type BuildThread,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { sizeName, sizeWords, TOO_BIG } from "./machine_words";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { sizeName, sizeWords, TOO_BIG } from "./machineWords";
 import { MoveChatDialog } from "./MoveChatDialog";
-import { useMachineAction, useMachineSizes, type MachineChat } from "./use_machine";
+import { useMachineAction, useMachineSizes, type MachineChat } from "./useMachine";
 
 const LISTED = 12;
 

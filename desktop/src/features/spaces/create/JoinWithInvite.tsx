@@ -11,8 +11,8 @@ import {
   Field,
   InlineLink,
   Input,
-} from "@misty/ui";
-import { inviteToken } from "@misty/work/spaces/invite_token";
+} from "@misty-ui/desktop";
+import { inviteToken } from "@misty/work/spaces/inviteToken";
 
 export function JoinWithInvite({
   inline = false,

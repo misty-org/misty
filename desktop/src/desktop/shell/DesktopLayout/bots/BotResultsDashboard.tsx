@@ -15,9 +15,9 @@ import {
   SidewaysScroll,
   Surface,
   Text,
-} from "@misty/ui";
-import { createBotJobsApi } from "@misty/work/bots/bot_jobs_api";
-import type { BotDailyUsage, BotJobRecord } from "@misty/work/bots/bot_job_types";
+} from "@misty-ui/desktop";
+import { createBotJobsApi } from "@misty/work/bots/botJobsApi";
+import type { BotDailyUsage, BotJobRecord } from "@misty/work/bots/botJobTypes";
 import { apiRequest } from "@/api/client/request";
 import { useBotsStore } from "@/features/sessions";
 import {
@@ -30,12 +30,12 @@ import {
   type BotCustomMetric,
   type BotDashboardTab,
   type BotOutcomeEntry,
-} from "@/features/agents/bot_results";
+} from "@/features/agents/botResults";
 import { errorText } from "@/shared/lib/format";
 import { BotDashboardTabForm, BotReviewAdjustmentForm } from "./BotResultsForms";
 import { BotResultsMetrics } from "./BotResultsMetrics";
 import { BotResultsTable } from "./BotResultsTable";
-import { botResultsRows } from "./bot_results_rows";
+import { botResultsRows } from "./botResultsRows";
 
 export function BotResultsDashboard({ embedded = false }: { embedded?: boolean }) {
   const botsById = useBotsStore((s) => s.botsById);

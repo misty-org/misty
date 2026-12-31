@@ -11,8 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
   Text,
-} from "@misty/ui";
-import { type ReleaseNotes, takeReleaseNotes } from "./release_notes";
+} from "@misty-ui/desktop";
+import { type ReleaseNotes, takeReleaseNotes } from "./releaseNotes";
 import { openWhatsNewTourDialog } from "./WhatsNewTourDialog";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });

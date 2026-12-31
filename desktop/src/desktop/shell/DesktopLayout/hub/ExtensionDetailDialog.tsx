@@ -18,12 +18,12 @@ import {
   Text,
   hasMark,
   type PropertyListItem,
-} from "@misty/ui";
-import { extensionPlace, verdictBadges } from "@misty/work/extensions/extension_items";
+} from "@misty-ui/desktop";
+import { extensionPlace, verdictBadges } from "@misty/work/extensions/extensionItems";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { ExtensionToolsSection } from "./ExtensionToolsSection";
-import { kindLabel, type BotOption, type UnifiedExtensionItem } from "./extension_items";
+import { kindLabel, type BotOption, type UnifiedExtensionItem } from "./extensionItems";
 import {
   BOT_SCOPE_ALL,
   botSkillScope,
@@ -31,7 +31,7 @@ import {
   toggleBotInSkillScope,
   type BotSkillScope,
   type SkillContentView,
-} from "./skill_management";
+} from "./skillManagement";
 import { SkillInstructions } from "./SkillInstructions";
 
 const botScopeOptions: { value: BotSkillScope; label: string }[] = [

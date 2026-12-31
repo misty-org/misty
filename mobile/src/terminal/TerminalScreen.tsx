@@ -1,8 +1,15 @@
-import { tapped, type Held } from "@misty/work/keys/held_keys";
-import { createInputQueue } from "@misty/work/terminal/input_queue";
-import { connectShell, closeShell, openShell, shellEnded, shellInventory, type DeviceShell } from "@misty/work/terminal/device_shell";
-import { askApp } from "@misty/work/host/app_requests";
-import { serverOf } from "@misty/work/project/remote_folder";
+import { tapped, type Held } from "@misty/work/keys/heldKeys";
+import { createInputQueue } from "@misty/work/terminal/inputQueue";
+import {
+  connectShell,
+  closeShell,
+  openShell,
+  shellEnded,
+  shellInventory,
+  type DeviceShell,
+} from "@misty/work/terminal/deviceShell";
+import { askApp } from "@misty/work/host/appRequests";
+import { serverOf } from "@misty/work/project/remoteFolder";
 import {
   ActionSheet,
   ArrowKeys,
@@ -22,7 +29,7 @@ import {
   PaneLoading,
   Spinner,
   Text,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
@@ -67,7 +74,10 @@ export function TerminalScreen({ route, navigation }: NativeStackScreenProps<Pag
   const refused = useRef(false);
 
   const check = useCallback(() => {
-    if (!useStore.getState().computers.find((item) => item.id === computerId)?.online) throw new Error(`${name} is asleep or offline. The shell keeps running there while it is on.`);
+    if (!useStore.getState().computers.find((item) => item.id === computerId)?.online)
+      throw new Error(
+        `${name} is asleep or offline. The shell keeps running there while it is on.`,
+      );
   }, [computerId, name]);
   const add = useCallback(async () => {
     if (!computerId || !folder.current) return;
@@ -96,7 +106,9 @@ export function TerminalScreen({ route, navigation }: NativeStackScreenProps<Pag
       setRunsOn(serverOf(place.folder) ?? name);
       const inventory = await shellInventory(computerId, check);
       if (!inventory.folders.includes(place.folder))
-        throw new Error(`${name} doesn’t open this workspace’s folder to your other devices. Open the workspace in Misty there, then try again.`);
+        throw new Error(
+          `${name} doesn’t open this workspace’s folder to your other devices. Open the workspace in Misty there, then try again.`,
+        );
       const here = inventory.shells.filter((shell) => shell.folder === place.folder);
       setShells(here);
       setShown((id) => (here.some((shell) => shell.id === id) ? id : here[0]?.id));
@@ -117,7 +129,8 @@ export function TerminalScreen({ route, navigation }: NativeStackScreenProps<Pag
     setShells((all) => all?.filter((item) => item.id !== id));
     setShown((now) => (now === id ? undefined : now));
   };
-  const asleep = !online && `${name} is asleep or offline. The terminal runs on it, so it has to be awake.`;
+  const asleep =
+    !online && `${name} is asleep or offline. The terminal runs on it, so it has to be awake.`;
   return (
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader
@@ -127,8 +140,15 @@ export function TerminalScreen({ route, navigation }: NativeStackScreenProps<Pag
         actions={
           shells ? (
             <>
-              <IconButton label="New terminal" icon={Plus} disabled={opening || !online} onPress={() => void add()} />
-              {shells.length ? <IconButton label="More" icon={Ellipsis} onPress={() => setMenu(true)} /> : null}
+              <IconButton
+                label="New terminal"
+                icon={Plus}
+                disabled={opening || !online}
+                onPress={() => void add()}
+              />
+              {shells.length ? (
+                <IconButton label="More" icon={Ellipsis} onPress={() => setMenu(true)} />
+              ) : null}
             </>
           ) : undefined
         }
@@ -137,24 +157,52 @@ export function TerminalScreen({ route, navigation }: NativeStackScreenProps<Pag
       {!computer ? (
         <EmptyState title={workspaceGone} />
       ) : asleep || (!shells && problem) ? (
-        <PaneLoading label="Opening the terminal" problem={asleep || problem} onRetry={() => void load()} />
+        <PaneLoading
+          label="Opening the terminal"
+          problem={asleep || problem}
+          onRetry={() => void load()}
+        />
       ) : shell ? (
-        <ShellView key={shell.id} ref={view} shell={shell} check={check} onEnded={() => gone(shell.id)} onText={setText} starts={starts?.id === shell.id ? starts.command : undefined} onStarted={() => setStarts(undefined)} />
+        <ShellView
+          key={shell.id}
+          ref={view}
+          shell={shell}
+          check={check}
+          onEnded={() => gone(shell.id)}
+          onText={setText}
+          starts={starts?.id === shell.id ? starts.command : undefined}
+          onStarted={() => setStarts(undefined)}
+        />
       ) : shells && !opening ? (
-        <EmptyState title="No terminal is open here" mark={<Icon icon={SquareTerminal} size="leading" color="cream-muted" />} action={{ label: "New terminal", onPress: () => void add() }} />
+        <EmptyState
+          title="No terminal is open here"
+          mark={<Icon icon={SquareTerminal} size="leading" color="cream-muted" />}
+          action={{ label: "New terminal", onPress: () => void add() }}
+        />
       ) : (
-        <View className="flex-1 items-center justify-center"><Spinner label="Opening the terminal" size="leading" /></View>
+        <View className="flex-1 items-center justify-center">
+          <Spinner label="Opening the terminal" size="leading" />
+        </View>
       )}
       <ActionSheet
         open={menu}
         onClose={() => setMenu(false)}
         label="Terminals"
         rows={[
-          ...(shells ?? []).map((item, at) => ({ label: `Terminal ${at + 1}`, selected: item.id === shown, onPress: () => setShown(item.id) })),
+          ...(shells ?? []).map((item, at) => ({
+            label: `Terminal ${at + 1}`,
+            selected: item.id === shown,
+            onPress: () => setShown(item.id),
+          })),
           ...(shell
             ? [
                 { label: "Copy text", icon: Copy, onPress: () => view.current?.read() },
-                { label: "Close this terminal", icon: X, danger: true, onPress: () => setClosing(true) },
+                {
+                  label: "Close this terminal",
+                  icon: X,
+                  danger: true,
+                  onPress: () => setClosing(true),
+                },
               ]
             : []),
         ]}
@@ -200,7 +248,9 @@ function TextSheet({ text, onClose }: { text?: string; onClose: () => void }) {
         />
       }
     >
-      <Text mono selectable size="caption" className="px-4">{shown?.trimEnd()}</Text>
+      <Text mono selectable size="caption" className="px-4">
+        {shown?.trimEnd()}
+      </Text>
     </BottomSheet>
   );
 }
@@ -250,7 +300,12 @@ function ShellView({
         () => undefined,
       );
     };
-    const connected = connectShell(shell, check, (bytes, reset) => wanted && ref.current?.write(bytes, reset), interrupt);
+    const connected = connectShell(
+      shell,
+      check,
+      (bytes, reset) => wanted && ref.current?.write(bytes, reset),
+      interrupt,
+    );
     peer.current = connected;
     queue.current = createInputQueue({
       write: (data) => connected.input(data),
@@ -267,7 +322,10 @@ function ShellView({
   }, [attempt, check, opened, ref, shell]);
   useEffect(() => {
     if (state !== "ready" || !size) return;
-    const timer = setTimeout(() => void peer.current?.resize(size.cols, size.rows).catch(() => undefined), 150);
+    const timer = setTimeout(
+      () => void peer.current?.resize(size.cols, size.rows).catch(() => undefined),
+      150,
+    );
     return () => clearTimeout(timer);
   }, [size, state]);
   const started = useRef(onStarted);
@@ -279,7 +337,10 @@ function ShellView({
   }, [starts, state]);
   // iOS drops the connection of an app that isn't on the screen. The shell went on meanwhile.
   useEffect(() => {
-    const listening = AppState.addEventListener("change", (now) => now === "active" && state === "lost" && setAttempt((count) => count + 1));
+    const listening = AppState.addEventListener(
+      "change",
+      (now) => now === "active" && state === "lost" && setAttempt((count) => count + 1),
+    );
     return () => listening.remove();
   }, [state]);
 
@@ -290,27 +351,54 @@ function ShellView({
   };
   const keys = (
     <View className="border-t-[0.5px] border-charcoal-border bg-charcoal-bg pt-1">
-      <EditBar label="Terminal keys" end={<KeyboardButton onShow={(on) => ref.current?.focus(on)} />}>
+      <EditBar
+        label="Terminal keys"
+        end={<KeyboardButton onShow={(on) => ref.current?.focus(on)} />}
+      >
         <KeyCap label="esc" spoken="Escape" onPress={() => key("escape")} />
         <ModifierKeys keys={["ctrl"]} held={held} onTap={(each) => hold(tapped(held, each))} />
         <KeyCap label="tab" spoken="Tab" onPress={() => key("tab")} />
         <EditBarGap />
         <ArrowKeys onPress={key} />
         <EditBarGap />
-        <ModifierKeys keys={["alt", "shift"]} held={held} onTap={(each) => hold(tapped(held, each))} />
+        <ModifierKeys
+          keys={["alt", "shift"]}
+          held={held}
+          onTap={(each) => hold(tapped(held, each))}
+        />
         <KeyCap label="home" spoken="Home" onPress={() => key("home")} />
         <KeyCap label="end" spoken="End" onPress={() => key("end")} />
         <KeyCap label="pgup" spoken="Page up" repeats onPress={() => key("pageUp")} />
         <KeyCap label="pgdn" spoken="Page down" repeats onPress={() => key("pageDown")} />
         <EditBarGap />
-        <IconButton label="Paste" icon={ClipboardPaste} onPress={() => void Clipboard.getStringAsync().then((words) => words && ref.current?.paste(words))} />
-        {["|", "/", "~", "-", "_", "*", "$", "&"].map((each) => <KeyCap key={each} label={each} spoken={`Type ${each}`} onPress={() => ref.current?.type(each)} />)}
+        <IconButton
+          label="Paste"
+          icon={ClipboardPaste}
+          onPress={() =>
+            void Clipboard.getStringAsync().then((words) => words && ref.current?.paste(words))
+          }
+        />
+        {["|", "/", "~", "-", "_", "*", "$", "&"].map((each) => (
+          <KeyCap
+            key={each}
+            label={each}
+            spoken={`Type ${each}`}
+            onPress={() => ref.current?.type(each)}
+          />
+        ))}
       </EditBar>
     </View>
   );
   return (
     <KeyboardPage foot={state === "ready" ? keys : undefined}>
-      {state === "lost" ? <Notice tone="error" message={problem ?? ""} action={{ label: "Reconnect", onPress: () => setAttempt((count) => count + 1) }} className="mx-3 mt-3" /> : null}
+      {state === "lost" ? (
+        <Notice
+          tone="error"
+          message={problem ?? ""}
+          action={{ label: "Reconnect", onPress: () => setAttempt((count) => count + 1) }}
+          className="mx-3 mt-3"
+        />
+      ) : null}
       <View className="flex-1">
         <TerminalView
           ref={ref}

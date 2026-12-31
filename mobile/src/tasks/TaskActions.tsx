@@ -1,12 +1,31 @@
-import { taskLink, taskMarkdown } from "@misty/work/tasks/task_copy";
-import { nudge, type Nudge } from "@misty/work/tasks/task_moves";
-import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/task_types";
-import { ActionSheet, afterSheet, ConfirmSheet } from "@misty/ui-native";
+import { taskLink, taskMarkdown } from "@misty/work/tasks/taskCopy";
+import { nudge, type Nudge } from "@misty/work/tasks/taskMoves";
+import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/taskTypes";
+import { ActionSheet, afterSheet, ConfirmSheet } from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
-import { Archive, ArchiveRestore, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpDown, ArrowUpFromLine, ArrowUpToLine, Copy, CopyPlus, FileText, Hash, Link2, ListChecks, Pencil, TextCursorInput, Trash2, type LucideIcon } from "lucide-react-native";
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpFromLine,
+  ArrowUpToLine,
+  Copy,
+  CopyPlus,
+  FileText,
+  Hash,
+  Link2,
+  ListChecks,
+  Pencil,
+  TextCursorInput,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react-native";
 import { useState } from "react";
 import { reasonOf } from "@/model/reason";
-import { changeTask, useTasks } from "@/model/task_store";
+import { changeTask, useTasks } from "@/model/taskStore";
 import { fieldIcons, fieldNames, TaskFieldSheet, type TaskField } from "./TaskFieldSheet";
 
 /** What a press on a task opened: everything that can be done to it, or the choices for one thing. */
@@ -49,9 +68,14 @@ export function TaskActions({
 }) {
   const [deleting, setDeleting] = useState(false);
   const { change, move, duplicate, remove } = useTasks.getState();
-  const tell = (work: Promise<unknown>) => void work.catch((reason) => useTasks.setState({ problem: reasonOf(reason) }));
+  const tell = (work: Promise<unknown>) =>
+    void work.catch((reason) => useTasks.setState({ problem: reasonOf(reason) }));
   const close = () => onStep(undefined);
-  const copy = (label: string, icon: LucideIcon, text: string) => ({ label, icon, onPress: () => void Clipboard.setStringAsync(text) });
+  const copy = (label: string, icon: LucideIcon, text: string) => ({
+    label,
+    icon,
+    onPress: () => void Clipboard.setStringAsync(text),
+  });
   const places = moves.flatMap(({ to, ...row }) => {
     const change = listed && nudge(task, listed, to);
     return change ? { ...row, onPress: () => changeTask(task.id, change) } : [];
@@ -65,20 +89,54 @@ export function TaskActions({
         label="Task actions"
         rows={[
           ...(onEdit ? [{ label: "Edit", icon: Pencil, onPress: () => afterSheet(onEdit) }] : []),
-          ...fields.map((field) => ({ label: field === "team" ? "Move to team" : fieldNames[field], icon: fieldIcons[field], onPress: () => afterSheet(() => onStep(field)) })),
-          ...(places.length ? [{ label: "Move in the list", icon: ArrowUpDown, onPress: () => afterSheet(() => onStep("move")) }] : []),
-          ...(taskIsOpen(task) ? [{ label: backlog ? "Move to board" : "Move to backlog", icon: backlog ? ArrowUpFromLine : ArrowDownToLine, onPress: () => changeTask(task.id, { status: backlog ? "todo" : "backlog" }) }] : []),
+          ...fields.map((field) => ({
+            label: field === "team" ? "Move to team" : fieldNames[field],
+            icon: fieldIcons[field],
+            onPress: () => afterSheet(() => onStep(field)),
+          })),
+          ...(places.length
+            ? [
+                {
+                  label: "Move in the list",
+                  icon: ArrowUpDown,
+                  onPress: () => afterSheet(() => onStep("move")),
+                },
+              ]
+            : []),
+          ...(taskIsOpen(task)
+            ? [
+                {
+                  label: backlog ? "Move to board" : "Move to backlog",
+                  icon: backlog ? ArrowUpFromLine : ArrowDownToLine,
+                  onPress: () => changeTask(task.id, { status: backlog ? "todo" : "backlog" }),
+                },
+              ]
+            : []),
           { label: "Copy", icon: Copy, onPress: () => afterSheet(() => onStep("copy")) },
-          { label: "Duplicate", icon: CopyPlus, onPress: () => tell(duplicate(task.id).then((made) => onOpen(made.id))) },
+          {
+            label: "Duplicate",
+            icon: CopyPlus,
+            onPress: () => tell(duplicate(task.id).then((made) => onOpen(made.id))),
+          },
           ...(onPick ? [{ label: "Pick several", icon: ListChecks, onPress: onPick }] : []),
           ...(task.can_manage
             ? [
                 {
                   label: task.archived_at ? "Bring back" : "Archive",
                   icon: task.archived_at ? ArchiveRestore : Archive,
-                  onPress: () => tell(change(task.id, { archived: !task.archived_at }).then(() => (task.archived_at ? undefined : onGone?.()))),
+                  onPress: () =>
+                    tell(
+                      change(task.id, { archived: !task.archived_at }).then(() =>
+                        task.archived_at ? undefined : onGone?.(),
+                      ),
+                    ),
                 },
-                { label: "Delete", icon: Trash2, danger: true, onPress: () => afterSheet(() => setDeleting(true)) },
+                {
+                  label: "Delete",
+                  icon: Trash2,
+                  danger: true,
+                  onPress: () => afterSheet(() => setDeleting(true)),
+                },
               ]
             : []),
         ]}
@@ -88,7 +146,12 @@ export function TaskActions({
         open={step === "copy"}
         onClose={close}
         label="Copy"
-        rows={[copy("Copy link", Link2, taskLink(task)), { ...copy("Copy key", Hash, task.key), detail: task.key }, copy("Copy title", TextCursorInput, task.title), copy("Copy as Markdown", FileText, taskMarkdown(task))]}
+        rows={[
+          copy("Copy link", Link2, taskLink(task)),
+          { ...copy("Copy key", Hash, task.key), detail: task.key },
+          copy("Copy title", TextCursorInput, task.title),
+          copy("Copy as Markdown", FileText, taskMarkdown(task)),
+        ]}
       />
       <TaskFieldSheet
         field={step === "menu" || step === "move" || step === "copy" ? undefined : step}

@@ -1,6 +1,6 @@
-import type { SearchablePickerOption } from "@misty/ui";
+import type { SearchablePickerOption } from "@misty-ui/desktop";
 import { TeamMark } from "./ToneIcon";
-import type { TeamSetup, SpaceTeam } from "@misty/work/tasks/task_types";
+import type { TeamSetup, SpaceTeam } from "@misty/work/tasks/taskTypes";
 
 export type SpaceName = { id: string; name: string };
 

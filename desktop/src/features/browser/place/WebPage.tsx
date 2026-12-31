@@ -1,17 +1,17 @@
 import { useEffect, useRef } from "react";
-import { BrowserFind, Button, ErrorState, FramedBar, PageStage, Text } from "@misty/ui";
+import { BrowserFind, Button, ErrorState, FramedBar, PageStage, Text } from "@misty-ui/desktop";
 import { useBrowserRuntimeStore } from "@/features/app-windows";
-import { useBrowserFind } from "@/features/browser/use_browser_find";
-import { usePresentedPageHost } from "@/features/browser/webviews/presented_page_host";
-import { useBrowserTabs } from "./browser_tabs";
+import { useBrowserFind } from "@/features/browser/useBrowserFind";
+import { usePresentedPageHost } from "@/features/browser/webviews/presentedPageHost";
+import { useBrowserTabs } from "./browserTabs";
 import { BrowserViewportBar } from "./BrowserViewportBar";
-import { useFindRequest } from "./find_request";
-import { stopElementPick, usePageAnnotate } from "./page_annotate_store";
+import { useFindRequest } from "./findRequest";
+import { stopElementPick, usePageAnnotate } from "./pageAnnotateStore";
 import { PageAnnotateDialog } from "./PageAnnotateDialog";
-import { usePageGeometry, webPageKey } from "./use_page_geometry";
-import { useTabViewport } from "./viewport_store";
-import { shownAddress } from "./web_address";
-import { pageScope, reloadPage, useLivePage, wakePage } from "./web_pages";
+import { usePageGeometry, webPageKey } from "./usePageGeometry";
+import { useTabViewport } from "./viewportStore";
+import { shownAddress } from "./webAddress";
+import { pageScope, reloadPage, useLivePage, wakePage } from "./webPages";
 
 /** An open web page, in place of whatever the pane showed before it. */
 export function WebPage({ id }: { id: string }) {

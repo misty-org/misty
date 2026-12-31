@@ -2795,7 +2795,7 @@ impl WasmDocument {
     /// writes imports the same way. `resolve_object_boxes` therefore reports the
     /// LEAF as the subject and the GROUP as the root; the host reads
     /// `subject != root` as "a child inside a group" (misty-ui's
-    /// `docs/src/object_traversal.ts`), so the pointer drag, the arrow nudge
+    /// `desktop/docs/src/object_traversal.ts`), so the pointer drag, the arrow nudge
     /// and the Shift+arrow nudge all arrive at `moveGroupChildBy`.
     ///
     /// Moving the leaf's `a:xfrm` offset moves what is PAINTED and nothing else.
@@ -19848,7 +19848,7 @@ const OBJECT_CAPABILITY_NAMES: [&str; 11] = [
 /// # Why a `false` had to learn to explain itself
 ///
 /// `ObjectCapabilities` published its booleans and nothing else, and misty-ui's
-/// `docs/src/main.ts` gates on bare truthiness (`if (objectSelection.canMove)`),
+/// `desktop/docs/src/main.ts` gates on bare truthiness (`if (objectSelection.canMove)`),
 /// so an unavailable capability produced a control that did nothing and said
 /// nothing. The live instance was the inline picture: `can_move` (free placement)
 /// is false for it, so **dragging an inline picture did nothing at all** — the
@@ -21009,7 +21009,7 @@ impl ObjectHitPayload {
     /// Why each unavailable capability is unavailable, as a JSON object mapping
     /// the capability's own name to a marked refusal
     /// (`refused: <sentence>\u{1f}<code>`) — the exact string misty-ui's
-    /// `docs/src/edit_errors.ts` already renders verbatim, so the host reads a
+    /// `desktop/docs/src/edit_errors.ts` already renders verbatim, so the host reads a
     /// reason with `editRefusalMessage({ message: reasons.canMove })` and needs
     /// no catalogue of its own.
     ///
@@ -21290,7 +21290,7 @@ impl CellRangeInfo {
     /// routes.
     ///
     /// [`reason`](Self::reason) is READ AND DISPLAYED directly (misty-ui's
-    /// `docs/src/table_range.ts` passes it to the status line), never thrown,
+    /// `desktop/docs/src/table_range.ts` passes it to the status line), never thrown,
     /// so it does not pass through `to_js` and must not carry the wire format's
     /// marker or its machine field. Splitting here is what keeps one refusal
     /// mechanism serving both a thrown error and a reported one.

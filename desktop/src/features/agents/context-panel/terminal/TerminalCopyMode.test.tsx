@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TerminalCopyMode } from "./TerminalCopyMode";
-import { copyRange, moveCursor, searchOffsets } from "./copy_mode";
+import { copyRange, moveCursor, searchOffsets } from "./copyMode";
 
 afterEach(() => {
   cleanup();

@@ -14,9 +14,9 @@ import {
   RowTools,
   Surface,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
-import { saveTable, tableRows, type TableNode } from "./table_export";
+import { saveTable, tableRows, type TableNode } from "./tableExport";
 
 /** A table in a reply, which also opens over the whole window and saves as an Excel file. */
 export function ReplyTable({ node, children }: { node?: TableNode; children?: ReactNode }) {

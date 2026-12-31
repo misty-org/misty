@@ -1,7 +1,7 @@
 import { routes } from "@/shell";
 import { openWhatsNewTourDialog, WhatsNewTourDialog } from "@/features/updater/WhatsNewTourDialog";
-import { mistyPublicPage } from "@/shared/platform/misty_public_url";
-import { Button, HeroPage, InlineLink, MistyMark } from "@misty/ui";
+import { mistyPublicPage } from "@/shared/platform/mistyPublicUrl";
+import { Button, HeroPage, InlineLink, MistyMark } from "@misty-ui/desktop";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useLocation, useNavigate } from "react-router-dom";
 

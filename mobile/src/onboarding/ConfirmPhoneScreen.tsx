@@ -1,32 +1,79 @@
-import { Button, Icon, StepPage, Text } from "@misty/ui-native";
+import { Button, Notice, StepPage, Text } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { ShieldCheck } from "lucide-react-native";
-import { client, useAccount } from "@/model/account_store";
+import { QrCode } from "lucide-react-native";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { problemText } from "@/account/useAttempt";
+import { client, useAccount } from "@/model/accountStore";
 import type { Pages } from "@/shell/pages";
-import { phoneWord } from "@/shell/this_phone";
-import { Waiting } from "./Waiting";
 
-/** The account is open on another device already, so that one has to say this phone belongs to it too. */
+/** Signing in opens the Spaces. A computer the person is signed in on has to say this phone is theirs before it reaches their agents. */
 export function ConfirmPhoneScreen({ navigation }: NativeStackScreenProps<Pages, "ConfirmPhone">) {
-  const code = useAccount((state) => state.confirming?.code);
+  const unconfirmed = useAccount((state) => state.unconfirmed);
+  const [code, setCode] = useState<string>();
+  const [problem, setProblem] = useState<string>();
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const leaving = new AbortController();
+    client.waitToBeConfirmed(leaving.signal, setCode).catch((error: unknown) => {
+      if (leaving.signal.aborted) return;
+      setCode(undefined);
+      setProblem(problemText(error));
+    });
+    return () => leaving.abort();
+  }, [round]);
+  useEffect(() => {
+    if (!unconfirmed) navigation.popToTop();
+  }, [navigation, unconfirmed]);
+  const again = () => {
+    setProblem(undefined);
+    setRound((count) => count + 1);
+  };
   return (
     <StepPage
-      icon={<Icon icon={ShieldCheck} size={36} color="cream-bright" />}
-      title={`Confirm this ${phoneWord}`}
-      line="Misty now asks for this code on a device where you're signed in already. There it's in Hub, under Devices."
+      onBack={navigation.goBack}
+      title="Connect your computer"
+      line="On your computer, open Hub, then Devices."
       actions={
         <>
-          <Button size="lg" variant="quiet" label="I don't have my other devices" onPress={() => navigation.navigate("Recovery")} />
-          <Button size="lg" variant="quiet" label="Cancel" onPress={client.stopConfirming} />
+          <Button
+            size="lg"
+            variant="primary"
+            icon={QrCode}
+            label="Scan QR code"
+            onPress={() => navigation.navigate("ComputerSignIn", { scan: true })}
+          />
+          <Button
+            size="lg"
+            variant="quiet"
+            label="I don't have my other devices"
+            onPress={() => navigation.navigate("Recovery")}
+          />
         </>
       }
     >
-      {code ? (
-        <Text selectable mono tone="bright" weight="medium" accessibilityLabel={[...code].join(" ")} adjustsFontSizeToFit numberOfLines={1} className="rounded-xl bg-row-hover py-6 text-center text-[34px] leading-[42px] tracking-[2px]">
-          {code}
-        </Text>
+      {problem ? (
+        <Notice tone="error" message={problem} action={{ label: "Try again", onPress: again }} />
       ) : null}
-      <Waiting text="Misty opens here once you've confirmed it there." />
+      {code ? (
+        <View className="gap-2">
+          <Text tone="muted" className="px-1">
+            Or enter this code there
+          </Text>
+          <Text
+            selectable
+            mono
+            tone="bright"
+            weight="medium"
+            accessibilityLabel={[...code].join(" ")}
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            className="rounded-xl bg-row-hover py-6 text-center text-[34px] leading-[42px] tracking-[2px]"
+          >
+            {code}
+          </Text>
+        </View>
+      ) : null}
     </StepPage>
   );
 }

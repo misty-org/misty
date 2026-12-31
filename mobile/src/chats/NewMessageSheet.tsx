@@ -1,18 +1,39 @@
-import { BottomSheet, Button, ChatRow, CheckMark, EmptyState, Notice, SearchField, Text } from "@misty/ui-native";
+import {
+  BottomSheet,
+  Button,
+  ChatRow,
+  CheckMark,
+  EmptyState,
+  Notice,
+  SearchField,
+  Text,
+} from "@misty-ui/mobile";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { me, useChats } from "@/model/chat_store";
-import { openDirect } from "@/model/space_store";
+import { me, useChats } from "@/model/chatStore";
+import { openDirect } from "@/model/spaceStore";
 import { Face } from "./Face";
 
 /** Picks who to write to in the open Space. More than one makes a group. */
-export function NewMessageSheet(props: { open: boolean; onClose: () => void; onOpen: (chatId: string) => void }) {
+export function NewMessageSheet(props: {
+  open: boolean;
+  onClose: () => void;
+  onOpen: (chatId: string) => void;
+}) {
   if (!props.open) return null;
   return <OpenNewMessageSheet {...props} />;
 }
 
-function OpenNewMessageSheet({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen: (chatId: string) => void }) {
+function OpenNewMessageSheet({
+  open,
+  onClose,
+  onOpen,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOpen: (chatId: string) => void;
+}) {
   const people = useChats((state) => state.people);
   const spaces = useChats((state) => state.spaces);
   const spaceId = useChats((state) => state.spaceId);
@@ -32,7 +53,10 @@ function OpenNewMessageSheet({ open, onClose, onOpen }: { open: boolean; onClose
   const asked = query.trim().toLowerCase();
   const shown = people.filter(
     (person) =>
-      person.id !== me && !person.ownerId && space?.memberIds.includes(person.id) && person.name.toLowerCase().includes(asked),
+      person.id !== me &&
+      !person.ownerId &&
+      space?.memberIds.includes(person.id) &&
+      person.name.toLowerCase().includes(asked),
   );
   return (
     <BottomSheet
@@ -61,7 +85,16 @@ function OpenNewMessageSheet({ open, onClose, onOpen }: { open: boolean; onClose
         </View>
       }
     >
-      {space ? <SearchField label={`Search people in ${space.name}`} value={query} onChangeText={setQuery} className="mx-3 mb-2" /> : <EmptyState title="You’re not in a Space yet" />}
+      {space ? (
+        <SearchField
+          label={`Search people in ${space.name}`}
+          value={query}
+          onChangeText={setQuery}
+          className="mx-3 mb-2"
+        />
+      ) : (
+        <EmptyState title="You’re not in a Space yet" />
+      )}
       {problem ? <Notice tone="error" message={problem} className="mx-3 mb-2" /> : null}
       {shown.map((person) => {
         const checked = picked.includes(person.id);
@@ -74,11 +107,17 @@ function OpenNewMessageSheet({ open, onClose, onOpen }: { open: boolean; onClose
             name={person.name}
             line={person.line}
             end={<CheckMark checked={checked} />}
-            onPress={() => setPicked(checked ? picked.filter((id) => id !== person.id) : [...picked, person.id])}
+            onPress={() =>
+              setPicked(checked ? picked.filter((id) => id !== person.id) : [...picked, person.id])
+            }
           />
         );
       })}
-      {shown.length || !space ? null : <Text tone="muted" className="px-6 pt-8 text-center">{asked ? `Nobody matches “${query.trim()}”` : `Nobody else is in ${space.name} yet`}</Text>}
+      {shown.length || !space ? null : (
+        <Text tone="muted" className="px-6 pt-8 text-center">
+          {asked ? `Nobody matches “${query.trim()}”` : `Nobody else is in ${space.name} yet`}
+        </Text>
+      )}
     </BottomSheet>
   );
 }

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Bookmark, X } from "lucide-react";
-import { Button, ComposerStatusRow, IconButton, notify } from "@misty/ui";
+import { Button, ComposerStatusRow, IconButton, notify } from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
-import { removeAside, type AsideChat, type AsidePrompt } from "./set_aside";
+import { removeAside, type AsideChat, type AsidePrompt } from "./setAside";
 
 const words = ({ text, files }: AsidePrompt) => {
   const names = files.map(({ name }) => name).join(", ");

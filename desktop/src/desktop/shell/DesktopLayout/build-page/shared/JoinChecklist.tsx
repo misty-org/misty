@@ -15,14 +15,14 @@ import {
   RowGroupStack,
   SettingsRow,
   StateMark,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { EngineNextStep, useEngineReadiness } from "@/features/agents";
-import { engineDisplayName } from "@/features/agents/engine_catalog";
+import { engineDisplayName } from "@/features/agents/engineCatalog";
 import { computerDevicesOf, useRemoteDevicesStore } from "@/features/account";
-import type { EngineId } from "@misty/work/engines/engine_names";
-import { joiningSteps, memberOf, type SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+import type { EngineId } from "@misty/work/engines/engineNames";
+import { joiningSteps, memberOf, type SharedWorkspace } from "@misty/work/spaces/sharedWorkspaces";
 import { SetupSteps } from "./SetupSteps";
-import type { Joining } from "./use_joining";
+import type { Joining } from "./useJoining";
 
 function Step({
   label,

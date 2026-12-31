@@ -3,15 +3,15 @@ import { FileNameIcon } from "@/features/file-access";
 import {
   buildThreadPath,
   buildThreadRouteId,
-} from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { sharedRouteOf } from "@/desktop/shell/DesktopLayout/build-page/shared/shared_route";
-import { useFileTarget } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_file_target";
+} from "@/desktop/shell/DesktopLayout/build-page/buildThreads";
+import { sharedRouteOf } from "@/desktop/shell/DesktopLayout/build-page/shared/sharedRoute";
+import { useFileTarget } from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspaceFileTarget";
 import {
   indexWorkspaceFiles,
   workspaceMatches,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspace_files";
-import { scoped, type QuickOpenSource } from "./quick_open";
-import type { SearchHit } from "./search_types";
+} from "@/desktop/shell/DesktopLayout/build-page/workspaces/files/workspaceFilesHelpers";
+import { scoped, type QuickOpenSource } from "./quickOpen";
+import type { SearchHit } from "./searchTypes";
 
 function matchesRegisteredRoute(route: string, targetId: string): boolean {
   const baseRoute = route.split("#", 1)[0] ?? route;

@@ -1,0 +1,86 @@
+import { useSpacesStore } from "@/features/spaces/list/useSpacesStore";
+import { useBlockedIds, withoutBlocked } from "@/features/spaces/members/blocks";
+import type {
+  SpaceConversation,
+  SpaceMember,
+  SpaceMessage,
+} from "@/features/spaces/api/dto/entities";
+import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
+
+const emptyMessages: SpaceMessage[] = [];
+const emptyMembers: SpaceMember[] = [];
+
+export function useSpaceChatStore() {
+  return useSpacesStore(
+    useShallow((state) => ({
+      messagesBySpace: state.messagesBySpace,
+      messageLoadingBySpace: state.messageLoadingBySpace,
+      messageErrorsBySpace: state.messageErrorsBySpace,
+      messageHistoryBySpace: state.messageHistoryBySpace,
+      membersBySpace: state.membersBySpace,
+      loading: state.loading,
+      sending: state.sending,
+      referenceOnly: state.referenceOnly,
+      sendMessage: state.sendMessage,
+      updateMessage: state.updateMessage,
+      deleteMessage: state.deleteMessage,
+      toggleMessageReaction: state.toggleMessageReaction,
+      markRead: state.markRead,
+      loadMessages: state.loadMessages,
+      loadOlderMessages: state.loadOlderMessages,
+      clearSpacesError: state.clearError,
+    })),
+  );
+}
+
+export function useSpaceChatScope(options: {
+  spaceId: string;
+  conversationId: string;
+  currentUserId: string | undefined;
+  conversations: SpaceConversation[];
+  conversationMessages: SpaceMessage[];
+  store: ReturnType<typeof useSpaceChatStore>;
+}) {
+  const { spaceId, conversationId, conversations, store } = options;
+  const allMembers = store.membersBySpace[spaceId] ?? emptyMembers;
+  const blocked = useBlockedIds();
+  const storedMessages = store.messagesBySpace[spaceId] ?? emptyMessages;
+  const defaultMessages = useMemo(
+    () => withoutBlocked(storedMessages, blocked),
+    [storedMessages, blocked],
+  );
+  const conversationMessages = useMemo(
+    () => withoutBlocked(options.conversationMessages, blocked),
+    [options.conversationMessages, blocked],
+  );
+
+  const activeConversation = conversations.find(
+    (conversation) => conversation.id === conversationId,
+  );
+  const allowedMemberIds = useMemo(
+    () =>
+      new Set(
+        activeConversation?.participants
+          .filter((participant) => participant.kind === "person")
+          .flatMap((participant) => (participant.user_id ? [participant.user_id] : [])) ?? [],
+      ),
+    [activeConversation],
+  );
+  const members = useMemo(
+    () =>
+      conversationId
+        ? allMembers.filter((member) => allowedMemberIds.has(member.user_id))
+        : allMembers,
+    [allMembers, allowedMemberIds, conversationId],
+  );
+
+  return {
+    allMembers,
+    defaultMessages,
+    activeConversation,
+    members,
+    blocked,
+    messages: conversationId ? conversationMessages : defaultMessages,
+  };
+}

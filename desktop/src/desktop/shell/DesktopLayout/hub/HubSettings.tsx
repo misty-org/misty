@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { SettingsBlocks, useSettingsControls } from "@/features/settings/SettingsBlocks";
 import type { HubSettingsArea } from "@/features/settings/SettingsRegistry";
-import type { HubSection as HubSectionId } from "@/shared/lib/hub_route";
+import type { HubSection as HubSectionId } from "@/shared/lib/hubRoute";
 import { HubColumn } from "./HubColumn";
 
 /** How this computer is set up for one thing. Each change saves itself. */

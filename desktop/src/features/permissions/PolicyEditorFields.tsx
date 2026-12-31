@@ -1,5 +1,5 @@
-import { Button, SettingsRow, Textarea } from "@misty/ui";
-import type { DraftPolicyFields } from "./policy_draft";
+import { Button, SettingsRow, Textarea } from "@misty-ui/desktop";
+import type { DraftPolicyFields } from "./policyDraft";
 
 export function PolicyEditorFields({
   draft,

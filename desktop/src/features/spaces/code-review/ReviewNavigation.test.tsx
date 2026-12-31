@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { DiffDisplay } from "@misty/ui";
+import type { DiffDisplay } from "@misty-ui/desktop";
 import { RepositoryDiffFiles } from "./RepositoryDiffFiles";
 
 const api = vi.hoisted(() => ({
@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/features/agents", () => ({ MistyMarkdown: () => null }));
 vi.mock("@/features/file-access", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
+vi.mock("@/features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/account/core", () => ({
   useUserStore: (select: (state: unknown) => unknown) => select({ accountId: api.account }),
 }));

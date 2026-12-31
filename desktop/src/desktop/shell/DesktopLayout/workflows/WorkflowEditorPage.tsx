@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Workflow as WorkflowIcon } from "lucide-react";
-import { ErrorState, FramedPage, PaneLoading, SplitHandle, SplitPane, SplitPanes } from "@misty/ui";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import {
+  ErrorState,
+  FramedPage,
+  PaneLoading,
+  SplitHandle,
+  SplitPane,
+  SplitPanes,
+} from "@misty-ui/desktop";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 import { WorkflowPanel } from "./panel/WorkflowPanel";
 import { RunBar, RunPanel } from "./RunPanel";
 import { WorkflowCanvas } from "./WorkflowCanvas";
-import { EditorContext, editorFor, useEditorState } from "./workflow_editor";
+import { EditorContext, editorFor, useEditorState } from "./workflowEditor";
 
 /** One workflow: its canvas, its panel and what it did last. */
 export function WorkflowEditorPage({ id, tabId }: { id: string; tabId?: string }) {

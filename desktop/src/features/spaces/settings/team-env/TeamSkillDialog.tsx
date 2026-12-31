@@ -15,9 +15,9 @@ import {
   Switch,
   Text,
   Textarea,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { errorText } from "@/shared/lib/format";
-import { scanTeamSkillContent } from "@/features/extensions/team_extensions";
+import { scanTeamSkillContent } from "@/features/extensions/teamExtensions";
 import type { SpaceTeamSkill, SpaceTeamSkillInput } from "@/features/team-environment";
 
 export interface TeamSkillDraft {

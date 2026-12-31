@@ -1,4 +1,4 @@
-import { EmptyState, SectionHeading } from "@misty/ui-native";
+import { EmptyState, SectionHeading } from "@misty-ui/mobile";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { useStore } from "@/model/store";
@@ -17,7 +17,16 @@ export function HubAgentsScreen({ navigation }: NativeStackScreenProps<Pages, "H
           <ComputerAgents id={id} online={online} />
         </View>
       ))}
-      {computers.length ? null : <EmptyState title="No computers yet" line="Agents run on your computers, never on a phone." action={{ label: "Connect a computer", onPress: () => navigation.navigate("ConnectComputer") }} />}
+      {computers.length ? null : (
+        <EmptyState
+          title="No computers yet"
+          line="Agents run on your computers, never on a phone."
+          action={{
+            label: "Connect a computer",
+            onPress: () => navigation.navigate("ConnectComputer"),
+          }}
+        />
+      )}
     </SettingsPage>
   );
 }

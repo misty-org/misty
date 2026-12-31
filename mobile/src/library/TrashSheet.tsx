@@ -1,15 +1,34 @@
-import { afterSheet, ActionSheet, BottomSheet, Button, ConfirmSheet, EmptyState, FileKindMark, Notice, OptionRow, Spinner } from "@misty/ui-native";
+import {
+  afterSheet,
+  ActionSheet,
+  BottomSheet,
+  Button,
+  ConfirmSheet,
+  EmptyState,
+  FileKindMark,
+  Notice,
+  OptionRow,
+  Spinner,
+} from "@misty-ui/mobile";
 import { RotateCcw, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { reasonOf } from "@/model/reason";
-import { useLibrary } from "@/model/library_store";
-import type { LibraryFile } from "@/model/library_types";
+import { useLibrary } from "@/model/libraryStore";
+import type { LibraryFile } from "@/model/libraryTypes";
 import { kindName, kindOf, titleOf } from "./kinds";
 import { useLibraryRights } from "./rights";
 
 /** What was moved to Trash in a Space. It is deleted for good after 30 days. */
-export function TrashSheet({ spaceId, open, onClose }: { spaceId: string; open: boolean; onClose: () => void }) {
+export function TrashSheet({
+  spaceId,
+  open,
+  onClose,
+}: {
+  spaceId: string;
+  open: boolean;
+  onClose: () => void;
+}) {
   const loadTrash = useLibrary((state) => state.loadTrash);
   const putBack = useLibrary((state) => state.putBack);
   const remove = useLibrary((state) => state.remove);
@@ -27,11 +46,34 @@ export function TrashSheet({ spaceId, open, onClose }: { spaceId: string; open: 
   const step = picked?.step;
   const close = () => setPicked((now) => now && { file: now.file });
   // A page goes and comes back with its notebook.
-  const shown = files?.filter((file) => !files.some((item) => item.notebook && item.id === file.notebookId));
+  const shown = files?.filter(
+    (file) => !files.some((item) => item.notebook && item.id === file.notebookId),
+  );
   return (
     <>
-      <BottomSheet full open={open && !step} onClose={onClose} title="Trash" footer={<Button size="lg" variant="primary" label="Done" onPress={onClose} className="mx-3 mt-2" />}>
-        {problem ? <Notice tone="error" className="mx-3 mb-2" message={problem} action={{ label: "Try again", onPress: () => void load() }} /> : null}
+      <BottomSheet
+        full
+        open={open && !step}
+        onClose={onClose}
+        title="Trash"
+        footer={
+          <Button
+            size="lg"
+            variant="primary"
+            label="Done"
+            onPress={onClose}
+            className="mx-3 mt-2"
+          />
+        }
+      >
+        {problem ? (
+          <Notice
+            tone="error"
+            className="mx-3 mb-2"
+            message={problem}
+            action={{ label: "Try again", onPress: () => void load() }}
+          />
+        ) : null}
         {shown?.map((file) => (
           <OptionRow
             key={file.id}
@@ -42,7 +84,18 @@ export function TrashSheet({ spaceId, open, onClose }: { spaceId: string; open: 
             onPress={() => setPicked({ file, step: "menu" })}
           />
         ))}
-        {shown ? shown.length ? null : <EmptyState title="Trash is empty" line="What you move here can be put back for 30 days." /> : problem ? null : <View className="items-center pt-10"><Spinner label="Loading Trash" /></View>}
+        {shown ? (
+          shown.length ? null : (
+            <EmptyState
+              title="Trash is empty"
+              line="What you move here can be put back for 30 days."
+            />
+          )
+        ) : problem ? null : (
+          <View className="items-center pt-10">
+            <Spinner label="Loading Trash" />
+          </View>
+        )}
       </BottomSheet>
       {picked ? (
         <>
@@ -54,9 +107,17 @@ export function TrashSheet({ spaceId, open, onClose }: { spaceId: string; open: 
               {
                 label: "Put back",
                 icon: RotateCcw,
-                onPress: () => void putBack(picked.file).then(load, (reason: unknown) => setProblem(reasonOf(reason))),
+                onPress: () =>
+                  void putBack(picked.file).then(load, (reason: unknown) =>
+                    setProblem(reasonOf(reason)),
+                  ),
               },
-              { label: "Delete for good", icon: Trash2, danger: true, onPress: () => afterSheet(() => setPicked({ file: picked.file, step: "delete" })) },
+              {
+                label: "Delete for good",
+                icon: Trash2,
+                danger: true,
+                onPress: () => afterSheet(() => setPicked({ file: picked.file, step: "delete" })),
+              },
             ]}
           />
           <ConfirmSheet

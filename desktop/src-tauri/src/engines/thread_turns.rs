@@ -78,7 +78,7 @@ pub(crate) struct PendingNativeResume {
     pub(crate) account: String,
     pub(crate) engine: String,
     pub(crate) folder: String,
-    pub(crate) session: misty_agents::engine::adapter::NativeSession,
+    pub(crate) session: misty_agents::engine::harness::NativeSession,
     #[serde(default)]
     pub(crate) rollback_before_turn: Option<String>,
 }

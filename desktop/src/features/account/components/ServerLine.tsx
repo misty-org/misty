@@ -1,8 +1,8 @@
-import { InlineLink } from "@misty/ui";
+import { InlineLink } from "@misty-ui/desktop";
 import { useNavigate } from "react-router-dom";
-import { isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
+import { isMistyCloud, useServerChoice } from "@/api/deployment/serverChoice";
 import { useAuth } from "@/features/account/AuthContext";
-import { serverHost } from "@/features/account/setup/server_address";
+import { serverHost } from "@/features/account/setup/serverAddress";
 import { routes } from "@/shell/routes";
 
 /** Which server the account is on, when it isn't Misty's own. */

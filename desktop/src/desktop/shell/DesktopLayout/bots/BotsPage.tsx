@@ -16,22 +16,22 @@ import {
   notify,
   type ActionBarItem,
   type FramedPageColumn,
-} from "@misty/ui";
-import { botSummary } from "@misty/work/bots/bot_conversations";
-import { startVoiceCall } from "@/features/agents/voice_calls";
+} from "@misty-ui/desktop";
+import { botSummary } from "@misty/work/bots/botConversations";
+import { startVoiceCall } from "@/features/agents/voiceCalls";
 import { useWorkspaceViewShown } from "@/features/app-windows";
 import { useAuth } from "@/features/account";
 import { OwnerQuestion, useActionQuestions } from "@/features/agents";
 import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
-import { finishBotSiteSignIn, openBotSiteSignIn } from "@/native/agent_control";
+import { finishBotSiteSignIn, openBotSiteSignIn } from "@/native/agentControl";
 import { errorText } from "@/shared/lib/format";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { requestOpenRoute } from "@/shared/lib/openRoute";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspaceTitlePort";
 import { CloseSplit } from "@/desktop/shell/DesktopLayout/build-page/CloseSplit";
-import { workflowsPath } from "@/desktop/shell/DesktopLayout/workflows/workflow_paths";
-import { showChatOf } from "./agent_chat";
-import { archiveBot, cloneBot, removeBot } from "./bot_cards";
-import { botsPath, botsPlace, refreshWaiting, useBotChats } from "./bot_chats";
+import { workflowsPath } from "@/desktop/shell/DesktopLayout/workflows/workflowPaths";
+import { showChatOf } from "./agentChat";
+import { archiveBot, cloneBot, removeBot } from "./botCards";
+import { botsPath, botsPlace, refreshWaiting, useBotChats } from "./botChats";
 import { BotChat } from "./BotChat";
 import { useBotDetailedView } from "./BotChatEnhancements";
 import { BotItems, RenameBotDialog } from "./BotItems";
@@ -39,7 +39,7 @@ import { BotWorkersOverviewDialog } from "./BotWorkersPanel";
 import { BotScreenPanel } from "./BotScreenPanel";
 import { BotSettings, type BotSettingsTab } from "./BotSettings";
 import { NewBotChat } from "./NewBotChat";
-import { computerOf, useComputers, type Computers } from "./use_computers";
+import { computerOf, useComputers, type Computers } from "./useComputers";
 
 type Side = "" | "settings" | "screen";
 

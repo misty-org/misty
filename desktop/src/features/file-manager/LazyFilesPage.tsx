@@ -1,4 +1,4 @@
-import { lazyTool, ToolSuspense } from "@misty/ui";
+import { lazyTool, ToolSuspense } from "@misty-ui/desktop";
 
 const FilesPage = lazyTool(async () => {
   const { FilesPage } = await import("./FilesPage");

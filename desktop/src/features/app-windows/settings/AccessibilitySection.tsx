@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
 import { booleanSetting, SliderControl, SwitchControl } from "@/features/settings/SettingsControls";
-import type { SettingsContentProps } from "@/features/settings/settings_types";
+import type { SettingsContentProps } from "@/features/settings/settingsTypes";
 import {
   appZoomMax,
   appZoomMin,
@@ -9,12 +9,12 @@ import {
   appZoomToStoredScale,
   setAppZoom,
   useAppZoomValue,
-} from "@/shared/hooks/use_app_zoom";
+} from "@/shared/hooks/useAppZoom";
 import {
   readAccessibilityExtras,
   writeAccessibilityExtras,
   type AccessibilityExtras,
-} from "./appearance_extras";
+} from "./appearanceExtras";
 
 export function AccessibilitySection(props: SettingsContentProps) {
   const [extras, setExtras] = useState<AccessibilityExtras>(() => readAccessibilityExtras());

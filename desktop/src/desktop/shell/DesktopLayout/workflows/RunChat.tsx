@@ -6,11 +6,11 @@ import {
   MessageComposerStop,
   StateMark,
   Text,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { SaidLine } from "./panel/ChatTab";
-import { chatKey, sendToWorkflow, useRunChats } from "./run_chat";
+import { chatKey, sendToWorkflow, useRunChats } from "./runChatHelpers";
 import { RunQuestions } from "./RunSteps";
-import { askHost, attempt } from "./workflow_host";
+import { askHost, attempt } from "./workflowHost";
 
 /** Talks to a workflow: each message runs it, and what it ends with is the answer. */
 export function RunChat({

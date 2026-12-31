@@ -1,4 +1,4 @@
-import { Surface, Text } from "@misty/ui";
+import { Surface, Text } from "@misty-ui/desktop";
 import { Component, type ReactNode } from "react";
 
 type BoundaryState = { failed: boolean; detail: string };

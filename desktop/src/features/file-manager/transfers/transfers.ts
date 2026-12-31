@@ -9,8 +9,8 @@ import {
   type Progress,
   type TransferResult,
 } from "@/features/file-access";
-import { forgetFinished, isOver, keepTransfer, pastTransfers, workedOn } from "./transfer_history";
-import type { Again } from "./transfer_again";
+import { forgetFinished, isOver, keepTransfer, pastTransfers, workedOn } from "./transferHistory";
+import type { Again } from "./transferAgain";
 
 export interface TransferWhere {
   from?: string;

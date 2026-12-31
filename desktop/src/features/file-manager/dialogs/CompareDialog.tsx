@@ -11,11 +11,11 @@ import {
   ErrorState,
   ListRow,
   PaneLoading,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { disk, type CompareRow, type CompareState } from "@/features/file-access";
 import { formatBytes, messageOf } from "@/features/file-manager/format";
 import { nameOf } from "@/features/file-manager/model";
-import { newOpId } from "@/features/file-manager/use_operations";
+import { newOpId } from "@/features/file-manager/useOperations";
 import { TextCompareDialog } from "./TextCompareDialog";
 
 const stateText: Record<Exclude<CompareState, "same">, string> = {

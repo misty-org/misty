@@ -17,18 +17,18 @@ import {
   Switch,
   Text,
   notify,
-} from "@misty/ui";
-import { extensionCount } from "@misty/work/extensions/extension_items";
-import type { ScannedExtensionRepo } from "@misty/work/extensions/extension_requests";
-import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibility_prompt";
-import { fetchAndScanGitHubRepo, loadExtensionHubState } from "@/features/extensions/github_repos";
+} from "@misty-ui/desktop";
+import { extensionCount } from "@misty/work/extensions/extensionItems";
+import type { ScannedExtensionRepo } from "@misty/work/extensions/extensionRequests";
+import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibilityPrompt";
+import { fetchAndScanGitHubRepo, loadExtensionHubState } from "@/features/extensions/githubRepos";
 import { errorText } from "@/shared/lib/format";
-import type { ExtensionHub } from "./extension_items";
+import type { ExtensionHub } from "./extensionItems";
 import {
   queuePendingSkillChange,
   readFollowedSkillRepos,
   setFollowedSkillRepo,
-} from "./skill_store";
+} from "./skillStore";
 
 const verdictBadge = {
   safe: <Badge tone="green">Safe</Badge>,

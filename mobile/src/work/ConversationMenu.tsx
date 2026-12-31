@@ -1,5 +1,14 @@
-import { canShareBuildChat } from "@misty/work/spaces/shared_build_chats";
-import { ActionSheet, BottomSheet, Button, ConfirmSheet, Field, FormBody, Notice, afterSheet } from "@misty/ui-native";
+import { canShareBuildChat } from "@misty/work/spaces/sharedBuildChats";
+import {
+  ActionSheet,
+  BottomSheet,
+  Button,
+  ConfirmSheet,
+  Field,
+  FormBody,
+  Notice,
+  afterSheet,
+} from "@misty-ui/mobile";
 import { Archive, Pencil, Search, Trash2, Users } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -42,7 +51,9 @@ export function ConversationMenu({
         onClose={close}
         label="Conversation actions"
         rows={[
-          ...(onFind ? [{ label: "Find in conversation", icon: Search, onPress: () => afterSheet(onFind) }] : []),
+          ...(onFind
+            ? [{ label: "Find in conversation", icon: Search, onPress: () => afterSheet(onFind) }]
+            : []),
           ...(shareable ? [{ label: "Share chat", icon: Users, onPress: next("share") }] : []),
           { label: "Rename", icon: Pencil, onPress: next("rename") },
           { label: "Archive", icon: Archive, onPress: next("archive") },
@@ -50,13 +61,14 @@ export function ConversationMenu({
         ]}
       />
       {shareable ? (
-        <ShareBuildChatSheet
-          open={step === "share"}
-          conversation={conversation}
-          onClose={close}
-        />
+        <ShareBuildChatSheet open={step === "share"} conversation={conversation} onClose={close} />
       ) : null}
-      <Rename key={`${conversation.id}-${step === "rename"}`} open={step === "rename"} conversation={conversation} onClose={close} />
+      <Rename
+        key={`${conversation.id}-${step === "rename"}`}
+        open={step === "rename"}
+        conversation={conversation}
+        onClose={close}
+      />
       <ConfirmSheet
         open={step === "archive"}
         onClose={close}
@@ -84,19 +96,47 @@ export function ConversationMenu({
   );
 }
 
-function Rename({ open, conversation, onClose }: { open: boolean; conversation: Conversation; onClose: () => void }) {
+function Rename({
+  open,
+  conversation,
+  onClose,
+}: {
+  open: boolean;
+  conversation: Conversation;
+  onClose: () => void;
+}) {
   const [name, setName] = useState(conversation.title);
   const { doing, problem, run } = useDoing();
   const ready = Boolean(name.trim()) && name.trim() !== conversation.title;
   const save = () => {
-    if (ready) void run("save", () => useStore.getState().rename(conversation.id, name.trim())).then((worked) => worked && onClose());
+    if (ready)
+      void run("save", () => useStore.getState().rename(conversation.id, name.trim())).then(
+        (worked) => worked && onClose(),
+      );
   };
   return (
     <BottomSheet open={open} onClose={onClose} title="Rename conversation">
       <FormBody>
-        <Field autoFocus label="Name" value={name} maxLength={200} returnKeyType="done" onChangeText={setName} onSubmitEditing={save} />
+        <Field
+          autoFocus
+          label="Name"
+          value={name}
+          maxLength={200}
+          returnKeyType="done"
+          onChangeText={setName}
+          onSubmitEditing={save}
+        />
         {problem ? <Notice tone="error" message={problem} /> : null}
-        <View><Button size="lg" variant="primary" label="Save" busy={Boolean(doing)} disabled={!ready} onPress={save} /></View>
+        <View>
+          <Button
+            size="lg"
+            variant="primary"
+            label="Save"
+            busy={Boolean(doing)}
+            disabled={!ready}
+            onPress={save}
+          />
+        </View>
       </FormBody>
     </BottomSheet>
   );

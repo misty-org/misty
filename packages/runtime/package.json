@@ -12,8 +12,8 @@
       "default": "./src/index.ts"
     },
     "./mcp-apps": {
-      "types": "./src/mcp_apps.ts",
-      "default": "./src/mcp_apps.ts"
+      "types": "./src/mcpApps.ts",
+      "default": "./src/mcpApps.ts"
     },
     "./canvas": {
       "types": "./src/canvas/index.ts",

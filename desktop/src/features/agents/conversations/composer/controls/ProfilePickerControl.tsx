@@ -12,16 +12,16 @@ import {
   Text,
   type ActionBarItem,
   type ActionBarMode,
-} from "@misty/ui";
-import { supportsAccountProfiles } from "@misty/work/engines/engine_names";
+} from "@misty-ui/desktop";
+import { supportsAccountProfiles } from "@misty/work/engines/engineNames";
 import {
   ACCOUNT_PROFILES_CHANGED_EVENT,
   accountProfilesAPI,
   profileToneTagColor,
   type AccountProfileView,
-} from "@/native/account_profiles";
-import { openHubSection } from "@/shared/lib/hub_route";
-import { profileIdForEngine, useChatChoices, useComposerChoices } from "./composer_choices";
+} from "@/native/accountProfiles";
+import { openHubSection } from "@/shared/lib/hubRoute";
+import { profileIdForEngine, useChatChoices, useComposerChoices } from "./composerChoices";
 
 const LOCAL_ACCOUNT_VALUE = "__local__";
 

@@ -13,7 +13,7 @@ import {
   Input,
   Text,
   notify,
-} from "@misty/ui";
+} from "@misty-ui/desktop";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 

@@ -1,9 +1,9 @@
 import { useMemo, type ReactNode } from "react";
-import { FramedBar, RowGroupStack, Separator, Text, cn } from "@misty/ui";
+import { FramedBar, RowGroupStack, Separator, Text, cn } from "@misty-ui/desktop";
 import { TitledSettingsSection } from "@/features/settings";
-import { useFocusSettingRow } from "@/features/settings/use_focus_setting_row";
-import type { DeviceSection } from "@/shared/lib/devices_dialog";
-import type { HubSection as HubSectionId } from "@/shared/lib/hub_route";
+import { useFocusSettingRow } from "@/features/settings/useFocusSettingRow";
+import type { DeviceSection } from "@/shared/lib/devicesDialog";
+import type { HubSection as HubSectionId } from "@/shared/lib/hubRoute";
 
 type SectionId = HubSectionId | DeviceSection | "server";
 

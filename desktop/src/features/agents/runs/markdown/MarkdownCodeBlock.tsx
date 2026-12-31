@@ -1,7 +1,13 @@
-import { ArtifactHtmlPreview, CopyButton, ProseCode, Surface, WireframeBlock } from "@misty/ui";
+import {
+  ArtifactHtmlPreview,
+  CopyButton,
+  ProseCode,
+  Surface,
+  WireframeBlock,
+} from "@misty-ui/desktop";
 import { createContext, Fragment, memo, useContext, useRef, type ReactNode } from "react";
 import { ReplyDiagram } from "@/features/agents/conversations/view/ReplyDiagram";
-import { closedFence, useCodeTokens } from "./streaming/shiki_tokens";
+import { closedFence, useCodeTokens } from "./streaming/shikiTokens";
 
 /** The text a code block came from, and whether it is still being written. */
 export const MarkdownSource = createContext({ source: "", live: false });

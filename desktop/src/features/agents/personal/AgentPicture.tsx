@@ -1,7 +1,7 @@
 import type { AgentProfile } from "@/shared/schemas";
-import { personTone } from "@/shared/lib/person_tone";
-import { personInitials } from "@/shared/lib/person_initials";
-import { AgentFace, cn, hasMark, type AvatarSize } from "@misty/ui";
+import { personTone } from "@/shared/lib/personTone";
+import { personInitials } from "@/shared/lib/personInitials";
+import { AgentFace, cn, hasMark, type AvatarSize } from "@misty-ui/desktop";
 
 export function AgentAvatar({
   agent,

@@ -1,8 +1,8 @@
 import type { OtPeer } from "@misty/runtime";
-import { Surface } from "@misty/ui";
-import { personColor } from "@/shared/lib/person_tone";
+import { Surface } from "@misty-ui/desktop";
+import { personColor } from "@/shared/lib/personTone";
 import { RoomPresence } from "./RoomBar";
-import type { RoomPerson } from "./room_presence";
+import type { RoomPerson } from "./roomPresence";
 
 function toRoomPeople(peers: OtPeer[]): RoomPerson[] {
   const out: RoomPerson[] = [];

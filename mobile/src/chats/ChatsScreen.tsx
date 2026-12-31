@@ -1,9 +1,9 @@
-import { channelAudience } from "@misty/work/spaces/channel_audience";
-import { channelLayout } from "@misty/work/spaces/channel_layout";
-import type { SpaceChannelCategory } from "@misty/work/spaces/conversation_types";
-import { useCallStore } from "@misty/work/calls/call_store";
-import { useCallSpeaking } from "@misty/work/calls/voice_channels";
-import { spaceCan } from "@misty/work/spaces/space_rights";
+import { channelAudience } from "@misty/work/spaces/channelAudience";
+import { channelLayout } from "@misty/work/spaces/channelLayout";
+import type { SpaceChannelCategory } from "@misty/work/spaces/conversationTypes";
+import { useCallStore } from "@misty/work/calls/callStore";
+import { useCallSpeaking } from "@misty/work/calls/voiceChannels";
+import { spaceCan } from "@misty/work/spaces/spaceRights";
 import {
   ActionSheet,
   afterSheet,
@@ -19,19 +19,33 @@ import {
   PageTitle,
   PaneLoading,
   useTabBarRoom,
-} from "@misty/ui-native";
+} from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
-import { Bell, BellOff, CheckCheck, Ellipsis, EyeOff, FolderPlus, Hash, Pencil, Plus, ShieldCheck, Trash2, UserPlus, Volume2 } from "lucide-react-native";
+import {
+  Bell,
+  BellOff,
+  CheckCheck,
+  Ellipsis,
+  EyeOff,
+  FolderPlus,
+  Hash,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Volume2,
+} from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { VoiceLobbySheet } from "@/calls/VoiceLobbySheet";
 import { useDoing } from "@/model/asked";
-import { useVoicePresence, watchVoicePresence } from "@/model/call_store";
-import { chatName, isDirect, me, messageLine, unreadIn, useChats } from "@/model/chat_store";
-import { defaultChatId, type Chat, type Message } from "@/model/chat_types";
-import { messageOf } from "@/model/space_message";
-import { spaceApi, useSpace, useSpaces } from "@/model/space_store";
-import { usePermissions } from "@/model/permission_store";
+import { useVoicePresence, watchVoicePresence } from "@/model/callStore";
+import { chatName, isDirect, me, messageLine, unreadIn, useChats } from "@/model/chatStore";
+import { defaultChatId, type Chat, type Message } from "@/model/chatTypes";
+import { messageOf } from "@/model/spaceMessage";
+import { spaceApi, useSpace, useSpaces } from "@/model/spaceStore";
+import { usePermissions } from "@/model/permissionStore";
 import { AgentRulesButton } from "@/permissions/AgentRulesButton";
 import { findPlaceRule, placeRuleSummary } from "@/permissions/PlaceRuleRow";
 import { PlaceRuleSheet } from "@/permissions/RuleRows";
@@ -78,7 +92,15 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
     useShallow((state) => ({ problem: state.problem, load: state.load, change: state.change })),
   );
   const { problem: failed, run } = useDoing();
-  const [sheet, setSheet] = useState<"invite" | "newCategory" | "renameCategory" | "deleteCategory" | "deleteChannel" | "renameMain" | "channelRules">();
+  const [sheet, setSheet] = useState<
+    | "invite"
+    | "newCategory"
+    | "renameCategory"
+    | "deleteCategory"
+    | "deleteChannel"
+    | "renameMain"
+    | "channelRules"
+  >();
   const [category, setCategory] = useState<SpaceChannelCategory>();
   const [managing, setManaging] = useState(false);
   useEffect(() => (spaceId ? watchVoicePresence(spaceId) : undefined), [spaceId]);
@@ -88,22 +110,39 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
   }, [returns, spaceId]);
 
   const last = useMemo(
-    () => new Map(Object.entries(rows).flatMap(([id, list]): [string, Message][] => (list.length ? [[id, messageOf(list.at(-1)!)]] : []))),
+    () =>
+      new Map(
+        Object.entries(rows).flatMap(([id, list]): [string, Message][] =>
+          list.length ? [[id, messageOf(list.at(-1)!)]] : [],
+        ),
+      ),
     [rows],
   );
 
   const here = chats.filter((item) => item.spaceId === spaceId);
   const channels = here.filter((item) => !isDirect(item));
   const byId = new Map(channels.map((item) => [item.id, item]));
-  const layout = channelLayout(record?.conversations.filter((item) => channelAudience(item) === "space") ?? [], record?.categories ?? []);
+  const layout = channelLayout(
+    record?.conversations.filter((item) => channelAudience(item) === "space") ?? [],
+    record?.categories ?? [],
+  );
   const main = byId.get(defaultChatId(spaceId));
   const manages = Boolean(record && spaceCan(record.space, "channels.manage"));
   const invites = Boolean(record && spaceCan(record.space, "space.invite"));
-  const changed = new Map(record?.conversations.map((item) => [item.id, Date.parse(item.updated_at) || 0]));
+  const changed = new Map(
+    record?.conversations.map((item) => [item.id, Date.parse(item.updated_at) || 0]),
+  );
   const movedAt = (chat: Chat) => last.get(chat.id)?.at ?? changed.get(chat.id) ?? 0;
   const directs = here.filter(isDirect).sort((a, b) => movedAt(b) - movedAt(a));
   // The server lists chats without what was said last, so that is read for the ones at the top.
-  const quiet = list === "direct" ? directs.slice(0, 20).filter((chat) => !rows[chat.id]).map((chat) => chat.id).join(" ") : "";
+  const quiet =
+    list === "direct"
+      ? directs
+          .slice(0, 20)
+          .filter((chat) => !rows[chat.id])
+          .map((chat) => chat.id)
+          .join(" ")
+      : "";
   useEffect(() => {
     for (const id of quiet.split(" ").filter(Boolean)) void useChats.getState().loadMessages(id);
   }, [quiet]);
@@ -147,7 +186,9 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
     return (
       <NavRow
         key={chat.id}
-        mark={<Icon icon={Hash} color={chat.unread && !chat.muted ? "cream-bright" : "cream-muted"} />}
+        mark={
+          <Icon icon={Hash} color={chat.unread && !chat.muted ? "cream-bright" : "cream-muted"} />
+        }
         label={chat.name}
         unread={chat.unread}
         muted={chat.muted}
@@ -160,13 +201,25 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
 
   const direct = (chat: Chat) => {
     const message = last.get(chat.id);
-    const author = message && (message.authorId === me ? "You" : chat.kind === "group" ? people.find((person) => person.id === message.authorId)?.name.split(" ")[0] : undefined);
+    const author =
+      message &&
+      (message.authorId === me
+        ? "You"
+        : chat.kind === "group"
+          ? people.find((person) => person.id === message.authorId)?.name.split(" ")[0]
+          : undefined);
     return (
       <ChatRow
         key={chat.id}
         face={<ChatFace chat={chat} people={people} />}
         name={chatName(chat, people)}
-        line={!message && !rows[chat.id] ? undefined : message ? `${author ? `${author}: ` : ""}${messageLine(message)}` : "Nothing said yet"}
+        line={
+          !message && !rows[chat.id]
+            ? undefined
+            : message
+              ? `${author ? `${author}: ` : ""}${messageLine(message)}`
+              : "Nothing said yet"
+        }
         when={message && shortTime(message.at)}
         unread={chat.unread}
         muted={chat.muted}
@@ -182,19 +235,30 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
     setManaging(true);
   };
   const next = (step: typeof sheet) => afterSheet(() => setSheet(step));
-  const newChannel = (categoryId?: string) => navigation.navigate("ChannelEditor", { spaceId, categoryId });
+  const newChannel = (categoryId?: string) =>
+    navigation.navigate("ChannelEditor", { spaceId, categoryId });
   const close = () => setSheet(undefined);
   const wrong = failed ?? (record ? problem : undefined);
 
   return (
     <>
-      <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: room, flexGrow: 1 }} className="flex-1">
+      <ScrollView
+        ref={scroller}
+        contentContainerStyle={{ paddingBottom: room, flexGrow: 1 }}
+        className="flex-1"
+      >
         <PageTitle
           title="Social"
           actions={
             <>
               <AgentRulesButton page="social" />
-              {manages ? <IconButton label="Add a channel or a category" icon={Ellipsis} onPress={() => setAdding(true)} /> : null}
+              {manages ? (
+                <IconButton
+                  label="Add a channel or a category"
+                  icon={Ellipsis}
+                  onPress={() => setAdding(true)}
+                />
+              ) : null}
             </>
           }
         />
@@ -204,12 +268,27 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
             value={list}
             onChange={setList}
             options={[
-              { value: "channels", label: "Channels", count: list === "direct" ? unreadIn(channels) : 0 },
-              { value: "direct", label: "Direct Messages", count: list === "channels" ? unreadIn(directs) : 0 },
+              {
+                value: "channels",
+                label: "Channels",
+                count: list === "direct" ? unreadIn(channels) : 0,
+              },
+              {
+                value: "direct",
+                label: "Direct Messages",
+                count: list === "channels" ? unreadIn(directs) : 0,
+              },
             ]}
           />
         </View>
-        {wrong ? <Notice tone="error" message={wrong} action={failed ? undefined : { label: "Try again", onPress: () => void load() }} className="mx-3 mt-2" /> : null}
+        {wrong ? (
+          <Notice
+            tone="error"
+            message={wrong}
+            action={failed ? undefined : { label: "Try again", onPress: () => void load() }}
+            className="mx-3 mt-2"
+          />
+        ) : null}
         {!record ? (
           <PaneLoading label="Opening your Spaces" problem={problem} onRetry={() => void load()} />
         ) : list === "channels" ? (
@@ -227,9 +306,19 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
                   key={item.id}
                   title={item.name}
                   open={open}
-                  onToggle={() => setFolded(open ? [...folded, item.id] : folded.filter((id) => id !== item.id))}
+                  onToggle={() =>
+                    setFolded(open ? [...folded, item.id] : folded.filter((id) => id !== item.id))
+                  }
                   onLongPress={manages ? () => manage(item) : undefined}
-                  end={manages ? <IconButton label={`New channel in ${item.name}`} icon={Plus} onPress={() => newChannel(item.id)} /> : undefined}
+                  end={
+                    manages ? (
+                      <IconButton
+                        label={`New channel in ${item.name}`}
+                        icon={Plus}
+                        onPress={() => newChannel(item.id)}
+                      />
+                    ) : undefined
+                  }
                 >
                   {rows.filter((each) => open || (each.unread && !each.muted)).map(channel)}
                 </NavGroup>
@@ -237,14 +326,21 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
             })}
             {manages && !layout.categories.length ? (
               <View className="pt-1">
-                <NavRow mark={<Icon icon={Plus} color="cream-muted" />} label="New channel" onPress={() => newChannel()} />
+                <NavRow
+                  mark={<Icon icon={Plus} color="cream-muted" />}
+                  label="New channel"
+                  onPress={() => newChannel()}
+                />
               </View>
             ) : null}
           </>
         ) : directs.length ? (
           <View className="pt-1">{directs.map(direct)}</View>
         ) : (
-          <EmptyState title="No direct messages yet" action={{ label: "New message", onPress: onNew }} />
+          <EmptyState
+            title="No direct messages yet"
+            action={{ label: "New message", onPress: onNew }}
+          />
         )}
       </ScrollView>
       <ActionSheet
@@ -263,21 +359,60 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
         rows={
           held
             ? [
-                ...(held.unread ? [{ label: "Mark as read", icon: CheckCheck, onPress: () => read(held.id) }] : []),
+                ...(held.unread
+                  ? [{ label: "Mark as read", icon: CheckCheck, onPress: () => read(held.id) }]
+                  : []),
                 held.muted
                   ? { label: "Unmute", icon: Bell, onPress: () => setMuted(held.id, false) }
                   : { label: "Mute", icon: BellOff, onPress: () => setMuted(held.id, true) },
-                ...(invites && !isDirect(held) ? [{ label: "Invite people", icon: UserPlus, onPress: () => next("invite") }] : []),
-                ...(isDirect(held) ? [{ label: "Close chat", icon: EyeOff, onPress: () => void run(held.id, () => change(() => spaceApi.hideConversation(spaceId, held.id))) }] : []),
-                ...(channelPlace
-                  ? [{ label: "Agent permissions", icon: ShieldCheck, detail: placeRuleSummary(channelPlace.document, channelPlace.place), onPress: () => next("channelRules") }]
+                ...(invites && !isDirect(held)
+                  ? [{ label: "Invite people", icon: UserPlus, onPress: () => next("invite") }]
                   : []),
-                ...(manages && isMain ? [{ label: "Rename channel", icon: Pencil, onPress: () => next("renameMain") }] : []),
+                ...(isDirect(held)
+                  ? [
+                      {
+                        label: "Close chat",
+                        icon: EyeOff,
+                        onPress: () =>
+                          void run(held.id, () =>
+                            change(() => spaceApi.hideConversation(spaceId, held.id)),
+                          ),
+                      },
+                    ]
+                  : []),
+                ...(channelPlace
+                  ? [
+                      {
+                        label: "Agent permissions",
+                        icon: ShieldCheck,
+                        detail: placeRuleSummary(channelPlace.document, channelPlace.place),
+                        onPress: () => next("channelRules"),
+                      },
+                    ]
+                  : []),
+                ...(manages && isMain
+                  ? [{ label: "Rename channel", icon: Pencil, onPress: () => next("renameMain") }]
+                  : []),
                 ...(manages && !isMain && !isDirect(held)
                   ? [
-                      { label: "Edit channel", icon: Pencil, onPress: () => navigation.navigate("ChannelEditor", { spaceId, id: held.id }) },
-                      { label: "Channel access", icon: ShieldCheck, onPress: () => navigation.navigate("ChannelAccess", { spaceId, id: held.id }) },
-                      { label: "Delete channel", icon: Trash2, danger: true, onPress: () => next("deleteChannel") },
+                      {
+                        label: "Edit channel",
+                        icon: Pencil,
+                        onPress: () =>
+                          navigation.navigate("ChannelEditor", { spaceId, id: held.id }),
+                      },
+                      {
+                        label: "Channel access",
+                        icon: ShieldCheck,
+                        onPress: () =>
+                          navigation.navigate("ChannelAccess", { spaceId, id: held.id }),
+                      },
+                      {
+                        label: "Delete channel",
+                        icon: Trash2,
+                        danger: true,
+                        onPress: () => next("deleteChannel"),
+                      },
                     ]
                   : []),
               ]
@@ -292,13 +427,44 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
           { label: "New channel", icon: Plus, onPress: () => newChannel(category?.id) },
           { label: "New category", icon: FolderPlus, onPress: () => next("newCategory") },
           { label: "Rename category", icon: Pencil, onPress: () => next("renameCategory") },
-          ...(category?.default ? [] : [{ label: "Delete category", icon: Trash2, danger: true, onPress: () => next("deleteCategory") }]),
+          ...(category?.default
+            ? []
+            : [
+                {
+                  label: "Delete category",
+                  icon: Trash2,
+                  danger: true,
+                  onPress: () => next("deleteCategory"),
+                },
+              ]),
         ]}
       />
       <InviteSheet spaceId={spaceId} open={sheet === "invite"} onClose={close} />
-      <NameSheet open={sheet === "newCategory"} onClose={close} title="New category" confirm="Create" onConfirm={(name) => change(() => spaceApi.createCategory(spaceId, name))} />
-      <NameSheet open={sheet === "renameCategory"} onClose={close} title="Rename category" start={category?.name} confirm="Save" onConfirm={(name) => change(() => spaceApi.updateCategory(spaceId, category?.id ?? "", { name }))} />
-      <NameSheet open={sheet === "renameMain"} onClose={close} title="Rename channel" start={main?.name} confirm="Save" onConfirm={(name) => change(() => spaceApi.renameGeneralChannel(spaceId, name))} />
+      <NameSheet
+        open={sheet === "newCategory"}
+        onClose={close}
+        title="New category"
+        confirm="Create"
+        onConfirm={(name) => change(() => spaceApi.createCategory(spaceId, name))}
+      />
+      <NameSheet
+        open={sheet === "renameCategory"}
+        onClose={close}
+        title="Rename category"
+        start={category?.name}
+        confirm="Save"
+        onConfirm={(name) =>
+          change(() => spaceApi.updateCategory(spaceId, category?.id ?? "", { name }))
+        }
+      />
+      <NameSheet
+        open={sheet === "renameMain"}
+        onClose={close}
+        title="Rename channel"
+        start={main?.name}
+        confirm="Save"
+        onConfirm={(name) => change(() => spaceApi.renameGeneralChannel(spaceId, name))}
+      />
       <ConfirmSheet
         open={sheet === "deleteCategory"}
         onClose={close}
@@ -330,7 +496,9 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
           spaceId={spaceId}
           document={channelPlace.document}
           place={sheet === "channelRules" ? channelPlace.place : undefined}
-          onEdit={(edit) => void usePermissions.getState().change(spaceId, channelPlace.document.page, edit)}
+          onEdit={(edit) =>
+            void usePermissions.getState().change(spaceId, channelPlace.document.page, edit)
+          }
           onClose={close}
         />
       ) : null}

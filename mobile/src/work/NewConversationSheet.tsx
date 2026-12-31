@@ -1,18 +1,27 @@
-import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engine_names";
-import type { WorktreeSetup } from "@misty/work/workspaces/workspace_requests";
-import { AgentLogo, BottomSheet, ConfirmSheet, Notice, OptionRow, SectionHeading, Spinner, Text } from "@misty/ui-native";
+import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engineNames";
+import type { WorktreeSetup } from "@misty/work/workspaces/workspaceRequests";
+import {
+  AgentLogo,
+  BottomSheet,
+  ConfirmSheet,
+  Notice,
+  OptionRow,
+  SectionHeading,
+  Spinner,
+  Text,
+} from "@misty-ui/mobile";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { useAgents } from "@/model/agent_store";
+import { useAgents } from "@/model/agentStore";
 import { useDoing } from "@/model/asked";
 import { useStore } from "@/model/store";
-import { useWorkspaces } from "@/model/workspace_store";
+import { useWorkspaces } from "@/model/workspaceStore";
 import type { PagesNavigation } from "@/shell/pages";
 import { WorkspaceOptions } from "@/workspaces/WorkspaceOptions";
 import { WorkComposer } from "./composer/WorkComposer";
 import { PlaceOptions, useStartPlace, type PickedPlace } from "./PlaceOptions";
-import { startInPlace } from "./start_place";
+import { startInPlace } from "./startPlace";
 
 export function NewConversationSheet({
   open,
@@ -40,11 +49,14 @@ export function NewConversationSheet({
   const workspace = workspaces.find((item) => item.id === pickedWorkspace) ?? workspaces[0];
   const computer = computers.find((item) => item.id === workspace?.computerId);
   const agents = useAgents((state) => state.agents[computer?.id ?? ""]);
-  const missing = (id: EngineId) => agents?.value?.find((agent) => agent.id === id)?.installed === false;
+  const missing = (id: EngineId) =>
+    agents?.value?.find((agent) => agent.id === id)?.installed === false;
   const engine = missing(picked) ? OFFERED_ENGINES.find((id) => !missing(id)) : picked;
   const draft = given === undefined ? "new" : "new/task";
   // A branch belongs to one repository, so nothing picked for one workspace counts in another.
-  const [placed, setPlaced] = useState<{ workspaceId?: string; picked: PickedPlace }>({ picked: {} });
+  const [placed, setPlaced] = useState<{ workspaceId?: string; picked: PickedPlace }>({
+    picked: {},
+  });
   const place = placed.workspaceId === workspace?.id ? placed.picked : {};
   const at = useStartPlace(open, workspace, computer, place);
   const { doing, problem, setProblem, run } = useDoing();
@@ -72,11 +84,21 @@ export function NewConversationSheet({
       footer={
         engine && workspace ? (
           <View className="pt-2">
-            {problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-3 mb-2" /> : null}
+            {problem ? (
+              <Notice
+                tone="error"
+                message={problem}
+                action={{ label: "Dismiss", onPress: () => setProblem(undefined) }}
+                className="mx-3 mb-2"
+              />
+            ) : null}
             {doing ? (
               <View className="flex-row items-center gap-2 px-5 pb-2">
                 <Spinner />
-                <Text size="meta" tone="muted">{`Getting its place ready on ${computer?.name ?? "its computer"}`}</Text>
+                <Text
+                  size="meta"
+                  tone="muted"
+                >{`Getting its place ready on ${computer?.name ?? "its computer"}`}</Text>
               </View>
             ) : null}
             <WorkComposer
@@ -129,16 +151,32 @@ export function NewConversationSheet({
           navigation.navigate("AddWorkspace");
         }}
       />
-      {workspace ? <PlaceOptions workspace={workspace} picked={place} onPick={(picked) => setPlaced({ workspaceId: workspace.id, picked })} start={at} /> : null}
+      {workspace ? (
+        <PlaceOptions
+          workspace={workspace}
+          picked={place}
+          onPick={(picked) => setPlaced({ workspaceId: workspace.id, picked })}
+          start={at}
+        />
+      ) : null}
       <View accessibilityRole="radiogroup" accessibilityLabel="Agent" className="pb-2">
         <SectionHeading title="Agent" />
-        {computer?.online && agents?.problem ? <Notice tone="error" message={agents.problem} className="mx-3 mb-2" /> : null}
-        {workspace && !engine ? <Notice message={`${computer?.name ?? "That computer"} has no agents yet. Install one on it first.`} className="mx-3 mb-2" /> : null}
+        {computer?.online && agents?.problem ? (
+          <Notice tone="error" message={agents.problem} className="mx-3 mb-2" />
+        ) : null}
+        {workspace && !engine ? (
+          <Notice
+            message={`${computer?.name ?? "That computer"} has no agents yet. Install one on it first.`}
+            className="mx-3 mb-2"
+          />
+        ) : null}
         {OFFERED_ENGINES.map((id) => (
           <OptionRow
             key={id}
             label={ENGINE_NAMES[id]}
-            detail={missing(id) ? `Not installed on ${computer?.name ?? "that computer"}` : undefined}
+            detail={
+              missing(id) ? `Not installed on ${computer?.name ?? "that computer"}` : undefined
+            }
             disabled={missing(id)}
             mark={<AgentLogo agent={id} />}
             selected={id === engine}
@@ -156,7 +194,9 @@ export function NewConversationSheet({
         cancel="Skip"
         onConfirm={() => decide(true)}
       >
-        <Text mono selectable size="meta" className="rounded-lg bg-row-hover px-3 py-2.5">{setup?.command}</Text>
+        <Text mono selectable size="meta" className="rounded-lg bg-row-hover px-3 py-2.5">
+          {setup?.command}
+        </Text>
       </ConfirmSheet>
     </BottomSheet>
   );
