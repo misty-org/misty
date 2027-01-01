@@ -1,18 +1,21 @@
 //! One question: may this person, or the agent they run, do this here?
 //!
-//! NOTHING CALLS IT YET. `tools/permits.rs`, `tools/gate.rs` and the Bot's card still decide. They move here one at a
-//! time, and until then a change here changes nobody's access. The server has the same function in `internal/permit`,
-//! with the same names and order, and both run the cases in its `cases.json`.
+//! Every run is started with a `Given`, and the server decides with it. On this computer only its mode and its Spaces
+//! count so far, and nothing calls `decide` yet: `tools/permits.rs`, `tools/gate.rs` and the Bot's card do that. They move
+//! here one at a time. The server has the same function in `internal/permit`, with the same names and order, and both run
+//! the cases in its `cases.json`.
 
 mod decide;
+mod narrow;
 mod rights;
 #[cfg(test)]
 mod tests;
 
 pub use decide::{accept, decide, loosens};
+pub use narrow::narrow;
 pub use rights::RIGHTS;
 
-use rights::group_of;
+pub(crate) use rights::group_of;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -145,8 +148,8 @@ impl Only {
     }
 }
 
-/// How much an agent does on a computer before it asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// How much an agent does on a computer before it asks. Ordered, so the one that allows least is the smallest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
     Plan,
@@ -158,7 +161,7 @@ pub enum Mode {
 }
 
 /// What one run was started with. It may say less than the run above it. Saying more changes nothing, because every run
-/// above counts too.
+/// above counts too. The person, the computer and the runs above are kept beside it, with the run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Given {
@@ -174,6 +177,73 @@ pub struct Given {
     /// Another person whose agent wanted this run. Empty when its own person did.
     #[serde(default)]
     pub asked_by: String,
+    /// The CLI that works, and its model. Both are only told.
+    #[serde(default)]
+    pub engine: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub started_by: StartedBy,
+    /// For the run and everything it starts. 0 is no limit.
+    #[serde(default)]
+    pub minutes: u32,
+    #[serde(default)]
+    pub cents: u32,
+}
+
+impl Kind {
+    pub const ALL: [Self; 8] = [
+        Self::Space,
+        Self::Project,
+        Self::FolderRead,
+        Self::FolderWrite,
+        Self::McpServer,
+        Self::Host,
+        Self::Site,
+        Self::Secret,
+    ];
+}
+
+impl Given {
+    /// Held back by nothing of its own but its mode.
+    pub fn open(mode: Mode) -> Self {
+        let any = Only {
+            any: true,
+            these: Vec::new(),
+        };
+        Self {
+            over: false,
+            mode,
+            rules: Rules::default(),
+            reach: Kind::ALL.map(|kind| (kind, any.clone())).into(),
+            asked_by: String::new(),
+            engine: String::new(),
+            model: String::new(),
+            started_by: StartedBy::default(),
+            minutes: 0,
+            cents: 0,
+        }
+    }
+}
+
+/// What made a run begin.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StartedBy {
+    /// From a program that doesn't say yet.
+    #[default]
+    #[serde(rename = "")]
+    Unsaid,
+    /// Its person wrote.
+    Person,
+    /// Another agent of the same person.
+    Agent,
+    /// A workflow or a set time.
+    Automation,
+    /// It was named in a Space.
+    Mention,
+    /// It goes on by itself: a goal, or something it waited for.
+    Itself,
 }
 
 /// Who acts. With no runs it is the person. Runs start with the one that acts and end with the first one.

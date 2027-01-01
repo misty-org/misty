@@ -415,9 +415,7 @@ fn check_hardcoded_guardrail(req: &AutoJudgeRequest, summary: &str) -> Option<Au
     }
 
     // 10. Outside-text taint + spawning delegated agents.
-    if req.taint_outside_read
-        && matches!(req.tool.as_str(), "agent.delegate" | "agent.orchestration")
-    {
+    if req.taint_outside_read && req.tool == "agent.orchestration" {
         return Some(guardrail(
             JudgeDecision::Ask,
             "This run read outside text; starting other agents always asks you first.",

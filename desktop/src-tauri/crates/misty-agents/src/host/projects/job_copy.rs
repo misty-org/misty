@@ -15,7 +15,9 @@ use misty_core::files::sandbox::command_lock::{
     detect_platform, run_locked_command_until, CommandLockConfig, CommandLockPlatform,
 };
 
-use crate::host::projects::code_work::{git_cmd, strip_url_credentials, CodeWorkError};
+use crate::host::projects::code_work::{
+    git_cmd, git_says, printed, strip_url_credentials, CodeWorkError,
+};
 
 /// Misty's own Git folder for a copy. Nothing the Bot does can change it.
 const GIT: &str = ".job_git";
@@ -61,14 +63,6 @@ fn failed(error: impl std::fmt::Display) -> CodeWorkError {
 
 fn io(error: impl std::fmt::Display) -> CodeWorkError {
     CodeWorkError::Io(error.to_string())
-}
-
-fn words(output: &Output) -> Result<String, CodeWorkError> {
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
-    } else {
-        Err(failed(String::from_utf8_lossy(&output.stderr).trim()))
-    }
 }
 
 /// One question about a copy at a time: Git allows one writer of an index.
@@ -229,7 +223,7 @@ impl JobCopy {
         )
         .map_err(io)?;
         // Git would ask another repository in the copy about itself, by that one's own settings.
-        let listed = words(
+        let listed = printed(
             &self
                 .own(&["ls-files", "-s", "-z"])
                 .output()
@@ -242,7 +236,7 @@ impl JobCopy {
             .collect();
         if !within.is_empty() {
             let mut skip = self.own(&["update-index", "--skip-worktree", "--"]);
-            words(&skip.args(within).output().map_err(failed)?)?;
+            printed(&skip.args(within).output().map_err(failed)?)?;
         }
         std::fs::copy(own.join("index"), space.join("index")).map_err(io)?;
         Ok(())
@@ -257,8 +251,9 @@ impl JobCopy {
         git
     }
 
-    fn head(&self) -> Result<String, CodeWorkError> {
-        words(&self.own(&["rev-parse", "HEAD"]).output().map_err(failed)?)
+    /// The commit the copy stands on now in Misty's own Git folder.
+    pub(crate) fn head(&self) -> Result<String, CodeWorkError> {
+        printed(&self.own(&["rev-parse", "HEAD"]).output().map_err(failed)?)
     }
 
     /// Runs the copy's own Git inside the lock, as the Bot itself could.
@@ -385,11 +380,6 @@ impl JobCopy {
         Ok(String::from_utf8_lossy(&said).trim().to_owned())
     }
 
-    /// The commit the copy stands on now in Misty's own Git folder, for a job whose notes are gone.
-    pub(crate) fn started_at(&self) -> Result<String, CodeWorkError> {
-        self.head()
-    }
-
     /// What the Bot wrote in its own commits since the last time.
     fn said_in_commits(&self, base: &str) -> Vec<String> {
         let kept = self.git().join("misty-last");
@@ -433,7 +423,7 @@ impl JobCopy {
             ));
         }
         let parent = self.head()?;
-        let before = words(
+        let before = printed(
             &self
                 .own(&["rev-parse", &format!("{parent}^{{tree}}")])
                 .output()
@@ -470,7 +460,7 @@ impl JobCopy {
             )));
         }
         let message = commit_message(title, &self.said_in_commits(base));
-        let made = words(
+        let made = printed(
             &self
                 .own(&["commit-tree", &tree, "-p", &parent, "-m", &message])
                 .env("GIT_AUTHOR_NAME", "Misty Bot")
@@ -480,7 +470,7 @@ impl JobCopy {
                 .output()
                 .map_err(failed)?,
         )?;
-        words(
+        printed(
             &self
                 .own(&["update-ref", "HEAD", &made])
                 .output()
@@ -537,13 +527,8 @@ pub(crate) struct Changes {
 
 /// Where the owner's project is pushed.
 pub(crate) fn pushed_to(source: &Path) -> Option<String> {
-    git_cmd()
-        .arg("-C")
-        .arg(source)
-        .args(["remote", "get-url", "--push", "origin"])
-        .output()
+    git_says(source, &["remote", "get-url", "--push", "origin"])
         .ok()
-        .and_then(|output| words(&output).ok())
         .filter(|url| !url.is_empty())
 }
 
@@ -563,11 +548,7 @@ fn commit_message(title: Option<&str>, said: &[String]) -> String {
             format!("{title}\n\n{}", lines.join("\n"))
         }
     };
-    let mut end = MOST_MESSAGE_BYTES.min(message.len());
-    while !message.is_char_boundary(end) {
-        end -= 1;
-    }
-    message.truncate(end);
+    message.truncate(message.floor_char_boundary(MOST_MESSAGE_BYTES));
     message
 }
 

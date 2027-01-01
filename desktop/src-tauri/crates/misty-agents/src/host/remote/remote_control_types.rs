@@ -1,41 +1,26 @@
 //! Shared types, argument parsers, normalization helpers, and payload formatters
 //! for `remote_control`.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 pub(super) use misty_core::clock::now_ms_u64 as now_ms;
-use misty_core::protocol::{HostEvent, Reply};
+use misty_core::protocol::HostEvent;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+pub(crate) use crate::engine::lock;
+use crate::engine::modes::MistyMode;
 use crate::host::bots::bot_card::VerifiedBotCard;
+pub(super) use crate::host::remote::realtime::now as now_secs;
 
 use super::{app_requests, remote_projects};
 
 pub(super) const AUDIT_FILE: &str = "remote_control_audit.jsonl";
-pub(super) const LEDGER_FILE: &str = "remote_turn_ledger.json";
-pub(super) const MAX_LEDGER_ENTRIES: usize = 512;
 pub(crate) const REMOTE_ENGINE_CLIENT: u64 = 0;
 pub(super) const AUDIT_KEEP_MS: u64 = 90 * 24 * 60 * 60 * 1000;
 pub(super) const MAX_SEEN_JTIS: usize = 512;
-pub(super) const MAX_LIST_ENTRIES: usize = 500;
-pub(super) const MAX_DIFF_BYTES: usize = 128 * 1024;
 pub(super) const VIRTUAL_CLIENT_BASE: u64 = 1 << 62;
-
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-pub(super) fn now_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
 
 pub(crate) fn computer_name() -> String {
     std::env::var("COMPUTERNAME")
@@ -158,22 +143,6 @@ pub(super) fn requires_two_factor(op: &str) -> bool {
     )
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct RequestLedgerEntry {
-    pub request_id: String,
-    pub session: String,
-    pub run_id: String,
-    pub prompt: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub outcome: Option<Value>,
-    pub created_at_ms: u64,
-}
-
-#[derive(Default, Serialize, Deserialize)]
-pub(super) struct StoredLedger {
-    pub(super) entries: HashMap<String, RequestLedgerEntry>,
-}
-
 pub(crate) struct RemoteTurnStartParams {
     pub session: String,
     pub run_id: String,
@@ -186,8 +155,7 @@ pub(crate) struct RemoteTurnStartParams {
     pub instructions: Option<String>,
     pub approval_policy: Option<String>,
     pub prompt: String,
-    /// Optional marked seed/history prefix prepended when starting a fresh session
-    /// without altering the raw prompt stored in the idempotency ledger.
+    /// What a new session is told before the prompt, marked as such.
     pub prompt_prefix: Option<String>,
     pub attachments: Vec<crate::engine::items::Attachment>,
     pub files: Vec<PathBuf>,
@@ -225,64 +193,26 @@ pub(crate) struct BotTurnExtra {
     pub said_in_group: Option<String>,
 }
 
-pub(crate) enum RemoteTurnStartResult {
-    Replayed,
-    Dispatched {
-        session: String,
-        run_id: String,
-        request_id: String,
-        fut: futures_util::future::BoxFuture<
-            'static,
-            Result<Reply, misty_core::protocol::HostError>,
-        >,
-    },
-}
-
+/// The mode a device asked for, and never more than this computer lets other devices have.
 pub(crate) fn normalize_and_cap_approval_policy(
     requested: Option<&str>,
-    max_policy: &str,
-) -> Result<crate::engine::modes::MistyMode, String> {
-    let raw = requested
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or("supervised");
-    let snake = match raw.to_ascii_lowercase().as_str() {
-        "plan" => "plan",
-        "supervised" | "ask" => "supervised",
-        "accept_edits" | "accept-edits" | "approved_ahead" | "approved-ahead" => "accept_edits",
-        "auto" => "auto",
-        "full_access" | "full-access" | "bypass" => "full_access",
-        other => {
-            return Err(format!(
-                "Invalid approval_policy `{other}`; expected plan, supervised, accept_edits, auto, or full_access."
-            ));
-        }
+    most: &str,
+) -> Result<MistyMode, String> {
+    let named =
+        |mode: &str| MistyMode::from_id(&mode.trim().to_ascii_lowercase().replace('_', "-"));
+    let rank = |mode: MistyMode| {
+        crate::host::environment::approval_policy_rank(&mode.id().replace('-', "_")).unwrap_or(1)
     };
-    let req_rank = crate::host::environment::approval_policy_rank(snake).unwrap_or(1);
-    let max_snake = match max_policy.trim().to_ascii_lowercase().as_str() {
-        "plan" => "plan",
-        "supervised" => "supervised",
-        "accept_edits" | "accept-edits" => "accept_edits",
-        "auto" => "auto",
-        "full_access" | "full-access" => "full_access",
-        _ => "supervised",
+    let mode = match requested.unwrap_or_default().trim() {
+        "" => MistyMode::Supervised,
+        asked => named(asked).ok_or_else(|| {
+            format!(
+                "Invalid approval_policy `{asked}`; expected plan, supervised, accept_edits, auto, or full_access."
+            )
+        })?,
     };
-    let max_rank = crate::host::environment::approval_policy_rank(max_snake).unwrap_or(1);
-    let effective_snake = if req_rank > max_rank {
-        max_snake
-    } else {
-        snake
-    };
-    let kebab = match effective_snake {
-        "plan" => "plan",
-        "supervised" => "supervised",
-        "accept_edits" => "accept-edits",
-        "auto" => "auto",
-        "full_access" => "full-access",
-        _ => "supervised",
-    };
-    crate::engine::modes::MistyMode::from_id(kebab)
-        .ok_or_else(|| format!("Unsupported approval policy `{effective_snake}`."))
+    let most = named(most).unwrap_or(MistyMode::Supervised);
+    Ok(if rank(mode) > rank(most) { most } else { mode })
 }
 
 pub(crate) fn normalize_request_answer(
@@ -325,18 +255,6 @@ pub(crate) fn normalize_request_answer(
         return Ok(crate::engine::harness::RequestAnswer::Plan(plan));
     }
     Err("Invalid RequestAnswer payload.".into())
-}
-
-pub(crate) fn extract_outcome(raw: &str) -> (Value, String) {
-    let parsed = serde_json::from_str::<Value>(raw).unwrap_or(Value::Null);
-    if let Some(outcome) = parsed.get("outcome").and_then(Value::as_str) {
-        (Value::String(outcome.to_owned()), outcome.to_owned())
-    } else if !parsed.is_null() {
-        let text = parsed.to_string();
-        (parsed, text)
-    } else {
-        (Value::String("started".to_owned()), "started".to_owned())
-    }
 }
 
 pub(super) enum StreamKind {
@@ -410,12 +328,6 @@ pub(super) fn terminal_payload(event: HostEvent) -> Option<(Value, bool)> {
         ),
         _ => return None,
     })
-}
-
-pub(super) struct BufferedStreamState {
-    pub(super) ready: bool,
-    pub(super) closed: bool,
-    pub(super) buffered: Vec<Value>,
 }
 
 pub(super) fn compact_args(args: &Value) -> Vec<u8> {

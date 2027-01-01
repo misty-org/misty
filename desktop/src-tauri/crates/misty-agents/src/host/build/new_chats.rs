@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::{now, OwnTurn, RemoteControl};
+use crate::host::build::{bodies, said};
 use crate::host::runs::wakes::{ChatWakeContext, WakeKind, WakeSources};
 
 const TABLES: &str = "CREATE TABLE IF NOT EXISTS build_new_chats (
@@ -70,11 +71,11 @@ impl RemoteControl {
             params![
                 self.account_id(),
                 chat.id,
-                serde_json::to_string(chat).map_err(|error| error.to_string())?,
+                serde_json::to_string(chat).map_err(said)?,
                 now()
             ],
         )
-        .map_err(|error| error.to_string())?;
+        .map_err(said)?;
         if self.wakes.load_chat_wake_context(&chat.id)?.is_none() {
             self.wakes.save_chat_wake_context(&ChatWakeContext {
                 conversation_id: chat.id.clone(),
@@ -103,21 +104,12 @@ impl RemoteControl {
     /// The chats no window has put in its list yet.
     pub(crate) fn new_build_chats(&self) -> Result<Value, String> {
         let db = self.build.open(TABLES)?;
-        let mut read = db
-            .prepare(
-                "SELECT chat FROM build_new_chats WHERE account = ?1 AND shown = 0
+        let chats: Vec<Value> = bodies(
+            &db,
+            "SELECT chat FROM build_new_chats WHERE account = ?1 AND shown = 0
                  ORDER BY created_at LIMIT 500",
-            )
-            .map_err(|error| error.to_string())?;
-        let rows = read
-            .query_map(params![self.account_id()], |row| row.get::<_, String>(0))
-            .map_err(|error| error.to_string())?;
-        let mut chats = Vec::new();
-        for row in rows {
-            let chat: Value = serde_json::from_str(&row.map_err(|error| error.to_string())?)
-                .map_err(|error| error.to_string())?;
-            chats.push(chat);
-        }
+            params![self.account_id()],
+        )?;
         Ok(json!({ "chats": chats }))
     }
 
@@ -128,7 +120,7 @@ impl RemoteControl {
                 "UPDATE build_new_chats SET shown = 1 WHERE account = ?1 AND id = ?2",
                 params![self.account_id(), id],
             )
-            .map_err(|error| error.to_string())?;
+            .map_err(said)?;
         }
         Ok(json!({ "ok": true }))
     }

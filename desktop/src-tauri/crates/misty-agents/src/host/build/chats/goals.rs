@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use super::spending::{self, Heard};
 use super::{now, waits, RemoteControl, TABLES};
+use crate::host::build::{rows, said};
 use crate::host::build::{text, OwnTurn, TurnEnd};
 use crate::host::runs::wakes::{clip_text, WakeEvent, WakeKind, WakeSources, WakeState};
 
@@ -74,10 +75,6 @@ struct Goal {
     mark: String,
     started_at: i64,
     ended_at: Option<i64>,
-}
-
-fn said(error: rusqlite::Error) -> String {
-    error.to_string()
 }
 
 fn read_loop(db: &Connection, account: &str, conversation: &str) -> Result<Option<Loop>, String> {
@@ -778,13 +775,7 @@ fn children(db: &Connection, account: &str, conversation: &str) -> Vec<String> {
 
 /// The chats with a goal that is due, so their pull requests are looked at first.
 pub(super) fn chats_with_goals(db: &Connection, account: &str) -> Result<Vec<String>, String> {
-    let mut read = db
-        .prepare("SELECT conversation FROM build_chat_goals WHERE account = ?1 AND state = 'active' AND event = ''")
-        .map_err(said)?;
-    let rows = read
-        .query_map(params![account], |row| row.get::<_, String>(0))
-        .map_err(said)?;
-    rows.collect::<Result<_, _>>().map_err(said)
+    rows(db, "SELECT conversation FROM build_chat_goals WHERE account = ?1 AND state = 'active' AND event = ''", params![account], |row| row.get::<_, String>(0))
 }
 
 fn own_turn(conversation: &str, key: &str, facts: String) -> OwnTurn {
@@ -807,15 +798,12 @@ pub(super) fn tick(
     let mut next: Option<i64> = None;
     let mut look = |at: i64| next = Some(next.map_or(at, |now: i64| now.min(at)));
     let running = |table: &str, state: &str| -> Result<Vec<String>, String> {
-        let mut read = db
-            .prepare(&format!(
-                "SELECT conversation FROM {table} WHERE account = ?1 AND state = ?2"
-            ))
-            .map_err(said)?;
-        let rows = read
-            .query_map(params![account, state], |row| row.get::<_, String>(0))
-            .map_err(said)?;
-        rows.collect::<Result<_, _>>().map_err(said)
+        rows(
+            db,
+            &format!("SELECT conversation FROM {table} WHERE account = ?1 AND state = ?2"),
+            params![account, state],
+            |row| row.get::<_, String>(0),
+        )
     };
     for conversation in running("build_chat_loops", "running")? {
         match loop_tick(control, db, account, &conversation) {
@@ -964,24 +952,22 @@ pub(super) fn marks(
     ),
     String,
 > {
-    let loops = {
-        let mut read = db
-            .prepare("SELECT conversation FROM build_chat_loops WHERE account = ?1 AND state = 'running'")
-            .map_err(said)?;
-        let rows = read
-            .query_map(params![account], |row| row.get::<_, String>(0))
-            .map_err(said)?;
-        rows.collect::<Result<_, _>>().map_err(said)?
-    };
-    let mut read = db
-        .prepare("SELECT conversation, state FROM build_chat_goals WHERE account = ?1")
-        .map_err(said)?;
-    let rows = read
-        .query_map(params![account], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(said)?;
-    let goals = rows.collect::<Result<_, _>>().map_err(said)?;
+    let loops = rows(
+        db,
+        "SELECT conversation FROM build_chat_loops WHERE account = ?1 AND state = 'running'",
+        params![account],
+        |row| row.get(0),
+    )?
+    .into_iter()
+    .collect();
+    let goals = rows(
+        db,
+        "SELECT conversation, state FROM build_chat_goals WHERE account = ?1",
+        params![account],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?
+    .into_iter()
+    .collect();
     Ok((loops, goals))
 }
 

@@ -5,13 +5,12 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 
-use misty_core::files::disk::CheckedFile;
 use tauri::Webview;
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tokio::sync::oneshot;
 
 use super::listing::io_text;
-use super::{asked_path, blocking, failed, files_gate, gated, person_window};
+use super::{asked_path, blocking, failed, gated, person_window};
 
 #[derive(Clone, Default)]
 pub struct Pick {
@@ -129,11 +128,7 @@ pub async fn pick_one(webview: &Webview, pick: Pick) -> Result<Option<PathBuf>, 
 pub(crate) const MAX_PICKED: u64 = 100 * 1024 * 1024;
 
 pub(crate) fn read_picked(path: &Path) -> Result<Vec<u8>, String> {
-    read_whole(path, gated::open_read(path))
-}
-
-fn read_whole(path: &Path, opened: std::io::Result<CheckedFile>) -> Result<Vec<u8>, String> {
-    let file = opened.map_err(|error| failed(path, io_text(&error)))?;
+    let file = gated::open_read(path).map_err(|error| failed(path, io_text(&error)))?;
     let meta = file
         .metadata()
         .map_err(|error| failed(path, io_text(&error)))?;
@@ -210,22 +205,8 @@ pub async fn files_pick_read(
         .map(tauri::ipc::Response::new)
 }
 
-#[tauri::command]
-pub async fn files_read_bytes<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    path: String,
-) -> Result<tauri::ipc::Response, String> {
-    person_window(&webview)?;
-    let path = asked_path(&path)?;
-    blocking(move || read_whole(&path, files_gate::open_read(&path)))
-        .await
-        .map(tauri::ipc::Response::new)
-}
-
 #[cfg(test)]
 mod tests {
-    use tauri::{test::MockRuntime, Manager};
-
     use super::*;
 
     fn scratch() -> (tempfile::TempDir, PathBuf) {
@@ -250,25 +231,5 @@ mod tests {
             .unwrap_err()
             .ends_with("it's larger than 100 MB"));
         assert!(read_picked(&root.join("missing.bin")).is_err());
-    }
-
-    #[tokio::test]
-    async fn only_a_profile_window_reads_a_picked_file() {
-        let (_dir, root) = scratch();
-        std::fs::write(root.join("a.txt"), b"abc").unwrap();
-        let app = tauri::test::mock_app();
-        for label in ["window-5", "settings"] {
-            tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::default())
-                .build()
-                .unwrap();
-        }
-        let person: tauri::Webview<MockRuntime> = app.get_webview("window-5").unwrap();
-        let other: tauri::Webview<MockRuntime> = app.get_webview("settings").unwrap();
-        let path = root.join("a.txt").display().to_string();
-        assert!(files_read_bytes(person.clone(), path.clone()).await.is_ok());
-        assert!(files_read_bytes(other, path).await.is_err());
-        assert!(files_read_bytes(person, "relative.txt".into())
-            .await
-            .is_err());
     }
 }

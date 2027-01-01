@@ -4,10 +4,10 @@
 use std::collections::BTreeMap;
 
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use super::{lock, now, RemoteControl};
+use crate::host::build::{bodies, rows, said};
 use crate::host::runs::wakes::WakeSources;
 
 const TABLES: &str = "
@@ -407,28 +407,8 @@ pub(super) struct Template {
     pub removed: bool,
 }
 
-fn said(error: rusqlite::Error) -> String {
-    error.to_string()
-}
-
 fn write_body<T: Serialize>(body: &T) -> Result<String, String> {
-    serde_json::to_string(body).map_err(|error| error.to_string())
-}
-
-fn bodies<T: DeserializeOwned>(
-    db: &Connection,
-    sql: &str,
-    with: impl rusqlite::Params,
-) -> Result<Vec<T>, String> {
-    let mut read = db.prepare(sql).map_err(said)?;
-    let rows = read
-        .query_map(with, |row| row.get::<_, String>(0))
-        .map_err(said)?;
-    let mut all = Vec::new();
-    for row in rows {
-        all.push(serde_json::from_str(&row.map_err(said)?).map_err(|error| error.to_string())?);
-    }
-    Ok(all)
+    serde_json::to_string(body).map_err(said)
 }
 
 pub(super) fn open(control: &RemoteControl) -> Result<Connection, String> {
@@ -483,19 +463,16 @@ pub(super) fn save_swarm(db: &Connection, account: &str, swarm: &Swarm) -> Resul
 
 /// Where a chat belongs: its swarm, and its part or `COORDINATOR`. For every account, because a chat's ID is its own.
 pub(super) fn members(db: &Connection) -> Result<Vec<(String, String, String)>, String> {
-    let mut read = db
-        .prepare(
-            "SELECT coordinator, id, 'coordinator' FROM build_swarms WHERE state <> 'apart'
+    rows(
+        db,
+        "SELECT coordinator, id, 'coordinator' FROM build_swarms WHERE state <> 'apart'
              UNION ALL
              SELECT p.conversation, p.swarm, p.id FROM build_swarm_parts p
              JOIN build_swarms s ON s.account = p.account AND s.id = p.swarm
              WHERE s.state <> 'apart' AND p.conversation <> ''",
-        )
-        .map_err(said)?;
-    let rows = read
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
-        .map_err(said)?;
-    rows.collect::<Result<_, _>>().map_err(said)
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )
 }
 
 pub(super) fn parts(db: &Connection, account: &str, swarm: &str) -> Result<Vec<Part>, String> {
@@ -664,25 +641,20 @@ pub(super) fn mail_for(
     swarm: &str,
     part: &str,
 ) -> Result<Vec<Mail>, String> {
-    let mut read = db
-        .prepare(
-            "SELECT id, body FROM build_swarm_mail
+    let found = rows(
+        db,
+        "SELECT id, body FROM build_swarm_mail
              WHERE account = ?1 AND swarm = ?2 AND part = ?3 AND turn = '' ORDER BY id LIMIT 60",
-        )
-        .map_err(said)?;
-    let rows = read
-        .query_map(params![account, swarm, part], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+        params![account, swarm, part],
+        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+    )?;
+    found
+        .into_iter()
+        .map(|(id, body)| {
+            let mail: Mail = serde_json::from_str(&body).map_err(said)?;
+            Ok(Mail { id, ..mail })
         })
-        .map_err(said)?;
-    let mut all = Vec::new();
-    for row in rows {
-        let (id, body) = row.map_err(said)?;
-        let mut mail: Mail = serde_json::from_str(&body).map_err(|error| error.to_string())?;
-        mail.id = id;
-        all.push(mail);
-    }
-    Ok(all)
+        .collect()
 }
 
 pub(super) fn has_mail(
@@ -690,25 +662,19 @@ pub(super) fn has_mail(
     account: &str,
     swarm: &str,
 ) -> Result<std::collections::HashSet<String>, String> {
-    let mut read = db
-        .prepare("SELECT DISTINCT part FROM build_swarm_mail WHERE account = ?1 AND swarm = ?2 AND turn = ''")
-        .map_err(said)?;
-    let rows = read
-        .query_map(params![account, swarm], |row| row.get(0))
-        .map_err(said)?;
-    rows.collect::<Result<_, _>>().map_err(said)
+    rows(db, "SELECT DISTINCT part FROM build_swarm_mail WHERE account = ?1 AND swarm = ?2 AND turn = ''", params![account, swarm], |row| row.get(0)).map(|parts| parts.into_iter().collect())
 }
 
 pub(super) fn mail_in(
     db: &Connection,
     account: &str,
     turn: &str,
-    mail: &[i64],
+    mail: &[Mail],
 ) -> Result<(), String> {
-    for id in mail {
+    for mail in mail {
         db.execute(
             "UPDATE build_swarm_mail SET turn = ?3 WHERE account = ?1 AND id = ?2",
-            params![account, id, turn],
+            params![account, mail.id, turn],
         )
         .map_err(said)?;
     }
@@ -887,19 +853,13 @@ pub(super) fn helpers(
     account: &str,
     swarm: &str,
 ) -> Result<Vec<(String, String, u64)>, String> {
-    let mut read = db
-        .prepare("SELECT part, conversation, tokens FROM build_swarm_helpers WHERE account = ?1 AND swarm = ?2")
-        .map_err(said)?;
-    let rows = read
-        .query_map(params![account, swarm], |row| {
+    rows(db, "SELECT part, conversation, tokens FROM build_swarm_helpers WHERE account = ?1 AND swarm = ?2", params![account, swarm], |row| {
             Ok((
                 row.get(0)?,
                 row.get(1)?,
                 u64::try_from(row.get::<_, i64>(2)?).unwrap_or(0),
             ))
         })
-        .map_err(said)?;
-    rows.collect::<Result<_, _>>().map_err(said)
 }
 
 pub(super) fn save_helper_tokens(

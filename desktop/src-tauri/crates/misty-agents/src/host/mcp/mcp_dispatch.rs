@@ -5,7 +5,7 @@
 //! - Server actions hit real Misty Server REST routes authenticated STRICTLY with the job's
 //!   short-lived capability-limited run pass (`Authorization: Bearer mrp_<token>`).
 
-use std::collections::BTreeMap;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,14 +17,14 @@ use serde_json::{json, Value};
 use crate::host::bots::bot_exchanges::{AskRequest, DelegateRequest};
 use crate::host::bots::bot_helpers::HelperPlan;
 use crate::host::bots::bot_jobs::RecordedFact;
-use crate::host::mcp::mcp_call::{blocking, note_unreachable};
+use crate::host::mcp::mcp_call::{blocking, change_sent, note_unreachable};
 use crate::host::mcp::mcp_server::{
     report_progress, DispatchContext, DispatchOutput, HostMcpRun, HostMcpServer,
 };
 use crate::host::projects::code_work::{
-    create_draft_pr, inspect_job_change, load_change_meta, prepare_clean_clone_for_job,
+    create_draft_pr, inspect_job_change, load_change_meta, now_iso, prepare_clean_clone_for_job,
     push_job_change, push_working_branch, run_locked_command_until, save_change_meta,
-    CodeWorkError, JobChangeMeta, LockedCommandRequest,
+    CodeWorkError, CommandOutcome, JobChangeMeta, LockedCommandRequest,
 };
 use crate::host::projects::open_files::RunFolders;
 
@@ -33,10 +33,9 @@ mod recall_here;
 
 use super::pass::PassFailure;
 use super::requests::{
-    ask, changes_nothing, get, given, send, shared_build_chat_read_ask,
-    shared_build_chats_list_ask, shared_workspace_chat_read_ask, shared_workspace_chats_list_ask,
-    undo_hint, wrap_shared_build_chat_reference, wrap_shared_workspace_chat_reference, Ask,
-    PAGE_FIELDS,
+    ask, changes_nothing, get, given, send, shared_build_chats_list_ask,
+    shared_workspace_chat_read_ask, shared_workspace_chats_list_ask, undo_hint,
+    wrap_shared_workspace_chat_reference, Ask, PAGE_FIELDS,
 };
 
 pub(super) fn str_field<'a>(args: &'a Value, key: &str) -> &'a str {
@@ -50,6 +49,40 @@ pub(super) fn enc(raw: &str) -> String {
     }
     let part: String = url::form_urlencoded::byte_serialize(raw.as_bytes()).collect();
     part.replace('+', "%20")
+}
+
+/// The texts in a list an agent gave.
+pub(super) fn texts(args: &Value, key: &str) -> Vec<String> {
+    let list = args[key].as_array().into_iter().flatten();
+    list.filter_map(|v| v.as_str().map(str::to_owned)).collect()
+}
+
+/// Something a tool did, for the proof of its run.
+pub(super) fn fact(kind: &str, summary: String, passed: bool) -> RecordedFact {
+    RecordedFact {
+        id: String::new(),
+        at: now_iso(),
+        kind: kind.to_owned(),
+        summary,
+        exit_code: None,
+        passed: Some(passed),
+        url: None,
+        details: None,
+        data: None,
+    }
+}
+
+/// Waits for something slow, and says every two seconds that it isn't there yet.
+async fn waiting<T>(work: impl Future<Output = T>, still: &str) -> T {
+    let mut work = std::pin::pin!(work);
+    let mut ticker = tokio::time::interval(Duration::from_secs(2));
+    ticker.tick().await;
+    loop {
+        tokio::select! {
+            done = &mut work => return done,
+            _ = ticker.tick() => report_progress(still).await,
+        }
+    }
 }
 
 pub(super) fn qs(pairs: &[(&str, &str)]) -> String {
@@ -99,32 +132,14 @@ fn readable_turns(args: &Value, answer: &Value) -> Value {
 /// A patch short enough for an agent to read, and whether some of it was left out.
 fn short_patch(mut patch: String) -> (String, bool) {
     const MOST: usize = 100_000;
-    if patch.len() <= MOST {
-        return (patch, false);
-    }
-    let mut end = MOST;
-    while !patch.is_char_boundary(end) {
-        end -= 1;
-    }
-    patch.truncate(end);
-    (patch, true)
+    let is_cut = patch.len() > MOST;
+    patch.truncate(patch.floor_char_boundary(MOST));
+    (patch, is_cut)
 }
 
 /// What changed in a folder since its last commit. New files are named, as Git names them.
 fn folder_diff(folder: &Path) -> Result<Value, String> {
-    let git = |args: &[&str]| {
-        let out = crate::host::terminal::noninteractive_process::command("git")
-            .arg("-C")
-            .arg(folder)
-            .args(args)
-            .output()
-            .map_err(|e| e.to_string())?;
-        if out.status.success() {
-            Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-        } else {
-            Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
-        }
-    };
+    let git = |args: &[&str]| super::extra::git_in(folder, args);
     let new_files = git(&["ls-files", "--others", "--exclude-standard"])?;
     // A project without a commit yet has nothing to compare with.
     let has_commit = git(&["rev-parse", "--verify", "-q", "HEAD"]).is_ok();
@@ -210,8 +225,10 @@ impl HostMcpServer {
         if let Some(ask) = ask(action, args) {
             return self.exec_ask(config, ctx, action, args, ask).await;
         }
+        let files =
+            |tool: &str| blocking(|| self.files_tool(config, tool, args, ctx.owner_approved));
         match action {
-            // 1. Local host execution (code work, real forge push/PR, bounded scratch/project files, agents).
+            // On this computer: commands, Git, files, agents and Bots.
             HostAction::CommandClonePrepare => {
                 report_progress("Preparing clean project copy...").await;
                 self.exec_clone_prepare(config, args)
@@ -231,27 +248,13 @@ impl HostMcpServer {
                 self.exec_worktree_action(config, worktree_action, args, ctx.owner_approved)
             }),
             HostAction::FilesPlaces => blocking(|| self.exec_files_places(config)),
-            HostAction::FilesList => {
-                blocking(|| self.exec_files_list(config, args, ctx.owner_approved))
-            }
-            HostAction::FilesRead => {
-                blocking(|| self.exec_files_read(config, args, ctx.owner_approved))
-            }
-            HostAction::FilesWrite => {
-                blocking(|| self.exec_files_write(config, args, ctx.owner_approved))
-            }
-            HostAction::FilesEdit => {
-                blocking(|| self.exec_files_edit(config, args, ctx.owner_approved))
-            }
-            HostAction::FilesMove => {
-                blocking(|| self.exec_files_move(config, args, ctx.owner_approved))
-            }
-            HostAction::FilesTrash => {
-                blocking(|| self.exec_files_trash(config, args, ctx.owner_approved))
-            }
-            HostAction::FilesExtra(extra_action) => {
-                blocking(|| self.exec_files_extra(config, extra_action, args, ctx.owner_approved))
-            }
+            HostAction::FilesList => files("files.list"),
+            HostAction::FilesRead => files("files.read"),
+            HostAction::FilesWrite => files("files.write"),
+            HostAction::FilesEdit => files("files.edit"),
+            HostAction::FilesMove => files("files.move"),
+            HostAction::FilesTrash => files("files.trash"),
+            HostAction::FilesExtra(extra) => files(super::chat_local::files_tool_name(extra)),
             HostAction::Device(device_action) => {
                 blocking(|| self.exec_device_action(config, device_action, args))
             }
@@ -276,17 +279,8 @@ impl HostMcpServer {
             HostAction::AgentsWait => {
                 let control = self.control()?;
                 report_progress("Waiting for agents to finish...").await;
-                let mut wait_fut = std::pin::pin!(control.wait_for_ticket_agents(config));
-                let mut ticker = tokio::time::interval(Duration::from_secs(2));
-                ticker.tick().await;
-                loop {
-                    tokio::select! {
-                        res = &mut wait_fut => break res,
-                        _ = ticker.tick() => {
-                            report_progress("Still waiting for agents to finish...").await;
-                        }
-                    }
-                }
+                let work = control.wait_for_ticket_agents(config);
+                waiting(work, "Still waiting for agents to finish...").await
             }
             HostAction::AgentsMessage => self.control()?.message_ticket_agent(config, args),
             HostAction::AgentsSendMessage => {
@@ -333,11 +327,9 @@ impl HostMcpServer {
                 unreachable!("handled directly by dispatch_action")
             }
 
-            // 2. Server REST dispatch using STRICTLY the job's run pass (`mrp_<token>`).
-            // --- PERMITS ---
+            // On the server, always with the run's own pass.
             HostAction::PermissionsRead => self.exec_permissions_read(config, ctx, args).await,
 
-            // --- MEMORY ---
             HostAction::MemoryRecall => self.exec_memory_recall(config, ctx, args).await,
             HostAction::MemoryOpen => {
                 let base = self.require_server_base(config)?;
@@ -434,25 +426,17 @@ impl HostMcpServer {
                 )
                 .await?;
                 report_progress("Waiting for the other Bot's answer...").await;
-                let mut answer = std::pin::pin!(control.ask_bot(
-                    config,
-                    crate::host::threads::bot_questions::Question {
-                        exchange_id: plan.exchange_id,
-                        card: card.clone(),
-                        text: ask_req.question,
-                        allowed_tools: plan.allowed_tools,
-                    },
-                ));
-                let mut ticker = tokio::time::interval(Duration::from_secs(2));
-                ticker.tick().await;
-                loop {
-                    tokio::select! {
-                        res = &mut answer => break res,
-                        _ = ticker.tick() => {
-                            report_progress("Still waiting for the other Bot's answer...").await;
-                        }
-                    }
-                }
+                let question = crate::host::threads::bot_questions::Question {
+                    exchange_id: plan.exchange_id,
+                    card: card.clone(),
+                    text: ask_req.question,
+                    allowed_tools: plan.allowed_tools,
+                };
+                waiting(
+                    control.ask_bot(config, question),
+                    "Still waiting for the other Bot's answer...",
+                )
+                .await
             }
             HostAction::BotsDelegate => {
                 let base = self.require_server_base(config)?;
@@ -467,14 +451,6 @@ impl HostMcpServer {
                         (g.origin_kind.clone(), g.parent_job_id.clone())
                     })
                     .unwrap_or_else(|| (config.origin_kind.clone(), config.parent_job_id.clone()));
-                let space_ids: Vec<String> = args["spaceIds"]
-                    .as_array()
-                    .map(|arr| {
-                        arr.iter()
-                            .filter_map(|v| v.as_str().map(str::to_owned))
-                            .collect()
-                    })
-                    .unwrap_or_default();
                 if config.caller == crate::tools::CallerKind::OrdinaryChat
                     && config.origin_kind == "agent"
                 {
@@ -499,7 +475,7 @@ impl HostMcpServer {
                     to_mode: target.permission_mode,
                     to_card: target.scope.clone(),
                     prompt: str_field(args, "prompt").to_owned(),
-                    space_ids,
+                    space_ids: texts(args, "spaceIds"),
                 };
                 let plan = self
                     .exchanges_ref()
@@ -552,8 +528,6 @@ impl HostMcpServer {
                 Ok(reply)
             }
 
-            // --- HEADLESS OFFICE (M14: Docs, Sheets, Slides via pure-Rust HeadlessOfficeWorker) ---
-            // (Handled directly by `dispatch_action` so rendered PNGs arrive as MCP images.)
             HostAction::ChatsList => {
                 let mut chats = self
                     .send_ask(config, ctx, get("/me/agent-sessions".into()))
@@ -567,41 +541,12 @@ impl HostMcpServer {
                     .send_ask(config, ctx, shared_build_chats_list_ask(args))
                     .await
                 {
-                    if let Some(shared_list) = shared_raw["chats"].as_array() {
-                        if !shared_list.is_empty() {
-                            if let Some(obj) = chats.as_object_mut() {
-                                obj.insert("shared_with_me".into(), json!(shared_list));
-                            }
-                        }
+                    let shared = &shared_raw["chats"];
+                    if shared.as_array().is_some_and(|list| !list.is_empty()) && chats.is_object() {
+                        chats["shared_with_me"] = shared.clone();
                     }
                 }
                 Ok(chats)
-            }
-            HostAction::ChatsRead => {
-                let session_id = str_field(args, "sessionId");
-                let own_ask = get(format!(
-                    "/me/agent-sessions/{}/turns{}",
-                    enc(session_id),
-                    super::requests::asked(args, &[("before", "before")])
-                ));
-                match self.send_ask(config, ctx, own_ask).await {
-                    Ok(answer) => Ok(readable_turns(args, &answer)),
-                    Err(own_err) => {
-                        match self
-                            .send_ask(config, ctx, shared_build_chat_read_ask(args))
-                            .await
-                        {
-                            Ok(shared_raw) => {
-                                self.record_outside_read(
-                                    &config.run_token,
-                                    &format!("shared Build chat {session_id}"),
-                                );
-                                Ok(wrap_shared_build_chat_reference(session_id, &shared_raw))
-                            }
-                            Err(_) => Err(own_err),
-                        }
-                    }
-                }
             }
             HostAction::ChatsSharedList => {
                 self.send_ask(config, ctx, shared_workspace_chats_list_ask(args))
@@ -628,17 +573,13 @@ impl HostMcpServer {
                 if args.get("mirrorToWorkspace").and_then(Value::as_bool) == Some(true) {
                     let space_id = str_field(args, "spaceId");
                     let artifact_id = str_field(args, "artifactId");
-                    let explicit_dir = str_field(args, "workspaceFolder").trim();
-                    let workspace_dir = if !explicit_dir.is_empty() {
-                        explicit_dir
-                    } else {
-                        config
+                    let workspace_dir = match str_field(args, "workspaceFolder") {
+                        "" => config
                             .card
                             .allowed_projects
                             .first()
-                            .map(String::as_str)
-                            .unwrap_or("")
-                            .trim()
+                            .map_or("", |p| p.trim()),
+                        named => named,
                     };
                     if !artifact_id.is_empty() && !workspace_dir.is_empty() {
                         if let Some(threads) = answer.get("threads").and_then(Value::as_array) {
@@ -677,23 +618,11 @@ impl HostMcpServer {
                     .await
             }
             HostAction::LibraryCommentsResolve => {
-                let normalized = if args.get("status").is_none() {
-                    if let Some(resolved) = args.get("resolved").and_then(Value::as_bool) {
-                        let mut cloned = args.clone();
-                        if let Some(obj) = cloned.as_object_mut() {
-                            obj.insert(
-                                "status".into(),
-                                Value::String(if resolved { "resolved" } else { "open" }.into()),
-                            );
-                        }
-                        cloned
-                    } else {
-                        args.clone()
-                    }
-                } else {
-                    args.clone()
-                };
-                let req = crate::tools::comments::build_comments_resolve_request(&normalized)?;
+                let mut given = args.clone();
+                if let (None, Some(resolved)) = (args.get("status"), args["resolved"].as_bool()) {
+                    given["status"] = json!(if resolved { "resolved" } else { "open" });
+                }
+                let req = crate::tools::comments::build_comments_resolve_request(&given)?;
                 let body = req.body.unwrap_or_else(|| json!({}));
                 self.send_ask(config, ctx, send(Method::POST, req.path, body))
                     .await
@@ -806,14 +735,6 @@ impl HostMcpServer {
         self.record_fact_public(
             config,
             RecordedFact {
-                id: String::new(),
-                at: super::now_iso(),
-                kind: "schedule".into(),
-                summary: format!("{verb} schedule \"{name}\" ({cron})"),
-                exit_code: None,
-                passed: Some(true),
-                url: None,
-                details: None,
                 data: Some(json!({
                     "automation_id": said("id", "automationId"),
                     "name": name,
@@ -823,6 +744,11 @@ impl HostMcpServer {
                     "enabled": kept["enabled"].as_bool().unwrap_or(true),
                     "created": created,
                 })),
+                ..fact(
+                    "schedule",
+                    format!("{verb} schedule \"{name}\" ({cron})"),
+                    true,
+                )
             },
         );
     }
@@ -962,105 +888,91 @@ impl HostMcpServer {
         args: &Value,
         is_test: bool,
     ) -> Result<Value, String> {
-        let argv: Vec<String> = args["argv"]
-            .as_array()
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let argv = texts(args, "argv");
         if argv.is_empty() {
             return Err("Missing argv array for locked command.".into());
         }
-        let (clone_dir, work_dir) = self.command_place(config, str_field(args, "cwd"))?;
-        let network_hosts: Vec<String> = args["networkHosts"]
-            .as_array()
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let timeout = args["timeoutSecs"].as_u64().map(Duration::from_secs);
-        let baseline_setup_hashes: BTreeMap<String, String> = config
-            .active_job
-            .as_ref()
-            .map(|j| {
-                j.lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .baseline_setup_hashes
-                    .clone()
-            })
-            .unwrap_or_default();
         let label = if is_test {
             "command.test"
         } else {
             "command.run"
         };
-        report_progress(format!("Running {label}: {}...", argv.join(" "))).await;
-        let req = LockedCommandRequest {
+        let mut req = self.locked_request(config, args, argv)?;
+        req.is_test = is_test;
+        req.network_hosts = texts(args, "networkHosts");
+        req.timeout = args["timeoutSecs"].as_u64().map(Duration::from_secs);
+        report_progress(format!("Running {label}: {}...", req.argv.join(" "))).await;
+        let outcome = self
+            .run_locked(config, req, &format!("Still running {label}..."))
+            .await?;
+        self.record_fact_public(config, outcome.proof_fact.clone());
+        Ok(serde_json::to_value(outcome).unwrap_or(json!({})))
+    }
+
+    /// A command in this job's folder, without any network until a caller names it.
+    pub(super) fn locked_request(
+        &self,
+        config: &HostMcpRun,
+        args: &Value,
+        argv: Vec<String>,
+    ) -> Result<LockedCommandRequest, String> {
+        let (clone_dir, work_dir) = self.command_place(config, str_field(args, "cwd"))?;
+        let baseline_setup_hashes = config
+            .active_job
+            .as_ref()
+            .map(|job| {
+                job.lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .baseline_setup_hashes
+                    .clone()
+            })
+            .unwrap_or_default();
+        Ok(LockedCommandRequest {
             clone_dir,
             work_dir,
-            argv: argv.clone(),
-            is_test,
-            network_hosts,
-            timeout,
+            argv,
+            is_test: false,
+            network_hosts: Vec::new(),
+            timeout: None,
             setup_diff_approved: false,
             baseline_setup_hashes,
-        };
-        let sent = crate::host::mcp::mcp_call::change_sent(false);
+        })
+    }
+
+    /// Runs a command inside the operating system's lock, and stops it when the call is given up.
+    pub(super) async fn run_locked(
+        &self,
+        config: &HostMcpRun,
+        req: LockedCommandRequest,
+        still: &str,
+    ) -> Result<CommandOutcome, String> {
+        let words = req.argv.join(" ");
+        let sent = change_sent(false);
         let stop = StopOnDrop::default();
         let stopped = Arc::clone(&stop.0);
-        let mut join =
-            tokio::task::spawn_blocking(move || run_locked_command_until(&req, &stopped));
-        let mut ticker = tokio::time::interval(Duration::from_secs(2));
-        ticker.tick().await;
-        let outcome = loop {
-            tokio::select! {
-                res = &mut join => {
-                    break res.map_err(|e| format!("Command task failed: {e}"))?;
-                }
-                _ = ticker.tick() => {
-                    report_progress(format!("Still running {label}...")).await;
-                }
-            }
-        };
+        let running = tokio::task::spawn_blocking(move || run_locked_command_until(&req, &stopped));
+        let outcome = waiting(running, still)
+            .await
+            .map_err(|e| format!("Command task failed: {e}"))?;
         sent.answered();
-        match outcome {
-            Ok(outcome) => {
-                self.record_fact_public(config, outcome.proof_fact.clone());
-                Ok(serde_json::to_value(outcome).unwrap_or(json!({})))
-            }
-            Err(CodeWorkError::CannotRunHere(why)) => {
-                self.record_fact_public(
-                    config,
-                    RecordedFact {
-                        id: String::new(),
-                        at: crate::host::bots::cron::iso(
-                            std::time::SystemTime::now()
-                                .duration_since(std::time::UNIX_EPOCH)
-                                .map(|d| d.as_millis() as u64)
-                                .unwrap_or(0),
-                        ),
-                        kind: "refused".into(),
-                        summary: argv.join(" "),
-                        exit_code: None,
-                        passed: Some(false),
-                        url: None,
-                        details: Some(why.clone()),
-                        data: None,
-                    },
-                );
-                note_unreachable();
-                let mut msg = format!("can't run here: {why}");
-                if self.run_has_tool(&config.run_token, "agents.start") {
-                    msg.push_str(" Offer to start an ordinary agent with agents_start instead.");
-                }
-                Err(msg)
-            }
-            Err(err) => Err(err.to_string()),
+        let why = match outcome {
+            Ok(outcome) => return Ok(outcome),
+            Err(CodeWorkError::CannotRunHere(why)) => why,
+            Err(err) => return Err(err.to_string()),
+        };
+        self.record_fact_public(
+            config,
+            RecordedFact {
+                details: Some(why.clone()),
+                ..fact("refused", words, false)
+            },
+        );
+        note_unreachable();
+        let mut msg = format!("can't run here: {why}");
+        if self.run_has_tool(&config.run_token, "agents.start") {
+            msg.push_str(" Offer to start an ordinary agent with agents_start instead.");
         }
+        Err(msg)
     }
 
     /// What changed: in this job's copy since the job started, or in a chat's folder since its last commit.
@@ -1096,33 +1008,6 @@ impl HostMcpServer {
             why.push_str(" Make one with command_clone_prepare first.");
         }
         why
-    }
-
-    fn exec_files_list(
-        &self,
-        config: &HostMcpRun,
-        args: &Value,
-        owner_approved: bool,
-    ) -> Result<Value, String> {
-        self.files_tool(config, "files.list", args, owner_approved)
-    }
-
-    fn exec_files_read(
-        &self,
-        config: &HostMcpRun,
-        args: &Value,
-        owner_approved: bool,
-    ) -> Result<Value, String> {
-        self.files_tool(config, "files.read", args, owner_approved)
-    }
-
-    fn exec_files_write(
-        &self,
-        config: &HostMcpRun,
-        args: &Value,
-        owner_approved: bool,
-    ) -> Result<Value, String> {
-        self.files_tool(config, "files.write", args, owner_approved)
     }
 
     #[allow(
@@ -1250,30 +1135,4 @@ impl HostMcpServer {
         self.record_fact_public(config, outcome.proof_fact.clone());
         serde_json::to_value(outcome).map_err(|e| e.to_string())
     }
-}
-
-#[cfg(target_os = "macos")]
-pub(super) fn try_spawn_hidden_bot_browser() -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let Some(dir) = exe.parent() else {
-        return false;
-    };
-    let candidates = [
-        dir.join("misty-desktop"),
-        dir.join("Misty"),
-        dir.join("../MacOS/misty-desktop"),
-        dir.join("../MacOS/Misty"),
-    ];
-    let Some(app_bin) = candidates.into_iter().find(|p| p.is_file()) else {
-        return false;
-    };
-    crate::host::terminal::noninteractive_process::command(app_bin)
-        .arg("--hidden-bot-browser")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .is_ok()
 }

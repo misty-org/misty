@@ -17,6 +17,7 @@ use crate::engine::items::Attachment;
 use crate::engine::turn_runner::Caps;
 use crate::host::bots::bot_card::VerifiedBotCard;
 use crate::host::runs::wakes::WakeSources;
+use crate::permits::StartedBy;
 use crate::tools::TaintState;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -314,6 +315,19 @@ pub(crate) struct Ticket {
 }
 
 impl Ticket {
+    /// What made its run begin, as the run's permit says it.
+    pub(crate) fn begun_by(&self) -> StartedBy {
+        if self.work.by_itself {
+            StartedBy::Itself
+        } else if self.started_by == "workflow" {
+            StartedBy::Automation
+        } else if self.written_by.agent.is_some() {
+            StartedBy::Agent
+        } else {
+            StartedBy::Person
+        }
+    }
+
     /// The name of the agent's open program. All of the thread's tickets for one agent share it, but each turn in a
     /// shared workspace has one of its own, and a Bot's is known by its conversation.
     pub(crate) fn session_key(&self) -> String {

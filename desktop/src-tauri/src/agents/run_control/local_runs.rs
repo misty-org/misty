@@ -106,10 +106,6 @@ fn window_of_run<R: Runtime>(webview: &Webview<R>, run_id: &str) -> Result<(), S
     }
 }
 
-fn publishable(kind: &str) -> bool {
-    !kind.starts_with("invocation.") && !kind.starts_with("app.")
-}
-
 #[tauri::command]
 pub async fn agent_run_start(
     app: AppHandle,
@@ -153,30 +149,6 @@ pub async fn agent_run_pause(
 pub async fn agent_run_cancel(webview: Webview, run_id: String) -> Result<(), String> {
     window_of_run(&webview, &run_id)?;
     crate::engines::runs::cancel(&run_id);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn agent_run_publish<R: Runtime>(
-    app: AppHandle<R>,
-    webview: Webview<R>,
-    run_id: String,
-    event: Value,
-) -> Result<(), String> {
-    window_of_run(&webview, &run_id)?;
-    if !publishable(event["type"].as_str().unwrap_or("")) {
-        return Err("A window can't say that about a run.".into());
-    }
-    keep(&run_id, &event);
-    let account = account_of_run(&run_id)
-        .or_else(|| account_of_window(webview.label()))
-        .unwrap_or_default();
-    emit_to_account(
-        &app,
-        &account,
-        "misty://agent-run-event",
-        json!({ "runId": run_id, "from": webview.label(), "event": event }),
-    );
     Ok(())
 }
 

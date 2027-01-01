@@ -41,10 +41,10 @@ pub(crate) use crate::agents::run_control::browser_log::{
 };
 pub(crate) use crate::agents::run_control::local_runs::{
     __cmd__agent_run_cancel, __cmd__agent_run_follow, __cmd__agent_run_pause,
-    __cmd__agent_run_publish, __cmd__agent_run_start, __tauri_command_name_agent_run_cancel,
+    __cmd__agent_run_start, __tauri_command_name_agent_run_cancel,
     __tauri_command_name_agent_run_follow, __tauri_command_name_agent_run_pause,
-    __tauri_command_name_agent_run_publish, __tauri_command_name_agent_run_start, agent_run_cancel,
-    agent_run_follow, agent_run_pause, agent_run_publish, agent_run_start,
+    __tauri_command_name_agent_run_start, agent_run_cancel, agent_run_follow, agent_run_pause,
+    agent_run_start,
 };
 pub(crate) use crate::agents::run_control::local_tools::{
     __cmd__agent_tool_finish, __cmd__agent_tool_host_ready, __tauri_command_name_agent_tool_finish,

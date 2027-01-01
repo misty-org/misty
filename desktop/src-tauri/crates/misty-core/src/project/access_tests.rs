@@ -6,7 +6,7 @@ use super::*;
 
 /// What the page sends, written by `project_access.test.ts`.
 const SENT: &str =
-    include_str!("../../../../../../packages/work/src/project/project_access_requests.json");
+    include_str!("../../../../../../core/project/project_access_requests.json");
 
 /// Every name this enum accepts, from the error for a name it doesn't.
 fn names<T: serde::de::DeserializeOwned>(tag: &str) -> BTreeSet<String> {

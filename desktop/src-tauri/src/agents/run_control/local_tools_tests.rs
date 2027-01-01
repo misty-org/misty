@@ -60,7 +60,6 @@ fn sent_to(label: &str, received: bool) -> (PendingCall, oneshot::Receiver<Answe
 
 #[test]
 fn a_reload_asks_again_only_what_is_safe_to_repeat() {
-    assert!(repeats_safely("agent.delegate"));
     assert!(repeats_safely("agent.wait"));
     assert!(repeats_safely("files.read"));
     assert!(!repeats_safely("files.write"));

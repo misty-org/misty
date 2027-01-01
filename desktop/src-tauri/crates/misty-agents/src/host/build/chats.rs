@@ -7,7 +7,7 @@ mod spending;
 mod waits;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rusqlite::Connection;
@@ -16,6 +16,8 @@ use tokio::sync::Notify;
 
 use super::tools::ToolCall;
 use super::{now, text, Caller, RemoteControl, TurnEnd};
+use crate::engine::lock;
+use crate::host::build::rows;
 use crate::host::runs::wakes::{WakeEvent, WakeKind, WakeState};
 use crate::tools::ChatWorkAction;
 
@@ -56,10 +58,6 @@ CREATE TABLE IF NOT EXISTS build_chat_failed (
 /// How long nothing is looked at when nothing is due.
 const QUIET: i64 = 30;
 const MOST_ASKED: usize = 500;
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 pub(crate) struct Chats {
     hearing: spending::Hearing,
@@ -157,12 +155,13 @@ fn ids(asked: &Value, name: &str) -> Result<Vec<String>, String> {
 
 /// Chats whose last turn failed.
 fn failed(db: &Connection, account: &str) -> Result<HashSet<String>, String> {
-    let said = |why: rusqlite::Error| why.to_string();
-    let mut read = db
-        .prepare("SELECT conversation FROM build_chat_failed WHERE account = ?1")
-        .map_err(said)?;
-    let rows = read.query_map([account], |row| row.get(0)).map_err(said)?;
-    rows.collect::<Result<_, _>>().map_err(said)
+    rows(
+        db,
+        "SELECT conversation FROM build_chat_failed WHERE account = ?1",
+        [account],
+        |row| row.get(0),
+    )
+    .map(|chats| chats.into_iter().collect())
 }
 
 fn keep_outcome(

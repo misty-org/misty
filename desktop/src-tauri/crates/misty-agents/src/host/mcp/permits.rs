@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::permits::Given;
 use crate::tools::{own_permit_payload, Page, RuleValue, Rules};
 use misty_core::auth::{verify_signed_record, DOMAIN_PERMISSIONS};
 use serde::{Deserialize, Serialize};
@@ -59,6 +60,8 @@ pub(crate) struct OwnPermit {
 /// What one run may do, all at once. It comes with the answer that starts the run.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Permit {
+    /// What the run was given, held to what the runs above it have.
+    pub given: Given,
     own: HashMap<Page, OwnPermit>,
     spaces: HashMap<String, SpacePermit>,
     /// How many changes of the rules this computer had heard of when it was asked for.
@@ -75,6 +78,10 @@ pub(crate) struct SpacePermit {
 impl Permit {
     pub(crate) fn own(&self, page: Page) -> Option<&OwnPermit> {
         self.own.get(&page)
+    }
+
+    pub(crate) fn is_newer_than(&self, other: &Self) -> bool {
+        (self.asked_at, self.read_at) > (other.asked_at, other.read_at)
     }
 
     pub(crate) fn space(&self, id: &str) -> Option<&SpacePermit> {
@@ -200,6 +207,7 @@ impl Permits {
     /// The same permit for a while longer, when the server can't be reached. None when the rules changed since.
     pub(crate) fn kept_longer(&self, permit: &Permit) -> Option<Permit> {
         (permit.asked_at == self.changes_so_far()).then(|| Permit {
+            given: permit.given.clone(),
             own: permit.own.clone(),
             spaces: permit.spaces.clone(),
             asked_at: permit.asked_at,
@@ -207,8 +215,9 @@ impl Permits {
         })
     }
 
-    /// Checks a permit as it arrives. None for a server that doesn't give any yet.
+    /// Checks a permit as it arrives. None for one that can't be read whole.
     pub(crate) fn read(&self, trust: &DeviceTrust, body: &Value, asked_at: u64) -> Option<Permit> {
+        let given: Given = serde_json::from_value(body["given"].clone()).ok()?;
         let saved: Vec<SavedPermit> = serde_json::from_value(body["own"].clone()).ok()?;
         let spaces: Vec<SavedSpace> = serde_json::from_value(body["spaces"].clone()).ok()?;
         let mut own: HashMap<Page, OwnPermit> = saved
@@ -236,6 +245,7 @@ impl Permits {
             })
             .collect();
         Some(Permit {
+            given,
             own,
             spaces,
             asked_at,
@@ -479,7 +489,8 @@ mod tests {
         let vault: Arc<dyn Vault> = Arc::new(MemoryVault::new());
         let trust = DeviceTrust::open(dir.path(), "owner_1", vault);
         let permits = Permits::default();
-        let body = json!({
+        let mut body = json!({
+            "given": Given::open(crate::permits::Mode::Full),
             "own": [{ "page": "my_work", "revision": 3, "rules": { "read": "yes" } }],
             "spaces": [{
                 "id": "spc_1",
@@ -498,10 +509,18 @@ mod tests {
 
         assert!(permits.holds(&permit, true));
         permits.changed(Some("calendar"));
+        // One asked for after the change counts before this one, whichever comes in last.
+        let next = permits
+            .read(&trust, &body, permits.changes_so_far())
+            .unwrap();
+        assert!(next.is_newer_than(&permit) && !permit.is_newer_than(&next));
         assert!(!permits.holds(&permit, true));
         assert!(permits.kept_longer(&permit).is_none());
-        // A server that gives none yet.
-        assert!(permits.read(&trust, &Value::Null, 0).is_none());
+        // What a run was given can't be guessed.
+        for given in [Value::Null, json!({ "mode": "anything" })] {
+            body["given"] = given;
+            assert!(permits.read(&trust, &body, 0).is_none());
+        }
     }
 
     #[test]

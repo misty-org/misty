@@ -83,6 +83,7 @@ pub(crate) async fn ask(
         .start_chat_run(
             &run,
             &ticket.account,
+            ticket.begun_by(),
             handed,
             ticket.setup.started_for.as_ref(),
         )

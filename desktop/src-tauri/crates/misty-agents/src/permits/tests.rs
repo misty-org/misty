@@ -5,7 +5,17 @@ use super::*;
 #[serde(deny_unknown_fields)]
 struct Shared {
     rights: BTreeMap<Group, Vec<String>>,
+    narrow: Vec<Narrowed>,
     cases: Vec<Case>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Narrowed {
+    name: String,
+    above: Given,
+    asked: Given,
+    want: Given,
 }
 
 #[derive(Deserialize)]
@@ -57,6 +67,13 @@ fn the_shared_cases_hold() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_run_gets_what_the_one_above_it_has_at_most() {
+    for case in shared().narrow {
+        assert_eq!(narrow(&case.above, case.asked), case.want, "{}", case.name);
+    }
 }
 
 #[test]

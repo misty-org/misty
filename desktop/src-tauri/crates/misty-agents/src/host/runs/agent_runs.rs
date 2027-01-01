@@ -11,9 +11,10 @@ use misty_core::protocol::HostEvent;
 use crate::host::bots::bot_card::parse_permission_mode;
 use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::RemoteControl;
-use crate::host::runs::run_family::{narrow_spaces, NewRun};
+use crate::host::runs::run_family::{given_to, narrow_spaces, NewRun};
 use crate::host::runs::wakes::{ChatWakeContext, WakeSources};
 use crate::host::threads::StartedFor;
+use crate::permits::{Given, Mode, StartedBy};
 
 /// How many runs that ended are remembered, for an agent that one of them starts a moment later.
 const ENDED_KEPT: usize = 200;
@@ -99,6 +100,7 @@ impl RemoteControl {
         &self,
         run: &AgentRun,
         account: &str,
+        started_by: StartedBy,
         handed: Option<Handed>,
         started_for: Option<&StartedFor>,
     ) -> Result<TrackedRun, crate::host::runs::run_family::NoRun> {
@@ -125,17 +127,20 @@ impl RemoteControl {
                 family_id.clone_from(&parent.family_id);
             }
             depth += 1;
+            if started_by.is_none() && config.is_none() {
+                // What it may do isn't known here anymore, so it asks for everything.
+                mode = PermissionMode::Ask;
+            }
+            // While it works, its owner may have taken something back since it started.
+            if let Some(parent) = &config {
+                mode = mode.stricter(parent.mode);
+                spaces = narrow_spaces(&parent.card.allowed_spaces, &spaces);
+                parent_session.clone_from(&parent.session_id);
+            }
             if let Some(parent) = started_by {
                 mode = mode.stricter(parent.mode);
                 spaces = narrow_spaces(&parent.space_ids, &spaces);
                 parent_session = parent.session_id;
-            } else if let Some(parent) = &config {
-                mode = mode.stricter(parent.mode);
-                spaces = narrow_spaces(&parent.card.allowed_spaces, &spaces);
-                parent_session.clone_from(&parent.session_id);
-            } else {
-                // What it may do isn't known here anymore, so it asks for everything.
-                mode = PermissionMode::Ask;
             }
             inherited = config.and_then(|parent| self.mcp_server.taint_of(&parent.run_token));
         }
@@ -149,7 +154,19 @@ impl RemoteControl {
                 id: run_id.to_owned(),
                 session_id: session.to_owned(),
                 title: run.title.clone(),
-                spaces,
+                given: Given {
+                    engine: run.engine.clone(),
+                    model: run.model.clone(),
+                    ..given_to(
+                        if run.planning {
+                            Mode::Plan
+                        } else {
+                            mode.into()
+                        },
+                        &spaces,
+                        started_by,
+                    )
+                },
                 parent_run_id: parent_id.to_owned(),
                 continues_run_id: handed
                     .as_ref()
@@ -236,7 +253,6 @@ impl RemoteControl {
         let mut remembered = crate::tools::TaintState::default();
         crate::host::memory::memory_brief::mark(&run.memory, &mut remembered);
         sources.merge(&WakeSources::from_taint(&remembered));
-        self.mcp_server.carry_permit(&mcp_token, granted.permit);
         self.mcp_server.carry_sources(&mcp_token, &sources);
         self.mcp_server.configure_chat_run(
             &mcp_token,
@@ -244,6 +260,7 @@ impl RemoteControl {
             run.browser,
             run.space_id.clone(),
         );
+        self.mcp_server.carry_permit(&mcp_token, granted.permit);
         if run.buddy {
             self.mcp_server.allow_computer(&mcp_token);
         }

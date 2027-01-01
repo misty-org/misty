@@ -3,15 +3,19 @@
 //! own branch is only read.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use misty_core::project::git::{Failure, Repo, LONG};
 use misty_core::project::{git_ops, repo_scripts};
 use misty_core::protocol::{Reply, WorktreeRequest};
+use tokio::sync::watch;
 
+use super::super::program::{self, End, Program};
 use super::short;
 use super::store::{Part, Swarm};
+use crate::engine::lock;
+use crate::engine::redact::{keep_tail, redact_secrets};
 use crate::host::projects::git::Worktrees;
 
 /// Every branch a swarm makes starts with this, so nothing else is ever written to.
@@ -63,7 +67,7 @@ fn is_ours(branch: &str) -> Result<(), String> {
 fn worktree(folder: &Path, branch: &str, base: &str, name: &str) -> Result<PathBuf, String> {
     // Parts that start together all need the swarm's own branch first, and only one of them can make it.
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let _turn = lock(&ONE_AT_A_TIME);
     is_ours(branch)?;
     let path = folder.join(".worktrees").join(name);
     if path.is_dir() {
@@ -374,81 +378,29 @@ pub(super) struct Ran {
 }
 
 /// Runs one of the repository's checks in the swarm's own worktree. The caller has already asked whether the chat may.
+/// Giving the call up ends the check with everything it started.
 pub(super) async fn check(argv: &[String], folder: &Path) -> Ran {
-    let failed = |output: String| Ran {
-        passed: false,
-        output,
+    let (_goes_on, stop) = watch::channel(false);
+    let program = Program {
+        argv,
+        folder,
+        limit: Duration::from_secs(CHECK_SECONDS),
+        // A secret is found only when it is whole, so more is looked at than is kept.
+        keep: KEPT_OUTPUT * 4,
+        is_check: true,
     };
-    let mut command = tokio::process::Command::new(&argv[0]);
-    command
-        .args(&argv[1..])
-        .current_dir(folder)
-        .env_clear()
-        .envs(misty_core::run_env::run_env(
-            &[],
-            misty_core::project::search_path::search_path(),
-        ))
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("CI", "1")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .kill_on_drop(true);
-    #[cfg(unix)]
-    command.process_group(0);
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
-    let child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return failed(format!("{} isn't installed here.", argv[0]))
-        }
-        Err(error) => return failed(format!("It couldn't start: {error}")),
+    let (passed, output) = match program::run(program, stop).await {
+        Err(why) => (false, format!("It {why}.")),
+        Ok(ran) if ran.end == End::TimedOut => (
+            false,
+            format!("It was stopped after {} minutes.", CHECK_SECONDS / 60),
+        ),
+        Ok(ran) => (
+            ran.end == End::Exit(Some(0)),
+            keep_tail(&redact_secrets(ran.output.trim()), KEPT_OUTPUT)
+                .0
+                .to_owned(),
+        ),
     };
-    let group = child.id();
-    let ended =
-        tokio::time::timeout(Duration::from_secs(CHECK_SECONDS), child.wait_with_output()).await;
-    end_group(group);
-    match ended {
-        Err(_) => failed(format!(
-            "It was stopped after {} minutes.",
-            CHECK_SECONDS / 60
-        )),
-        Ok(Err(error)) => failed(format!("It couldn't be followed: {error}")),
-        Ok(Ok(out)) => {
-            let mut said = String::from_utf8_lossy(&out.stdout).into_owned();
-            said.push_str(&String::from_utf8_lossy(&out.stderr));
-            let said = crate::engine::redact::redact_secrets(said.trim());
-            let count = said.chars().count();
-            Ran {
-                passed: out.status.success(),
-                output: said
-                    .chars()
-                    .skip(count.saturating_sub(KEPT_OUTPUT))
-                    .collect(),
-            }
-        }
-    }
-}
-
-/// What a check left running ends with it.
-fn end_group(group: Option<u32>) {
-    #[cfg(unix)]
-    if let Some(group) = group.and_then(|id| i32::try_from(id).ok()) {
-        // SAFETY: the command was started as the leader of a group of its own, so this reaches nothing else.
-        unsafe {
-            libc::killpg(group, libc::SIGKILL);
-        }
-    }
-    #[cfg(not(unix))]
-    let _ = group;
-}
-
-/// Git and files, away from the threads everything else shares.
-pub(super) async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    tokio::task::spawn_blocking(work)
-        .await
-        .map_err(|error| error.to_string())?
+    Ran { passed, output }
 }

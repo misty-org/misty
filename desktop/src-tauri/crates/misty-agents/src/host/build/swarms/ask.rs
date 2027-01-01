@@ -121,13 +121,10 @@ fn tell_coordinator(
 ) -> Result<(), String> {
     store::change(control, |db| {
         let part = store::part(db, account, id, part_id)?;
-        run::write_to(
+        run::tell_news(
             db,
             account,
             id,
-            COORDINATOR,
-            "news",
-            "Misty",
             format!("The owner {what} \"{}\" ({part_id}).", part.title),
             WakeSources::default(),
         )

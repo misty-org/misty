@@ -49,7 +49,7 @@ fn only_a_server_out_of_reach_is_worth_waiting_for() {
 #[test]
 fn a_large_request_is_cut_between_characters() {
     let text = "é".repeat(REQUEST_PART);
-    let parts = parts_of(&text);
+    let parts: Vec<&str> = split(&text, REQUEST_PART).collect();
     assert!(parts.iter().all(|part| part.len() <= REQUEST_PART));
     assert_eq!(parts.concat(), text);
 }

@@ -305,37 +305,16 @@ impl Host {
                 Handled::Later
             }
             ClientMessage::EnvironmentGet => {
-                let path = crate::host::environment::environment_toml_path()
-                    .unwrap_or_else(|| self.paths.dir.join("environment.toml"));
-                let summary = crate::host::environment::load_summary_at(
-                    &path,
-                    &self.paths.session,
-                    &self.paths.session,
-                );
-                now(Ok(Reply::Environment(summary)))
+                let name = &self.paths.session;
+                now(Ok(Reply::Environment(
+                    self.remote.environment_summary(name, name),
+                )))
             }
-            ClientMessage::EnvironmentApply { toml } => {
-                let result = (|| -> Result<Reply, HostError> {
-                    let parsed = crate::host::environment::parse_environment_toml(&toml)
-                        .map_err(HostError::Failed)?;
-                    let path = crate::host::environment::environment_toml_path()
-                        .unwrap_or_else(|| self.paths.dir.join("environment.toml"));
-                    let path_display = path.to_string_lossy().into_owned();
-                    let roots = self.remote.authorized_root_strings();
-                    let applied = crate::host::environment::intersect_with_host_policy(
-                        &parsed,
-                        path_display,
-                        &roots,
-                        self.remote.host_max_approval_policy(),
-                    );
-                    if applied.accepted {
-                        crate::host::environment::save_environment_toml(&path, &parsed)
-                            .map_err(HostError::Failed)?;
-                    }
-                    Ok(Reply::EnvironmentApplied(applied))
-                })();
-                now(result)
-            }
+            ClientMessage::EnvironmentApply { toml } => now(self
+                .remote
+                .apply_environment(&toml)
+                .map(Reply::EnvironmentApplied)
+                .map_err(|(_, why)| HostError::Failed(why))),
             ClientMessage::QueuedTake { id } => {
                 let remote = self.remote.clone();
                 let taken = Box::pin(async move { remote.take_for_app(&id).await });

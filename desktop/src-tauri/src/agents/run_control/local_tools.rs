@@ -101,8 +101,6 @@ struct Asked<'a> {
     call_id: &'a str,
     name: &'a str,
     input: &'a Value,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    nested_parent: Option<&'a str>,
 }
 
 struct PendingCall {
@@ -119,7 +117,7 @@ fn pending() -> &'static Mutex<HashMap<String, PendingCall>> {
 }
 
 fn repeats_safely(name: &str) -> bool {
-    READ_ONLY.contains(&name) || name == "agent.delegate"
+    READ_ONLY.contains(&name)
 }
 
 fn after_page_load(calls: &mut HashMap<String, PendingCall>, label: &str) -> Vec<Value> {
@@ -425,9 +423,6 @@ impl AppToolHost {
             call_id: &call.call_id,
             name: &call.name,
             input: &call.input,
-            // Only the native gate can attest that a nested launch was approved.
-            nested_parent: (call.name == "agent.delegate" && !facts.parent_run_id.is_empty())
-                .then_some(facts.parent_run_id.as_str()),
         };
         let replay = (routed.is_none() && repeats_safely(&call.name)).then(|| json!(asked));
         pending()

@@ -17,9 +17,8 @@ use serde_json::{json, Value};
 
 use super::bot_chat::chat_seed;
 use super::{
-    lock, normalize_and_cap_approval_policy, now_ms, random_id, shown_file, BotTurnExtra,
-    RemoteControl, RemoteTurnStartParams, RemoteTurnStartResult, RequestLedgerEntry,
-    MAX_LEDGER_ENTRIES,
+    lock, normalize_and_cap_approval_policy, random_id, shown_file, BotTurnExtra, RemoteControl,
+    RemoteTurnStartParams,
 };
 use crate::host::bots::bot_card::CardError;
 use crate::host::bots::bot_exchanges::mode_to_str;
@@ -32,9 +31,10 @@ use crate::host::bots::job_lease::Lease;
 use crate::host::mcp::mcp_proxy::USUAL_PORT;
 use crate::host::mcp::mcp_server::{HostMcpRun, HostMcpServer};
 use crate::host::memory::memory_brief::MemoryBrief;
-use crate::host::runs::run_family::{encoded, NewBotRun, NewRun, RunGrant};
+use crate::host::runs::run_family::{encoded, given_to, NewBotRun, NewRun, RunGrant};
 use crate::host::runs::wakes::{BotAnswer, BotWakeContext, WakeSources};
 use crate::host::threads::State;
+use crate::permits::{Given, StartedBy};
 
 const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 const SEED_FETCH_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
@@ -212,6 +212,10 @@ pub(crate) fn parse_saved_turns(session_id: &str, raw: &Value) -> Vec<SavedTurn>
     out
 }
 
+/// The first message of a job, on its way to its agent.
+type Sent =
+    futures_util::future::BoxFuture<'static, Result<Reply, misty_core::protocol::HostError>>;
+
 /// How a Bot's job ended, for whoever waits for it.
 #[derive(Default)]
 pub(crate) struct JobEnd {
@@ -231,13 +235,6 @@ impl JobEnd {
             ..Self::default()
         }
     }
-}
-
-fn started_before() -> (&'static str, String) {
-    (
-        "started_before",
-        "This was started before, and nobody knows how it ended.".to_owned(),
-    )
 }
 
 /// Takes a job that never started out of the list of active ones.
@@ -382,11 +379,6 @@ impl RemoteControl {
             params.run_id.trim().to_owned()
         };
         params.run_id = job_id.clone();
-        // The same request again, for example after a restart. It doesn't run twice.
-        if let Some(earlier) = self.earlier_start(&params) {
-            return Err(earlier.err().unwrap_or_else(started_before));
-        }
-
         // Sweep expired (> 14-day) Bot scratch folders and create isolated per-job scratch folder
         // when no explicit authorized location is set (NO `"first open folder"` fallback!).
         let active_dirs = self.active_jobs.active_scratch_dirs();
@@ -424,7 +416,23 @@ impl RemoteControl {
                 id: job_id.clone(),
                 session_id: params.session.trim().to_owned(),
                 title: params.prompt.clone(),
-                spaces: card_scope.allowed_spaces.clone(),
+                given: Given {
+                    engine: params.provider.clone(),
+                    model: params.model.clone().unwrap_or_default(),
+                    minutes: u32::try_from(daily_minutes).unwrap_or(0),
+                    cents: u32::try_from(daily_usd).unwrap_or(0),
+                    ..given_to(
+                        mode.into(),
+                        &card_scope.allowed_spaces,
+                        match params.origin_kind.as_str() {
+                            _ if !extra.continues_run_id.is_empty() => StartedBy::Itself,
+                            "automation" => StartedBy::Automation,
+                            "bot" => StartedBy::Agent,
+                            "mention" => StartedBy::Mention,
+                            _ => StartedBy::Person,
+                        },
+                    )
+                },
                 parent_run_id: extra.parent_job_id.clone(),
                 continues_run_id: extra.continues_run_id.clone(),
                 family_id: extra.family_id.clone(),
@@ -432,8 +440,6 @@ impl RemoteControl {
                 bot: Some(NewBotRun {
                     bot_id: bot_id.clone(),
                     card_version: card.card_version,
-                    minutes_limit: daily_minutes,
-                    cents_limit: daily_usd,
                     exchange_id: extra
                         .delegate_reply
                         .as_ref()
@@ -528,7 +534,6 @@ impl RemoteControl {
             &params.prompt,
         );
         let seeded = format!("{PROOF_RULES}\n\n{seeded}");
-        // Store the seed prefix separately so the raw prompt stays intact in `request_ledger`.
         if let Some(prefix) = seeded.strip_suffix(&params.prompt) {
             params.prompt_prefix = Some(prefix.to_owned());
         } else {
@@ -646,32 +651,16 @@ impl RemoteControl {
         };
         let started = before_send()
             .and_then(|()| self.start_job_turn(params, (mcp_config, lockdown, scratch_dir)));
-        let (session, run_id, request_id, fut) = match started {
-            Ok(RemoteTurnStartResult::Dispatched {
-                session,
-                run_id,
-                request_id,
-                fut,
-            }) => (session, run_id, request_id, fut),
-            Ok(RemoteTurnStartResult::Replayed) => {
-                didnt_start();
-                return Err(started_before());
-            }
+        let (session, run_id, sent) = match started {
+            Ok(started) => started,
             Err(no) => {
                 didnt_start();
                 return Err(no);
             }
         };
-        match fut.await {
-            Ok(Reply::Engine(raw)) => {
-                self.complete_remote_turn_ledger(&request_id, super::extract_outcome(&raw).0);
-            }
-            Ok(_) => self.complete_remote_turn_ledger(&request_id, json!("started")),
-            Err(error) => {
-                self.rollback_remote_turn_ledger(&request_id);
-                didnt_start();
-                return Err(("failed", error.to_string()));
-            }
+        if let Err(error) = sent.await {
+            didnt_start();
+            return Err(("failed", error.to_string()));
         }
         preparing.active_jobs = None;
         let asked = crate::host::bots::bot_turns::Asked {
@@ -1106,31 +1095,6 @@ impl RemoteControl {
         self.end_run_on_server(job_id, "failed", (0, 0)).await;
     }
 
-    fn ledger_key(params: &RemoteTurnStartParams) -> String {
-        [&params.request_id, &params.client_message_id]
-            .into_iter()
-            .map(|id| id.trim())
-            .find(|id| !id.is_empty())
-            .map_or_else(|| random_id("req_"), str::to_owned)
-    }
-
-    /// What came of the same request before, if there was one. It is never carried out twice.
-    pub(crate) fn earlier_start(
-        &self,
-        params: &RemoteTurnStartParams,
-    ) -> Option<Result<RemoteTurnStartResult, (&'static str, String)>> {
-        let key = Self::ledger_key(params);
-        let ledger = lock(&self.request_ledger);
-        let existing = ledger.get(&key)?;
-        if existing.session == params.session.trim() && existing.prompt == params.prompt {
-            return Some(Ok(RemoteTurnStartResult::Replayed));
-        }
-        Some(Err((
-            "request_conflict",
-            format!("Request `{key}` already exists with a different session or prompt."),
-        )))
-    }
-
     /// Whether the agent is installed and signed in here, as far as that is known.
     pub(crate) fn can_start_agent(
         &self,
@@ -1160,17 +1124,13 @@ impl RemoteControl {
         &self,
         params: RemoteTurnStartParams,
         (tools, lockdown, scratch): (Value, BotLockdownConfig, PathBuf),
-    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
+    ) -> Result<(String, String, Sent), (&'static str, String)> {
         let session = params.session.trim().to_owned();
         if session.is_empty() {
             return Err(("invalid", "Missing session.".into()));
         }
         if params.prompt.is_empty() {
             return Err(("invalid", "Missing prompt.".into()));
-        }
-        // 1. Check idempotency ledger BEFORE any side effects.
-        if let Some(earlier) = self.earlier_start(&params) {
-            return earlier;
         }
         if !self.turn_is_open(&session) {
             if let Err(why) = crate::host::build::chats::may_take_turn(self, &session)
@@ -1179,11 +1139,8 @@ impl RemoteControl {
                 return Err(("spending_limit", why));
             }
         }
-        let ledger_key = Self::ledger_key(&params);
 
         let existing_session = self.engines.session_info(&session);
-
-        // 2. Validate provider via EngineKind + ProviderProbeCache.
         let provider = params.provider.trim().to_ascii_lowercase();
         let engine_kind = crate::engine::EngineKind::ALL
             .into_iter()
@@ -1191,7 +1148,7 @@ impl RemoteControl {
             .ok_or_else(|| ("invalid", format!("Unsupported provider `{provider}`.")))?;
         self.can_start_agent(&params.host_label, &provider)?;
 
-        // 3. Validate canonical location (allow Bot scratch folder or authorized roots; NO silent fallback!).
+        // The canonical location (allow Bot scratch folder or authorized roots; NO silent fallback!).
         let folder = match params
             .location
             .as_deref()
@@ -1203,7 +1160,6 @@ impl RemoteControl {
             None => scratch,
         };
 
-        // 4. Normalize approval_policy and cap by host policy ceiling.
         let mode = normalize_and_cap_approval_policy(
             params.approval_policy.as_deref(),
             self.host_max_approval_policy(),
@@ -1243,7 +1199,6 @@ impl RemoteControl {
             })
             .unwrap_or_default();
 
-        // 5. Auto-open a real engine session if not already active.
         if existing_session.is_none() {
             #[cfg(test)]
             let binary = lock(&self.binary_override).clone().unwrap_or_else(|| {
@@ -1295,8 +1250,6 @@ impl RemoteControl {
                 .map_err(|err| ("failed", err.to_string()))?;
         }
 
-        // 6. Build valid crate::engine::harness::TurnInput (combining optional seed/history prefix
-        // without altering the raw `params.prompt` stored in the idempotency ledger).
         let effective_text = match params.prompt_prefix.as_deref().filter(|p| !p.is_empty()) {
             Some(prefix) => format!("{prefix}{}", params.prompt),
             None => params.prompt.clone(),
@@ -1311,71 +1264,21 @@ impl RemoteControl {
         let input_json =
             serde_json::to_string(&turn_input).map_err(|err| ("failed", err.to_string()))?;
 
-        // 7. Persist idempotency ledger entry BEFORE dispatching engines.send().
-        {
-            let mut ledger = lock(&self.request_ledger);
-            if let Some(existing) = ledger.get(&ledger_key) {
-                if existing.session == session && existing.prompt == params.prompt {
-                    return Ok(RemoteTurnStartResult::Replayed);
-                }
-                return Err((
-                    "request_conflict",
-                    format!(
-                        "Request `{ledger_key}` already exists with a different session or prompt."
-                    ),
-                ));
-            }
-            if ledger.len() >= MAX_LEDGER_ENTRIES {
-                if let Some(oldest_key) = ledger
-                    .iter()
-                    .min_by_key(|(_, entry)| entry.created_at_ms)
-                    .map(|(key, _)| key.clone())
-                {
-                    ledger.remove(&oldest_key);
-                }
-            }
-            ledger.insert(
-                ledger_key.clone(),
-                RequestLedgerEntry {
-                    request_id: ledger_key.clone(),
-                    session: session.clone(),
-                    run_id: run_id.clone(),
-                    prompt: params.prompt.clone(),
-                    outcome: None,
-                    created_at_ms: now_ms(),
-                },
-            );
-            self.save_ledger_locked(&ledger);
-        }
         if let Some(journal) = self.runs.journal().get(&run_id) {
-            journal.set_request_id(ledger_key.clone());
+            journal.set_request_id(run_id.clone());
         }
 
-        let client_msg_id = if params.client_message_id.trim().is_empty() {
-            ledger_key.clone()
-        } else {
-            params.client_message_id.trim().to_owned()
-        };
-        let fut = match self.engines.send(
-            &session,
-            run_id.clone(),
-            &input_json,
-            client_msg_id,
-            initial_bot_skills,
-        ) {
-            Ok(fut) => fut,
-            Err(err) => {
-                self.rollback_remote_turn_ledger(&ledger_key);
-                return Err(("failed", err.to_string()));
-            }
-        };
-
-        Ok(RemoteTurnStartResult::Dispatched {
-            session,
-            run_id,
-            request_id: ledger_key,
-            fut,
-        })
+        let sent = self
+            .engines
+            .send(
+                &session,
+                run_id.clone(),
+                &input_json,
+                params.client_message_id,
+                initial_bot_skills,
+            )
+            .map_err(|err| ("failed", err.to_string()))?;
+        Ok((session, run_id, sent))
     }
 
     pub(crate) fn answer_remote_turn(

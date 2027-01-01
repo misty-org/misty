@@ -9,15 +9,17 @@ mod store;
 mod work;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use misty_core::project::forge::branch;
 use misty_core::project::forge::watch::{self, Repository};
 use serde_json::{json, Value};
 
-use super::{now, Caller, RemoteControl, TurnEnd, OWN_FAMILY};
+use super::{blocking, now, Caller, RemoteControl, TurnEnd, OWN_FAMILY};
 use store::{Defaults, Row};
+
+use crate::engine::lock;
 
 const TICK: Duration = Duration::from_secs(10);
 /// Pull requests read at the same time.
@@ -50,10 +52,6 @@ impl Drop for Busy {
     fn drop(&mut self) {
         lock(&self.control.build.fixes.busy).remove(&self.conversation);
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl RemoteControl {
@@ -153,15 +151,6 @@ impl RemoteControl {
     fn defaults_of(&self, row: &Row) -> Defaults {
         self.pull_defaults(&row.shared).unwrap_or_default()
     }
-}
-
-/// Git and files, away from the threads everything else shares.
-async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    tokio::task::spawn_blocking(work)
-        .await
-        .map_err(|error| error.to_string())?
 }
 
 pub(super) async fn handle(

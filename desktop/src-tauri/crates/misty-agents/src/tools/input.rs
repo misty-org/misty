@@ -773,7 +773,13 @@ fn fits(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
                     fits(known, part, &inside)?;
                 }
             } else if schema["additionalProperties"] == false {
-                return Err(format!("'{at}' has no '{name}'."));
+                // An agent in the shell sees no form, so it is told what there is.
+                let names = schema["properties"].as_object().into_iter().flatten();
+                let names: Vec<&str> = names.map(|(name, _)| name.as_str()).collect();
+                return Err(format!(
+                    "'{at}' has no '{name}'. It takes: {}.",
+                    names.join(", ")
+                ));
             } else if schema["additionalProperties"].is_object() {
                 fits(&schema["additionalProperties"], part, &inside)?;
             }

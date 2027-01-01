@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -164,7 +164,7 @@ pub struct DraftPrOutcome {
     pub proof_fact: RecordedFact,
 }
 
-fn now_iso() -> String {
+pub(crate) fn now_iso() -> String {
     let ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -177,6 +177,31 @@ pub(crate) fn git_cmd() -> Command {
     cmd.env("GIT_TERMINAL_PROMPT", "0");
     cmd.stdin(Stdio::null());
     cmd
+}
+
+/// What a program printed, or why it says it failed.
+pub(crate) fn printed(output: &Output) -> Result<String, CodeWorkError> {
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    } else {
+        Err(CodeWorkError::GitFailed(why_it_failed(output)))
+    }
+}
+
+fn why_it_failed(output: &Output) -> String {
+    let stderr = truncate_utf8(&output.stderr, MAX_OUTPUT_BYTES);
+    let said = if stderr.trim().is_empty() {
+        truncate_utf8(&output.stdout, MAX_OUTPUT_BYTES)
+    } else {
+        stderr
+    };
+    said.trim().to_owned()
+}
+
+/// Asks Git one thing in a folder.
+pub(crate) fn git_says(folder: &Path, args: &[&str]) -> Result<String, CodeWorkError> {
+    let output = git_cmd().arg("-C").arg(folder).args(args).output();
+    printed(&output.map_err(|e| CodeWorkError::GitFailed(e.to_string()))?)
 }
 
 /// Strips embedded username/password credentials from an HTTPS/HTTP git remote URL.
@@ -288,11 +313,7 @@ pub(crate) fn prepare_clean_clone_for_job(
         .arg(dest_dir)
         .output()
         .map_err(|e| CodeWorkError::GitFailed(e.to_string()))?;
-    if !clone_out.status.success() {
-        return Err(CodeWorkError::GitFailed(
-            String::from_utf8_lossy(&clone_out.stderr).trim().to_owned(),
-        ));
-    }
+    printed(&clone_out)?;
 
     // Verify the clone has its own `.git` directory (NOT a worktree `.git` pointer file).
     let dot_git = dest_dir.join(".git");
@@ -303,58 +324,19 @@ pub(crate) fn prepare_clean_clone_for_job(
     }
 
     // Strip any credentials from origin URL and lock git config inside the clone.
-    let origin_raw = git_cmd()
-        .arg("-C")
-        .arg(dest_dir)
-        .args(["config", "--get", "remote.origin.url"])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
-        .unwrap_or_default();
-    if !origin_raw.is_empty() {
-        let clean_url = strip_url_credentials(&origin_raw);
-        let _ = git_cmd()
-            .arg("-C")
-            .arg(dest_dir)
-            .args(["remote", "set-url", "origin", &clean_url])
-            .output();
+    if let Ok(origin) = git_says(dest_dir, &["config", "--get", "remote.origin.url"]) {
+        let clean = strip_url_credentials(&origin);
+        let _ = git_says(dest_dir, &["remote", "set-url", "origin", &clean]);
     }
-    let _ = git_cmd()
-        .arg("-C")
-        .arg(dest_dir)
-        .args(["config", "--local", "credential.helper", ""])
-        .output();
-    let _ = git_cmd()
-        .arg("-C")
-        .arg(dest_dir)
-        .args(["config", "--local", "core.hooksPath", "/dev/null"])
-        .output();
+    for (name, value) in [("credential.helper", ""), ("core.hooksPath", "/dev/null")] {
+        let _ = git_says(dest_dir, &["config", "--local", name, value]);
+    }
 
     // Fork a dedicated per-job branch so concurrent Bot conversations never collide
     // and the base/main branch is never touched directly.
     let branch = bot_job_branch_name(base_branch, job_id);
-    let checkout_out = git_cmd()
-        .arg("-C")
-        .arg(dest_dir)
-        .args(["checkout", "-b", &branch])
-        .output()
-        .map_err(|e| CodeWorkError::GitFailed(e.to_string()))?;
-    if !checkout_out.status.success() {
-        return Err(CodeWorkError::GitFailed(
-            String::from_utf8_lossy(&checkout_out.stderr)
-                .trim()
-                .to_owned(),
-        ));
-    }
-
-    let rev = git_cmd()
-        .arg("-C")
-        .arg(dest_dir)
-        .args(["rev-parse", "HEAD"])
-        .output()
-        .map_err(|e| CodeWorkError::GitFailed(e.to_string()))?;
-    let base_commit = String::from_utf8_lossy(&rev.stdout).trim().to_owned();
+    git_says(dest_dir, &["checkout", "-b", &branch])?;
+    let base_commit = git_says(dest_dir, &["rev-parse", "HEAD"])?;
     let setup_file_hashes = hash_setup_files(dest_dir);
     JobCopy::of(dest_dir).keep()?;
 
@@ -477,7 +459,7 @@ pub(crate) fn inspect_job_change(
         ));
     }
     let base = if base_commit.is_empty() {
-        copy.started_at()?
+        copy.head()?
     } else {
         base_commit.to_owned()
     };
@@ -710,26 +692,18 @@ pub fn validate_branch_push(
 /// Refuses the branch the repository itself calls its main one, whatever it is named. The server it is pushed to is
 /// asked, and what this copy remembers of it counts when that can't be reached.
 fn never_the_main_branch(repo: &Path, branch: &str) -> Result<(), CodeWorkError> {
-    let git = |args: &[&str]| {
-        git_cmd()
-            .arg("-C")
-            .arg(repo)
-            .args(args)
-            .output()
-            .ok()
-            .filter(|said| said.status.success())
-            .map(|said| String::from_utf8_lossy(&said.stdout).into_owned())
-    };
     let place = pushed_to(repo).unwrap_or_else(|| "origin".to_owned());
-    let said = git(&["ls-remote", "--symref", "--", &place, "HEAD"]).and_then(|said| {
-        said.lines()
-            .find_map(|line| line.strip_prefix("ref: refs/heads/"))
-            .and_then(|rest| rest.split_whitespace().next())
-            .map(str::to_owned)
-    });
+    let said = git_says(repo, &["ls-remote", "--symref", "--", &place, "HEAD"])
+        .ok()
+        .and_then(|said| {
+            said.lines()
+                .find_map(|line| line.strip_prefix("ref: refs/heads/"))
+                .and_then(|rest| rest.split_whitespace().next())
+                .map(str::to_owned)
+        });
     let main = said.or_else(|| {
-        git(&["symbolic-ref", "refs/remotes/origin/HEAD"])?
-            .trim()
+        git_says(repo, &["symbolic-ref", "refs/remotes/origin/HEAD"])
+            .ok()?
             .strip_prefix("refs/remotes/origin/")
             .map(str::to_owned)
     });
@@ -800,22 +774,10 @@ pub(crate) fn push_working_branch(
         .output()
         .map_err(|e| CodeWorkError::GitFailed(e.to_string()))?;
     if !out.status.success() {
-        let stderr = truncate_utf8(&out.stderr, MAX_OUTPUT_BYTES);
-        let stdout = truncate_utf8(&out.stdout, MAX_OUTPUT_BYTES);
-        let msg = if stderr.trim().is_empty() {
-            stdout.trim().to_owned()
-        } else {
-            stderr.trim().to_owned()
-        };
-        return Err(CodeWorkError::GitFailed(format!("git push failed: {msg}")));
+        let why = why_it_failed(&out);
+        return Err(CodeWorkError::GitFailed(format!("git push failed: {why}")));
     }
-    let commit = git_cmd()
-        .arg("-C")
-        .arg(repo_dir)
-        .args(["rev-parse", "HEAD"])
-        .output()
-        .map(|said| String::from_utf8_lossy(&said.stdout).trim().to_owned())
-        .unwrap_or_default();
+    let commit = git_says(repo_dir, &["rev-parse", "HEAD"]).unwrap_or_default();
     Ok(pushed_outcome(branch, commit, &out))
 }
 
@@ -869,13 +831,9 @@ pub(crate) fn create_draft_pr(
     let stdout = truncate_utf8(&out.stdout, MAX_OUTPUT_BYTES);
     let stderr = truncate_utf8(&out.stderr, MAX_OUTPUT_BYTES);
     if !out.status.success() {
-        let msg = if stderr.trim().is_empty() {
-            stdout.trim().to_owned()
-        } else {
-            stderr.trim().to_owned()
-        };
+        let why = why_it_failed(&out);
         return Err(CodeWorkError::GitFailed(format!(
-            "Draft PR creation failed: {msg}"
+            "Draft PR creation failed: {why}"
         )));
     }
     let url = first_http_url(&stdout).or_else(|| first_http_url(&stderr));
@@ -944,7 +902,7 @@ pub(crate) fn run_locked_command_until(
         let (exit_code, stdout, stderr) = in_the_lock(program, args, req, timeout_secs, stopped)?;
         let copy = JobCopy::of(&req.clone_dir);
         let diff_stat = if copy.is_there() {
-            copy.started_at()
+            copy.head()
                 .and_then(|from| copy.stat(&from))
                 .unwrap_or_default()
         } else {

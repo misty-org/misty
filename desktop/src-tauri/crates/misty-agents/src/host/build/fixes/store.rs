@@ -1,13 +1,14 @@
 //! What Misty keeps about each chat's pull request, so that it goes on after a restart. One chat has one row, and every
 //! change reads it, changes it and writes it back under one lock.
 
-use std::sync::PoisonError;
-
 use misty_core::project::forge::watch::{ChecksState, PullState};
 use rusqlite::{params, Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
 
 use super::super::{now, RemoteControl};
+use crate::host::build::{bodies, rows, said};
+
+use crate::engine::lock;
 
 const TABLES: &str = "
 CREATE TABLE IF NOT EXISTS build_pulls (
@@ -152,10 +153,6 @@ pub(super) struct Defaults {
     pub bots: Vec<String>,
 }
 
-fn plain(error: impl std::fmt::Display) -> String {
-    error.to_string()
-}
-
 fn read(db: &Connection, account: &str, conversation: &str) -> Result<Option<Row>, String> {
     let raw: Option<String> = db
         .query_row(
@@ -164,8 +161,8 @@ fn read(db: &Connection, account: &str, conversation: &str) -> Result<Option<Row
             |row| row.get(0),
         )
         .optional()
-        .map_err(plain)?;
-    raw.map(|raw| serde_json::from_str(&raw).map_err(plain))
+        .map_err(said)?;
+    raw.map(|raw| serde_json::from_str(&raw).map_err(said))
         .transpose()
 }
 
@@ -177,13 +174,13 @@ fn write(db: &Connection, account: &str, row: &Row) -> Result<(), String> {
             account,
             row.conversation,
             row.repository,
-            i64::try_from(row.number).map_err(plain)?,
+            i64::try_from(row.number).map_err(said)?,
             row.next_look,
-            serde_json::to_string(row).map_err(plain)?
+            serde_json::to_string(row).map_err(said)?
         ],
     )
     .map(|_| ())
-    .map_err(plain)
+    .map_err(said)
 }
 
 impl RemoteControl {
@@ -207,12 +204,7 @@ impl RemoteControl {
         conversation: &str,
         change: impl FnOnce(&mut Row) -> T,
     ) -> Result<Option<(Row, T)>, String> {
-        let _one = self
-            .build
-            .fixes
-            .writing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.build.fixes.writing);
         let (db, account) = self.pulls_db()?;
         let Some(mut row) = read(&db, &account, conversation)? else {
             return Ok(None);
@@ -223,24 +215,14 @@ impl RemoteControl {
     }
 
     pub(super) fn save_pull(&self, row: &Row) -> Result<(), String> {
-        let _one = self
-            .build
-            .fixes
-            .writing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.build.fixes.writing);
         let (db, account) = self.pulls_db()?;
         write(&db, &account, row)
     }
 
     /// Takes a chat's pull request away. `keep_apart` remembers it, so that it isn't linked again by itself.
     pub(super) fn forget_pull(&self, conversation: &str, keep_apart: bool) -> Result<(), String> {
-        let _one = self
-            .build
-            .fixes
-            .writing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.build.fixes.writing);
         let (db, account) = self.pulls_db()?;
         if keep_apart {
             db.execute(
@@ -248,75 +230,62 @@ impl RemoteControl {
                  SELECT account, conversation, number FROM build_pulls WHERE account = ?1 AND conversation = ?2",
                 params![account, conversation],
             )
-            .map_err(plain)?;
+            .map_err(said)?;
         }
         db.execute(
             "DELETE FROM build_pulls WHERE account = ?1 AND conversation = ?2",
             params![account, conversation],
         )
         .map(|_| ())
-        .map_err(plain)
+        .map_err(said)
     }
 
     pub(super) fn was_unlinked(&self, conversation: &str, number: u64) -> Result<bool, String> {
         let (db, account) = self.pulls_db()?;
         db.query_row(
             "SELECT 1 FROM build_pulls_unlinked WHERE account = ?1 AND conversation = ?2 AND number = ?3",
-            params![account, conversation, i64::try_from(number).map_err(plain)?],
+            params![account, conversation, i64::try_from(number).map_err(said)?],
             |_| Ok(()),
         )
         .optional()
         .map(|found| found.is_some())
-        .map_err(plain)
+        .map_err(said)
     }
 
     pub(super) fn link_again(&self, conversation: &str, number: u64) -> Result<(), String> {
         let (db, account) = self.pulls_db()?;
         db.execute(
             "DELETE FROM build_pulls_unlinked WHERE account = ?1 AND conversation = ?2 AND number = ?3",
-            params![account, conversation, i64::try_from(number).map_err(plain)?],
+            params![account, conversation, i64::try_from(number).map_err(said)?],
         )
         .map(|_| ())
-        .map_err(plain)
+        .map_err(said)
     }
 
     /// The other chats that have the same pull request.
     pub(super) fn others_with_pull(&self, row: &Row) -> Result<Vec<Row>, String> {
         let (db, account) = self.pulls_db()?;
-        let mut asked = db
-            .prepare(
-                "SELECT row FROM build_pulls WHERE account = ?1 AND repository = ?2 COLLATE NOCASE AND number = ?3
-                 AND conversation <> ?4",
-            )
-            .map_err(plain)?;
-        let found = asked
-            .query_map(
-                params![
+        bodies(&db, "SELECT row FROM build_pulls WHERE account = ?1 AND repository = ?2 COLLATE NOCASE AND number = ?3
+                 AND conversation <> ?4", params![
                     account,
                     row.repository,
-                    i64::try_from(row.number).map_err(plain)?,
+                    i64::try_from(row.number).map_err(said)?,
                     row.conversation
-                ],
-                |row| row.get::<_, String>(0),
-            )
-            .map_err(plain)?;
-        found
-            .map(|raw| serde_json::from_str(&raw.map_err(plain)?).map_err(plain))
-            .collect()
+                ])
     }
 
     pub(super) fn due_pulls(&self) -> Result<Vec<Row>, String> {
         let (db, account) = self.pulls_db()?;
-        let mut asked = db
-            .prepare("SELECT row FROM build_pulls WHERE account = ?1 AND next_look <= ?2 ORDER BY next_look")
-            .map_err(plain)?;
-        let found = asked
-            .query_map(params![account, now()], |row| row.get::<_, String>(0))
-            .map_err(plain)?;
+        let found = rows(
+            &db,
+            "SELECT row FROM build_pulls WHERE account = ?1 AND next_look <= ?2 ORDER BY next_look",
+            params![account, now()],
+            |row| row.get::<_, String>(0),
+        )?;
         // A row this version can't read is left alone.
         Ok(found
-            .flatten()
-            .filter_map(|raw| serde_json::from_str(&raw).ok())
+            .iter()
+            .filter_map(|raw| serde_json::from_str(raw).ok())
             .collect())
     }
 
@@ -329,10 +298,10 @@ impl RemoteControl {
                 |row| row.get(0),
             )
             .optional()
-            .map_err(plain)?;
+            .map_err(said)?;
         raw.map_or_else(
             || Ok(Defaults::default()),
-            |raw| serde_json::from_str(&raw).map_err(plain),
+            |raw| serde_json::from_str(&raw).map_err(said),
         )
     }
 
@@ -344,9 +313,9 @@ impl RemoteControl {
         let (db, account) = self.pulls_db()?;
         db.execute(
             "INSERT OR REPLACE INTO build_pull_folders (account, shared, defaults) VALUES (?1, ?2, ?3)",
-            params![account, shared, serde_json::to_string(defaults).map_err(plain)?],
+            params![account, shared, serde_json::to_string(defaults).map_err(said)?],
         )
         .map(|_| ())
-        .map_err(plain)
+        .map_err(said)
     }
 }

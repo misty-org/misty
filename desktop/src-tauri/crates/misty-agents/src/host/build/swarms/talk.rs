@@ -15,8 +15,8 @@ use super::store::{
     COORDINATOR,
 };
 use super::{
-    join, learn_members, now, run, short, show, text, RemoteControl, ToolCall, MOST_PARTS,
-    MOST_ROUNDS,
+    blocking, join, learn_members, now, run, short, show, text, RemoteControl, ToolCall,
+    MOST_PARTS, MOST_ROUNDS,
 };
 use crate::engine::EngineKind;
 use crate::host::remote::remote_control::random_id;
@@ -498,13 +498,10 @@ fn too_many_rounds(
                 &[GO_ON, run::LEAVE_OUT],
             )?);
         } else {
-            run::write_to(
+            run::tell_news(
                 db,
                 account,
                 &swarm.id,
-                COORDINATOR,
-                "news",
-                "Misty",
                 format!(
                     "\"{a}\" ({}) and \"{b}\" ({other}) wrote to each other {MOST_ROUNDS} times. They can't write to \
                      each other any more. Decide for them, and tell each with swarm_message.",
@@ -675,7 +672,7 @@ async fn report(asker: &Asker<'_>) -> Result<Value, String> {
     };
     let mut head = String::new();
     if outcome == "done" && !part.branch.is_empty() {
-        head = join::blocking(move || join::head_of(&part)).await?;
+        head = blocking(move || join::head_of(&part)).await?;
     }
     asker.change(|db| {
         let mut part = store::part(db, &asker.account, &asker.swarm, &asker.part)?;
@@ -935,7 +932,7 @@ async fn integrate(asker: &Asker<'_>) -> Result<Value, String> {
     };
     let of = swarm.clone();
     let (own, head) =
-        join::blocking(move || Ok((join::own_checkout(&of)?, join::own_head(&of)?))).await?;
+        blocking(move || Ok((join::own_checkout(&of)?, join::own_head(&of)?))).await?;
     let swarm = asker.change(|db| {
         let mut swarm = store::swarm(db, &asker.account, &asker.swarm)?;
         swarm.checkout = own.to_string_lossy().into_owned();
@@ -990,7 +987,7 @@ async fn run_checks(
         name: job,
     };
     let of = swarm.clone();
-    if !join::blocking(move || join::is_clean(&of)).await? {
+    if !blocking(move || join::is_clean(&of)).await? {
         return Err(format!(
             "Something changed files in {} by hand, so the checks wouldn't say anything about the branch.",
             own.display()
@@ -1032,7 +1029,7 @@ async fn run_checks(
         results.push(result);
     }
     let of = swarm.clone();
-    let changed = join::blocking(move || join::tidy(&of)).await?;
+    let changed = blocking(move || join::tidy(&of)).await?;
     Ok((results, changed))
 }
 
@@ -1060,7 +1057,7 @@ async fn finish(asker: &Asker<'_>) -> Result<Value, String> {
     let swarm = store::swarm(&store::open(asker.control)?, &asker.account, &asker.swarm)?;
     goes_on(&swarm)?;
     let of = swarm.clone();
-    let head = join::blocking(move || join::own_head(&of)).await?;
+    let head = blocking(move || join::own_head(&of)).await?;
     let (title, branch, checkout) = asker.change(|db| {
         let mut swarm = store::swarm(db, &asker.account, &asker.swarm)?;
         goes_on(&swarm)?;

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::hash::{Hash as _, Hasher as _};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use misty_core::protocol::HostEvent;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -11,17 +11,15 @@ use serde_json::{json, Value};
 
 use super::{now, RemoteControl, TABLES};
 use crate::engine::items::ItemBody;
+use crate::engine::lock;
 use crate::engine::output::EngineOutput;
 use crate::engine::turn_runner::UsageCounting;
 use crate::engine::usage::TokenUsage;
 use crate::engine::EngineKind;
+use crate::host::build::said;
 
 const MOST_TOKENS: u64 = 100_000_000_000;
 const MOST_COST: f64 = 1_000_000.0;
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 /// The newest turn of a chat, as its agent tells it.
 #[derive(Debug, Clone, Default)]
@@ -248,7 +246,7 @@ pub(super) fn save(
             now()
         ],
     )
-    .map_err(|error| error.to_string())?;
+    .map_err(said)?;
     Ok(())
 }
 
@@ -278,7 +276,7 @@ pub(super) fn spent(
             params![account, conversation, open.turn],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
-        .map_err(|error| error.to_string())?;
+        .map_err(said)?;
     Ok(Spent {
         tokens: u64::try_from(tokens)
             .unwrap_or(0)
@@ -317,7 +315,7 @@ pub(super) fn limit(db: &Connection, account: &str, conversation: &str) -> Resul
     )
     .optional()
     .map(Option::unwrap_or_default)
-    .map_err(|error| error.to_string())
+    .map_err(said)
 }
 
 /// None when nothing says which agent the chat has.
@@ -423,6 +421,6 @@ pub(super) fn set_limit(
             params![account, conversation, tokens.and_then(|n| i64::try_from(n).ok()), cost],
         )
     }
-    .map_err(|error| error.to_string())?;
+    .map_err(said)?;
     Ok(())
 }

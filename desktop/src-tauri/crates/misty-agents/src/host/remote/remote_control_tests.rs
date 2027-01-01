@@ -227,15 +227,15 @@ fn remote_control_refuses_unknown_keys_enforces_two_factor_proof_replay_and_audi
     assert_eq!(hello["remote_control"], false);
     let phone = ProofKey::generate().unwrap();
 
-    let term_no_2fa = signed_frame(
+    let without_2fa = signed_frame(
         &phone,
         "req_0123456789abcde0",
         "dev-phone",
         "dev-computer",
-        "terminal.list",
+        "host.info",
         json!({}),
     );
-    remote.handle_frame(&term_no_2fa);
+    remote.handle_frame(&without_2fa);
     let denied: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
     assert_eq!(denied["error"]["code"], "remote_control_off");
 
@@ -268,21 +268,21 @@ fn remote_control_refuses_unknown_keys_enforces_two_factor_proof_replay_and_audi
         )
         .unwrap();
 
-    remote.handle_frame(&term_no_2fa);
+    remote.handle_frame(&without_2fa);
     let reply: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
     assert_eq!(reply["ok"], false);
     assert_eq!(reply["error"]["code"], "two_factor_required");
 
-    let mut term_with_2fa = signed_frame(
+    let mut with_2fa = signed_frame(
         &phone,
         "req_0123456789abcde1",
         "dev-phone",
         "dev-computer",
-        "terminal.list",
+        "host.info",
         json!({}),
     );
-    term_with_2fa["two_factor_verified"] = json!(true);
-    remote.handle_frame(&term_with_2fa);
+    with_2fa["two_factor_verified"] = json!(true);
+    remote.handle_frame(&with_2fa);
     let reply: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
     assert_eq!(reply["ok"], true);
 
@@ -437,7 +437,8 @@ fn an_answer_too_large_for_one_frame_arrives_whole_in_pieces() {
     }))
     .unwrap();
     let answered = json!({ "text": text });
-    remote.answer_later(&request, "", move || Ok(answered));
+    let later = remote.answer_later(&request, "", move || Ok(answered));
+    assert!(later.is_ok());
     let answer = next_frame(&runtime, &mut rx);
     assert_eq!(answer["result"], json!({ "in_pieces": true }));
     let mut whole = Vec::new();

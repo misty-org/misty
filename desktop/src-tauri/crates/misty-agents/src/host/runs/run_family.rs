@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use crate::host::mcp::permits::Permit;
 use crate::host::remote::realtime::Failure;
 use crate::host::remote::remote_control::{lock, RemoteControl};
+use crate::permits::{Given, Kind, Mode, Only, StartedBy};
 
 /// Stands for "none" in a list of allowed Spaces, where an empty list is every Space. No Space has this ID.
 pub(crate) const NO_SPACE: &str = "none";
@@ -19,13 +20,13 @@ const RENEW_EVERY: std::time::Duration = std::time::Duration::from_secs(20 * 60)
 
 pub(crate) type NoRun = (&'static str, String);
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) struct NewRun {
     pub id: String,
     pub session_id: String,
     pub title: String,
-    /// Empty is every Space.
-    pub spaces: Vec<String>,
+    /// What it asks for. The server holds it to what its person, the run above it and its Bot's card allow.
+    pub given: Given,
     pub parent_run_id: String,
     /// The earlier run whose job this one goes on with.
     pub continues_run_id: String,
@@ -39,8 +40,6 @@ pub(crate) struct NewRun {
 pub(crate) struct NewBotRun {
     pub bot_id: String,
     pub card_version: i64,
-    pub minutes_limit: i64,
-    pub cents_limit: i64,
     /// What another Bot asked for, when the job came from there.
     pub exchange_id: String,
     pub origin_kind: String,
@@ -93,17 +92,28 @@ pub(crate) fn asked_spaces(spaces: &[String]) -> Value {
         .collect::<Vec<_>>())
 }
 
-fn given_spaces(answer: &Value, asked: &[String]) -> Vec<String> {
-    match answer.as_array() {
-        None => asked.to_vec(),
-        Some(ids) if ids.is_empty() => vec![NO_SPACE.to_owned()],
-        Some(ids) => {
-            let given: Vec<String> = ids
-                .iter()
-                .filter_map(|id| id.as_str().map(str::to_owned))
-                .collect();
-            narrow_spaces(asked, &given)
-        }
+/// What an agent in `mode` and `spaces` is started with. Its folder, and the folders, websites, hosts and servers on a
+/// Bot's card, are looked after on this computer, so the server isn't told of them.
+pub(crate) fn given_to(mode: Mode, spaces: &[String], started_by: StartedBy) -> Given {
+    let mut given = Given::open(mode);
+    if !spaces.is_empty() {
+        let these = spaces
+            .iter()
+            .filter(|id| *id != NO_SPACE)
+            .cloned()
+            .collect();
+        given.reach.insert(Kind::Space, Only { any: false, these });
+    }
+    given.started_by = started_by;
+    given
+}
+
+/// The Spaces a run is given, as a card lists them: an empty list is every Space.
+pub(crate) fn listed_spaces(given: &Given) -> Vec<String> {
+    match given.reach.get(&Kind::Space) {
+        Some(spaces) if spaces.any => Vec::new(),
+        Some(spaces) if !spaces.these.is_empty() => spaces.these.clone(),
+        _ => vec![NO_SPACE.to_owned()],
     }
 }
 
@@ -164,7 +174,7 @@ impl RemoteControl {
             family_id: family.clone(),
             parent_run_id: run.parent_run_id.clone(),
             depth: run.depth,
-            spaces: run.spaces.clone(),
+            spaces: listed_spaces(&run.given),
             ..RunGrant::default()
         };
         let status = self.realtime.status();
@@ -196,7 +206,7 @@ impl RemoteControl {
             "kind": "agent",
             "session_id": run.session_id,
             "title": title,
-            "space_ids": asked_spaces(&run.spaces),
+            "given": run.given,
         });
         for (name, value) in [
             ("parent_run_id", &run.parent_run_id),
@@ -237,8 +247,6 @@ impl RemoteControl {
             body["kind"] = json!("bot");
             body["bot_id"] = json!(bot.bot_id);
             body["job_id"] = json!(run.id);
-            body["minutes_limit"] = json!(bot.minutes_limit.max(0));
-            body["cents_limit"] = json!(bot.cents_limit.max(0));
             if !bot.exchange_id.trim().is_empty() {
                 body["exchange_id"] = json!(bot.exchange_id);
             }
@@ -263,16 +271,20 @@ impl RemoteControl {
                 .map(str::trim)
                 .filter(|id| !id.is_empty())
         };
+        let permit = self
+            .permits
+            .read(&self.device_trust, &answer["permit"], asked_at);
+        let asked = listed_spaces(&run.given);
         Ok(RunGrant {
             pass: pass.to_owned(),
             family_id: said("root_run_id").map_or(family, str::to_owned),
             parent_run_id: said("parent_run_id").map_or(run.parent_run_id, str::to_owned),
             depth: begun["depth"].as_u64().unwrap_or(0) as u32,
-            spaces: given_spaces(&begun["space_ids"], &run.spaces),
-            permit: self
-                .permits
-                .read(&self.device_trust, &answer["permit"], asked_at)
-                .map(Arc::new),
+            spaces: permit.as_ref().map_or_else(
+                || asked.clone(),
+                |permit| narrow_spaces(&listed_spaces(&permit.given), &asked),
+            ),
+            permit: permit.map(Arc::new),
         })
     }
 
@@ -713,12 +725,13 @@ mod tests {
         assert_eq!(asked_spaces(&[]), Value::Null);
         assert_eq!(asked_spaces(&ids(&[NO_SPACE])), json!([]));
         assert_eq!(asked_spaces(&ids(&["sp_1"])), json!(["sp_1"]));
-        assert_eq!(given_spaces(&Value::Null, &[]), ids(&[]));
-        assert_eq!(given_spaces(&json!([]), &[]), ids(&[NO_SPACE]));
-        assert_eq!(
-            given_spaces(&json!(["sp_1", "sp_2"]), &ids(&["sp_1"])),
-            ids(&["sp_1"])
-        );
+        for spaces in [ids(&[]), ids(&[NO_SPACE]), ids(&["sp_1", "sp_2"])] {
+            let given = given_to(Mode::Full, &spaces, StartedBy::Person);
+            assert_eq!(listed_spaces(&given), spaces);
+        }
+        let mut unsaid = Given::open(Mode::Full);
+        unsaid.reach.clear();
+        assert_eq!(listed_spaces(&unsaid), ids(&[NO_SPACE]));
     }
 
     #[tokio::test]

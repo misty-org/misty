@@ -6,11 +6,12 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use misty_core::project::{LocalProjectAccess, ProjectAccess, ProjectRequest};
 
+use crate::engine::lock;
 use crate::host::projects::project_folders::{OpenFolder, ProjectFolders, Refusal};
 use crate::host::remote::ssh_projects::{is_ssh, SshFolder, SshProjects};
 
@@ -22,10 +23,6 @@ const MOST_WAITING: usize = 32 * 1024 * 1024;
 const KEPT_FOR: Duration = Duration::from_secs(120);
 /// What fits in one frame between two hosts, with room for how it is wrapped.
 const ANSWER_PART: usize = 1024 * 1024;
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 struct Transfer {
     parts: Vec<Option<String>>,
@@ -173,7 +170,7 @@ impl ProjectBridge {
         if answer.len() <= ANSWER_PART {
             return answer;
         }
-        let parts = split(&answer).count();
+        let parts = split(&answer, ANSWER_PART).count();
         let now = Instant::now();
         let mut answers = lock(&self.answers);
         answers.retain(|_, (_, since)| now.saturating_duration_since(*since) < KEPT_FOR);
@@ -197,8 +194,11 @@ impl ProjectBridge {
             )
         };
         let (answer, _) = answers.get(&key).ok_or_else(gone)?;
-        let text = split(answer).nth(part).ok_or_else(gone)?.to_owned();
-        if part + 1 == split(answer).count() {
+        let text = split(answer, ANSWER_PART)
+            .nth(part)
+            .ok_or_else(gone)?
+            .to_owned();
+        if part + 1 == split(answer, ANSWER_PART).count() {
             answers.remove(&key);
         }
         Ok(text)
@@ -212,19 +212,13 @@ fn now_nanos() -> u128 {
 }
 
 /// Cuts text into parts that each fit one frame, never inside a character.
-fn split(text: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn split(text: &str, most: usize) -> impl Iterator<Item = &str> {
     let mut rest = text;
     std::iter::from_fn(move || {
-        if rest.is_empty() {
-            return None;
-        }
-        let mut end = rest.len().min(ANSWER_PART);
-        while !rest.is_char_boundary(end) {
-            end -= 1;
-        }
+        let end = rest.floor_char_boundary(most);
         let (part, after) = rest.split_at(end);
         rest = after;
-        Some(part)
+        (!part.is_empty()).then_some(part)
     })
 }
 

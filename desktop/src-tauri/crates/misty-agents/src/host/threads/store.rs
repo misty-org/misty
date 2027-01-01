@@ -368,13 +368,7 @@ impl TicketStore {
     /// The tickets the agents of a thread made, oldest first.
     pub(crate) fn asked_by(&self, account: &str, thread: &str) -> Result<Vec<Ticket>, String> {
         let db = self.connect()?;
-        let mut read_all = db
-            .prepare(&format!(
-                "SELECT {COLUMNS} FROM tickets
-                 WHERE account = ?1 AND started_by = 'ticket' AND json_extract(written_by, '$.agent.thread') = ?2
-                 ORDER BY created_at, id"
-            ))
-            .map_err(text)?;
+        let mut read_all = db.prepare(&asked_by()).map_err(text)?;
         let rows = read_all.query_map([account, thread], read).map_err(text)?;
         rows.collect::<rusqlite::Result<_>>().map_err(text)
     }
@@ -746,6 +740,15 @@ impl TicketStore {
     }
 }
 
+/// Finds them by `tickets_by_asker`, which has to name the same values.
+fn asked_by() -> String {
+    format!(
+        "SELECT {COLUMNS} FROM tickets
+         WHERE account = ?1 AND started_by = 'ticket' AND json_extract(written_by, '$.agent.thread') = ?2
+         ORDER BY created_at, id"
+    )
+}
+
 fn get(db: &Connection, id: &str) -> rusqlite::Result<Option<Ticket>> {
     db.query_row(
         &format!("SELECT {COLUMNS} FROM tickets WHERE id = ?1"),
@@ -790,4 +793,25 @@ fn short_title(shown: &str) -> String {
         .find(|line| !line.is_empty())
         .unwrap_or("New chat");
     line.chars().take(80).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_agents_of_a_thread_are_found_without_reading_every_ticket() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TicketStore::make(dir.path().join("app.db")).unwrap();
+        let plan: String = store
+            .connect()
+            .unwrap()
+            .query_row(
+                &format!("EXPLAIN QUERY PLAN {}", asked_by()),
+                ["owner", "one"],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(plan.contains("tickets_by_asker"), "{plan}");
+    }
 }

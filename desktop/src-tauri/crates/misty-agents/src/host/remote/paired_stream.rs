@@ -1,8 +1,10 @@
 //! Negotiated desktop replay. The relay limits the entire routed JSON envelope
 //! to 7,999 bytes and meters data across all streams on one host connection.
 use super::{
-    lock, paired_terminal::Viewer, random_id, terminal_payload, DispatchOutcome, RemoteControl,
+    lock, paired_terminal::Viewer, random_id, terminal_payload, ActiveStream, DispatchOutcome,
+    RemoteControl, StreamKind,
 };
+use crate::host::projects::project_folders::Refusal;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use misty_core::protocol::HostEvent;
 use serde_json::{json, Value};
@@ -108,12 +110,52 @@ impl RemoteControl {
         }
     }
 
+    fn register_terminal_stream(
+        &self,
+        stream_id: &str,
+        virtual_client: u64,
+        terminal_id: &str,
+        since_seq: Option<u64>,
+    ) -> Result<Value, Refusal> {
+        let attached = match self.over_ssh(terminal_id) {
+            Some(ssh) => ssh
+                .attach_terminal(virtual_client, terminal_id)
+                .map_err(|(_, why)| misty_core::protocol::HostError::NotFound(why)),
+            None => self
+                .terminals
+                .attach(virtual_client, terminal_id, since_seq),
+        };
+        let info = match attached {
+            Ok(info) => info,
+            Err(err) => {
+                self.clients.remove_sink(virtual_client);
+                return Err(("not_found", err.to_string()));
+            }
+        };
+        lock(&self.streams).insert(
+            stream_id.to_owned(),
+            ActiveStream {
+                virtual_client,
+                kind: StreamKind::Terminal {
+                    terminal_id: terminal_id.to_owned(),
+                },
+            },
+        );
+        Ok(json!({
+            "id": info.id,
+            "title": info.title,
+            "folder": info.folder.to_string_lossy(),
+            "seq": info.seq,
+            "running": info.running,
+        }))
+    }
+
     pub(super) fn start_paired_stream(
         self: &Arc<Self>,
         terminal_id: &str,
         since_seq: Option<u64>,
         viewer: Viewer,
-    ) -> Result<DispatchOutcome, (&'static str, String)> {
+    ) -> Result<DispatchOutcome, Refusal> {
         let stream_id = random_id("str_");
         let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
         // Never block a PTY callback on network pacing or let a slow viewer

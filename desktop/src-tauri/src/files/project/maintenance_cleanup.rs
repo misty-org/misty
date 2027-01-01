@@ -9,77 +9,36 @@ use super::{
 use crate::repository::{git::Git, write_guard::CheckoutWrite};
 use git2::{Repository, RepositoryOpenFlags, WorktreeLockStatus, WorktreePruneOptions};
 use std::{
-    collections::HashMap,
+    collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, LazyLock, Mutex,
-    },
+    sync::{LazyLock, Mutex},
 };
 use tauri::Manager;
 
 const INVALID: &str = "Could not verify the linked checkout.";
 
-struct Running {
-    request: String,
-    cancelled: Arc<AtomicBool>,
-}
+/// The windows with a cleanup running: one at a time in each.
+static ACTIVE: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
 
-static ACTIVE: LazyLock<Mutex<HashMap<String, Running>>> = LazyLock::new(Default::default);
-
-struct CleanupGuard {
-    window: String,
-    request: String,
-    cancelled: Arc<AtomicBool>,
-}
+struct CleanupGuard(String);
 
 impl CleanupGuard {
-    fn start(window: &str, request: &str) -> Result<Self, String> {
-        if request.is_empty() || request.len() > 80 {
-            return Err(INVALID.into());
-        }
+    fn start(window: &str) -> Result<Self, String> {
         let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
-        if active
-            .get(window)
-            .is_some_and(|entry| !entry.cancelled.load(Ordering::SeqCst))
-        {
+        if !active.insert(window.to_owned()) {
             return Err("Another workspace cleanup is already running.".into());
         }
-        let cancelled = Arc::new(AtomicBool::new(false));
-        active.insert(
-            window.to_owned(),
-            Running {
-                request: request.to_owned(),
-                cancelled: cancelled.clone(),
-            },
-        );
-        Ok(Self {
-            window: window.to_owned(),
-            request: request.to_owned(),
-            cancelled,
-        })
+        Ok(Self(window.to_owned()))
     }
 }
 
 impl Drop for CleanupGuard {
     fn drop(&mut self) {
-        let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
-        if active
-            .get(&self.window)
-            .is_some_and(|entry| entry.request == self.request)
-        {
-            active.remove(&self.window);
-        }
-    }
-}
-
-fn cancel_request(window: &str, request: &str) {
-    let active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(entry) = active.get(window) {
-        if entry.request == request {
-            entry.cancelled.store(true, Ordering::SeqCst);
-        }
+        ACTIVE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&self.0);
     }
 }
 
@@ -105,7 +64,6 @@ pub enum CleanupAction {
 pub enum CleanupOutcome {
     Done,
     Kept { reason: String },
-    Cancelled,
 }
 
 fn kept(reason: &str) -> Result<CleanupOutcome, String> {
@@ -122,11 +80,7 @@ pub(super) fn run_remove_worktree(
     project_roots: &[PathBuf],
     another_dirty: bool,
     tracked_overlap: bool,
-    cancelled: &AtomicBool,
 ) -> Result<CleanupOutcome, String> {
-    if cancelled.load(Ordering::SeqCst) {
-        return Ok(CleanupOutcome::Cancelled);
-    }
     let Some((admin, common)) = directories(root, &allowed)? else {
         return kept("Not a linked Git worktree.");
     };
@@ -176,9 +130,6 @@ pub(super) fn run_remove_worktree(
     if !ev.writable {
         return kept("Checkout folder is not writable.");
     }
-    if cancelled.load(Ordering::SeqCst) {
-        return Ok(CleanupOutcome::Cancelled);
-    }
     let main_dir = if common.file_name().is_some_and(|n| n == ".git") {
         common.parent().ok_or(INVALID)?
     } else {
@@ -194,9 +145,6 @@ pub(super) fn run_remove_worktree(
     }
     if let Some(err) = settle.error {
         return kept(&format!("Cleanup script did not finish cleanly: {err}"));
-    }
-    if cancelled.load(Ordering::SeqCst) {
-        return Ok(CleanupOutcome::Cancelled);
     }
     let git = Git::find().ok_or("Git is unavailable.")?;
     if git
@@ -220,11 +168,7 @@ pub(super) fn run_prune_stale_worktree(
     allowed: impl Fn(&Path) -> bool,
     another_dirty: bool,
     tracked_overlap: impl Fn(&Path) -> bool,
-    cancelled: &AtomicBool,
 ) -> Result<CleanupOutcome, String> {
-    if cancelled.load(Ordering::SeqCst) {
-        return Ok(CleanupOutcome::Cancelled);
-    }
     if name.is_empty()
         || name.len() > 200
         || name.starts_with('-')
@@ -270,9 +214,6 @@ pub(super) fn run_prune_stale_worktree(
     if tracked_overlap(wt_path) {
         return kept("Close running terminals using this checkout first.");
     }
-    if cancelled.load(Ordering::SeqCst) {
-        return Ok(CleanupOutcome::Cancelled);
-    }
     let mut opts = WorktreePruneOptions::new();
     opts.valid(false).locked(false).working_tree(false);
     wt.prune(Some(&mut opts))
@@ -284,11 +225,10 @@ pub(super) fn run_prune_stale_worktree(
 pub async fn project_workspace_cleanup<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     account: String,
-    request_id: String,
     action: CleanupAction,
 ) -> Result<CleanupOutcome, String> {
     person_window(&webview)?;
-    let guard = CleanupGuard::start(webview.label(), &request_id)?;
+    let _running = CleanupGuard::start(webview.label())?;
     let target_root = match &action {
         CleanupAction::RemoveWorktree { workspace_root, .. } => workspace_root.clone(),
         CleanupAction::PruneStaleWorktree { repo_root, .. } => repo_root.clone(),
@@ -301,7 +241,6 @@ pub async fn project_workspace_cleanup<R: tauri::Runtime>(
         .store();
     let label = webview.label().to_owned();
     let owner = account.clone();
-    let cancelled = guard.cancelled.clone();
     let dir = root.clone();
     let outcome = tokio::task::spawn_blocking(move || {
         let project_roots = crate::engines::store::all_folders(&db).unwrap_or_default();
@@ -330,43 +269,24 @@ pub async fn project_workspace_cleanup<R: tauri::Runtime>(
                 &project_roots,
                 another_dirty,
                 has_tracked_overlap(&owner, &dir),
-                &cancelled,
             ),
             CleanupAction::PruneStaleWorktree {
                 name,
                 expected_path,
                 ..
-            } => run_prune_stale_worktree(
-                &dir,
-                &name,
-                &expected_path,
-                allowed,
-                another_dirty,
-                |p| has_tracked_overlap(&owner, p),
-                &cancelled,
-            ),
+            } => {
+                run_prune_stale_worktree(&dir, &name, &expected_path, allowed, another_dirty, |p| {
+                    has_tracked_overlap(&owner, p)
+                })
+            }
         }
     })
     .await
     .map_err(|_| INVALID)??;
-    if matches!(
-        outcome,
-        CleanupOutcome::Done | CleanupOutcome::Kept { .. } | CleanupOutcome::Cancelled
-    ) && !matches!(outcome, CleanupOutcome::Done)
-    {
+    if matches!(outcome, CleanupOutcome::Kept { .. }) {
         let _ = workspace_folder(&webview, &account, &target_root).await;
     }
     Ok(outcome)
-}
-
-#[tauri::command]
-pub fn project_cancel_workspace_cleanup<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    request_id: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    cancel_request(webview.label(), &request_id);
-    Ok(())
 }
 
 #[cfg(test)]
@@ -426,7 +346,6 @@ mod tests {
         let head = ev.head.clone();
         let branch = ev.branch.clone();
         assert_eq!(ev.ahead, Some(0));
-        let cancel = AtomicBool::new(false);
 
         // Primary checkout rejected
         assert!(matches!(
@@ -437,8 +356,7 @@ mod tests {
                 allow,
                 &[],
                 false,
-                false,
-                &cancel
+                false
             )
             .unwrap(),
             CleanupOutcome::Kept { .. }
@@ -452,8 +370,7 @@ mod tests {
                 allow,
                 &[wt.clone()],
                 false,
-                false,
-                &cancel
+                false
             )
             .unwrap(),
             CleanupOutcome::Kept { .. }
@@ -467,8 +384,7 @@ mod tests {
                 allow,
                 &[],
                 true,
-                false,
-                &cancel
+                false
             )
             .unwrap(),
             CleanupOutcome::Kept { .. }
@@ -481,8 +397,7 @@ mod tests {
                 allow,
                 &[],
                 false,
-                true,
-                &cancel
+                true
             )
             .unwrap(),
             CleanupOutcome::Kept { .. }
@@ -496,8 +411,7 @@ mod tests {
                 allow,
                 &[],
                 false,
-                false,
-                &cancel
+                false
             )
             .unwrap(),
             CleanupOutcome::Kept { .. }
@@ -512,8 +426,7 @@ mod tests {
                 allow,
                 &[],
                 false,
-                false,
-                &cancel
+                false
             )
             .unwrap(),
             CleanupOutcome::Kept { .. }
@@ -529,30 +442,12 @@ mod tests {
                 allow,
                 &[],
                 false,
-                false,
-                &cancel
+                false
             )
             .unwrap(),
             CleanupOutcome::Kept { .. }
         ));
         git_cmd(&main, &["worktree", "unlock", wt.to_str().unwrap()]);
-        // Pre-cancelled returns Cancelled
-        cancel.store(true, Ordering::SeqCst);
-        assert_eq!(
-            run_remove_worktree(
-                &wt,
-                head.as_deref(),
-                branch.as_deref(),
-                allow,
-                &[],
-                false,
-                false,
-                &cancel
-            )
-            .unwrap(),
-            CleanupOutcome::Cancelled
-        );
-        cancel.store(false, Ordering::SeqCst);
         // Clean pushed worktree removes cleanly and leaves primary checkout intact
         assert_eq!(
             run_remove_worktree(
@@ -562,8 +457,7 @@ mod tests {
                 allow,
                 &[],
                 false,
-                false,
-                &cancel
+                false
             )
             .unwrap(),
             CleanupOutcome::Done
@@ -581,7 +475,6 @@ mod tests {
             &["worktree", "add", "-b", "feat2", wt2.to_str().unwrap()],
         );
         let allow = |p: &Path| p.starts_with(&base);
-        let cancel = AtomicBool::new(false);
 
         // Existing worktree refused
         assert!(matches!(
@@ -591,8 +484,7 @@ mod tests {
                 wt1.to_str().unwrap(),
                 allow,
                 false,
-                |_| false,
-                &cancel
+                |_| false
             )
             .unwrap(),
             CleanupOutcome::Kept { .. }
@@ -604,8 +496,7 @@ mod tests {
             wt1.to_str().unwrap(),
             allow,
             false,
-            |_| false,
-            &cancel
+            |_| false
         )
         .is_err());
 
@@ -622,8 +513,7 @@ mod tests {
                 wt1.to_str().unwrap(),
                 allow,
                 false,
-                |_| false,
-                &cancel
+                |_| false
             )
             .unwrap(),
             CleanupOutcome::Done
@@ -634,15 +524,11 @@ mod tests {
     }
 
     #[test]
-    fn cleanup_guard_cancellation_is_window_and_request_scoped() {
-        let g1 = CleanupGuard::start("win-o4-a", "req-1").unwrap();
-        let g2 = CleanupGuard::start("win-o4-b", "req-1").unwrap();
-        cancel_request("win-o4-a", "wrong");
-        assert!(!g1.cancelled.load(Ordering::SeqCst));
-        cancel_request("win-o4-a", "req-1");
-        assert!(g1.cancelled.load(Ordering::SeqCst));
-        assert!(!g2.cancelled.load(Ordering::SeqCst));
-        drop(g1);
-        drop(g2);
+    fn one_cleanup_runs_at_a_time_in_a_window() {
+        let first = CleanupGuard::start("win-a").unwrap();
+        assert!(CleanupGuard::start("win-a").is_err());
+        let _other = CleanupGuard::start("win-b").unwrap();
+        drop(first);
+        assert!(CleanupGuard::start("win-a").is_ok());
     }
 }

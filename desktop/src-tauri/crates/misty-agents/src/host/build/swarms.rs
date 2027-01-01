@@ -12,14 +12,15 @@ mod talk;
 mod watch;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
 use tokio::sync::Notify;
 
 use super::tools::ToolCall;
-use super::{now, text, Caller, RemoteControl, TurnEnd, OWN_FAMILY};
+use super::{blocking, now, text, Caller, RemoteControl, TurnEnd, OWN_FAMILY};
+use crate::engine::lock;
 use crate::tools::ChatWorkAction;
 
 /// Chats that work at once when the owner chose nothing, and the most they can choose.
@@ -34,20 +35,13 @@ const REMIND_AFTER: i64 = 12 * 60 * 60;
 const TICK: Duration = Duration::from_secs(5);
 const QUIET: Duration = Duration::from_secs(30);
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 /// Cuts a text to so many bytes, at the end of a character.
 fn short(text: &str, bytes: usize) -> String {
     let text = text.trim();
     if text.len() <= bytes {
         return text.to_owned();
     }
-    let mut end = bytes.saturating_sub('…'.len_utf8());
-    while end > 0 && !text.is_char_boundary(end) {
-        end -= 1;
-    }
+    let end = text.floor_char_boundary(bytes.saturating_sub('…'.len_utf8()));
     format!("{}…", text[..end].trim_end())
 }
 

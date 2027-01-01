@@ -14,7 +14,7 @@ use super::store::{
     COORDINATOR,
 };
 use super::{
-    join, learn_members, now, run, short, talk, text, Caller, RemoteControl, MOST_PARTS,
+    blocking, join, learn_members, now, run, short, talk, text, Caller, RemoteControl, MOST_PARTS,
     MOST_RUNNING,
 };
 use crate::engine::EngineKind;
@@ -174,7 +174,7 @@ pub(super) async fn start(
         parts = template.parts;
     }
     change_setup(&mut setup, asked)?;
-    let start = join::blocking(move || join::start_of(Path::new(&folder))).await?;
+    let start = blocking(move || join::start_of(Path::new(&folder))).await?;
     let used = tokens_of(control, &conversation).await;
     let title = asked["title"]
         .as_str()
@@ -411,7 +411,7 @@ pub(super) async fn add_chat(
         return Err("This swarm is over. Let it go on first.".into());
     }
     let (of, checkout) = (swarm.folder.clone(), context.folder.clone());
-    let branch = join::blocking(move || join::own_branch_of(&of, Path::new(&checkout))).await?;
+    let branch = blocking(move || join::own_branch_of(&of, Path::new(&checkout))).await?;
     let used = tokens_of(control, &conversation).await;
     let title = asked["title"]
         .as_str()
@@ -468,13 +468,10 @@ pub(super) async fn add_chat(
             run::start_part_again(db, account, id, &mut part, "You belong to a swarm now.")?;
         }
         if swarm.state == SwarmState::Running {
-            run::write_to(
+            run::tell_news(
                 db,
                 account,
                 id,
-                COORDINATOR,
-                "news",
-                "Misty",
                 format!(
                     "The owner added their chat \"{}\" ({}) to the swarm. Give it work with swarm_plan if it can help.",
                     part.title, part.id
@@ -512,13 +509,10 @@ pub(super) fn let_chat_go(
         forget_part(db, account, id, part_id)?;
         let swarm = store::swarm(db, account, id)?;
         if swarm.state == SwarmState::Running {
-            run::write_to(
+            run::tell_news(
                 db,
                 account,
                 id,
-                COORDINATOR,
-                "news",
-                "Misty",
                 format!(
                     "The owner took \"{}\" ({}) out of the swarm. {}",
                     part.title,

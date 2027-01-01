@@ -189,7 +189,7 @@ mod tests {
             "buddy_annotations_snapshot"
         ));
         assert!(!allows_command("misty-buddy", "device_shell_job"));
-        assert!(!allows_command("misty-buddy", "files_read_bytes"));
+        assert!(!allows_command("misty-buddy", "files_pick_read"));
         assert!(!allows_command("misty-browser-a", "buddy_bar_run"));
     }
 

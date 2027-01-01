@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::host::mcp::permits::{OwnPermit, Permit};
+use crate::host::runs::run_family::{listed_spaces, narrow_spaces};
+use crate::permits::{Given, Mode};
 use crate::tools::{Need, Rules};
 
 /// The most of what was read on the web that one request tells the server by name.
@@ -53,6 +55,15 @@ pub(super) struct Told {
 }
 
 impl RunRuntime {
+    /// Takes away what the run isn't given any more. It never gives anything back, whatever the server says: more takes
+    /// its owner's signed yes, or a new run.
+    fn hold_to(&mut self, given: &Given) {
+        self.planning |= given.mode == Mode::Plan;
+        self.config.mode = self.config.mode.stricter(given.mode.into());
+        let spaces = &mut self.config.card.allowed_spaces;
+        *spaces = narrow_spaces(&listed_spaces(given), spaces);
+    }
+
     /// What the server wasn't told yet, and what it will know once it was.
     fn untold(&self) -> Option<(String, Told)> {
         let mut pages = self.reads.pages.clone();
@@ -101,6 +112,9 @@ impl HostMcpServer {
     /// Gives a run the permit it came with. Without one, the server is asked before each call.
     pub(crate) fn carry_permit(&self, run_token: &str, permit: Option<Arc<Permit>>) {
         if let Some(run) = lock(&self.runs).get_mut(run_token) {
+            if let Some(permit) = &permit {
+                run.hold_to(&permit.given);
+            }
             run.permit = permit;
         }
     }
@@ -170,14 +184,21 @@ impl HostMcpServer {
             Ok(Err(why)) if !why.refused() => permits.kept_longer(&carried),
             Ok(Err(_)) => None,
         };
-        let fresh = fresh.map(Arc::new);
+        let Some(fresh) = fresh.map(Arc::new) else {
+            return Ok(None);
+        };
         if let Some(run) = lock(&self.runs)
             .get_mut(&config.run_token)
-            .filter(|run| run.config.job_id == config.job_id && fresh.is_some())
+            .filter(|run| run.config.job_id == config.job_id)
         {
-            run.permit.clone_from(&fresh);
+            run.hold_to(&fresh.given);
+            // Another step may have read a newer one meanwhile.
+            match &run.permit {
+                Some(held) if held.is_newer_than(&fresh) => return Ok(Some(Arc::clone(held))),
+                _ => run.permit = Some(Arc::clone(&fresh)),
+            }
         }
-        Ok(fresh)
+        Ok(Some(fresh))
     }
 
     /// What a page's permit says about one call. The permit the run carries is enough for what stays on this computer,
@@ -190,6 +211,7 @@ impl HostMcpServer {
         taint: &TaintState,
     ) -> Result<Said, Undecided> {
         let (spec, arguments) = (call.spec, call.arguments);
+        let permit = self.permit_now(config).await?;
         let Some(need) = need_of(spec.domain, spec.action, arguments) else {
             return Ok(Said {
                 decision: None,
@@ -206,7 +228,6 @@ impl HostMcpServer {
             place: place_of(need.page, arguments),
             audience: spec.effective_audience(arguments),
         };
-        let permit = self.permit_now(config).await?;
         if let (Some(permit), None) = (&permit, call.held) {
             if let Some(decision) = self.permit_is_enough(permit, call, &wanted, taint) {
                 return Ok(Said {
@@ -423,3 +444,7 @@ impl HostMcpServer {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "mcp_permit_tests.rs"]
+mod tests;

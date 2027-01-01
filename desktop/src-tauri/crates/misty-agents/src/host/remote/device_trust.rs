@@ -14,8 +14,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use misty_core::auth::{verify_signed_record, DOMAIN_DEVICE_CONFIRM, DOMAIN_DEVICE_REVOKE};
 use misty_core::storage::store::Store;
@@ -23,22 +22,12 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::host::remote::realtime::{Vault, SERVICE};
+use crate::engine::lock;
+use crate::host::remote::realtime::{now, Vault, SERVICE};
 
 const TRUST_STORE_KEY_PREFIX: &str = "device-trust/v1/";
 const CARD_BASELINE_KEY_PREFIX: &str = "bot-card-baseline/v1/";
 const PERMIT_BASELINE_KEY_PREFIX: &str = "permission-baseline/v1/";
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn now_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrustError {
@@ -286,7 +275,7 @@ impl DeviceTrust {
             user_present_jkt: user_present_jkt.to_owned(),
             background_jkt: background_jkt.to_owned(),
             confirmed_by_device_id: device_id.to_owned(),
-            confirmed_at: now_secs(),
+            confirmed_at: now(),
         };
         state.self_device = Some(record.clone());
         state.devices.insert(device_id.to_owned(), record);
@@ -334,7 +323,7 @@ impl DeviceTrust {
                 user_present_jkt,
                 background_jkt,
                 confirmed_by_device_id: confirmed_by,
-                confirmed_at: now_secs(),
+                confirmed_at: now(),
             },
         );
         self.save_locked(&state)
@@ -391,7 +380,7 @@ impl DeviceTrust {
             user_present_jkt: note.user_present_jkt.clone(),
             background_jkt: note.background_jkt.clone(),
             confirmed_by_device_id: note.confirmed_by_device_id.clone(),
-            confirmed_at: now_secs(),
+            confirmed_at: now(),
         };
         let mut state = self.state();
         state
@@ -404,7 +393,7 @@ impl DeviceTrust {
     /// Permanently revokes a device locally (persisted in SQLite `local_removed_devices`)
     /// so even if the server re-serves it, this computer refuses it unconditionally.
     pub(crate) fn revoke_device_local(&self, device_id: &str) -> Result<(), TrustError> {
-        let now = now_secs() as i64;
+        let now = now() as i64;
         let conn = self
             .store
             .connect()
@@ -657,7 +646,7 @@ mod tests {
             )
         );
         let bg_sig = mac_bg
-            .sign_record(DOMAIN_DEVICE_CONFIRM, &payload, 1, now_secs())
+            .sign_record(DOMAIN_DEVICE_CONFIRM, &payload, 1, now())
             .unwrap();
         assert!(trust
             .verify_and_trust_confirmation(&DeviceConfirmNote {
@@ -672,7 +661,7 @@ mod tests {
 
         // User-present key transitively confirms phone with both keys.
         let up_sig = mac_up
-            .sign_record(DOMAIN_DEVICE_CONFIRM, &payload, 1, now_secs())
+            .sign_record(DOMAIN_DEVICE_CONFIRM, &payload, 1, now())
             .unwrap();
         trust
             .verify_and_trust_confirmation(&DeviceConfirmNote {
@@ -698,7 +687,7 @@ mod tests {
             r#"{"target_device_id":"dev_phone"}"#
         );
         let revoke_sig = mac_up
-            .sign_record(DOMAIN_DEVICE_REVOKE, &revoke_payload, 1, now_secs())
+            .sign_record(DOMAIN_DEVICE_REVOKE, &revoke_payload, 1, now())
             .unwrap();
         trust
             .verify_and_apply_revocation(&DeviceRevokeNote {

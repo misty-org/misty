@@ -367,10 +367,7 @@ pub(super) fn result(control: &RemoteControl, account: &str, id: &str) -> Result
 
 /// The end of an output, where the error is.
 fn end_of(text: &str, bytes: usize) -> String {
-    let mut start = text.len().saturating_sub(bytes);
-    while !text.is_char_boundary(start) {
-        start += 1;
-    }
+    let start = text.ceil_char_boundary(text.len().saturating_sub(bytes));
     text[start..].to_owned()
 }
 

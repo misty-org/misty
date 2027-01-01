@@ -13,6 +13,7 @@ use crate::engine::items::{ItemBody, ItemStatus};
 use crate::engine::output::EngineOutput;
 use crate::engine::EngineKind;
 use crate::host::build::new_chats::{NewChat, StartedBy};
+use crate::host::build::{rows, said};
 use crate::host::build::{Caller, OwnTurn};
 use crate::host::remote::remote_control::computer_name;
 use crate::host::runs::wakes::{WakeKind, WakeSources};
@@ -36,10 +37,6 @@ struct Known {
     at_ms: i64,
 }
 
-fn said(why: impl std::fmt::Display) -> String {
-    why.to_string()
-}
-
 /// The Build chats of this computer, newest first. The app keeps them; here they are only read.
 fn known(control: &RemoteControl) -> Result<Vec<Known>, String> {
     let account = control.account_id();
@@ -51,17 +48,15 @@ fn known(control: &RemoteControl) -> Result<Vec<Known>, String> {
                 .map_err(said)?;
         db.busy_timeout(std::time::Duration::from_secs(2))
             .map_err(said)?;
-        let mut read = db
-            .prepare(
-                "SELECT c.id, c.title, c.engine_id, c.folder, MAX(t.started_at) AS at
+        chats = rows(
+            &db,
+            "SELECT c.id, c.title, c.engine_id, c.folder, MAX(t.started_at) AS at
                  FROM conversations AS c JOIN conversation_turns AS t
                    ON t.account = c.account AND t.conversation = c.id
                  WHERE c.account = ?1 AND c.forgotten = 0 AND c.id LIKE 'bthr!_%' ESCAPE '!'
                  GROUP BY c.id ORDER BY at DESC LIMIT 1000",
-            )
-            .map_err(said)?;
-        let rows = read
-            .query_map([&account], |row| {
+            [&account],
+            |row| {
                 Ok(Known {
                     id: row.get(0)?,
                     title: row.get(1)?,
@@ -69,11 +64,8 @@ fn known(control: &RemoteControl) -> Result<Vec<Known>, String> {
                     folder: row.get(3)?,
                     at_ms: row.get(4)?,
                 })
-            })
-            .map_err(said)?;
-        for row in rows {
-            chats.push(row.map_err(said)?);
-        }
+            },
+        )?;
     }
     // A chat Misty started is only in the app's store once a window showed it.
     if let Some(new) = control.new_build_chats()?["chats"].as_array() {
@@ -416,23 +408,19 @@ fn hand_over(control: &RemoteControl, asked: &Value) -> Result<Value, String> {
 /// The sessions handed over that no window has brought in yet.
 pub(super) fn handed_over(control: &RemoteControl) -> Result<Value, String> {
     let db = control.build.open(HANDED)?;
-    let mut read = db
-        .prepare(
-            "SELECT id, engine, session, path, folder, title FROM build_chat_handed
+    let sessions = rows(
+        &db,
+        "SELECT id, engine, session, path, folder, title FROM build_chat_handed
              WHERE account = ?1 ORDER BY at LIMIT 100",
-        )
-        .map_err(said)?;
-    let sessions = read
-        .query_map([control.account_id()], |row| {
+        [control.account_id()],
+        |row| {
             Ok(json!({
                 "id": row.get::<_, String>(0)?, "engine": row.get::<_, String>(1)?,
                 "session": row.get::<_, String>(2)?, "path": row.get::<_, String>(3)?,
                 "folder": row.get::<_, String>(4)?, "title": row.get::<_, String>(5)?,
             }))
-        })
-        .map_err(said)?
-        .collect::<rusqlite::Result<Vec<Value>>>()
-        .map_err(said)?;
+        },
+    )?;
     Ok(json!({ "sessions": sessions }))
 }
 

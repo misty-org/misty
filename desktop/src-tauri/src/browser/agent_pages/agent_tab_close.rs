@@ -16,14 +16,6 @@ pub async fn browser_webview_sleep(
     Ok(json!({ "closed": true, "url": url, "title": title }))
 }
 
-#[tauri::command]
-pub async fn browser_webview_await_load(
-    app: AppHandle,
-    request: BrowserWebviewIdRequest,
-) -> Result<bool, String> {
-    Ok(super::page_agent::first_load(&app, &request.id).await)
-}
-
 #[derive(serde::Deserialize)]
 pub struct BrowserWebviewPictureRequest {
     id: String,

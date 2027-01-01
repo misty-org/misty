@@ -15,6 +15,7 @@ mod input;
 pub mod office_ops;
 pub mod orchestration;
 pub mod permits;
+mod rights;
 mod team_limits;
 
 #[cfg(test)]

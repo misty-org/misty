@@ -73,7 +73,6 @@ pub(crate) async fn call_window_tool(
         call_id: &call_id,
         name: &internal,
         input: &input,
-        nested_parent: None,
     };
     pending()
         .lock()

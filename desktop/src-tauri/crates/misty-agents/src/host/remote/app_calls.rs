@@ -4,7 +4,7 @@
 //! and waits for `ClientMessage::AppCallAnswer { id, result }`.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use misty_core::protocol::agent_runs::{self, AppAsk};
@@ -12,31 +12,19 @@ use misty_core::protocol::HostEvent;
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
+use crate::engine::lock;
 use crate::host::clients::Clients;
 use crate::host::mcp::mcp_call::{change_sent, note_unreachable};
 use crate::host::mcp::mcp_server::WINDOW_CLOSED_MESSAGE;
+use crate::host::mcp::mcp_server::{DispatchOutput, ImageAttachment};
 use crate::host::remote::remote_control::random_id;
 
 /// Maximum base64 length of a single image returned from the desktop app (matches `bot_pages::read::MOST_PICTURE`).
 pub(crate) const MOST_PICTURE_BASE64: usize = 1_200_000;
 
-/// An image returned alongside structured tool data (rendered as an MCP `image` content block).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct AppCallImage {
-    pub data_base64: String,
-    pub mime_type: String,
-}
-
-/// Structured reply from an `AppAsk` call, separating metadata JSON from any attached images.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct AppCallOutput {
-    pub data: Value,
-    pub images: Vec<AppCallImage>,
-}
-
 /// Extracts image payloads (e.g. `browser.visual`'s `{"image":{"data","mime"}}`, `dataUrl`, or MCP
 /// `content` image blocks) from an app reply while keeping the size cap intact.
-pub(crate) fn parse_structured_reply(raw: &str) -> Result<AppCallOutput, String> {
+pub(crate) fn parse_structured_reply(raw: &str) -> Result<DispatchOutput, String> {
     let mut value = serde_json::from_str::<Value>(raw).unwrap_or_else(|_| json!({ "text": raw }));
     let mut images = Vec::new();
 
@@ -48,7 +36,7 @@ pub(crate) fn parse_structured_reply(raw: &str) -> Result<AppCallOutput, String>
                 let byte_size = approx_base64_bytes(&data_base64);
                 obj.insert("mimeType".into(), json!(mime_type));
                 obj.insert("byteSize".into(), json!(byte_size));
-                images.push(AppCallImage {
+                images.push(ImageAttachment {
                     data_base64,
                     mime_type,
                 });
@@ -73,7 +61,7 @@ pub(crate) fn parse_structured_reply(raw: &str) -> Result<AppCallOutput, String>
                             .filter(|s| !s.trim().is_empty())
                             .unwrap_or("image/png")
                             .to_owned();
-                        images.push(AppCallImage {
+                        images.push(ImageAttachment {
                             data_base64: data.to_owned(),
                             mime_type: mime,
                         });
@@ -83,7 +71,7 @@ pub(crate) fn parse_structured_reply(raw: &str) -> Result<AppCallOutput, String>
         }
     }
 
-    Ok(AppCallOutput {
+    Ok(DispatchOutput {
         data: value,
         images,
     })
@@ -129,10 +117,6 @@ fn approx_base64_bytes(b64: &str) -> usize {
     let trimmed = b64.trim();
     let pad = trimmed.bytes().rev().take(2).filter(|&b| b == b'=').count();
     (trimmed.len() * 3 / 4).saturating_sub(pad)
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[derive(Default)]
@@ -214,7 +198,7 @@ impl AppCalls {
         clients: &Clients,
         ask: &AppAsk,
         timeout: Duration,
-    ) -> Result<AppCallOutput, String> {
+    ) -> Result<DispatchOutput, String> {
         let raw = self.ask(clients, ask, timeout).await?;
         parse_structured_reply(&raw)
     }

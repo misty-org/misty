@@ -1,6 +1,8 @@
 // Private desktop-to-desktop shells. Only reached through the authenticated,
 // two-factor-checked terminal operations in remote_control::handle_frame.
-use super::{random_id, DispatchOutcome, IncomingRequest, RemoteControl};
+use super::remote_control_dispatch::failed;
+use super::{random_id, str_arg, u16_arg, DispatchOutcome, IncomingRequest, RemoteControl};
+use crate::host::projects::project_folders::Refusal;
 use crate::host::remote::ssh_projects::{is_ssh, SshProjects};
 use crate::host::terminals::{OpenRequest as TerminalOpenRequest, PAIRED_PREFIX};
 use serde_json::{json, Value};
@@ -9,8 +11,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-
-type Failure = (&'static str, String);
 
 pub(super) struct Viewer {
     account: String,
@@ -43,7 +43,7 @@ impl Viewer {
             }
     }
 }
-fn denied() -> Failure {
+fn denied() -> Refusal {
     (
         "denied",
         "That terminal or folder isn't available to this device.".into(),
@@ -63,7 +63,7 @@ fn owner_prefix(account: &str, request: &IncomingRequest) -> String {
     format!("{PAIRED_PREFIX}{}-", &digest[..32])
 }
 
-fn exact_root(roots: &BTreeSet<PathBuf>, args: &Value) -> Result<PathBuf, Failure> {
+fn exact_root(roots: &BTreeSet<PathBuf>, args: &Value) -> Result<PathBuf, Refusal> {
     if !args["id"].is_null() {
         return Err(denied());
     }
@@ -76,7 +76,7 @@ fn exact_root(roots: &BTreeSet<PathBuf>, args: &Value) -> Result<PathBuf, Failur
 }
 
 impl RemoteControl {
-    fn paired_account(&self) -> Result<String, Failure> {
+    fn paired_account(&self) -> Result<String, Refusal> {
         self.realtime
             .status()
             .account
@@ -91,33 +91,48 @@ impl RemoteControl {
             .filter(|ssh| ssh.has_terminal(id))
     }
 
-    /// What a device that `check_paired_terminal` let through does to a terminal on a server.
-    pub(super) fn ssh_terminal(
-        &self,
-        op: &str,
-        id: &str,
-        args: &Value,
-    ) -> Result<Option<Value>, Failure> {
-        let Some(ssh) = self.over_ssh(id) else {
-            return Ok(None);
-        };
+    /// What another device does with its own terminals here. It never reaches one the person opened on this computer.
+    pub(super) fn terminal_op(
+        self: &Arc<Self>,
+        request: &IncomingRequest,
+        subject: &str,
+    ) -> Result<DispatchOutcome, Refusal> {
+        let (op, args) = (request.op.as_str(), &request.args);
+        if matches!(op, "terminal.list" | "terminal.open") {
+            return self.paired_terminal(request, subject);
+        }
+        let id = str_arg(args, "id")?;
+        if let Some(viewer) = self.check_paired_terminal(request, id)? {
+            return self.start_paired_stream(id, args["since_seq"].as_u64(), viewer);
+        }
+        let ssh = self.over_ssh(id);
+        let mut answer = json!({ "ok": true });
         match op {
             "terminal.input" => {
-                let data = super::str_arg(args, "data")?;
-                ssh.write_terminal(id, data.as_bytes().to_vec())?;
-                Ok(Some(json!({ "written": data.len() })))
+                let data = str_arg(args, "data")?;
+                let bytes = data.as_bytes().to_vec();
+                match ssh {
+                    Some(ssh) => ssh.write_terminal(id, bytes)?,
+                    None => self.terminals.write(id, bytes).map_err(failed)?,
+                }
+                answer = json!({ "written": data.len() });
             }
             "terminal.resize" => {
-                let (cols, rows) = (super::u16_arg(args, "cols")?, super::u16_arg(args, "rows")?);
-                ssh.resize_terminal(id, cols, rows)?;
-                Ok(Some(json!({ "ok": true })))
+                let (cols, rows) = (u16_arg(args, "cols")?, u16_arg(args, "rows")?);
+                match ssh {
+                    Some(ssh) => ssh.resize_terminal(id, cols, rows)?,
+                    None => self
+                        .terminals
+                        .resize(id, cols, rows, 0, 0)
+                        .map_err(failed)?,
+                }
             }
-            "terminal.close" => {
-                ssh.close_terminal(id);
-                Ok(Some(json!({ "ok": true })))
-            }
-            _ => Ok(None),
+            _ => match ssh {
+                Some(ssh) => ssh.close_terminal(id),
+                None => self.terminals.close(id),
+            },
         }
+        Ok(DispatchOutcome::Now(answer))
     }
 
     /// Opens a terminal on a server, which takes as long as SSH needs to connect.
@@ -127,7 +142,7 @@ impl RemoteControl {
         subject: &str,
         account: String,
         address: PathBuf,
-    ) -> Result<DispatchOutcome, Failure> {
+    ) -> Result<DispatchOutcome, Refusal> {
         // An exact project, as for one on this computer.
         let known = self.project_bridge.folders.on_servers();
         if !address.to_str().is_some_and(|raw| known.contains(raw)) {
@@ -145,8 +160,7 @@ impl RemoteControl {
                 "id": info.id, "folder": info.folder, "created": info.created,
                 "running": info.running, "seq": info.seq
             }))
-        });
-        Ok(DispatchOutcome::Async)
+        })
     }
 
     // Only what the owner linked in Misty on this host and where their agents
@@ -162,11 +176,12 @@ impl RemoteControl {
             .collect()
     }
 
-    pub(super) fn check_paired_terminal(
+    /// Only the device that opened a terminal may use it. Answers who looks on, for a request to see it.
+    fn check_paired_terminal(
         &self,
         request: &IncomingRequest,
         id: &str,
-    ) -> Result<Option<Viewer>, Failure> {
+    ) -> Result<Option<Viewer>, Refusal> {
         if !id.starts_with(PAIRED_PREFIX)
             || request.from_device_id.is_empty()
             || request.from_jkt.is_empty()
@@ -215,11 +230,11 @@ impl RemoteControl {
         Ok(None)
     }
 
-    pub(super) fn paired_terminal(
+    fn paired_terminal(
         self: &Arc<Self>,
         request: &IncomingRequest,
         subject: &str,
-    ) -> Result<DispatchOutcome, Failure> {
+    ) -> Result<DispatchOutcome, Refusal> {
         if request.from_device_id.is_empty() || request.from_jkt.is_empty() {
             return Err(denied());
         }

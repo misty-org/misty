@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::permits::Mode;
 use crate::tools::action_id::ActionId;
 use crate::tools::card_gaps::{card_gap, extract_host, host_matches, CardAddition};
 use crate::tools::catalog::{
@@ -37,6 +38,27 @@ impl PermissionMode {
             (Self::Ask, _) | (_, Self::Ask) => Self::Ask,
             (Self::ApprovedAhead, _) | (_, Self::ApprovedAhead) => Self::ApprovedAhead,
             (Self::Bypass, Self::Bypass) => Self::Bypass,
+        }
+    }
+}
+
+impl From<PermissionMode> for Mode {
+    fn from(mode: PermissionMode) -> Self {
+        match mode {
+            PermissionMode::Ask => Self::Ask,
+            PermissionMode::ApprovedAhead => Self::Edits,
+            PermissionMode::Bypass => Self::Full,
+        }
+    }
+}
+
+/// Planning is kept apart from it, and nothing here judges for `Auto` yet.
+impl From<Mode> for PermissionMode {
+    fn from(mode: Mode) -> Self {
+        match mode {
+            Mode::Plan | Mode::Ask | Mode::Auto => Self::Ask,
+            Mode::Edits => Self::ApprovedAhead,
+            Mode::Full => Self::Bypass,
         }
     }
 }

@@ -371,6 +371,14 @@ fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -
     }
 }
 
+/// A worker's own run never gets here: `orchestration_offered` refuses it every action that starts one.
+fn start_worker(taint: &Taint) -> Decision {
+    if taint.page_read {
+        return ask("This run read text from outside, which may be what asks for more agents.");
+    }
+    Decision::Run
+}
+
 pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value) -> Decision {
     if name == "agent.orchestration" {
         let action = action_of(input);
@@ -389,7 +397,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                             .into(),
                     };
                 }
-                match decide(facts, taint, "agent.delegate", input) {
+                match start_worker(taint) {
                     Decision::Run => ask("Send a follow-up? A finished worker will start a new local session with its earlier answer."),
                     decision => decision,
                 }
@@ -408,10 +416,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                         message: super::worker_target::INVALID.into(),
                     };
                 };
-                match decide(facts, taint, "agent.delegate", input) {
-                    denied @ Decision::Refuse { .. } => denied,
-                    _ => ask(&target.prompt()),
-                }
+                ask(&target.prompt())
             }
             "dispatch" | "worker-start" if input.get("worktree").is_some() => {
                 if !matches!(
@@ -423,48 +428,15 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                         message: "Use new-child or new-top-level for a detached checkout.".into(),
                     };
                 }
-                match decide(facts, taint, "agent.delegate", input) {
-                    denied @ Decision::Refuse { .. } => denied,
-                    _ if input["worktree"] == "new-top-level" => ask("Start a supervised worker in a top-level worktree? It starts at the parent repository's base commit and stays on this computer."),
-                    _ => ask("Start a supervised worker in a separate local checkout? It starts at the parent repository's base commit and leaves a worktree on this computer."),
+                if input["worktree"] == "new-top-level" {
+                    ask("Start a supervised worker in a top-level worktree? It starts at the parent repository's base commit and stays on this computer.")
+                } else {
+                    ask("Start a supervised worker in a separate local checkout? It starts at the parent repository's base commit and leaves a worktree on this computer.")
                 }
             }
-            "dispatch" | "worker-start" => decide(facts, taint, "agent.delegate", input),
+            "dispatch" | "worker-start" => start_worker(taint),
             _ => Decision::Run,
         };
-    }
-    if name == "agent.delegate" && !facts.parent_run_id.is_empty() {
-        // Only a direct scoped delegation, never the coordinator's wider
-        // dispatch or lifecycle powers. Even auto mode requires a decision.
-        if facts.planning
-            || !facts.engine
-            || facts.buddy
-            || input["browser"] != false
-            || !input["tasks"].as_array().is_some_and(|tasks| {
-                (1..=3).contains(&tasks.len())
-                    && tasks
-                        .iter()
-                        .all(|t| t.is_object() && t.get("worktree").is_none())
-            })
-        {
-            return Decision::Refuse {
-                code: "nested_worker_not_allowed",
-                message: "Nested workers require local acting mode and browser false without a new checkout.".into(),
-            };
-        }
-        return ask("Allow this worker to start local helpers for the listed tasks?");
-    }
-    if name == "agent.delegate" && taint.page_read {
-        return ask("This run read text from outside, which may be what asks for more agents.");
-    }
-    if name == "agent.stop" {
-        if facts.planning || !facts.parent_run_id.is_empty() {
-            return Decision::Refuse {
-                code: "stop_not_allowed",
-                message: "Only an acting parent may stop its own delegated task.".into(),
-            };
-        }
-        return ask("Stop this run's delegated task?");
     }
     if let Some(domain) = name.strip_prefix("app.misty.") {
         return decide_in_app(facts, taint, domain, input);

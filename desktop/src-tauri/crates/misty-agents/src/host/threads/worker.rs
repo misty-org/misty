@@ -30,6 +30,8 @@ const SAVE_EVERY: Duration = Duration::from_secs(1);
 /// The queue is looked at again after this, whatever happens.
 const LOOK_AGAIN: Duration = Duration::from_secs(30);
 const TRY_AGAIN_MS: i64 = 3_000;
+/// When to try again after the database couldn't be read at the start.
+const READ_AGAIN: Duration = Duration::from_secs(3);
 const CRASHED: &str =
     "Misty stopped while this was running, and the agent's own session doesn't say how it ended. \
 Look at what changed before you ask again.";
@@ -128,16 +130,24 @@ impl RemoteControl {
     pub(crate) fn run_threads(self: &Arc<Self>) {
         let this = Arc::downgrade(self);
         self.runtime.spawn(async move {
-            if let Some(control) = this.upgrade() {
-                control.settle_left_tickets().await;
-                #[cfg(test)]
-                control.threads.looked.notify_one();
-            }
+            let mut settled = false;
             loop {
                 let Some(control) = this.upgrade() else {
                     return;
                 };
-                let wait = control.start_waiting_tickets();
+                // Nothing starts before what is left is settled: it would be taken for what this start is working on.
+                let wait = if settled {
+                    control.start_waiting_tickets()
+                } else {
+                    settled = control.settle_left_tickets().await;
+                    #[cfg(test)]
+                    control.threads.looked.notify_one();
+                    if settled {
+                        control.start_waiting_tickets()
+                    } else {
+                        READ_AGAIN
+                    }
+                };
                 let threads = control.threads.clone();
                 drop(control);
                 tokio::select! {
@@ -208,7 +218,8 @@ impl RemoteControl {
         if let Some(job) = ticket.setup.job.clone() {
             return self.work_on_job(ticket, job, permit).await;
         }
-        match self.start_ticket(&mut ticket).await {
+        let mut permit = Some(permit);
+        match self.start_ticket(&mut ticket, &mut permit).await {
             Ok(started) => {
                 let run = started.prepared.run.clone();
                 let after_limit = started.prepared.after_limit.clone();
@@ -217,7 +228,7 @@ impl RemoteControl {
                     ticket,
                     started.transcript,
                     started.hears,
-                    Some(permit),
+                    permit,
                     run,
                     after_limit,
                 ))
@@ -271,7 +282,11 @@ impl RemoteControl {
         lock(&self.threads.stopped).remove(&ticket.id)
     }
 
-    async fn start_ticket(self: &Arc<Self>, ticket: &mut Ticket) -> Result<Started, NoStart> {
+    async fn start_ticket(
+        self: &Arc<Self>,
+        ticket: &mut Ticket,
+        permit: &mut Option<OwnedSemaphorePermit>,
+    ) -> Result<Started, NoStart> {
         let store = self.threads.store().map_err(NoStart::failed)?;
         wall::on_this_computer(self, ticket)?;
         if self.is_thread_busy(ticket) {
@@ -301,7 +316,7 @@ impl RemoteControl {
             .remember(&prepared, &crate::engine::run_env::usual_run_env());
         store.keep_setup(ticket).map_err(NoStart::failed)?;
         self.add_own_parts(&mut prepared, &run, ticket).await;
-        self.may_start_shared_turn(ticket).await?;
+        self.may_start_shared_turn(ticket, permit).await?;
         // The owner's window on another computer can't see a turn that starts by itself here, and in a shared workspace
         // the server says whose turn it is.
         let with_messages = ticket.setup.elsewhere.is_some() || ticket.is_hidden();
@@ -985,10 +1000,15 @@ impl RemoteControl {
         }
     }
 
-    /// Finds out what became of the tickets this program was working on when it last ended.
-    pub(super) async fn settle_left_tickets(self: &Arc<Self>) {
-        let Ok(store) = self.threads.store() else {
-            return;
+    /// Finds out what became of the tickets this program was working on when it last ended. Answers whether it could
+    /// read them.
+    pub(super) async fn settle_left_tickets(self: &Arc<Self>) -> bool {
+        let store = match self.threads.store() {
+            Ok(store) => store,
+            Err(why) => {
+                tracing::warn!(%why, "the queue couldn't be opened");
+                return false;
+            }
         };
         if let Err(why) = store.cut_off_steps() {
             tracing::warn!(%why, "what went on in the background couldn't be ended");
@@ -1005,8 +1025,12 @@ impl RemoteControl {
                     self.rebind_account(&ticket.account);
                     self.settle_left(ticket).await;
                 }
+                true
             }
-            Err(why) => tracing::warn!(%why, "the tickets of the last start couldn't be read"),
+            Err(why) => {
+                tracing::warn!(%why, "the tickets of the last start couldn't be read");
+                false
+            }
         }
     }
 

@@ -6,10 +6,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
+use crate::engine::lock;
 use crate::host::remote::ssh_projects::{real_addresses, SshFolder};
 
 const FILE: &str = "project_folders.json";
@@ -48,10 +49,6 @@ pub(crate) struct ProjectFolders {
     agent_folders: AgentFolders,
     /// Folders with Misty's own files.
     own: Vec<PathBuf>,
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn own_folders() -> Vec<PathBuf> {

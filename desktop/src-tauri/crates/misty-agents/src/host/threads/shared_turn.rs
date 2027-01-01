@@ -14,7 +14,7 @@ use misty_core::project::shared_workspace::{setup, turn_session, Known, Place, S
 use misty_core::protocol::agent_runs::AgentRun;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tokio::sync::{watch, Notify};
+use tokio::sync::{watch, Notify, OwnedSemaphorePermit};
 
 use super::lock;
 use super::shared_workspaces::{document_of, encoded, inner, path_of, text_of, Claim, Order};
@@ -545,8 +545,13 @@ impl RemoteControl {
         })
     }
 
-    /// The Space's own rule about agents in this workspace, which may say that the sender is asked first.
-    pub(super) async fn may_start_shared_turn(&self, ticket: &Ticket) -> Result<(), NoStart> {
+    /// The Space's own rule about agents in this workspace, which may say that the sender is asked first. While it waits
+    /// for them, its worker does something else.
+    pub(super) async fn may_start_shared_turn(
+        &self,
+        ticket: &Ticket,
+        permit: &mut Option<OwnedSemaphorePermit>,
+    ) -> Result<(), NoStart> {
         let Some((shared, start)) = shared_start(ticket) else {
             return Ok(());
         };
@@ -560,11 +565,14 @@ impl RemoteControl {
         let agent = super::switching::name_of(&ticket.setup.run.engine);
         let question = format!("Run {agent} in shared workspace “{}”?", start.project.name);
         let mut orders = claim.orders();
+        *permit = None;
+        self.threads.poke();
         let may = tokio::select! {
             may = self.ask_shared_owner(&ticket.id, &known, "run", "work.run", question) => may,
             () = told_to_stop(&mut orders) => return Err(NoStart::stopped()),
         };
         if may {
+            *permit = self.threads.workers.clone().try_acquire_owned().ok();
             return Ok(());
         }
         Err(NoStart::failed(

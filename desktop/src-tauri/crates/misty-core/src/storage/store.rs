@@ -30,6 +30,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("store/agent_control.sql"),
     // 83: the queue of work for agents, and what each agent's session has seen of its thread.
     include_str!("store/tickets.sql"),
+    // 84: the tickets the agents of one thread made, which are looked up at every change of a ticket.
+    "CREATE INDEX tickets_by_asker ON tickets (account, json_extract(written_by, '$.agent.thread'))
+         WHERE started_by = 'ticket';",
 ];
 const LATEST: usize = BASELINE + MIGRATIONS.len();
 

@@ -19,6 +19,7 @@ use crate::tools::{
 };
 use axum::http::request::Parts;
 use misty_core::auth::{verify_signed_record, DOMAIN_APPROVAL_ANSWER};
+use misty_core::project::repo_scripts::{read_agent_worktree_policy, AgentWorktreePolicy};
 use misty_core::protocol::agent_runs::{self, AgentNotice};
 use misty_core::protocol::HostEvent;
 use reqwest::Method;
@@ -370,6 +371,7 @@ struct Cleared {
 struct RunNow {
     config: HostMcpRun,
     taint: TaintState,
+    planning: bool,
     tab_url: Option<String>,
 }
 
@@ -1155,6 +1157,7 @@ impl HostMcpServer {
             .map(|run| RunNow {
                 config: run.config.clone(),
                 taint: run.taint.clone(),
+                planning: run.planning,
                 tab_url: (call.spec.domain == "browser")
                     .then(|| run.tab_urls.get(&str_arg(call.arguments, "tabId")).cloned())
                     .flatten(),
@@ -1244,6 +1247,16 @@ impl HostMcpServer {
                 .look_at_permit(&now.config, call, &now.taint)
                 .await
                 .map_err(|why| undecided(&full_name, why))?;
+            // The permit may have been read again just now. What was taken back counts for this step already.
+            let now = self.run_now(run_token, call)?;
+            if now.planning && spec.effective_safety(arguments) != ActionSafety::Read {
+                let why = "Plan mode is read-only. Put this action in the plan as a step instead.";
+                return Err(outcome_of(refused_result_json(
+                    &full_name,
+                    "permission_gate",
+                    why,
+                )));
+            }
             let decision = evaluate_call(&GateInput {
                 caller: now.config.caller,
                 mode: now.config.mode,
@@ -1275,12 +1288,22 @@ impl HostMcpServer {
                 plan = Some(planned);
             }
 
-            // Outside folders, remote computers, and nested worker spawns always require owner confirmation.
+            // Outside folders, remote computers, and nested worker spawns always require owner confirmation, and so does
+            // a new worktree while Hub › Git says to ask.
+            let new_worktree = spec.domain == "worktree"
+                && spec.action == "create"
+                && now.config.caller == CallerKind::OrdinaryChat
+                && read_agent_worktree_policy() == AgentWorktreePolicy::Ask;
             let decision = match decision {
                 GateDecision::Allow => {
                     if let Some(reason) = plan
                         .as_ref()
                         .and_then(HelperPlan::requires_owner_confirmation)
+                        .or_else(|| {
+                            new_worktree.then(|| {
+                                "Hub › Git says to ask before an agent makes a worktree.".to_owned()
+                            })
+                        })
                     {
                         GateDecision::Ask { reason, add: None }
                     } else {
@@ -1659,9 +1682,6 @@ impl HostMcpServer {
 
         if self.is_halted(&config) {
             return unavailable(&full_name, BOTS_STOPPED_MESSAGE);
-        }
-        if view.planning && spec.effective_safety(arguments) != ActionSafety::Read {
-            return fail("Plan mode is read-only. Put this action in the plan as a step instead.");
         }
         if config.caller == CallerKind::OrdinaryChat && !view.browser_enabled && domain == "browser"
         {

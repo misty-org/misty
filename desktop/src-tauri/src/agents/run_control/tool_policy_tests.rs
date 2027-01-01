@@ -611,53 +611,18 @@ fn some_things_are_refused_in_every_mode() {
 
 #[test]
 fn starting_agents_asks_after_text_from_outside() {
-    let input = json!({ "tasks": [{ "goal": "Compare" }], "browser": false });
+    let input = json!({ "action": "worker-start", "spec": "Compare" });
     let read = Taint {
         page_read: true,
         ..Taint::default()
     };
     for facts in [run(false), run(true), no_asking()] {
         assert_eq!(
-            decide(&facts, &Taint::default(), "agent.delegate", &input),
+            decide(&facts, &Taint::default(), "agent.orchestration", &input),
             Decision::Run
         );
-        assert!(asks(&decide(&facts, &read, "agent.delegate", &input)));
+        assert!(asks(&decide(&facts, &read, "agent.orchestration", &input)));
     }
-}
-
-#[test]
-fn nested_worker_requires_review_even_in_bypass_and_cannot_request_broader_access() {
-    let mut child = no_asking();
-    child.engine = true;
-    child.parent_run_id = "root".into();
-    let choose =
-        |facts: &RunFacts, input: Value| decide(facts, &Taint::default(), "agent.delegate", &input);
-    let input = json!({"browser":false,"tasks":[{"goal":"review","engine":"codex"}]});
-    assert!(asks(&choose(&child, input.clone())));
-    for invalid in [
-        json!({"browser":true,"tasks":[{"goal":"read"}]}),
-        json!({"browser":false,"tasks":[{"goal":"read","worktree":"new-child"}]}),
-        json!({"tasks":[{"goal":"read"}]}),
-    ] {
-        assert!(matches!(choose(&child, invalid), Decision::Refuse { .. }));
-    }
-    child.planning = true;
-    assert!(matches!(
-        choose(&child, input.clone()),
-        Decision::Refuse { .. }
-    ));
-}
-
-#[test]
-fn delegated_stop_requires_a_person_and_an_acting_parent() {
-    let choose = |facts: &RunFacts| decide(facts, &Taint::default(), "agent.stop", &json!({}));
-    let mut parent = no_asking();
-    assert!(asks(&choose(&parent)));
-    parent.planning = true;
-    assert!(matches!(choose(&parent), Decision::Refuse { .. }));
-    parent.planning = false;
-    parent.parent_run_id = "other".into();
-    assert!(matches!(choose(&parent), Decision::Refuse { .. }));
 }
 
 #[test]

@@ -32,10 +32,11 @@ use crate::host::remote::remote_control::{
     RemoteControl,
 };
 use crate::host::runs::agent_runs::TrackedRun;
-use crate::host::runs::run_family::{encoded, narrow_spaces, NewRun};
+use crate::host::runs::run_family::{encoded, given_to, narrow_spaces, NewRun};
 use crate::host::runs::wakes::{
     neutralize_marks, NewWakeEvent, WakeKind, WakeSources, WakeTargetKind,
 };
+use crate::permits::{Given, Mode, StartedBy};
 use crate::tools::{CallerKind, PermissionMode, TaintState};
 
 /// How long a Bot may take for an answer. Shorter than a tool call may take, so the asker always hears how it went.
@@ -309,11 +310,16 @@ impl RemoteControl {
                 id: ticket.id.clone(),
                 session_id: ticket.id.clone(),
                 title: ticket.work.shown.clone(),
-                spaces: card.scope.allowed_spaces.clone(),
+                given: Given {
+                    engine: card.provider.clone(),
+                    model: card.model.clone().unwrap_or_default(),
+                    ..given_to(Mode::Ask, &card.scope.allowed_spaces, StartedBy::Agent)
+                },
                 parent_run_id: ticket.parent.clone(),
+                continues_run_id: String::new(),
                 family_id: ticket.work.own_family.clone(),
                 depth: question.depth + 1,
-                ..NewRun::default()
+                bot: None,
             })
             .await
             .map_err(|(code, why)| match code {

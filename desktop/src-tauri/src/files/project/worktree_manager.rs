@@ -5,7 +5,6 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
 use std::time::UNIX_EPOCH;
 
 use git2::{BranchType, Oid, Repository, RepositoryOpenFlags, WorktreeLockStatus};
@@ -114,7 +113,6 @@ pub enum SweepRemoveOutcome {
         stdout: String,
         stderr: String,
     },
-    Cancelled,
 }
 
 fn file_mtime_ms(path: &Path) -> Option<u64> {
@@ -370,7 +368,6 @@ fn execute_sweep_remove(
         let Some(name) = request.worktree_name.as_deref() else {
             return kept("Missing worktree registration name.");
         };
-        let cancel = AtomicBool::new(false);
         return match run_prune_stale_worktree(
             repo_root,
             name,
@@ -378,7 +375,6 @@ fn execute_sweep_remove(
             allowed,
             another_dirty,
             |p| has_tracked_overlap(owner, p),
-            &cancel,
         )? {
             CleanupOutcome::Done => Ok(SweepRemoveOutcome::Done {
                 settle_ran: false,
@@ -386,7 +382,6 @@ fn execute_sweep_remove(
                 settle_warning: None,
             }),
             CleanupOutcome::Kept { reason } => Ok(SweepRemoveOutcome::Kept { reason }),
-            CleanupOutcome::Cancelled => Ok(SweepRemoveOutcome::Cancelled),
         };
     }
 

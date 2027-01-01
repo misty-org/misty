@@ -1,6 +1,4 @@
-//! Headless host implementations for ordinary-chat local actions migrated from the desktop app
-//! (`files.*` extended ops, `device.*`, `worktree.settle`, `forge.{pr_create,pr_review,pr_merge}`,
-//! `agents.{message,stop}`, and desktop-only tool bridging via `AppAsk::DesktopTool`).
+//! Files tools, this computer's simulators and devices, and the tools only the open Misty window can run.
 
 use std::time::Duration;
 
@@ -12,7 +10,7 @@ use tokio::runtime::{Handle, RuntimeFlavor};
 use crate::host::projects::open_files::Went;
 
 use super::dispatch::str_field;
-use super::{DispatchOutput, HostMcpRun, HostMcpServer, ImageAttachment, WINDOW_CLOSED_MESSAGE};
+use super::{DispatchOutput, HostMcpRun, HostMcpServer, WINDOW_CLOSED_MESSAGE};
 
 /// Copying a whole folder back or waiting for an outside-folder prompt takes the app a while.
 const DESKTOP_TOOL_TIMEOUT: Duration = Duration::from_secs(540);
@@ -80,30 +78,23 @@ fn is_android_target(args: &Value, udid: &str) -> bool {
         || udid.starts_with("emulator-")
 }
 
-impl HostMcpServer {
-    pub(super) fn exec_files_extra(
-        &self,
-        config: &HostMcpRun,
-        action: FilesExtraAction,
-        args: &Value,
-        owner_approved: bool,
-    ) -> Result<Value, String> {
-        let tool = match action {
-            FilesExtraAction::Search => "files.search",
-            FilesExtraAction::Info => "files.info",
-            FilesExtraAction::Stat => "files.stat",
-            FilesExtraAction::Glob => "files.glob",
-            FilesExtraAction::Grep => "files.grep",
-            FilesExtraAction::SearchContent => "files.search_content",
-            FilesExtraAction::CreateFolder => "files.create_folder",
-            FilesExtraAction::Rename => "files.rename",
-            FilesExtraAction::Copy => "files.copy",
-            FilesExtraAction::Zip => "files.zip",
-            FilesExtraAction::Extract => "files.extract",
-        };
-        self.files_tool(config, tool, args, owner_approved)
+pub(super) fn files_tool_name(action: FilesExtraAction) -> &'static str {
+    match action {
+        FilesExtraAction::Search => "files.search",
+        FilesExtraAction::Info => "files.info",
+        FilesExtraAction::Stat => "files.stat",
+        FilesExtraAction::Glob => "files.glob",
+        FilesExtraAction::Grep => "files.grep",
+        FilesExtraAction::SearchContent => "files.search_content",
+        FilesExtraAction::CreateFolder => "files.create_folder",
+        FilesExtraAction::Rename => "files.rename",
+        FilesExtraAction::Copy => "files.copy",
+        FilesExtraAction::Zip => "files.zip",
+        FilesExtraAction::Extract => "files.extract",
     }
+}
 
+impl HostMcpServer {
     /// Every files tool. What is outside a chat's folders is asked for in the Misty window, which remembers the
     /// person's answer and notes each use. A Bot's folders come from its signed card, so it is never asked for.
     pub(super) fn files_tool(
@@ -426,6 +417,28 @@ impl HostMcpServer {
         payload: Value,
         owner_approved: bool,
     ) -> Result<DispatchOutput, String> {
+        let ask = |account| AppAsk::DesktopTool {
+            account,
+            run_id: config.job_id.clone(),
+            tool: tool.to_owned(),
+            arguments: payload,
+            approved: owner_approved,
+        };
+        self.ask_open_app(
+            ask,
+            DESKTOP_TOOL_TIMEOUT,
+            json!({ "ok": true, "tool": tool }),
+        )
+        .await
+    }
+
+    /// Asks the Misty that is open on this computer. `done` is the answer when it has nothing more to say.
+    pub(super) async fn ask_open_app(
+        &self,
+        ask: impl FnOnce(String) -> AppAsk,
+        most: Duration,
+        done: Value,
+    ) -> Result<DispatchOutput, String> {
         let Some(control) = self
             .control_opt()
             .filter(|control| control.clients.apps() > 0)
@@ -433,39 +446,18 @@ impl HostMcpServer {
             crate::host::mcp::mcp_call::note_unreachable();
             return Err(WINDOW_CLOSED_MESSAGE.to_owned());
         };
-        let account = {
-            let a = control.account_id();
-            if a.trim().is_empty() {
-                self.trust_ref().map(|t| t.account()).unwrap_or_default()
-            } else {
-                a
-            }
-        };
-        let ask = AppAsk::DesktopTool {
-            account,
-            run_id: config.job_id.clone(),
-            tool: tool.to_owned(),
-            arguments: payload,
-            approved: owner_approved,
-        };
-        let structured = control
+        let mut account = control.account_id();
+        if account.trim().is_empty() {
+            account = self.trust_ref().map(|t| t.account()).unwrap_or_default();
+        }
+        let mut answer = control
             .app_calls
-            .ask_structured(&control.clients, &ask, DESKTOP_TOOL_TIMEOUT)
+            .ask_structured(&control.clients, &ask(account), most)
             .await?;
-        let images = structured
-            .images
-            .into_iter()
-            .map(|img| ImageAttachment {
-                data_base64: img.data_base64,
-                mime_type: img.mime_type,
-            })
-            .collect();
-        let data = match structured.data {
-            Value::Null => json!({ "ok": true, "tool": tool }),
-            Value::Object(ref map) if map.is_empty() => json!({ "ok": true, "tool": tool }),
-            other => other,
-        };
-        Ok(DispatchOutput::with_images(data, images))
+        if answer.data.is_null() || answer.data.as_object().is_some_and(|o| o.is_empty()) {
+            answer.data = done;
+        }
+        Ok(answer)
     }
 }
 

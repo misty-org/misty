@@ -2,26 +2,28 @@
 //! from a command Misty ran itself. An agent marks an item done only with a check that passed on the code as it is, and
 //! only a person marks one as reviewed.
 
+mod code;
 mod pictures;
-mod run;
 mod store;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
+use super::program::{self, End, Program};
 use super::tools::ToolCall;
-use super::{now, text, Caller, RemoteControl, TurnEnd};
+use super::{blocking, now, text, Caller, RemoteControl, TurnEnd};
+use crate::engine::lock;
 use crate::engine::redact::{clip, keep_tail, redact_secrets};
 use crate::host::remote::remote_control::random_id;
 use crate::tools::ChatWorkAction;
+use code::{code_in, Code};
 use misty_core::project::path::resolve_workspace_path;
-use run::{code_in, Code, Ran};
 use store::{ByPerson, Check, Item, Picture};
 
 const USUAL_TIME: u64 = 10 * 60;
@@ -33,6 +35,8 @@ const MOST_PICTURES: usize = 60;
 const MOST_ITEMS: usize = 60;
 const LABEL_CHARS: usize = 200;
 const REASON_CHARS: usize = 300;
+/// What is kept of a command's output.
+const MOST_OUTPUT: usize = 200 * 1024;
 /// What an agent gets of a command's output. All that is kept can be read in the app.
 const TOLD_OUTPUT: usize = 12 * 1024;
 const PART: u64 = 192 * 1024;
@@ -45,18 +49,6 @@ pub(crate) struct Proofs {
     /// Checks that run now, by their ID, with the chat they belong to.
     running: Mutex<HashMap<String, (String, watch::Sender<bool>)>>,
     code: Mutex<HashMap<PathBuf, (Instant, Code)>>,
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> T + Send + 'static,
-) -> Result<T, String> {
-    tokio::task::spawn_blocking(work)
-        .await
-        .map_err(|error| error.to_string())
 }
 
 /// One running check. When the call that waits for it is given up, it counts as stopped.
@@ -170,7 +162,9 @@ impl RemoteControl {
 
     async fn code_again(&self, folder: &Path) -> Code {
         let place = folder.to_owned();
-        let code = blocking(move || code_in(&place)).await.unwrap_or_default();
+        let code = blocking(move || Ok(code_in(&place)))
+            .await
+            .unwrap_or_default();
         let mut kept = lock(&self.build.proof.code);
         kept.retain(|_, (at, _)| at.elapsed() < CODE_KEPT);
         kept.insert(folder.to_owned(), (Instant::now(), code.clone()));
@@ -207,7 +201,12 @@ impl RemoteControl {
         let place = if wanted.cwd.is_empty() || wanted.cwd == "." {
             folder.clone()
         } else {
-            let place = resolve_workspace_path(&folder, &wanted.cwd)
+            // Agents name a folder by its whole path too.
+            let inside = Path::new(&wanted.cwd).strip_prefix(&folder).map_or_else(
+                |_| wanted.cwd.clone(),
+                |at| at.to_string_lossy().into_owned(),
+            );
+            let place = resolve_workspace_path(&folder, &inside)
                 .map_err(|_| "Choose a folder inside this chat's folder for cwd.")?;
             if !misty_core::files::fs::is_dir(&place) {
                 return Err(format!("There is no folder {}.", wanted.cwd));
@@ -278,22 +277,34 @@ impl RemoteControl {
         } = begun;
         let conversation = running.conversation.clone();
         let began = Instant::now();
-        let ran = run::run(&check.argv, &place, Duration::from_secs(limit), stop).await;
-        let ran = ran.unwrap_or_else(|why| Ran {
-            state: "failed",
-            exit_code: None,
-            output: why,
-            cut: false,
-        });
+        let program = Program {
+            argv: &check.argv,
+            folder: &place,
+            limit: Duration::from_secs(limit),
+            keep: MOST_OUTPUT,
+            is_check: true,
+        };
+        let (state, exit_code, output, was_cut) = match program::run(program, stop).await {
+            Ok(ran) => {
+                let (state, exit_code) = match ran.end {
+                    End::Exit(Some(0)) => ("passed", Some(0)),
+                    End::Exit(code) => ("failed", code),
+                    End::TimedOut => ("timed_out", None),
+                    End::Stopped => ("stopped", None),
+                };
+                (state, exit_code, ran.output, ran.cut)
+            }
+            Err(why) => ("failed", None, format!("It {why}."), false),
+        };
         let seconds = i64::try_from(began.elapsed().as_secs()).unwrap_or(i64::MAX);
-        let output = redact_secrets(&ran.output);
+        let output = redact_secrets(&output);
         self.end_check(
             &conversation,
             &check.id,
-            ran.state,
-            ran.exit_code,
+            state,
+            exit_code,
             seconds,
-            (&output, ran.cut),
+            (&output, was_cut),
         )?;
         let after = self.code_again(&folder).await;
         drop(running);
@@ -301,11 +312,11 @@ impl RemoteControl {
         let changed = after.tree != check.tree || check.tree.is_empty();
         Ok(json!({
             "proofId": check.id,
-            "state": ran.state,
-            "exitCode": ran.exit_code,
+            "state": state,
+            "exitCode": exit_code,
             "seconds": seconds,
             "output": told,
-            "outputCut": cut || ran.cut,
+            "outputCut": cut || was_cut,
             "note": if changed {
                 "The files in this folder changed while the check ran, so it is already out of date. Run it again."
             } else {
@@ -430,7 +441,7 @@ impl RemoteControl {
         let id = random_id("picture_");
         let into = self.pictures_folder(conversation)?;
         let (path, name) = (path.to_owned(), id.clone());
-        let copied = blocking(move || pictures::copy(&folder, &path, &into, &name)).await??;
+        let copied = blocking(move || pictures::copy(&folder, &path, &into, &name)).await?;
         let picture = Picture {
             id,
             label: clip(redact_secrets(label).trim(), LABEL_CHARS),
@@ -476,7 +487,7 @@ pub(super) async fn handle(
                 .find(|picture| picture.id == id)
                 .ok_or("That picture isn't kept any more.")?;
             let file = control.pictures_folder(conversation)?.join(&picture.file);
-            let (bytes, next) = blocking(move || pictures::part(&file, offset, PART)).await??;
+            let (bytes, next) = blocking(move || pictures::part(&file, offset, PART)).await?;
             let data = base64::engine::general_purpose::STANDARD.encode(bytes);
             return Ok(json!({ "data": data, "next": next, "type": picture.media }));
         }

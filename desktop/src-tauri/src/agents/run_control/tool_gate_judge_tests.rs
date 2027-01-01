@@ -287,31 +287,6 @@ async fn a_run_s_family_follows_its_parents_a_few_steps_up() {
     };
     assert_eq!(family_with(&child, lookup).await, ["child", "p1", "p2"]);
     assert_eq!(*asked.lock().unwrap(), ["p1", "p2"]);
-    let (_directory, db) = store();
-    let family = ["child", "p1", "p2"].map(str::to_owned);
-    let request = |depth: usize| {
-        RunFacts::of_request(
-            "child",
-            &json!({
-                "engine": {"id":"codex", "nested_worker_max_depth":depth},
-                "parent_run_id":"p1"
-            }),
-        )
-    };
-    let decide_depth = |depth, members| {
-        judge(
-            &db,
-            &request(depth),
-            &family[..members],
-            "agent.delegate",
-            json!({"tasks":[{"goal":"compare"}],"browser":false,"nested_worker_max_depth":99}),
-        )
-    };
-    assert!(matches!(decide_depth(1, 2), Judged::Refused(_)));
-    assert!(matches!(decide_depth(2, 2), Judged::Ask(..)));
-    // Two levels, whatever the setting says.
-    assert!(matches!(decide_depth(2, 3), Judged::Refused(_)));
-    assert!(matches!(decide_depth(99, 3), Judged::Refused(_)));
     let alone = RunFacts {
         run_id: "alone".into(),
         ..RunFacts::default()

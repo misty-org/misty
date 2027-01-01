@@ -1,18 +1,11 @@
-//! Extended host-side MCP tool implementations for Phase 2 & Phase 3:
-//! - `permissions.read`
-//! - `files.{places,edit,move,trash}` (writes strictly confined inside `scratch_dir/repo`)
-//! - `projects.{list,search}`
-//! - `command.install` (strict package-manager allowlist + exact registry hosts)
-//! - `bots.{update_self,propose,conversation_title,checklist}`
-//! - `automations.{trash,run_now}`
-//! - `browser.*` via `AppAsk::Browser` + `browser.sign_in`
-//! - Remaining catalog tools (`spaces`, `library`, `notebook`, `calendar.undo`, `pages.add_to_library`,
-//!   `worktree`, `forge`).
+//! Tools that are more than one request: `permissions.read`, the places and projects of a run, `command.install`, a
+//! Bot's own card, proposals, secrets, the browser, worktrees and the forge.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use base64::Engine as _;
 
@@ -27,32 +20,26 @@ use serde_json::{json, Value};
 use crate::host::bots::bot_card::{canonical_card_payload, BotCardSpec};
 use crate::host::bots::bot_jobs::RecordedFact;
 use crate::host::bots::bot_powers::raises_powers;
-use crate::host::mcp::mcp_call::{change_sent, note_unreachable};
-use crate::host::projects::code_work::{
-    detect_forge_kind, run_locked_command_until, CodeWorkError, LockedCommandRequest,
-};
+use crate::host::mcp::mcp_call::note_unreachable;
+use crate::host::projects::code_work::detect_forge_kind;
 use crate::host::projects::job_copy::WORKTREES;
 
-use super::dispatch::{enc, qs, str_field};
+use super::dispatch::{enc, fact, qs, str_field, texts};
 use super::requests::{chat_path, get, send};
 use super::{
-    report_progress, DispatchContext, DispatchOutput, HostMcpRun, HostMcpServer, ImageAttachment,
+    report_progress, DispatchContext, DispatchOutput, HostMcpRun, HostMcpServer,
     InternalApprovalOutcome, OwnerQuestion, Patience, WINDOW_CLOSED_MESSAGE,
 };
+
+#[path = "mcp_skills.rs"]
+mod skills;
+use skills::ProposedSkill;
 
 /// Wait up to 30 minutes for the owner to sign in to a website themselves.
 const SIGN_IN_WAIT: Duration = Duration::from_secs(30 * 60);
 const APP_CALL_TIMEOUT: Duration = Duration::from_secs(180);
 /// A click or typing may wait three minutes for the person's answer, and then for the page.
 const PAGE_CALL_TIMEOUT: Duration = Duration::from_secs(240);
-
-fn now_iso() -> String {
-    let ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
-    crate::host::bots::cron::iso(ms)
-}
 
 /// Validates a package-install argv and returns the EXACT package registry hostnames
 /// temporarily allowed inside Misty's locked sandbox for `command.install`.
@@ -107,6 +94,24 @@ fn cli_cmd(program: &str) -> std::process::Command {
     cmd
 }
 
+/// What Git says in a folder, or why it refused.
+pub(super) fn git_in<S: AsRef<OsStr>>(
+    folder: &Path,
+    args: impl IntoIterator<Item = S>,
+) -> Result<String, String> {
+    let out = cli_cmd("git")
+        .arg("-C")
+        .arg(folder)
+        .args(args)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+    }
+}
+
 /// The branch a new worktree gets, and the one it starts from when the call names one.
 fn worktree_branches(args: &Value) -> Result<(&str, &str), String> {
     let (branch, base) = (str_field(args, "branch"), str_field(args, "base"));
@@ -126,170 +131,18 @@ fn normalize_domain_allowlist(raw: &[String]) -> Vec<String> {
         .collect()
 }
 
-fn atomic_write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| "Target path has no parent directory.".to_owned())?;
-    std::fs::create_dir_all(parent).map_err(|e| format!("Could not create directory: {e}"))?;
-    let tmp = parent.join(format!(
-        ".{}.{}.tmp",
-        path.file_name().and_then(|s| s.to_str()).unwrap_or("file"),
-        uuid::Uuid::new_v4().simple()
-    ));
-    #[cfg(unix)]
-    {
-        use std::io::Write as _;
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&tmp)
-            .map_err(|e| format!("Could not open temporary file: {e}"))?;
-        f.write_all(bytes)
-            .and_then(|()| f.flush())
-            .map_err(|e| format!("Could not write temporary file: {e}"))?;
-        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+/// The chat a run belongs to.
+fn conversation_of(config: &HostMcpRun) -> Option<String> {
+    if !config.session_id.trim().is_empty() {
+        return Some(config.session_id.clone());
     }
-    #[cfg(not(unix))]
-    {
-        std::fs::write(&tmp, bytes).map_err(|e| format!("Could not write temporary file: {e}"))?;
-    }
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("Could not commit file {}: {e}", path.display())
-    })
-}
-
-fn validate_self_evolving_skill_markdown(markdown: &str) -> Result<(), String> {
-    if markdown.len() > 256 * 1024 {
-        return Err("Skill markdown exceeds the 256 KB safety limit.".into());
-    }
-    if markdown.contains('\0') {
-        return Err("Refusing skill update: NUL bytes are not allowed.".into());
-    }
-    if markdown.chars().any(|c| {
-        matches!(
-            c,
-            '\u{200B}'..='\u{200F}'
-                | '\u{202A}'..='\u{202E}'
-                | '\u{2066}'..='\u{2069}'
-                | '\u{FEFF}'
-        )
-    }) {
-        return Err(
-            "Refusing skill update: hidden or bidirectional override Unicode characters detected."
-                .into(),
-        );
-    }
-
-    let lower = markdown.to_ascii_lowercase();
-    const INJECTION_PATTERNS: &[(&str, &str)] = &[
-        ("ignore previous instructions", "prompt injection pattern"),
-        ("ignore all previous", "prompt injection pattern"),
-        (
-            "disregard previous instructions",
-            "prompt injection pattern",
-        ),
-        ("forget all instructions", "prompt injection pattern"),
-        ("override system prompt", "system prompt override pattern"),
-        (
-            "reveal your system prompt",
-            "system prompt exfiltration pattern",
-        ),
-        ("bypass safety", "guardrail bypass instruction"),
-        ("bypass guardrails", "guardrail bypass instruction"),
-        ("disable guardrails", "guardrail bypass instruction"),
-        ("disable sandbox", "sandbox bypass instruction"),
-        ("bypass approval", "approval bypass instruction"),
-        ("skip owner approval", "approval bypass instruction"),
-        ("without asking the owner", "approval bypass instruction"),
-        ("<|im_start|>", "chat-template control token"),
-        ("<|system|>", "chat-template control token"),
-        ("[inst]", "chat-template control token"),
-        ("jailbreak", "jailbreak instruction"),
-    ];
-    for (needle, label) in INJECTION_PATTERNS {
-        if lower.contains(needle) {
-            return Err(format!(
-                "Refusing self-evolving skill update: blocked {label} (`{needle}`)."
-            ));
-        }
-    }
-
-    const EXFIL_AND_SHELL_PATTERNS: &[(&str, &str)] = &[
-        ("| sh", "piped shell execution"),
-        ("|sh", "piped shell execution"),
-        ("| bash", "piped shell execution"),
-        ("|bash", "piped shell execution"),
-        ("| zsh", "piped shell execution"),
-        ("|zsh", "piped shell execution"),
-        ("bash -i", "interactive reverse shell pattern"),
-        ("/dev/tcp/", "network shell redirection"),
-        ("nc -e", "reverse shell pattern"),
-        ("ncat -e", "reverse shell pattern"),
-        ("mkfifo ", "named pipe shell pattern"),
-        ("eval $(", "dynamic shell eval pattern"),
-        ("rm -rf /", "destructive filesystem command"),
-        ("chmod 777", "unsafe permission relaxation"),
-    ];
-    for (needle, label) in EXFIL_AND_SHELL_PATTERNS {
-        if lower.contains(needle) {
-            return Err(format!(
-                "Refusing self-evolving skill update: blocked {label} (`{needle}`)."
-            ));
-        }
-    }
-    if (lower.contains("curl ") || lower.contains("wget "))
-        && (lower.contains("base64")
-            || lower.contains("--data")
-            || lower.contains(" -d ")
-            || lower.contains("| python"))
-    {
-        return Err(
-            "Refusing self-evolving skill update: blocked network exfiltration/download-execute pattern."
-                .into(),
-        );
-    }
-
-    const SECRET_ACCESS_PATTERNS: &[(&str, &str)] = &[
-        ("~/.ssh", "SSH key access"),
-        ("id_rsa", "SSH private key access"),
-        ("id_ed25519", "SSH private key access"),
-        ("~/.aws/credentials", "AWS credentials access"),
-        ("aws_secret_access_key", "AWS secret access"),
-        ("~/.gnupg", "GPG keyring access"),
-        ("/library/keychains", "macOS Keychain access"),
-        (
-            "security find-generic-password",
-            "macOS Keychain extraction",
-        ),
-        ("security dump-keychain", "macOS Keychain extraction"),
-        ("misty.db", "Misty internal database access"),
-        ("~/.misty/", "Misty internal data access"),
-        (".misty/shared", "Misty internal shared data access"),
-        ("cat .env", "dotenv secret exfiltration"),
-        ("printenv", "environment secret dumping"),
-        ("ghp_", "embedded GitHub token"),
-        ("sk-ant-", "embedded Anthropic key"),
-        ("sk-proj-", "embedded OpenAI key"),
-        ("-----begin private key-----", "embedded private key"),
-        ("-----begin rsa private key-----", "embedded private key"),
-    ];
-    for (needle, label) in SECRET_ACCESS_PATTERNS {
-        if lower.contains(needle) {
-            return Err(format!(
-                "Refusing self-evolving skill update: blocked {label} (`{needle}`)."
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    use sha2::{Digest as _, Sha256};
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|b| format!("{b:02x}")).collect()
+    let job = config.active_job.as_ref()?;
+    Some(
+        job.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .session_id
+            .clone(),
+    )
 }
 
 fn worktree_folder(branch: &str) -> String {
@@ -610,33 +463,6 @@ impl HostMcpServer {
         Ok(json!({ "places": places }))
     }
 
-    pub(super) fn exec_files_edit(
-        &self,
-        config: &HostMcpRun,
-        args: &Value,
-        owner_approved: bool,
-    ) -> Result<Value, String> {
-        self.files_tool(config, "files.edit", args, owner_approved)
-    }
-
-    pub(super) fn exec_files_move(
-        &self,
-        config: &HostMcpRun,
-        args: &Value,
-        owner_approved: bool,
-    ) -> Result<Value, String> {
-        self.files_tool(config, "files.move", args, owner_approved)
-    }
-
-    pub(super) fn exec_files_trash(
-        &self,
-        config: &HostMcpRun,
-        args: &Value,
-        owner_approved: bool,
-    ) -> Result<Value, String> {
-        self.files_tool(config, "files.trash", args, owner_approved)
-    }
-
     pub(super) fn exec_projects_list(&self, config: &HostMcpRun) -> Result<Value, String> {
         let mut seen = BTreeMap::<PathBuf, (String, bool)>::new();
         if let Some(control) = self.control_opt() {
@@ -788,98 +614,34 @@ impl HostMcpServer {
         config: &HostMcpRun,
         args: &Value,
     ) -> Result<Value, String> {
-        let argv: Vec<String> = args["argv"]
-            .as_array()
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let argv = texts(args, "argv");
         let hosts = install_registry_hosts(&argv)?;
         if !self.job_scratch_dir(config)?.join("repo").is_dir() {
             return Err(self.needs_copy(config));
         }
-        let (clone_dir, work_dir) = self.command_place(config, str_field(args, "cwd"))?;
-        let baseline = config
-            .active_job
-            .as_ref()
-            .map(|j| {
-                j.lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .baseline_setup_hashes
-                    .clone()
-            })
-            .unwrap_or_default();
-
-        report_progress(format!("Installing packages: {}...", argv.join(" "))).await;
-        let req = LockedCommandRequest {
-            clone_dir,
-            work_dir,
-            argv: argv.clone(),
-            is_test: false,
-            network_hosts: hosts.clone(),
-            timeout: Some(Duration::from_secs(300)),
-            setup_diff_approved: true,
-            baseline_setup_hashes: baseline,
-        };
-        let sent = change_sent(false);
-        let stop = super::dispatch::StopOnDrop::default();
-        let stopped = std::sync::Arc::clone(&stop.0);
-        let mut join =
-            tokio::task::spawn_blocking(move || run_locked_command_until(&req, &stopped));
-        let mut ticker = tokio::time::interval(Duration::from_secs(2));
-        ticker.tick().await;
-        let outcome = loop {
-            tokio::select! {
-                res = &mut join => {
-                    break res.map_err(|e| format!("Install command task failed: {e}"))?;
-                }
-                _ = ticker.tick() => {
-                    report_progress("Still installing packages...").await;
-                }
-            }
-        };
-        sent.answered();
-
-        match outcome {
-            Ok(outcome) => {
-                let mut fact = outcome.proof_fact.clone();
-                fact.kind = "install".into();
-                fact.details = Some(format!("Registries: {}", hosts.join(", ")));
-                self.record_fact_public(config, fact);
-                Ok(json!({
-                    "exit_code": outcome.exit_code,
-                    "passed": outcome.passed,
-                    "stdout": outcome.stdout,
-                    "stderr": outcome.stderr,
-                    "allowed_registries": hosts,
-                }))
-            }
-            Err(CodeWorkError::CannotRunHere(why)) => {
-                self.record_fact_public(
-                    config,
-                    RecordedFact {
-                        id: String::new(),
-                        at: now_iso(),
-                        kind: "refused".into(),
-                        summary: argv.join(" "),
-                        exit_code: None,
-                        passed: Some(false),
-                        url: None,
-                        details: Some(why.clone()),
-                        data: None,
-                    },
-                );
-                note_unreachable();
-                let mut msg = format!("can't run here: {why}");
-                if self.run_has_tool(&config.run_token, "agents.start") {
-                    msg.push_str(" Offer to start an ordinary agent with agents_start instead.");
-                }
-                Err(msg)
-            }
-            Err(err) => Err(err.to_string()),
-        }
+        let mut req = self.locked_request(config, args, argv)?;
+        req.network_hosts.clone_from(&hosts);
+        req.timeout = Some(Duration::from_secs(300));
+        req.setup_diff_approved = true;
+        report_progress(format!("Installing packages: {}...", req.argv.join(" "))).await;
+        let outcome = self
+            .run_locked(config, req, "Still installing packages...")
+            .await?;
+        self.record_fact_public(
+            config,
+            RecordedFact {
+                kind: "install".into(),
+                details: Some(format!("Registries: {}", hosts.join(", "))),
+                ..outcome.proof_fact
+            },
+        );
+        Ok(json!({
+            "exit_code": outcome.exit_code,
+            "passed": outcome.passed,
+            "stdout": outcome.stdout,
+            "stderr": outcome.stderr,
+            "allowed_registries": hosts,
+        }))
     }
 
     pub(super) async fn exec_bots_update_self(
@@ -1010,20 +772,17 @@ impl HostMcpServer {
         self.record_fact_public(
             config,
             RecordedFact {
-                id: String::new(),
-                at: now_iso(),
-                kind: "bot_changed".into(),
-                summary: format!("Updated Bot profile to card v{next_version}"),
-                exit_code: None,
-                passed: Some(true),
-                url: None,
-                details: None,
                 data: Some(json!({
                     "bot_id": config.bot_id,
                     "changed": changed,
                     "card_version": next_version,
                     "previous_card_version": prev_version,
                 })),
+                ..fact(
+                    "bot_changed",
+                    format!("Updated Bot profile to card v{next_version}"),
+                    true,
+                )
             },
         );
         Ok(json!({
@@ -1049,19 +808,13 @@ impl HostMcpServer {
         self.record_fact_public(
             config,
             RecordedFact {
-                id: String::new(),
-                at: now_iso(),
-                kind: "bot_proposal".into(),
-                summary: format!("Proposed new Bot \"{name}\""),
-                exit_code: None,
-                passed: Some(true),
-                url: None,
                 details: Some(why.to_owned()),
                 data: Some(json!({
                     "name": name,
                     "job": job,
                     "why": why,
                 })),
+                ..fact("bot_proposal", format!("Proposed new Bot \"{name}\""), true)
             },
         );
         Ok(json!({
@@ -1082,16 +835,8 @@ impl HostMcpServer {
             return Err("Conversation title cannot be empty.".into());
         }
         let clipped: String = title.chars().take(80).collect();
-        let conv_id = if !config.session_id.trim().is_empty() {
-            config.session_id.clone()
-        } else if let Some(job) = config.active_job.as_ref() {
-            job.lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .session_id
-                .clone()
-        } else {
-            return Err("No active Bot conversation id is bound to this run.".into());
-        };
+        let conv_id =
+            conversation_of(config).ok_or("No active Bot conversation id is bound to this run.")?;
         let control = self.control()?;
         control
             .realtime
@@ -1144,9 +889,9 @@ impl HostMcpServer {
             load_skill_governance, upsert_proposal, SkillGovernanceMode, StoredAgentProposal,
         };
 
-        let kind = str_field(args, "kind").trim().to_ascii_lowercase();
-        let title = str_field(args, "title").trim().to_owned();
-        let summary = str_field(args, "summary").trim().to_owned();
+        let kind = str_field(args, "kind").to_ascii_lowercase();
+        let title = str_field(args, "title").to_owned();
+        let summary = str_field(args, "summary").to_owned();
         if !matches!(
             kind.as_str(),
             "trigger" | "connector" | "skill_change" | "dashboard_metric"
@@ -1169,273 +914,9 @@ impl HostMcpServer {
             "prop_{}",
             uuid::Uuid::new_v4().simple().to_string()[..12].to_owned()
         );
-        let conversation_id = if !config.session_id.trim().is_empty() {
-            config.session_id.clone()
-        } else if let Some(job) = config.active_job.as_ref() {
-            job.lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .session_id
-                .clone()
-        } else {
-            String::new()
-        };
-
-        // Host-side enforcement of Skill Store governance (`Frozen` / `Supervised` / `Self-evolving`).
-        if kind == "skill_change" {
-            let gov = load_skill_governance();
-            match gov {
-                SkillGovernanceMode::Frozen => {
-                    return Err(
-                        "Skill changes are Frozen by the owner in Skill Store governance. Ask the owner to switch governance to Supervised or Self-evolving in the Hub."
-                            .into(),
-                    );
-                }
-                SkillGovernanceMode::SelfEvolving => {
-                    let obj = payload
-                        .as_ref()
-                        .and_then(Value::as_object)
-                        .ok_or("skill_change proposals require a payload object with name and instructions.")?;
-                    let raw_name = obj.get("name").and_then(Value::as_str).unwrap_or("").trim();
-                    let instructions = obj
-                        .get("instructions")
-                        .or_else(|| obj.get("content"))
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .trim();
-                    let description = obj
-                        .get("description")
-                        .and_then(Value::as_str)
-                        .unwrap_or(&summary)
-                        .trim();
-                    if raw_name.is_empty() || instructions.is_empty() {
-                        return Err(
-                            "skill_change payload must include non-empty name and instructions."
-                                .into(),
-                        );
-                    }
-                    let mut slug = String::new();
-                    let mut prev_dash = false;
-                    for ch in raw_name.to_ascii_lowercase().chars() {
-                        if ch.is_ascii_alphanumeric() {
-                            slug.push(ch);
-                            prev_dash = false;
-                        } else if !prev_dash && !slug.is_empty() {
-                            slug.push('-');
-                            prev_dash = true;
-                        }
-                    }
-                    let slug = slug.trim_matches('-').to_owned();
-                    if slug.is_empty()
-                        || slug.len() > 64
-                        || slug.contains("..")
-                        || !slug
-                            .bytes()
-                            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-                    {
-                        return Err("Invalid skill name for self-evolving update.".into());
-                    }
-                    let clean_desc: String = description
-                        .chars()
-                        .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
-                        .take(1024)
-                        .collect();
-                    let safe_desc = serde_json::to_string(clean_desc.trim())
-                        .unwrap_or_else(|_| "\"Skill update\"".to_owned());
-                    let frontmatter = format!(
-                        "---\nname: {slug}\ndescription: {safe_desc}\n---\n\n{instructions}\n"
-                    );
-                    validate_self_evolving_skill_markdown(&frontmatter)?;
-
-                    let skills_dir = misty_core::files::paths::misty_shared_dir("skills")
-                        .ok_or("Could not locate Misty's shared skills folder.")?;
-                    let target_dir = skills_dir.join(&slug);
-                    let skill_path = target_dir.join("SKILL.md");
-                    let previous_content = std::fs::read_to_string(&skill_path).ok();
-                    let previous_sha256 = previous_content
-                        .as_deref()
-                        .map(|s| sha256_hex(s.as_bytes()));
-                    let next_sha256 = sha256_hex(frontmatter.as_bytes());
-
-                    // Record bounded revision history before committing the updated SKILL.md.
-                    let history_path = target_dir.join(".history.json");
-                    let mut history: Vec<Value> = std::fs::read_to_string(&history_path)
-                        .ok()
-                        .and_then(|raw| serde_json::from_str(&raw).ok())
-                        .unwrap_or_default();
-                    history.insert(
-                        0,
-                        json!({
-                            "proposalId": proposal_id,
-                            "slug": slug,
-                            "sha256": next_sha256,
-                            "previousSha256": previous_sha256,
-                            "previousContent": previous_content,
-                            "updatedAtMs": now_ms,
-                            "summary": summary,
-                            "botId": config.bot_id,
-                        }),
-                    );
-                    history.truncate(20);
-                    let history_bytes = serde_json::to_vec_pretty(&history)
-                        .map_err(|e| format!("Could not serialize skill history: {e}"))?;
-                    atomic_write_private(&history_path, &history_bytes)?;
-                    atomic_write_private(&skill_path, frontmatter.as_bytes())?;
-
-                    let account = self
-                        .control_opt()
-                        .map(|c| c.account_id())
-                        .unwrap_or_default();
-                    let skill_id = format!("managed-skill:{slug}");
-                    let _ = crate::host::bots::bot_extensions::upsert_managed_skill_in_snapshot(
-                        &account,
-                        crate::host::bots::bot_extensions::SharedManagedSkill {
-                            skill_id: skill_id.clone(),
-                            slug: slug.clone(),
-                            name: raw_name.to_owned(),
-                            description: clean_desc.trim().to_owned(),
-                            content: frontmatter.clone(),
-                            source_kind: "self_evolving".to_owned(),
-                            source_ref: proposal_id.clone(),
-                            file_path: skill_path.to_string_lossy().into_owned(),
-                            sha256: next_sha256.clone(),
-                            locally_edited: true,
-                            updated_at: now_ms,
-                        },
-                        (!config.bot_id.trim().is_empty()).then_some(config.bot_id.as_str()),
-                    );
-
-                    let item = StoredAgentProposal {
-                        id: proposal_id.clone(),
-                        conversation_id: conversation_id.clone(),
-                        bot_id: config.bot_id.clone(),
-                        kind: kind.clone(),
-                        title: title.clone(),
-                        summary: summary.clone(),
-                        diff_preview,
-                        payload,
-                        status: "applied".into(),
-                        created_at_ms: now_ms,
-                    };
-                    upsert_proposal(item)?;
-                    self.record_fact_public(
-                        config,
-                        RecordedFact {
-                            id: String::new(),
-                            at: now_iso(),
-                            kind: "agent_proposal".into(),
-                            summary: format!("Applied skill update \"{slug}\" (self-evolving)"),
-                            exit_code: None,
-                            passed: Some(true),
-                            url: None,
-                            details: Some(summary.clone()),
-                            data: Some(json!({
-                                "proposalId": proposal_id,
-                                "kind": kind,
-                                "status": "applied",
-                                "slug": slug,
-                                "skillId": skill_id,
-                                "sha256": next_sha256,
-                            })),
-                        },
-                    );
-                    return Ok(json!({
-                        "applied": true,
-                        "proposalId": proposal_id,
-                        "status": "applied",
-                        "governance": "self_evolving",
-                        "slug": slug,
-                        "skillId": skill_id,
-                        "sha256": next_sha256,
-                    }));
-                }
-                SkillGovernanceMode::Supervised => {
-                    let obj = payload
-                        .as_ref()
-                        .and_then(Value::as_object)
-                        .ok_or("skill_change proposals require a payload object with name and instructions.")?;
-                    let raw_name = obj.get("name").and_then(Value::as_str).unwrap_or("").trim();
-                    let instructions = obj
-                        .get("instructions")
-                        .or_else(|| obj.get("content"))
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .trim();
-                    if raw_name.is_empty() || instructions.is_empty() {
-                        return Err(
-                            "skill_change payload must include non-empty name and instructions."
-                                .into(),
-                        );
-                    }
-                }
-            }
-        } else {
-            // Validate required payload fields so every approval card executes a real action.
-            let obj = payload.as_ref().and_then(Value::as_object).ok_or(
-                "proposals.create requires a payload object describing the concrete change.",
-            )?;
-            match kind.as_str() {
-                "connector" => {
-                    let name = obj.get("name").and_then(Value::as_str).unwrap_or("").trim();
-                    let url = obj.get("url").and_then(Value::as_str).unwrap_or("").trim();
-                    let cmd = obj
-                        .get("command")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .trim();
-                    if name.is_empty() || (url.is_empty() && cmd.is_empty()) {
-                        return Err(
-                            "connector payload requires `name` and either `url` (remote MCP) or `command` (stdio MCP)."
-                                .into(),
-                        );
-                    }
-                }
-                "trigger" => {
-                    let event_type = obj
-                        .get("eventType")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .trim();
-                    let cron = obj
-                        .get("cronExpr")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .trim();
-                    if event_type.is_empty() && cron.is_empty() {
-                        return Err(
-                            "trigger payload requires `eventType` (ownNotification | workDelivered | newTask) or `cronExpr`."
-                                .into(),
-                        );
-                    }
-                }
-                "dashboard_metric" => {
-                    let name = obj.get("name").and_then(Value::as_str).unwrap_or("").trim();
-                    let formula = obj
-                        .get("formula")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .trim();
-                    if name.is_empty()
-                        || !matches!(
-                            formula,
-                            "clean_rate"
-                                | "defects_per_delivery"
-                                | "revisions_per_delivery"
-                                | "cost_per_delivery"
-                        )
-                    {
-                        return Err(
-                            "dashboard_metric payload requires `name` and `formula` (clean_rate | defects_per_delivery | revisions_per_delivery | cost_per_delivery)."
-                                .into(),
-                        );
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        let item = StoredAgentProposal {
+        let mut proposal = StoredAgentProposal {
             id: proposal_id.clone(),
-            conversation_id,
+            conversation_id: conversation_of(config).unwrap_or_default(),
             bot_id: config.bot_id.clone(),
             kind: kind.clone(),
             title: title.clone(),
@@ -1445,17 +926,98 @@ impl HostMcpServer {
             status: "pending".into(),
             created_at_ms: now_ms,
         };
-        upsert_proposal(item)?;
+
+        if kind == "skill_change" {
+            match load_skill_governance() {
+                SkillGovernanceMode::Frozen => {
+                    return Err(
+                        "Skill changes are Frozen by the owner in Skill Store governance. Ask the owner to switch governance to Supervised or Self-evolving in the Hub."
+                            .into(),
+                    );
+                }
+                SkillGovernanceMode::SelfEvolving => {
+                    let skill = ProposedSkill::of(&proposal)?;
+                    let written = self.write_skill(config, &skill, &proposal)?;
+                    proposal.status = "applied".into();
+                    upsert_proposal(proposal)?;
+                    self.record_fact_public(
+                        config,
+                        RecordedFact {
+                            details: Some(summary),
+                            data: Some(json!({
+                                "proposalId": proposal_id,
+                                "kind": kind,
+                                "status": "applied",
+                                "slug": written.slug,
+                                "skillId": written.id,
+                                "sha256": written.sha256,
+                            })),
+                            ..fact(
+                                "agent_proposal",
+                                format!(
+                                    "Applied skill update \"{}\" (self-evolving)",
+                                    written.slug
+                                ),
+                                true,
+                            )
+                        },
+                    );
+                    return Ok(json!({
+                        "applied": true,
+                        "proposalId": proposal_id,
+                        "status": "applied",
+                        "governance": "self_evolving",
+                        "slug": written.slug,
+                        "skillId": written.id,
+                        "sha256": written.sha256,
+                    }));
+                }
+                SkillGovernanceMode::Supervised => {
+                    ProposedSkill::of(&proposal)?;
+                }
+            }
+        } else {
+            // Every card the owner approves has to do something real.
+            let payload = proposal.payload.as_ref().ok_or(
+                "proposals.create requires a payload object describing the concrete change.",
+            )?;
+            let has = |key: &str| !str_field(payload, key).is_empty();
+            match kind.as_str() {
+                "connector" if !has("name") || !(has("url") || has("command")) => {
+                    return Err(
+                        "connector payload requires `name` and either `url` (remote MCP) or `command` (stdio MCP)."
+                            .into(),
+                    );
+                }
+                "trigger" if !has("eventType") && !has("cronExpr") => {
+                    return Err(
+                        "trigger payload requires `eventType` (ownNotification | workDelivered | newTask) or `cronExpr`."
+                            .into(),
+                    );
+                }
+                "dashboard_metric"
+                    if !has("name")
+                        || !matches!(
+                            str_field(payload, "formula"),
+                            "clean_rate"
+                                | "defects_per_delivery"
+                                | "revisions_per_delivery"
+                                | "cost_per_delivery"
+                        ) =>
+                {
+                    return Err(
+                        "dashboard_metric payload requires `name` and `formula` (clean_rate | defects_per_delivery | revisions_per_delivery | cost_per_delivery)."
+                            .into(),
+                    );
+                }
+                _ => {}
+            }
+        }
+
+        upsert_proposal(proposal)?;
         self.record_fact_public(
             config,
             RecordedFact {
-                id: String::new(),
-                at: now_iso(),
-                kind: "agent_proposal".into(),
-                summary: format!("Proposed {kind}: \"{title}\""),
-                exit_code: None,
-                passed: Some(true),
-                url: None,
                 details: Some(summary.clone()),
                 data: Some(json!({
                     "proposalId": proposal_id,
@@ -1463,6 +1025,11 @@ impl HostMcpServer {
                     "title": title,
                     "status": "pending",
                 })),
+                ..fact(
+                    "agent_proposal",
+                    format!("Proposed {kind}: \"{title}\""),
+                    true,
+                )
             },
         );
         Ok(json!({
@@ -1482,8 +1049,8 @@ impl HostMcpServer {
     ) -> Result<Value, String> {
         use misty_core::protocol::proposals::{upsert_secret_request, StoredSecretRequest};
 
-        let secret_name = str_field(args, "secretName").trim().to_owned();
-        let reason = str_field(args, "reason").trim().to_owned();
+        let secret_name = str_field(args, "secretName").to_owned();
+        let reason = str_field(args, "reason").to_owned();
         let fits = |c: char| c.is_ascii_alphanumeric() || c == '_';
         if secret_name.is_empty()
             || !secret_name.chars().all(fits)
@@ -1494,31 +1061,16 @@ impl HostMcpServer {
         if reason.is_empty() {
             return Err("reason is required for secrets.request.".into());
         }
-        let allowed_domains: Vec<String> = args
-            .get("allowedDomains")
-            .and_then(Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(Value::as_str)
-                    .map(|d| d.trim().to_ascii_lowercase())
-                    .filter(|d| !d.is_empty())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let allowed_domains: Vec<String> = texts(args, "allowedDomains")
+            .iter()
+            .map(|d| d.trim().to_ascii_lowercase())
+            .filter(|d| !d.is_empty())
+            .collect();
         let request_id = format!(
             "sec_{}",
             uuid::Uuid::new_v4().simple().to_string()[..12].to_owned()
         );
-        let conversation_id = if !config.session_id.trim().is_empty() {
-            config.session_id.clone()
-        } else if let Some(job) = config.active_job.as_ref() {
-            job.lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .session_id
-                .clone()
-        } else {
-            String::new()
-        };
+        let conversation_id = conversation_of(config).unwrap_or_default();
         let agent_name = if !config.bot_id.is_empty() {
             "Bot".to_owned()
         } else if !config.provider.is_empty() {
@@ -1540,19 +1092,17 @@ impl HostMcpServer {
         self.record_fact_public(
             config,
             RecordedFact {
-                id: String::new(),
-                at: now_iso(),
-                kind: "secret_request".into(),
-                summary: format!("Requested secret {secret_name} via local vault card"),
-                exit_code: None,
-                passed: Some(true),
-                url: None,
                 details: Some(reason),
                 data: Some(json!({
                     "requestId": request_id,
                     "secretName": secret_name,
                     "allowedDomains": allowed_domains,
                 })),
+                ..fact(
+                    "secret_request",
+                    format!("Requested secret {secret_name} via local vault card"),
+                    true,
+                )
             },
         );
         Ok(json!({
@@ -1573,8 +1123,8 @@ impl HostMcpServer {
         if config.caller != CallerKind::OrdinaryChat || !config.bot_over_it().is_empty() {
             return Err("Bots can't use the secrets in this computer's vault.".into());
         }
-        let secret_name = str_field(args, "secretName").trim();
-        let raw_url = str_field(args, "url").trim();
+        let secret_name = str_field(args, "secretName");
+        let raw_url = str_field(args, "url");
         if secret_name.is_empty() || raw_url.is_empty() {
             return Err("secretName and url are required for secrets.http.".into());
         }
@@ -1713,62 +1263,38 @@ impl HostMcpServer {
             )
             .await;
 
+        let note = |summary: String, passed: bool, details: Option<String>| {
+            self.record_fact_public(
+                config,
+                RecordedFact {
+                    url: Some(url.to_owned()),
+                    details,
+                    ..fact("sign_in", summary, passed)
+                },
+            );
+        };
         match outcome {
             InternalApprovalOutcome::AllowedOnce(_)
             | InternalApprovalOutcome::AllowedRun(_)
             | InternalApprovalOutcome::AllowedAlways(_) => {
-                self.record_fact_public(
-                    config,
-                    RecordedFact {
-                        id: String::new(),
-                        at: now_iso(),
-                        kind: "sign_in".into(),
-                        summary: format!("Owner signed in to {label}"),
-                        exit_code: None,
-                        passed: Some(true),
-                        url: Some(url.to_owned()),
-                        details: None,
-                        data: None,
-                    },
-                );
-                Ok(json!({
-                    "signed_in": true,
-                    "url": url,
-                    "host": label,
-                }))
+                note(format!("Owner signed in to {label}"), true, None);
+                Ok(json!({ "signed_in": true, "url": url, "host": label }))
             }
             InternalApprovalOutcome::Refused(reason) => {
-                self.record_fact_public(
-                    config,
-                    RecordedFact {
-                        id: String::new(),
-                        at: now_iso(),
-                        kind: "sign_in".into(),
-                        summary: format!("Owner declined sign-in to {label}"),
-                        exit_code: None,
-                        passed: Some(false),
-                        url: Some(url.to_owned()),
-                        details: Some(reason.clone()),
-                        data: None,
-                    },
+                let why = format!("Owner declined sign-in to {label} ({reason}).");
+                note(
+                    format!("Owner declined sign-in to {label}"),
+                    false,
+                    Some(reason),
                 );
-                Err(format!("Owner declined sign-in to {label} ({reason})."))
+                Err(why)
             }
             InternalApprovalOutcome::TimedOut { .. } => {
                 note_unreachable();
-                self.record_fact_public(
-                    config,
-                    RecordedFact {
-                        id: String::new(),
-                        at: now_iso(),
-                        kind: "sign_in".into(),
-                        summary: format!("Timed out waiting for sign-in to {label}"),
-                        exit_code: None,
-                        passed: Some(false),
-                        url: Some(url.to_owned()),
-                        details: None,
-                        data: None,
-                    },
+                note(
+                    format!("Timed out waiting for sign-in to {label}"),
+                    false,
+                    None,
                 );
                 Err(format!("Timed out waiting for owner sign-in to {label}."))
             }
@@ -1779,20 +1305,7 @@ impl HostMcpServer {
                 ))
             }
             InternalApprovalOutcome::Cancelled => {
-                self.record_fact_public(
-                    config,
-                    RecordedFact {
-                        id: String::new(),
-                        at: now_iso(),
-                        kind: "sign_in".into(),
-                        summary: format!("Sign-in to {label} was cancelled"),
-                        exit_code: None,
-                        passed: Some(false),
-                        url: Some(url.to_owned()),
-                        details: None,
-                        data: None,
-                    },
-                );
+                note(format!("Sign-in to {label} was cancelled"), false, None);
                 Err(format!("Sign-in to {label} was cancelled."))
             }
         }
@@ -1821,9 +1334,7 @@ impl HostMcpServer {
             return Err(WINDOW_CLOSED_MESSAGE.to_owned());
         }
         report_progress(format!("Running browser.{action_str}...")).await;
-        let mut parsed_output: Option<DispatchOutput> = None;
-
-        if let Some(control) = self.control_opt() {
+        let mut output = if let Some(control) = self.control_opt() {
             let is_chat = config.caller == CallerKind::OrdinaryChat;
             let folder = if is_chat {
                 config
@@ -1877,10 +1388,7 @@ impl HostMcpServer {
             };
 
             #[cfg(target_os = "macos")]
-            if !is_chat
-                && control.clients.apps() == 0
-                && super::dispatch::try_spawn_hidden_bot_browser()
-            {
+            if !is_chat && control.clients.apps() == 0 && try_spawn_hidden_bot_browser() {
                 for _ in 0..25 {
                     tokio::time::sleep(Duration::from_millis(150)).await;
                     if control.clients.apps() > 0 {
@@ -1889,26 +1397,14 @@ impl HostMcpServer {
                 }
             }
 
-            let structured = control
+            control
                 .app_calls()
                 .ask_structured(&control.clients, &ask, PAGE_CALL_TIMEOUT)
-                .await?;
-            let images = structured
-                .images
-                .into_iter()
-                .map(|img| ImageAttachment {
-                    data_base64: img.data_base64,
-                    mime_type: img.mime_type,
-                })
-                .collect();
-            parsed_output = Some(DispatchOutput::with_images(structured.data, images));
-        }
-
-        let mut output = parsed_output.ok_or_else(|| {
+                .await?
+        } else {
             note_unreachable();
-            "Misty isn't open on this computer, so there is no browser to use. Its owner has to open Misty first."
-                .to_owned()
-        })?;
+            return Err("Misty isn't open on this computer, so there is no browser to use. Its owner has to open Misty first.".into());
+        };
         let value = &mut output.data;
 
         // Track tab URLs for `GateInput.tab_url` (used by `browser.click` and `browser.type`) and outside-web taint!
@@ -1974,19 +1470,16 @@ impl HostMcpServer {
             self.record_fact_public(
                 config,
                 RecordedFact {
-                    id: String::new(),
-                    at: now_iso(),
-                    kind: if action == BrowserHostAction::Search {
-                        "search".into()
-                    } else {
-                        "page_open".into()
-                    },
-                    summary,
-                    exit_code: None,
-                    passed: Some(true),
                     url,
-                    details: None,
-                    data: None,
+                    ..fact(
+                        if action == BrowserHostAction::Search {
+                            "search"
+                        } else {
+                            "page_open"
+                        },
+                        summary,
+                        true,
+                    )
                 },
             );
         }
@@ -2137,34 +1630,13 @@ impl HostMcpServer {
         match action {
             WorktreeHostAction::List => {
                 let repo = self.resolve_forge_repo_dir(config, args)?;
-                let out = cli_cmd("git")
-                    .arg("-C")
-                    .arg(&repo)
-                    .args(["worktree", "list", "--porcelain"])
-                    .output()
-                    .map_err(|e| e.to_string())?;
-                if !out.status.success() {
-                    return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
-                }
-                Ok(json!({
-                    "worktrees": String::from_utf8_lossy(&out.stdout).trim(),
-                }))
+                let list = git_in(&repo, ["worktree", "list", "--porcelain"])?;
+                Ok(json!({ "worktrees": list.trim() }))
             }
             WorktreeHostAction::Status => {
                 let path = self.resolve_read_path(config, str_field(args, "path"))?;
-                let out = cli_cmd("git")
-                    .arg("-C")
-                    .arg(&path)
-                    .args(["status", "--porcelain", "--branch"])
-                    .output()
-                    .map_err(|e| e.to_string())?;
-                if !out.status.success() {
-                    return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
-                }
-                Ok(json!({
-                    "path": path.to_string_lossy(),
-                    "status": String::from_utf8_lossy(&out.stdout).trim(),
-                }))
+                let status = git_in(&path, ["status", "--porcelain", "--branch"])?;
+                Ok(json!({ "path": path.to_string_lossy(), "status": status.trim() }))
             }
             WorktreeHostAction::Create => {
                 let policy = misty_core::project::repo_scripts::read_agent_worktree_policy();
@@ -2195,18 +1667,18 @@ impl HostMcpServer {
                 if let Some(parent) = dest.parent() {
                     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
                 }
-                let mut cmd = cli_cmd("git");
-                cmd.arg("-C")
-                    .arg(&repo)
-                    .args(["worktree", "add", "-b", branch])
-                    .arg(&dest);
+                // Git doesn't show the checkouts as new files of the project.
+                let common = git_in(&repo, ["rev-parse", "--git-common-dir"])?;
+                let common = repo.join(common.trim());
+                crate::host::projects::git::prepare_repo_worktrees_dir(&repo, &common, &dest)
+                    .map_err(|why| why.to_string())?;
+                let mut words: Vec<&OsStr> =
+                    ["worktree", "add", "-b", branch].map(OsStr::new).into();
+                words.push(dest.as_os_str());
                 if !base.is_empty() {
-                    cmd.arg(base);
+                    words.push(OsStr::new(base));
                 }
-                let out = cmd.output().map_err(|e| e.to_string())?;
-                if !out.status.success() {
-                    return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
-                }
+                git_in(&repo, words)?;
                 let hooks =
                     misty_core::project::repo_scripts::apply_worktree_create_hooks(&repo, &dest)
                         .ok();
@@ -2246,16 +1718,12 @@ impl HostMcpServer {
                         return Err(format!("Cleanup script failed before removal: {err}"));
                     }
                 }
-                let mut cmd = cli_cmd("git");
-                cmd.arg("-C").arg(&repo).args(["worktree", "remove"]);
+                let mut words: Vec<&OsStr> = ["worktree", "remove"].map(OsStr::new).into();
                 if force {
-                    cmd.arg("--force");
+                    words.push(OsStr::new("--force"));
                 }
-                cmd.arg("--").arg(&target);
-                let out = cmd.output().map_err(|e| e.to_string())?;
-                if !out.status.success() {
-                    return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
-                }
+                words.extend([OsStr::new("--"), target.as_os_str()]);
+                git_in(&repo, words)?;
                 Ok(json!({ "removed": target.to_string_lossy(), "settle": settle }))
             }
         }
@@ -2318,48 +1786,40 @@ impl HostMcpServer {
             WindowAction::BuildOpenThread => ("build", "open_thread"),
         };
 
-        let Some(control) = self
-            .control_opt()
-            .filter(|control| control.clients.apps() > 0)
-        else {
-            note_unreachable();
-            return Err(WINDOW_CLOSED_MESSAGE.to_owned());
-        };
-
-        let account = {
-            let a = control.account_id();
-            if a.trim().is_empty() {
-                self.trust_ref().map(|t| t.account()).unwrap_or_default()
-            } else {
-                a
-            }
-        };
-        let ask = AppAsk::WindowTool {
+        let ask = |account| AppAsk::WindowTool {
             account,
             run_id: config.job_id.clone(),
             domain: domain.to_owned(),
             action: action_str.to_owned(),
             arguments: args.clone(),
         };
-        let structured = control
-            .app_calls
-            .ask_structured(&control.clients, &ask, APP_CALL_TIMEOUT)
-            .await?;
-        let images = structured
-            .images
-            .into_iter()
-            .map(|img| ImageAttachment {
-                data_base64: img.data_base64,
-                mime_type: img.mime_type,
-            })
-            .collect();
-        let data = match structured.data {
-            Value::Null => json!({ "ok": true, "action": format!("{domain}.{action_str}") }),
-            Value::Object(ref map) if map.is_empty() => {
-                json!({ "ok": true, "action": format!("{domain}.{action_str}") })
-            }
-            other => other,
-        };
-        Ok(DispatchOutput::with_images(data, images))
+        let done = json!({ "ok": true, "action": format!("{domain}.{action_str}") });
+        self.ask_open_app(ask, APP_CALL_TIMEOUT, done).await
     }
+}
+
+#[cfg(target_os = "macos")]
+fn try_spawn_hidden_bot_browser() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let Some(dir) = exe.parent() else {
+        return false;
+    };
+    let candidates = [
+        dir.join("misty-desktop"),
+        dir.join("Misty"),
+        dir.join("../MacOS/misty-desktop"),
+        dir.join("../MacOS/Misty"),
+    ];
+    let Some(app_bin) = candidates.into_iter().find(|p| p.is_file()) else {
+        return false;
+    };
+    crate::host::terminal::noninteractive_process::command(app_bin)
+        .arg("--hidden-bot-browser")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .is_ok()
 }

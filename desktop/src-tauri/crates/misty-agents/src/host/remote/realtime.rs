@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::{mpsc, watch, Notify};
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest as _, Message};
 
+pub(crate) use crate::engine::lock;
 use crate::host::sign_in::owner_session::OwnerSession;
 
 pub(crate) const SERVICE: &str = "com.mistysys.desktop";
@@ -109,10 +110,6 @@ pub(crate) struct Realtime {
     connected: std::sync::OnceLock<ConnectedHook>,
     owner_ended: std::sync::OnceLock<OwnerEndedHook>,
     refreshing: tokio::sync::Mutex<()>,
-}
-
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub(crate) fn now() -> u64 {

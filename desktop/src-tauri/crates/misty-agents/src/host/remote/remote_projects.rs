@@ -42,7 +42,7 @@ impl RemoteControl {
         let bridge = self.project_bridge.clone();
         match request.op.as_str() {
             "project.folders" => {
-                self.answer_later(request, subject, move || {
+                return self.answer_later(request, subject, move || {
                     Ok(json!({ "folders": bridge.open_folders() }))
                 });
             }
@@ -62,7 +62,7 @@ impl RemoteControl {
                     Some(transfer) => bridge.whole(&owner, transfer)?,
                     None => str_arg(args, "request_json")?.to_owned(),
                 };
-                self.answer_later(request, subject, move || {
+                return self.answer_later(request, subject, move || {
                     let answer = bridge.call(Path::new(&root), &asked)?;
                     let response: Value = serde_json::from_str(&answer)
                         .map_err(|error| ("failed", error.to_string()))?;
@@ -87,7 +87,7 @@ impl RemoteControl {
         request: &IncomingRequest,
         subject: &str,
         work: impl FnOnce() -> Answer + Send + 'static,
-    ) {
+    ) -> Result<DispatchOutcome, Refusal> {
         let (done, answer) = tokio::sync::oneshot::channel();
         self.runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(work)
@@ -105,6 +105,7 @@ impl RemoteControl {
             random_id("prj_"),
             working,
         ));
+        Ok(DispatchOutcome::Async)
     }
 }
 
@@ -293,10 +294,11 @@ mod tests {
             "from_jkt": device.key.thumbprint(),
         }))
         .unwrap();
-        device.remote.answer_later(&request, "", move || {
+        let later = device.remote.answer_later(&request, "", move || {
             wait.recv().unwrap();
             Ok(json!({ "done": true }))
         });
+        assert!(later.is_ok());
         let answer = next_frame(&device.runtime, &mut device.frames);
         let id = answer["result"]["stillWorking"]
             .as_str()

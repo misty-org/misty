@@ -14,7 +14,9 @@ use serde_json::{json, Value};
 use super::store::{
     self, Mail, Part, PartState, Question, Report, Swarm, SwarmState, Turn, TurnState, COORDINATOR,
 };
-use super::{join, lock, now, short, Held, Job, RemoteControl, TurnEnd, OWN_FAMILY, REMIND_AFTER};
+use super::{
+    blocking, join, lock, now, short, Held, Job, RemoteControl, TurnEnd, OWN_FAMILY, REMIND_AFTER,
+};
 use crate::host::bots::bot_card::parse_permission_mode;
 use crate::host::bots::bot_exchanges::mode_to_str;
 use crate::host::build::new_chats::{NewChat, StartedBy};
@@ -112,6 +114,26 @@ pub(super) fn write_to(
     .map(drop)
 }
 
+/// Tells the coordinator what happened. It reads it in its next turn.
+pub(super) fn tell_news(
+    db: &Connection,
+    account: &str,
+    swarm: &str,
+    text: String,
+    sources: WakeSources,
+) -> Result<(), String> {
+    write_to(
+        db,
+        account,
+        swarm,
+        COORDINATOR,
+        "news",
+        "Misty",
+        text,
+        sources,
+    )
+}
+
 /// Puts something on the owner's list. It stays there until they answer.
 pub(super) fn ask_owner(
     db: &Connection,
@@ -140,14 +162,14 @@ pub(super) fn ask_owner(
     ))
 }
 
-/// Writes down a turn that is given when there is a place for it.
+/// Writes down a turn that is given when there is a place for it. Answers the turn's ID.
 pub(super) fn new_turn(
     db: &Connection,
     account: &str,
     swarm: &mut Swarm,
     part: Option<&mut Part>,
     mut turn: Turn,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let kind = match part {
         Some(part) => {
             part.step += 1;
@@ -168,7 +190,8 @@ pub(super) fn new_turn(
     turn.family = own_family(&turn.conversation, kind, &turn.id);
     turn.state = TurnState::ToGive;
     turn.created_at = now();
-    store::save_turn(db, account, &turn)
+    store::save_turn(db, account, &turn)?;
+    Ok(turn.id)
 }
 
 /// The same work once more, for a turn that didn't get to its end.
@@ -195,6 +218,7 @@ fn give_again(
             ..Turn::default()
         },
     )
+    .map(drop)
 }
 
 /// The end of a chat's turn. It is only written down here, and looked at in the loop.
@@ -802,13 +826,10 @@ fn settle_part(
             part.state = PartState::Stopped;
             part.why = "You stopped it.".into();
             part.ended_at = Some(now());
-            write_to(
+            tell_news(
                 db,
                 account,
                 &swarm.id,
-                COORDINATOR,
-                "news",
-                "Misty",
                 format!(
                     "The owner stopped \"{}\" ({}). Don't start it again unless they ask for it.",
                     part.title, part.id
@@ -873,13 +894,10 @@ fn give_up(
         &format!("\"{}\" stopped. {why}", part.title),
         &[START_AGAIN, LEAVE_OUT],
     )?);
-    write_to(
+    tell_news(
         db,
         account,
         &swarm.id,
-        COORDINATOR,
-        "news",
-        "Misty",
         format!(
             "\"{}\" ({}) stopped. {why} The owner was asked what to do with it.",
             part.title, part.id
@@ -919,17 +937,15 @@ fn step_in(
                     ..Turn::default()
                 },
             )
+            .map(drop)
         }
         2 => {
             part.state = PartState::Held;
             part.why = "It didn't get any further. The coordinator looks at it.".into();
-            write_to(
+            tell_news(
                 db,
                 account,
                 &swarm.id,
-                COORDINATOR,
-                "news",
-                "Misty",
                 format!(
                     "\"{}\" ({}) was stopped for the second time. {trouble}\nDecide how it goes on: write to it with \
                      swarm_message, change its work with swarm_plan, or stop it with swarm_stop. Its last words:\n{}",
@@ -1104,7 +1120,7 @@ pub(super) async fn join_part(
         )
     };
     let (of, it) = (swarm.clone(), part.clone());
-    let joined = join::blocking(move || {
+    let joined = blocking(move || {
         let head = join::tip(&it)?;
         let it = Part {
             head: head.clone(),
@@ -1123,13 +1139,10 @@ pub(super) async fn join_part(
         match joined {
             Ok((head, join::Joined::Done { strayed })) => {
                 if !strayed.is_empty() && strayed != part.strayed {
-                    write_to(
+                    tell_news(
                         db,
                         account,
                         id,
-                        COORDINATOR,
-                        "news",
-                        "Misty",
                         format!(
                             "\"{}\" ({}) also changed files that weren't its own: {}. They are joined. Look whether \
                              that is right.",
@@ -1152,13 +1165,10 @@ pub(super) async fn join_part(
                 if part.conflicts > MOST_CONFLICTS {
                     part.state = PartState::Blocked;
                     part.why = "Its branch keeps getting in conflict with the others.".into();
-                    write_to(
+                    tell_news(
                         db,
                         account,
                         id,
-                        COORDINATOR,
-                        "news",
-                        "Misty",
                         format!(
                             "The branch of \"{}\" ({}) still doesn't fit after {MOST_CONFLICTS} tries. Conflicts in: \
                              {files}. Decide who changes what, and change the plan.",
@@ -1192,13 +1202,10 @@ pub(super) async fn join_part(
                 part.retry_at = now() + backoff(part.failures);
                 if part.failures >= 3 {
                     part.state = PartState::Blocked;
-                    write_to(
+                    tell_news(
                         db,
                         account,
                         id,
-                        COORDINATOR,
-                        "news",
-                        "Misty",
                         format!(
                             "The branch of \"{}\" ({}) couldn't be joined: {why}\nWhen the cause is gone, call \
                              swarm_integrate to try it again. If only the owner can put it right, tell them.",
@@ -1427,7 +1434,7 @@ fn open_turns_for_mail(
             part.state = PartState::Queued;
             part.why.clear();
             part.notes_seen = now();
-            new_turn(
+            let turn = new_turn(
                 db,
                 account,
                 swarm,
@@ -1439,9 +1446,7 @@ fn open_turns_for_mail(
                     ..Turn::default()
                 },
             )?;
-            let turn = format!("{}:{}:{}:{}", swarm.id, part.id, part.created_at, part.step);
-            let ids: Vec<i64> = mail.iter().map(|mail| mail.id).collect();
-            store::mail_in(db, account, &turn, &ids)?;
+            store::mail_in(db, account, &turn, &mail)?;
             changed = true;
         }
         if changed {
@@ -1451,7 +1456,7 @@ fn open_turns_for_mail(
     if written_to.contains(COORDINATOR) && !open.contains(COORDINATOR) {
         let mail = store::mail_for(db, account, &swarm.id, COORDINATOR)?;
         let (facts, sources) = news(swarm, &everyone, &mail);
-        new_turn(
+        let turn = new_turn(
             db,
             account,
             swarm,
@@ -1462,9 +1467,7 @@ fn open_turns_for_mail(
                 ..Turn::default()
             },
         )?;
-        let turn = format!("{}:{COORDINATOR}:{}", swarm.id, swarm.coordinator_step);
-        let ids: Vec<i64> = mail.iter().map(|mail| mail.id).collect();
-        store::mail_in(db, account, &turn, &ids)?;
+        store::mail_in(db, account, &turn, &mail)?;
     }
     Ok(())
 }
@@ -1493,13 +1496,10 @@ fn tell_when_idle(
         return Ok(());
     }
     swarm.told_idle = true;
-    write_to(
+    tell_news(
         db,
         account,
         &swarm.id,
-        COORDINATOR,
-        "news",
-        "Misty",
         "Nothing runs in the swarm now, and nothing can start. If the goal is reached, join and check the result with \
          swarm_integrate and end with swarm_finish. If not, change the plan. If you need the owner, ask them in your \
          answer."
@@ -1839,7 +1839,7 @@ async fn prepare(
         )
     };
     let (of, branch) = (swarm, part.branch);
-    let (made, own) = join::blocking(move || {
+    let (made, own) = blocking(move || {
         let made = join::make_checkout(&of, &branch)?;
         Ok((made, join::own_checkout(&of)?))
     })
@@ -1864,7 +1864,7 @@ async fn prepare(
         let (facts, sources) = briefing(db, account, &swarm, &part, &parts, &made.note, &mail)?;
         part.notes_seen = now();
         part.failures = 0;
-        new_turn(
+        let turn = new_turn(
             db,
             account,
             &mut swarm,
@@ -1875,9 +1875,7 @@ async fn prepare(
                 ..Turn::default()
             },
         )?;
-        let ids: Vec<i64> = mail.iter().map(|mail| mail.id).collect();
-        let turn = format!("{}:{}:{}:{}", id, part.id, part.created_at, part.step);
-        store::mail_in(db, account, &turn, &ids)?;
+        store::mail_in(db, account, &turn, &mail)?;
         store::save_part(db, account, id, &part)
     })
 }

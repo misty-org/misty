@@ -14,7 +14,6 @@ pub struct RunFacts {
     pub planning: bool,
     pub person_prompt: String,
     pub parent_run_id: String,
-    pub nested_worker_max_depth: Option<usize>,
     pub engine: bool,
     pub buddy: bool,
     pub conversation_id: String,
@@ -59,11 +58,6 @@ impl RunFacts {
                 text("prompt")
             },
             parent_run_id: text("parent_run_id"),
-            // Set by the local desktop when launching the CLI, never by a tool argument.
-            nested_worker_max_depth: body["engine"]["nested_worker_max_depth"]
-                .as_u64()
-                .and_then(|n| usize::try_from(n).ok())
-                .filter(|n| *n > 0),
             conversation_id: text("conversation_id"),
             engine: body["engine"]["id"]
                 .as_str()

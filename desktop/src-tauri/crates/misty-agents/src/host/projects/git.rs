@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use misty_core::project::git::CheckoutGuard;
 use misty_core::protocol::{GitInfo, HostError, Reply, WorktreeInfo, WorktreeRequest};
 
+use crate::engine::lock;
 use crate::host::terminal::workspace_git as git;
 use crate::host::terminal::worktree::{self, ExistingWorktree, WorktreeCommand};
 
@@ -27,11 +28,7 @@ struct Busy<'a> {
 
 impl Drop for Busy<'_> {
     fn drop(&mut self) {
-        self.worktrees
-            .busy
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.path);
+        lock(&self.worktrees.busy).remove(&self.path);
     }
 }
 
@@ -118,7 +115,7 @@ pub(crate) fn repository(path: &Path) -> Result<(PathBuf, PathBuf), HostError> {
     clippy::disallowed_methods,
     reason = "creates the repository's own .worktrees directory and adds it to git's local info/exclude so local worktrees stay untracked"
 )]
-fn prepare_repo_worktrees_dir(
+pub(crate) fn prepare_repo_worktrees_dir(
     root: &Path,
     git_common_dir: &Path,
     target: &Path,
@@ -262,7 +259,7 @@ fn dirty_message(error: String) -> HostError {
 impl Worktrees {
     fn hold(&self, path: &Path) -> Result<Busy<'_>, HostError> {
         let path = worktree::canonical_or_original(path);
-        let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut busy = lock(&self.busy);
         if !busy.insert(path.clone()) {
             return Err(failed("Something is already changing that worktree."));
         }

@@ -15,6 +15,7 @@ use super::runs::wakes::{NewWakeEvent, SaveWakeOutcome, WakeKind, WakeSources, W
 pub(crate) mod chats;
 pub(crate) mod fixes;
 pub(crate) mod new_chats;
+mod program;
 pub(crate) mod proof;
 pub(crate) mod swarms;
 mod tools;
@@ -208,4 +209,41 @@ pub(crate) fn text<'a>(asked: &'a Value, name: &str) -> Result<&'a str, String> 
         .map(str::trim)
         .filter(|text| !text.is_empty())
         .ok_or_else(|| format!("Missing {name}."))
+}
+
+/// Git and files, away from the threads everything else shares.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// Every row a question to the database answers with.
+fn rows<T>(
+    db: &Connection,
+    question: &str,
+    with: impl rusqlite::Params,
+    read: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+) -> Result<Vec<T>, String> {
+    db.prepare(question)
+        .and_then(|mut asked| asked.query_map(with, read)?.collect())
+        .map_err(said)
+}
+
+/// The same for a question about one column of JSON.
+fn bodies<T: serde::de::DeserializeOwned>(
+    db: &Connection,
+    question: &str,
+    with: impl rusqlite::Params,
+) -> Result<Vec<T>, String> {
+    rows(db, question, with, |row| row.get::<_, String>(0))?
+        .iter()
+        .map(|raw| serde_json::from_str(raw).map_err(said))
+        .collect()
+}
+
+fn said(error: impl std::fmt::Display) -> String {
+    error.to_string()
 }

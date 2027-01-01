@@ -17,6 +17,7 @@ use crate::host::mcp::mcp_proxy::McpProxy;
 use crate::host::mcp::mcp_server::HostMcpServer;
 use crate::host::mcp::permits::Permits;
 use crate::host::projects::project_bridge::ProjectBridge;
+use crate::host::projects::project_folders::Refusal;
 use crate::host::remote::app_calls::AppCalls;
 use crate::host::remote::device_trust::DeviceTrust;
 use crate::host::remote::realtime::{Realtime, Vault};
@@ -47,8 +48,6 @@ mod project_runs;
 pub(crate) mod queued;
 #[path = "remote_control_dispatch.rs"]
 mod remote_control_dispatch;
-#[path = "remote_control_streams.rs"]
-mod remote_control_streams;
 #[path = "remote_control_turns.rs"]
 mod remote_control_turns;
 pub(crate) use remote_control_turns::{parse_saved_turns, seed_isolated_cli_auth};
@@ -58,20 +57,20 @@ mod hosted_workflows;
 mod remote_control_types;
 #[path = "remote_projects.rs"]
 mod remote_projects;
+#[path = "this_computer.rs"]
+mod this_computer;
 #[path = "../runs/workflow_tools.rs"]
 mod workflow_tools;
 
 pub(crate) use remote_control_turns::JobEnd;
 use remote_control_types::{
     compact_args, host_platform, now_ms, now_secs, requires_two_factor, shown_file, str_arg,
-    subject_of, terminal_payload, u16_arg, ActiveStream, BufferedStreamState, DispatchOutcome,
-    IncomingRequest, StoredLedger, StreamKind, AUDIT_FILE, AUDIT_KEEP_MS, LEDGER_FILE,
-    MAX_DIFF_BYTES, MAX_LEDGER_ENTRIES, MAX_LIST_ENTRIES, MAX_SEEN_JTIS, VIRTUAL_CLIENT_BASE,
+    subject_of, terminal_payload, u16_arg, ActiveStream, DispatchOutcome, IncomingRequest,
+    StreamKind, AUDIT_FILE, AUDIT_KEEP_MS, MAX_SEEN_JTIS, VIRTUAL_CLIENT_BASE,
 };
 pub(crate) use remote_control_types::{
-    computer_name, extract_outcome, lock, normalize_and_cap_approval_policy,
-    normalize_request_answer, random_id, BotTurnExtra, DelegateReplyTarget, RemoteTurnStartParams,
-    RemoteTurnStartResult, RequestLedgerEntry, REMOTE_ENGINE_CLIENT,
+    computer_name, lock, normalize_and_cap_approval_policy, normalize_request_answer, random_id,
+    BotTurnExtra, DelegateReplyTarget, RemoteTurnStartParams, REMOTE_ENGINE_CLIENT,
 };
 
 /// How long the signed confirmations read for one unknown device count for the next.
@@ -81,7 +80,6 @@ pub(crate) struct RemoteControl {
     pub(crate) host_dir: PathBuf,
     pub(crate) device_id: Mutex<Option<String>>,
     audit_path: PathBuf,
-    ledger_path: PathBuf,
     environment_path: Mutex<Option<PathBuf>>,
     pub(in crate::host) settings: Arc<Settings>,
     pub(crate) clients: Arc<Clients>,
@@ -117,7 +115,6 @@ pub(crate) struct RemoteControl {
     pub(crate) realtime: Arc<Realtime>,
     pub(in crate::host) vault: Arc<dyn Vault>,
     pub(in crate::host) runtime: tokio::runtime::Handle,
-    pub(in crate::host) request_ledger: Mutex<HashMap<String, RequestLedgerEntry>>,
     pub(in crate::host) answered_asks: Mutex<HashSet<(String, String)>>,
     seen_jtis: Mutex<VecDeque<(String, u64)>>,
     /// When the account's signed confirmations were last read for a device this computer didn't know.
@@ -228,9 +225,6 @@ impl RemoteControl {
         runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
         let audit_path = dir.join(AUDIT_FILE);
-        let ledger_path = dir.join(LEDGER_FILE);
-        let stored_ledger: StoredLedger =
-            crate::host::terminal::persist::io::load_json(&ledger_path).unwrap_or_default();
         let account = realtime
             .status()
             .account
@@ -259,7 +253,6 @@ impl RemoteControl {
             host_dir: dir.to_path_buf(),
             device_id: Mutex::new(None),
             audit_path,
-            ledger_path,
             environment_path: Mutex::new(crate::host::environment::environment_toml_path()),
             settings,
             clients,
@@ -292,7 +285,6 @@ impl RemoteControl {
             realtime,
             vault,
             runtime,
-            request_ledger: Mutex::new(stored_ledger.entries),
             answered_asks: Mutex::new(HashSet::new()),
             seen_jtis: Mutex::new(VecDeque::new()),
             learned: tokio::sync::Mutex::new(None),
@@ -858,19 +850,8 @@ impl RemoteControl {
         ) {
             Ok(verified) => verified,
             Err(_) => {
-                self.record_audit(
-                    &request.from_device_id,
-                    &request.op,
-                    &subject,
-                    "refused",
-                    "invalid_proof",
-                );
-                self.reply_error(
-                    &request.request_id,
-                    "invalid_proof",
-                    "The request's proof is not valid.",
-                );
-                return;
+                let why = "The request's proof is not valid.";
+                return self.refuse(&request, &subject, "invalid_proof", why);
             }
         };
         if !self.remember_jti(&verified.jti) {
@@ -919,14 +900,7 @@ impl RemoteControl {
             crate::host::remote::device_trust::TrustError::UnknownDevice(_) => "device_unconfirmed",
             _ => "device_key_changed",
         };
-        self.record_audit(
-            &request.from_device_id,
-            &request.op,
-            subject,
-            "refused",
-            code,
-        );
-        self.reply_error(&request.request_id, code, &err.to_string());
+        self.refuse(request, subject, code, &err.to_string());
     }
 
     /// Runs what a device this computer trusts asked for.
@@ -935,63 +909,74 @@ impl RemoteControl {
             && !request.two_factor_verified
             && !request.from_device_id.eq_ignore_ascii_case(target_device)
         {
-            self.record_audit(
-                &request.from_device_id,
-                &request.op,
+            return self.refuse(
+                request,
                 subject,
-                "refused",
-                "two_factor_required",
-            );
-            self.reply_error(
-                &request.request_id,
                 "two_factor_required",
                 "Turn on two-factor authentication to use terminals, folders, or steering from another device.",
             );
-            return;
         }
         self.run_request(request);
     }
 
     fn run_request(self: &Arc<Self>, request: &IncomingRequest) {
-        let subject = subject_of(&request.op, &request.args);
-        match self.dispatch(request, &subject) {
-            Ok(DispatchOutcome::Now(result)) => {
-                self.record_audit(
-                    &request.from_device_id,
-                    &request.op,
-                    &subject,
-                    "allowed",
-                    "",
-                );
-                self.reply_ok(&request.request_id, result);
-            }
+        let subject = &subject_of(&request.op, &request.args);
+        match self.dispatch(request, subject) {
+            Ok(DispatchOutcome::Now(result)) => self.settle(request, subject, Ok(result)),
             Ok(DispatchOutcome::Stream {
                 result,
                 stream_id,
                 flush,
             }) => {
-                self.record_audit(
-                    &request.from_device_id,
-                    &request.op,
-                    &subject,
-                    "allowed",
-                    "",
-                );
+                self.record_audit(&request.from_device_id, &request.op, subject, "allowed", "");
                 self.reply_ok_stream(&request.request_id, result, &stream_id);
                 flush();
             }
             Ok(DispatchOutcome::Async) => {}
-            Err((code, message)) => {
-                self.record_audit(
-                    &request.from_device_id,
-                    &request.op,
-                    &subject,
-                    "refused",
-                    code,
-                );
-                self.reply_error(&request.request_id, code, &message);
-            }
+            Err(refused) => self.settle(request, subject, Err(refused)),
         }
+    }
+
+    /// Writes down what came of a request, and answers it.
+    fn settle(
+        self: &Arc<Self>,
+        request: &IncomingRequest,
+        subject: &str,
+        result: Result<Value, Refusal>,
+    ) {
+        match result {
+            Ok(answer) => {
+                self.record_audit(&request.from_device_id, &request.op, subject, "allowed", "");
+                self.reply_ok(&request.request_id, answer);
+            }
+            Err((code, why)) => self.refuse(request, subject, code, &why),
+        }
+    }
+
+    fn refuse(&self, request: &IncomingRequest, subject: &str, code: &str, why: &str) {
+        self.record_audit(
+            &request.from_device_id,
+            &request.op,
+            subject,
+            "refused",
+            code,
+        );
+        self.reply_error(&request.request_id, code, why);
+    }
+
+    /// Answers a request once `work` is done. `answer_later` is for work that blocks.
+    fn answer_when(
+        self: &Arc<Self>,
+        request: &IncomingRequest,
+        subject: &str,
+        work: impl std::future::Future<Output = Result<Value, Refusal>> + Send + 'static,
+    ) -> Result<DispatchOutcome, Refusal> {
+        let (this, request, subject) = (self.clone(), request.clone(), subject.to_owned());
+        self.runtime.spawn(async move {
+            let result = work.await;
+            this.settle(&request, &subject, result);
+        });
+        Ok(DispatchOutcome::Async)
     }
 
     fn remember_jti(&self, jti: &str) -> bool {
@@ -1049,31 +1034,6 @@ impl RemoteControl {
 
     fn environment_path(&self) -> Option<PathBuf> {
         lock(&self.environment_path).clone()
-    }
-
-    pub(in crate::host) fn save_ledger_locked(
-        &self,
-        entries: &HashMap<String, RequestLedgerEntry>,
-    ) {
-        let stored = StoredLedger {
-            entries: entries.clone(),
-        };
-        let _ = crate::host::terminal::persist::io::save_json_to_path(&self.ledger_path, &stored);
-    }
-
-    pub(crate) fn complete_remote_turn_ledger(&self, request_id: &str, outcome: Value) {
-        let mut ledger = lock(&self.request_ledger);
-        if let Some(entry) = ledger.get_mut(request_id) {
-            entry.outcome = Some(outcome);
-            self.save_ledger_locked(&ledger);
-        }
-    }
-
-    pub(crate) fn rollback_remote_turn_ledger(&self, request_id: &str) {
-        let mut ledger = lock(&self.request_ledger);
-        if ledger.remove(request_id).is_some() {
-            self.save_ledger_locked(&ledger);
-        }
     }
 
     pub(crate) fn clear_answered_ask(&self, session: &str, ask_id: &str) {

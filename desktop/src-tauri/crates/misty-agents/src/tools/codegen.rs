@@ -17,6 +17,7 @@ use crate::tools::catalog::{
 };
 use crate::tools::input::input_schema;
 use crate::tools::permits::{Page, READ};
+use crate::tools::rights::{own_right, rule_rights};
 
 /// One generated output file relative to the workspace.
 #[derive(Debug, Clone)]
@@ -106,6 +107,9 @@ pub fn export_go_agentrules_tools() -> String {
                 fields.push(format!("Page: {}", go_page_const(page)));
                 fields.push(format!("Rule: {}", go_rule_expr(rule)));
             }
+            if let Some(right) = own_right(spec) {
+                fields.push(format!("Right: {right:?}"));
+            }
             if spec.speaks() {
                 fields.push("Speaks: true".to_owned());
             }
@@ -140,6 +144,8 @@ pub fn export_go_agentrules_tools() -> String {
     out.push_str("// Tool says which rule a tool of the app's tool server needs. A tool with no page needs no permit.\n");
     out.push_str("type Tool struct {\n");
     out.push_str("\tPage, Rule string\n");
+    out.push_str("\t// Right is what a permit calls it (internal/permit), where that isn't the right of its page's rule.\n");
+    out.push_str("\tRight string\n");
     out.push_str(
         "\t// Speaks holds for words that reach other people, which always wait for the owner.\n",
     );
@@ -167,6 +173,19 @@ pub fn export_go_agentrules_tools() -> String {
     }
     out.push_str("\treturn all\n");
     out.push_str("}()\n\n");
+    out.push_str("// ruleRights are the rights behind each page's rules.\n");
+    out.push_str("var ruleRights = map[[2]string]string{\n");
+    let named: Vec<_> = rule_rights()
+        .map(|(page, rule, right)| {
+            let key = format!("{{{}, {}}}:", go_page_const(page), go_rule_expr(rule));
+            (key, right)
+        })
+        .collect();
+    let widest = named.iter().map(|(key, _)| key.len()).max().unwrap_or(0);
+    for (key, right) in named {
+        out.push_str(&format!("\t{key:widest$} {right:?},\n"));
+    }
+    out.push_str("}\n\n");
     out.push_str("// FindTool answers what a tool needs, by its full name.\n");
     out.push_str("func FindTool(name string) (Tool, bool) {\n");
     out.push_str("\ttool, ok := tools[name]\n");

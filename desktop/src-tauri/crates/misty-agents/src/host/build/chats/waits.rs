@@ -3,18 +3,19 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde_json::{json, Value};
-use tokio::io::AsyncReadExt as _;
 use tokio::sync::watch;
 
 use super::{now, RemoteControl, TABLES};
+use crate::engine::lock;
+use crate::host::build::program::{self, End, Program};
 use crate::host::build::tools::ToolCall;
 use crate::host::build::OwnTurn;
+use crate::host::build::{rows, said};
 use crate::host::runs::wakes::{clip_text, WakeKind, WakeSources, WakeState};
 
 /// How many things one chat may wait for at once.
@@ -29,10 +30,6 @@ const KEPT_OUTPUT: usize = 48 * 1024;
 const TOLD_OUTPUT: usize = 1_100;
 const LISTED_OUTPUT: usize = 12_000;
 const MOST_NOTE: usize = 500;
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 /// The commands that run now, by the id of what waits for them. Sending `true` stops one.
 #[derive(Default)]
@@ -94,16 +91,12 @@ fn read_row(row: &Row<'_>) -> rusqlite::Result<Wait> {
 }
 
 fn select(db: &Connection, rest: &str, with: &[&dyn rusqlite::ToSql]) -> Result<Vec<Wait>, String> {
-    let mut read = db
-        .prepare(&format!(
-            "SELECT {COLUMNS} FROM build_chat_waits WHERE {rest}"
-        ))
-        .map_err(|error| error.to_string())?;
-    let rows = read
-        .query_map(with, read_row)
-        .map_err(|error| error.to_string())?;
-    rows.collect::<Result<_, _>>()
-        .map_err(|error| error.to_string())
+    rows(
+        db,
+        &format!("SELECT {COLUMNS} FROM build_chat_waits WHERE {rest}"),
+        with,
+        read_row,
+    )
 }
 
 fn open_waits(db: &Connection, account: &str, conversation: &str) -> Result<Vec<Wait>, String> {
@@ -160,20 +153,19 @@ pub(super) fn what_for(
 }
 
 pub(super) fn counts(db: &Connection, account: &str) -> Result<HashMap<String, usize>, String> {
-    let mut read = db
-        .prepare(
-            "SELECT conversation, COUNT(*) FROM build_chat_waits WHERE account = ?1 AND state = 'open'
+    let counted = rows(
+        db,
+        "SELECT conversation, COUNT(*) FROM build_chat_waits WHERE account = ?1 AND state = 'open'
              GROUP BY conversation",
-        )
-        .map_err(|error| error.to_string())?;
-    let rows = read
-        .query_map(params![account], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-        })
-        .map_err(|error| error.to_string())?;
-    rows.map(|row| row.map(|(id, count)| (id, usize::try_from(count).unwrap_or(0))))
-        .collect::<Result<_, _>>()
-        .map_err(|error| error.to_string())
+        params![account],
+        |row| {
+            Ok((
+                row.get(0)?,
+                usize::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
+            ))
+        },
+    )?;
+    Ok(counted.into_iter().collect())
 }
 
 struct NewWait<'a> {
@@ -247,14 +239,14 @@ fn insert(
             wait.kind,
             wait.note,
             wait.due_at,
-            serde_json::to_string(&wait.argv).map_err(|error| error.to_string())?,
+            serde_json::to_string(&wait.argv).map_err(said)?,
             wait.cwd,
             wait.other,
-            serde_json::to_string(&call.sources).map_err(|error| error.to_string())?,
+            serde_json::to_string(&call.sources).map_err(said)?,
             now()
         ],
     )
-    .map_err(|error| error.to_string())?;
+    .map_err(said)?;
     Ok(())
 }
 
@@ -458,36 +450,6 @@ struct Ended {
     stopped: bool,
 }
 
-impl Ended {
-    fn failed(how: String) -> Self {
-        Self {
-            how,
-            output: String::new(),
-            stopped: false,
-        }
-    }
-
-    fn with(exit: Option<i32>, timed_out: bool, seconds: u64, output: String) -> Self {
-        let how = if timed_out {
-            format!(
-                "was stopped because it took longer than {}",
-                spoken(seconds)
-            )
-        } else {
-            match exit {
-                Some(0) => "ended well (exit code 0)".to_owned(),
-                Some(code) => format!("failed (exit code {code})"),
-                None => "was ended from outside".to_owned(),
-            }
-        };
-        Self {
-            how,
-            output,
-            stopped: false,
-        }
-    }
-}
-
 fn spoken(seconds: u64) -> String {
     match seconds {
         0..=119 => format!("{seconds} seconds"),
@@ -496,123 +458,41 @@ fn spoken(seconds: u64) -> String {
     }
 }
 
-fn cleaned(output: &[u8]) -> String {
-    let text = String::from_utf8_lossy(output);
-    crate::engine::redact::redact_secrets(text.trim())
-}
-
-async fn asked_to_stop(stopped: &mut watch::Receiver<bool>) {
-    let _ = stopped.wait_for(|stop| *stop).await;
-}
-
-/// Reads both ends of a command together, so its errors stand where they happened.
-async fn keep_output(from: impl tokio::io::AsyncRead + Unpin, kept: Arc<Mutex<Vec<u8>>>) {
-    let mut from = from;
-    let mut chunk = vec![0_u8; 8192];
-    while let Ok(read) = from.read(&mut chunk).await {
-        if read == 0 {
-            break;
-        }
-        let mut kept = lock(&kept);
-        kept.extend_from_slice(&chunk[..read]);
-        if kept.len() > KEPT_OUTPUT * 2 {
-            let cut = kept.len() - KEPT_OUTPUT;
-            kept.drain(..cut);
-        }
-    }
-}
-
 async fn run_here(
     argv: &[String],
     folder: &Path,
     seconds: u64,
-    mut stopped: watch::Receiver<bool>,
+    stopped: watch::Receiver<bool>,
 ) -> Ended {
-    let mut command = tokio::process::Command::new(&argv[0]);
-    command
-        .args(&argv[1..])
-        .current_dir(folder)
-        .env_clear()
-        .envs(misty_core::run_env::run_env(
-            &[],
-            misty_core::project::search_path::search_path(),
-        ))
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    #[cfg(unix)]
-    command.process_group(0);
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ended::failed(format!("couldn't start: {} isn't installed here", argv[0]))
-        }
-        Err(error) => return Ended::failed(format!("couldn't start: {error}")),
+    let program = Program {
+        argv,
+        folder,
+        limit: Duration::from_secs(seconds),
+        keep: KEPT_OUTPUT,
+        is_check: false,
     };
-    let kept: Arc<Mutex<Vec<u8>>> = Arc::default();
-    let mut readers = tokio::task::JoinSet::new();
-    if let Some(out) = child.stdout.take() {
-        readers.spawn(keep_output(out, kept.clone()));
-    }
-    if let Some(errors) = child.stderr.take() {
-        readers.spawn(keep_output(errors, kept.clone()));
-    }
-    let (status, timed_out, stop) = tokio::select! {
-        status = child.wait() => (status.ok(), false, false),
-        () = tokio::time::sleep(Duration::from_secs(seconds)) => {
-            end(&mut child).await;
-            (None, true, false)
-        }
-        () = asked_to_stop(&mut stopped) => {
-            end(&mut child).await;
-            (None, false, true)
+    let (how, output, stopped) = match program::run(program, stopped).await {
+        Err(why) => (why, String::new(), false),
+        Ok(ran) => {
+            let how = match ran.end {
+                End::Exit(Some(0)) => "ended well (exit code 0)".to_owned(),
+                End::Exit(Some(code)) => format!("failed (exit code {code})"),
+                End::Exit(None) => "was ended from outside".to_owned(),
+                End::TimedOut => format!(
+                    "was stopped because it took longer than {}",
+                    spoken(seconds)
+                ),
+                End::Stopped => "was stopped".to_owned(),
+            };
+            let output = crate::engine::redact::redact_secrets(ran.output.trim());
+            (how, output, ran.end == End::Stopped)
         }
     };
-    // Something it left running may hold its output open, so this doesn't wait long.
-    let _ = tokio::time::timeout(Duration::from_millis(500), async {
-        while readers.join_next().await.is_some() {}
-    })
-    .await;
-    let output = {
-        let kept = lock(&kept);
-        cleaned(&kept[kept.len().saturating_sub(KEPT_OUTPUT)..])
-    };
-    if stop {
-        return Ended {
-            how: "was stopped".into(),
-            output,
-            stopped: true,
-        };
-    }
-    Ended::with(
-        status.and_then(|status| status.code()),
-        timed_out,
-        seconds,
+    Ended {
+        how,
         output,
-    )
-}
-
-async fn end(child: &mut tokio::process::Child) {
-    #[cfg(unix)]
-    if let Some(group) = child.id().and_then(|id| i32::try_from(id).ok()) {
-        // SAFETY: the command was started as the leader of a group of its own, and it hasn't been waited for yet.
-        unsafe {
-            libc::killpg(group, libc::SIGTERM);
-        }
-        let ended = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
-        // What it started may still run after it.
-        unsafe {
-            libc::killpg(group, libc::SIGKILL);
-        }
-        if ended.is_ok() {
-            return;
-        }
+        stopped,
     }
-    let _ = child.kill().await;
 }
 
 fn tail(text: &str, most: usize) -> String {
@@ -632,7 +512,7 @@ fn command_ended(control: &Arc<RemoteControl>, account: &str, id: &str, ended: &
             "UPDATE build_chat_waits SET result = ?3, output = ?4 WHERE account = ?1 AND id = ?2",
             params![account, id, ended.how, kept],
         )
-        .map_err(|error| error.to_string())?;
+        .map_err(said)?;
         // The one who stopped it knows already.
         if ended.stopped {
             return Ok(());
@@ -702,7 +582,7 @@ fn fire(
         "UPDATE build_chat_waits SET state = 'ended', ended_at = ?3 WHERE account = ?1 AND id = ?2 AND state = 'open'",
         params![account, wait.id, now()],
     )
-    .map_err(|error| error.to_string())?;
+    .map_err(said)?;
     super::changed(control, &wait.conversation);
     Ok(())
 }
@@ -800,7 +680,7 @@ pub(super) fn cancel(
              WHERE account = ?1 AND conversation = ?2 AND id = ?3 AND state = 'open'",
             params![account, conversation, id, now()],
         )
-        .map_err(|error| error.to_string())?;
+        .map_err(said)?;
     if changed == 0 {
         return Err("This chat doesn't wait for that any more.".into());
     }
@@ -817,19 +697,13 @@ pub(super) fn cancel_of_run(
     conversation: &str,
     run_id: &str,
 ) -> Result<(), String> {
-    let ids: Vec<String> = {
-        let mut read = db
-            .prepare(
-                "SELECT id FROM build_chat_waits
+    let ids: Vec<String> = rows(
+        db,
+        "SELECT id FROM build_chat_waits
                  WHERE account = ?1 AND conversation = ?2 AND run_id = ?3 AND state = 'open'",
-            )
-            .map_err(|error| error.to_string())?;
-        let rows = read
-            .query_map(params![account, conversation, run_id], |row| row.get(0))
-            .map_err(|error| error.to_string())?;
-        rows.collect::<Result<_, _>>()
-            .map_err(|error| error.to_string())?
-    };
+        params![account, conversation, run_id],
+        |row| row.get(0),
+    )?;
     for id in ids {
         cancel(control, db, account, conversation, &id)?;
     }
@@ -884,7 +758,7 @@ fn in_a_row(db: &Connection, account: &str, conversation: &str) -> Result<i64, S
     )
     .optional()
     .map(Option::unwrap_or_default)
-    .map_err(|error| error.to_string())
+    .map_err(said)
 }
 
 /// Counts the turns a chat took by itself since its owner last wrote.
@@ -904,6 +778,6 @@ pub(super) fn count_turn(
          ON CONFLICT (account, conversation) DO UPDATE SET turns = excluded.turns",
         params![account, conversation, turns],
     )
-    .map_err(|error| error.to_string())?;
+    .map_err(said)?;
     Ok(())
 }

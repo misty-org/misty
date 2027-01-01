@@ -47,18 +47,46 @@ pub const RIGHTS: &[(&str, Group)] = &[
     // What every member has today without a name for it.
     ("artifacts.read", See),
     ("tasks.read", See),
-    // A person's own computer and rules. The other tools of the catalog join here when runs carry permits.
+    // What agents do with their tools (`tools/rights.rs`). A person has all of it on their own things.
     ("agents.start", Run),
+    ("apps.see", See),
+    ("apps.use", Change),
+    ("automations.change", Change),
+    ("bots.ask", See),
+    ("bots.change", Change),
+    ("bots.read", See),
+    ("bots.write", Make),
+    ("calendar.change", Change),
+    ("calendar.read", See),
+    ("chats.read", See),
     ("commands.run", Run),
+    ("comments.write", Make),
     ("files.delete", Delete),
     ("files.read", See),
     ("files.write", Change),
+    ("forge.write", Share),
     ("git.push", Share),
     ("git.push_main", Manage),
+    ("hub.change", Manage),
+    ("hub.read", See),
+    ("memory.forget", Delete),
+    ("memory.read", See),
+    ("memory.write", Make),
     ("own_rules.change", Manage),
+    ("secrets.use", Run),
+    ("settings.change", Change),
+    ("settings.read", See),
+    ("sites.read", See),
+    ("sites.use", Change),
+    ("tasks.write", Change),
+    ("workspaces.edit", Change),
+    ("workspaces.push", Share),
+    ("workspaces.read", See),
+    ("workspaces.run", Run),
+    ("worktrees.change", Change),
 ];
 
-pub(super) fn group_of(right: &str) -> Option<Group> {
+pub(crate) fn group_of(right: &str) -> Option<Group> {
     RIGHTS
         .iter()
         .find_map(|(name, group)| (*name == right).then_some(*group))

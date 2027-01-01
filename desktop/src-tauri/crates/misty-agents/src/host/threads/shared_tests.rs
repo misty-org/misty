@@ -47,6 +47,8 @@ struct Server {
     lose_finish: bool,
     /// What the Space's rules for Work say about sending changes to the shared branch.
     push: &'static str,
+    /// What they say about starting an agent at all.
+    run: &'static str,
     heard: Vec<(String, Value)>,
 }
 
@@ -61,14 +63,14 @@ impl Server {
             return (200, json!({ "members": members }));
         }
         if path == "/spaces/space-1/permission-documents" {
-            let rules = json!({ "read": "yes", "change": { "run": "yes", "edit": "yes", "push": self.push } });
+            let rules = json!({ "read": "yes", "change": { "run": self.run, "edit": "yes", "push": self.push } });
             return (
                 200,
                 json!({ "documents": [{ "page": "work", "version": "1", "rules": rules }] }),
             );
         }
         if path == "/me/runs" {
-            let run = json!({ "id": body["id"], "root_run_id": body["id"], "depth": 0, "space_ids": body["space_ids"] });
+            let run = json!({ "id": body["id"], "root_run_id": body["id"], "depth": 0 });
             self.heard.push(("POST /me/runs".into(), body.clone()));
             return (200, json!({ "run": run, "pass": { "token": "mrp_test" } }));
         }
@@ -79,6 +81,12 @@ impl Server {
         if path == "/me/permission-documents" {
             let own = json!([{ "page": "work", "version": "0", "revision": 0, "rules": {} }]);
             return (200, json!({ "documents": own }));
+        }
+        // The owner is asked, and hasn't answered yet.
+        if path.starts_with("/me/bots/questions") {
+            self.heard.push((format!("{method} {path}"), body.clone()));
+            let id = body["id"].as_str().or(path.rsplit('/').next());
+            return (200, json!({ "id": id, "state": "open" }));
         }
         let Some(rest) = path.strip_prefix(AT) else {
             return (404, Value::Null);
@@ -258,6 +266,7 @@ impl World {
             removed: false,
             lose_finish: false,
             push: "yes",
+            run: "yes",
             heard: Vec::new(),
         }));
         let origin = serve(server.clone());
@@ -404,7 +413,7 @@ fn an_own_turn_goes_on_with_the_chat_and_is_saved_and_pushed() {
     assert_eq!(finish["document"]["run"]["id"], "turn-1");
     // It has a pass for this Space only, and its end is on the server too.
     let run = world.heard("POST /me/runs").remove(0);
-    assert_eq!(run["space_ids"], json!(["space-1"]));
+    assert_eq!(run["given"]["reach"]["space"]["these"], json!(["space-1"]));
     assert_eq!(run["session_id"], "shared-turn-turn-1");
     world.until("the run's end", |world| {
         world
@@ -555,6 +564,28 @@ fn a_canceled_turn_stops_and_still_saves_what_was_done() {
     assert_eq!(finish["state"], "canceled");
     assert_eq!(finish["commit"], world.pushed());
     assert!(git(&world.bare, &["ls-tree", "--name-only", BRANCH]).contains("part.txt"));
+}
+
+#[test]
+fn a_turn_that_waits_for_its_owners_yes_takes_no_worker_from_other_work() {
+    let world = World::new();
+    lock(&world.server).run = "ask";
+    world.wants("turn-1", "Add the file");
+    let taking = world.start();
+    world.until("the question", |world| {
+        !world.heard("POST /me/bots/questions").is_empty()
+    });
+    let free = world.remote.threads.workers.available_permits();
+    assert_eq!(free, super::super::WORKERS);
+    assert!(world.agent_heard().is_empty());
+    lock(&world.server).stop = true;
+    world.remote.handle_frame(
+        &json!({ "type": "event", "event": { "type": "shared_workspace", "space_id": "space-1",
+        "payload": { "workspace_id": "ws-1", "turn_id": "turn-1", "stop": true } } }),
+    );
+    world.end(taking);
+    assert_eq!(world.ticket("turn-1").unwrap().state, State::Stopped);
+    assert!(world.agent_heard().is_empty());
 }
 
 #[test]

@@ -372,6 +372,30 @@ fn after_a_crash_nothing_is_lost_and_nothing_runs_twice() {
 }
 
 #[test]
+fn what_a_crash_left_open_is_settled_once_the_database_can_be_read() {
+    let before = Queue::still(Arc::new(tempfile::tempdir().unwrap()));
+    before.leave("m1", "chat-1", "Hello");
+    before.leave("m2", "chat-1", "And then?");
+    let store = before.store();
+    store.set_state("m1", State::Running, "").unwrap();
+
+    // The program starts again, and something is in the way of its database.
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("misty.db")).unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let (remote, _, _) = device_fixture(dir.path(), &runtime, "http://127.0.0.1:9", "owner");
+    runtime.block_on(remote.threads.looked.notified());
+    assert!(remote.threads.store().is_err());
+
+    *lock(&remote.threads.store) = Some(store.clone());
+    remote.threads.poke();
+    runtime.block_on(remote.threads.looked.notified());
+    let state = |id: &str| store.get(id).unwrap().unwrap().state;
+    assert_eq!(state("m1"), State::Unknown);
+    assert_eq!(state("m2"), State::Waiting);
+}
+
+#[test]
 fn a_stop_that_a_crash_cut_short_is_still_a_stop() {
     let before = queue_without_workers();
     before.leave("a", "one", "never mind");

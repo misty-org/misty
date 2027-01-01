@@ -1,14 +1,16 @@
 //! The proof of each chat, kept on this computer.
 
 use std::path::PathBuf;
-use std::sync::PoisonError;
 
 use rusqlite::{params, Connection, OptionalExtension as _, Row};
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
 
 use super::super::{now, Caller, RemoteControl};
+use crate::host::build::{rows, said};
 use misty_core::files::fs;
+
+use crate::engine::lock;
 
 const TABLES: &str = "
 CREATE TABLE IF NOT EXISTS build_proof_checks (
@@ -28,10 +30,6 @@ CREATE TABLE IF NOT EXISTS build_proof_items (
 
 /// Older checks beyond this are forgotten, except those an item of the checklist names.
 const MOST_CHECKS: i64 = 40;
-
-fn plain(error: impl std::fmt::Display) -> String {
-    error.to_string()
-}
 
 #[derive(Clone, Debug)]
 pub(super) struct Check {
@@ -198,31 +196,20 @@ impl RemoteControl {
                 [],
             )
             .map(|_| ())
-            .map_err(plain)
+            .map_err(said)
     }
 
     pub(super) fn proof_of(&self, conversation: &str) -> Result<Proof, String> {
         let (db, account) = self.proof_db()?;
-        let mut checks = db
-            .prepare(
-                "SELECT id, kind, label, argv, cwd, state, exit_code, seconds, commit_id, tree, changed_files,
+        let checks = rows(&db, "SELECT id, kind, label, argv, cwd, state, exit_code, seconds, commit_id, tree, changed_files,
                  started_at FROM build_proof_checks WHERE account = ?1 AND conversation = ?2
-                 ORDER BY started_at DESC, rowid DESC",
-            )
-            .map_err(plain)?;
-        let checks = checks
-            .query_map(params![account, conversation], a_check)
-            .map_err(plain)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(plain)?;
-        let mut pictures = db
-            .prepare(
-                "SELECT id, label, media, bytes, file, tree, added_at FROM build_proof_pictures
+                 ORDER BY started_at DESC, rowid DESC", params![account, conversation], a_check)?;
+        let pictures = rows(
+            &db,
+            "SELECT id, label, media, bytes, file, tree, added_at FROM build_proof_pictures
                  WHERE account = ?1 AND conversation = ?2 ORDER BY added_at DESC, rowid DESC",
-            )
-            .map_err(plain)?;
-        let pictures = pictures
-            .query_map(params![account, conversation], |row| {
+            params![account, conversation],
+            |row| {
                 Ok(Picture {
                     id: row.get(0)?,
                     label: row.get(1)?,
@@ -232,18 +219,10 @@ impl RemoteControl {
                     tree: row.get(5)?,
                     added_at: row.get(6)?,
                 })
-            })
-            .map_err(plain)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(plain)?;
-        let mut items = db
-            .prepare(
-                "SELECT id, label, done, proof_ids, skipped, reviewed_at, added_at FROM build_proof_items
-                 WHERE account = ?1 AND conversation = ?2 ORDER BY added_at, rowid",
-            )
-            .map_err(plain)?;
-        let items = items
-            .query_map(params![account, conversation], |row| {
+            },
+        )?;
+        let items = rows(&db, "SELECT id, label, done, proof_ids, skipped, reviewed_at, added_at FROM build_proof_items
+                 WHERE account = ?1 AND conversation = ?2 ORDER BY added_at, rowid", params![account, conversation], |row| {
                 Ok(Item {
                     id: row.get(0)?,
                     label: row.get(1)?,
@@ -253,10 +232,7 @@ impl RemoteControl {
                     reviewed_at: row.get(5)?,
                     added_at: row.get(6)?,
                 })
-            })
-            .map_err(plain)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(plain)?;
+            })?;
         Ok(Proof {
             checks,
             pictures,
@@ -276,7 +252,7 @@ impl RemoteControl {
                 check.id,
                 check.kind,
                 check.label,
-                serde_json::to_string(&check.argv).map_err(plain)?,
+                serde_json::to_string(&check.argv).map_err(said)?,
                 check.cwd,
                 check.commit,
                 check.tree,
@@ -284,7 +260,7 @@ impl RemoteControl {
                 check.started_at
             ],
         )
-        .map_err(plain)?;
+        .map_err(said)?;
         db.execute(
             "DELETE FROM build_proof_checks WHERE account = ?1 AND conversation = ?2 AND state <> 'running'
              AND id NOT IN (SELECT id FROM build_proof_checks WHERE account = ?1 AND conversation = ?2
@@ -294,7 +270,7 @@ impl RemoteControl {
             params![account, conversation, MOST_CHECKS],
         )
         .map(|_| ())
-        .map_err(plain)
+        .map_err(said)
     }
 
     /// Writes the end of a command down once. A command that was stopped stays stopped.
@@ -314,7 +290,7 @@ impl RemoteControl {
             params![account, conversation, id, state, exit_code, seconds, output.0, output.1],
         )
         .map(|_| ())
-        .map_err(plain)
+        .map_err(said)
     }
 
     pub(super) fn check_output(
@@ -329,7 +305,7 @@ impl RemoteControl {
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
-        .map_err(plain)?
+        .map_err(said)?
         .ok_or_else(|| "That check isn't kept any more.".into())
     }
 
@@ -351,21 +327,16 @@ impl RemoteControl {
             ],
         )
         .map(|_| ())
-        .map_err(plain)
+        .map_err(said)
     }
 
     /// Keeps what an agent wrote into the checklist. Whatever changes about an item needs a new look by a person.
     pub(super) fn save_items(&self, conversation: &str, items: &[Item]) -> Result<(), String> {
-        let _one = self
-            .build
-            .proof
-            .writing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.build.proof.writing);
         let (mut db, account) = self.proof_db()?;
-        let all = db.transaction().map_err(plain)?;
+        let all = db.transaction().map_err(said)?;
         for item in items {
-            let proof_ids = serde_json::to_string(&item.proof_ids).map_err(plain)?;
+            let proof_ids = serde_json::to_string(&item.proof_ids).map_err(said)?;
             all.execute(
                 "INSERT INTO build_proof_items (account, conversation, id, label, done, proof_ids, skipped, added_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
@@ -385,9 +356,9 @@ impl RemoteControl {
                     item.added_at
                 ],
             )
-            .map_err(plain)?;
+            .map_err(said)?;
         }
-        all.commit().map_err(plain)
+        all.commit().map_err(said)
     }
 
     /// The only place that marks an item as looked at by a person.
@@ -398,19 +369,14 @@ impl RemoteControl {
         id: &str,
         reviewed: bool,
     ) -> Result<(), String> {
-        let _one = self
-            .build
-            .proof
-            .writing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.build.proof.writing);
         let (db, account) = self.proof_db()?;
         let changed = db
             .execute(
                 "UPDATE build_proof_items SET reviewed_at = ?4 WHERE account = ?1 AND conversation = ?2 AND id = ?3",
                 params![account, conversation, id, reviewed.then(now)],
             )
-            .map_err(plain)?;
+            .map_err(said)?;
         if changed == 0 {
             return Err("That item isn't on the checklist any more.".into());
         }
@@ -436,7 +402,7 @@ impl RemoteControl {
                 ),
                 params![account, conversation, id],
             )
-            .map_err(plain)?;
+            .map_err(said)?;
         }
         if let Some(picture) = picture {
             let file = self.pictures_folder(conversation)?.join(&picture.file);

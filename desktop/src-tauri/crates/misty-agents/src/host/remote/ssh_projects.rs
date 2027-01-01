@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use misty_core::protocol::remote::{
@@ -18,7 +18,9 @@ use misty_core::protocol::{
 use serde::Deserialize;
 use tokio::sync::{broadcast, mpsc, Mutex as AsyncMutex};
 
+use crate::engine::lock;
 use crate::host::clients::Clients;
+use crate::host::projects::project_bridge::split;
 use crate::host::projects::project_folders::Refusal;
 
 const SCHEME: &str = "ssh:";
@@ -32,10 +34,6 @@ const REQUEST_PART: usize = 512 * 1024;
 const MOST_TERMINALS: usize = 32;
 const RING_BYTES: usize = 1024 * 1024;
 const REDRAWN_LINES: usize = 2000;
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 /// `ssh:<name>:/path`, as the apps write it. A colon in the name is written as %3A.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -234,22 +232,6 @@ struct InParts {
     parts: usize,
 }
 
-/// Cuts text into parts that are sent one by one, never inside a character.
-fn parts_of(text: &str) -> Vec<String> {
-    let mut parts = Vec::new();
-    let mut rest = text;
-    while !rest.is_empty() {
-        let mut end = rest.len().min(REQUEST_PART);
-        while !rest.is_char_boundary(end) {
-            end -= 1;
-        }
-        let (part, after) = rest.split_at(end);
-        parts.push(part.to_owned());
-        rest = after;
-    }
-    parts
-}
-
 impl SshProjects {
     pub(crate) fn new(
         paths: SessionPaths,
@@ -338,7 +320,7 @@ impl SshProjects {
             ClientMessage::ProjectCall { root, request_json }
         } else {
             let transfer = crate::host::remote::remote_control::random_id("ssh_");
-            let parts = parts_of(&request_json);
+            let parts: Vec<&str> = split(&request_json, REQUEST_PART).collect();
             let total = parts.len();
             for (index, chunk) in parts.into_iter().enumerate() {
                 let transfer = transfer.clone();
@@ -346,7 +328,7 @@ impl SshProjects {
                     transfer,
                     index,
                     total,
-                    chunk,
+                    chunk: chunk.to_owned(),
                 };
                 server.ask(part, QUICK_TIMEOUT).await?;
             }
