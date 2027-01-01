@@ -37,6 +37,6 @@ Every change touching auth, Tauri commands, agent tools, browser pages, or Space
 
 ### Sandboxes, VMs & workflows
 - **Folder grants & outside access.** Agents access only granted folders or their worktrees; outside access always asks. Validate paths (`validate_folder`), reject `..`/leading dashes, run subprocesses with `GIT_TERMINAL_PROMPT=0` and fixed arg arrays (never `sh -c`).
-- **Bot lock & VMs.** Bot project work runs in its own clone/branch under OS lock (Seatbelt / Landlock+seccomp; Windows falls back to ordinary agent). Optional Linux VM (`misty-vm`, `~/.misty/machines/`) has no direct network (socket to `BotDoor`), no shared folders (copies in/out, never `.git`), no keys/CLIs inside, and pinned `msb`/`libkrunfw` hashes. Build chat VMs follow the same rules.
+- **Bot lock.** Bot project work runs in its own clone/branch under OS lock (Seatbelt / Landlock+seccomp; Windows falls back to ordinary agent).
 - **Workflows.** Run locally in `misty-agents` in isolated JS runtimes (no fs/timers, time/memory caps). Requests allow public IPs only (checked post-DNS and on redirect). Vault stores secrets; runs/UI see names only. No webhooks/inbound listeners.
 - **Space & server isolation.** Server enforces membership/roles on every route. Shared Build chats are view-only via separate routes with stricter cleaning. Bot replies in Spaces stay private drafts until owner approves. Setup wizard sends Cloudflare/Google secrets straight to the user's server over verified SSH without keeping copies.
