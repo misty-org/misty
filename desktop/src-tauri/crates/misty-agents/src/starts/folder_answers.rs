@@ -94,7 +94,7 @@ pub fn cannot_start(
         let (folder, _) = folders.closed.first()?;
         return Some(format!(
             "\u{201c}{}\u{201d} is closed to this agent, and {name} can't be kept out of it in Full \
-             access. Choose another mode, or change the folder in Hub, under Agents.",
+             access. Choose another mode, or change the folder in Hub, under Permits.",
             folder.display()
         ));
     }

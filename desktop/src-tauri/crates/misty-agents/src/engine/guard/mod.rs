@@ -68,12 +68,17 @@ pub async fn guard(act: &Act, place: &Place) -> Option<String> {
         Act::Command { text, cwd } => (text.clone(), cwd.as_deref()),
         Act::Delete { paths } => (format!("rm -rf -- {}", quoted(paths)), None),
     };
-    nah::holds(&text, cwd.unwrap_or(&place.folder), &place.env, &place.rules())
-        .await
-        .unwrap_or_else(|failed| {
-            tracing::warn!("the guard couldn't check a step: {failed}");
-            Some(FAILED.to_owned())
-        })
+    nah::holds(
+        &text,
+        cwd.unwrap_or(&place.folder),
+        &place.env,
+        &place.rules(),
+    )
+    .await
+    .unwrap_or_else(|failed| {
+        tracing::warn!("the guard couldn't check a step: {failed}");
+        Some(FAILED.to_owned())
+    })
 }
 
 /// Each word so that a shell reads it as one.
@@ -111,6 +116,31 @@ fn patched(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The files among nah's own settings that a tool would change. nah judges only commands, so they are asked about as one.
+fn in_nah(input: &Value) -> Vec<String> {
+    match input {
+        Value::String(text) => {
+            let lines: Vec<&str> = text.lines().collect();
+            let paths = match lines[..] {
+                [path] => vec![path],
+                _ => lines
+                    .iter()
+                    .filter_map(|line| line.strip_prefix("*** ")?.split_once(": "))
+                    .map(|(_, path)| path)
+                    .collect(),
+            };
+            let paths = paths.into_iter().map(str::trim);
+            paths
+                .filter(|path| path.split(['/', '\\']).any(|part| part == ".nah"))
+                .map(str::to_owned)
+                .collect()
+        }
+        Value::Array(items) => items.iter().flat_map(in_nah).collect(),
+        Value::Object(fields) => fields.values().flat_map(in_nah).collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// Reads a tool call of any engine. Nothing comes back for one that neither runs a command nor deletes a file.
 pub fn act_of(kind: RequestKind, tool: &str, input: &Value) -> Option<Act> {
     use crate::engine::providers::acp::client_policy::{removes, touches, Touches};
@@ -120,15 +150,16 @@ pub fn act_of(kind: RequestKind, tool: &str, input: &Value) -> Option<Act> {
         input
     };
     if tool == "apply_patch" && input["changes"].is_null() {
-        let paths = patched(&text_of(raw)?);
+        let mut paths = patched(&text_of(raw)?);
+        paths.extend(in_nah(raw));
         return (!paths.is_empty()).then_some(Act::Delete { paths });
     }
     if kind == RequestKind::FileChange {
         let changes = input["changes"].as_array().into_iter().flatten();
-        let mut paths: Vec<String> = changes
+        let deleted = changes
             .filter(|change| change["kind"] == "delete")
-            .filter_map(|change| change["path"].as_str().map(str::to_owned))
-            .collect();
+            .filter_map(|change| change["path"].as_str().map(str::to_owned));
+        let mut paths: Vec<String> = deleted.chain(in_nah(input)).collect();
         if input["kind"] == "delete" || removes(input) {
             if let Touches::Paths(touched) = touches(input) {
                 paths.extend(touched);

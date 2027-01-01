@@ -10,6 +10,7 @@ import {
   Palette,
   Scan,
   Shield,
+  ShieldCheck,
   SlidersHorizontal,
   UserCircle,
   type LucideIcon,
@@ -20,7 +21,7 @@ import type { SettingOwnership } from "./device-preferences/registry";
 import type { SettingsContentProps, SettingsSection } from "./settingsTypes";
 
 /** The parts of the Hub that are made of settings blocks. */
-export type HubSettingsArea = "agents" | "storage" | "git" | "health";
+export type HubSettingsArea = "agents" | "permits" | "storage" | "git" | "health";
 
 export type SettingsArea =
   | "profile"
@@ -51,6 +52,7 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   profile: { label: "Profile", icon: UserCircle, group: "Account" },
   security: { label: "Security", icon: Shield, group: "Account" },
   agents: { label: "Agents", icon: spaceIcons.agents, group: "Hub" },
+  permits: { label: "Permits", icon: ShieldCheck, group: "Hub" },
   storage: { label: "Storage", icon: HardDrive, group: "Hub" },
   git: { label: "Git", icon: GitBranch, group: "Hub" },
   health: { label: "Health", icon: Activity, group: "Hub" },
@@ -143,15 +145,15 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("agents", "agents-buddy", "Buddy"),
   section("agents", "voice-transcription", "Speech"),
   section("agents", "agents-behavior", undefined),
-  section("agents", "agents-permissions", "Limits", resource),
-  section("agents", "agents-approvals", "Approvals", resource),
-  section("agents", "agents-folders", "Shared folders", resource),
-  section("agents", "agents-lending", "Folder grants", resource),
-  section("agents", "agents-sandbox", undefined),
   section("agents", "bot-controls", "Bot controls", {
     owner: "resource",
     builtIn: () => import("./sections/BotControlsSection"),
   }),
+  section("permits", "agents-permissions", "Limits", resource),
+  section("permits", "agents-approvals", "Approvals", resource),
+  section("permits", "agents-folders", "Shared folders", resource),
+  section("permits", "agents-lending", "Folder grants", resource),
+  section("permits", "agents-sandbox", undefined),
 ];
 
 export const settingsRegistry: SettingsRegistryEntry[] = [];

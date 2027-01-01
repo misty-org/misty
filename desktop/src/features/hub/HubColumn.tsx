@@ -8,13 +8,7 @@ import type { HubSection as HubSectionId } from "@shared/lib/hubRoute";
 type SectionId = HubSectionId | DeviceSection | "server";
 
 /** Single clean header row for a Hub section pane. */
-export function HubHeader({
-  title,
-  children,
-}: {
-  title: string;
-  children?: ReactNode;
-}) {
+export function HubHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <>
       <FramedBar
@@ -79,15 +73,17 @@ export function HubColumn({
 export function HubSection({
   id,
   title,
+  description,
   children,
 }: {
   id: SectionId;
   title?: string;
+  description?: string;
   children: ReactNode;
 }) {
   const marks = { "data-settings-target": `page:${id}`, tabIndex: -1 };
   return title ? (
-    <TitledSettingsSection title={title} section={id} {...marks}>
+    <TitledSettingsSection title={title} description={description} section={id} {...marks}>
       {children}
     </TitledSettingsSection>
   ) : (

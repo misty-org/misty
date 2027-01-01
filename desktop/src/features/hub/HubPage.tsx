@@ -12,6 +12,7 @@ import { HubAgents } from "./HubAgents";
 import { HubHeader } from "./HubColumn";
 import { HubDevices } from "./HubDevices";
 import { HubExtensions } from "./HubExtensions";
+import { HubPermits } from "./HubPermits";
 import { HubServer } from "./HubServer";
 import { HubSettings } from "./HubSettings";
 import { HubSidebar } from "./HubSidebar";
@@ -21,6 +22,7 @@ import { hubPlace, type ExtensionView } from "./hubParts";
 const partTitles: Record<HubPart, string> = {
   extensions: "Extensions",
   agents: "Agents",
+  permits: "Permits",
   devices: "Devices",
   storage: "Storage",
   git: "Git",
@@ -28,7 +30,7 @@ const partTitles: Record<HubPart, string> = {
   health: "Health",
 };
 
-/** Everything the person's work runs on and with: extensions, agents, devices, storage, Git, the server and how it all does. */
+/** Everything the person's work runs on and with: extensions, agents and their permits, devices, storage, Git, the server and how it all does. */
 export function HubPage({ scope: _scope, route }: { scope: string; route: string }) {
   const navigate = useNavigate();
   const devices = useHubDevices();
@@ -69,6 +71,13 @@ export function HubPage({ scope: _scope, route }: { scope: string; route: string
         ) : (
           <HubAgents at={at} row={row} />
         )}
+      </>
+    );
+  } else if (part === "permits") {
+    body = (
+      <>
+        <HubHeader title={partTitles.permits} />
+        <HubPermits at={at} row={row} />
       </>
     );
   } else if (part === "devices") {

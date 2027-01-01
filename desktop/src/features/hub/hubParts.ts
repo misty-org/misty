@@ -11,6 +11,7 @@ import {
   Plug,
   Puzzle,
   Server,
+  ShieldCheck,
 } from "lucide-react";
 import type { ChoiceGroupOption } from "@misty-ui/desktop";
 import { hubTabs, type HubTab } from "@misty/agent-kit/extensions/extensionItems";
@@ -19,6 +20,7 @@ import { hubSections, isHubSection, type HubPart, type HubSection } from "@share
 export const hubParts: readonly ChoiceGroupOption<HubPart>[] = [
   { value: "extensions", label: "Extensions", icon: Puzzle },
   { value: "agents", label: "Agents", icon: Bot },
+  { value: "permits", label: "Permits", icon: ShieldCheck },
   { value: "devices", label: "Devices", icon: Laptop },
   { value: "storage", label: "Storage", icon: HardDrive },
   { value: "git", label: "Git", icon: GitBranch },

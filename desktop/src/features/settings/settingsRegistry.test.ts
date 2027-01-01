@@ -66,8 +66,8 @@ describe("settings routing", () => {
       else expect(part, entry.id).toBe(entry.area);
     }
   });
-  it("finds what agents may do in folders under Agents", () => {
-    expect(settingsPage("agents-lending")?.area).toBe("agents");
+  it("finds what agents may do in folders under Permits", () => {
+    expect(settingsPage("agents-lending")?.area).toBe("permits");
     for (const words of ["agent access", "folder grants"])
       expect(searchSettings(words).some((item) => item.page === "agents-lending")).toBe(true);
   });

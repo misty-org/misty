@@ -5,10 +5,7 @@ import { useBotsStore } from "@features/agents/sessions";
 import { isPrivateAudience, useSpaceConversationList, type Space } from "@features/spaces";
 import type { OpenPage } from "@misty/agent-kit/runs/openPage";
 import { engineName } from "@misty/agent-kit/engines/engineNames";
-import {
-  buildThreadRouteId,
-  useBuildThreads,
-} from "@features/build/buildThreads";
+import { buildThreadRouteId, useBuildThreads } from "@features/build/buildThreads";
 import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import type { RailSection } from "@app/shell/pageDestinations";
 import { useBuddyPanel } from "./buddyPanelStore";
@@ -17,6 +14,7 @@ const SECTION_LABELS: Record<string, string> = { ...PAGE_NAMES, skills: "Hub", m
 
 const HUB_PART_LABELS: Record<string, string> = {
   agents: "Agents",
+  permits: "Permits",
   skills: "Skills",
   mcp: "MCP",
   devices: "Computers",

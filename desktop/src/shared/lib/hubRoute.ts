@@ -1,6 +1,14 @@
 import { requestOpenRoute } from "./openRoute";
 
-export type HubPart = "extensions" | "agents" | "devices" | "storage" | "git" | "server" | "health";
+export type HubPart =
+  | "extensions"
+  | "agents"
+  | "permits"
+  | "devices"
+  | "storage"
+  | "git"
+  | "server"
+  | "health";
 
 /** Each section of the Hub, by the name links know it by, and the part that holds it. */
 export const hubSections = {
@@ -12,11 +20,13 @@ export const hubSections = {
   "agents-buddy": "agents",
   "voice-transcription": "agents",
   "agents-behavior": "agents",
-  "agents-permissions": "agents",
-  "agents-approvals": "agents",
-  "agents-folders": "agents",
-  "agents-lending": "agents",
-  "agents-sandbox": "agents",
+  "agents-guard": "permits",
+  "agents-pages": "permits",
+  "agents-permissions": "permits",
+  "agents-approvals": "permits",
+  "agents-folders": "permits",
+  "agents-lending": "permits",
+  "agents-sandbox": "permits",
   "bot-controls": "agents",
   connections: "devices",
   access: "devices",

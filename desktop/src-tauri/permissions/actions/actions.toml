@@ -405,6 +405,8 @@ permissions = [
 identifier = "action-sandbox"
 description = "See and change what Misty is allowed to reach"
 permissions = [
+  "allow-guard-rule-set",
+  "allow-guard-rules-list",
   "allow-sandbox-permission-set",
   "allow-sandbox-permissions-list",
 ]

@@ -29,6 +29,18 @@ export const hubCatalog: readonly HubCatalogEntry[] = [
     keywords: ["api key", "provider", "custom models", "base url", "codex home"],
   },
   {
+    key: "permits.guard",
+    label: "Always ask first",
+    section: "agents-guard",
+    keywords: ["permits", "guard", "nah", "destructive commands", "git reset", "force push"],
+  },
+  {
+    key: "permits.pages",
+    label: "What agents may do on each page",
+    section: "agents-pages",
+    keywords: ["permits", "agent rules", "read", "change", "share outside"],
+  },
+  {
     key: "integrations.mcp",
     label: "MCP servers",
     section: "mcp-servers",

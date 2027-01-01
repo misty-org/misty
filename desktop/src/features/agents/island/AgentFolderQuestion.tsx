@@ -62,7 +62,7 @@ function FolderQuestionCard({ question }: { question: FolderQuestion }) {
             <span className="block">{question.path}</span>
             <span className="block">
               {question.change ? "This lets it read them too. " : ""}
-              Misty remembers your answer. Change it in Hub, Agents.
+              Misty remembers your answer. Change it in Hub, Permits.
             </span>
           </>
         }

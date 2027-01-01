@@ -175,7 +175,15 @@ async fn calls_of_every_engine_are_read() {
         "*** Begin Patch\n*** Delete File: {}\n*** End Patch",
         documents.display()
     );
+    let nah = world.home().join(".nah/built-ins.json");
+    let nah_patch = format!(
+        "*** Begin Patch\n*** Update File: {}\n*** End Patch",
+        nah.display()
+    );
+    let change = RequestKind::FileChange;
     let command = RequestKind::Command;
+    let note = json!({ "file_path": "nah.md", "content": "about .nah\nand more" });
+    assert_eq!(act_of(change, "Write", &note), None);
     for (kind, tool, input, holds) in [
         (
             command,
@@ -202,6 +210,30 @@ async fn calls_of_every_engine_are_read() {
             true,
         ),
         (command, "apply_patch", json!({ "command": patch }), true),
+        (
+            command,
+            "apply_patch",
+            json!({ "command": nah_patch }),
+            true,
+        ),
+        (
+            change,
+            "Write",
+            json!({ "file_path": nah, "content": "{}" }),
+            true,
+        ),
+        (
+            change,
+            "edit",
+            json!({ "changes": [{ "path": nah, "kind": "update" }] }),
+            true,
+        ),
+        (
+            change,
+            "edit",
+            json!({ "kind": "edit", "locations": [{ "path": nah }] }),
+            true,
+        ),
         (
             RequestKind::FileChange,
             "apply_patch",

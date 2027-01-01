@@ -8,6 +8,7 @@ export { MistyMarkdown } from "./runs/markdown/MistyMarkdown";
 export { AgentFoldersSection, AgentPermissionsSection } from "./settings/FeatureSections";
 export { AgentGrantsSection } from "./settings/AgentGrantsSection";
 export { FoldersSection } from "./settings/FoldersSection";
+export { GuardSection } from "./settings/GuardSection";
 export { SandboxPermissionsSection } from "./settings/SandboxPermissionsSection";
 export {
   useAwakeStatus,

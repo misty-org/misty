@@ -181,7 +181,7 @@ pub async fn space_folder_grant(
     app.dialog()
         .message(format!(
             "Agents you start in \u{201c}{}\u{201d} will be able to read and change its files. \
-             You can remove it in Hub, under Agents.",
+             You can remove it in Hub, under Permits.",
             folder.display()
         ))
         .title("Allow folder")

@@ -41,6 +41,7 @@ vi.mock("./hubDevice", async (original) => ({
   useHubDevices: () => hub.devices,
 }));
 vi.mock("./HubAgents", () => ({ HubAgents: ({ at }: { at?: string }) => <p>Agents {at}</p> }));
+vi.mock("./HubPermits", () => ({ HubPermits: ({ at }: { at?: string }) => <p>Permits {at}</p> }));
 vi.mock("./HubSettings", () => ({
   HubSettings: ({ area }: { area: string }) => <p>Settings {area}</p>,
 }));

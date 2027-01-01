@@ -75,9 +75,44 @@ pub async fn guard_rules_list(webview: Webview) -> Result<Vec<guard::Switch>, St
 }
 
 #[tauri::command]
-pub async fn guard_rule_set(webview: Webview, id: String, on: bool) -> Result<(), String> {
+pub async fn guard_rule_set(
+    app: tauri::AppHandle,
+    webview: Webview,
+    id: String,
+    on: bool,
+) -> Result<(), String> {
     require_person_window(&webview)?;
+    if !on {
+        person_agrees(&app).await?;
+    }
     guard::Rules::default()
         .set(&id, on)
         .map_err(|error| error.to_string())
+}
+
+/// An agent that works on the screen could press the switch, so the computer itself asks the person.
+#[cfg(target_os = "macos")]
+async fn person_agrees(_: &tauri::AppHandle) -> Result<(), String> {
+    crate::devices::biometrics::authenticate("let agents do this without asking").await
+}
+
+#[cfg(not(target_os = "macos"))]
+async fn person_agrees(app: &tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let (send, receive) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .message("Agents on this computer will do this without asking you first.")
+        .title("Stop asking")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Stop asking".to_owned(),
+            "Cancel".to_owned(),
+        ))
+        .show(move |answer| {
+            let _ = send.send(answer);
+        });
+    match receive.await {
+        Ok(true) => Ok(()),
+        _ => Err("Nothing was changed.".to_owned()),
+    }
 }

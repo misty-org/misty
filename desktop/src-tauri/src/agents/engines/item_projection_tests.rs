@@ -2,7 +2,7 @@ use misty_agents::engine::harness::{RequestAnswer, TurnInput};
 use misty_agents::engine::approvals::ApprovalDecision;
 use misty_agents::engine::providers::claude::translate::{Effect, State};
 use misty_agents::engine::gate::GateVerdict;
-use misty_agents::engine::items::InputIntent;
+use misty_agents::engine::items::{InputIntent, ItemBody};
 use misty_agents::engine::{RequestId, ThreadId, TurnId};
 use serde_json::Value;
 
@@ -21,6 +21,8 @@ struct Played {
     state: State,
     projector: Projector,
     payloads: Vec<Payload>,
+    /// What the person was last asked.
+    request: Option<RequestId>,
 }
 
 impl Played {
@@ -29,6 +31,7 @@ impl Played {
             state: State::new(ThreadId::from("thread"), None),
             projector: Projector::default(),
             payloads: Vec::new(),
+            request: None,
         }
     }
 
@@ -50,7 +53,14 @@ impl Played {
         let mut gate = None;
         for effect in effects {
             match effect {
-                Effect::Out(output) => self.payloads.extend(self.projector.project(&output)),
+                Effect::Out(output) => {
+                    if let Some(ItemBody::ApprovalRequest { request_id, .. }) =
+                        output.item().map(|item| &item.body)
+                    {
+                        self.request = Some(request_id.clone());
+                    }
+                    self.payloads.extend(self.projector.project(&output));
+                }
                 Effect::Gate { native, .. } => gate = Some(native),
                 _ => {}
             }
@@ -121,11 +131,8 @@ fn a_command_and_its_approval_project_to_tool_rows() {
         .iter()
         .position(|frame| frame["type"] == "control_request")
         .unwrap();
-    let native = played.play(&frames[..=asked_at], true).expect("an ask");
-    let request = played
-        .state
-        .request_for_native(&native)
-        .expect("a request id");
+    played.play(&frames[..=asked_at], true).expect("an ask");
+    let request = played.request.clone().expect("a request id");
     let answered = played
         .state
         .answer(
