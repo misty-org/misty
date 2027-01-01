@@ -489,6 +489,8 @@ fn stop_all_bots_and_bot_scratch_folder_work_offline_without_first_open_folder_f
     use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
+    use crate::tools::{BotCardScope, PermissionMode};
+
     let dir = tempfile::tempdir().unwrap();
     let cli = dir.path().join("fake-claude-sleep");
     std::fs::write(
@@ -503,7 +505,7 @@ sleep 30
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
+    let (remote, settings, _clients, _rx) = harness(dir.path(), &runtime);
     remote.set_binary_override(Some(cli));
     remote
         .providers
@@ -522,34 +524,59 @@ sleep 30
         })
         .unwrap();
 
-    let phone = ProofKey::generate().unwrap();
-    remote
-        .trust(
-            "dev-phone".to_owned(),
-            phone.thumbprint().to_owned(),
-            phone.thumbprint().to_owned(),
-        )
-        .unwrap();
-
-    // Start a Bot turn with NO location and NO open folders -> gets isolated scratch bots/<bot>/<job>!
-    let mut start = signed_frame(
-        &phone,
-        "req_scratch_00000001",
-        "dev-phone",
-        "dev-computer",
-        "remote.turn.start",
-        json!({
-            "request_id": "idem-scratch-1",
-            "session": "bot-scratch",
-            "run_id": "job-scratch-1",
-            "provider": "claude",
-            "prompt": "Work in isolation",
-        }),
-    );
-    start["two_factor_verified"] = json!(true);
-    remote.handle_frame(&start);
-    let ack = next_frame(&runtime, &mut rx);
-    assert_eq!(ack["ok"], true, "{ack}");
+    let start = |run: &str, prompt: &str| {
+        let params = RemoteTurnStartParams {
+            session: "bot-scratch".into(),
+            run_id: run.into(),
+            request_id: run.into(),
+            client_message_id: run.into(),
+            provider: "claude".into(),
+            model: None,
+            effort: None,
+            location: None,
+            instructions: None,
+            approval_policy: Some("supervised".into()),
+            prompt: prompt.into(),
+            prompt_prefix: None,
+            attachments: Vec::new(),
+            files: Vec::new(),
+            sender: remote.owner_actor_id("dev-phone"),
+            owner_client: REMOTE_ENGINE_CLIENT,
+            host_label: computer_name(),
+            approved_here: false,
+            verified_card: Some(crate::host::bots::bot_card::VerifiedBotCard {
+                bot_id: "bot-scratch".into(),
+                name: "Scout".into(),
+                thread_id: "bot-scratch".into(),
+                default_device_id: None,
+                card_version: 1,
+                provider: "claude".into(),
+                model: None,
+                instructions: None,
+                permission_mode: PermissionMode::Ask,
+                scope: BotCardScope::default(),
+                spec: Default::default(),
+                daily_minutes_limit: 60,
+                daily_usd_limit_cents: 500,
+                signer_jkt: "jkt".into(),
+            }),
+            origin_kind: "user".into(),
+        };
+        runtime.block_on(async {
+            match remote
+                .start_bot_turn_with_extra(params, BotTurnExtra::default())
+                .await?
+            {
+                RemoteTurnStartResult::Dispatched { fut, .. } => fut
+                    .await
+                    .map(drop)
+                    .map_err(|why| ("failed", why.to_string())),
+                RemoteTurnStartResult::Replayed => Ok(()),
+            }
+        })
+    };
+    // Without a location and without open folders, a Bot gets a scratch folder of its own.
+    start("job-scratch-1", "Work in isolation").unwrap();
     assert!(dir.path().join("bots/bot-scratch/job-scratch-1").is_dir());
 
     // Emergency Stop All Bots works even when server is unreachable, bumps epoch, and stops active runs!
@@ -558,151 +585,11 @@ sleep 30
     assert_eq!(summary["stop_all_bots_epoch"], 1);
     assert!(remote.device_trust.bots_halted());
 
-    // Subsequent Bot starts are refused while halted.
-    let mut after_halt = signed_frame(
-        &phone,
-        "req_scratch_00000002",
-        "dev-phone",
-        "dev-computer",
-        "remote.turn.start",
-        json!({
-            "request_id": "idem-scratch-2",
-            "session": "bot-scratch",
-            "provider": "claude",
-            "prompt": "Should be refused",
-        }),
-    );
-    after_halt["two_factor_verified"] = json!(true);
-    remote.handle_frame(&after_halt);
-    let refused = next_frame(&runtime, &mut rx);
-    assert_eq!(refused["ok"], false);
-    assert_eq!(refused["error"]["code"], "bots_halted");
+    // No Bot starts while they are stopped.
+    let refused = start("job-scratch-2", "Should be refused");
+    assert_eq!(refused.unwrap_err().0, "bots_halted");
 
     let _ = runtime.block_on(remote.engines.close("bot-scratch"));
-    std::thread::sleep(Duration::from_millis(50));
-}
-
-#[cfg(unix)]
-#[test]
-fn remote_turn_start_and_answer_lifecycle_idempotency_and_honest_cross_device_stop() {
-    use std::os::unix::fs::PermissionsExt;
-    use std::time::Duration;
-
-    let dir = tempfile::tempdir().unwrap();
-    let granted = dir.path().join("granted-work");
-    let ungranted = dir.path().join("ungranted-work");
-    std::fs::create_dir_all(&granted).unwrap();
-    std::fs::create_dir_all(&ungranted).unwrap();
-
-    let fake_bin = dir.path().join("fake-claude");
-    std::fs::write(
-        &fake_bin,
-        r#"#!/bin/sh
-read line
-printf '%s\n' "$line" >> "$PWD/received_turns.log"
-echo '{"type":"system","subtype":"init","session_id":"sess-remote","model":"haiku","tools":[],"mcp_servers":[]}'
-echo '{"type":"control_request","request_id":"ask-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"echo hi","description":"Echo"},"tool_use_id":"toolu_1","display_name":"Bash"}}'
-read answer
-printf '%s\n' "$answer" > "$PWD/answered.log"
-echo '{"type":"result","subtype":"success","is_error":false,"result":"done","session_id":"sess-remote","usage":{"input_tokens":1,"output_tokens":1}}'
-cat > /dev/null
-"#,
-    )
-    .unwrap();
-    std::fs::set_permissions(&fake_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-    let granted_canon = std::fs::canonicalize(&granted).unwrap();
-    let runtime = tokio::runtime::Runtime::new().unwrap();
-    let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
-    use_test_agent(&remote, dir.path(), &granted_canon, fake_bin);
-    settings
-        .apply(HostSettingsPatch {
-            remote_control: Some(true),
-            ..Default::default()
-        })
-        .unwrap();
-
-    let phone = ProofKey::generate().unwrap();
-    let laptop = ProofKey::generate().unwrap();
-    remote
-        .trust(
-            "dev-phone".to_owned(),
-            phone.thumbprint().to_owned(),
-            phone.thumbprint().to_owned(),
-        )
-        .unwrap();
-    remote
-        .trust(
-            "dev-laptop".to_owned(),
-            laptop.thumbprint().to_owned(),
-            laptop.thumbprint().to_owned(),
-        )
-        .unwrap();
-
-    // 1. Ungranted folder rejected cleanly.
-    let mut bad_folder = signed_frame(
-        &phone,
-        "req_bad_folder_00001",
-        "dev-phone",
-        "dev-computer",
-        "remote.turn.start",
-        json!({
-            "request_id": "idem-bad",
-            "session": "remote-sess-1",
-            "provider": "claude",
-            "location": ungranted.to_string_lossy(),
-            "prompt": "hello",
-        }),
-    );
-    bad_folder["two_factor_verified"] = json!(true);
-    remote.handle_frame(&bad_folder);
-    let denied = next_frame(&runtime, &mut rx);
-    assert_eq!(denied["ok"], false);
-    assert_eq!(denied["error"]["code"], "denied");
-
-    // 2. Valid start succeeds and attaches real MCP config + lockdown.
-    let mut start_req = signed_frame(
-        &phone,
-        "req_start_0000000001",
-        "dev-phone",
-        "dev-computer",
-        "remote.turn.start",
-        json!({
-            "request_id": "idem-turn-1",
-            "session": "remote-sess-1",
-            "run_id": "run-remote-1",
-            "provider": "claude",
-            "location": granted_canon.to_string_lossy(),
-            "approval_policy": "accept_edits",
-            "prompt": "say hello",
-        }),
-    );
-    start_req["two_factor_verified"] = json!(true);
-    remote.handle_frame(&start_req);
-    let ack = next_frame(&runtime, &mut rx);
-    assert_eq!(ack["ok"], true, "unexpected reply: {ack}");
-    assert_eq!(ack["result"]["outcome"], "started");
-
-    // 3. Another confirmed device of the SAME owner (`dev-laptop`) can honestly Stop the turn!
-    let stop_from_laptop = signed_frame(
-        &laptop,
-        "req_stop_laptop_0001",
-        "dev-laptop",
-        "dev-computer",
-        "turn.stop",
-        json!({
-            "session": "remote-sess-1",
-            "force": true,
-        }),
-    );
-    remote.handle_frame(&stop_from_laptop);
-    let stopped = next_frame(&runtime, &mut rx);
-    assert_eq!(stopped["ok"], true, "{stopped}");
-    assert_eq!(stopped["result"]["confirmed"], true);
-
-    runtime
-        .block_on(remote.engines.close("remote-sess-1"))
-        .unwrap();
     std::thread::sleep(Duration::from_millis(50));
 }
 
@@ -1318,6 +1205,129 @@ fn stop_from_another_device_holds_the_next_message_as_stop_in_the_app_does() {
     assert_eq!(queue.heard().len(), 2);
 }
 
+/// One that came from another device, with the folder open to the owner's devices and the device confirmed.
+#[cfg(unix)]
+struct FromLaptop {
+    key: ProofKey,
+}
+
+#[cfg(unix)]
+impl FromLaptop {
+    fn to(queue: &crate::host::threads::tests::Queue) -> Self {
+        let key = ProofKey::generate().unwrap();
+        let laptop = Self { key };
+        queue
+            .remote
+            .settings
+            .apply(HostSettingsPatch {
+                remote_control: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+        let work = std::fs::canonicalize(queue.dir.path().join("work")).unwrap();
+        queue
+            .remote
+            .project_bridge
+            .folders
+            .link(vec![work], None)
+            .unwrap();
+        laptop.is_confirmed(queue);
+        laptop
+    }
+
+    fn is_confirmed(&self, queue: &crate::host::threads::tests::Queue) {
+        let key = self.key.thumbprint().to_owned();
+        queue
+            .remote
+            .trust("dev-laptop".into(), key.clone(), key)
+            .unwrap();
+    }
+
+    fn says(&self, queue: &crate::host::threads::tests::Queue, run: &str, text: &str) -> Value {
+        let request = IncomingRequest {
+            request_id: format!("req-{run}"),
+            from_device_id: "dev-laptop".into(),
+            from_jkt: self.key.thumbprint().into(),
+            op: "remote.turn.start".into(),
+            args: json!({
+                "project": true, "session": "one", "run_id": run, "provider": "claude",
+                "location": std::fs::canonicalize(queue.dir.path().join("work")).unwrap(),
+                "approval_policy": "accept-edits", "prompt": text,
+            }),
+            proof: String::new(),
+            two_factor_verified: true,
+        };
+        queue.remote.start_project_turn(&request).unwrap()
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_message_from_another_computer_is_saved_waits_survives_a_crash_and_is_held_by_stop() {
+    use crate::host::threads::tests::{queue_without_workers, Queue};
+
+    // It is in the queue before anything starts, with who sent it and from where, and only once.
+    let before = queue_without_workers();
+    let laptop = FromLaptop::to(&before);
+    assert_eq!(laptop.says(&before, "a", "first")["outcome"], "started");
+    assert_eq!(laptop.says(&before, "b", "second")["outcome"], "waiting");
+    assert_eq!(laptop.says(&before, "a", "first")["run_id"], "a");
+    let saved = before.ticket("a");
+    assert_eq!(saved["state"], "waiting");
+    assert_eq!(saved["device"], "dev-laptop");
+    assert_eq!(saved["startedBy"], "person");
+    assert_eq!(saved["writtenBy"]["human"], "owner");
+    assert!(before.heard().is_empty());
+    let dir = before.dir.clone();
+    drop(before);
+
+    // After a crash both still run, in order.
+    let after = Queue::still(dir);
+    let laptop = FromLaptop::to(&after);
+    after.gets_workers();
+    after.until_state("b", "done");
+    let heard = after.heard();
+    assert_eq!(heard.len(), 2, "{heard:?}");
+    assert!(heard[0].contains("first") && heard[1].contains("second"));
+
+    // Stop holds what waits behind it, and the owner's next word goes on with it.
+    laptop.says(&after, "c", "take your time");
+    laptop.says(&after, "d", "behind it");
+    after.until_state("c", "running");
+    let stop = IncomingRequest {
+        request_id: "req-stop".into(),
+        from_device_id: "dev-laptop".into(),
+        from_jkt: laptop.key.thumbprint().into(),
+        op: "turn.stop".into(),
+        args: json!({ "run_id": "c" }),
+        proof: String::new(),
+        two_factor_verified: true,
+    };
+    {
+        let _entered = after.runtime.enter();
+        assert!(after.remote.dispatch(&stop, "").is_ok());
+    }
+    after.until_state("c", "stopped");
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert_eq!(after.ticket("d")["state"], "waiting");
+    assert_eq!(after.ticket("d")["held"], "paused");
+    assert_eq!(after.heard().len(), 3);
+
+    // A device that was removed while its message waited gets nothing done here.
+    after
+        .remote
+        .device_trust
+        .revoke_device_local("dev-laptop")
+        .unwrap();
+    after.ask(json!({ "ask": "hold", "thread": "one", "held": false }));
+    after.until_state("d", "failed");
+    assert!(after.ticket("d")["why"]
+        .as_str()
+        .unwrap()
+        .contains("isn't one of yours"));
+    assert_eq!(after.heard().len(), 3);
+}
+
 fn encoded(key: &ProofKey) -> String {
     use base64::Engine as _;
     base64::engine::general_purpose::STANDARD_NO_PAD.encode(key.secret().as_slice())
@@ -1522,7 +1532,9 @@ while [ $# -gt 0 ]; do
     shift
   fi
 done
-read line
+while read -r line; do
+  case "$line" in *'"type":"user"'*) break ;; esac
+done
 printf '%s\n' "$line" > "$PWD/woken_prompt.jsonl"
 if [ -n "$MCP_CFG" ]; then
   python3 - "$MCP_CFG" "$PWD" <<'PY'

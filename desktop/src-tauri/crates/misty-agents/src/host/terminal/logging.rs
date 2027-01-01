@@ -6,6 +6,10 @@ use std::sync::{Arc, Mutex};
 use tracing_subscriber::fmt::writer::MakeWriter;
 use tracing_subscriber::EnvFilter;
 
+/// What is written down when `MISTY_HOST_LOG` asks for nothing else. The crate's name comes from the build, so a new name
+/// can't empty the log again. Never log what people or agents wrote, answers of programs, or secrets at this level.
+const LOGGED: &str = concat!(env!("CARGO_CRATE_NAME"), "::host=info");
+
 const DEFAULT_MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
 const DEFAULT_RETAINED_LOG_FILES: usize = 4;
 
@@ -20,7 +24,7 @@ pub(crate) fn init_file_logging(file_name: &str) {
     };
 
     let filter =
-        EnvFilter::try_from_env("MISTY_HOST_LOG").unwrap_or_else(|_| EnvFilter::new("host=info"));
+        EnvFilter::try_from_env("MISTY_HOST_LOG").unwrap_or_else(|_| EnvFilter::new(LOGGED));
 
     let _ = tracing_subscriber::fmt()
         .with_env_filter(filter)
@@ -224,6 +228,13 @@ fn rotated_log_path(path: &Path, index: usize) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_the_host_says_is_logged() {
+        let (module, level) = LOGGED.split_once('=').unwrap();
+        assert!(module_path!().starts_with(&format!("{module}::")));
+        assert_eq!(level, "info");
+    }
 
     fn temp_log_path(name: &str) -> PathBuf {
         let unique = format!(

@@ -2,6 +2,8 @@
 //! queue first (`store`), a worker takes it and owns it to its end (`worker`), the permission wall says whether it may
 //! run (`wall`), and the runner keeps the real agent program (`runner`).
 
+mod elsewhere;
+mod messages;
 mod native;
 mod replay;
 mod runner;
@@ -17,7 +19,7 @@ mod wall;
 mod worker;
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -28,6 +30,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot, Notify, Semaphore};
 
+pub(crate) use self::elsewhere::{Sent, OVER_SSH};
 use self::runner::Runner;
 pub(crate) use self::runner::RUNNER_CLIENT;
 use self::store::TicketStore;
@@ -55,6 +58,8 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 pub(crate) struct Threads {
     runner: Arc<Runner>,
     store: Mutex<Option<Arc<TicketStore>>>,
+    /// The host's own database. It holds the threads on a computer that has no app, such as a server.
+    without_app: PathBuf,
     workers: Arc<Semaphore>,
     /// Something changed in the queue.
     poked: Notify,
@@ -72,9 +77,17 @@ pub(crate) struct Threads {
     unresponsive: Mutex<HashSet<String>>,
     /// Runs that wait in a tool call for the agents they started.
     waits: Mutex<HashMap<String, usize>>,
-    /// An agent that another one started has news.
-    agents_changed: Notify,
+    /// A ticket changed. Whoever waits for one looks again.
+    changed: Notify,
     worktrees: crate::host::projects::git::Worktrees,
+}
+
+/// A test never opens the threads of whoever runs it.
+fn app_database() -> Option<PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    crate::recall::app_database()
 }
 
 impl Threads {
@@ -82,10 +95,12 @@ impl Threads {
         engines: Arc<Engines>,
         clients: &Clients,
         runtime: tokio::runtime::Handle,
+        host_dir: &Path,
     ) -> Arc<Self> {
         Arc::new(Self {
             runner: Runner::new(engines, clients, runtime),
             store: Mutex::default(),
+            without_app: host_dir.join("misty.db"),
             workers: Arc::new(Semaphore::new(WORKERS)),
             poked: Notify::new(),
             preparing: Mutex::default(),
@@ -95,23 +110,25 @@ impl Threads {
             unseen: Mutex::default(),
             unresponsive: Mutex::default(),
             waits: Mutex::default(),
-            agents_changed: Notify::new(),
+            changed: Notify::new(),
             worktrees: crate::host::projects::git::Worktrees::default(),
         })
     }
 
-    /// The threads are in the app's own database, which is there once the app was opened for the first time.
+    /// The threads are in the app's own database. A computer without the app keeps them in the host's, until the app is
+    /// there.
     fn store(&self) -> Result<Arc<TicketStore>, String> {
         let mut kept = lock(&self.store);
         if let Some(store) = kept.as_ref() {
-            return Ok(store.clone());
+            if !store.is_at(&self.without_app) || app_database().is_none() {
+                return Ok(store.clone());
+            }
         }
-        let path = crate::recall::app_database()
-            .filter(|path| misty_core::files::fs::exists(path))
-            .ok_or_else(|| "Open Misty once on this computer first.".to_owned())?;
+        let path = app_database().unwrap_or_else(|| self.without_app.clone());
         // What a start is made from is in the same place.
+        #[cfg(not(test))]
         crate::starts::kept::open(&misty_core::storage::store::Store::at(&path));
-        let store = Arc::new(TicketStore::at(path));
+        let store = Arc::new(TicketStore::make(path)?);
         *kept = Some(store.clone());
         Ok(store)
     }
@@ -283,8 +300,8 @@ impl RemoteControl {
         self.tell_threads(json!({ "type": "ticket", "ticket": ticket.told() }));
         if let Some(asker) = &ticket.written_by.agent {
             self.tell_chat_agents(&asker.thread);
-            self.threads.agents_changed.notify_waiters();
         }
+        self.threads.changed.notify_waiters();
     }
 
     pub(crate) async fn handle_threads(self: &Arc<Self>, raw: &str) -> Result<Reply, HostError> {
@@ -561,8 +578,11 @@ impl RemoteControl {
             next.folder = last.folder;
             next.setup = last.setup;
             next.setup.request = again(&next.setup.request, text);
+            if let Some(from) = &mut next.setup.elsewhere {
+                from.fresh = false;
+            }
         } else {
-            // It has worked here only outside the queue so far, such as on a message from a phone.
+            // Misty began this chat itself, and nothing was done in it yet.
             let known = self
                 .wakes
                 .load_chat_wake_context(thread)?
@@ -690,8 +710,7 @@ impl RemoteControl {
         if !self.threads.runner.works_on(&key, &id) {
             return matches!(state, State::Checking | State::Sending);
         }
-        let by = ticket.account.clone();
-        let outcome = self.threads.runner.stop(&key, &by, force).await;
+        let outcome = self.threads.runner.stop(&key, ticket.owner(), force).await;
         if outcome == Some(StopOutcome::Unresponsive) && !force {
             self.offer_force_stop(ticket.clone());
         }
@@ -736,7 +755,7 @@ impl RemoteControl {
             if lock(&this.threads.unresponsive).remove(&ticket.id) {
                 let key = ticket.session_key();
                 if this.threads.runner.works_on(&key, &ticket.id) {
-                    this.threads.runner.stop(&key, &ticket.account, true).await;
+                    this.threads.runner.stop(&key, ticket.owner(), true).await;
                 }
                 this.tell_threads(json!({
                     "type": "unresponsive", "ticket": ticket.id, "waiting": false,

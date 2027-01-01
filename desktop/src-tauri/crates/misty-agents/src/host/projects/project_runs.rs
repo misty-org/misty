@@ -6,33 +6,28 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::engine::items::Attachment;
-use crate::engine::output::{EngineOutput, TurnStatus};
+use crate::engine::output::{
+    Disposition, EngineOutput, Failure, FailureClass, TerminalOutcome, TurnStatus, TurnTerminal,
+};
+use crate::engine::{ThreadId, TurnId};
 use misty_core::protocol::HostEvent;
 use serde_json::{json, Value};
 
 use super::queued::{is_image, is_plain_id, write_file};
 use super::{
-    lock, normalize_and_cap_approval_policy, pieces, random_id, ActiveStream, DispatchOutcome,
-    IncomingRequest, Ordering, RemoteControl, RemoteTurnStartParams, RemoteTurnStartResult,
-    StreamKind,
+    computer_name, lock, normalize_and_cap_approval_policy, pieces, random_id, str_arg,
+    ActiveStream, DispatchOutcome, IncomingRequest, Ordering, RemoteControl, StreamKind,
 };
 use crate::host::projects::project_folders::Refusal;
+use crate::host::remote::remote_control::remote_projects;
 use crate::host::runs::journal::RunJournal;
+use crate::host::threads::{Sent, OVER_SSH};
 
-/// What a conversation's agent was started with. Another choice needs a new process.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Started {
-    folder: PathBuf,
-    provider: String,
-    model: Option<String>,
-    effort: Option<String>,
-    mode: &'static str,
-    /// Whether it may read the folder with files that came with messages.
-    files: bool,
-}
-
+/// How often a run that is followed is looked at when nothing is heard of it.
+const LOOK_AGAIN: Duration = Duration::from_secs(1);
 const MOST_FILES: usize = 10;
 const MOST_FILE_BYTES: usize = 10 * 1024 * 1024;
 
@@ -61,6 +56,7 @@ struct OneRun {
     run: String,
     items: HashSet<String>,
     open: bool,
+    ended: bool,
 }
 
 impl OneRun {
@@ -69,6 +65,7 @@ impl OneRun {
             run: run.to_owned(),
             items: HashSet::new(),
             open: false,
+            ended: false,
         }
     }
 
@@ -92,6 +89,7 @@ impl OneRun {
                 let own = end.turn_id.as_str() == self.run;
                 if own {
                     self.open = false;
+                    self.ended = true;
                 }
                 own
             }
@@ -103,7 +101,6 @@ impl OneRun {
 struct Said {
     shown: Vec<Value>,
     last: u64,
-    ended: bool,
     rest: OneRun,
 }
 
@@ -111,14 +108,10 @@ fn shown(seq: u64, output: Value) -> Value {
     json!({ "event": "run", "seq": seq, "output": output })
 }
 
-fn over(state: &str) -> Value {
-    json!({ "event": "run.over", "state": state })
-}
-
 /// What a run said after `since`. An item that changed many times is only said as it is now.
 fn said_since(journal: &RunJournal, run: &str, since: u64) -> Said {
     let mut rest = OneRun::new(run);
-    let (mut last, mut ended) = (since, false);
+    let mut last = since;
     let mut kept: Vec<(u64, Value)> = Vec::new();
     let mut at = std::collections::HashMap::new();
     for (seq, raw) in journal.outputs_since(0) {
@@ -128,9 +121,7 @@ fn said_since(journal: &RunJournal, run: &str, since: u64) -> Said {
         if !rest.holds(&output) {
             continue;
         }
-        let end = matches!(output, EngineOutput::Terminal(_));
-        ended |= end;
-        if seq <= since && !end {
+        if seq <= since && !matches!(output, EngineOutput::Terminal(_)) {
             continue;
         }
         last = last.max(seq);
@@ -159,11 +150,177 @@ fn said_since(journal: &RunJournal, run: &str, since: u64) -> Said {
         .filter(|(_, output)| !output.is_null())
         .map(|(seq, output)| shown(seq, output))
         .collect();
-    Said {
-        shown,
-        last,
-        ended,
-        rest,
+    Said { shown, last, rest }
+}
+
+/// The end of a run as its agent would have said it, for one that never got to say it.
+fn end_of(run: &str, why: Option<String>) -> Value {
+    let outcome = match why {
+        None => TerminalOutcome::Cancelled,
+        Some(why) => TerminalOutcome::Failed {
+            failure: Failure::new(
+                FailureClass::Unknown,
+                if why.is_empty() {
+                    "The agent stopped before it finished."
+                } else {
+                    &why
+                },
+            ),
+        },
+    };
+    serde_json::to_value(EngineOutput::Terminal(TurnTerminal {
+        thread_id: ThreadId::from(run),
+        turn_id: TurnId::from(run),
+        outcome,
+        disposition: Disposition::Reusable,
+        prompt_dropped: false,
+    }))
+    .unwrap_or_default()
+}
+
+/// Another computer that follows a run here.
+struct Following {
+    control: std::sync::Weak<RemoteControl>,
+    stream: String,
+    client: u64,
+    run: String,
+    root: PathBuf,
+    frame: u64,
+    /// The last output it was told.
+    last: u64,
+}
+
+impl Following {
+    async fn to_its_end(mut self) {
+        // Until its turn comes there is no agent to listen to.
+        let (journal, session) = loop {
+            let Some(control) = self.control.upgrade() else {
+                return;
+            };
+            if !lock(&control.streams).contains_key(&self.stream) {
+                return;
+            }
+            let ticket = control.run_in_folder(&self.run, &self.root);
+            let journal = control.journal_in(&self.run, &self.root);
+            let over = ticket.as_ref().is_none_or(|ticket| ticket.end.is_some());
+            if let Some(journal) = journal {
+                let session = journal.meta().conversation.unwrap_or_default();
+                if over || control.is_live(&session, &journal) {
+                    break (journal, session);
+                }
+            } else if over {
+                let end = ticket.and_then(|ticket| ticket.end).unwrap_or_default();
+                self.end(end).await;
+                return;
+            }
+            control.a_ticket_changes(LOOK_AGAIN).await;
+        };
+        let (queue, mut heard) = pieces::StreamQueue::new();
+        let overflow = queue.overflow.clone();
+        {
+            let Some(control) = self.control.upgrade() else {
+                return;
+            };
+            let hears = session.clone();
+            control.clients.insert_broadcast_sink(
+                self.client,
+                Arc::new(move |event| match event {
+                    HostEvent::EngineOutput {
+                        session,
+                        seq,
+                        output,
+                    } if session == hears => queue.push(json!([seq, output])),
+                    HostEvent::EngineClosed { session } if session == hears => {
+                        queue.push(Value::Null);
+                    }
+                    _ => {}
+                }),
+            );
+            // It may have been closed just before the sink was there to be removed with it.
+            if !lock(&control.streams).contains_key(&self.stream) {
+                control.clients.remove_broadcast_sink(self.client);
+                return;
+            }
+        }
+        // Read after listening began, so its end is never missed.
+        let (read, run, since) = (journal.clone(), self.run.clone(), self.last);
+        let Ok(said) = tokio::task::spawn_blocking(move || said_since(&read, &run, since)).await
+        else {
+            return;
+        };
+        self.last = said.last;
+        let mut rest = said.rest;
+        for value in said.shown {
+            if !self.send(&overflow, value).await {
+                return;
+            }
+        }
+        if rest.ended {
+            return;
+        }
+        let mut was_over = false;
+        loop {
+            match tokio::time::timeout(LOOK_AGAIN, heard.recv()).await {
+                Ok(Some((value, _room))) => {
+                    let (Some(seq), Some(raw)) = (value[0].as_u64(), value[1].as_str()) else {
+                        // The program closed. What that means for the run is in its ticket.
+                        continue;
+                    };
+                    let Ok(output) = serde_json::from_str::<EngineOutput>(raw) else {
+                        continue;
+                    };
+                    if seq <= self.last || !rest.holds(&output) {
+                        continue;
+                    }
+                    self.last = seq;
+                    let output = serde_json::from_str(raw).unwrap_or(Value::Null);
+                    if !self.send(&overflow, shown(seq, output)).await {
+                        return;
+                    }
+                    if rest.ended {
+                        return;
+                    }
+                }
+                Ok(None) => return,
+                // It is quiet. A run that is over without having said so ends here.
+                Err(_) => {
+                    let Some(control) = self.control.upgrade() else {
+                        return;
+                    };
+                    let end = match control.run_in_folder(&self.run, &self.root) {
+                        Some(ticket) => ticket.end,
+                        None if control.is_live(&session, &journal) => None,
+                        None => Some(Some(String::new())),
+                    };
+                    drop(control);
+                    match end {
+                        Some(end) if was_over => {
+                            self.end(end).await;
+                            return;
+                        }
+                        end => was_over = end.is_some(),
+                    }
+                }
+            }
+        }
+    }
+
+    async fn end(&mut self, why: Option<String>) {
+        let output = end_of(&self.run, why);
+        let value = shown(self.last + 1, output);
+        self.send(&std::sync::atomic::AtomicBool::new(false), value)
+            .await;
+    }
+
+    async fn send(&mut self, overflow: &std::sync::atomic::AtomicBool, value: Value) -> bool {
+        match self.control.upgrade() {
+            Some(control) => {
+                control
+                    .send_value(&self.stream, &mut self.frame, overflow, value)
+                    .await
+            }
+            None => false,
+        }
     }
 }
 
@@ -192,32 +349,63 @@ impl RemoteControl {
             .collect()
     }
 
-    /// Starts a turn in a project folder that is open to the owner's devices.
-    pub(super) async fn start_project_turn(
-        self: &Arc<Self>,
-        mut params: RemoteTurnStartParams,
-        owner: &str,
-        files: Vec<SentFile>,
-    ) -> Result<RemoteTurnStartResult, Refusal> {
-        let folder = params.location.as_deref().unwrap_or_default().trim();
-        if folder.is_empty() {
-            return Err(("invalid", "Missing location.".into()));
+    /// Takes a message for a chat in a project folder that is open to the owner's devices. It is in the queue when this
+    /// answers, and its agent starts when its turn comes.
+    pub(super) fn start_project_turn(&self, request: &IncomingRequest) -> Result<Value, Refusal> {
+        let args = &request.args;
+        let owner = remote_projects::owner_of(request);
+        let word = |name: &str| args[name].as_str().unwrap_or_default().trim().to_owned();
+        let (thread, run) = (str_arg(args, "session")?.trim(), str_arg(args, "run_id")?);
+        let shown = match args["prompt_transfer"].as_str() {
+            Some(transfer) => self.project_bridge.whole(&owner, transfer)?,
+            None => str_arg(args, "prompt")?.to_owned(),
+        };
+        let files: Vec<SentFile> = match args.get("files") {
+            None => Vec::new(),
+            Some(files) => serde_json::from_value(files.clone())
+                .map_err(|_| ("invalid", "The files can\u{2019}t be read.".into()))?,
+        };
+        if !files.is_empty() && !is_plain_id(run) {
+            return Err(("invalid", "Missing run_id.".into()));
         }
-        let folder = self.project_bridge.folders.open(Path::new(folder))?;
+        let engine = word("provider").to_ascii_lowercase();
+        let answer = |outcome: &str| {
+            json!({
+                "accepted": true, "session": thread, "run_id": run, "request_id": run, "outcome": outcome,
+            })
+        };
+        let folder = self
+            .project_bridge
+            .folders
+            .open(Path::new(str_arg(args, "location")?.trim()))?;
+        // One at a time, so a message that is sent again while it is taken in finds the first one.
+        let _one = lock(&self.project_starts);
+        if self.has_message(run, thread, &shown)? {
+            return Ok(answer("started"));
+        }
         let mode = normalize_and_cap_approval_policy(
-            params.approval_policy.as_deref(),
+            args["approval_policy"].as_str(),
             self.host_max_approval_policy(),
         )
         .map_err(|why| ("invalid", why))?;
-        let session = params.session.trim().to_owned();
-        let run = params.run_id.trim().to_owned();
-        if !files.is_empty() && !is_plain_id(&run) {
-            return Err(("invalid", "Missing run_id.".into()));
-        }
-        let mut paths = Vec::with_capacity(files.len());
-        for (index, file) in files.iter().enumerate() {
+        self.check_agent(&engine, mode)?;
+
+        let journal = self.runs.journal();
+        self.queue
+            .sweep_run_files(|run| journal.holding(run).is_some() || self.is_waiting(run));
+        let contents = self.sent_files(&owner, &files)?;
+        let (mut attachments, mut others) = (Vec::new(), Vec::new());
+        let kept = self.queue.files_of(thread).join(run);
+        let forget = |error: String| {
+            if !files.is_empty() {
+                let _ = std::fs::remove_dir_all(&kept);
+            }
+            ("failed", error)
+        };
+        for (index, (file, bytes)) in files.iter().zip(&contents).enumerate() {
             let named = (file.name.as_str(), file.mime.as_str());
-            let path = self.queue.place_of(&session, &run, index, named);
+            let path = self.queue.place_of(thread, run, index, named);
+            write_file(&path, bytes).map_err(|error| forget(error.to_string()))?;
             let attachment = Attachment {
                 name: file.name.clone(),
                 mime: Some(file.mime.clone()),
@@ -225,110 +413,76 @@ impl RemoteControl {
                 data: None,
             };
             if is_image(&attachment) {
-                params.attachments.push(attachment);
+                attachments.push(attachment);
             } else {
-                params.files.push(path.clone());
-            }
-            paths.push(path);
-        }
-        params.prompt =
-            crate::engine::attached_files::with_attached_files(params.prompt, &params.files);
-        let mut wanted = Started {
-            folder: folder.clone(),
-            provider: params.provider.trim().to_ascii_lowercase(),
-            model: params.model.clone(),
-            effort: params.effort.clone(),
-            mode: mode.id(),
-            files: false,
-        };
-        params.project = true;
-        params.location = Some(folder.to_string_lossy().into_owned());
-        // One at a time, so a message that is sent again while it starts finds the first one.
-        let _starting = self.project_starts.lock().await;
-        let first = !lock(&self.request_ledger).contains_key(params.request_id.trim());
-        let kept_files = self.queue.files_of(&session);
-        if first {
-            let journal = self.runs.journal();
-            self.queue
-                .sweep_run_files(|run| journal.holding(run).is_some());
-            let contents = self.sent_files(owner, &files)?;
-            wanted.files = !files.is_empty() || kept_files.is_dir();
-            let reset_session = params.reset_session
-                || Self::prompt_has_carried_history(
-                    &params.prompt,
-                    params.prompt_prefix.as_deref(),
-                );
-            if let Some(open) = self.engines.session_info(&session) {
-                let before = lock(&self.project_sessions).get(&session).cloned();
-                let Some(before) = before.filter(|before| {
-                    before.folder == wanted.folder && before.provider == wanted.provider
-                }) else {
-                    return Err((
-                        "in_use",
-                        "That conversation is already open somewhere else on that computer.".into(),
-                    ));
-                };
-                if open.open_turn.is_some() {
-                    return Err((
-                        "busy",
-                        "The agent is still working on the last message.".into(),
-                    ));
-                }
-                if before != wanted || reset_session {
-                    let _ = self.engines.close(&session).await;
-                    lock(&self.project_sessions).remove(&session);
-                }
-            }
-            for (path, bytes) in paths.iter().zip(&contents) {
-                write_file(path, bytes).map_err(|error| ("failed", error.to_string()))?;
+                others.push(path);
             }
         }
-        // M12: When starting a non-Bot project/chat turn without a local engine session,
-        // seed recent server turns via `crate::engine::history_seed::build_history_seed`.
-        let memory = self.seed_chat_history_if_needed(&mut params).await;
-        let tools = if first {
-            self.project_tools(&mut params, &folder, mode, memory).await
-        } else {
-            None
-        };
-        let mcp = tools.as_ref().map(|tools| tools.mcp.clone());
-        let started = self.start_remote_turn_with_opts(params, None, mcp);
-        let started = match tools {
-            Some(tools) => self.follow_project_run(tools, started).await,
-            None => started,
-        };
-        if first && started.is_err() && !files.is_empty() {
-            let _ = std::fs::remove_dir_all(kept_files.join(&run));
-        }
-        if matches!(started, Ok(RemoteTurnStartResult::Dispatched { .. })) {
-            // Nobody else owns it, so it closes when it has nothing to do for a while.
-            self.engines.leave(&session);
-            lock(&self.project_sessions).insert(session, wanted);
-        }
-        started
+        let waits = self
+            .add_from_elsewhere(Sent {
+                run_id: run.to_owned(),
+                thread: thread.to_owned(),
+                engine,
+                folder,
+                device: request.from_device_id.clone(),
+                text: crate::engine::attached_files::with_attached_files(shown.clone(), &others),
+                shown,
+                attachments,
+                mode,
+                model: word("model"),
+                effort: word("effort"),
+                fresh: args["reset_session"] == true,
+            })
+            .map_err(|(code, why)| (code, forget(why).1))?;
+        Ok(answer(if waits { "waiting" } else { "started" }))
     }
 
-    /// The agent's own conversation, so it still knows what was said after it closed.
-    pub(super) fn earlier_session(
+    /// Whether an agent is here, signed in, and may work in this mode for somebody who isn't at this computer.
+    fn check_agent(
         &self,
-        session: &str,
         engine: &str,
-        folder: &Path,
-    ) -> Option<crate::engine::harness::NativeSession> {
-        let session_id = self
-            .runs
-            .journal()
-            .last_of(session, engine, folder)?
-            .session_id?;
-        Some(crate::engine::harness::NativeSession {
-            session_id,
-            last_turn: None,
-            last_message: None,
-            fork: false,
-        })
+        mode: crate::engine::modes::MistyMode,
+    ) -> Result<(), Refusal> {
+        use misty_core::protocol::AuthState;
+        let kind = crate::engine::EngineKind::from_id(engine)
+            .ok_or_else(|| ("invalid", format!("Unsupported provider `{engine}`.")))?;
+        let here = computer_name();
+        if let Some(status) = self.providers.one(&here, engine) {
+            let hint = |or: &str| {
+                let or = format!("{or} on {here}.");
+                status.setup_hint.clone().unwrap_or(or)
+            };
+            if !status.installed {
+                return Err((
+                    "provider_not_installed",
+                    hint(&format!("Install {}", kind.display_name())),
+                ));
+            }
+            if matches!(status.auth_state, AuthState::SignedOut | AuthState::Expired) {
+                return Err((
+                    "provider_signed_out",
+                    hint(&format!("Sign in to {}", kind.display_name())),
+                ));
+            }
+        }
+        match kind.does_unasked() {
+            Some(does) if mode != crate::engine::modes::MistyMode::FullAccess => Err((
+                "invalid",
+                format!(
+                    "{} {does} without asking, so it can start from another device only with Full access.",
+                    kind.display_name()
+                ),
+            )),
+            _ => Ok(()),
+        }
     }
 
-    /// One run from what it said after `since` to its end.
+    /// The folder with what came with a chat's messages, once there is one.
+    pub(crate) fn files_sent_to(&self, thread: &str) -> Option<PathBuf> {
+        Some(self.queue.files_of(thread)).filter(|files| files.is_dir())
+    }
+
+    /// One run from what it said after `since` to its end. A run that waits for its turn has nothing to say yet.
     pub(super) fn run_stream(
         self: &Arc<Self>,
         root: &str,
@@ -336,33 +490,11 @@ impl RemoteControl {
         since: u64,
     ) -> Result<DispatchOutcome, Refusal> {
         let root = self.project_bridge.folders.open(Path::new(root))?;
-        let journal = self.runs.journal().holding(run);
-        let Some(journal) =
-            journal.filter(|journal| journal.meta().folder.as_deref() == Some(root.as_path()))
-        else {
+        if self.run_in_folder(run, &root).is_none() && self.journal_in(run, &root).is_none() {
             return Ok(DispatchOutcome::Now(json!({ "state": "unknown" })));
-        };
-        let meta = journal.meta();
-        let session = meta.conversation.clone().unwrap_or_default();
+        }
         let stream_id = random_id("str_");
         let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
-        let (queue, mut heard) = pieces::StreamQueue::new();
-        let overflow = queue.overflow.clone();
-        let hears = session.clone();
-        self.clients.insert_broadcast_sink(
-            virtual_client,
-            Arc::new(move |event| match event {
-                HostEvent::EngineOutput {
-                    session,
-                    seq,
-                    output,
-                } if session == hears => queue.push(json!([seq, output])),
-                HostEvent::EngineClosed { session } if session == hears => {
-                    queue.push(Value::Null);
-                }
-                _ => {}
-            }),
-        );
         lock(&self.streams).insert(
             stream_id.clone(),
             ActiveStream {
@@ -370,64 +502,37 @@ impl RemoteControl {
                 kind: StreamKind::Run,
             },
         );
-        // Asked after listening began, so its end is never missed.
-        let live = self
-            .engines
-            .session_info(&session)
-            .is_some_and(|info| info.run_id == meta.run_id);
-        let control = Arc::downgrade(self);
-        let (runtime, sid, run) = (self.runtime.clone(), stream_id.clone(), run.to_owned());
+        let following = Following {
+            control: Arc::downgrade(self),
+            stream: stream_id.clone(),
+            client: virtual_client,
+            run: run.to_owned(),
+            root,
+            frame: 1,
+            last: since,
+        };
+        let runtime = self.runtime.clone();
         Ok(DispatchOutcome::Stream {
             result: json!({ "state": "found" }),
             stream_id,
             flush: Box::new(move || {
-                runtime.spawn(async move {
-                    let read =
-                        tokio::task::spawn_blocking(move || said_since(&journal, &run, since));
-                    let Ok(Said {
-                        mut shown,
-                        last,
-                        ended,
-                        mut rest,
-                    }) = read.await
-                    else {
-                        return;
-                    };
-                    if !ended && !live {
-                        shown.push(over("interrupted"));
-                    }
-                    let mut frame = 1;
-                    let mut send = async |value: Value| match control.upgrade() {
-                        Some(host) => host.send_value(&sid, &mut frame, &overflow, value).await,
-                        None => false,
-                    };
-                    for value in shown {
-                        if !send(value).await {
-                            return;
-                        }
-                    }
-                    if ended || !live {
-                        return;
-                    }
-                    while let Some((value, _room)) = heard.recv().await {
-                        let (Some(seq), Some(raw)) = (value[0].as_u64(), value[1].as_str()) else {
-                            let _ = send(over("interrupted")).await;
-                            return;
-                        };
-                        let Ok(output) = serde_json::from_str::<EngineOutput>(raw) else {
-                            continue;
-                        };
-                        if seq <= last || !rest.holds(&output) {
-                            continue;
-                        }
-                        let output = serde_json::from_str(raw).unwrap_or(Value::Null);
-                        if !send(self::shown(seq, output)).await {
-                            return;
-                        }
-                    }
-                });
+                runtime.spawn(following.to_its_end());
             }),
         })
+    }
+
+    /// Whether the program that did a run is open.
+    fn is_live(&self, session: &str, journal: &RunJournal) -> bool {
+        self.engines
+            .session_info(session)
+            .is_some_and(|info| info.run_id == journal.meta().run_id)
+    }
+
+    fn journal_in(&self, run: &str, root: &Path) -> Option<Arc<RunJournal>> {
+        self.runs
+            .journal()
+            .holding(run)
+            .filter(|journal| journal.meta().folder.as_deref() == Some(root))
     }
 
     /// Takes one frame from a computer that reached this one over SSH.
@@ -452,7 +557,7 @@ impl RemoteControl {
             return Err(invalid());
         }
         // Whoever signs in over SSH is the owner of this account here, so there is no other proof.
-        request.from_device_id = "ssh".to_owned();
+        request.from_device_id = OVER_SSH.to_owned();
         request.from_jkt = client.to_string();
         lock(&self.bridge_routes).insert(request.request_id.clone(), client);
         if !self.settings.kept().remote_control {

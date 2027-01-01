@@ -6,6 +6,7 @@ use misty_core::protocol::agent_runs::AgentRun;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::elsewhere::Meanwhile;
 use crate::engine::harness::NativeSession;
 use crate::engine::hosted::HostedSpec;
 use crate::engine::items::Attachment;
@@ -131,6 +132,9 @@ pub(crate) struct Work {
     /// The family of runs Misty itself started it for, such as a goal.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub own_family: String,
+    /// The message of an agent on another computer that waits for this answer.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub answers: String,
 }
 
 /// What is kept about starting the agent's program. No key is ever in it: the rest is filled in when the
@@ -148,6 +152,20 @@ pub(crate) struct Setup {
     pub caps: Caps,
     /// Misty's own limits for an agent that another agent started.
     pub locked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elsewhere: Option<FromElsewhere>,
+}
+
+/// The owner sent the message from another of their devices. Whether that device still may is looked at again when the
+/// ticket's turn comes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct FromElsewhere {
+    pub device: String,
+    /// The mode that was asked for. This computer may allow less.
+    pub mode: String,
+    /// The chat was carried on somewhere else meanwhile, so the agent begins a new session of its own.
+    pub fresh: bool,
 }
 
 /// Goes on by itself once a usage limit resets.
@@ -197,6 +215,8 @@ pub(crate) struct Prepared {
     pub rollback_before_turn: Option<String>,
     pub after_limit: Option<AfterLimit>,
     pub staged: Staged,
+    /// What the agents of this chat did since its last message, told with this one.
+    pub meanwhile: Vec<Meanwhile>,
 }
 
 impl std::fmt::Debug for Prepared {
@@ -266,6 +286,15 @@ impl Ticket {
         session_key(&self.account, &self.thread, &self.engine)
     }
 
+    /// Who the agent's program works for. On a server nobody is signed in, and whoever reaches it is its owner.
+    pub(crate) fn owner(&self) -> &str {
+        if self.account.is_empty() {
+            "owner"
+        } else {
+            &self.account
+        }
+    }
+
     /// Whether it is from a chat with Buddy. The app names those after no folder or workspace (`buddyWorkspaceId`).
     pub(crate) fn is_buddys(&self) -> bool {
         self.setup.run.buddy
@@ -284,6 +313,13 @@ impl Ticket {
 
 pub(crate) fn session_key(account: &str, thread: &str, engine: &str) -> String {
     format!("{engine}\n{account}\n{thread}\ntickets")
+}
+
+/// The person and the thread an open program of the queue works for.
+pub(crate) fn of_session_key(key: &str) -> Option<(&str, &str)> {
+    let mut parts = key.split('\n');
+    let (_, account, thread) = (parts.next()?, parts.next()?, parts.next()?);
+    is_session_key(key).then_some((account, thread))
 }
 
 /// Whether an open program is one of the queue's.

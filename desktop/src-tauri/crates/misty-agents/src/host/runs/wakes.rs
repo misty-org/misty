@@ -1989,14 +1989,14 @@ impl WakeStore {
         .map_err(|e| e.to_string())
     }
 
-    /// The person has this chat on another computer, which wouldn't see a turn that went on by itself here. What
-    /// happened meanwhile goes with their next message instead.
-    pub fn go_on_with_messages(&self, conversation_id: &str) -> Result<(), String> {
+    /// Whether the person has this chat on another computer, which wouldn't see a turn that went on by itself here.
+    /// What happened meanwhile goes with their next message instead.
+    pub fn go_on_with_messages(&self, conversation_id: &str, with: bool) -> Result<(), String> {
         self.connect()?
             .execute(
-                "UPDATE local_chat_wake_contexts SET with_messages = 1
-                 WHERE account = ?1 AND conversation_id = ?2",
-                params![self.acct(), conversation_id.trim()],
+                "UPDATE local_chat_wake_contexts SET with_messages = ?3
+                 WHERE account = ?1 AND conversation_id = ?2 AND with_messages <> ?3",
+                params![self.acct(), conversation_id.trim(), with],
             )
             .map(drop)
             .map_err(|e| e.to_string())
@@ -2817,7 +2817,6 @@ impl crate::host::remote::remote_control::RemoteControl {
             &card.provider,
             card.daily_minutes_limit,
             card.daily_usd_limit_cents,
-            None,
         ) {
             tracing::warn!(target = %target, %why, "wake turn stopped by daily cap");
             let _ = self.wakes.stop_family(&batch.family_id, "daily_limit");
@@ -2840,7 +2839,6 @@ impl crate::host::remote::remote_control::RemoteControl {
             PermissionMode::ApprovedAhead => "accept_edits",
             PermissionMode::Ask => "supervised",
         };
-        let bot_id = card.bot_id.clone();
         let params = crate::host::remote::remote_control::RemoteTurnStartParams {
             session: target.to_owned(),
             run_id: batch.request_id.clone(),
@@ -2854,16 +2852,13 @@ impl crate::host::remote::remote_control::RemoteControl {
             approval_policy: Some(mode_str.to_owned()),
             prompt: format_woken_turn_prompt(&batch.events),
             prompt_prefix: None,
-            reset_session: false,
             attachments: Vec::new(),
             files: Vec::new(),
             sender: self.owner_actor_id("wake"),
             owner_client: crate::host::remote::remote_control::REMOTE_ENGINE_CLIENT,
             host_label: crate::host::remote::remote_control::computer_name(),
-            project: false,
             approved_here: false,
             verified_card: Some(card),
-            bot_id: Some(bot_id),
             origin_kind: "bot".to_owned(),
         };
         let extra = crate::host::remote::remote_control::BotTurnExtra {
@@ -2916,7 +2911,7 @@ impl crate::host::remote::remote_control::RemoteControl {
                 return WakeDeliverResult::FamilyStopped(batch.family_id);
             }
             Err((_, why)) => return self.wake_later(&batch, why),
-            Ok(RemoteTurnStartResult::Replayed(_)) => {}
+            Ok(RemoteTurnStartResult::Replayed) => {}
             Ok(RemoteTurnStartResult::Dispatched {
                 request_id, fut, ..
             }) => {

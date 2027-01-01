@@ -28,6 +28,16 @@ pub(crate) fn on_this_computer(control: &RemoteControl, ticket: &Ticket) -> Resu
     {
         return Err(NoStart::stopped());
     }
+    if control.device_trust.is_removed(&ticket.device) {
+        return Err(NoStart::failed(
+            "The computer that sent this isn't one of yours anymore.",
+        ));
+    }
+    if let Some(from) = &ticket.setup.elsewhere {
+        control
+            .may_from_elsewhere(ticket, from)
+            .map_err(NoStart::failed)?;
+    }
     crate::host::build::chats::may_take_turn(control, &ticket.thread)
         .and_then(|()| {
             control
@@ -64,12 +74,17 @@ pub(crate) async fn ask(
         continues_run_id: ticket.work.continues.clone(),
         own_family: ticket.work.own_family.clone(),
     });
-    control
+    let run = control
         .start_chat_run(&run, &ticket.account, handed)
         .await
         .map_err(|(code, why)| match code {
             "stopped" => NoStart::stopped(),
             "busy" => NoStart::later(why, 3_000),
             _ => NoStart::failed(why),
-        })
+        })?;
+    // Whoever wrote it may be done by now, but what they had read is in their words.
+    control
+        .mcp_server
+        .carry_sources(&run.mcp_token, &ticket.work.sources);
+    Ok(run)
 }

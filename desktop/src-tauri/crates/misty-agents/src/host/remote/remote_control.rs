@@ -43,8 +43,6 @@ mod paired_terminal;
 mod pieces;
 #[path = "../projects/project_runs.rs"]
 mod project_runs;
-#[path = "../projects/project_tools.rs"]
-mod project_tools;
 #[path = "../runs/queued.rs"]
 pub(crate) mod queued;
 #[path = "remote_control_dispatch.rs"]
@@ -139,8 +137,7 @@ pub(crate) struct RemoteControl {
     shared_workspaces: shared_workspaces::SharedWorkspaces,
     told_abilities: Mutex<Option<Value>>,
     app_requests: app_requests::AppRequests,
-    project_starts: tokio::sync::Mutex<()>,
-    project_sessions: Mutex<HashMap<String, project_runs::Started>>,
+    project_starts: Mutex<()>,
     pub(in crate::host) bridge_routes: Mutex<HashMap<String, u64>>,
     pub(in crate::host) next_virtual_client: AtomicU64,
     audit_lock: Mutex<()>,
@@ -259,8 +256,12 @@ impl RemoteControl {
         );
         mcp_proxy.attach_host_server(Arc::clone(&mcp_server));
 
-        let threads =
-            crate::host::threads::Threads::new(Arc::clone(&engines), &clients, runtime.clone());
+        let threads = crate::host::threads::Threads::new(
+            Arc::clone(&engines),
+            &clients,
+            runtime.clone(),
+            dir,
+        );
         let control = Arc::new(Self {
             host_dir: dir.to_path_buf(),
             device_id: Mutex::new(None),
@@ -312,8 +313,7 @@ impl RemoteControl {
             chat_folds: tokio::sync::Mutex::new(()),
             shared_workspaces: shared_workspaces::SharedWorkspaces::default(),
             app_requests: app_requests::AppRequests::default(),
-            project_starts: tokio::sync::Mutex::new(()),
-            project_sessions: Mutex::default(),
+            project_starts: Mutex::default(),
             bridge_routes: Mutex::default(),
             next_virtual_client: AtomicU64::new(VIRTUAL_CLIENT_BASE),
             audit_lock: Mutex::new(()),

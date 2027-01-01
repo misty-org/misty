@@ -884,7 +884,6 @@ impl RemoteControl {
                 &card.provider,
                 card.daily_minutes_limit,
                 card.daily_usd_limit_cents,
-                None,
             )
             .map_err(Problem::Refused)?;
         let mode = match extra.mode_ceiling {
@@ -911,16 +910,13 @@ impl RemoteControl {
             approval_policy: Some(approval_policy.to_owned()),
             prompt: String::new(),
             prompt_prefix: None,
-            reset_session: false,
             attachments: Vec::new(),
             files: Vec::new(),
             sender: String::new(),
             owner_client: REMOTE_ENGINE_CLIENT,
             host_label: computer_name(),
-            project: false,
             approved_here: false,
             verified_card: Some(card),
-            bot_id: Some(bot_id.clone()),
             origin_kind: "user".to_owned(),
         });
         let started = match self.start_bot_turn_with_extra(params, extra).await {

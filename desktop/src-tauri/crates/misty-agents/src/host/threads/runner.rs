@@ -121,7 +121,9 @@ impl Runner {
                     },
                 ),
                 Err(error) => {
-                    tracing::warn!(%error, "an agent said something Misty can't read");
+                    // The error itself can quote what the agent said.
+                    let (kind, at) = (error.classify(), error.column());
+                    tracing::warn!(?kind, at, "an agent said something Misty can't read");
                     return;
                 }
             },
@@ -223,7 +225,7 @@ impl Runner {
             OpenRequest {
                 session: key.clone(),
                 run_id: ticket.id.clone(),
-                account: ticket.account.clone(),
+                account: ticket.owner().to_owned(),
                 spec,
                 // Only so that the thread says it goes on after a limit. The queue does the waiting.
                 wake: prepared.after_limit.is_some(),
@@ -247,7 +249,7 @@ impl Runner {
             turn: TurnId::from(ticket.id.as_str()),
             text,
             attachments: prepared.attachments.clone(),
-            sender: ticket.account.clone(),
+            sender: ticket.owner().to_owned(),
             intent: InputIntent::TurnStart,
         };
         match self
@@ -276,7 +278,7 @@ impl Runner {
             turn: TurnId::from(turn.as_str()),
             text,
             attachments: Vec::new(),
-            sender: ticket.account.clone(),
+            sender: ticket.owner().to_owned(),
             intent: InputIntent::Steer,
         };
         Ok(matches!(

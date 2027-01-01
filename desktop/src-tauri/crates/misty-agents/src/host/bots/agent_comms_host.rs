@@ -12,7 +12,6 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use misty_core::protocol::HostEvent;
 use serde_json::{json, Value};
 
 use super::{clip, Helper, HelperPlan, HelperState, HelperTask};
@@ -325,12 +324,6 @@ impl RemoteControl {
         } else {
             config.provider.clone()
         };
-        // Cycle & hop-depth guard across active inter-agent message chains.
-        let _hop_lease =
-            self.exchanges
-                .message_cycles()
-                .enter(&from_id, &target_key, MAX_AGENT_MESSAGE_HOPS)?;
-
         let own_device = self.own_device_id();
         let own_lower = own_device.to_ascii_lowercase();
         let is_remote = target_device
@@ -371,6 +364,12 @@ impl RemoteControl {
                 ));
             }
 
+            // Held while this waits, so two agents never wait for each other.
+            let _hop = self.exchanges.message_cycles().enter(
+                &from_id,
+                &target_key,
+                MAX_AGENT_MESSAGE_HOPS,
+            )?;
             let exchange_id = random_id("amsg_");
             let to_label_str = target_label
                 .clone()
@@ -418,7 +417,6 @@ impl RemoteControl {
                 Duration::from_secs(timeout_secs),
             )
             .await?;
-            if final_msg.status == "replied" {}
             return Ok(json!({
                 "sent": true,
                 "relayed": true,
@@ -432,126 +430,12 @@ impl RemoteControl {
             }));
         }
 
-        // --- TEAM-33: Same-computer direct agent messaging (same owner only) ---
-        let caller_account = self.account_id();
-        let target_session = self
-            .resolve_local_same_owner_target(
-                &caller_account,
-                target_conv.as_deref(),
-                target_agent.as_deref(),
-            )
-            .ok_or_else(|| {
-                format!(
-                    "No active chat or agent owned by you matches “{target_key}” on this computer."
-                )
-            })?;
-
-        let exchange_id = random_id("msg_");
-        let turn_id = random_id("amsgt_");
-
-        let wrapped_text =
-            format!("[Message from your owner's agent “{from_label}” ({from_id})]\n{body}");
-        let input = crate::engine::harness::TurnInput {
-            turn: crate::engine::TurnId::from(turn_id.as_str()),
-            text: wrapped_text,
-            attachments: Vec::new(),
-            sender: self.owner_actor_id("agent-comm"),
-            intent: crate::engine::items::InputIntent::TurnStart,
-        };
-        let raw_input = serde_json::to_string(&input).map_err(|err| err.to_string())?;
-
-        // Subscribe BEFORE sending when waiting for a reply so no output events are missed.
-        let listener = wait_for_reply.then(|| self.hear_session(&target_session));
-        let send_result = self
-            .engines
-            .send(
-                &target_session,
-                turn_id.clone(),
-                &raw_input,
-                turn_id.clone(),
-                Vec::new(),
-            )
-            .map_err(|err| format!("Could not deliver message to “{target_key}”: {err}"));
-        let fut = match send_result {
-            Ok(fut) => fut,
-            Err(err) => {
-                if let Some((sink, _)) = listener {
-                    self.clients.remove_broadcast_sink(sink);
-                }
-                return Err(err);
-            }
-        };
-        if let Err(err) = fut.await {
-            if let Some((sink, _)) = listener {
-                self.clients.remove_broadcast_sink(sink);
-            }
-            return Err(format!(
-                "Could not deliver message to “{target_key}”: {err}"
-            ));
-        }
-
-        let Some((sink, mut events)) = listener else {
-            return Ok(json!({
-                "sent": true,
-                "relayed": false,
-                "exchange_id": exchange_id,
-                "status": "delivered",
-                "target_conversation_id": target_session,
-                "turn_id": turn_id,
-            }));
-        };
-
-        let mut reply_text = String::new();
-        let mut status = "timed_out";
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(timeout_secs);
-        loop {
-            let received = tokio::time::timeout_at(deadline, events.recv()).await;
-            let Ok(Some(HostEvent::EngineOutput { output, .. })) = received else {
-                break;
-            };
-            let Ok(parsed) = serde_json::from_str::<Value>(&output) else {
-                continue;
-            };
-            let data = &parsed["data"];
-            if data["turnId"].as_str() != Some(turn_id.as_str()) {
-                continue;
-            }
-            match parsed["type"].as_str() {
-                Some("item_upserted") if data["type"].as_str() == Some("assistant_message") => {
-                    if let Some(text) = data["text"].as_str().filter(|s| !s.trim().is_empty()) {
-                        reply_text = text.to_owned();
-                    }
-                }
-                Some("terminal") => {
-                    status = match data["outcome"].as_str() {
-                        Some("completed") => "replied",
-                        Some("failed") => {
-                            if reply_text.is_empty() {
-                                reply_text = data["failure"]["message"]
-                                    .as_str()
-                                    .unwrap_or("Target agent turn failed.")
-                                    .to_owned();
-                            }
-                            "failed"
-                        }
-                        _ => "stopped",
-                    };
-                    break;
-                }
-                _ => {}
-            }
-        }
-        self.clients.remove_broadcast_sink(sink);
-
-        Ok(json!({
-            "sent": true,
-            "relayed": false,
-            "exchange_id": exchange_id,
-            "status": status,
-            "target_conversation_id": target_session,
-            "turn_id": turn_id,
-            "reply_body": reply_text,
-        }))
+        let named: Vec<&str> = [target_conv.as_deref(), target_agent.as_deref()]
+            .into_iter()
+            .flatten()
+            .collect();
+        let wait = wait_for_reply.then(|| Duration::from_secs(timeout_secs));
+        self.message_chat(config, &named, &body, wait).await
     }
 
     /// Coalesced trigger for polling `/v1/me/agent-messages` on connect, realtime events, or timer.
@@ -935,8 +819,7 @@ impl RemoteControl {
     }
 
     /// Polls inbound cross-computer messages queued for this computer (`/v1/me/agent-messages`)
-    /// and delivers each one to its local same-owner active session (or starts a validated
-    /// `agent_spawn` child agent), posting replies back when requested.
+    /// and puts each one in the queue of the chat it is for (or starts a validated `agent_spawn` child agent).
     pub(crate) async fn deliver_pending_agent_messages(self: &Arc<Self>) -> usize {
         let own_device = self.own_device_id();
         if own_device.is_empty() {
@@ -981,154 +864,11 @@ impl RemoteControl {
                     continue;
                 }
             }
-            let Some(target) = self.resolve_local_same_owner_target(
-                &account,
-                Some(&msg.to_conversation_id),
-                Some(&msg.to_conversation_id),
-            ) else {
-                let _ = post_relay_reply(
-                    &self.realtime,
-                    &msg.id,
-                    &own_device,
-                    "No active local session matched the target conversation on this computer.",
-                    true,
-                )
-                .await;
-                continue;
-            };
-            let turn_id = random_id("rlyt_");
-            let prompt = format!(
-                "[Relayed message from your owner's agent “{}” on device {}]\n{}",
-                msg.from_label, msg.from_device_id, msg.body
-            );
-            let input = crate::engine::harness::TurnInput {
-                turn: crate::engine::TurnId::from(turn_id.as_str()),
-                text: prompt,
-                attachments: Vec::new(),
-                sender: self.owner_actor_id("agent-relay"),
-                intent: crate::engine::items::InputIntent::TurnStart,
-            };
-            let Ok(raw_input) = serde_json::to_string(&input) else {
-                continue;
-            };
-            let listener = msg.wait_for_reply.then(|| self.hear_session(&target));
-            let sent = self.engines.send(
-                &target,
-                turn_id.clone(),
-                &raw_input,
-                turn_id.clone(),
-                Vec::new(),
-            );
-            let Ok(fut) = sent else {
-                if let Some((sink, _)) = listener {
-                    self.clients.remove_broadcast_sink(sink);
-                }
-                let _ = post_relay_reply(
-                    &self.realtime,
-                    &msg.id,
-                    &own_device,
-                    "Could not deliver relayed message to the local engine session.",
-                    true,
-                )
-                .await;
-                continue;
-            };
-            if let Err(err) = fut.await {
-                if let Some((sink, _)) = listener {
-                    self.clients.remove_broadcast_sink(sink);
-                }
-                let _ = post_relay_reply(
-                    &self.realtime,
-                    &msg.id,
-                    &own_device,
-                    &format!("Local delivery failed: {err}"),
-                    true,
-                )
-                .await;
-                continue;
-            }
-            if let Some((sink, mut events)) = listener {
-                let this = Arc::clone(self);
-                let own_dev = own_device.clone();
-                let msg_id = msg.id.clone();
-                self.runtime.spawn(async move {
-                    let mut reply = String::new();
-                    let failed;
-                    let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
-                    loop {
-                        let Ok(Some(HostEvent::EngineOutput { output, .. })) =
-                            tokio::time::timeout_at(deadline, events.recv()).await
-                        else {
-                            failed = reply.is_empty();
-                            break;
-                        };
-                        let Ok(parsed) = serde_json::from_str::<Value>(&output) else {
-                            continue;
-                        };
-                        let data = &parsed["data"];
-                        if data["turnId"].as_str() != Some(turn_id.as_str()) {
-                            continue;
-                        }
-                        if parsed["type"].as_str() == Some("item_upserted")
-                            && data["type"].as_str() == Some("assistant_message")
-                        {
-                            if let Some(t) = data["text"].as_str().filter(|s| !s.trim().is_empty())
-                            {
-                                reply = t.to_owned();
-                            }
-                        } else if parsed["type"].as_str() == Some("terminal") {
-                            failed = data["outcome"].as_str() != Some("completed");
-                            if failed && reply.is_empty() {
-                                reply = data["failure"]["message"]
-                                    .as_str()
-                                    .unwrap_or("Target agent failed.")
-                                    .to_owned();
-                            }
-                            break;
-                        }
-                    }
-                    this.clients.remove_broadcast_sink(sink);
-                    let _ =
-                        post_relay_reply(&this.realtime, &msg_id, &own_dev, &reply, failed).await;
-                });
+            if let Err(why) = self.take_relayed_message(&msg) {
+                let _ = post_relay_reply(&self.realtime, &msg.id, &own_device, &why, true).await;
             }
         }
         handled
-    }
-
-    fn resolve_local_same_owner_target(
-        &self,
-        caller_account: &str,
-        target_conv: Option<&str>,
-        target_agent: Option<&str>,
-    ) -> Option<String> {
-        let matches_id = |candidate: &str| {
-            target_conv.is_some_and(|want| candidate == want)
-                || target_agent.is_some_and(|want| candidate == want)
-        };
-        // 1. Check helpers started on this computer first (always same owner on this host).
-        let helper = self
-            .helpers
-            .that(|h| matches_id(&h.id) || matches_id(&h.run_id) || matches_id(&h.session));
-        if let Some(h) = helper.into_iter().next() {
-            return Some(h.session);
-        }
-        // 2. Check ANY active engine session belonging to the SAME owner account.
-        for info in self.engines.list() {
-            if !caller_account.is_empty()
-                && !info.account.is_empty()
-                && info.account != caller_account
-            {
-                continue;
-            }
-            if matches_id(&info.session)
-                || matches_id(&info.run_id)
-                || info.native_session.as_deref().is_some_and(matches_id)
-            {
-                return Some(info.session);
-            }
-        }
-        None
     }
 }
 

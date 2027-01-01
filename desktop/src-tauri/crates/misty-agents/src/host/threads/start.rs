@@ -270,6 +270,7 @@ impl RemoteControl {
             after_limit: after_limit(&ticket.started_by, body)
                 .and_then(|limit| serde_json::from_value(limit).ok()),
             staged: Staged(start.staged),
+            meanwhile: Vec::new(),
         })
     }
 }

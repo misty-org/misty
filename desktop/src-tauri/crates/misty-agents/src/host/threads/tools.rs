@@ -12,9 +12,9 @@ use misty_core::protocol::{Reply, WorktreeRequest};
 use misty_core::text::clip;
 use serde_json::{json, Value};
 
+use super::lock;
 use super::ticket::{Setup, State, Ticket, Work, WritingAgent, WrittenBy};
 use super::worker::Tell;
-use super::{lock, switching};
 use crate::engine::items::{Item, ItemBody, ItemStatus};
 use crate::engine::{EngineKind, ItemId, ThreadId, TurnId};
 use crate::host::bots::bot_helpers::HelperPlan;
@@ -133,14 +133,7 @@ impl RemoteControl {
 
     fn told_to_agent(&self, ticket: &Ticket) -> Value {
         let answer = if ticket.state.is_over() {
-            self.threads
-                .store()
-                .and_then(|store| store.document(ticket))
-                .ok()
-                .flatten()
-                .map(|document| switching::reply_of(&document))
-                .filter(|reply| !reply.is_empty())
-                .unwrap_or_else(|| ticket.why.clone())
+            self.answer_of(ticket)
         } else {
             String::new()
         };
@@ -242,7 +235,7 @@ impl RemoteControl {
     }
 
     /// Who the message is from, as this computer knows it and not as the agent says.
-    fn writer(&self, config: &HostMcpRun) -> WritingAgent {
+    pub(super) fn writer(&self, config: &HostMcpRun) -> WritingAgent {
         let name = self
             .threads
             .store()
@@ -389,7 +382,7 @@ impl RemoteControl {
         let _waits = Waits::begin(self, &config.session_id);
         let until = tokio::time::Instant::now() + HOLD;
         loop {
-            let changed = self.threads.agents_changed.notified();
+            let changed = self.threads.changed.notified();
             tokio::pin!(changed);
             changed.as_mut().enable();
             let agents = self.started_agents(config)?;
@@ -426,6 +419,7 @@ impl RemoteControl {
     pub(super) async fn ticket_over(self: &Arc<Self>, ticket: &Ticket, reply: &str) {
         lock(&self.threads.on_pages).remove(&ticket.id);
         self.tell_queue(&ticket.thread);
+        self.answer_relayed(ticket);
         let Some(asker) = ticket
             .written_by
             .agent
@@ -437,7 +431,7 @@ impl RemoteControl {
         self.show_in_asker(ticket, asker, reply);
         // Whoever stopped it knows.
         if ticket.state == State::Stopped {
-            self.threads.agents_changed.notify_waiters();
+            self.threads.changed.notify_waiters();
             return;
         }
         let mut sources = ticket.work.sources.clone();
@@ -478,7 +472,7 @@ impl RemoteControl {
         if let Err(why) = saved {
             tracing::warn!(ticket = %ticket.id, %why, "an agent's result couldn't be written down");
         }
-        self.threads.agents_changed.notify_waiters();
+        self.threads.changed.notify_waiters();
         if !lock(&self.threads.waits).contains_key(&asker.thread) {
             self.deliver_wakes_for(&asker.thread);
         }

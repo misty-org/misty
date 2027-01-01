@@ -238,7 +238,6 @@ impl RemoteControl {
                 &card.provider,
                 card.daily_minutes_limit,
                 card.daily_usd_limit_cents,
-                None,
             )?;
             let began = std::time::Instant::now();
             let asked = self.ask_quietly(engine, "", RULES, text).await;

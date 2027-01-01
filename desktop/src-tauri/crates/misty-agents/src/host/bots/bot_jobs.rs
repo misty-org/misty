@@ -277,7 +277,7 @@ impl LocalJobDb {
         self.daily_usage(bot_id, day_key)
     }
 
-    /// Checks local + optional server daily usage against Bot card limits.
+    /// Checks what a Bot used today on this computer against its card's limits.
     /// Claude enforces both working seconds and dollar cap; Codex enforces working seconds.
     pub(crate) fn check_daily_cap(
         &self,
@@ -285,27 +285,19 @@ impl LocalJobDb {
         provider: &str,
         daily_minutes_limit: i64,
         daily_usd_limit_cents: i64,
-        server_usage: Option<DailyUsage>,
     ) -> Result<(), String> {
-        let day = today_day_key();
-        let local = self.daily_usage(bot_id, &day)?;
-        let effective_secs = server_usage.as_ref().map_or(local.working_seconds, |s| {
-            local.working_seconds.max(s.working_seconds)
-        });
-        let effective_cost = server_usage
-            .as_ref()
-            .map_or(local.cost_cents, |s| local.cost_cents.max(s.cost_cents));
+        let used = self.daily_usage(bot_id, &today_day_key())?;
 
         if daily_minutes_limit > 0 {
             let limit_secs = daily_minutes_limit * 60;
-            if effective_secs >= limit_secs {
+            if used.working_seconds >= limit_secs {
                 return Err(format!(
                     "Bot reached its daily working time limit ({daily_minutes_limit} minutes)."
                 ));
             }
         }
         let enforces_usd = !provider.eq_ignore_ascii_case("codex") && daily_usd_limit_cents > 0;
-        if enforces_usd && effective_cost >= daily_usd_limit_cents {
+        if enforces_usd && used.cost_cents >= daily_usd_limit_cents {
             return Err(format!(
                 "Bot reached its daily spending limit (${:.2}).",
                 daily_usd_limit_cents as f64 / 100.0
@@ -1087,12 +1079,10 @@ mod tests {
         let day = today_day_key();
         db.add_daily_usage("bot_1", &day, 3600, 250).unwrap();
         // Claude hits USD cap ($2.00) even when minutes remain.
-        assert!(db
-            .check_daily_cap("bot_1", "claude", 120, 200, None)
-            .is_err());
+        assert!(db.check_daily_cap("bot_1", "claude", 120, 200).is_err());
         // Codex ignores USD cap and only enforces working seconds!
-        assert!(db.check_daily_cap("bot_1", "codex", 120, 200, None).is_ok());
-        assert!(db.check_daily_cap("bot_1", "codex", 60, 200, None).is_err());
+        assert!(db.check_daily_cap("bot_1", "codex", 120, 200).is_ok());
+        assert!(db.check_daily_cap("bot_1", "codex", 60, 200).is_err());
     }
 
     #[test]

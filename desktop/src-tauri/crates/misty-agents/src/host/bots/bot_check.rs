@@ -68,7 +68,6 @@ impl RemoteControl {
             &card.provider,
             card.daily_minutes_limit,
             card.daily_usd_limit_cents,
-            None,
         )?;
         let model = card.model.as_deref().unwrap_or_default();
         let (answer, _) = self.ask_quietly(engine, model, CHECK_RULES, text).await?;

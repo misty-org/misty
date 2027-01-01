@@ -5,6 +5,8 @@ use std::path::Path;
 use std::time::Instant;
 
 use super::*;
+use crate::host::bots::bot_exchanges::relay::AgentRelayMessage;
+use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::tests::{device_fixture, use_test_agent};
 
 /// Writes down every message it gets and answers it, unless it is told to take its time. Then it works until it is
@@ -18,6 +20,8 @@ while read -r line; do
       echo "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{}}}"
       echo '{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"s","usage":{"input_tokens":1,"output_tokens":1}}'
       continue ;;
+    *'"type":"user"'*) ;;
+    *) continue ;;
   esac
   printf '%s\n' "$line" >> "${0%/*}/heard"
   case "$line" in *"take your time"*) continue ;; esac
@@ -39,6 +43,13 @@ impl Queue {
 
     /// The host as it starts in a folder, which an earlier one may have worked in.
     fn on(dir: Arc<tempfile::TempDir>) -> Self {
+        let queue = Self::still(dir);
+        queue.gets_workers();
+        queue
+    }
+
+    /// The same, but somebody else has all the workers.
+    pub(crate) fn still(dir: Arc<tempfile::TempDir>) -> Self {
         let folder = dir.path().join("work");
         std::fs::create_dir_all(&folder).unwrap();
         let cli = dir.path().join("fake-claude");
@@ -48,6 +59,12 @@ impl Queue {
         // Nobody answers there, so this is a computer without a connection.
         let origin = "http://127.0.0.1:9";
         let (remote, _, _) = device_fixture(dir.path(), &runtime, origin, "owner");
+        *lock(&remote.threads.store) = Some(Arc::new(TicketStore::at(dir.path().join("app.db"))));
+        let workers = u32::try_from(WORKERS).unwrap();
+        let all = remote.threads.workers.clone();
+        std::mem::forget(all.try_acquire_many_owned(workers).unwrap());
+        // As when the host starts: what it was in the middle of is looked at before anything is taken.
+        runtime.block_on(remote.settle_left_tickets());
         remote
             .realtime
             .keep(
@@ -58,12 +75,16 @@ impl Queue {
             )
             .unwrap();
         use_test_agent(&remote, dir.path(), &folder, cli);
-        *lock(&remote.threads.store) = Some(Arc::new(TicketStore::at(dir.path().join("app.db"))));
         Self {
             remote,
             runtime,
             dir,
         }
+    }
+
+    pub(crate) fn gets_workers(&self) {
+        self.remote.threads.workers.add_permits(WORKERS);
+        self.remote.threads.poke();
     }
 
     fn store(&self) -> Arc<TicketStore> {
@@ -154,13 +175,8 @@ fn taken(store: &TicketStore) -> Option<String> {
     store.take_next("owner").unwrap().map(|ticket| ticket.id)
 }
 
-fn queue_without_workers() -> Queue {
-    let queue = Queue::new();
-    // Somebody else has all the workers.
-    let workers = u32::try_from(WORKERS).unwrap();
-    let all = queue.remote.threads.workers.clone();
-    std::mem::forget(all.try_acquire_many_owned(workers).unwrap());
-    queue
+pub(crate) fn queue_without_workers() -> Queue {
+    Queue::still(Arc::new(tempfile::tempdir().unwrap()))
 }
 
 #[test]
@@ -315,8 +331,6 @@ fn after_a_crash_nothing_is_lost_and_nothing_runs_twice() {
     drop((store, before));
 
     let after = Queue::on(dir);
-    after.runtime.block_on(after.remote.settle_left_tickets());
-    after.remote.threads.poke();
     after.until_state("checking", "done");
     // Nobody knows how that one ended, so it says so and the person decides what goes on.
     assert_eq!(after.ticket("running")["state"], "unknown");
@@ -326,4 +340,106 @@ fn after_a_crash_nothing_is_lost_and_nothing_runs_twice() {
     after.ask(json!({ "ask": "hold", "thread": "one", "held": false }));
     after.until_state("behind", "done");
     assert_eq!(after.heard().len(), 2);
+}
+
+/// An agent that works in a chat here, as its tools know it.
+fn agent_in(thread: &str) -> HostMcpRun {
+    HostMcpRun {
+        run_token: format!("token-{thread}"),
+        job_id: format!("run-{thread}"),
+        bot_id: String::new(),
+        session_id: thread.to_owned(),
+        provider: "codex".to_owned(),
+        caller: crate::tools::CallerKind::OrdinaryChat,
+        mode: crate::tools::PermissionMode::Ask,
+        card: crate::tools::BotCardScope::default(),
+        daily_minutes_limit: 0,
+        daily_usd_limit_cents: 0,
+        run_pass_token: String::new(),
+        api_base: None,
+        active_job: None,
+        allowed_tools: None,
+        script_is_approved: false,
+        origin_kind: "user".to_owned(),
+        parent_job_id: String::new(),
+        family_id: String::new(),
+        depth: 0,
+        inside_ask_turn: false,
+    }
+}
+
+fn relayed(id: &str, to: &str, body: &str) -> AgentRelayMessage {
+    serde_json::from_value(json!({
+        "id": id, "from_device_id": "dev-laptop", "from_conversation_id": "far", "from_label": "claude",
+        "to_device_id": "here", "to_conversation_id": to, "body": body, "status": "delivered",
+    }))
+    .unwrap()
+}
+
+#[test]
+fn an_agents_message_is_saved_waits_survives_a_crash_and_is_held_by_stop() {
+    let before = queue_without_workers();
+    before.say("a", "two", "take your time");
+    let one = agent_in("one");
+    let send = |to: &str| {
+        let named = [to];
+        let sent = before
+            .remote
+            .message_chat(&one, &named, "please look", None);
+        before.runtime.block_on(sent)
+    };
+    assert!(send("nobody").is_err());
+    assert!(send("one").is_err());
+    let sent = send("two").unwrap();
+    assert_eq!(sent["status"], "queued");
+    let id = sent["turn_id"].as_str().unwrap().to_owned();
+    // It is in the queue, with who wrote it and for whom they work. A chat is also known by one of its messages.
+    let saved = before.ticket(&id);
+    assert_eq!(saved["state"], "waiting");
+    assert_eq!(saved["thread"], "two");
+    assert_eq!(saved["startedBy"], "message");
+    assert_eq!(saved["writtenBy"]["human"], "owner");
+    assert_eq!(saved["writtenBy"]["agent"]["thread"], "one");
+    let far = relayed("far-1", "a", "from afar");
+    before.remote.take_relayed_message(&far).unwrap();
+    before.remote.take_relayed_message(&far).unwrap();
+    assert_eq!(before.ticket("far-1")["device"], "dev-laptop");
+    assert_eq!(before.store().open("owner", None).unwrap().len(), 3);
+    assert!(before.heard().is_empty());
+    let dir = before.dir.clone();
+    drop(before);
+
+    let after = Queue::on(dir);
+    after.until("the agent works", |queue| {
+        queue.heard().len() == 1 && queue.ticket("a")["state"] == "running"
+    });
+    assert_eq!(after.ticket(&id)["state"], "waiting");
+    // Stop holds them, and so it does one that comes later. An agent can't start a chat again that was stopped.
+    after.ask(json!({ "ask": "stop", "id": "a" }));
+    after.until_state("a", "stopped");
+    after
+        .remote
+        .take_relayed_message(&relayed("far-2", "two", "one more"))
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(400));
+    for id in [id.as_str(), "far-1", "far-2"] {
+        assert_eq!(after.ticket(id)["held"], "paused", "{id}");
+    }
+    assert_eq!(after.heard().len(), 1);
+    after.ask(json!({ "ask": "hold", "thread": "two", "held": false }));
+    after.until_state("far-2", "done");
+    let heard = after.heard();
+    assert_eq!(heard.len(), 4, "{heard:?}");
+    assert!(heard[1].contains("<written_by>") && heard[1].contains("please look"));
+    assert!(heard[2].contains("from afar") && heard[3].contains("one more"));
+
+    // Whoever waits for the answer gets it.
+    let wait = Some(Duration::from_secs(10));
+    let one = agent_in("one");
+    let asked = after
+        .remote
+        .message_chat(&one, &["two"], "what did you find?", wait);
+    let answer = after.runtime.block_on(asked).unwrap();
+    assert_eq!(answer["status"], "replied", "{answer}");
+    assert_eq!(answer["reply_body"], "Done.");
 }

@@ -19,7 +19,36 @@ pub fn folder_sandbox_runs() -> bool {
     cfg!(target_os = "macos")
 }
 
+/// The socket the agent's `misty` command talks to, of the background program that starts the agent. The app starts none.
+#[cfg(feature = "daemon")]
+fn misty_socket() -> Option<String> {
+    real_socket(&crate::host::terminal::session::active()?.api_socket)
+}
+
+#[cfg(not(feature = "daemon"))]
+fn misty_socket() -> Option<String> {
+    None
+}
+
+/// Claude Code compares real paths, so a linked folder on the way, such as /tmp and /var on a Mac, is resolved.
+#[cfg(any(feature = "daemon", test))]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the background program's own session folder, which no grant covers"
+)]
+fn real_socket(socket: &Path) -> Option<String> {
+    let folder = std::fs::canonicalize(socket.parent()?).ok()?;
+    let socket = folder.join(socket.file_name()?);
+    Some(socket.to_string_lossy().into_owned())
+}
+
+/// Without a socket of its own to reach, a command in the sandbox reaches none: not Docker's, not the SSH agent's and
+/// not the one Misty's app uses. Linux knows only all or none, and this sandbox runs on a Mac only.
 pub fn folder_sandbox_settings(extra_dirs: &[String]) -> Value {
+    sandbox_settings(extra_dirs, misty_socket())
+}
+
+fn sandbox_settings(extra_dirs: &[String], socket: Option<String>) -> Value {
     serde_json::json!({
         "sandbox": {
             "enabled": true,
@@ -27,6 +56,10 @@ pub fn folder_sandbox_settings(extra_dirs: &[String]) -> Value {
             "allowUnsandboxedCommands": false,
             "autoAllowBashIfSandboxed": true,
             "filesystem": { "allowWrite": extra_dirs },
+            "network": {
+                "allowUnixSockets": socket.into_iter().collect::<Vec<_>>(),
+                "allowAllUnixSockets": false,
+            },
         },
         "permissions": { "blockWritesOutsideWorkingDirectories": true },
     })

@@ -429,22 +429,6 @@ impl Journal {
             .cloned()
     }
 
-    /// The last session an agent had for a conversation in a folder.
-    pub(crate) fn last_of(&self, conversation: &str, engine: &str, folder: &Path) -> Option<Meta> {
-        lock(&self.runs)
-            .values()
-            .map(|journal| journal.meta())
-            .filter(|meta| {
-                meta.conversation
-                    .as_deref()
-                    .is_some_and(|kept| conversation_of(kept) == conversation)
-                    && meta.engine.as_deref() == Some(engine)
-                    && meta.folder.as_deref() == Some(folder)
-                    && meta.session_id.is_some()
-            })
-            .max_by_key(|meta| meta.started_at_ms)
-    }
-
     /// Every run that is remembered, the oldest first.
     pub(crate) fn list(&self) -> Vec<Meta> {
         let mut runs: Vec<Meta> = lock(&self.runs)

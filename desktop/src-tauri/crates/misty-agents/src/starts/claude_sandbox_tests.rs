@@ -90,3 +90,28 @@ fn closed_folders_are_denied_by_rule_and_by_the_sandbox() {
         serde_json::json!(["/data/shut", "/data/look"])
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn only_mistys_own_socket_is_open_by_its_real_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let real = temp.path().canonicalize().unwrap().join("real");
+    std::fs::create_dir(&real).unwrap();
+    let linked = temp.path().join("linked");
+    std::os::unix::fs::symlink(&real, &linked).unwrap();
+
+    let socket = real_socket(&linked.join("host-api.sock"));
+    let settings = sandbox_settings(&[], socket);
+    let network = &settings["sandbox"]["network"];
+    let wanted = real.join("host-api.sock");
+    assert_eq!(
+        *network,
+        serde_json::json!({ "allowUnixSockets": [wanted], "allowAllUnixSockets": false })
+    );
+
+    let none = sandbox_settings(&[], None);
+    assert_eq!(
+        none["sandbox"]["network"],
+        serde_json::json!({ "allowUnixSockets": [], "allowAllUnixSockets": false })
+    );
+}

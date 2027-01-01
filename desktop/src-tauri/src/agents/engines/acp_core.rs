@@ -4,21 +4,61 @@
 pub(crate) use misty_agents::starts::acp_core::*;
 use std::path::PathBuf;
 
-use misty_agents::engine::providers::acp::client_policy;
 use misty_agents::engine::gate::{GateAsk, GateVerdict};
+use misty_agents::engine::providers::acp::client_policy;
+use misty_agents::engine::EngineKind;
 use serde_json::Value;
 
 use super::gate_policy;
 
+/// Whether the step runs a command, under any of the names the agents have for that field.
+fn runs_command(ask: &GateAsk) -> bool {
+    let filled = |value: &Value| match value {
+        Value::Null => false,
+        Value::String(text) => !text.trim().is_empty(),
+        _ => true,
+    };
+    ["/rawInput", "/args"].iter().any(|place| {
+        ask.input
+            .pointer(place)
+            .and_then(Value::as_object)
+            .is_some_and(|fields| {
+                fields.iter().any(|(name, value)| {
+                    let name = name.replace(['_', '-'], "").to_ascii_lowercase();
+                    matches!(name.as_str(), "command" | "commandline" | "cmd") && filled(value)
+                })
+            })
+    })
+}
+
+/// Antigravity sends every server's tools through one call of its own, with the server and the tool as its input. The
+/// model writes that input, so nothing but the exact shape counts.
+fn is_antigravity_misty_call(ask: &GateAsk) -> bool {
+    let (Some(input), Some(tool)) = (
+        ask.input["rawInput"].as_object(),
+        ask.input["rawInput"]["ToolName"].as_str(),
+    ) else {
+        return false;
+    };
+    let title = format!("MCP Tool {tool}");
+    ask.engine == EngineKind::AGY
+        && ask.input["name"] == "call_mcp_tool"
+        && ask.input["title"] == title.as_str()
+        && ask.tool == title
+        && ask.input["rawInput"]["ServerName"] == crate::config::mcp::MISTY_SERVER_NAME
+        && input
+            .keys()
+            .all(|key| matches!(key.as_str(), "ServerName" | "ToolName" | "Arguments"))
+        && super::claude_core::is_misty_wire_name(tool)
+}
+
 fn is_misty_mcp_ask(ask: &GateAsk) -> bool {
     // Never exempt shell commands even if their title mentions a Misty tool name.
-    if ask
-        .input
-        .pointer("/rawInput/command")
-        .and_then(Value::as_str)
-        .is_some_and(|cmd| !cmd.trim().is_empty())
-    {
+    if runs_command(ask) {
         return false;
+    }
+    if is_antigravity_misty_call(ask) {
+        return true;
     }
     let candidates = [
         Some(ask.tool.as_str()),

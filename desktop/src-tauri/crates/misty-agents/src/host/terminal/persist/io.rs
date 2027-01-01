@@ -82,7 +82,8 @@ pub(crate) fn load_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T
     match serde_json::from_str(&content) {
         Ok(value) => Some(value),
         Err(err) => {
-            warn!(path = %path.display(), err = %err, "failed to parse the host's file, ignoring it");
+            // The error itself can quote what is in the file.
+            warn!(path = %path.display(), kind = ?err.classify(), line = err.line(), "failed to parse the host's file, ignoring it");
             None
         }
     }

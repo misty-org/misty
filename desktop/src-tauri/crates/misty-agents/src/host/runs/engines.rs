@@ -893,13 +893,6 @@ impl Engines {
         Ok(Reply::Engine(serde_json::json!({ "seq": seq }).to_string()))
     }
 
-    /// Leaves a session to itself. It then closes once it was idle for a while.
-    pub(crate) fn leave(&self, key: &str) {
-        if let Ok(session) = self.get(key) {
-            lock(&session.state).owner = None;
-        }
-    }
-
     pub(crate) fn verdict(&self, key: &str, ask: u64, verdict: &str) -> Result<Reply, HostError> {
         let session = self.get(key)?;
         let verdict: GateVerdict = parse(verdict, "a verdict")?;

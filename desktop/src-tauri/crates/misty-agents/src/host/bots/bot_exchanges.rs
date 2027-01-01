@@ -362,7 +362,6 @@ impl BotExchangeCoordinator {
                 &req.from_provider,
                 req.from_daily_minutes_limit,
                 req.from_daily_usd_limit_cents,
-                None,
             )
             .map_err(ExchangeError::UsageLimit)?;
         }

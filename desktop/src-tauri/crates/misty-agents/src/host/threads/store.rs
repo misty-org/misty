@@ -1,7 +1,7 @@
 //! The queue. It is a table in the app's own database, next to the threads the tickets belong to, and only this program
 //! writes it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use misty_core::clock::now_ms;
 use misty_core::protocol::agent_runs::AgentRun;
@@ -21,6 +21,7 @@ const MOST_MISSED: i64 = 200;
 const KEEP_OVER_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 pub(crate) struct TicketStore {
+    path: PathBuf,
     store: KeptDb,
 }
 
@@ -76,8 +77,20 @@ fn json(shape: &impl serde::Serialize) -> Result<String, String> {
 impl TicketStore {
     pub(crate) fn at(path: PathBuf) -> Self {
         Self {
-            store: KeptDb::at(path),
+            store: KeptDb::at(path.clone()),
+            path,
         }
+    }
+
+    /// Makes the database when it isn't there yet.
+    pub(crate) fn make(path: PathBuf) -> Result<Self, String> {
+        let store = Self::at(path);
+        store.connect()?;
+        Ok(store)
+    }
+
+    pub(crate) fn is_at(&self, path: &Path) -> bool {
+        self.path == path
     }
 
     fn connect(&self) -> Result<KeptConnection, String> {
@@ -235,12 +248,13 @@ impl TicketStore {
         })
     }
 
-    /// Lets the held tickets of a thread go on, or holds the person's own back. What agents report comes through.
+    /// Lets the held tickets of a thread go on, or holds back what the person and agents of other chats wrote. What its
+    /// own agents report comes through.
     pub(crate) fn hold(&self, account: &str, thread: &str, held: &str) -> Result<(), String> {
         self.write(|db| {
             db.execute(
                 "UPDATE tickets SET held = ?3 WHERE account = ?1 AND thread = ?2 AND state = 'waiting'
-                   AND held IN ('', 'paused') AND (?3 = '' OR started_by = 'person')",
+                   AND held IN ('', 'paused') AND (?3 = '' OR started_by IN ('person', 'message'))",
                 params![account, thread, held],
             )
             .map(|_| ())
@@ -734,7 +748,7 @@ fn set_state(db: &Connection, id: &str, state: State, why: &str) -> rusqlite::Re
     .map(|changed| changed > 0)
 }
 
-/// After a turn that failed, the person's other messages wait until they go on themselves. A stop holds them at once,
+/// After a turn that failed, the other messages wait until the person goes on. A stop holds them at once,
 /// so one they write right after it isn't held too.
 fn queue_after(db: &Connection, ticket: &Ticket, state: State) -> rusqlite::Result<()> {
     let (from, to) = match state {
@@ -744,7 +758,7 @@ fn queue_after(db: &Connection, ticket: &Ticket, state: State) -> rusqlite::Resu
     };
     db.execute(
         "UPDATE tickets SET held = ?4 WHERE account = ?1 AND thread = ?2 AND state = 'waiting'
-           AND started_by = 'person' AND held = ?3",
+           AND started_by IN ('person', 'message') AND held = ?3",
         [&ticket.account, &ticket.thread, from, to],
     )
     .map(|_| ())

@@ -146,9 +146,9 @@ fn worktree(control: &RemoteControl, chat: &ChatStart) -> Result<(PathBuf, PathB
     );
     made.map_err(|error| NoStart::Later(error.to_string()))?;
     // A setup script runs only when the owner has allowed it for this repository.
-    if let Err(why) = misty_core::project::repo_scripts::apply_worktree_create_hooks(&root, &place)
-    {
-        tracing::info!(%why, "a worktree was made without its setup script");
+    // Why it failed is the script's own output, which can hold anything, so it isn't logged.
+    if misty_core::project::repo_scripts::apply_worktree_create_hooks(&root, &place).is_err() {
+        tracing::info!("a worktree was made without its setup script");
     }
     Ok((folder, place.join(within)))
 }
@@ -327,16 +327,13 @@ async fn run_workflow_bot(control: &Arc<RemoteControl>, bot: BotStart) -> Result
             approval_policy: Some(policy.to_owned()),
             prompt: bot.prompt.clone(),
             prompt_prefix: None,
-            reset_session: false,
             attachments: Vec::new(),
             files: Vec::new(),
             sender: format!("workflow:{}", bot.run_id),
             owner_client: REMOTE_ENGINE_CLIENT,
             host_label: computer_name(),
-            project: false,
             approved_here: false,
             verified_card: Some(card.clone()),
-            bot_id: Some(card.bot_id.clone()),
             origin_kind: "automation".to_owned(),
         };
         let extra = BotTurnExtra {

@@ -141,6 +141,7 @@ pub(crate) fn prepare(ticket: &Ticket, binary: Option<PathBuf>) -> Result<Prepar
         rollback_before_turn: None,
         after_limit: ticket.setup.after_limit.clone(),
         staged: super::ticket::Staged::default(),
+        meanwhile: Vec::new(),
     })
 }
 

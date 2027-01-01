@@ -148,7 +148,7 @@ pub(crate) fn random_id(prefix: &str) -> String {
     out
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub(super) struct IncomingRequest {
     pub(super) request_id: String,
     pub(super) from_device_id: String,
@@ -226,21 +226,15 @@ pub(crate) struct RemoteTurnStartParams {
     /// Optional marked seed/history prefix prepended when starting a fresh session
     /// without altering the raw prompt stored in the idempotency ledger.
     pub prompt_prefix: Option<String>,
-    /// When true (for example after moving a chat back from another computer), close any
-    /// idle local engine session and skip resuming an earlier native CLI session so the
-    /// conversation restarts cleanly with carried/server history.
-    pub reset_session: bool,
     pub attachments: Vec<crate::engine::items::Attachment>,
     pub files: Vec<PathBuf>,
     pub sender: String,
     pub owner_client: u64,
     pub host_label: String,
-    pub project: bool,
-    /// The owner approved this exact work on this computer, so it runs in the agent's own sandbox and the limit for
-    /// requests from other devices doesn't apply. Set only by `bot_helpers`.
+    /// The owner approved this exact work and folder on this computer, so it runs in the agent's own sandbox and the
+    /// limit for requests from other devices doesn't apply. Set only by `bot_helpers`.
     pub approved_here: bool,
     pub verified_card: Option<VerifiedBotCard>,
-    pub bot_id: Option<String>,
     pub origin_kind: String,
 }
 
@@ -272,7 +266,7 @@ pub(crate) struct BotTurnExtra {
 }
 
 pub(crate) enum RemoteTurnStartResult {
-    Replayed(RequestLedgerEntry),
+    Replayed,
     Dispatched {
         session: String,
         run_id: String,

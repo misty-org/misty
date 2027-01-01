@@ -143,9 +143,6 @@ impl RemoteControl {
         let Ok(store) = self.threads.store() else {
             return LOOK_AGAIN;
         };
-        if account.is_empty() {
-            return LOOK_AGAIN;
-        }
         while let Ok(permit) = self.threads.workers.clone().try_acquire_owned() {
             match store.take_next(&account) {
                 Ok(Some(ticket)) => self.give_to_worker(ticket, permit),
@@ -265,6 +262,13 @@ impl RemoteControl {
             .remember(&prepared, &crate::engine::run_env::usual_run_env());
         store.keep_setup(ticket).map_err(NoStart::failed)?;
         self.add_own_parts(&mut prepared, &run, ticket).await;
+        // The owner's window on another computer can't see a turn that starts by itself here.
+        if let Err(why) = self
+            .wakes
+            .go_on_with_messages(&ticket.thread, ticket.setup.elsewhere.is_some())
+        {
+            tracing::warn!(thread = %ticket.thread, %why, "how a chat goes on couldn't be kept");
+        }
 
         // The agent's own session goes on, and it hears what it missed.
         let kept = store
@@ -358,6 +362,9 @@ impl RemoteControl {
             .send(ticket, text, &prepared)
             .await
             .map_err(not_sent)?;
+        for told in std::mem::take(&mut prepared.meanwhile) {
+            told.is_told();
+        }
         if has_all {
             let _ = store.has_seen(ticket);
             lock(&self.threads.unseen).remove(&ticket.id);
@@ -380,7 +387,7 @@ impl RemoteControl {
         if self.was_stopped(ticket) {
             self.threads
                 .runner
-                .stop(&ticket.session_key(), &ticket.account, false)
+                .stop(&ticket.session_key(), ticket.owner(), false)
                 .await;
         }
         Ok(Started {
@@ -413,29 +420,41 @@ impl RemoteControl {
         let binary = lock(&self.binary_override).clone();
         #[cfg(not(test))]
         let binary = None;
-        if ticket.setup.request.is_object() && binary.is_none() {
-            let page = lock(&self.threads.on_pages)
-                .get(&ticket.id)
-                .cloned()
-                .unwrap_or_default();
-            let (stop, stopped) = oneshot::channel();
-            lock(&self.threads.preparing).insert(ticket.id.clone(), stop);
-            let made = tokio::select! {
-                made = self.make_start(ticket, &page) => made.map_err(NoStart::failed),
-                Ok(()) = stopped => Err(NoStart::stopped()),
-            };
-            lock(&self.threads.preparing).remove(&ticket.id);
-            if made.is_err() {
-                self.was_stopped(ticket);
+        let (stop, stopped) = oneshot::channel();
+        lock(&self.threads.preparing).insert(ticket.id.clone(), stop);
+        let making = async {
+            if let Some(from) = &ticket.setup.elsewhere {
+                self.prepare_from_elsewhere(ticket, from, binary).await
+            } else if ticket.setup.request.is_object() && binary.is_none() {
+                let page = lock(&self.threads.on_pages)
+                    .get(&ticket.id)
+                    .cloned()
+                    .unwrap_or_default();
+                self.make_start(ticket, &page)
+                    .await
+                    .map_err(NoStart::failed)
+            } else {
+                native::prepare(ticket, binary).map_err(NoStart::failed)
             }
-            return made;
+        };
+        let made = tokio::select! {
+            made = making => made,
+            Ok(()) = stopped => Err(NoStart::stopped()),
+        };
+        lock(&self.threads.preparing).remove(&ticket.id);
+        if made.is_err() {
+            self.was_stopped(ticket);
         }
-        native::prepare(ticket, binary).map_err(NoStart::failed)
+        made
     }
 
     /// Misty's own label, tools and files, for this session only.
     async fn add_own_parts(&self, prepared: &mut Prepared, run: &TrackedRun, ticket: &Ticket) {
         native::add_label(&mut prepared.spec, ticket.is_buddys());
+        // Misty's tools are the owner's, and nobody is signed in on a server that is reached over SSH.
+        if ticket.account.is_empty() {
+            return;
+        }
         let has_command = self.runs.has_command() && native::uses_command(&prepared.spec, ticket);
         if has_command {
             let shell_file = self.runs.shell_file();
@@ -455,6 +474,9 @@ impl RemoteControl {
             &run.mcp_token,
             &crate::host::runs::wakes::WakeSources::from_taint(&read),
         );
+        for told in &prepared.meanwhile {
+            self.mcp_server.carry_sources(&run.mcp_token, &told.sources);
+        }
     }
 
     /// Saves the turn and the state it says the ticket is in.
@@ -589,7 +611,7 @@ impl RemoteControl {
                 tracing::info!(ticket = %following.ticket.id, ?no, "an agent that went on may not go on");
                 self.threads
                     .runner
-                    .stop(&following.key, &following.ticket.account, false)
+                    .stop(&following.key, following.ticket.owner(), false)
                     .await;
             }
         }
@@ -855,7 +877,13 @@ impl RemoteControl {
                 .await
                 .unwrap_or(replay::Found::CantTell)
         };
-        tracing::info!(ticket = %ticket.id, ?looked, "a ticket was left open");
+        let found = match &looked {
+            replay::Found::NotThere => "not there",
+            replay::Found::Ended(_) => "ended",
+            replay::Found::Began => "began",
+            replay::Found::CantTell => "can't tell",
+        };
+        tracing::info!(ticket = %ticket.id, found, "a ticket was left open");
         match looked {
             replay::Found::NotThere if ticket.state == State::Sending => {
                 self.not_started(ticket, NoStart::later("", 0)).await;

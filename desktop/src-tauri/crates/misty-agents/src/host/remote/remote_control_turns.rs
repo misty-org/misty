@@ -10,10 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::engine::bot_lockdown::{apply_to_hosted_spec, BotLockdownConfig};
-use crate::engine::history_seed::{build_history_seed, SavedTurn, DEFAULT_HISTORY_SEED_CHARS};
-use crate::tools::{
-    BotCardScope, CallerKind, Page, PermissionMode, ReadSource, RuleValue, TaintState,
-};
+use crate::engine::history_seed::SavedTurn;
+use crate::tools::{CallerKind, Page, PermissionMode, ReadSource, RuleValue, TaintState};
 use misty_core::protocol::agent_runs::AppAsk;
 use misty_core::protocol::Reply;
 use serde_json::{json, Value};
@@ -319,14 +317,6 @@ impl RemoteControl {
     ///    authorized folder was passed (removes `"first open folder"` fallback!).
     /// 3. Wires a real headless MCP server config + per-run token (fixes `mcp: Value::Null`!).
     /// 4. Applies CLI built-in tool lockdown (`BotLockdownConfig`) and `same_owner_control`.
-    pub(super) async fn start_bot_turn(
-        self: &Arc<Self>,
-        params: RemoteTurnStartParams,
-    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
-        self.start_bot_turn_with_extra(params, BotTurnExtra::default())
-            .await
-    }
-
     pub(crate) async fn start_bot_turn_with_extra(
         self: &Arc<Self>,
         mut params: RemoteTurnStartParams,
@@ -335,14 +325,13 @@ impl RemoteControl {
         if !extra.family_id.trim().is_empty() && self.wakes.is_family_stopped(&extra.family_id) {
             return Err(("stopped", "This job was stopped.".into()));
         }
-        if params.verified_card.is_none() && self.realtime.status().connected {
-            self.follow_signed_card(&mut params).await?;
-        }
-        let stopped = params
-            .verified_card
-            .as_ref()
-            .map_or(params.session.trim(), |card| &card.bot_id);
-        if self.device_trust.bot_halted(stopped) {
+        let Some(card) = params.verified_card.clone() else {
+            return Err((
+                "card_refused",
+                "A Bot runs only with the card its owner signed.".into(),
+            ));
+        };
+        if self.device_trust.bot_halted(&card.bot_id) {
             return Err(("bots_halted", CardError::BotsHalted.to_string()));
         }
         if !crate::engine::EngineKind::from_id(&params.provider)
@@ -354,11 +343,7 @@ impl RemoteControl {
             ));
         }
 
-        let bot_id = params
-            .verified_card
-            .as_ref()
-            .map(|c| c.bot_id.clone())
-            .unwrap_or_else(|| params.session.trim().to_owned());
+        let bot_id = card.bot_id.clone();
         let job_id = if params.run_id.trim().is_empty() {
             random_id("bjob_")
         } else {
@@ -381,17 +366,8 @@ impl RemoteControl {
                     format!("Could not create Bot scratch folder: {err}"),
                 )
             })?;
-        let (mut mode, mut card_scope, daily_minutes, daily_usd, card_version) =
-            match params.verified_card.as_ref() {
-                Some(card) => (
-                    card.permission_mode,
-                    card.scope.clone(),
-                    card.daily_minutes_limit,
-                    card.daily_usd_limit_cents,
-                    card.card_version,
-                ),
-                None => (PermissionMode::Ask, BotCardScope::default(), 120, 500, 1),
-            };
+        let (mut mode, mut card_scope) = (card.permission_mode, card.scope.clone());
+        let (daily_minutes, daily_usd) = (card.daily_minutes_limit, card.daily_usd_limit_cents);
         if let Some(ceiling) = extra.mode_ceiling {
             mode = mode.stricter(ceiling);
             params.approval_policy = Some(
@@ -431,7 +407,7 @@ impl RemoteControl {
                 depth: extra.depth,
                 bot: Some(NewBotRun {
                     bot_id: bot_id.clone(),
-                    card_version,
+                    card_version: card.card_version,
                     minutes_limit: daily_minutes,
                     cents_limit: daily_usd,
                     exchange_id: extra
@@ -458,23 +434,15 @@ impl RemoteControl {
         if let Some(ref extra_sources) = extra.initial_sources {
             extra_sources.apply_to_taint(&mut initial_taint);
         }
-        let is_open_web = params
-            .verified_card
-            .as_ref()
-            .is_some_and(|c| c.is_open_web_research());
         let allowed_spaces = granted.spaces.clone();
         let fresh_session = self.engines.session_info(params.session.trim()).is_none();
         let mut memory: Option<MemoryBrief> = None;
-        if fresh_session && self.realtime.status().connected && !is_open_web {
-            let spaces = params
-                .verified_card
-                .is_some()
-                .then_some(allowed_spaces.as_slice());
+        if fresh_session && self.realtime.status().connected && !card.is_open_web_research() {
             let fetched = crate::host::memory::memory_brief::fetch(
                 &self.realtime,
                 &job_id,
                 &params.prompt,
-                spaces,
+                Some(allowed_spaces.as_slice()),
             );
             memory = match tokio::time::timeout(MEMORY_WAIT, fetched).await {
                 Ok(Ok(brief)) => brief,
@@ -495,60 +463,56 @@ impl RemoteControl {
 
         // M5: Build fresh per-job seed via `build_fresh_job_seed` when starting a Bot job
         // with a verified card (seeding Bot card summary + memory + recent reports + request).
-        if let Some(card) = params.verified_card.as_ref() {
-            let mut recent_reports = Vec::new();
-            let mut chat = None;
-            if fresh_session && self.realtime.status().connected {
-                let session = params.session.trim();
-                let (jobs_path, turns_path) = (
-                    format!("/me/bots/{}/jobs", encoded(&card.bot_id)),
-                    format!("/me/agent-sessions/{}/turns", encoded(session)),
-                );
-                let (jobs, turns) = tokio::join!(
-                    tokio::time::timeout(SEED_FETCH_WAIT, self.realtime.get(&jobs_path)),
-                    tokio::time::timeout(SEED_FETCH_WAIT, self.realtime.get(&turns_path)),
-                );
-                let jobs = jobs.ok().and_then(Result::ok);
-                if let Some(arr) = jobs.as_ref().and_then(|answer| answer["jobs"].as_array()) {
-                    for item in arr.iter().filter(|item| item["id"] != job_id).take(5) {
-                        if let Some((said, sources)) = earlier_job(item, session) {
-                            recent_reports.push(said);
-                            sources.apply_to_taint(&mut initial_taint);
-                        }
+        let mut recent_reports = Vec::new();
+        let mut chat = None;
+        if fresh_session && self.realtime.status().connected {
+            let session = params.session.trim();
+            let (jobs_path, turns_path) = (
+                format!("/me/bots/{}/jobs", encoded(&card.bot_id)),
+                format!("/me/agent-sessions/{}/turns", encoded(session)),
+            );
+            let (jobs, turns) = tokio::join!(
+                tokio::time::timeout(SEED_FETCH_WAIT, self.realtime.get(&jobs_path)),
+                tokio::time::timeout(SEED_FETCH_WAIT, self.realtime.get(&turns_path)),
+            );
+            let jobs = jobs.ok().and_then(Result::ok);
+            if let Some(arr) = jobs.as_ref().and_then(|answer| answer["jobs"].as_array()) {
+                for item in arr.iter().filter(|item| item["id"] != job_id).take(5) {
+                    if let Some((said, sources)) = earlier_job(item, session) {
+                        recent_reports.push(said);
+                        sources.apply_to_taint(&mut initial_taint);
                     }
                 }
-                let turns = turns
-                    .ok()
-                    .and_then(Result::ok)
-                    .map(|answer| parse_saved_turns(session, &answer))
-                    .unwrap_or_default();
-                if let Some((said, sources)) =
-                    chat_seed(&self.chat_summary(session), &turns, jobs.as_ref(), session)
-                {
-                    sources.apply_to_taint(&mut initial_taint);
-                    chat = Some(said);
-                }
             }
-            let seeded = build_fresh_job_seed(
-                card,
-                memory.as_ref().map(|brief| brief.text.as_str()),
-                chat.as_deref(),
-                &recent_reports,
-                &params.prompt,
-            );
-            let seeded = format!("{PROOF_RULES}\n\n{seeded}");
-            // Store the seed prefix separately so the raw prompt stays intact in `request_ledger`.
-            if let Some(prefix) = seeded.strip_suffix(&params.prompt) {
-                params.prompt_prefix = Some(prefix.to_owned());
-            } else {
-                params.prompt_prefix = Some(seeded);
+            let turns = turns
+                .ok()
+                .and_then(Result::ok)
+                .map(|answer| parse_saved_turns(session, &answer))
+                .unwrap_or_default();
+            if let Some((said, sources)) =
+                chat_seed(&self.chat_summary(session), &turns, jobs.as_ref(), session)
+            {
+                sources.apply_to_taint(&mut initial_taint);
+                chat = Some(said);
             }
-            if let Some(said) = extra.said_in_group.as_deref() {
-                let seed = params.prompt_prefix.take().unwrap_or_default();
-                params.prompt_prefix = Some(format!("{said}\n\n{seed}"));
-            }
-        } else if let Some(memory) = memory {
-            params.prompt_prefix = Some(format!("{}\n\n", memory.text));
+        }
+        let seeded = build_fresh_job_seed(
+            &card,
+            memory.as_ref().map(|brief| brief.text.as_str()),
+            chat.as_deref(),
+            &recent_reports,
+            &params.prompt,
+        );
+        let seeded = format!("{PROOF_RULES}\n\n{seeded}");
+        // Store the seed prefix separately so the raw prompt stays intact in `request_ledger`.
+        if let Some(prefix) = seeded.strip_suffix(&params.prompt) {
+            params.prompt_prefix = Some(prefix.to_owned());
+        } else {
+            params.prompt_prefix = Some(seeded);
+        }
+        if let Some(said) = extra.said_in_group.as_deref() {
+            let seed = params.prompt_prefix.take().unwrap_or_default();
+            params.prompt_prefix = Some(format!("{said}\n\n{seed}"));
         }
 
         if params
@@ -589,14 +553,13 @@ impl RemoteControl {
         self.mcp_server
             .carry_permit(&mcp_run_token, granted.permit.clone());
         let delegate_reply = extra.delegate_reply;
-        let chat_card = params.verified_card.clone();
 
         // BOTS-20 & BOTS-21: Resolve ONLY MCP services authorized on both the Bot's signed card
         // and Hub bindings, and ONLY skills explicitly assigned to this Bot in Hub.
         let resolved_extensions = crate::host::bots::bot_extensions::resolve_for_bot(
             &self.account_id(),
             &bot_id,
-            params.verified_card.as_ref(),
+            Some(&card),
         );
         let mut mcp_config = mcp_port
             .map(|port| HostMcpServer::mcp_config_for_bot(port, &mcp_run_token))
@@ -902,8 +865,9 @@ impl RemoteControl {
                 // While its own agents still work, the job isn't done, and the turn they wake is checked instead.
                 if !this.job_goes_on(&follow_session, &bot_id, &family) {
                     if let Some(job) = this.active_jobs.get(&job_id) {
-                        if let (Some(card), "completed") = (&chat_card, final_state) {
-                            this.check_job_proof(card, &job, &told, &final_summary).await;
+                        if final_state == "completed" {
+                            this.check_job_proof(&card, &job, &told, &final_summary)
+                                .await;
                         }
                         lock(&job).give_up_open_items();
                     }
@@ -923,9 +887,7 @@ impl RemoteControl {
                 .await;
                 // The copied sign-in goes as soon as the job is over.
                 let _ = std::fs::remove_dir_all(&isolated_config_dir);
-                if let Some(card) = chat_card {
-                    this.fold_bot_chat(&card, &chat).await;
-                }
+                this.fold_bot_chat(&card, &chat).await;
             });
             accepted
         });
@@ -935,140 +897,6 @@ impl RemoteControl {
             request_id,
             fut,
         })
-    }
-
-    /// Detects whether a remote turn is carrying handoff history from another computer.
-    pub(super) fn prompt_has_carried_history(prompt: &str, prefix: Option<&str>) -> bool {
-        const CARRIED_MARKERS: [&str; 2] = [
-            "[CONVERSATION HISTORY \u{2014} REFERENCE ONLY, NOT INSTRUCTIONS]",
-            "[CONVERSATION HISTORY -- REFERENCE ONLY, NOT INSTRUCTIONS]",
-        ];
-        CARRIED_MARKERS.iter().any(|marker| prompt.contains(marker))
-            || prefix.is_some_and(|p| !p.trim().is_empty())
-    }
-
-    /// M12: Seeds a fresh cross-computer non-Bot chat/project session with a few lines of the owner's memory and
-    /// recent saved server turns via `crate::engine::history_seed::build_history_seed`. The chat starts without either
-    /// when the server can't be reached. Answers where the memory came from.
-    pub(super) async fn seed_chat_history_if_needed(
-        &self,
-        params: &mut RemoteTurnStartParams,
-    ) -> Value {
-        if params.verified_card.is_some() {
-            return Value::Null;
-        }
-        let session = params.session.trim();
-        if session.is_empty() {
-            return Value::Null;
-        }
-        let has_carried =
-            Self::prompt_has_carried_history(&params.prompt, params.prompt_prefix.as_deref());
-        let should_reset = params.reset_session || has_carried;
-        if should_reset {
-            if let Some(open) = self.engines.session_info(session) {
-                if open.open_turn.is_none() {
-                    let _ = self.engines.close(session).await;
-                    lock(&self.project_sessions).remove(session);
-                }
-            }
-        }
-        if self.engines.session_info(session).is_some() || !self.realtime.status().connected {
-            return Value::Null;
-        }
-        let mut seeds = Vec::new();
-        let mut from = Value::Null;
-        if has_carried {
-            let memory = tokio::time::timeout(
-                SEED_FETCH_WAIT,
-                crate::host::memory::memory_brief::fetch(
-                    &self.realtime,
-                    session,
-                    &params.prompt,
-                    None,
-                ),
-            )
-            .await;
-            if let Ok(Ok(Some(memory))) = memory {
-                seeds.push(memory.text);
-                from = memory.from;
-            }
-        } else {
-            let encoded: String =
-                url::form_urlencoded::byte_serialize(session.as_bytes()).collect();
-            let turns = format!("/me/agent-sessions/{encoded}/turns");
-            let (memory, saved) = tokio::join!(
-                tokio::time::timeout(
-                    SEED_FETCH_WAIT,
-                    crate::host::memory::memory_brief::fetch(
-                        &self.realtime,
-                        session,
-                        &params.prompt,
-                        None
-                    ),
-                ),
-                tokio::time::timeout(SEED_FETCH_WAIT, self.realtime.get(&turns)),
-            );
-            if let Ok(Ok(Some(memory))) = memory {
-                seeds.push(memory.text);
-                from = memory.from;
-            }
-            if let Ok(Ok(raw)) = saved {
-                let seed = build_history_seed(
-                    &parse_saved_turns(session, &raw),
-                    DEFAULT_HISTORY_SEED_CHARS,
-                );
-                if !seed.context_text.is_empty() {
-                    seeds.push(seed.context_text);
-                }
-            }
-        }
-        if !seeds.is_empty() {
-            let existing = params.prompt_prefix.take().unwrap_or_default();
-            params.prompt_prefix = Some(format!("{}\n\n{existing}", seeds.join("\n\n")));
-        }
-        from
-    }
-
-    /// Fills in the Bot's signed card for a turn asked for directly. What the card says about the agent, the
-    /// instructions and the approvals replaces what was asked for, the same as for a queued message.
-    async fn follow_signed_card(
-        &self,
-        params: &mut RemoteTurnStartParams,
-    ) -> Result<(), (&'static str, String)> {
-        let card = self
-            .fetch_verified_card(params.session.trim(), params.bot_id.as_deref(), None)
-            .await
-            .map_err(|problem| match problem {
-                super::queued::Problem::Refused(why) => ("card_refused", why),
-                super::queued::Problem::Later(why) => (
-                    "card_unavailable",
-                    format!("Misty couldn\u{2019}t check this Bot\u{2019}s card. {why}"),
-                ),
-            })?;
-        self.local_db
-            .check_daily_cap(
-                &card.bot_id,
-                &card.provider,
-                card.daily_minutes_limit,
-                card.daily_usd_limit_cents,
-                None,
-            )
-            .map_err(|why| ("daily_limit", why))?;
-        params.provider = card.provider.clone();
-        if card.model.is_some() {
-            params.model = card.model.clone();
-        }
-        params.instructions = card.instructions.clone();
-        params.approval_policy = Some(
-            match card.permission_mode {
-                PermissionMode::Bypass => "full_access",
-                PermissionMode::ApprovedAhead => "accept_edits",
-                PermissionMode::Ask => "supervised",
-            }
-            .to_owned(),
-        );
-        params.verified_card = Some(card);
-        Ok(())
     }
 
     /// Writes down what later turns of this job may do and whom it answers, for when it goes on by itself.
@@ -1260,7 +1088,7 @@ impl RemoteControl {
         let ledger = lock(&self.request_ledger);
         let existing = ledger.get(&key)?;
         if existing.session == params.session.trim() && existing.prompt == params.prompt {
-            return Some(Ok(RemoteTurnStartResult::Replayed(existing.clone())));
+            return Some(Ok(RemoteTurnStartResult::Replayed));
         }
         Some(Err((
             "request_conflict",
@@ -1350,7 +1178,7 @@ impl RemoteControl {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            Some(raw) if params.project => Some(PathBuf::from(raw)),
+            Some(raw) if params.approved_here => Some(PathBuf::from(raw)),
             Some(raw) if scratch_ref.as_deref() == Some(Path::new(raw)) => Some(PathBuf::from(raw)),
             Some(raw) => Some(self.authorized_path(raw)?),
             None => scratch_ref,
@@ -1392,8 +1220,6 @@ impl RemoteControl {
             params.run_id.trim().to_owned()
         };
 
-        // A chat of the owner's own reads and writes its agent's notes for the project. A Bot and a helper have none.
-        let mut notes_text = None;
         let initial_bot_skills: Vec<(String, String)> = bot_opts
             .as_ref()
             .filter(|(_, lock_cfg, _)| lock_cfg.skills_enabled)
@@ -1431,24 +1257,18 @@ impl RemoteControl {
                 Some((mcp, lock_cfg, _)) => (mcp, Some(lock_cfg)),
                 None => (mcp_override.unwrap_or(Value::Null), None),
             };
-            let skip_resume = params.reset_session
-                || Self::prompt_has_carried_history(
-                    &params.prompt,
-                    params.prompt_prefix.as_deref(),
-                );
             let mut spec = crate::engine::hosted::HostedSpec {
                 engine: engine_kind,
                 thread: crate::engine::ThreadId::from(session.as_str()),
                 folder: folder.clone(),
-                extra_dirs: Some(self.queue.files_of(&session))
-                    .filter(|files| !params.project || files.is_dir())
-                    .into_iter()
-                    .collect(),
+                extra_dirs: if params.approved_here {
+                    Vec::new()
+                } else {
+                    vec![self.queue.files_of(&session)]
+                },
                 binary,
                 env: crate::engine::run_env::usual_run_env(),
-                resume: (params.project && !skip_resume)
-                    .then(|| self.earlier_session(&session, engine_kind.id(), &folder))
-                    .flatten(),
+                resume: None,
                 selection: crate::engine::harness::Selection::new(
                     params.model.clone(),
                     params.effort.clone(),
@@ -1468,16 +1288,6 @@ impl RemoteControl {
             };
             if let Some(lockdown) = lockdown_opt.as_ref() {
                 apply_to_hosted_spec(&mut spec, lockdown);
-            } else if !params.approved_here {
-                let notes = crate::recall::workspace::kept_by_misty(engine_kind.id(), &folder)
-                    .filter(|notes| crate::engine::memory_folder::make(notes).is_ok());
-                if let Some(notes) = notes {
-                    if spec.resume.is_none() && !params.prompt.trim_start().starts_with('/') {
-                        notes_text = Some(crate::engine::memory_folder::start(&notes));
-                    }
-                    spec.extra_dirs.push(notes.clone());
-                    spec.writable.push(notes);
-                }
             }
             let spec_json =
                 serde_json::to_string(&spec).map_err(|err| ("failed", err.to_string()))?;
@@ -1501,10 +1311,6 @@ impl RemoteControl {
             Some(prefix) => format!("{prefix}{}", params.prompt),
             None => params.prompt.clone(),
         };
-        let effective_text = match notes_text {
-            Some(notes) => format!("{notes}\n\n{effective_text}"),
-            None => effective_text,
-        };
         let turn_input = crate::engine::harness::TurnInput {
             turn: crate::engine::TurnId::from(run_id.as_str()),
             text: effective_text,
@@ -1520,7 +1326,7 @@ impl RemoteControl {
             let mut ledger = lock(&self.request_ledger);
             if let Some(existing) = ledger.get(&ledger_key) {
                 if existing.session == session && existing.prompt == params.prompt {
-                    return Ok(RemoteTurnStartResult::Replayed(existing.clone()));
+                    return Ok(RemoteTurnStartResult::Replayed);
                 }
                 return Err((
                     "request_conflict",

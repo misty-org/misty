@@ -1827,8 +1827,16 @@ impl HostMcpServer {
         let running = trail.follow(async {
             match dispatched {
                 DispatchedAction::Host(host_action) => {
-                    self.dispatch_action(&config, host_action, plan, arguments, &dispatch_ctx)
-                        .await
+                    // Boxed, since it is the biggest future here. Every caller up to the connection would hold a copy
+                    // of it, and together they took more than a thread's 2 MB of stack.
+                    Box::pin(self.dispatch_action(
+                        &config,
+                        host_action,
+                        plan,
+                        arguments,
+                        &dispatch_ctx,
+                    ))
+                    .await
                 }
                 DispatchedAction::Window(window_action) => {
                     self.exec_window_tool(&config, window_action, arguments)

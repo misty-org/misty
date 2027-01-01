@@ -359,6 +359,20 @@ impl RemoteControl {
             "turn.stop" => {
                 // Any confirmed device of the same owner can stop any turn (including scheduled/Bot turns).
                 let by = self.owner_actor_id(&request.from_device_id);
+                let waits = args["run_id"]
+                    .as_str()
+                    .and_then(|run| self.stop_before_start(run));
+                if let Some(stopping) = waits {
+                    self.spawn_async_reply(
+                        request,
+                        subject,
+                        Box::pin(async move {
+                            let confirmed = stopping.await;
+                            Ok(Reply::Engine(json!({ "confirmed": confirmed }).to_string()))
+                        }),
+                    );
+                    return Ok(DispatchOutcome::Async);
+                }
                 let session = self.resolve_engine_session(args, &by)?;
                 let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
                 // Stopping a Bot's turn also stops what it started. Written down here first, so it holds without the
@@ -852,7 +866,11 @@ impl RemoteControl {
                 }
                 Ok(DispatchOutcome::Now(json!(result)))
             }
-            "remote.turn.start" => self.dispatch_remote_turn_start(request, subject),
+            "remote.turn.start" if args["project"] == true => {
+                let (this, asked) = (self.clone(), request.clone());
+                self.answer_later(request, subject, move || this.start_project_turn(&asked));
+                Ok(DispatchOutcome::Async)
+            }
             "remote.turn.answer" => self.dispatch_remote_turn_answer(request, subject),
             "bot.change.get" => {
                 let host_dir = self.host_dir.clone();

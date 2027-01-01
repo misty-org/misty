@@ -274,6 +274,25 @@ fn helper_prompt(task: &str) -> String {
     )
 }
 
+/// What an agent that a Bot started may use of Misty: only what the Bot may use too. It has no card of its own to ask
+/// for more, so it removes no worktree, changes no settings, and starts no agents that would be without these limits.
+fn tools_of_a_bots_agent() -> Vec<String> {
+    crate::tools::catalog()
+        .iter()
+        .filter(|tool| {
+            tool.offered_to_caller(crate::tools::CallerKind::Bot)
+                && tool.offered_to_caller(crate::tools::CallerKind::OrdinaryChat)
+                && !matches!(
+                    (tool.domain, tool.action),
+                    ("worktree", "remove")
+                        | ("agents", "start" | "send_message")
+                        | ("app", "settings_update")
+                )
+        })
+        .map(crate::tools::ActionSpec::full_name)
+        .collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum HelperState {
     Working,
@@ -1086,24 +1105,20 @@ impl RemoteControl {
                 approval_policy: None,
                 prompt: helper_prompt(&helper.task),
                 prompt_prefix: None,
-                reset_session: false,
                 attachments: Vec::new(),
                 files: Vec::new(),
                 sender: self.owner_actor_id("bot-helper"),
                 owner_client: REMOTE_ENGINE_CLIENT,
                 host_label: computer_name(),
-                // `resolve_agent_folder` checked it against the signed card and the linked folders.
-                project: true,
                 approved_here: true,
                 verified_card: None,
-                bot_id: None,
                 origin_kind: "bot".to_owned(),
             },
             tools,
         );
         let fut = match started {
             Ok(RemoteTurnStartResult::Dispatched { fut, .. }) => fut,
-            Ok(RemoteTurnStartResult::Replayed(_)) => {
+            Ok(RemoteTurnStartResult::Replayed) => {
                 self.clients.remove_broadcast_sink(sink);
                 return Err("This agent was already started.".into());
             }
@@ -1166,7 +1181,7 @@ impl RemoteControl {
             run_pass_token: granted.pass,
             api_base: self.realtime.status().api_base,
             active_job: None,
-            allowed_tools: None,
+            allowed_tools: (!config.bot_id.is_empty()).then(tools_of_a_bots_agent),
             script_is_approved: false,
             origin_kind: "agent".to_owned(),
             parent_job_id: config.job_id.clone(),
@@ -1720,6 +1735,16 @@ mod tests {
         assert!(plan(json!([{ "agent": "gemini", "task": "Do it" }])).is_err());
         let one = json!({ "agent": "claude", "task": "Do it" });
         assert!(plan(json!([one, one, one, one, one, one, one])).is_err());
+    }
+
+    #[test]
+    fn an_agent_of_a_bot_has_only_what_the_bot_may_use() {
+        let tools = tools_of_a_bots_agent();
+        let has = |name: &str| tools.iter().any(|tool| tool == name);
+        assert!(has("files.read") && has("agents.list"));
+        for no in ["forge.pr_merge", "worktree.remove", "agents.start"] {
+            assert!(!has(no), "{no}");
+        }
     }
 
     fn helper() -> Helper {

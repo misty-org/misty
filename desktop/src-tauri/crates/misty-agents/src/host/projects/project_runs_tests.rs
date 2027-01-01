@@ -131,6 +131,15 @@ impl Far {
         }
     }
 
+    /// Closes the program that works for the chat.
+    fn close(&self) {
+        for open in self.remote.engines.list() {
+            self.runtime
+                .block_on(self.remote.engines.close(&open.session))
+                .unwrap();
+        }
+    }
+
     fn log(&self, name: &str) -> String {
         std::fs::read_to_string(self.dir.path().join(name)).unwrap_or_default()
     }
@@ -197,9 +206,7 @@ fn a_conversation_goes_on_after_a_lost_connection_and_after_its_agent_closed() {
     assert!(again
         .iter()
         .all(|event| event["output"]["data"]["turnId"] != "run-2"));
-    far.runtime
-        .block_on(far.remote.engines.close("chat-1"))
-        .unwrap();
+    far.close();
 }
 
 #[test]
@@ -237,11 +244,45 @@ fn a_run_that_ended_with_its_host_says_so() {
         far.ask("project.subscribe", args)["result"]["state"],
         "found"
     );
-    far.runtime
-        .block_on(far.remote.engines.close("chat-1"))
-        .unwrap();
+    far.close();
     let heard = far.follow("run-1", 0, ended);
     assert!(ended(heard.last().unwrap()));
+}
+
+#[test]
+fn a_message_waits_for_the_one_before_it_and_is_followed_from_there() {
+    let mut far = Far::new();
+    let first = far.turn("run-1", "ask me");
+    assert_eq!(
+        far.ask("remote.turn.start", first)["result"]["outcome"],
+        "started"
+    );
+    let heard = far.follow("run-1", 0, waiting);
+    for run in ["run-2", "run-3"] {
+        let turn = far.turn(run, run);
+        assert_eq!(
+            far.ask("remote.turn.start", turn)["result"]["outcome"],
+            "waiting"
+        );
+    }
+    assert_eq!(far.log("messages.log").lines().count(), 1);
+
+    // One that is stopped before its turn never reaches the agent, and whoever follows it hears that it is over.
+    let stopped = far.ask("turn.stop", json!({ "run_id": "run-2" }));
+    assert_eq!(stopped["result"]["confirmed"], true, "{stopped}");
+    let over = far.follow("run-2", 0, ended);
+    assert_eq!(
+        over.last().unwrap()["output"]["data"]["outcome"],
+        "cancelled"
+    );
+
+    let card = &heard.last().unwrap()["output"]["data"]["requestId"];
+    let answer = json!({ "session": "chat-1", "request_id": card, "answer": "allow_once" });
+    assert_eq!(far.ask("remote.turn.answer", answer)["ok"], true);
+    assert!(has_text(&far.follow("run-3", 0, ended), "All done."));
+    let said = far.log("messages.log");
+    assert!(said.contains("run-3") && !said.contains("run-2"), "{said}");
+    far.close();
 }
 
 #[test]
@@ -312,9 +353,7 @@ fn files_of_a_message_stay_in_the_hosts_own_folder_and_go_with_their_run() {
     assert!(report.exists());
     far.remote.queue.sweep_run_files(|_| false);
     assert!(!report.exists() && kept.join("queued_one").exists());
-    far.runtime
-        .block_on(far.remote.engines.close("chat-1"))
-        .unwrap();
+    far.close();
 }
 
 fn over_ssh(far: &Far) -> Receiver<Value> {
@@ -384,9 +423,7 @@ fn the_same_requests_work_over_ssh_and_nothing_else_does() {
     assert_eq!(lock(&far.remote.bridge_routes).len(), 1);
     far.remote.bridge_gone(7);
     assert!(lock(&far.remote.bridge_routes).is_empty() && lock(&far.remote.streams).is_empty());
-    far.runtime
-        .block_on(far.remote.engines.close("chat-1"))
-        .unwrap();
+    far.close();
 }
 
 #[test]
@@ -432,7 +469,5 @@ fn a_question_and_a_plan_are_answered_from_the_other_computer() {
     assert_eq!(heard[1]["behavior"], "deny");
     assert!(heard[1]["message"].to_string().contains("Smaller steps"));
     assert_eq!(heard[2]["behavior"], "allow");
-    far.runtime
-        .block_on(far.remote.engines.close("chat-1"))
-        .unwrap();
+    far.close();
 }
