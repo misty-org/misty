@@ -1,3 +1,4 @@
+import { PAGE_NAMES } from "@app/windows";
 import { readOpenWebPage, useOpenWebPage } from "@features/browser";
 import { readOpenFilesPlace, useOpenFilesPlace } from "@features/files/openPlace";
 import { useBotsStore } from "@features/agents/sessions";
@@ -12,20 +13,7 @@ import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import type { RailSection } from "@app/shell/pageDestinations";
 import { useBuddyPanel } from "./buddyPanelStore";
 
-const SECTION_LABELS: Record<string, string> = {
-  work: "Build",
-  bots: "Bots",
-  automations: "Automations",
-  browser: "Browser",
-  files: "Files",
-  calendar: "Calendar",
-  tasks: "Tasks",
-  chats: "Social",
-  library: "Library",
-  hub: "Hub",
-  skills: "Hub",
-  memory: "Memory",
-};
+const SECTION_LABELS: Record<string, string> = { ...PAGE_NAMES, skills: "Hub", memory: "Memory" };
 
 const HUB_PART_LABELS: Record<string, string> = {
   agents: "Agents",

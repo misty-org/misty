@@ -1,12 +1,8 @@
 import { MobileSettingsRedirect } from "@features/account/shell/MobilePairingPage";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { EmptyState, Surface } from "@misty-ui/desktop";
-import {
-  useWorkspaceViewShown,
-  type DesktopPage,
-  type WorkspaceView,
-} from "@app/windows";
+import { useWorkspaceViewShown, type DesktopPage, type WorkspaceView } from "@app/windows";
 import { useWindowSpace } from "@features/spaces";
 import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
 import { browserAvailable } from "@shared/platform/os";
@@ -21,7 +17,9 @@ const TasksTab = lazy(() => import("./panes/TasksTab").then((m) => ({ default: m
 const EverySpaceCalendar = lazy(() =>
   import("./panes/EverySpaceCalendar").then((m) => ({ default: m.EverySpaceCalendar })),
 );
-const BotsPage = lazy(() => import("@features/bots/BotsPage").then((m) => ({ default: m.BotsPage })));
+const BotsPage = lazy(() =>
+  import("@features/bots/BotsPage").then((m) => ({ default: m.BotsPage })),
+);
 const WorkflowsPage = lazy(() =>
   import("@features/automations/WorkflowsPage").then((m) => ({ default: m.WorkflowsPage })),
 );
@@ -53,7 +51,6 @@ const PageAgents = lazy(() =>
 export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage }) {
   const { account, profile, windowId } = useNavigationOwner();
   const space = useWindowSpace();
-  const shown = useWorkspaceViewShown();
   const scope = globalScopeKey(account, profile, windowId);
   const threadId = page === "workbench" ? buildThreadRouteId(tab.route) : undefined;
   const sharedBuildChatId = page === "workbench" ? sharedBuildChatRouteId(tab.route) : undefined;
@@ -75,7 +72,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
       mobile: "Mobile",
     }[page],
   );
-  if (!shown && !keptPages.has(page)) return null;
   if (!account) {
     return <EmptyState title="This page isn’t available in this Space" />;
   }
@@ -87,9 +83,11 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
             <PageAgents page="browser" scope={scope} spaceId={space?.id}>
               <BrowserPage />
             </PageAgents>
-          ) : shown ? (
-            <Navigate to={globalPagePath("workbench")} replace />
-          ) : null
+          ) : (
+            <WhileShown>
+              <Navigate to={globalPagePath("workbench")} replace />
+            </WhileShown>
+          )
         ) : page === "files" ? (
           <PageAgents page="files" scope={scope} spaceId={space?.id}>
             <FilesPage />
@@ -97,7 +95,9 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
         ) : page === "calendar" ? (
           <EverySpaceCalendar />
         ) : page === "mobile" ? (
-          <MobileSettingsRedirect />
+          <WhileShown>
+            <MobileSettingsRedirect />
+          </WhileShown>
         ) : page === "hub" || page === "skills" ? (
           <HubPage
             key={scope}
@@ -143,14 +143,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   );
 }
 
-const keptPages = new Set<DesktopPage>([
-  "workbench",
-  "bots",
-  "automations",
-  "calendar",
-  "agent-tasks",
-  "hub",
-  "browser",
-  "files",
-  "skills",
-]);
+/** For a page that only leads to another one, which a tab kept behind must not do. */
+function WhileShown({ children }: { children: ReactNode }) {
+  return useWorkspaceViewShown() ? children : null;
+}

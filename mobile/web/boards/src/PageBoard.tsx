@@ -20,10 +20,10 @@ import {
 } from "react";
 import * as Y from "yjs";
 import { emojiCategories } from "@/features/spaces/chat/emoji/emojiCategories";
-import { blocksOf, markPlaced, reconcileNotebook } from "@/features/spaces/page/notebookBlocks";
-import { loadPage, pageMeta, savePage } from "@/features/spaces/page/pageCodec";
-import { pageItems } from "@/features/spaces/page/pageItems";
-import { pageMath } from "@/features/spaces/page/pageMath";
+import { blocksOf, markPlaced, reconcileNotebook } from "@/features/spaces/note/notebookBlocks";
+import { loadNote, noteMeta, saveNote } from "@/features/spaces/note/noteCodec";
+import { noteItems } from "@/features/spaces/note/noteItems";
+import { noteMath } from "@/features/spaces/note/noteMath";
 import {
   keepFile,
   makeNew,
@@ -109,12 +109,12 @@ export function PageBoard({
   const doc = useMemo(() => {
     if (live) return live.room.doc;
     const made = new Y.Doc();
-    made.transact(() => loadPage(made, opening.text), OPENING);
+    made.transact(() => loadNote(made, opening.text), OPENING);
     return made;
   }, [live, opening]);
   const [library, setLibrary] = useState(opening.library);
   const [icon, setIcon] = useState(opening.icon);
-  const [store] = useState(() => pageItems(opening.id));
+  const [store] = useState(() => noteItems(opening.id));
   const page = useRef<PageApi>(null);
   const assets = useRef(new Map<string, string | null>());
   const emoji = useEmoji();
@@ -139,9 +139,9 @@ export function PageBoard({
           ?.undoManager
       );
     };
-    const saver = makeSaver(() => savePage(doc));
+    const saver = makeSaver(() => saveNote(doc));
     saver.start();
-    let title = String(pageMeta(doc).get("title") ?? "");
+    let title = String(noteMeta(doc).get("title") ?? "");
     let told = "";
     // The editor tidies a page as it opens it. That is nobody's edit.
     let touched = false;
@@ -157,7 +157,7 @@ export function PageBoard({
       // What someone else changed is theirs to save.
       if (!touched || live?.isTheirs(from)) return;
       if (opening.editable) saver.changed();
-      const now = String(pageMeta(doc).get("title") ?? "").trim();
+      const now = String(noteMeta(doc).get("title") ?? "").trim();
       if (now && now !== title) tell({ type: "title", title: (title = now) });
       window.setTimeout(() => {
         const undo = undoing();
@@ -244,7 +244,7 @@ export function PageBoard({
           }
         : undefined,
       emoji,
-      math: pageMath,
+      math: noteMath,
     }),
     [doc, emoji, opening, store],
   );

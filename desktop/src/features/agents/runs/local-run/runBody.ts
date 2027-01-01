@@ -209,10 +209,7 @@ async function resolveRunCapabilities(engineId?: string): Promise<{
     return [{ id: `conn-${index}` }];
   });
   const bindings = hubState?.bindings ?? {};
-  const managedSkillIds =
-    (
-      hubState as (ExtensionHubState & { managedSkills?: { skillId: string }[] }) | null
-    )?.managedSkills?.map((skill) => skill.skillId) ?? [];
+  const managedSkillIds = hubState?.managedSkills?.map((skill) => skill.skillId) ?? [];
   const installedIds = [...new Set([...(hubState?.installedIds ?? []), ...managedSkillIds])];
   return {
     enabledConnectionIds: resolveEnabledConnectionIds({ connections, bindings, engineId }),

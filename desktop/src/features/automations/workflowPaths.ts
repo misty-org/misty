@@ -29,9 +29,7 @@ export function workflowsPath({ view, id }: { view: WorkflowView; id?: string })
 
 export function workflowsPlace(route: string): WorkflowPlace {
   const query = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "");
-  const asked = query.get("view");
-  // Accounts were on a page of every service. Links to it still open them.
-  const view = (asked === "integrations" ? "accounts" : asked) as WorkflowView | null;
+  const view = query.get("view") as WorkflowView | null;
   return { view: view && workflowViews.includes(view) ? view : "chat", id: query.get("id") ?? "" };
 }
 

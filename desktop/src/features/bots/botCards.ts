@@ -131,28 +131,43 @@ export async function saveBotChange(
   }
 }
 
+/** Puts a Bot away or brings it back, otherwise as it was. */
+async function saveArchived(
+  bot: StoredBotRecord,
+  archived: boolean,
+  on: { version: number; revision: number },
+  reason: string,
+): Promise<StoredBotRecord> {
+  const signed = await signCard({
+    account: bot.account,
+    botId: bot.botId,
+    version: on.version + 1,
+    card: bot.card,
+    raising: false,
+    reason,
+  });
+  const saved = await saveSignedBot(apiRequest, {
+    id: bot.botId,
+    thread_id: bot.sessionId,
+    name: bot.name,
+    avatar: bot.avatar ?? "",
+    ...topLevel(bot.card),
+    ...signed,
+    archived,
+    expected_revision: on.revision,
+  });
+  return useBotsStore.getState().applySignedBot(saved);
+}
+
 /** Archives or unarchives a Bot with Undo support. */
 export async function archiveBot(bot: StoredBotRecord, archived: boolean): Promise<boolean> {
   try {
-    const signed = await signCard({
-      account: bot.account,
-      botId: bot.botId,
-      version: (bot.cardVersion || 0) + 1,
-      card: bot.card,
-      raising: false,
-      reason: archived ? `Archive ${bot.name}` : `Restore ${bot.name}`,
-    });
-    const saved = await saveSignedBot(apiRequest, {
-      id: bot.botId,
-      thread_id: bot.sessionId,
-      name: bot.name,
-      avatar: bot.avatar ?? "",
-      ...topLevel(bot.card),
-      ...signed,
+    const updated = await saveArchived(
+      bot,
       archived,
-      expected_revision: bot.revision,
-    });
-    const updated = useBotsStore.getState().applySignedBot(saved);
+      { version: bot.cardVersion || 0, revision: bot.revision },
+      archived ? `Archive ${bot.name}` : `Restore ${bot.name}`,
+    );
     notify({
       message: archived ? `Archived ${bot.name}` : `Restored ${bot.name}`,
       action: {
@@ -204,25 +219,12 @@ export async function deleteBot(bot: StoredBotRecord): Promise<() => Promise<voi
   await useBotsStore.getState().deleteBot(bot.botId);
   return async () => {
     const kept = await getServerBot(apiRequest, bot.botId);
-    const signed = await signCard({
-      account: bot.account,
-      botId: bot.botId,
-      version: kept.card_version + 1,
-      card: bot.card,
-      raising: false,
-      reason: `Bring back ${bot.name}`,
-    });
-    const saved = await saveSignedBot(apiRequest, {
-      id: bot.botId,
-      thread_id: bot.sessionId,
-      name: bot.name,
-      avatar: bot.avatar ?? "",
-      ...topLevel(bot.card),
-      ...signed,
-      archived: false,
-      expected_revision: kept.revision,
-    });
-    useBotsStore.getState().applySignedBot(saved);
+    await saveArchived(
+      bot,
+      false,
+      { version: kept.card_version, revision: kept.revision },
+      `Bring back ${bot.name}`,
+    );
   };
 }
 

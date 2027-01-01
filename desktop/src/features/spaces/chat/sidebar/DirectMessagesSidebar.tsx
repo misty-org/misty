@@ -76,12 +76,10 @@ export function DirectMessagesSidebar({
     return [...byId.values()];
   }, [me, membersBySpace, spaceId]);
 
-  const [spaceBusy, setSpaceBusy] = useState(false);
-  const busy = spaceBusy;
-  const create = async (ids: string[], title: string, _confirmed: boolean) => {
-    if (!spaceId) return;
-    if (spaceBusy || !ids.length) return;
-    setSpaceBusy(true);
+  const [busy, setBusy] = useState(false);
+  const create = async (ids: string[], title: string) => {
+    if (!spaceId || busy || !ids.length) return;
+    setBusy(true);
     try {
       const created =
         ids.length === 1
@@ -98,7 +96,7 @@ export function DirectMessagesSidebar({
     } catch {
       notify({ message: "Couldn’t start this conversation. Try again.", tone: "error" });
     } finally {
-      setSpaceBusy(false);
+      setBusy(false);
     }
   };
 

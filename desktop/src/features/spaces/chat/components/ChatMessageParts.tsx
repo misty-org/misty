@@ -148,7 +148,6 @@ function StickerMessageCard({
 
 export function Span(props: { span: MessageSpan; spaceId?: string; jumbo?: boolean }) {
   const { span } = props;
-  const openPerson = usePersonOpener();
   if (span.type === "text") {
     return <CustomEmojiText spaceId={props.spaceId} text={span.text} jumbo={props.jumbo} />;
   }
@@ -168,18 +167,7 @@ export function Span(props: { span: MessageSpan; spaceId?: string; jumbo?: boole
       </InlineLink>
     );
   }
-  if ("role_id" in span) return <ChatRoleMention roleId={span.role_id} label={span.label} />;
-  if ("user_id" in span) {
-    return (
-      <RoleMention
-        label={span.label}
-        onClick={
-          openPerson ? () => openPerson({ user_id: span.user_id, name: span.label }) : undefined
-        }
-      />
-    );
-  }
-  return <RoleMention label={span.label} />;
+  return <MentionChip span={span} />;
 }
 
 function renderInlineNodes(

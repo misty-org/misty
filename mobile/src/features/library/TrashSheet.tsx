@@ -124,7 +124,7 @@ export function TrashSheet({
             open={step === "delete"}
             onClose={close}
             title={`Delete “${titleOf(picked.file.name)}” for good?`}
-            body={`It${picked.file.notebook ? " and the pages in it are" : " is"} deleted for everyone, with every version. This can’t be undone.`}
+            body={`It${picked.file.notebook ? " and the notes in it are" : " is"} deleted for everyone, with every version. This can’t be undone.`}
             confirm="Delete"
             danger
             onConfirm={async () => {

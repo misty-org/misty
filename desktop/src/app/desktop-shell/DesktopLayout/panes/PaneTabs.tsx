@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import {
   ArrowRightToLine,
   Columns2,
@@ -28,7 +28,6 @@ import {
 import {
   activeLayoutView,
   dockLeaves,
-  layoutTabs,
   maxWorkspacePanes,
   openRouteInNewWindow,
   pageHasTabs,
@@ -52,16 +51,11 @@ import {
 } from "@features/build/buildThreads";
 import { startDefaultBuildThread } from "@features/build/startDefaultThread";
 import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
-import {
-  openWorkspaceRouteIn,
-  openWorkspaceRouteInTab,
-} from "@app/shell/spaceNavigation";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
+import { openWorkspaceRouteIn, openWorkspaceRouteInTab } from "@app/shell/spaceNavigation";
 import { ClosedTabMenuItems, RecentlyClosedCommandSection } from "./ClosedTabsMenu";
 import { BotRows, ChannelRows, HubRows, NewTabPopover } from "./NewTabPopover";
+import { sameBarTab, useBarTabs } from "./steadyTabs";
 import { useTabFaces } from "./UseTabFaces";
 
 type Open = (view: WorkspaceView) => void;
@@ -79,15 +73,12 @@ function tabView(tab: WorkspaceTab): WorkspaceView | undefined {
  * strip represents a `WorkspaceTab` that can itself hold 1–4 split panels; split panels never
  * render their own tab bar.
  */
-export function PageTabBar({
-  tab,
-  active: workspaceActive,
-  onOpen,
-}: {
-  tab: WorkspaceTab;
-  active: boolean;
-  onOpen: Open;
-}) {
+export const PageTabBar = memo(
+  PageTabs,
+  (before, next) => before.onOpen === next.onOpen && sameBarTab(before.tab, next.tab),
+);
+
+function PageTabs({ tab, onOpen }: { tab: WorkspaceTab; onOpen: Open }) {
   const { account, profile, windowId } = useNavigationOwner();
   const scope = globalScopeKey(account, profile, windowId);
   const currentView = tabView(tab);
@@ -102,7 +93,7 @@ export function PageTabBar({
   const arrangeShortcut = useShortcutLabel("workspace.arrange_panes");
   const arranging = useDockingMode((state) => state.on);
 
-  const allTabs = useWorkspaceStore((state) => layoutTabs(state.layout));
+  const allTabs = useBarTabs();
   const hasClosed = useWorkspaceStore((state) => state.closedItems.length > 0);
   const store = useWorkspaceStore.getState;
 
@@ -189,9 +180,7 @@ export function PageTabBar({
     else openNext(homeOfPage(), true);
   };
 
-  const isInFront = useCallback(() => {
-    return workspaceActive && store().layout.activeTabId === tab.id;
-  }, [store, tab.id, workspaceActive]);
+  const isInFront = () => store().layout.activeTabId === tab.id;
 
   useShortcutHandler(
     "workspace.new_tab",

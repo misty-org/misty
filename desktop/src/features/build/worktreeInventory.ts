@@ -146,8 +146,7 @@ export type SweepRemoveOutcome =
       exitCode: number | null;
       stdout: string;
       stderr: string;
-    }
-  | { status: "cancelled" };
+    };
 
 function normalizePath(path: string): string {
   return path.replaceAll("\\", "/").normalize("NFC").replace(/\/+$/, "").toLowerCase();

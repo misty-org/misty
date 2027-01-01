@@ -3,16 +3,9 @@ import { ListRow, StateMark, Text } from "@misty-ui/desktop";
 import type { BlockLog } from "@misty/agent-kit/workflows";
 import { ApprovalCard } from "./ApprovalCard";
 import { BlockIcon } from "./BlockIcon";
-import { tookText, turnOf } from "./runWords";
+import { stepMarks, tookText, turnOf } from "./runWords";
 import { ValueView } from "./ValueView";
 import { askHost, type Question, type Run, type RunDetails } from "./workflowHost";
-
-const marks = {
-  running: "working",
-  waiting: "waiting",
-  done: "done",
-  failed: "failed",
-} as const;
 
 /** What a run waits on the person for. Read again whenever it starts or stops waiting. */
 export function useQuestions(run: Pick<Run, "id" | "status" | "asks"> | null): Question[] {
@@ -61,7 +54,7 @@ export function StepList({
               <Text size="caption" tone="muted" className="tabular-nums">
                 {step.status === "skipped" ? "Skipped" : tookText(step.startedAt, step.endedAt)}
               </Text>
-              {step.status === "skipped" ? null : <StateMark kind={marks[step.status]} />}
+              {step.status === "skipped" ? null : <StateMark kind={stepMarks[step.status]} />}
             </span>
           }
         />

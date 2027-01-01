@@ -133,66 +133,6 @@ export function SkillGovernanceTrigger({
   );
 }
 
-export function SkillGovernanceBar({
-  onOpenQueue,
-  pendingCount,
-}: {
-  onOpenQueue(): void;
-  pendingCount: number;
-}) {
-  const [mode, setMode] = useState<SkillGovernanceMode>(() => readSkillGovernanceMode());
-
-  useEffect(() => {
-    let active = true;
-    void loadSkillGovernanceModeFromHost().then((hostMode) => {
-      if (active) setMode(hostMode);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const updateMode = (next: SkillGovernanceMode) => {
-    setMode(next);
-    writeSkillGovernanceMode(next);
-    notify({
-      message:
-        next === "frozen"
-          ? "Skills frozen: agent edits are blocked by the host."
-          : next === "supervised"
-            ? "Supervised mode: agent skill changes wait for your approval."
-            : "Self-evolving mode: approved agents may update skills with version history.",
-    });
-  };
-
-  return (
-    <div className="flex items-center justify-between gap-2 border-b border-[var(--workbench-divider)] px-(--ui-page-inset) py-1.5">
-      <div className="flex min-w-0 items-center gap-2">
-        <Text bare tone="muted">
-          <Shield aria-hidden="true" />
-        </Text>
-        <Text size="caption" tone="muted">
-          Agent edits:
-        </Text>
-        <ChoiceGroup<SkillGovernanceMode>
-          label="Skill edit governance"
-          size="sm"
-          value={mode}
-          onChange={updateMode}
-          options={[
-            { value: "frozen", label: "Frozen" },
-            { value: "supervised", label: "Supervised" },
-            { value: "self_evolving", label: "Self-evolving" },
-          ]}
-        />
-      </div>
-      <Button variant={pendingCount > 0 ? "primary" : "quiet"} size="sm" onClick={onOpenQueue}>
-        Pending changes ({pendingCount})
-      </Button>
-    </div>
-  );
-}
-
 export function SkillChangeReviewDialog({
   open,
   onClose,

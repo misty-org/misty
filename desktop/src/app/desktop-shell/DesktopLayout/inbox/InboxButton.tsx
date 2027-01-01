@@ -1,5 +1,5 @@
 import { Inbox } from "lucide-react";
-import { useMemo, type RefObject } from "react";
+import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -7,14 +7,17 @@ import {
   IconButton,
   IndicatorDot,
   Popover,
-  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from "@misty-ui/desktop";
 import { hasNews } from "@misty/agent-kit/bots/botConversations";
 import { activeLayoutView, useWorkspaceStore } from "@app/windows";
 import { useNotificationCenter } from "@features/settings/notifications";
-import { useBotsStore, useSessionRegistry, type UnifiedSessionStatus } from "@features/agents/sessions";
+import {
+  useBotsStore,
+  useSessionRegistry,
+  type UnifiedSessionStatus,
+} from "@features/agents/sessions";
 import { openSettingsEvent } from "@features/settings";
 import {
   useSelfUpdate,
@@ -33,15 +36,8 @@ import {
   type LiveInboxActivityItem,
   type LiveInboxItem,
 } from "@features/settings/notifications/inboxItems";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
-import {
-  buildThreadPath,
-  buildThreadRouteId,
-  useBuildThreads,
-} from "@features/build/buildThreads";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
+import { buildThreadPath, buildThreadRouteId, useBuildThreads } from "@features/build/buildThreads";
 import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import {
   sessionNeedsApproval,
@@ -261,57 +257,6 @@ export function useInboxState() {
 
   const unread = useMemo(() => inboxCount(history, live), [history, live]);
   return { live, working, done, updateNotice, count: unread + (updateNotice ? 1 : 0) };
-}
-
-/** Controlled Inbox popover anchored to a virtual element (the Inbox rail item, or More when unpinned). */
-export function InboxPopoverHost({
-  open,
-  onOpenChange,
-  side,
-  anchorRef,
-  live,
-  working,
-  done,
-  updateNotice,
-}: {
-  open: boolean;
-  onOpenChange(open: boolean): void;
-  side: "left" | "right";
-  anchorRef: RefObject<{ getBoundingClientRect(): DOMRect }>;
-  live: LiveInboxItem[];
-  working?: LiveInboxActivityItem[];
-  done?: LiveInboxActivityItem[];
-  updateNotice?: InboxUpdateNotice;
-}) {
-  const inward = side === "left" ? "right" : "left";
-  return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverAnchor virtualRef={anchorRef} />
-      <PopoverContent
-        align="start"
-        side={inward}
-        sideOffset={8}
-        size="xl"
-        kind="flush"
-        aria-label="Inbox"
-        data-misty-layer-portal
-      >
-        <InboxPopover
-          live={live}
-          working={working}
-          done={done}
-          updateNotice={updateNotice}
-          onSelectRoute={(route) => requestOpenRoute(route)}
-          onOpenSettings={() =>
-            window.dispatchEvent(
-              new CustomEvent(openSettingsEvent, { detail: { section: "notifications" } }),
-            )
-          }
-          onClose={() => onOpenChange(false)}
-        />
-      </PopoverContent>
-    </Popover>
-  );
 }
 
 export const useInboxPopover = create<{ open: boolean; setOpen(open: boolean): void }>((set) => ({

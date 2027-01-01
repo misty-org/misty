@@ -44,8 +44,8 @@ vi.mock("@tauri-apps/api/webview", () => ({
     setFocus: host.focusOwner,
   }),
 }));
-vi.mock("@app/windows", () => ({
-  useWorkspaceViewFocused: () => host.focused,
+vi.mock("@app/windows", async () => ({
+  ...(await import("@/tests/mocks/viewFocus")).viewFocusMock(() => host.focused),
   useBrowserRuntimeStore: () => host.presented,
   setBrowserRuntimeKeepLive: host.keep,
 }));

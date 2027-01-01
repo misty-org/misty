@@ -2,7 +2,7 @@ import { notify } from "@misty-ui/desktop";
 import type { Workflow } from "@misty/agent-kit/workflows";
 import { editorFor } from "./workflowEditor";
 import { createWorkflow } from "./workflowFiles";
-import { asWorkflow } from "./workflowGraph";
+import { asWorkflow, freeName } from "./workflowGraph";
 import { askHost, attempt, readWorkflow, startRun } from "./workflowHost";
 import { useListStore } from "./workflowLists";
 import { openPlace } from "./workflowPaths";
@@ -23,15 +23,8 @@ export async function pauseWorkflow(id: string, paused: boolean): Promise<void> 
 }
 
 /** A name no other workflow has. */
-export function freeWorkflowName(wanted: string): string {
-  const taken = new Set(
-    (useListStore.getState().lists.overview?.workflows ?? []).map(({ name }) => name.toLowerCase()),
-  );
-  if (!taken.has(wanted.toLowerCase())) return wanted;
-  let number = 2;
-  while (taken.has(`${wanted} ${number}`.toLowerCase())) number += 1;
-  return `${wanted} ${number}`;
-}
+export const freeWorkflowName = (wanted: string) =>
+  freeName(useListStore.getState().lists.overview?.workflows ?? [], wanted);
 
 /** Makes a workflow and opens it. */
 export async function newWorkflow(

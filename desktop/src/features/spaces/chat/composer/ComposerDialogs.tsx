@@ -9,8 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
-  Input,
-  notify,
   OptionSelect,
   Text,
 } from "@misty-ui/desktop";
@@ -18,7 +16,7 @@ import { formatLocalTimestamp, type TimestampStyle } from "@misty/live/spaces/me
 import type { SpaceMessage } from "@features/spaces/api/dto/entities";
 import { CreatePollDialog } from "@features/spaces/chat/components/CreatePollDialog";
 import { CreateEventDialog } from "@features/spaces/chat/components/CreateEventDialog";
-import { spacesAPI } from "@features/spaces/api/api";
+import { ReminderDialog } from "@features/spaces/chat/components/ReminderDialog";
 
 export function ComposerDialogs(props: {
   spaceId: string;
@@ -50,7 +48,6 @@ export function ComposerDialogs(props: {
   onInsertTimestamp(token: string): void;
 }) {
   const [scheduling, setScheduling] = useState(false);
-  const [savingRemind, setSavingRemind] = useState(false);
 
   return (
     <>
@@ -137,99 +134,17 @@ export function ComposerDialogs(props: {
         open={props.eventOpen}
         onOpenChange={props.setEventOpen}
       />
-      <Dialog open={props.remindOpen} onOpenChange={props.setRemindOpen}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>Set reminder</DialogTitle>
-          </DialogHeader>
-          <DialogBody className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { label: "15 minutes", ms: 15 * 60_000 },
-                { label: "1 hour", ms: 60 * 60_000 },
-                { label: "3 hours", ms: 3 * 60 * 60_000 },
-                { label: "Tomorrow 9 AM", ms: 0 },
-              ].map((preset) => (
-                <Button
-                  key={preset.label}
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    if (preset.ms > 0) {
-                      props.setRemindAt(Date.now() + preset.ms);
-                    } else {
-                      const d = new Date();
-                      d.setDate(d.getDate() + 1);
-                      d.setHours(9, 0, 0, 0);
-                      props.setRemindAt(d.getTime());
-                    }
-                  }}
-                >
-                  {preset.label}
-                </Button>
-              ))}
-            </div>
-            <Field label="When">
-              <DateTimeField value={props.remindAt} onChange={props.setRemindAt} />
-            </Field>
-            <Field label="Note (optional)">
-              <Input
-                value={props.remindNote}
-                onChange={(event) => props.setRemindNote(event.target.value)}
-                maxLength={200}
-                placeholder="Follow up on this"
-              />
-            </Field>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="quiet" onClick={() => props.setRemindOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={
-                !props.remindAt ||
-                !props.remindTarget ||
-                props.remindAt <= Date.now() + 15_000 ||
-                savingRemind
-              }
-              onClick={() => {
-                if (!props.remindAt || !props.remindTarget) return;
-                setSavingRemind(true);
-                void spacesAPI
-                  .createReminder({
-                    space_id: props.spaceId,
-                    message_id: props.remindTarget.id,
-                    remind_at: new Date(props.remindAt).toISOString(),
-                    note: props.remindNote.trim() || undefined,
-                  })
-                  .then((created) => {
-                    props.setRemindOpen(false);
-                    notify({
-                      message: "Reminder set.",
-                      action: {
-                        label: "Undo",
-                        onSelect: () => {
-                          void spacesAPI.deleteReminder(created.id).catch(() => undefined);
-                        },
-                      },
-                    });
-                  })
-                  .catch((error) => {
-                    notify({
-                      message: error instanceof Error ? error.message : "Could not set reminder.",
-                      tone: "error",
-                    });
-                  })
-                  .finally(() => setSavingRemind(false));
-              }}
-            >
-              Set reminder
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ReminderDialog
+        title="Set reminder"
+        spaceId={props.spaceId}
+        messageId={props.remindTarget?.id}
+        open={props.remindOpen}
+        onOpenChange={props.setRemindOpen}
+        at={props.remindAt}
+        onAt={props.setRemindAt}
+        note={props.remindNote}
+        onNote={props.setRemindNote}
+      />
       <Dialog open={props.timestampOpen} onOpenChange={props.setTimestampOpen}>
         <DialogContent size="sm">
           <DialogHeader>

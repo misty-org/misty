@@ -45,10 +45,11 @@ export function WorkspaceTabPanels(props: {
         inert={!active && !kept}
       >
         {/* A page left open keeps its scroll and its state, but takes no part in layout or drawing
-            until it is back. Otherwise every switch would lay out all of them. */}
+            until it is back. Otherwise every switch would lay out all of them. It stays `visible`
+            inside its hidden frame, as changing that would style everything in it again. */}
         <div
           className={cn(
-            "relative z-[1] min-h-0 min-w-0 flex-1",
+            "visible relative z-[1] min-h-0 min-w-0 flex-1",
             kept && "[content-visibility:hidden]",
           )}
         >

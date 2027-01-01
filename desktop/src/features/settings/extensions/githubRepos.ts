@@ -47,10 +47,25 @@ export interface ExtensionBinding {
   bots: string[];
 }
 
+export interface ManagedSkillRecord {
+  skillId: string;
+  slug: string;
+  name: string;
+  description: string;
+  content: string;
+  sourceKind: "authored" | "local" | "npx" | "repo" | string;
+  sourceRef: string;
+  filePath: string;
+  sha256: string;
+  locallyEdited: boolean;
+  updatedAt: number;
+}
+
 export interface ExtensionHubState {
   repos: AddedExtensionRepo[];
   installedIds: string[];
   bindings: Record<string, ExtensionBinding>;
+  managedSkills?: ManagedSkillRecord[];
 }
 
 export async function fetchAndScanGitHubRepo(repoUrl: string): Promise<AddedExtensionRepo> {

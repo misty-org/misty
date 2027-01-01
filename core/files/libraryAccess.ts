@@ -6,9 +6,9 @@ interface AccessChange {
   opens: boolean;
   /** The notebook it moves to, `null` when it moves out of one, left out when it stays. */
   to?: string | null;
-  /** How many pages in a notebook this person keeps private. */
+  /** How many notes in a notebook this person keeps private. */
   kept: number;
-  /** How many pages in a notebook someone else made. */
+  /** How many notes in a notebook someone else made. */
   theirs: number;
   space: string;
 }
@@ -28,14 +28,14 @@ function titleOf({ title, opens, to }: AccessChange): string {
 function bodyOf({ notebook, opens, kept, theirs, space }: AccessChange): string {
   if (opens) {
     const stays = kept
-      ? ` ${kept === 1 ? "The page" : `The ${kept} pages`} you made private ${kept === 1 ? "stays" : "stay"} private.`
+      ? ` ${kept === 1 ? "The note" : `The ${kept} notes`} you made private ${kept === 1 ? "stays" : "stay"} private.`
       : "";
-    return `Everyone in ${space} will be able to see and edit ${notebook ? "this notebook and its pages" : "this page"}.${stays}`;
+    return `Everyone in ${space} will be able to see and edit ${notebook ? "this notebook and its notes" : "this note"}.${stays}`;
   }
   const back = theirs
-    ? ` ${theirs === 1 ? "The page someone else made" : `The ${theirs} pages others made`} in it ${theirs === 1 ? "goes" : "go"} back to their own Library.`
+    ? ` ${theirs === 1 ? "The note someone else made" : `The ${theirs} notes others made`} in it ${theirs === 1 ? "goes" : "go"} back to their own Library.`
     : "";
-  return `Only you will see ${notebook ? "this notebook" : "this page"}. Everyone else in ${space} loses access.${back}`;
+  return `Only you will see ${notebook ? "this notebook" : "this note"}. Everyone else in ${space} loses access.${back}`;
 }
 
 export const askAccess = (change: AccessChange): AccessQuestion => ({

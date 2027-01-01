@@ -58,7 +58,7 @@ const places = [
     keywords: "github gitlab review inbox projects",
   },
   { page: "Tasks", label: "Tasks", icon: ListChecks, keywords: "issues board todo work" },
-  { page: "Library", label: "Library", icon: LibraryBig, keywords: "files pages notebooks documents" },
+  { page: "Library", label: "Library", icon: LibraryBig, keywords: "files notes pages notebooks documents" },
   { page: "Teams", label: "Teams", icon: FolderKanban, keywords: "tasks" },
   { page: "Calendar", label: "Calendar", icon: Calendar, keywords: "week day plan schedule due" },
   {

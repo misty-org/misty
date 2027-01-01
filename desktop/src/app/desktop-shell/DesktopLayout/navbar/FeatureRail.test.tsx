@@ -25,7 +25,6 @@ vi.mock("@features/spaces", () => ({
 }));
 vi.mock("@shell/inbox/InboxButton", () => ({
   InboxButton: () => <button aria-label="Inbox" />,
-  InboxPopoverHost: () => null,
   useInboxState: () => ({ live: [], updateNotice: undefined, count: 0 }),
 }));
 vi.mock("@shell/bottom-bar/NowPlayingButton", () => ({

@@ -1,6 +1,6 @@
 import { openExternalLink } from "@shared/platform/openExternalLink";
 import { browserAvailable } from "@shared/platform/os";
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   type BrowserAddressHandle,
   EmptyState,
@@ -14,7 +14,12 @@ import {
 } from "@misty-ui/desktop";
 import { validTerminalOrigin } from "./inspectorPorts";
 import { confirmAction } from "@shared/lib/confirmAction";
-import { useBrowserRuntimeStore, useWorkspaceViewFocused } from "@app/windows";
+import {
+  useBrowserRuntimeStore,
+  useWhileWorkspaceViewFocused,
+  useWorkspaceViewFocused,
+  useWorkspaceViewShown,
+} from "@app/windows";
 import { useBrowserFind } from "@features/browser/useBrowserFind";
 import { useBrowserDisplay } from "@features/browser/useBrowserDisplay";
 import { useLocalPageGeometry, localPageKey } from "@features/agents";
@@ -58,13 +63,15 @@ export function useWorkspacePreview(
   scope: string,
   workspace: string,
   view: string | undefined,
-  root: string | undefined,
+  folder: string | undefined,
   onOpenInspector?: () => void,
   recovery?: RecoveryContext,
 ) {
-  const focused = useWorkspaceViewFocused();
   const section = useRef<HTMLDivElement>(null);
   const [request, setRequest] = useState<PreviewTabs>();
+  // Leaving the chat closes its previews, and it offers them again when it is back.
+  const shown = useWorkspaceViewShown(Boolean(request));
+  const root = shown ? folder : undefined;
   const owner = JSON.stringify([scope, workspace, view, root, recovery?.account]);
   const { saved, publish } = usePreviewHistory(
     owner,
@@ -75,11 +82,12 @@ export function useWorkspacePreview(
     root,
     request,
   );
+  const focused = useWorkspaceViewFocused(Boolean(request || saved));
   useLayoutEffect(() => {
     if (request && request.owner !== owner) setRequest(undefined);
   }, [owner, request]);
-  useLayoutEffect(() => {
-    if (!focused || !scope || !workspace || !view || !root) return;
+  const takePreviews = useCallback(() => {
+    if (!scope || !workspace || !view || !root) return () => {};
     const target = {
       scope,
       workspace,
@@ -125,7 +133,8 @@ export function useWorkspacePreview(
       if (usePreviewTarget.getState().target === target)
         usePreviewTarget.setState({ target: undefined });
     };
-  }, [scope, workspace, view, root, focused, owner]);
+  }, [scope, workspace, view, root, owner]);
+  useWhileWorkspaceViewFocused(takePreviews);
   if (!request || request.owner !== owner)
     return {
       active: undefined,

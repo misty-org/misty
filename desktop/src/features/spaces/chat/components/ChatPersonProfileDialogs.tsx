@@ -163,33 +163,3 @@ export function ChatPersonProfileDialogs(props: {
     </>
   );
 }
-
-export async function convertImageToSquarePng(file: File): Promise<Blob> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Could not read image."));
-      el.src = url;
-    });
-    const side = Math.min(256, Math.max(64, Math.min(img.naturalWidth, img.naturalHeight)));
-    const canvas = document.createElement("canvas");
-    canvas.width = side;
-    canvas.height = side;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas unavailable.");
-    const minDim = Math.min(img.naturalWidth, img.naturalHeight);
-    const sx = (img.naturalWidth - minDim) / 2;
-    const sy = (img.naturalHeight - minDim) / 2;
-    ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, side, side);
-    return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error("Could not encode PNG."))),
-        "image/png",
-      );
-    });
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}

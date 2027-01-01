@@ -1,4 +1,5 @@
 import { useLocation } from "react-router-dom";
+import { roomKinds } from "@features/spaces/rooms/roomKinds";
 
 const validSections = new Set([
   "home",
@@ -43,11 +44,10 @@ function decodeRouteSegment(value: string): string {
   }
 }
 
-/**
- * Extracts an artifact ID from a workspace tab route (e.g. `/spaces/:s/docs/:id`, `/sheets/:id`, `/slides/:id`, `/whiteboard/:id`).
- */
-export function artifactIdFromRoute(route: string | undefined): string | null {
-  if (!route) return null;
-  const match = /\/spaces\/[^/]+\/(?:docs|sheets|slides|whiteboard)\/([^/?#]+)/.exec(route);
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
+/** The file an editor's route is for, such as a Note at `/spaces/:space/page/:id`. */
+export function artifactIdFromRoute(route = ""): string | null {
+  const [, place, , kind = "", id = ""] = route.split(/[?#]/)[0]!.split("/");
+  return place === "spaces" && Object.hasOwn(roomKinds, kind)
+    ? decodeRouteSegment(id) || null
+    : null;
 }

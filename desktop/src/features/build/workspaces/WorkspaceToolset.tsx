@@ -3,12 +3,18 @@ import type { WorkspaceEntry } from "@misty-ui/desktop";
 import type { WorkspaceTools } from "@features/agents";
 import { PortsPane, type PortShellRef } from "@features/agents/toolHost";
 import { SimulatorSection } from "@features/account/devices-ui/hub";
+import { useWorkspaceViewFocused } from "@app/windows";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { WorkspaceChangesPane } from "./WorkspaceChangesPane";
 import { UnlinkedFolder, WorkspaceFilesPane } from "./WorkspaceFilesPane";
 import type { useVerifiedFolder } from "./workspaceFolder";
 
 type FilesPane = ComponentProps<typeof WorkspaceFilesPane>;
+
+function FocusedSimulator({ workspaceName }: { workspaceName: string }) {
+  const active = useWorkspaceViewFocused();
+  return <SimulatorSection simulator={{ workspaceName, active }} />;
+}
 
 /** The tools a workspace gives the Toolkit: its files, changes, terminal, ports and Simulator. */
 export function workspaceToolset({
@@ -22,7 +28,6 @@ export function workspaceToolset({
   checkout,
   verified,
   stacked,
-  simulatorActive,
   preview,
   shells,
   onEditWorkspace,
@@ -39,7 +44,6 @@ export function workspaceToolset({
   checkout: string | undefined;
   verified: ReturnType<typeof useVerifiedFolder>;
   stacked: boolean;
-  simulatorActive: boolean;
   preview: ReactNode;
   shells?: readonly PortShellRef[];
   onEditWorkspace(): void;
@@ -94,11 +98,7 @@ export function workspaceToolset({
     ...(hasTauriInternals()
       ? {
           simulator: {
-            render: () => (
-              <SimulatorSection
-                simulator={{ workspaceName: entry.name, active: simulatorActive }}
-              />
-            ),
+            render: () => <FocusedSimulator workspaceName={entry.name} />,
           },
         }
       : {}),

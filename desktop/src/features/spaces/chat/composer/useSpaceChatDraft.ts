@@ -32,6 +32,20 @@ const allDraftListeners = new Set<() => void>();
 let draftsRevision = 0;
 let generation = -1;
 
+/** The signed-in session, with the drafts of any earlier one forgotten. */
+function currentSession(): number {
+  const session = readAPISessionGeneration();
+  if (session !== generation) {
+    drafts.clear();
+    generation = session;
+  }
+  return session;
+}
+
+function draftKey(session: number, spaceId: string, conversationId: string): string {
+  return JSON.stringify([session, spaceId, conversationId]);
+}
+
 function notifyKey(key: string) {
   draftsRevision += 1;
   const group = listenersByKey.get(key);
@@ -75,7 +89,7 @@ export function listSpaceChatDrafts(spaceId?: string): ActiveChatDraftEntry[] {
 export function clearSpaceChatDraft(spaceId: string, conversationId: string): string {
   const session = readAPISessionGeneration();
   if (session !== generation) return "";
-  const key = JSON.stringify([session, spaceId, conversationId]);
+  const key = draftKey(session, spaceId, conversationId);
   const prev = drafts.get(key)?.text ?? "";
   drafts.delete(key);
   notifyKey(key);
@@ -83,12 +97,8 @@ export function clearSpaceChatDraft(spaceId: string, conversationId: string): st
 }
 
 export function restoreSpaceChatDraft(spaceId: string, conversationId: string, text: string): void {
-  const session = readAPISessionGeneration();
-  if (session !== generation) {
-    drafts.clear();
-    generation = session;
-  }
-  const key = JSON.stringify([session, spaceId, conversationId]);
+  const session = currentSession();
+  const key = draftKey(session, spaceId, conversationId);
   const current = drafts.get(key) ?? emptyDraft();
   drafts.set(key, { ...current, text });
   notifyKey(key);
@@ -131,12 +141,8 @@ export function setSpaceChatReplyTo(
   conversationId: string,
   replyToMessageId: string,
 ) {
-  const session = readAPISessionGeneration();
-  if (session !== generation) {
-    drafts.clear();
-    generation = session;
-  }
-  const key = JSON.stringify([session, spaceId, conversationId]);
+  const session = currentSession();
+  const key = draftKey(session, spaceId, conversationId);
   const current = drafts.get(key) ?? emptyDraft();
   if (current.replyToMessageId === replyToMessageId) return;
   drafts.set(key, { ...current, replyToMessageId, replyNotify: true });
@@ -148,12 +154,8 @@ export function useSpaceChatDraft(
   conversationId = "",
   uploadConversationId?: string,
 ) {
-  const session = readAPISessionGeneration();
-  if (session !== generation) {
-    drafts.clear();
-    generation = session;
-  }
-  const key = JSON.stringify([session, spaceId, conversationId]);
+  const session = currentSession();
+  const key = draftKey(session, spaceId, conversationId);
   const subscribe = useCallback((listener: () => void) => subscribeKey(key, listener), [key]);
   const getSnapshot = useCallback(() => drafts.get(key) ?? emptySnapshot, [key]);
   const state = useSyncExternalStore(subscribe, getSnapshot);

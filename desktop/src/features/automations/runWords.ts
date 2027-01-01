@@ -65,3 +65,11 @@ export function turnOf(step: BlockLog): { depth: number; turn: string } {
   const last = parts.at(-1)?.split(".").at(-1);
   return { depth: parts.length, turn: last === undefined ? "" : `Turn ${Number(last) + 1}` };
 }
+
+/** The mark of each state a block can be in. */
+export const stepMarks = {
+  running: "working",
+  waiting: "waiting",
+  done: "done",
+  failed: "failed",
+} as const;

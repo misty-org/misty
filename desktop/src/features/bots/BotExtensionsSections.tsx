@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Mark, SettingsRow, SettingsSection, Switch, hasMark, notify } from "@misty-ui/desktop";
 import { directAppsAPI, listenDirectApps } from "@api/directApps";
 import type { catalogRows } from "@features/agents/skillLibrary";
-import { OFFERED_ENGINES } from "@features/agents/engine-config/channels";
+import { OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
 import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "@features/agents/engine-config/mcpDirectory";
 import { engineLabel, useMcpInventory } from "@features/agents/engine-config/mcpInventory";
 import {
@@ -10,7 +10,6 @@ import {
   saveExtensionInstall,
   type AddedExtensionRepo,
   type ExtensionBinding,
-  type ExtensionHubState,
 } from "@features/settings/extensions/githubRepos";
 import { useBotsStore, type StoredBotRecord } from "@features/agents/sessions";
 import { errorText } from "@shared/lib/format";
@@ -20,16 +19,13 @@ import { markForEngine, markForMcp } from "@features/hub/brandHelpers";
 import { extensionsChanged, readLocalSkills } from "@features/hub/hubSources";
 import {
   BOT_SCOPE_ALL,
+  installedSkills,
   isSkillAssignedToBot,
-  managedSourceLabel,
   toggleBotInSkillScope,
+  type InstalledSkill,
   type ManagedSkillRecord,
 } from "@features/hub/skillManagement";
 import { changeBot } from "./botCards";
-
-type LoadedHubState = ExtensionHubState & {
-  managedSkills?: ManagedSkillRecord[];
-};
 
 interface DirectAppSummary {
   id: string;
@@ -46,13 +42,6 @@ interface BotMcpItem {
   installedHere: boolean;
 }
 
-interface BotSkillItem {
-  id: string;
-  name: string;
-  source: string;
-  defaultEngines: string[];
-}
-
 function useHubExtensionsState() {
   const [repos, setRepos] = useState<AddedExtensionRepo[]>([]);
   const [installedIds, setInstalledIds] = useState<string[]>([]);
@@ -61,8 +50,7 @@ function useHubExtensionsState() {
 
   const reload = useCallback(() => {
     void loadExtensionHubState()
-      .then((loaded) => {
-        const full = loaded as LoadedHubState;
+      .then((full) => {
         setRepos(full.repos);
         setInstalledIds(full.installedIds);
         setBindings(full.bindings);
@@ -78,7 +66,7 @@ function useHubExtensionsState() {
     return extensionsChanged.listen(reload);
   }, [reload]);
 
-  return { repos, installedIds, bindings, setBindings, managedSkills, reload };
+  return { repos, installedIds, bindings, setBindings, managedSkills };
 }
 
 /** MCP services this Bot is allowed to call (requires signed Bot card + Hub binding). */
@@ -301,54 +289,14 @@ export function BotSkillsSection({ bot }: { bot: StoredBotRecord }) {
     };
   }, []);
 
-  const skills = useMemo<BotSkillItem[]>(() => {
-    const out: BotSkillItem[] = [];
-    const seenIds = new Set<string>();
-    const managedPaths = new Set<string>();
-
-    for (const skill of managedSkills) {
-      seenIds.add(skill.skillId);
-      if (skill.filePath) managedPaths.add(skill.filePath);
-      out.push({
-        id: skill.skillId,
-        name: skill.name,
-        source: managedSourceLabel(skill.sourceKind, skill.sourceRef),
-        defaultEngines: [...OFFERED_ENGINES],
-      });
-    }
-
-    for (const repo of repos) {
-      if (repo.security.verdict === "blocked") continue;
-      for (const ext of repo.extensions) {
-        if (ext.kind !== "skill") continue;
-        if (!installedIds.includes(ext.id) || seenIds.has(ext.id)) continue;
-        seenIds.add(ext.id);
-        out.push({
-          id: ext.id,
-          name: ext.name,
-          source: `${repo.owner}/${repo.repo}`,
-          defaultEngines: [...OFFERED_ENGINES],
-        });
-      }
-    }
-
-    for (const skill of localSkills) {
-      if (skill.skillFilePath && managedPaths.has(skill.skillFilePath)) continue;
-      const id = `local-skill:${skill.id}`;
-      if (seenIds.has(id)) continue;
-      seenIds.add(id);
-      out.push({
-        id,
-        name: skill.name,
-        source: "Local CLI",
-        defaultEngines: skill.providers.map((provider) => provider.id),
-      });
-    }
-
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+  const skills = useMemo(() => {
+    const byId = new Map<string, InstalledSkill>();
+    for (const skill of installedSkills({ repos, installedIds, managedSkills }, localSkills))
+      if (!byId.has(skill.id)) byId.set(skill.id, skill);
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [installedIds, localSkills, managedSkills, repos]);
 
-  const toggleSkill = async (skill: BotSkillItem, enabled: boolean) => {
+  const toggleSkill = async (skill: InstalledSkill, enabled: boolean) => {
     setBusyId(skill.id);
     try {
       const existing = bindings[skill.id];

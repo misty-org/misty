@@ -10,7 +10,6 @@ import {
   Text,
 } from "@misty-ui/desktop";
 import { sidePanelWidened, useSidePanel, WorkspaceToolsContext } from "@features/agents";
-import { useWorkspaceViewShown } from "@app/windows";
 import { checkoutChanged, useCheckoutUpdates } from "@shared/lib/checkoutUpdates";
 import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { useFileCommands } from "@features/build/workspaces/files/useFileCommands";
@@ -97,14 +96,8 @@ export function SharedWorkspaceTools({
   const explorer = useWorkspaceFileTarget(scope, id, account, folder?.path, tabId, (action) => {
     if (action === "review") useSidePanel.getState().open("changes");
   });
-  const shown = useWorkspaceViewShown();
   const widened = useSidePanel(sidePanelWidened);
-  const commandsRef = useFileCommands(
-    explorer,
-    Boolean(folder?.git),
-    !shown || verified.busy,
-    nothing,
-  );
+  const commandsRef = useFileCommands(explorer, Boolean(folder?.git), verified.busy, nothing);
   const missing = (what: string) =>
     path && verified.busy ? (
       <PaneLoading label="Checking the folder" />

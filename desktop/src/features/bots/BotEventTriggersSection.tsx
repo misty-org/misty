@@ -1,17 +1,9 @@
 import { Switch, SettingsRow, SettingsSection, notify } from "@misty-ui/desktop";
 import {
-  botsSubscribedToAppEvent,
   setBotEventTriggers,
   useBotEventTriggers,
   type BotAppEventTriggers,
 } from "@features/agents/botResults";
-
-export {
-  botsSubscribedToAppEvent,
-  setBotEventTriggers,
-  useBotEventTriggers,
-  type BotAppEventTriggers,
-};
 
 export function BotEventTriggersSection({ botId, botName }: { botId: string; botName: string }) {
   const triggers = useBotEventTriggers(botId);

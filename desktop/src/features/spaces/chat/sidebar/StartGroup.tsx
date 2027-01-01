@@ -25,7 +25,7 @@ export function StartGroup({
   people: ChatPerson[];
   busy: boolean;
   close: () => void;
-  create: (ids: string[], name: string, confirmed: boolean) => Promise<void>;
+  create: (ids: string[], name: string) => Promise<void>;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -111,7 +111,7 @@ export function StartGroup({
           <Button
             variant="primary"
             disabled={!ids.length || busy}
-            onClick={() => void create(ids, title, group)}
+            onClick={() => void create(ids, title)}
           >
             {group ? "Create" : "Start"}
           </Button>

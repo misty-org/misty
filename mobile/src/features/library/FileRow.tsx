@@ -21,7 +21,7 @@ const useSaver = (file: LibraryFile) =>
   useNamed(file.updatedBy ?? latest(file).savedBy)?.split(" ")[0] ?? "Someone";
 
 const pagesText = (count: number) =>
-  count ? `${count} ${count === 1 ? "page" : "pages"}` : "No pages yet";
+  count ? `${count} ${count === 1 ? "note" : "notes"}` : "No notes yet";
 const onlyYou = <Icon icon={Lock} size="detail" color="cream-muted" />;
 
 export function FileRow({
@@ -61,7 +61,7 @@ export function FileRow({
     <View className="flex-row items-center">
       <View className="min-w-0 flex-1">{row}</View>
       <IconButton
-        label={unfolded ? "Hide its pages" : "Show its pages"}
+        label={unfolded ? "Hide its notes" : "Show its notes"}
         icon={unfolded ? ChevronDown : ChevronRight}
         onPress={onUnfold}
       />

@@ -18,7 +18,7 @@ import { makeFile } from "./newFile";
 import { uploadFiles } from "./upload";
 
 const pages = [
-  ["page", "Page"],
+  ["page", "Note"],
   ["docs", "Doc"],
   ["sheets", "Sheet"],
   ["slides", "Slides"],

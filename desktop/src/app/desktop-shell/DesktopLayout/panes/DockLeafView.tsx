@@ -19,6 +19,7 @@ import { memo, useRef, useState, type DragEvent } from "react";
 import { EmptyWorkspacePane, WorkspaceSurface } from "./WorkspaceSurface";
 import { LockedPageCover } from "./DockingMode";
 import { useShownTab } from "./useShownTab";
+import { sameRenderedView } from "./steadyTabs";
 import {
   dockRouteFits,
   dockSplitFits,
@@ -46,16 +47,6 @@ const MountedWorkspaceView = memo(
     previous.active === next.active &&
     sameRenderedView(previous.tab, next.tab),
 );
-
-function sameRenderedView(previous: WorkspaceView, next: WorkspaceView): boolean {
-  if (previous === next) return true;
-  const keys = Object.keys(next) as (keyof WorkspaceView)[];
-  const placed = (view: WorkspaceView) => Object.keys(view).length - Number("history" in view);
-  if (placed(next) !== placed(previous)) return false;
-  return keys.every(
-    (key) => key === "lastFocusedAt" || key === "history" || previous[key] === next[key],
-  );
-}
 
 function useRenderedView(view: WorkspaceView): WorkspaceView {
   const rendered = useRef(view);
@@ -263,17 +254,23 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
       >
         {shownTab ? (
           mountedTabs.map((mountedTab) => {
-            const isActive = props.workspaceActive !== false && mountedTab.id === shownTab.id;
-            const kept = !isActive && keepsLayoutWhileHidden(mountedTab);
+            const inFront = mountedTab.id === shownTab.id;
+            const isActive = props.workspaceActive !== false && inFront;
+            const keeps = keepsLayoutWhileHidden(mountedTab);
             return (
               <div
                 key={mountedTab.id}
                 className={cn(
                   "relative col-start-1 row-start-1 h-full min-h-0 w-full min-w-0 overflow-hidden",
-                  isActive ? "z-[1] block" : kept ? "invisible z-0 block" : "hidden",
+                  // A page behind another is hidden by its tab, so it looks the same when it is back.
+                  inFront
+                    ? "z-[1] block"
+                    : keeps
+                      ? "invisible z-0 block [content-visibility:hidden]"
+                      : "hidden",
                 )}
                 aria-hidden={!isActive}
-                data-tab-kept={kept ? "" : undefined}
+                data-tab-kept={!isActive && keeps ? "" : undefined}
               >
                 <MountedWorkspaceView paneId={pane.id} tab={mountedTab} active={isActive} />
               </div>

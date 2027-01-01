@@ -1,12 +1,8 @@
 import type { Workflow } from "@misty/agent-kit/workflows";
+import { localTimezoneName } from "@features/automations/fields/automationScheduleAdapter";
 import { emptyWorkflow } from "@features/automations/workflowGraph";
 
-export type ExternalWorkflowFormat =
-  | "n8n"
-  | "make"
-  | "zapier"
-  | "github-actions"
-  | "misty";
+export type ExternalWorkflowFormat = "n8n" | "make" | "zapier" | "github-actions" | "misty";
 
 export type WebhookReplacementMode = "schedule" | "polling-trigger" | "manual";
 
@@ -65,7 +61,8 @@ const SECRET_VALUE_PATTERNS: RegExp[] = [
 const SENSITIVE_KEY_PATTERN =
   /(api[_-]?key|secret|token|password|passwd|auth(orization)?|credential|cookie|private[_-]?key|webhook[_-]?secret|client[_-]?secret)/i;
 
-const WEBHOOK_KIND_PATTERN = /(webhook|catch[_-]?hook|customwebhook|inbound[_-]?http|repository_dispatch)/i;
+const WEBHOOK_KIND_PATTERN =
+  /(webhook|catch[_-]?hook|customwebhook|inbound[_-]?http|repository_dispatch)/i;
 
 /** Scrubs secrets from arbitrary strings and records placeholder slot names. */
 export function scrubSecretString(input: string, slots: Set<string>): string {
@@ -118,7 +115,11 @@ export function detectExternalWorkflowFormat(text: string): ExternalWorkflowForm
       if (parsed.blocks && typeof parsed.blocks === "object" && Array.isArray(parsed.edges)) {
         return "misty";
       }
-      if (Array.isArray(parsed.nodes) && parsed.connections && typeof parsed.connections === "object") {
+      if (
+        Array.isArray(parsed.nodes) &&
+        parsed.connections &&
+        typeof parsed.connections === "object"
+      ) {
         return "n8n";
       }
       if (Array.isArray(parsed.flow)) {
@@ -134,7 +135,9 @@ export function detectExternalWorkflowFormat(text: string): ExternalWorkflowForm
   if (/^\s*on\s*:/m.test(trimmed) && /^\s*jobs\s*:/m.test(trimmed)) {
     return "github-actions";
   }
-  throw new Error("Unsupported workflow format. Upload n8n JSON, Make blueprint JSON, Zapier JSON, GitHub Actions YAML, or Misty JSON.");
+  throw new Error(
+    "Unsupported workflow format. Upload n8n JSON, Make blueprint JSON, Zapier JSON, GitHub Actions YAML, or Misty JSON.",
+  );
 }
 
 function buildChecklist(
@@ -150,7 +153,9 @@ function buildChecklist(
       detail: "Stripped during import. Bind your own key in Accounts & secrets before deploying.",
     });
   }
-  const services = [...new Set(steps.map((s) => s.serviceHint).filter((s): s is string => Boolean(s)))];
+  const services = [
+    ...new Set(steps.map((s) => s.serviceHint).filter((s): s is string => Boolean(s))),
+  ];
   for (const svc of services) {
     list.push({
       kind: "account",
@@ -162,7 +167,8 @@ function buildChecklist(
     list.push({
       kind: "trigger",
       label: "Confirm local polling trigger or schedule",
-      detail: "Misty never exposes inbound webhooks; replace the webhook with a schedule or polling trigger.",
+      detail:
+        "Misty never exposes inbound webhooks; replace the webhook with a schedule or polling trigger.",
     });
     list.push({
       kind: "people",
@@ -173,9 +179,42 @@ function buildChecklist(
   list.push({
     kind: "bot",
     label: "Review target Bot or local folder",
-    detail: "Saved as a local draft (not live). Assign a Bot or Build folder and deploy when ready.",
+    detail:
+      "Saved as a local draft (not live). Assign a Bot or Build folder and deploy when ready.",
   });
   return list;
+}
+
+const webhooksIn = (steps: readonly ParsedWorkflowStep[]) =>
+  steps.filter((s) => s.isInboundWebhook);
+
+const oneAfterAnother = (steps: readonly ParsedWorkflowStep[]) =>
+  steps.slice(0, -1).map((s, idx) => ({ from: s.id, to: steps[idx + 1]!.id }));
+
+/** What was read from any of the formats. A webhook it has is one there is a note about. */
+function parsedAs(
+  format: ExternalWorkflowFormat,
+  name: string,
+  steps: ParsedWorkflowStep[],
+  edges: ParsedExternalWorkflow["edges"],
+  slots: Set<string>,
+  more: Partial<ParsedExternalWorkflow>,
+): ParsedExternalWorkflow {
+  const scrubbedSecretSlots = [...slots];
+  const webhookNotes = more.webhookNotes ?? [];
+  const hasInboundWebhook = webhookNotes.length > 0;
+  return {
+    format,
+    name,
+    steps,
+    edges,
+    scrubbedSecretSlots,
+    hasInboundWebhook,
+    webhookNotes,
+    setupChecklist: buildChecklist(steps, scrubbedSecretSlots, hasInboundWebhook),
+    sanitizedSummary: JSON.stringify({ format, name, steps, edges }),
+    ...more,
+  };
 }
 
 function parseN8n(raw: Record<string, unknown>, slots: Set<string>): ParsedExternalWorkflow {
@@ -224,23 +263,13 @@ function parseN8n(raw: Record<string, unknown>, slots: Set<string>): ParsedExter
     }
   }
 
-  const webhookSteps = steps.filter((s) => s.isInboundWebhook);
-  const scheduleCron = steps.find((s) => s.cron)?.cron;
-  const scrubbedSecretSlots = [...slots];
-  return {
-    format: "n8n",
-    name,
-    steps,
-    edges,
-    scrubbedSecretSlots,
-    hasInboundWebhook: webhookSteps.length > 0,
-    webhookNotes: webhookSteps.map(
-      (s) => `Inbound webhook "${s.name}" cannot listen publicly in Misty; convert to a local polling trigger or schedule.`,
+  return parsedAs("n8n", name, steps, edges, slots, {
+    webhookNotes: webhooksIn(steps).map(
+      (s) =>
+        `Inbound webhook "${s.name}" cannot listen publicly in Misty; convert to a local polling trigger or schedule.`,
     ),
-    scheduleCron,
-    setupChecklist: buildChecklist(steps, scrubbedSecretSlots, webhookSteps.length > 0),
-    sanitizedSummary: JSON.stringify({ format: "n8n", name, steps, edges }),
-  };
+    scheduleCron: steps.find((s) => s.cron)?.cron,
+  });
 }
 
 function parseMake(raw: Record<string, unknown>, slots: Set<string>): ParsedExternalWorkflow {
@@ -251,8 +280,7 @@ function parseMake(raw: Record<string, unknown>, slots: Set<string>): ParsedExte
     const moduleType = String(mod.module ?? "action");
     const isWebhook = WEBHOOK_KIND_PATTERN.test(moduleType);
     const stepName = String(
-      (mod.metadata as { designer?: { name?: string } } | undefined)?.designer?.name ??
-        moduleType,
+      (mod.metadata as { designer?: { name?: string } } | undefined)?.designer?.name ?? moduleType,
     );
     return {
       id: String(mod.id ?? `m${idx + 1}`),
@@ -264,22 +292,11 @@ function parseMake(raw: Record<string, unknown>, slots: Set<string>): ParsedExte
       serviceHint: isWebhook ? undefined : moduleType.split(":")[0],
     };
   });
-  const edges = steps.slice(0, -1).map((s, idx) => ({ from: s.id, to: steps[idx + 1]!.id }));
-  const webhookSteps = steps.filter((s) => s.isInboundWebhook);
-  const scrubbedSecretSlots = [...slots];
-  return {
-    format: "make",
-    name,
-    steps,
-    edges,
-    scrubbedSecretSlots,
-    hasInboundWebhook: webhookSteps.length > 0,
-    webhookNotes: webhookSteps.map(
+  return parsedAs("make", name, steps, oneAfterAnother(steps), slots, {
+    webhookNotes: webhooksIn(steps).map(
       (s) => `Make webhook "${s.name}" replaced with a local polling trigger or schedule.`,
     ),
-    setupChecklist: buildChecklist(steps, scrubbedSecretSlots, webhookSteps.length > 0),
-    sanitizedSummary: JSON.stringify({ format: "make", name, steps, edges }),
-  };
+  });
 }
 
 function parseZapier(raw: Record<string, unknown>, slots: Set<string>): ParsedExternalWorkflow {
@@ -310,23 +327,12 @@ function parseZapier(raw: Record<string, unknown>, slots: Set<string>): ParsedEx
       serviceHint: isWebhook || isSchedule ? undefined : app,
     };
   });
-  const edges = steps.slice(0, -1).map((s, idx) => ({ from: s.id, to: steps[idx + 1]!.id }));
-  const webhookSteps = steps.filter((s) => s.isInboundWebhook);
-  const scrubbedSecretSlots = [...slots];
-  return {
-    format: "zapier",
-    name,
-    steps,
-    edges,
-    scrubbedSecretSlots,
-    hasInboundWebhook: webhookSteps.length > 0,
-    webhookNotes: webhookSteps.map(
+  return parsedAs("zapier", name, steps, oneAfterAnother(steps), slots, {
+    webhookNotes: webhooksIn(steps).map(
       (s) => `Zapier webhook "${s.name}" converted to a local polling trigger or schedule.`,
     ),
     scheduleCron: steps.find((s) => s.cron)?.cron,
-    setupChecklist: buildChecklist(steps, scrubbedSecretSlots, webhookSteps.length > 0),
-    sanitizedSummary: JSON.stringify({ format: "zapier", name, steps, edges }),
-  };
+  });
 }
 
 function parseGithubActionsYaml(text: string, slots: Set<string>): ParsedExternalWorkflow {
@@ -338,7 +344,10 @@ function parseGithubActionsYaml(text: string, slots: Set<string>): ParsedExterna
   for (const rawLine of scrubbed.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (name === "Imported GitHub Actions workflow" && line.startsWith("name:")) {
-      const val = line.slice(5).trim().replace(/^['"]|['"]$/g, "");
+      const val = line
+        .slice(5)
+        .trim()
+        .replace(/^['"]|['"]$/g, "");
       if (val) name = val;
     }
     if (line.startsWith("- cron:") || line.startsWith("cron:")) {
@@ -355,7 +364,10 @@ function parseGithubActionsYaml(text: string, slots: Set<string>): ParsedExterna
       if (m[1]) slots.add(m[1]);
     }
     if (line.startsWith("- name:") || line.startsWith("- uses:") || line.startsWith("- run:")) {
-      const label = line.replace(/^-\s*(name|uses|run):\s*/, "").trim().slice(0, 80);
+      const label = line
+        .replace(/^-\s*(name|uses|run):\s*/, "")
+        .trim()
+        .slice(0, 80);
       if (label) {
         steps.push({
           id: `gha_${steps.length + 1}`,
@@ -368,22 +380,15 @@ function parseGithubActionsYaml(text: string, slots: Set<string>): ParsedExterna
       }
     }
   }
-  const edges = steps.slice(0, -1).map((s, idx) => ({ from: s.id, to: steps[idx + 1]!.id }));
-  const scrubbedSecretSlots = [...slots];
-  return {
-    format: "github-actions",
-    name,
-    steps,
-    edges,
-    scrubbedSecretSlots,
-    hasInboundWebhook: hasWebhook,
+  return parsedAs("github-actions", name, steps, oneAfterAnother(steps), slots, {
     webhookNotes: hasWebhook
-      ? ["repository_dispatch webhook cannot listen publicly in Misty; use GitHub polling trigger or schedule."]
+      ? [
+          "repository_dispatch webhook cannot listen publicly in Misty; use GitHub polling trigger or schedule.",
+        ]
       : [],
     scheduleCron: cron,
-    setupChecklist: buildChecklist(steps, scrubbedSecretSlots, hasWebhook),
     sanitizedSummary: JSON.stringify({ format: "github-actions", name, cron, steps }),
-  };
+  });
 }
 
 /** Stage 1 deterministic parser + secret scrubber + inbound webhook detector. */
@@ -410,20 +415,29 @@ export function parseExternalWorkflowText(text: string): ParsedExternalWorkflow 
     isInboundWebhook: false,
     isSchedule: b.type === "schedule",
   }));
-  const scrubbedSecretSlots = [...slots];
-  return {
-    format: "misty",
-    name,
-    steps,
-    edges: (clean.edges ?? []).map((e) => ({ from: e.source, to: e.target })),
-    scrubbedSecretSlots,
-    hasInboundWebhook: false,
-    webhookNotes: [],
-    setupChecklist: buildChecklist(steps, scrubbedSecretSlots, false),
+  const edges = (clean.edges ?? []).map((e) => ({ from: e.source, to: e.target }));
+  return parsedAs("misty", name, steps, edges, slots, {
     sanitizedSummary: JSON.stringify({ format: "misty", name, steps }),
     mistyDraft: { ...clean, name },
-  };
+  });
 }
+
+type DraftBlock = Pick<Workflow["blocks"][string], "id" | "type" | "name" | "values">;
+
+/** A workflow of what starts it and the one thing it does. */
+const draftOf = (
+  name: string,
+  start: DraftBlock,
+  action: DraftBlock,
+  edge: string,
+): Partial<Workflow> => ({
+  ...emptyWorkflow(name),
+  blocks: {
+    [start.id]: { ...start, position: { x: 80, y: 120 }, enabled: true },
+    [action.id]: { ...action, position: { x: 380, y: 120 }, enabled: true },
+  },
+  edges: [{ id: edge, source: start.id, sourceHandle: "source", target: action.id }],
+});
 
 /** Builds a clean native Misty local draft workflow (never deployed) from a Stage 1 parse. */
 export function buildDraftFromExternalWorkflow(
@@ -437,73 +451,41 @@ export function buildDraftFromExternalWorkflow(
   if (parsed.format === "misty" && parsed.mistyDraft) {
     return parsed.mistyDraft;
   }
-  const tz = options.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
-  const base = emptyWorkflow(parsed.name);
-  const startId = "start_1";
+  const timezone = options.timezone ?? localTimezoneName();
   const useSchedule =
     Boolean(parsed.scheduleCron) ||
     (parsed.hasInboundWebhook && (options.webhookReplacement ?? "schedule") === "schedule");
-  const startBlock = useSchedule
-    ? {
-        id: startId,
-        type: "schedule",
-        name: "Schedule",
-        position: { x: 80, y: 120 },
-        values: { cron: parsed.scheduleCron ?? "*/15 * * * *", timezone: tz },
-        enabled: true,
-      }
-    : {
-        id: startId,
-        type: "start",
-        name: "Start",
-        position: { x: 80, y: 120 },
-        values: {},
-        enabled: true,
-      };
-
-  const stepSummary = parsed.steps
-    .map((s, idx) => `${idx + 1}. ${s.name} (${s.kind})`)
-    .join("\n");
-  const actionId = "step_1";
-  const actionBlock = options.targetBotId
-    ? {
-        id: actionId,
-        type: "bot",
-        name: "Run Bot",
-        position: { x: 380, y: 120 },
-        values: {
-          bot: options.targetBotId,
-          prompt: `Run imported ${parsed.format} workflow "${parsed.name}":\n${stepSummary}`,
+  const named = parsed.steps.map((s) => `${s.name} (${s.kind})`);
+  return draftOf(
+    parsed.name,
+    useSchedule
+      ? {
+          id: "start_1",
+          type: "schedule",
+          name: "Schedule",
+          values: { cron: parsed.scheduleCron ?? "*/15 * * * *", timezone },
+        }
+      : { id: "start_1", type: "start", name: "Start", values: {} },
+    options.targetBotId
+      ? {
+          id: "step_1",
+          type: "bot",
+          name: "Run Bot",
+          values: {
+            bot: options.targetBotId,
+            prompt: `Run imported ${parsed.format} workflow "${parsed.name}":\n${named.map((step, idx) => `${idx + 1}. ${step}`).join("\n")}`,
+          },
+        }
+      : {
+          id: "step_1",
+          type: "function",
+          name: "Imported steps",
+          values: {
+            code: `// Draft imported from ${parsed.format}: ${parsed.name}\n// Steps:\n${named.map((step) => `// - ${step}`).join("\n")}\nreturn { status: "draft" };`,
+          },
         },
-        enabled: true,
-      }
-    : {
-        id: actionId,
-        type: "function",
-        name: "Imported steps",
-        position: { x: 380, y: 120 },
-        values: {
-          code: `// Draft imported from ${parsed.format}: ${parsed.name}\n// Steps:\n${parsed.steps.map((s) => `// - ${s.name} (${s.kind})`).join("\n")}\nreturn { status: "draft" };`,
-        },
-        enabled: true,
-      };
-
-  return {
-    ...base,
-    name: parsed.name,
-    blocks: {
-      [startId]: startBlock,
-      [actionId]: actionBlock,
-    },
-    edges: [
-      {
-        id: "e_start_1",
-        source: startId,
-        sourceHandle: "source",
-        target: actionId,
-      },
-    ],
-  };
+    "e_start_1",
+  );
 }
 
 /** Builds a native `Schedule -> Bot` or `Schedule -> Workflow` draft from a discovered local schedule. */
@@ -513,56 +495,34 @@ export function buildDraftFromLocalSchedule(
   botId?: string,
   timezone?: string,
 ): Partial<Workflow> {
-  const tz = timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
-  const base = emptyWorkflow(schedule.name);
-  const startId = "schedule_1";
-  const targetId = "action_1";
-  const actionBlock =
+  return draftOf(
+    schedule.name,
+    {
+      id: "schedule_1",
+      type: "schedule",
+      name: "Schedule",
+      values: { cron: schedule.cron, timezone: timezone ?? localTimezoneName() },
+    },
     mode === "bot"
       ? {
-          id: targetId,
+          id: "action_1",
           type: "bot",
           name: "Scheduled Bot",
-          position: { x: 380, y: 120 },
           values: {
             bot: botId ?? "",
             prompt: `Run scheduled job "${schedule.name}" (${schedule.source}): ${schedule.summary}`,
           },
-          enabled: true,
         }
       : {
-          id: targetId,
+          id: "action_1",
           type: "function",
           name: "Scheduled task",
-          position: { x: 380, y: 120 },
           values: {
             code: `// Imported from ${schedule.source}: ${schedule.name}\n// Original summary: ${schedule.summary}\nreturn { ok: true };`,
           },
-          enabled: true,
-        };
-  return {
-    ...base,
-    name: schedule.name,
-    blocks: {
-      [startId]: {
-        id: startId,
-        type: "schedule",
-        name: "Schedule",
-        position: { x: 80, y: 120 },
-        values: { cron: schedule.cron, timezone: tz },
-        enabled: true,
-      },
-      [targetId]: actionBlock,
-    },
-    edges: [
-      {
-        id: "e_sched_1",
-        source: startId,
-        sourceHandle: "source",
-        target: targetId,
-      },
-    ],
-  };
+        },
+    "e_sched_1",
+  );
 }
 
 /** Builds the scrubbed Stage 2 AI builder prompt (contains zero secrets). */

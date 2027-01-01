@@ -20,6 +20,19 @@ export type MistyPage =
   | "browser"
   | "files";
 
+export const PAGE_NAMES: Record<MistyPage, string> = {
+  work: "Build",
+  bots: "Bots",
+  automations: "Automations",
+  browser: "Browser",
+  files: "Files",
+  calendar: "Calendar",
+  tasks: "Tasks",
+  chats: "Social",
+  library: "Library",
+  hub: "Hub",
+};
+
 export function pageOfRoute(route: string): MistyPage {
   const [path = "", rawQuery = ""] = route.split("#")[0]!.split("?");
   const page = desktopPageFromRoute(path);

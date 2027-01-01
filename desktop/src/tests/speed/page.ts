@@ -1,5 +1,12 @@
 // Opens the real app in an ordinary browser page, with a stand-in for its native side, and measures it.
-import { countRenders, timeClick, timeKeys, type KeyTime } from "./probe";
+import {
+  sinceDrawn,
+  startCounting,
+  stopCounting,
+  timeClick,
+  timeKeys,
+  type KeyTime,
+} from "./probe";
 import { installNative, unanswered } from "./native";
 import { account } from "./world";
 
@@ -28,7 +35,9 @@ const speed = {
   open: requestOpenRoute,
   addPlainField,
   unanswered: () => [...unanswered],
-  countRenders: (settle?: number) => countRenders(undefined, settle),
+  sinceDrawn,
+  startCounting,
+  stopCounting,
   startKeys: () => void (keys = timeKeys()),
   stopKeys: () => keys?.stop() ?? [],
   startClick: (selector: string) => void (click = timeClick(selector)),
@@ -42,4 +51,4 @@ declare global {
   }
 }
 window.speed = speed;
-await import("../../main");
+await import("@/main");

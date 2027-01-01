@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { desktopPath, sourcePath, walk } from "./repositoryPolicy";
+import { desktopPath, importedPath, sourcePath, walk } from "./repositoryPolicy";
 
 const sourceFiles = walk("src", new Set([".ts", ".tsx", ".mts"]))
   .map(desktopPath)
@@ -9,23 +9,20 @@ const sourceFiles = walk("src", new Set([".ts", ".tsx", ".mts"]))
 
 const importSpec = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"']+)\1/g;
 
-function importsOf(file: string): string[] {
-  const text = readFileSync(sourcePath(file), "utf8");
-  return [...text.matchAll(importSpec)].map((match) => match[2]);
-}
-
-function violations(prefix: string, forbidden: RegExp[]): string[] {
-  return sourceFiles
-    .filter((file) => file.startsWith(prefix))
-    .flatMap((file) =>
-      importsOf(file)
-        .filter((spec) => forbidden.some((pattern) => pattern.test(spec)))
-        .map((spec) => `${file} -> ${spec}`),
-    );
-}
-
 describe("app boundaries contract", () => {
-  it("keeps features/ from importing desktop/", () => {
-    expect(violations("src/features/", [/^@\/desktop(\/|$)/])).toEqual([]);
+  it("keeps features/ from importing the desktop shell", () => {
+    const imports = sourceFiles
+      .filter((file) => file.startsWith("src/features/"))
+      .flatMap((file) =>
+        [...readFileSync(sourcePath(file), "utf8").matchAll(importSpec)].map((match) => ({
+          file,
+          path: importedPath(file, match[2]),
+        })),
+      );
+    expect(imports.some(({ path }) => path?.startsWith("src/app/"))).toBe(true);
+    const failures = imports
+      .filter(({ path }) => path?.startsWith("src/app/desktop-shell"))
+      .map(({ file, path }) => `${file} -> ${path}`);
+    expect(failures).toEqual([]);
   });
 });

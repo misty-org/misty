@@ -3,7 +3,7 @@ import { confirmAction } from "@shared/lib/confirmAction";
 import { documentKey, discardFile, useWorkspaceDrafts, pendingPaths } from "./workspaceDrafts";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
-import { useWorkspaceViewFocused, useWorkspaceViewId } from "@app/windows";
+import { useWhileWorkspaceViewFocused, useWorkspaceViewId } from "@app/windows";
 import { focusFileOpener } from "@features/agents/toolHost";
 import type { FileTarget, WorkspaceRoot } from "./workspaceFilesHelpers";
 
@@ -36,7 +36,6 @@ export function useWorkspaceFileTarget(
   useLayoutEffect(() => {
     handle.current = onAction;
   });
-  const focused = useWorkspaceViewFocused();
   const viewId = useWorkspaceViewId() ?? tabId;
   const edits = useWorkspaceDrafts((state) => state.drafts);
   const unavailable = [...edits.values()].filter(
@@ -87,7 +86,7 @@ export function useWorkspaceFileTarget(
   );
   const source = useMemo<FileSource | undefined>(
     () =>
-      focused && account && root && viewId && history
+      account && root && viewId && history
         ? {
             account,
             scope,
@@ -99,31 +98,34 @@ export function useWorkspaceFileTarget(
             recent: history.recent,
           }
         : undefined,
-    [account, scope, root, id, viewId, focused, browse, history],
+    [account, scope, root, id, viewId, browse, history],
   );
-  useLayoutEffect(() => {
-    if (!source) return;
-    useFileTarget.setState({ source });
-    return () => {
-      if (useFileTarget.getState().source === source) useFileTarget.setState({ source: undefined });
-    };
-  }, [source]);
-  // A file link in this workspace's chat or terminal opens in its own editor.
-  useLayoutEffect(() => {
-    if (!source) return;
-    return focusFileOpener((path, line) => {
-      const relative = pathInside(source.root, path);
-      if (!relative) return false;
-      source.open({ relative, line });
-      return true;
-    });
-  }, [source]);
+  const takeFocus = useMemo(
+    () =>
+      source &&
+      (() => {
+        useFileTarget.setState({ source });
+        // A file link in this workspace's chat or terminal opens in its own editor.
+        const release = focusFileOpener((path, line) => {
+          const relative = pathInside(source.root, path);
+          if (!relative) return false;
+          source.open({ relative, line });
+          return true;
+        });
+        return () => {
+          release();
+          if (useFileTarget.getState().source === source)
+            useFileTarget.setState({ source: undefined });
+        };
+      }),
+    [source],
+  );
+  useWhileWorkspaceViewFocused(takeFocus);
   return {
     viewId,
     history,
     source,
     owner,
-    focused,
     unavailable,
     pending: !!pending,
     discardUnavailable,

@@ -72,12 +72,10 @@ export function useSpaceEveryoneMentions(spaceId: string): number {
 export function useSpacesConversations(spaceIds: readonly string[]) {
   const { entries } = useSpaceResources(spaceIds.map(path), (at) => load(spaceIds[at]!));
   const everyone = useEveryoneUnread((state) => state.counts);
-  const everyoneMentions = useEveryoneUnread((state) => state.mentions);
   return spaceIds.map((spaceId, at) => ({
     spaceId,
     conversations: entries[at]?.data ?? [],
     everyoneUnread: everyone[everyoneKey(spaceId)] ?? 0,
-    everyoneMentions: everyoneMentions[everyoneKey(spaceId)] ?? 0,
   }));
 }
 

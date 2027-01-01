@@ -1,3 +1,4 @@
 {
-  "src/features/account/AuthContext.test.tsx": 715
+  "src/features/account/AuthContext.test.tsx": 715,
+  "src-tauri/src/agents/session_import_parse.rs": 1235
 }

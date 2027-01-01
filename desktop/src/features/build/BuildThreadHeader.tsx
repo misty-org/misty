@@ -14,7 +14,7 @@ import { ChatRoleChangeDialog } from "@features/agents/role-change";
 import { AutobuildDialog } from "@features/agents/workScreens";
 import { DebateDialog } from "@features/agents/workScreens";
 import { useFavoriteEditor } from "@features/agents/projectRepository";
-import { spaceWindow } from "@app/windows";
+import { spaceWindow, useWorkspaceViewFocusWatch } from "@app/windows";
 import { commentDraftPort } from "@shared/lib/commentDraftPort";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import { canShareBuildChat } from "@misty/together/sharedBuildChats";
@@ -65,18 +65,19 @@ export function useBuildThreadHeader({
   thread: BuildThread;
   /** Where the thread works. */
   folder?: string;
+  /** The folder an editor on this computer can open. */
   editorFolder?: string;
   tabId?: string;
 }) {
   const sideShown = useSidePanel(sidePanelShown);
   const overviewOpen = useSidePanel((state) => state.activity);
 
+  const focus = useWorkspaceViewFocusWatch();
   const editor = useFavoriteEditor({
     account,
     space: spaceWindow().spaceId,
     scope: editorFolder ? JSON.stringify([scope, thread.id, editorFolder]) : "",
-    focused: () => !!editorFolder,
-    current: () => !!editorFolder,
+    focus,
     resolve: async () => editorFolder ?? "",
   });
 

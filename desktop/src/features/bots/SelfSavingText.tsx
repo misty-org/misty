@@ -6,13 +6,11 @@ export function SelfSavingText({
   label,
   value,
   lines = 1,
-  placeholder,
   onSave,
 }: {
   label: string;
   value: string;
   lines?: number;
-  placeholder?: string;
   onSave(value: string): void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -23,7 +21,6 @@ export function SelfSavingText({
   };
   const shared = {
     "aria-label": label,
-    placeholder,
     value: draft ?? value,
     onBlur: leave,
   };

@@ -106,7 +106,7 @@ export function FileSheets({
         label={titleOf(file.name)}
         rows={[
           ...(file.notebook && canWrite
-            ? [{ label: "New page in it", icon: Plus, onPress: () => next("new") }]
+            ? [{ label: "New note in it", icon: Plus, onPress: () => next("new") }]
             : []),
           { label: "Comments", icon: MessageSquare, onPress: () => next("comments") },
           {
@@ -244,7 +244,7 @@ export function FileSheets({
         open={step === "trash"}
         onClose={close}
         title={`Move “${titleOf(file.name)}” to Trash?`}
-        body={`${file.notebook ? "The pages in it go with it. " : ""}You can put it back for 30 days.`}
+        body={`${file.notebook ? "The notes in it go with it. " : ""}You can put it back for 30 days.`}
         confirm="Move to Trash"
         danger
         onConfirm={async () => {

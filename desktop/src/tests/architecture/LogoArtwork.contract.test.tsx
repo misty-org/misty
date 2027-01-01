@@ -10,16 +10,18 @@ import { desktopRoot } from "./repositoryPolicy";
 
 const repo = resolve(desktopRoot, "..");
 const read = (path: string) => readFileSync(resolve(repo, path), "utf8");
-/** The words an agent's ID is matched with in a Rust function. */
-const armsOf = (path: string, start: string) =>
-  [
-    ...read(path)
-      .split(start)[1]!
-      .split("\n    }\n")[0]!
-      .matchAll(/"([a-z0-9-]+)" =>/g),
-  ].map((match) => match[1]!);
-const engineFile = "desktop/src-tauri/crates/misty-agents/src/engine/engine.rs";
-const native = armsOf(engineFile, "pub fn from_id").filter((id) => id !== "acp");
+/** The agents the background program can run: two of its own, and those in its `acp_agents!` list. */
+const native = [
+  "claude",
+  "codex",
+  ...Array.from(
+    read("desktop/src-tauri/crates/misty-agents/src/engine/engine.rs")
+      .split("\nacp_agents! {\n")[1]!
+      .split("\n}\n")[0]!
+      .matchAll(/ "([a-z0-9-]+)",$/gm),
+    (match) => match[1]!,
+  ).filter((id) => id !== "generic"),
+];
 
 /** Names shown without a logo on purpose, and why. */
 const allowed: Readonly<Record<string, string>> = {
@@ -59,7 +61,7 @@ describe("logo artwork", () => {
         // Words the app also uses for other things: a button, and an editor.
         .filter((name) => name !== "Continue" && name !== "Cursor"),
     );
-    const problems = ["desktop/src", "mobile/src", "packages/work/src"].flatMap((folder) =>
+    const problems = ["desktop/src", "mobile/src", "sdk/misty-agent-kit/src"].flatMap((folder) =>
       readdirSync(resolve(repo, folder), { recursive: true, encoding: "utf8" })
         .map((file) => `${folder}/${file.split("\\").join("/")}`)
         .filter((path) => /\.tsx?$/.test(path) && !/\.test\.|\/tests\/|\/dev\//.test(path))

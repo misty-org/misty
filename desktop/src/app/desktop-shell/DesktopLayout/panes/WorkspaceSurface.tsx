@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo } from "react";
 import {
+  PAGE_NAMES,
   allLayoutViews,
   desktopPageFromRoute,
   pageOfRoute,
@@ -7,7 +8,6 @@ import {
   useSpaceWindowStore,
   useWorkspaceStore,
   WorkspaceViewRouteScope,
-  type MistyPage,
   type WorkspaceView,
 } from "@app/windows";
 import { RenderErrorBoundary } from "@app/desktop-shell/RenderErrorBoundary";
@@ -16,22 +16,14 @@ import { NoSpaces, useSpacesStore } from "@features/spaces";
 import { useBotsStore } from "@features/agents/sessions";
 import { requestOpenRoute } from "@shared/lib/openRoute";
 import { botsPath } from "@features/bots/botChats";
-import {
-  buildThreadPath,
-  useBuildThreads,
-} from "@features/build/buildThreads";
+import { buildThreadPath, useBuildThreads } from "@features/build/buildThreads";
 import { engineIcon } from "@features/build/workspaces/WorkspaceEngineIcon";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { loadSpaceSurface } from "./workspaceSurfaceLoaders";
 import { ShellPage } from "@shell/ShellPage";
 import { useTabFaces } from "./UseTabFaces";
 
-const DirectMessagesPage = lazy(
-  () => import("@shell/navbar/DirectMessagesPage"),
-);
+const DirectMessagesPage = lazy(() => import("@shell/navbar/DirectMessagesPage"));
 const SpaceWorkspaceSurface = lazy(loadSpaceSurface);
 
 export function WorkspaceSurface({ tab }: { tab: WorkspaceView }) {
@@ -60,19 +52,6 @@ export function WorkspaceSurface({ tab }: { tab: WorkspaceView }) {
     </RenderErrorBoundary>
   );
 }
-
-const PAGE_NAMES: Record<MistyPage, string> = {
-  work: "Build",
-  bots: "Bots",
-  automations: "Automations",
-  browser: "Browser",
-  files: "Files",
-  calendar: "Calendar",
-  tasks: "Tasks",
-  chats: "Social",
-  library: "Library",
-  hub: "Hub",
-};
 
 function useRecentWaitingSuggestions(): WaitingAgentSuggestion[] {
   const { account, profile, windowId } = useNavigationOwner();

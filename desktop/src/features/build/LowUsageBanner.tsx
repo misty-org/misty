@@ -29,10 +29,11 @@ import type { TerminalAgentId } from "@features/agents";
 import { useComposerChoices } from "@features/agents/composerControls";
 import {
   channelsAPI,
+  PSEUDO_DISABLED,
+  PSEUDO_LOCAL,
   type ChannelView,
   type EngineChannels,
 } from "@features/agents/engine-config/channels";
-import { PSEUDO_DISABLED, PSEUDO_LOCAL } from "@features/agents/engine-config/channels";
 import { cachedUsageLimits } from "@features/agents/engine-config/usage";
 import {
   accountProfilesAPI,
@@ -87,8 +88,6 @@ export interface LowUsageBannerProps {
   onSelectEngine?: (engine: TerminalAgentId) => void;
   /** Opens the composer model picker to switch model or effort. */
   onOpenModelPicker?: () => void;
-  /** Percentage-used threshold at which the low-usage warning surfaces (default 85%, i.e. 15% remaining). */
-  thresholdPercent?: number;
 }
 
 function channelDisplayName(channel: ChannelView): string {
@@ -139,7 +138,6 @@ export function LowUsageBanner({
   engineOptions = [],
   onSelectEngine,
   onOpenModelPicker,
-  thresholdPercent = LOW_USAGE_THRESHOLD_PERCENT,
 }: LowUsageBannerProps) {
   const navOwner = useNavigationOwner();
   const resolvedAccount = accountProp ?? navOwner.account;
@@ -181,10 +179,7 @@ export function LowUsageBanner({
     () => (providerId ? snapshots.find((row) => row.id === providerId) : undefined),
     [providerId, snapshots],
   );
-  const alert = useMemo(
-    () => evaluateLowUsage(snapshot, now, thresholdPercent),
-    [now, snapshot, thresholdPercent],
-  );
+  const alert = useMemo(() => evaluateLowUsage(snapshot, now), [now, snapshot]);
 
   useEffect(() => {
     if (!menuOpen || !engine || hostId) return;

@@ -10,11 +10,11 @@ import {
   MenuSubmenu,
 } from "@misty-ui/desktop";
 import {
+  PAGE_NAMES,
   closedItemViews,
   pageOfRoute,
   useWorkspaceStore,
   type ClosedWorkspaceItem,
-  type MistyPage,
   type WorkspaceView,
 } from "@app/windows";
 import { useShortcutLabel } from "@features/settings/shortcuts";
@@ -36,19 +36,6 @@ export interface ClosedTabEntry {
 function asMenuIcon(icon: ReactNode): ReactElement | undefined {
   return isValidElement(icon) ? icon : undefined;
 }
-
-const PAGE_NAMES: Record<MistyPage, string> = {
-  work: "Build",
-  bots: "Bots",
-  automations: "Automations",
-  browser: "Browser",
-  files: "Files",
-  calendar: "Calendar",
-  tasks: "Tasks",
-  chats: "Social",
-  library: "Library",
-  hub: "Hub",
-};
 
 function formatClosedAge(closedAt?: number): string | undefined {
   if (!closedAt) return undefined;
@@ -109,7 +96,7 @@ function describeClosedItem(
   };
 }
 
-export function useClosedTabEntries(faceOf: TabFaceOf, limit = 15): ClosedTabEntry[] {
+export function useClosedTabEntries(faceOf: TabFaceOf, limit: number): ClosedTabEntry[] {
   const closedItems = useWorkspaceStore((state) => state.closedItems);
   return closedItems.slice(0, limit).map((item, index) => describeClosedItem(item, index, faceOf));
 }
@@ -177,13 +164,11 @@ export function ClosedTabMenuItems({
 export function RecentlyClosedCommandSection({
   faceOf,
   onReopen,
-  limit = 8,
 }: {
   faceOf: TabFaceOf;
   onReopen(view: WorkspaceView): void;
-  limit?: number;
 }) {
-  const entries = useClosedTabEntries(faceOf, limit);
+  const entries = useClosedTabEntries(faceOf, 8);
   if (!entries.length) return null;
 
   const reopen = (index: number) => {

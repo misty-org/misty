@@ -1,4 +1,5 @@
-// How fast the desktop app answers a letter, a tab and a page, in the dev build: `npm run bench:desktop`.
+// How fast the desktop app answers a letter, a tab and a page: `npm run bench:desktop` for the development build,
+// `npm run bench:desktop -- production` for the one people get.
 // It measures the page in Chromium with a stand-in for the native side, so the real app is a little different.
 import { bot, chat, composer, openApp, show, social } from "./app.mjs";
 
@@ -25,9 +26,9 @@ async function typing(page, what, field) {
   await page.evaluate(() => window.speed.startKeys());
   await page.keyboard.type(text, { delay: 70 });
   const times = await page.evaluate(() => window.speed.stopKeys());
-  const counted = page.evaluate(() => window.speed.countRenders(700));
+  await page.evaluate(() => window.speed.startCounting());
   await page.keyboard.type("letters it", { delay: 60 });
-  const { renders } = await counted;
+  const { renders } = await page.evaluate(() => window.speed.stopCounting());
   const drawn = Object.values(renders).reduce((sum, count) => sum + count, 0);
   report(
     what,
@@ -59,7 +60,7 @@ async function switching(page, what, target, sides) {
   report(what, times, target);
 }
 
-const { page, close } = await openApp();
+const { page, close } = await openApp({ production: process.argv.includes("production") });
 try {
   const first = chat("first");
   const second = chat("second");
@@ -90,7 +91,9 @@ try {
   await show(page, first);
   await page.evaluate(() => window.speed.startTurn("bthr_first"));
   await page.waitForTimeout(1500);
-  const { commits, renders } = await page.evaluate(() => window.speed.countRenders(1000));
+  await page.evaluate(() => window.speed.startCounting());
+  await page.waitForTimeout(1000);
+  const { commits, renders } = await page.evaluate(() => window.speed.stopCounting());
   await typing(page, "letter, Build, agent answering", composer(page));
   await switching(page, "tab, agent answering", 50, chats);
   await page.evaluate(() => window.speed.stopTurn());

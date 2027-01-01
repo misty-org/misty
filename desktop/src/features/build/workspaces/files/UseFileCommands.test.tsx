@@ -4,6 +4,10 @@ import { invokeShortcutCommand, canInvokeShortcutCommand } from "@features/setti
 import { useFileCommands } from "./useFileCommands";
 
 const current = vi.hoisted(() => ({ source: undefined as unknown }));
+const view = vi.hoisted(() => ({ focused: true }));
+vi.mock("@app/windows", async () =>
+  (await import("@/tests/mocks/viewFocus")).viewFocusMock(() => view.focused),
+);
 vi.mock("./workspaceFileTarget", () => ({ useFileTarget: { getState: () => current } }));
 
 const run = (id: string) => invokeShortcutCommand("workspace." + id);
@@ -20,7 +24,6 @@ function setup() {
   const explorer = {
     source,
     owner,
-    focused: true,
     pending: false,
     request: undefined,
   } as unknown as Parameters<typeof useFileCommands>[0];
@@ -34,7 +37,10 @@ function setup() {
     rerender({ state: { ...explorer, ...patch }, git, blocked });
   return { result, update, source, tree, simulator };
 }
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  view.focused = true;
+});
 it("defers text search through tab recovery exactly once, scoped to the same checkout", () => {
   const { result, update, source, tree } = setup();
   expect(run("search_files")).toBe(true);
@@ -61,7 +67,8 @@ it("drops queued actions on a root change and keeps other panes out", () => {
   result.current.current = tree;
   update({ owner: { ...owner, root: "/other" }, request: { root: "/other" } });
   expect(tree.search).not.toHaveBeenCalled();
-  update({ focused: false });
+  view.focused = false;
+  update();
   expect(run("show_simulator")).toBe(false);
   expect(run("search_files")).toBe(false);
 });

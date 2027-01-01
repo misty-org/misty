@@ -584,7 +584,7 @@
       "card_covered": false,
       "domain": "spaces",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "SpacesMessageSend",
       "idempotent": false,
@@ -635,7 +635,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Post a chat message or a reply in a Space channel as the owner. The owner sees the words and says yes first",
+      "summary": "Post a chat message or a reply in a Space channel as the owner.",
       "title": "Send channel message",
       "undo": "reverse_action"
     },
@@ -653,7 +653,7 @@
       "card_covered": false,
       "domain": "spaces",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "SpacesMessageEdit",
       "idempotent": true,
@@ -700,7 +700,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Propose an edit to a chat message in a channel (always asks owner)",
+      "summary": "Edit a chat message in a channel",
       "title": "Edit channel message",
       "undo": "earlier_version"
     },
@@ -717,7 +717,7 @@
       "card_covered": false,
       "domain": "spaces",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "SpacesInviteCreate",
       "idempotent": false,
@@ -755,7 +755,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Invite someone to a Space by email or by username. The owner says yes first",
+      "summary": "Invite someone to a Space by email or by username",
       "title": "Invite member to Space",
       "undo": "reverse_action"
     },
@@ -867,7 +867,7 @@
       "card_covered": false,
       "domain": "spaces",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "SpacesReact",
       "idempotent": true,
@@ -914,7 +914,7 @@
       ],
       "safety": "write",
       "starts_more": false,
-      "summary": "Add an emoji reaction to a chat message (always asks owner)",
+      "summary": "Add an emoji reaction to a chat message",
       "title": "React to message",
       "undo": "reverse_action"
     },
@@ -1045,21 +1045,628 @@
     {
       "action": "delete",
       "allowed_fields": [
-        "spaceId"
+        "spaceId",
+        "name"
       ],
       "ask_read_only": false,
       "audience": "space_members",
       "callers": "both",
       "card_covered": false,
       "domain": "spaces",
-      "execution": "disallowed",
-      "fixed_limit": "never",
+      "execution": "host_server",
+      "fixed_limit": "none",
       "home": "host",
       "id": "SpacesDelete",
       "idempotent": false,
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "name": {
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "name"
+      ],
+      "safety": "destructive",
+      "starts_more": false,
+      "summary": "Delete a Space with everything in it, when the owner of this run owns it. The owner looks at it first. name is the exact name of the Space",
+      "title": "Delete Space",
+      "undo": "none"
+    },
+    {
+      "action": "rename",
+      "allowed_fields": [
+        "spaceId",
+        "name"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesRename",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "name"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Give a Space another name",
+      "title": "Rename Space",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "channel_archive",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "archived"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesChannelArchive",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "channelId": {
+            "description": "From spaces_channels_list, or \"general\"",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "channelId",
+          "archived"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "channelId",
+        "archived"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Archive a chat channel, or with archived false bring it back",
+      "title": "Archive channel",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "channel_delete",
+      "allowed_fields": [
+        "spaceId",
+        "channelId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesChannelDelete",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "description": "From spaces_channels_list, or \"general\"",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "channelId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "channelId"
+      ],
+      "safety": "destructive",
+      "starts_more": false,
+      "summary": "Delete a chat channel with its messages for good. The owner looks at it first. Archiving keeps it",
+      "title": "Delete channel",
+      "undo": "none"
+    },
+    {
+      "action": "category_delete",
+      "allowed_fields": [
+        "spaceId",
+        "categoryId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesCategoryDelete",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "categoryId": {
+            "description": "From spaces_channels_list",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "categoryId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "categoryId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Delete a channel category. Its channels stay",
+      "title": "Delete channel category",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "message_delete",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "messageId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesMessageDelete",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "description": "From spaces_channels_list, or \"general\"",
+            "type": "string"
+          },
+          "messageId": {
+            "description": "The id of a message",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "channelId",
+          "messageId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "channelId",
+        "messageId"
+      ],
+      "safety": "destructive",
+      "starts_more": false,
+      "summary": "Delete a chat message for good. The owner looks at it first",
+      "title": "Delete channel message",
+      "undo": "none"
+    },
+    {
+      "action": "member_remove",
+      "allowed_fields": [
+        "spaceId",
+        "userId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesMemberRemove",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "userId": {
+            "description": "From spaces_members_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "userId"
+      ],
+      "safety": "destructive",
+      "starts_more": false,
+      "summary": "Take someone out of a Space. The owner looks at it first",
+      "title": "Remove member from Space",
+      "undo": "none"
+    },
+    {
+      "action": "member_ban",
+      "allowed_fields": [
+        "spaceId",
+        "op",
+        "userId",
+        "reason"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesMemberBan",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "enum": [
+              "ban",
+              "unban"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "userId": {
+            "description": "From spaces_members_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "op",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "op",
+        "userId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Keep someone out of a Space, or let them back in",
+      "title": "Ban or unban member",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "member_timeout",
+      "allowed_fields": [
+        "spaceId",
+        "userId",
+        "timeoutSeconds",
+        "reason"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesMemberTimeout",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "description": "0 ends it",
+            "type": "integer"
+          },
+          "userId": {
+            "description": "From spaces_members_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "userId",
+          "timeoutSeconds"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "userId",
+        "timeoutSeconds"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Let a member of a Space only read for a while",
+      "title": "Time out member",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "member_roles",
+      "allowed_fields": [
+        "spaceId",
+        "userId",
+        "roleIds"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesMemberRoles",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "roleIds": {
+            "description": "From spaces_roles_list",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "userId": {
+            "description": "From spaces_members_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "userId",
+          "roleIds"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "userId",
+        "roleIds"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Set every role a member of a Space has",
+      "title": "Set member roles",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "role_save",
+      "allowed_fields": [
+        "spaceId",
+        "roleId",
+        "name",
+        "color",
+        "permissions"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesRoleSave",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "description": "Every right the role gives afterwards, in the words spaces_roles_list uses",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roleId": {
+            "description": "From spaces_roles_list",
+            "type": "string"
+          },
           "spaceId": {
             "description": "From spaces_list",
             "type": "string"
@@ -1074,17 +1681,128 @@
         "additionalProperties": true,
         "type": "object"
       },
-      "permission": null,
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
       "private_rule": false,
       "read_sensitivity": "public",
       "required_fields": [
         "spaceId"
       ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Create a role of a Space, or change the one roleId names",
+      "title": "Create or change role",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "role_delete",
+      "allowed_fields": [
+        "spaceId",
+        "roleId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesRoleDelete",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "roleId": {
+            "description": "From spaces_roles_list",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "roleId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "roleId"
+      ],
       "safety": "destructive",
       "starts_more": false,
-      "summary": "Delete a Space (permanently prohibited for agents)",
-      "title": "Delete Space",
+      "summary": "Delete a role of a Space for good. The owner looks at it first",
+      "title": "Delete role",
       "undo": "none"
+    },
+    {
+      "action": "invite_revoke",
+      "allowed_fields": [
+        "spaceId",
+        "inviteId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "spaces",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "SpacesInviteRevoke",
+      "idempotent": true,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "inviteId": {
+            "description": "From the answer of spaces_invite_create",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "inviteId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "social",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "inviteId"
+      ],
+      "safety": "write",
+      "starts_more": false,
+      "summary": "Take back an invitation to a Space that nobody answered",
+      "title": "Take back an invitation",
+      "undo": "reverse_action"
     },
     {
       "action": "list",
@@ -2180,7 +2898,7 @@
       "card_covered": false,
       "domain": "teams",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "TeamsTaskCommentAdd",
       "idempotent": false,
@@ -2227,7 +2945,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Post a comment on a task or ticket as the owner (always asks owner)",
+      "summary": "Post a comment on a task or ticket as the owner",
       "title": "Comment on task",
       "undo": "reverse_action"
     },
@@ -2246,7 +2964,7 @@
       "card_covered": false,
       "domain": "teams",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "TeamsCommentEdit",
       "idempotent": true,
@@ -2296,9 +3014,69 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Edit a task comment that this agent itself wrote (speaking for owner; always asks; never edits another person's or another agent's comment)",
+      "summary": "Edit a task comment that this agent itself wrote (never edits another person's or another agent's comment)",
       "title": "Edit own task comment",
       "undo": "reverse_action"
+    },
+    {
+      "action": "comment_delete",
+      "allowed_fields": [
+        "spaceId",
+        "taskId",
+        "commentId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "teams",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "TeamsCommentDelete",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "commentId": {
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "taskId": {
+            "description": "A task's id, not its key such as ENG-12",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "taskId",
+          "commentId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "tasks",
+        "rule": "edit"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "taskId",
+        "commentId"
+      ],
+      "safety": "destructive",
+      "starts_more": false,
+      "summary": "Delete a comment on a task for good. The owner looks at it first",
+      "title": "Delete task comment",
+      "undo": "none"
     },
     {
       "action": "task_attach",
@@ -2599,6 +3377,60 @@
       "undo": "reverse_action"
     },
     {
+      "action": "label_delete",
+      "allowed_fields": [
+        "spaceId",
+        "labelId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "teams",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "TeamsLabelDelete",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "labelId": {
+            "description": "From teams_setup_get",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "labelId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "tasks",
+        "rule": "organize"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "labelId"
+      ],
+      "safety": "destructive",
+      "starts_more": false,
+      "summary": "Delete a task label of a Space, and take it off every task. The owner looks at it first",
+      "title": "Delete task label",
+      "undo": "none"
+    },
+    {
       "action": "task_delete",
       "allowed_fields": [
         "spaceId",
@@ -2609,8 +3441,8 @@
       "callers": "both",
       "card_covered": false,
       "domain": "teams",
-      "execution": "disallowed",
-      "fixed_limit": "never",
+      "execution": "host_server",
+      "fixed_limit": "none",
       "home": "host",
       "id": "TeamsTaskDelete",
       "idempotent": false,
@@ -2636,7 +3468,10 @@
         "additionalProperties": true,
         "type": "object"
       },
-      "permission": null,
+      "permission": {
+        "page": "tasks",
+        "rule": "organize"
+      },
       "private_rule": false,
       "read_sensitivity": "public",
       "required_fields": [
@@ -2645,8 +3480,8 @@
       ],
       "safety": "destructive",
       "starts_more": false,
-      "summary": "Permanently delete a task (prohibited; archive instead)",
-      "title": "Delete task permanently",
+      "summary": "Delete a task for good. The owner looks at it first. Archiving keeps it",
+      "title": "Delete task",
       "undo": "none"
     },
     {
@@ -2660,8 +3495,8 @@
       "callers": "both",
       "card_covered": false,
       "domain": "teams",
-      "execution": "disallowed",
-      "fixed_limit": "never",
+      "execution": "host_server",
+      "fixed_limit": "none",
       "home": "host",
       "id": "TeamsDelete",
       "idempotent": false,
@@ -2687,7 +3522,10 @@
         "additionalProperties": true,
         "type": "object"
       },
-      "permission": null,
+      "permission": {
+        "page": "tasks",
+        "rule": "organize"
+      },
       "private_rule": false,
       "read_sensitivity": "public",
       "required_fields": [
@@ -2696,8 +3534,8 @@
       ],
       "safety": "destructive",
       "starts_more": false,
-      "summary": "Permanently delete a team (prohibited; archive instead)",
-      "title": "Delete team permanently",
+      "summary": "Delete a team with its tasks for good. The owner looks at it first. Archiving keeps it",
+      "title": "Delete team",
       "undo": "none"
     },
     {
@@ -3099,7 +3937,7 @@
       "card_covered": false,
       "domain": "teams",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "TeamsProjectUpdateAdd",
       "idempotent": false,
@@ -3152,7 +3990,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Post a status update on a team project as the owner (always asks; health: on_track, at_risk, off_track)",
+      "summary": "Post a status update on a team project as the owner (health: on_track, at_risk, off_track)",
       "title": "Post project status update",
       "undo": "reverse_action"
     },
@@ -3167,8 +4005,8 @@
       "callers": "both",
       "card_covered": false,
       "domain": "teams",
-      "execution": "disallowed",
-      "fixed_limit": "never",
+      "execution": "host_server",
+      "fixed_limit": "none",
       "home": "host",
       "id": "TeamsProjectDelete",
       "idempotent": false,
@@ -3194,7 +4032,10 @@
         "additionalProperties": true,
         "type": "object"
       },
-      "permission": null,
+      "permission": {
+        "page": "tasks",
+        "rule": "organize"
+      },
       "private_rule": false,
       "read_sensitivity": "public",
       "required_fields": [
@@ -3203,8 +4044,8 @@
       ],
       "safety": "destructive",
       "starts_more": false,
-      "summary": "Permanently delete a project (prohibited; archive instead)",
-      "title": "Delete team project permanently",
+      "summary": "Delete a project for good. The owner looks at it first. Archiving keeps it",
+      "title": "Delete team project",
       "undo": "none"
     },
     {
@@ -3716,7 +4557,7 @@
       "card_covered": false,
       "domain": "library",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "LibraryCommentsReply",
       "idempotent": false,
@@ -3768,7 +4609,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Post a reply on a Space Library artifact comment thread as the owner (always asks owner)",
+      "summary": "Post a reply on a Space Library artifact comment thread as the owner",
       "title": "Reply to a document comment",
       "undo": "reverse_action"
     },
@@ -3834,6 +4675,59 @@
       "undo": "reverse_action"
     },
     {
+      "action": "comments_delete",
+      "allowed_fields": [
+        "spaceId",
+        "threadId"
+      ],
+      "ask_read_only": false,
+      "audience": "space_members",
+      "callers": "both",
+      "card_covered": false,
+      "domain": "library",
+      "execution": "host_server",
+      "fixed_limit": "none",
+      "home": "host",
+      "id": "LibraryCommentsDelete",
+      "idempotent": false,
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "spaceId": {
+            "description": "From spaces_list",
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spaceId",
+          "threadId"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "permission": {
+        "page": "library",
+        "rule": "edit"
+      },
+      "private_rule": false,
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "threadId"
+      ],
+      "safety": "destructive",
+      "starts_more": false,
+      "summary": "Delete a comment thread on a Space Library file for good. The owner looks at it first. Resolving keeps it",
+      "title": "Delete a document comment",
+      "undo": "none"
+    },
+    {
       "action": "delete",
       "allowed_fields": [
         "spaceId",
@@ -3844,11 +4738,11 @@
       "callers": "both",
       "card_covered": false,
       "domain": "library",
-      "execution": "disallowed",
-      "fixed_limit": "never",
+      "execution": "host_server",
+      "fixed_limit": "none",
       "home": "host",
       "id": "LibraryDelete",
-      "idempotent": false,
+      "idempotent": true,
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -3871,18 +4765,21 @@
         "additionalProperties": true,
         "type": "object"
       },
-      "permission": null,
+      "permission": {
+        "page": "library",
+        "rule": "organize"
+      },
       "private_rule": false,
       "read_sensitivity": "public",
       "required_fields": [
         "spaceId",
         "artifactId"
       ],
-      "safety": "destructive",
+      "safety": "write",
       "starts_more": false,
-      "summary": "Permanently delete a Library file (prohibited)",
-      "title": "Delete Library file permanently",
-      "undo": "none"
+      "summary": "Move a file or page of a Space Library to its Trash, where it can be restored",
+      "title": "Move Library file to Trash",
+      "undo": "trash"
     },
     {
       "action": "recall",
@@ -4831,7 +5728,7 @@
       "card_covered": false,
       "domain": "pages",
       "execution": "host_server",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "PagesAddToLibrary",
       "idempotent": false,
@@ -4872,7 +5769,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Publish a private note or page into a shared Space Library (always asks owner)",
+      "summary": "Publish a private note or page into a shared Space Library",
       "title": "Publish note to Space Library",
       "undo": "reverse_action"
     },
@@ -7213,39 +8110,6 @@
       "undo": "none"
     },
     {
-      "action": "submit_form",
-      "allowed_fields": [],
-      "ask_read_only": false,
-      "audience": "external",
-      "callers": "both",
-      "card_covered": false,
-      "domain": "browser",
-      "execution": "disallowed",
-      "fixed_limit": "never_for_bots",
-      "home": "browser",
-      "id": "BrowserSubmitForm",
-      "idempotent": false,
-      "input_schema": {
-        "additionalProperties": false,
-        "properties": {},
-        "required": [],
-        "type": "object"
-      },
-      "output_schema": {
-        "additionalProperties": true,
-        "type": "object"
-      },
-      "permission": null,
-      "private_rule": false,
-      "read_sensitivity": "public",
-      "required_fields": [],
-      "safety": "destructive",
-      "starts_more": false,
-      "summary": "Submit a website form or irreversible action (permanently prohibited for Bots)",
-      "title": "Submit website form",
-      "undo": "none"
-    },
-    {
       "action": "clone_prepare",
       "allowed_fields": [
         "projectId",
@@ -7372,7 +8236,7 @@
       "card_covered": false,
       "domain": "command",
       "execution": "host_local",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "none",
       "home": "host",
       "id": "CommandInstall",
       "idempotent": false,
@@ -7409,7 +8273,7 @@
       ],
       "safety": "write",
       "starts_more": false,
-      "summary": "Install npm, cargo, pip, or go packages in the job's copy (asks owner once; reaches only exact package registries)",
+      "summary": "Install npm, cargo, pip, or go packages in the job's copy (reaches only exact package registries)",
       "title": "Install project packages",
       "undo": "none"
     },
@@ -7638,7 +8502,7 @@
       "card_covered": false,
       "domain": "forge",
       "execution": "host_local",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "ForgeIssueCreate",
       "idempotent": false,
@@ -7678,7 +8542,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Open a new repository issue on GitHub or GitLab (always asks owner)",
+      "summary": "Open a new repository issue on GitHub or GitLab",
       "title": "Create GitHub/GitLab issue",
       "undo": "reverse_action"
     },
@@ -7695,7 +8559,7 @@
       "card_covered": false,
       "domain": "forge",
       "execution": "host_local",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "ForgeIssueComment",
       "idempotent": false,
@@ -7737,7 +8601,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Post a comment on a GitHub/GitLab issue or pull request (always asks owner)",
+      "summary": "Post a comment on a GitHub/GitLab issue or pull request",
       "title": "Comment on issue or PR",
       "undo": "reverse_action"
     },
@@ -8052,7 +8916,7 @@
       "card_covered": false,
       "domain": "forge",
       "execution": "host_local",
-      "fixed_limit": "always_ask",
+      "fixed_limit": "speaks",
       "home": "host",
       "id": "ForgePrReview",
       "idempotent": false,
@@ -8098,7 +8962,7 @@
       ],
       "safety": "admin",
       "starts_more": false,
-      "summary": "Submit a pull request review (comment, approve, or request changes; always asks owner)",
+      "summary": "Submit a pull request review (comment, approve, or request changes)",
       "title": "Review pull request (PR)",
       "undo": "reverse_action"
     },
@@ -8115,7 +8979,7 @@
       "card_covered": false,
       "domain": "forge",
       "execution": "host_local",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "host",
       "id": "ForgePrMerge",
       "idempotent": false,
@@ -8160,7 +9024,7 @@
       ],
       "safety": "destructive",
       "starts_more": false,
-      "summary": "Merge a pull request into its base branch (prohibited for Bots)",
+      "summary": "Merge a pull request into its base branch (a Bot asks its owner first)",
       "title": "Merge pull request (PR)",
       "undo": "none"
     },
@@ -8411,7 +9275,7 @@
       ],
       "safety": "destructive",
       "starts_more": false,
-      "summary": "Remove a clean git worktree folder (force prohibited for Bots)",
+      "summary": "Remove a clean git worktree folder. With force, work that isn't saved in Git waits for the owner",
       "title": "Remove git worktree",
       "undo": "none"
     },
@@ -9563,8 +10427,8 @@
       "callers": "both",
       "card_covered": false,
       "domain": "files",
-      "execution": "disallowed",
-      "fixed_limit": "never",
+      "execution": "host_local",
+      "fixed_limit": "none",
       "home": "host",
       "id": "FilesDelete",
       "idempotent": false,
@@ -9584,7 +10448,10 @@
         "additionalProperties": true,
         "type": "object"
       },
-      "permission": null,
+      "permission": {
+        "page": "my_work",
+        "rule": "edit_files"
+      },
       "private_rule": false,
       "read_sensitivity": "public",
       "required_fields": [
@@ -9592,7 +10459,7 @@
       ],
       "safety": "destructive",
       "starts_more": false,
-      "summary": "Permanently delete a file (prohibited; use trash)",
+      "summary": "Delete a file or folder for good. Outside the work folder, and for what Git doesn't have, the owner looks at it first. files_trash keeps it",
       "title": "Delete file permanently",
       "undo": "none"
     },
@@ -15804,49 +16671,6 @@
       "undo": "none"
     },
     {
-      "action": "open",
-      "allowed_fields": [
-        "cwd",
-        "command"
-      ],
-      "ask_read_only": false,
-      "audience": "owner_only",
-      "callers": "both",
-      "card_covered": false,
-      "domain": "terminals",
-      "execution": "disallowed",
-      "fixed_limit": "never_for_bots",
-      "home": "host",
-      "id": "TerminalsOpen",
-      "idempotent": false,
-      "input_schema": {
-        "additionalProperties": false,
-        "properties": {
-          "command": {
-            "type": "string"
-          },
-          "cwd": {
-            "type": "string"
-          }
-        },
-        "required": [],
-        "type": "object"
-      },
-      "output_schema": {
-        "additionalProperties": true,
-        "type": "object"
-      },
-      "permission": null,
-      "private_rule": false,
-      "read_sensitivity": "private",
-      "required_fields": [],
-      "safety": "admin",
-      "starts_more": false,
-      "summary": "Open or control a workspace terminal (prohibited for Bots)",
-      "title": "Open terminal",
-      "undo": "none"
-    },
-    {
       "action": "security_change",
       "allowed_fields": [],
       "ask_read_only": false,
@@ -15890,7 +16714,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "Screenshot",
       "idempotent": true,
@@ -15928,7 +16752,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "ListDisplays",
       "idempotent": true,
@@ -15961,7 +16785,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "GetAppState",
       "idempotent": true,
@@ -15996,7 +16820,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "Wait",
       "idempotent": true,
@@ -16058,7 +16882,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "Annotate",
       "idempotent": true,
@@ -16200,7 +17024,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "ClearAnnotations",
       "idempotent": true,
@@ -16238,7 +17062,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "ShowDiagram",
       "idempotent": true,
@@ -16299,7 +17123,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "ShowImage",
       "idempotent": true,
@@ -16357,7 +17181,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "Show3d",
       "idempotent": true,
@@ -16409,7 +17233,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "DismissCard",
       "idempotent": true,
@@ -16444,7 +17268,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "Say",
       "idempotent": true,
@@ -16491,7 +17315,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "MouseMove",
       "idempotent": false,
@@ -16547,7 +17371,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "LeftClick",
       "idempotent": false,
@@ -16597,7 +17421,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "RightClick",
       "idempotent": false,
@@ -16647,7 +17471,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "MiddleClick",
       "idempotent": false,
@@ -16697,7 +17521,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "DoubleClick",
       "idempotent": false,
@@ -16749,7 +17573,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "Drag",
       "idempotent": false,
@@ -16815,7 +17639,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "Scroll",
       "idempotent": false,
@@ -16870,7 +17694,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "TypeText",
       "idempotent": false,
@@ -16919,7 +17743,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "PressKey",
       "idempotent": false,
@@ -16967,7 +17791,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "PressElement",
       "idempotent": false,
@@ -17019,7 +17843,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "SetElementValue",
       "idempotent": false,
@@ -17075,7 +17899,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "OpenApp",
       "idempotent": false,
@@ -17121,7 +17945,7 @@
       "card_covered": false,
       "domain": "computer",
       "execution": "desktop_app",
-      "fixed_limit": "never_for_bots",
+      "fixed_limit": "none",
       "home": "window",
       "id": "Sequence",
       "idempotent": false,

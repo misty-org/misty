@@ -30,12 +30,9 @@ import {
 } from "@features/spaces/roles/useSpaceRoles";
 import { useAccountPresence } from "@shared/lib/accountPresence";
 import { avatarOutline } from "@shared/lib/avatarDecoration";
+import { toSquarePng } from "@shared/lib/squarePng";
 import { ChatAvatar } from "./ChatAvatar";
-import {
-  ChatPersonProfileDialogs,
-  convertImageToSquarePng,
-  PersonSpaceProfileSections,
-} from "./ChatPersonProfileDialogs";
+import { ChatPersonProfileDialogs, PersonSpaceProfileSections } from "./ChatPersonProfileDialogs";
 
 const joinedFormat = new Intl.DateTimeFormat(undefined, {
   month: "long",
@@ -211,7 +208,7 @@ export function ChatPersonProfile(props: {
     if (!file || uploadingSpaceAvatar) return;
     setUploadingSpaceAvatar(true);
     try {
-      const png = await convertImageToSquarePng(file);
+      const png = await toSquarePng(file);
       await spacesAPI.uploadSpaceMemberAvatar(spaceId, png);
       await useSpacesStore
         .getState()

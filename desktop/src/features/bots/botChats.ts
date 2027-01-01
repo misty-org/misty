@@ -8,7 +8,12 @@ import {
   readBotConversation,
   type BotConversation,
 } from "@misty/agent-kit/bots/botConversations";
-import { listWaiting, seenWaiting, waitingTopic, type WaitingItem } from "@misty/agent-kit/bots/waiting";
+import {
+  listWaiting,
+  seenWaiting,
+  waitingTopic,
+  type WaitingItem,
+} from "@misty/agent-kit/bots/waiting";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { apiRequest } from "@api/client/request";
 import { useBotsStore } from "@features/agents/sessions";
@@ -70,14 +75,11 @@ export function botsPlace(route: string) {
   const query = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "");
   const seedTitle = query.get("seed_title") ?? "";
   const fromThread = query.get("from_thread") ?? "";
-  const seedJob = query.get("seed_job") ?? query.get("bot_idea") ?? "";
+  const seedJob = query.get("seed_job") ?? "";
   return {
     bot: query.get("bot") ?? "",
     chat: query.get("chat") ?? "",
-    making:
-      query.get("new") === "1" ||
-      query.get("making") === "1" ||
-      Boolean(seedTitle || fromThread || seedJob),
+    making: query.get("new") === "1" || Boolean(seedTitle || fromThread || seedJob),
     waiting: query.get("waiting") ?? "",
     seedTitle,
     fromThread,

@@ -4,23 +4,14 @@ import {
   useMemo,
   useState,
   type KeyboardEvent,
-  type ReactNode,
   type RefObject,
 } from "react";
 import { ScrollText } from "lucide-react";
 import { SuggestionItem, SuggestionPopup } from "@misty-ui/desktop";
 import { detectSlashTrigger } from "@misty/agent-kit/composer/slashCommands";
-import { loadExtensionHubState, type ExtensionHubState } from "@features/settings/extensions/githubRepos";
+import { loadExtensionHubState } from "@features/settings/extensions/githubRepos";
 import { extensionsChanged, readLocalSkills } from "@features/hub/hubSources";
-import {
-  isSkillAssignedToBot,
-  skillSlugOf,
-  type ManagedSkillRecord,
-} from "@features/hub/skillManagement";
-
-type LoadedHubState = ExtensionHubState & {
-  managedSkills?: ManagedSkillRecord[];
-};
+import { installedSkills, isSkillAssignedToBot } from "@features/hub/skillManagement";
 
 interface AssignedBotSkill {
   id: string;
@@ -74,80 +65,25 @@ function rankBotSkills(skills: readonly AssignedBotSkill[], rawQuery: string): A
 }
 
 async function loadAssignedBotSkills(botId: string): Promise<AssignedBotSkill[]> {
-  const [hubLoaded, localSkills] = await Promise.all([
+  const [hub, localSkills] = await Promise.all([
     loadExtensionHubState().catch(() => null),
     readLocalSkills().catch(() => []),
   ]);
-  if (!hubLoaded) return [];
-  const full = hubLoaded as LoadedHubState;
-  const bindings = full.bindings ?? {};
-  const installedIds = new Set(full.installedIds ?? []);
-  const managedSkills = full.managedSkills ?? [];
-  const managedPaths = new Set(managedSkills.map((skill) => skill.filePath).filter(Boolean));
+  if (!hub) return [];
   const bySlug = new Map<string, AssignedBotSkill>();
-
-  for (const skill of managedSkills) {
-    const bots = bindings[skill.skillId]?.bots ?? [];
-    if (!isSkillAssignedToBot(bots, botId)) continue;
-    const slug = skillSlugOf(skill.slug || skill.name);
-    if (!bySlug.has(slug)) {
-      bySlug.set(slug, {
-        id: skill.skillId,
-        slug,
-        name: skill.name,
-        description: skill.description || "Run skill",
-      });
-    }
+  for (const { id, slug, name, description } of installedSkills(hub, localSkills)) {
+    if (bySlug.has(slug) || !isSkillAssignedToBot(hub.bindings[id]?.bots ?? [], botId)) continue;
+    bySlug.set(slug, { id, slug, name, description: description || "Run skill" });
   }
-
-  for (const repo of full.repos ?? []) {
-    if (repo.security.verdict === "blocked") continue;
-    for (const ext of repo.extensions) {
-      if (ext.kind !== "skill" || !installedIds.has(ext.id)) continue;
-      const bots = bindings[ext.id]?.bots ?? [];
-      if (!isSkillAssignedToBot(bots, botId)) continue;
-      const slug = skillSlugOf(ext.name);
-      if (!bySlug.has(slug)) {
-        bySlug.set(slug, {
-          id: ext.id,
-          slug,
-          name: ext.name,
-          description: ext.description || "Run skill",
-        });
-      }
-    }
-  }
-
-  for (const skill of localSkills) {
-    if (skill.skillFilePath && managedPaths.has(skill.skillFilePath)) continue;
-    const id = `local-skill:${skill.id}`;
-    const bots = bindings[id]?.bots ?? [];
-    if (!isSkillAssignedToBot(bots, botId)) continue;
-    const slug = skillSlugOf(skill.name);
-    if (!bySlug.has(slug)) {
-      bySlug.set(slug, {
-        id,
-        slug,
-        name: skill.name,
-        description: skill.description || "Run skill",
-      });
-    }
-  }
-
   return [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
-export interface UseBotSlashMenuInput {
+interface UseBotSlashMenuInput {
   botId: string;
   value: string;
   onChange: (value: string) => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   disabled?: boolean;
-}
-
-export interface UseBotSlashMenuResult {
-  popup: ReactNode;
-  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
 }
 
 /** Slash (`/`) and `$` skill picker in a Bot's chat composer, scoped strictly to skills assigned to that Bot. */
@@ -157,7 +93,7 @@ export function useBotSlashMenu({
   onChange,
   textareaRef,
   disabled = false,
-}: UseBotSlashMenuInput): UseBotSlashMenuResult {
+}: UseBotSlashMenuInput) {
   const [skills, setSkills] = useState<AssignedBotSkill[]>([]);
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);

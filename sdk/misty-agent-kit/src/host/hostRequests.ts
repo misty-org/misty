@@ -61,17 +61,11 @@ export function hostAttachTerminal(
     onData: (event: TerminalStreamEvent) => void;
     onClose?: (reason: string) => void;
   },
-  options?: number | { sinceSeq?: number; snapshotChunks: true },
 ): Promise<HostStreamHandle<HostTerminalInfo>> {
-  const sinceSeq = typeof options === "number" ? options : options?.sinceSeq;
   return hostTransport().stream<HostTerminalInfo, TerminalStreamEvent>(
     hostId,
     "terminal.attach",
-    {
-      id: terminalId,
-      ...(sinceSeq !== undefined && { since_seq: sinceSeq }),
-      ...(typeof options === "object" && options?.snapshotChunks && { snapshot_chunks: true }),
-    },
+    { id: terminalId },
     handlers,
   );
 }

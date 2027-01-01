@@ -55,7 +55,7 @@ const report = (more: Partial<BotJobReport> = {}): BotJobReport => ({
 const show = (job: BotJobRecord) =>
   render(
     <MemoryRouter>
-      <BotJobCards bot={bot} job={job} answered onEditSchedule={vi.fn()} />
+      <BotJobCards bot={bot} job={job} answered onEditSchedule={vi.fn()} onSwitchAgent={vi.fn()} />
     </MemoryRouter>,
   );
 

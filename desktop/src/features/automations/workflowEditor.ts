@@ -85,6 +85,15 @@ export interface Editor {
   open(): () => void;
 }
 
+/** Gets the forms of the services a workflow uses, as far as they aren't there yet. */
+function readForms({ getState, setState }: StoreApi<EditorState>, workflow: Workflow) {
+  for (const { type } of Object.values(workflow.blocks))
+    if (!coreBlock(type) && !getState().forms[type])
+      void serviceForm(type)
+        .then((form) => setState(({ forms }) => ({ forms: { ...forms, [type]: form } })))
+        .catch(() => undefined);
+}
+
 const mostSteps = 100;
 const me = newId();
 let copied: { blocks: Block[]; edges: Edge[] } | null = null;
@@ -113,14 +122,6 @@ function makeEditor(id: string): Editor {
   let lastAt = 0;
   let windows = 0;
 
-  const readForms = (workflow: Workflow) => {
-    for (const { type } of Object.values(workflow.blocks))
-      if (!coreBlock(type) && !get().forms[type])
-        void serviceForm(type)
-          .then((form) => set(({ forms }) => ({ forms: { ...forms, [type]: form } })))
-          .catch(() => undefined);
-  };
-
   const reload = async () => {
     try {
       const workflow = await readWorkflow(id);
@@ -130,7 +131,7 @@ function makeEditor(id: string): Editor {
         problem: "",
         selected: selected.filter((each) => workflow.blocks[each]),
       }));
-      readForms(workflow);
+      readForms(store, workflow);
     } catch (error) {
       set({ problem: errorText(error) });
     }
@@ -160,7 +161,7 @@ function makeEditor(id: string): Editor {
   const put = (workflow: Workflow, extra?: Partial<EditorState>) => {
     unsaved = true;
     set(extra ? { ...extra, workflow } : { workflow });
-    readForms(workflow);
+    readForms(store, workflow);
     clearTimeout(timer);
     timer = setTimeout(() => void save(), 400);
   };
@@ -315,13 +316,7 @@ export function editorForRun(run: RunDetails & { snapshot: Workflow }): Editor {
     reload: nothing,
     open: () => () => undefined,
   } satisfies Partial<Editor>);
-  for (const { type } of Object.values(workflow.blocks))
-    if (!coreBlock(type))
-      void serviceForm(type)
-        .then((form) =>
-          editor.store.setState(({ forms }) => ({ forms: { ...forms, [type]: form } })),
-        )
-        .catch(() => undefined);
+  readForms(editor.store, workflow);
   return editor;
 }
 

@@ -19,6 +19,7 @@ import {
   type Field,
 } from "@misty/agent-kit/workflows";
 import { BlockIcon } from "./BlockIcon";
+import { stepMarks } from "./runWords";
 import { formOf, isUnfinished, useEditor, useEditorState } from "./workflowEditor";
 import { changeBlock, containerSize, removeBlocks, waysOut } from "./workflowGraph";
 import { useList } from "./workflowLists";
@@ -42,8 +43,7 @@ export const useStep = (id: string): BlockLog | undefined =>
 
 function StepMark({ step }: { step: BlockLog | undefined }) {
   if (!step || step.status === "skipped") return null;
-  const kind = { running: "working", waiting: "waiting", done: "done", failed: "failed" } as const;
-  return <StateMark kind={kind[step.status]} label={step.error} />;
+  return <StateMark kind={stepMarks[step.status]} label={step.error} />;
 }
 
 /** What a field holds, in a few words. */

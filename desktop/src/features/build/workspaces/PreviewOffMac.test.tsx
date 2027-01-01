@@ -6,7 +6,9 @@ import { useWorkspacePreview } from "./WorkspacePreview";
 const host = vi.hoisted(() => ({ invoke: vi.fn(), openUrl: vi.fn(async () => undefined) }));
 vi.mock("@api/native/invoke", () => ({ invoke: host.invoke }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: host.openUrl }));
-vi.mock("@app/windows", () => ({ useWorkspaceViewFocused: () => true }));
+vi.mock("@app/windows", async () =>
+  (await import("@/tests/mocks/viewFocus")).viewFocusMock(() => true),
+);
 vi.mock("@features/agents", () => ({}));
 vi.mock("@features/browser", () => ({}));
 

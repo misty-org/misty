@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
+import { useWhileWorkspaceViewFocused, useWorkspaceViewFocusWatch } from "@app/windows";
 import type { WorkspaceFileTreeCommands } from "@misty-ui/desktop";
 import { useShortcutHandler } from "@features/settings/shortcuts";
 import { useFileTarget, type useWorkspaceFileTarget } from "./workspaceFileTarget";
@@ -13,18 +14,19 @@ export function useFileCommands(
   /** Brings the tree on screen where opening a file wouldn't. */
   showTree?: () => void,
 ) {
-  const { source, owner, focused, pending } = explorer;
+  const { source, owner, pending } = explorer;
+  const focus = useWorkspaceViewFocusWatch();
   const tree = useRef<WorkspaceFileTreeCommands | null>(null);
   const queued = useRef<{ owner: Explorer["owner"]; command: Command } | undefined>(undefined);
-  const active = focused && !blocked;
-  const current = () => active && !!source && useFileTarget.getState().source === source;
+  const active = () => !blocked && focus.now();
+  const current = () => active() && !!source && useFileTarget.getState().source === source;
 
   // Opening files can wait for tab recovery. Never replay an intent on
   // a replacement root, a background pane, or a different Space.
   useLayoutEffect(() => {
     const request = queued.current;
     if (!request) return;
-    if (!active || owner !== request.owner || !explorer.request) {
+    if (!active() || owner !== request.owner || !explorer.request) {
       queued.current = undefined;
       return;
     }
@@ -33,6 +35,8 @@ export function useFileCommands(
       tree.current[request.command]?.();
     }
   });
+  const dropQueuedOnLeave = useCallback(() => () => void (queued.current = undefined), []);
+  useWhileWorkspaceViewFocused(dropQueuedOnLeave);
   function reveal(command: Command) {
     if (!current()) return false;
     if (tree.current) {

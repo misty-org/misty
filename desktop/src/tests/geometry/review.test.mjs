@@ -19,7 +19,7 @@ const buildResult = await build({
     write: false,
     minify: false,
     lib: {
-      entry: fileURLToPath(new URL("./review.tsx", import.meta.url)),
+      entry: fileURLToPath(new URL("./Review.tsx", import.meta.url)),
       name: "MistyTest",
       formats: ["iife"],
     },

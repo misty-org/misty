@@ -66,7 +66,7 @@ function coverWords(pane: WorkspacePane, panes: number): [title: string, hint: s
  * Lies over a page while it is locked. Dragging it moves the pane, or splits off the open tab when
  * the page has only one pane.
  */
-export function LockedPageCover({ pane, className }: { pane: WorkspacePane; className?: string }) {
+export function LockedPageCover({ pane }: { pane: WorkspacePane }) {
   const root = useWorkspaceStore((state) => state.layout.root);
   const panes = dockLeaves(root).length;
   const active = pane.views.find((view) => view.id === pane.activeViewId) ?? pane.views[0];
@@ -90,7 +90,6 @@ export function LockedPageCover({ pane, className }: { pane: WorkspacePane; clas
       className={cn(
         "relative grid min-h-0 flex-1 touch-none select-none place-items-center overflow-hidden",
         movable && "cursor-grab active:cursor-grabbing",
-        className,
       )}
     >
       <Surface tone="page" aria-hidden="true" className="absolute inset-0 opacity-70" />

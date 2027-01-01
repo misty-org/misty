@@ -120,14 +120,15 @@ interface ChatFindProps {
   findKey: string;
   rootRef: RefObject<HTMLElement | null>;
   /** Whether this chat owns unfocused Cmd/Ctrl+F in its pane (defaults to true). */
-  active?: boolean;
+  active?: boolean | (() => boolean);
   hasOlder?: boolean;
   loadOlder?(): Promise<unknown>;
 }
 
 export function ChatFind(props: ChatFindProps) {
   const open = useChatFindStore((state) => state.key === props.findKey);
-  const active = props.active ?? true;
+  const { active: owns = true } = props;
+  const active = () => (typeof owns === "function" ? owns() : owns);
   useEffect(() => {
     const root = props.rootRef.current;
     if (!root) return;
@@ -139,7 +140,7 @@ export function ChatFind(props: ChatFindProps) {
   useShortcutHandler(
     "chat.search",
     (invocation) => {
-      if (!canHandleChatSearch(props.rootRef.current, invocation.event.target, active)) {
+      if (!canHandleChatSearch(props.rootRef.current, invocation.event.target, active())) {
         return false;
       }
       const selected = selectionIn(props.rootRef.current)?.toString().trim() ?? "";

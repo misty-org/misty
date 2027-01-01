@@ -1,24 +1,14 @@
 import { invoke } from "@api/native/invoke";
-import { skillsAndProjectAPI } from "@features/agents/skillLibrary";
+import { OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
+import { skillsAndProjectAPI, type catalogRows } from "@features/agents/skillLibrary";
+import type { ExtensionHubState, ManagedSkillRecord } from "@features/settings/extensions/githubRepos";
+
+export type { ManagedSkillRecord };
 
 /** Sentinel stored in `ExtensionBinding.bots` meaning a skill applies to all Bots. */
 export const BOT_SCOPE_ALL = "*";
 
 export type BotSkillScope = "off" | "all" | "specific";
-
-export interface ManagedSkillRecord {
-  skillId: string;
-  slug: string;
-  name: string;
-  description: string;
-  content: string;
-  sourceKind: "authored" | "local" | "npx" | "repo" | string;
-  sourceRef: string;
-  filePath: string;
-  sha256: string;
-  locallyEdited: boolean;
-  updatedAt: number;
-}
 
 export interface DiscoveredSkillCandidate {
   slug: string;
@@ -230,4 +220,59 @@ export function skillSlugOf(name: string): string {
       .replace(/^-+|-+$/g, "")
       .slice(0, 64) || "skill"
   );
+}
+
+export interface InstalledSkill {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  source: string;
+  defaultEngines: string[];
+}
+
+/** Every skill a Bot can be given: Misty's own, the ones from added repositories, then those of the CLIs. */
+export function installedSkills(
+  {
+    repos,
+    installedIds,
+    managedSkills = [],
+  }: Pick<ExtensionHubState, "repos" | "installedIds" | "managedSkills">,
+  localSkills: ReturnType<typeof catalogRows>,
+): InstalledSkill[] {
+  const managedPaths = new Set(managedSkills.map((skill) => skill.filePath).filter(Boolean));
+  return [
+    ...managedSkills.map((skill) => ({
+      id: skill.skillId,
+      slug: skillSlugOf(skill.slug || skill.name),
+      name: skill.name,
+      description: skill.description,
+      source: managedSourceLabel(skill.sourceKind, skill.sourceRef),
+      defaultEngines: [...OFFERED_ENGINES],
+    })),
+    ...repos.flatMap((repo) =>
+      repo.security.verdict === "blocked"
+        ? []
+        : repo.extensions
+            .filter((item) => item.kind === "skill" && installedIds.includes(item.id))
+            .map((item) => ({
+              id: item.id,
+              slug: skillSlugOf(item.name),
+              name: item.name,
+              description: item.description,
+              source: `${repo.owner}/${repo.repo}`,
+              defaultEngines: [...OFFERED_ENGINES],
+            })),
+    ),
+    ...localSkills
+      .filter((skill) => !skill.skillFilePath || !managedPaths.has(skill.skillFilePath))
+      .map((skill) => ({
+        id: `local-skill:${skill.id}`,
+        slug: skillSlugOf(skill.name),
+        name: skill.name,
+        description: skill.description,
+        source: "Local CLI",
+        defaultEngines: skill.providers.map((provider) => provider.id),
+      })),
+  ];
 }

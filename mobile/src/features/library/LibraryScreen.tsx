@@ -123,7 +123,7 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
         ? [{ key: "notebooks", heading: "Notebooks", count: books.length }, ...inBooks]
         : []),
       ...(loose.length
-        ? [{ key: "pages", heading: "Pages", count: loose.length }, ...shown(loose)]
+        ? [{ key: "pages", heading: "Notes", count: loose.length }, ...shown(loose)]
         : []),
     ];
   }, [grid, needle, seen, shelf, unfolded]);
@@ -223,7 +223,7 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
           ) : problem ? undefined : (
             <EmptyState
               title="Nothing in your library yet"
-              line="Start with a notebook, or with a single page."
+              line="Start with a notebook, or with a single note."
               action={canWrite ? { label: "New", onPress: onNew } : undefined}
             />
           )

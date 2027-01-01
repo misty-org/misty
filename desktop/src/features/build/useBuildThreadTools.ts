@@ -17,7 +17,6 @@ import {
   terminalAPI,
   useSidePanel,
 } from "@features/agents";
-import { useWorkspaceViewFocused, useWorkspaceViewShown } from "@app/windows";
 import type { Space } from "@features/spaces";
 import type { BuildThread } from "./buildThreads";
 import { SwarmPane } from "./swarm/SwarmPane";
@@ -64,8 +63,6 @@ export function useBuildThreadTools({
   focusComposer(): void;
 }) {
   const inSwarm = useInSwarm(thread);
-  const shown = useWorkspaceViewShown();
-  const focused = useWorkspaceViewFocused();
   const widened = useSidePanel(sidePanelWidened);
   const filesOpen = useSidePanel((state) => state.panes.includes("files"));
   const mounted = useRef(false);
@@ -125,7 +122,7 @@ export function useBuildThreadTools({
     scope,
     thread.id,
     explorer.viewId,
-    shown ? verified.folder?.path : undefined,
+    verified.folder?.path,
     () => useSidePanel.getState().open("ports"),
     { account, entries: [entryShim] },
   );
@@ -133,7 +130,7 @@ export function useBuildThreadTools({
   const commandsRef = useFileCommands(
     explorer,
     !!verified.folder?.git,
-    !shown || terminalBusy || verified.busy,
+    terminalBusy || verified.busy,
     () => useSidePanel.getState().open("simulator"),
   );
   const shells = useWorkspaceShells(scope, thread.id);
@@ -238,7 +235,6 @@ export function useBuildThreadTools({
     checkout,
     verified,
     stacked: !widened,
-    simulatorActive: focused,
     preview: preview.surface,
     shells: shells.items,
     onEditWorkspace: verified.refresh,
@@ -266,6 +262,5 @@ export function useBuildThreadTools({
     killingShellId,
     setKillingShellId,
     killShell,
-    focused,
   };
 }

@@ -54,6 +54,20 @@ function PostImageThumb({
   );
 }
 
+function PostTags({ post, tagsById }: { post: SpaceThread; tagsById: Map<string, SpaceForumTag> }) {
+  const ids = post.tag_ids ?? [];
+  if (!ids.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {ids.map((id) => {
+        const tag = tagsById.get(id);
+        if (!tag) return null;
+        return <Badge key={id}>{`${tag.emoji ? `${tag.emoji} ` : ""}${tag.name}`}</Badge>;
+      })}
+    </div>
+  );
+}
+
 export function ForumPostCards({
   spaceId,
   layout,
@@ -96,17 +110,7 @@ export function ForumPostCards({
                   {body}
                 </Text>
               ) : null}
-              {(post.tag_ids ?? []).length > 0 ? (
-                <div className="flex flex-wrap gap-1">
-                  {(post.tag_ids ?? []).map((id) => {
-                    const tag = tagsById.get(id);
-                    if (!tag) return null;
-                    return (
-                      <Badge key={id}>{`${tag.emoji ? `${tag.emoji} ` : ""}${tag.name}`}</Badge>
-                    );
-                  })}
-                </div>
-              ) : null}
+              <PostTags post={post} tagsById={tagsById} />
               <div className="mt-auto flex items-center justify-between gap-2 pt-1">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <ChatAvatar
@@ -164,17 +168,7 @@ export function ForumPostCards({
                   {body}
                 </Text>
               ) : null}
-              {(post.tag_ids ?? []).length > 0 ? (
-                <div className="flex flex-wrap gap-1">
-                  {(post.tag_ids ?? []).map((id) => {
-                    const tag = tagsById.get(id);
-                    if (!tag) return null;
-                    return (
-                      <Badge key={id}>{`${tag.emoji ? `${tag.emoji} ` : ""}${tag.name}`}</Badge>
-                    );
-                  })}
-                </div>
-              ) : null}
+              <PostTags post={post} tagsById={tagsById} />
               <div className="flex items-center gap-3 pt-0.5">
                 <div className="flex items-center gap-1.5">
                   <ChatAvatar

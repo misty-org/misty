@@ -16,6 +16,7 @@ const functionTags = new Set([0, 11, 15]);
 let counting = false;
 let renders: Record<string, number> = {};
 let commits = 0;
+let drawnAt = 0;
 
 /** Without the number a build adds to a name that is there twice. */
 const nameOf = ({ type }: Fiber) =>
@@ -38,6 +39,7 @@ Object.assign(window, {
     onCommitFiberUnmount() {},
     onPostCommitFiberRoot() {},
     onCommitFiberRoot(_renderer: number, root: { current: Fiber }) {
+      drawnAt = performance.now();
       if (!counting) return;
       commits++;
       countChanged(root.current);
@@ -45,16 +47,20 @@ Object.assign(window, {
   },
 });
 
-/** What was drawn while `act` ran and in the frames just after it, by component. */
-export async function countRenders(act: () => unknown = () => undefined, settle = 100) {
+export function startCounting() {
   renders = {};
   commits = 0;
   counting = true;
-  await act();
-  await new Promise((done) => setTimeout(done, settle));
+}
+
+/** What was drawn since `startCounting`, by component. */
+export function stopCounting() {
   counting = false;
   return { commits, renders };
 }
+
+/** How long ago anything was drawn. */
+export const sinceDrawn = () => performance.now() - drawnAt;
 
 /** Runs once the browser has painted the frame that `requestAnimationFrame` prepares next. */
 function afterNextPaint(run: (frameStart: number, painted: number) => void) {

@@ -122,7 +122,7 @@ export const WorkspaceBottomBar = memo(function WorkspaceBottomBar(props: {
           start={<>{bar("start")}</>}
           end={
             <>
-              <SyncStatusPopover hideWhenEmpty />
+              <SyncStatusPopover />
               <ProxyStatus />
               {bar("end")}
             </>

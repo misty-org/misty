@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
-import { useWorkspaceViewShown } from "@app/windows";
+import { useWorkspaceViewShownWatch } from "@app/windows";
 import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 
 /** The last message of a chat the person saw. */
@@ -68,20 +68,37 @@ function useWindowAttended() {
   return attended;
 }
 
+/** The newest absence, and the one before it: coming back to nothing new leaves the line where it was. */
+function createAbsences() {
+  let all: readonly Absence[] = [];
+  const listeners = new Set<() => void>();
+  return {
+    all: () => all,
+    set(next: readonly Absence[]) {
+      all = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
 /**
  * The message the "New" line stands above, and it stays there until the chat is left. How far the
  * person read is kept on this computer, so the line is right after a restart too.
+ *
+ * Coming to a chat and leaving it only draws it again when that moves the line.
  */
 export function useNewLine(
   conversationId: string | undefined,
   messages: readonly GlobalAiMessage[] | undefined,
 ): string | undefined {
-  const shown = useWorkspaceViewShown();
+  const view = useWorkspaceViewShownWatch();
   const attended = useWindowAttended();
-  const looking = shown && attended;
   const [ready, setReady] = useState(false);
-  // The newest absence, and the one before it: coming back to nothing new leaves the line where it was.
-  const [absences, setAbsences] = useState<readonly Absence[]>([]);
+  const [absences] = useState(createAbsences);
   const visit = useRef<{ id: string; back: number; settled: boolean } | null>(null);
   const written = useRef("");
 
@@ -96,48 +113,57 @@ export function useNewLine(
   }, []);
 
   useEffect(() => {
-    visit.current = null;
-    setAbsences([]);
-  }, [conversationId, shown]);
+    const leave = () => {
+      visit.current = null;
+      absences.set([]);
+    };
+    leave();
+    return view.watch(leave);
+  }, [absences, conversationId, view]);
 
   useEffect(() => {
-    if (!looking || !conversationId) {
-      visit.current = null;
-      return;
-    }
-    if (visit.current?.id !== conversationId)
-      visit.current = { id: conversationId, back: Date.now(), settled: false };
-    const last = messages?.at(-1);
-    if (!ready || !messages || !last) return;
-    if (!visit.current.settled) {
-      visit.current.settled = true;
-      written.current = "";
-      const seen = positions.get(conversationId);
-      if (seen) {
-        const before = messages.find(({ id }) => id === seen.id);
-        const now: Absence = {
-          seen,
-          back: visit.current.back,
-          ended: Boolean(seen.live && before && !isLive(before)),
-        };
-        setAbsences((all) => [now, ...all.filter((one) => firstUnseen(messages, one)).slice(0, 1)]);
+    const look = () => {
+      if (!view.now() || !attended || !conversationId) {
+        visit.current = null;
+        return;
       }
-    }
-    const live = isLive(last);
-    const position = `${last.id}\0${live}`;
-    if (written.current === position) return;
-    written.current = position;
-    positions.set(
-      conversationId,
-      live ? { id: last.id, at: last.createdAt, live } : { id: last.id, at: last.createdAt },
-    );
-  }, [conversationId, looking, messages, ready]);
+      if (visit.current?.id !== conversationId)
+        visit.current = { id: conversationId, back: Date.now(), settled: false };
+      const last = messages?.at(-1);
+      if (!ready || !messages || !last) return;
+      if (!visit.current.settled) {
+        visit.current.settled = true;
+        written.current = "";
+        const seen = positions.get(conversationId);
+        if (seen) {
+          const before = messages.find(({ id }) => id === seen.id);
+          const now: Absence = {
+            seen,
+            back: visit.current.back,
+            ended: Boolean(seen.live && before && !isLive(before)),
+          };
+          const earlier = absences.all().filter((one) => firstUnseen(messages, one));
+          absences.set([now, ...earlier.slice(0, 1)]);
+        }
+      }
+      const live = isLive(last);
+      const position = `${last.id}\0${live}`;
+      if (written.current === position) return;
+      written.current = position;
+      positions.set(
+        conversationId,
+        live ? { id: last.id, at: last.createdAt, live } : { id: last.id, at: last.createdAt },
+      );
+    };
+    look();
+    return view.watch(look);
+  }, [absences, attended, conversationId, messages, ready, view]);
 
-  return useMemo(() => {
-    for (const absence of absences) {
+  return useSyncExternalStore(absences.subscribe, () => {
+    for (const absence of absences.all()) {
       const id = firstUnseen(messages ?? [], absence);
       if (id) return id;
     }
     return undefined;
-  }, [absences, messages]);
+  });
 }

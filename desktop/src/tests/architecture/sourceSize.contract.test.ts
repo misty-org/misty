@@ -8,6 +8,8 @@ const componentLimit = 500;
 const defaultLimit = 1000;
 const limitFor = (path: string) => (path.endsWith(".tsx") ? componentLimit : defaultLimit);
 const extensions = new Set([".js", ".jsx", ".rs", ".sh", ".ts", ".tsx"]);
+/** Written by a build, from sources this test measures or packages it does not. */
+const built = new Set(["src-tauri/src/browser/agent_pages/page_agent/page_script.js"]);
 const baseline = JSON.parse(
   readFileSync(
     resolve(desktopRoot, "src/tests/architecture/fixtures/file-size-baseline.json"),
@@ -17,10 +19,9 @@ const baseline = JSON.parse(
 
 describe("source-size architecture contract", () => {
   const measured = new Map(
-    [...walk("src", extensions), ...walkAppCrate("src-tauri/src", extensions)].map((path) => [
-      desktopPath(path),
-      lineCount(path),
-    ]),
+    [...walk("src", extensions), ...walkAppCrate("src-tauri/src", extensions)]
+      .filter((path) => !built.has(desktopPath(path)))
+      .map((path) => [desktopPath(path), lineCount(path)]),
   );
 
   it("does not introduce or grow components above 500 lines or other files above 1000", () => {

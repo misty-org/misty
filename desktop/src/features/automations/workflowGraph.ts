@@ -66,8 +66,9 @@ function firstValues(type: string): Record<string, unknown> {
   return {};
 }
 
-export function freeName(workflow: Workflow, wanted: string): string {
-  const taken = new Set(Object.values(workflow.blocks).map((block) => block.name.toLowerCase()));
+/** The name as it is wanted, or with the first number that makes it different from the others. */
+export function freeName(others: readonly { name: string }[], wanted: string): string {
+  const taken = new Set(others.map(({ name }) => name.toLowerCase()));
   if (!taken.has(wanted.toLowerCase())) return wanted;
   let number = 2;
   while (taken.has(`${wanted} ${number}`.toLowerCase())) number += 1;
@@ -112,7 +113,7 @@ export function addBlock(workflow: Workflow, made: NewBlock): { workflow: Workfl
   const block: Block = {
     id,
     type: made.type,
-    name: freeName(workflow, made.name),
+    name: freeName(Object.values(workflow.blocks), made.name),
     position: made.position,
     values: { ...firstValues(made.type), ...made.values },
     enabled: true,
@@ -199,8 +200,7 @@ export function renameBlock(workflow: Workflow, id: string, name: string): Workf
   const block = workflow.blocks[id];
   const wanted = name.trim();
   if (!block || !wanted || wanted === block.name) return workflow;
-  const others = { ...workflow, blocks: { ...workflow.blocks } };
-  delete others.blocks[id];
+  const others = Object.values(workflow.blocks).filter((each) => each.id !== id);
   const free = freeName(others, wanted);
   return changeBlock(renameReferences(workflow, block.name, free), id, { name: free });
 }
@@ -229,7 +229,7 @@ export function addCopies(
     const copy: Block = {
       ...structuredClone(block),
       id,
-      name: freeName(next, block.name),
+      name: freeName(Object.values(next.blocks), block.name),
       position: moves
         ? { x: block.position.x + shift, y: block.position.y + shift }
         : block.position,

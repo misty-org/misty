@@ -127,39 +127,6 @@ describe("remote_control", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("includes snapshot chunk support in the signed proof only when the viewer opts in", async () => {
-    invokeMock.mockResolvedValue("proof");
-    const sent: Record<string, unknown>[] = [];
-    setRealtimeSender((payload) => {
-      const frame = JSON.parse(payload);
-      if (frame.type === "host.request") {
-        sent.push(frame);
-        const response = {
-          type: "host.answer",
-          request_id: frame.request_id,
-          ok: true,
-          result: { id: "t" },
-          stream_id: "str_0123456789abcdef",
-        };
-        dispatchRealtimeExtra(response);
-      }
-      return true;
-    });
-    for (const [options, args] of [
-      [undefined, { id: "t" }],
-      [0, { id: "t", since_seq: 0 }],
-      [{ snapshotChunks: true }, { id: "t", snapshot_chunks: true }],
-    ] as const) {
-      const handle = await hostAttachTerminal("dev-c1", "t", { onData: vi.fn() }, options);
-      expect(sent.at(-1)).toMatchObject({ op: "terminal.attach", args });
-      expect(invokeMock).toHaveBeenLastCalledWith(
-        "auth_host_proof",
-        expect.objectContaining({ args: JSON.stringify(args) }),
-      );
-      handle.close();
-    }
-  });
-
   it("opens multiplexed host streams in sequence order and closes cleanly", async () => {
     invokeMock.mockResolvedValue("signed.jws.proof");
     const sent: Record<string, unknown>[] = [];
@@ -218,7 +185,7 @@ describe("remote_control", () => {
     });
     const onClose = vi.fn();
     const onData = vi.fn();
-    const opening = hostAttachTerminal("mac", "t", { onData, onClose }, { snapshotChunks: true });
+    const opening = hostAttachTerminal("mac", "t", { onData, onClose });
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     const answer = {
       type: "host.answer",

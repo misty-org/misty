@@ -29,16 +29,12 @@ const signInScreens = [
   /^src\/features\/account\/components\/(?:AuthField|GoogleSignInButton)\.tsx$/,
 ] as const;
 
-const codeStylesheets = [
-  /^src\/features\/agents\/context-panel\/code_views\.css$/,
+/** Styles for what a library draws by itself: an editor, a terminal and an answer. */
+const contentStylesheets = [
   /^src\/features\/agents\/context-panel\/terminal\/terminal\.css$/,
   /^src\/features\/agents\/runs\/markdown\//,
-  /^src\/features\/spaces\/tasks\/task_tiptap_editor\.css$/,
+  /^src\/features\/spaces\/tasks\/taskTiptapEditor\.css$/,
 ] as const;
-
-const contentStylesheets = [...codeStylesheets] as const;
-
-const themeData = [/^src\/features\/settings\/preferences\/app_theme\.ts$/] as const;
 
 export const uiRules = {
   "raw-control": {
@@ -102,7 +98,6 @@ export const uiRules = {
         '[^"]*(?<![\\w[-])(?:[a-z-]+:)*(?:bg-|rounded|shadow-|ring-|border-(?!0\\b))',
       "g",
     ),
-    allow: [/^src\/shared\/ui\/controls\/IconButton\.tsx$/],
     guidance: "pick a Button or IconButton variant and size; use Pressable for surfaces",
   },
   "field-restyle": {
@@ -137,12 +132,10 @@ export const uiRules = {
   },
   "hex-color": {
     pattern: /-\[#[0-9a-fA-F]{3,8}\]/g,
-    allow: themeData,
     guidance: "use theme color tokens instead of hex values",
   },
   ellipsis: {
     pattern: classToken("truncate|text-ellipsis|line-clamp-(?:\\d+|\\[\\d+\\])"),
-    allow: [/^src\/shared\/ui\/layout\/overflowFade\.ts$/],
     guidance: "long text fades, never an ellipsis: use OverflowFadeText or Text",
   },
   "native-title": {
@@ -397,7 +390,7 @@ export const cssRules = {
   },
   "css-mono": {
     pattern: /font-family:[^;}]*mono/g,
-    allow: codeStylesheets,
+    allow: contentStylesheets,
     guidance: "monospace only inside code itself (the editor, diffs, the terminal, code blocks)",
   },
   "css-half-pixel-edge": {

@@ -21,23 +21,21 @@ import { useComputers } from "./useComputers";
 import type { StoredBotRecord } from "@features/agents/sessions";
 import { errorText } from "@shared/lib/format";
 
-export interface BotStarterTemplate {
+interface BotStarterTemplate {
   id: string;
   name: string;
   avatar: string;
-  category: string;
   scheduleLabel: string;
   cron: string;
   job: string;
   manner: string;
 }
 
-export const BOT_STARTER_TEMPLATES: readonly BotStarterTemplate[] = [
+const BOT_STARTER_TEMPLATES: readonly BotStarterTemplate[] = [
   {
     id: "daily-brief",
     name: "Morning Brief",
     avatar: "mascot:cloud:f2a43b:none:halo",
-    category: "Daily",
     scheduleLabel: "Weekdays 8:30 AM",
     cron: "30 8 * * 1-5",
     job: "Summarize my open tasks, unread mentions, pull requests awaiting review, and calendar events for today into a concise brief with next-step buttons.",
@@ -47,7 +45,6 @@ export const BOT_STARTER_TEMPLATES: readonly BotStarterTemplate[] = [
     id: "pr-reviewer",
     name: "PR Reviewer",
     avatar: "mascot:squircle:2e7cf6:glasses:antenna",
-    category: "Engineering",
     scheduleLabel: "Every 2 hours",
     cron: "0 */2 * * 1-5",
     job: "Inspect new pull requests in my linked repositories, highlight logic bugs, security risks, and missing edge cases, and draft review comments for my approval.",
@@ -57,7 +54,6 @@ export const BOT_STARTER_TEMPLATES: readonly BotStarterTemplate[] = [
     id: "dep-audit",
     name: "Security & Deps Watch",
     avatar: "mascot:orb:43b3a0:visor:none",
-    category: "Security",
     scheduleLabel: "Mondays 9:00 AM",
     cron: "0 9 * * 1",
     job: "Check repository dependencies for advisories and outdated packages, prepare a safe update plan in a separate clone, and report actionable findings.",
@@ -67,7 +63,6 @@ export const BOT_STARTER_TEMPLATES: readonly BotStarterTemplate[] = [
     id: "inbox-triage",
     name: "Task Triage",
     avatar: "mascot:gumdrop:e84a9b:none:leaf",
-    category: "Planning",
     scheduleLabel: "Daily 5:00 PM",
     cron: "0 17 * * 1-5",
     job: "Review newly filed Space tasks, group duplicates, suggest priority and assignee proposals, and summarize blockers without editing anything until I approve.",
@@ -77,7 +72,6 @@ export const BOT_STARTER_TEMPLATES: readonly BotStarterTemplate[] = [
     id: "release-notes",
     name: "Release Notes Writer",
     avatar: "mascot:pillow:8054f0:shades:crown",
-    category: "Shipping",
     scheduleLabel: "Fridays 4:00 PM",
     cron: "0 16 * * 5",
     job: "Read merged pull requests and commits from the past week, draft clear user-facing release notes in Library, and list any breaking changes.",
@@ -87,7 +81,6 @@ export const BOT_STARTER_TEMPLATES: readonly BotStarterTemplate[] = [
     id: "site-monitor",
     name: "Competitor & Docs Watch",
     avatar: "mascot:drop:eb702b:monocle:none",
-    category: "Research",
     scheduleLabel: "Daily 9:00 AM",
     cron: "0 9 * * *",
     job: "Check my tracked release pages and documentation sites for changes, compare against yesterday's notes, and highlight what changed.",
@@ -136,31 +129,22 @@ export function BotTemplatesDialog({
         avatar: tpl.avatar,
         card,
       });
-      let scheduled = false;
-      if (tpl.cron) {
-        try {
-          const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-          await createScheduledBotWorkflow({
-            name: tpl.name,
-            botId: created.botId,
-            cron: tpl.cron,
-            timezone,
-            prompt: tpl.job,
-            enabled: true,
-          });
-          scheduled = true;
-        } catch (scheduleError) {
-          notify({
-            tone: "error",
-            message: `Created Bot “${created.name}”, but couldn’t save its schedule: ${errorText(scheduleError)}`,
-          });
-        }
-      }
-      if (scheduled || !tpl.cron) {
+      try {
+        await createScheduledBotWorkflow({
+          name: tpl.name,
+          botId: created.botId,
+          cron: tpl.cron,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+          prompt: tpl.job,
+          enabled: true,
+        });
         notify({
-          message: scheduled
-            ? `Created Bot “${created.name}” with schedule (${tpl.scheduleLabel}).`
-            : `Created Bot “${created.name}” from template.`,
+          message: `Created Bot “${created.name}” with schedule (${tpl.scheduleLabel}).`,
+        });
+      } catch (scheduleError) {
+        notify({
+          tone: "error",
+          message: `Created Bot “${created.name}”, but couldn’t save its schedule: ${errorText(scheduleError)}`,
         });
       }
       onCreated(created);

@@ -2,7 +2,7 @@ import { ComposerAttachmentPreview, notify } from "@misty-ui/desktop";
 import { classifyAttachment } from "@misty/live/spaces/attachmentKinds";
 import type { MessageAttachment, SpaceMessage } from "@features/spaces/api/dto/entities";
 import { useAttachmentBlob } from "@features/spaces/chat/components/attachmentBlobCache";
-import { spacesAPI } from "@features/spaces/api/api";
+import { remindOfMessage } from "@features/spaces/chat/components/ReminderDialog";
 import {
   channelNoticeKey,
   isOverrideMuted,
@@ -136,30 +136,7 @@ export function runComposerSlashCommand(opts: {
     const parsedMs = parts[0] ? parseDurationToMs(parts[0]) : null;
     if (parsedMs) {
       const noteText = parts.slice(1).join(" ").slice(0, 200);
-      void spacesAPI
-        .createReminder({
-          space_id: opts.spaceId,
-          message_id: opts.remindTarget.id,
-          remind_at: new Date(Date.now() + parsedMs).toISOString(),
-          note: noteText || undefined,
-        })
-        .then((created) => {
-          notify({
-            message: "Reminder set.",
-            action: {
-              label: "Undo",
-              onSelect: () => {
-                void spacesAPI.deleteReminder(created.id).catch(() => undefined);
-              },
-            },
-          });
-        })
-        .catch((error) => {
-          notify({
-            message: error instanceof Error ? error.message : "Could not set reminder.",
-            tone: "error",
-          });
-        });
+      void remindOfMessage(opts.spaceId, opts.remindTarget.id, Date.now() + parsedMs, noteText);
       return true;
     }
     opts.openRemind(args.slice(0, 200));

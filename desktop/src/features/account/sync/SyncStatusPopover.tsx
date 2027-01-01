@@ -221,7 +221,7 @@ export function SyncStatusPanelContent({ close = true }: { close?: boolean }) {
  * Compact worst-problem-first sync status indicator for the desktop bottom bar.
  * Displays error > offline_waiting > syncing > synced with a rich per-item detail popover.
  */
-export function SyncStatusPopover({ hideWhenEmpty = false }: { hideWhenEmpty?: boolean }) {
+export function SyncStatusPopover() {
   const summary = useSyncSummary();
   const networkOnline = useSyncStatusStore((s) => s.networkOnline);
   const [open, setOpen] = useState(false);
@@ -231,7 +231,7 @@ export function SyncStatusPopover({ hideWhenEmpty = false }: { hideWhenEmpty?: b
       ? "offline_waiting"
       : summary.state;
 
-  if (hideWhenEmpty && summary.totalItems === 0 && networkOnline) {
+  if (summary.totalItems === 0 && networkOnline) {
     return null;
   }
 

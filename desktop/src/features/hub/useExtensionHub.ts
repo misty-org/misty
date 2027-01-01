@@ -14,7 +14,6 @@ import {
   saveExtensionRepo,
   type AddedExtensionRepo,
   type ExtensionBinding,
-  type ExtensionHubState,
 } from "@features/settings/extensions/githubRepos";
 import { useBotsStore } from "@features/agents/sessions";
 import { desktopBotsPersistence } from "@features/agents/sessions/desktopPersistence";
@@ -49,10 +48,6 @@ import {
   type ManagedSkillRecord,
   type ProjectSkillItem,
 } from "./skillManagement";
-
-type LoadedHubState = ExtensionHubState & {
-  managedSkills?: ManagedSkillRecord[];
-};
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   const { [key]: _removed, ...rest } = record;
@@ -186,8 +181,7 @@ export function useExtensionHub(): ExtensionHub {
   const readHubState = useCallback(
     () =>
       loadExtensionHubState()
-        .then((loaded) => {
-          const full = loaded as LoadedHubState;
+        .then((full) => {
           setRepos(full.repos);
           setInstalledIds(full.installedIds);
           setBindings(full.bindings);
@@ -203,9 +197,8 @@ export function useExtensionHub(): ExtensionHub {
     let active = true;
     const read = () =>
       void loadExtensionHubState()
-        .then((loaded) => {
+        .then((full) => {
           if (!active) return;
-          const full = loaded as LoadedHubState;
           setRepos(full.repos);
           setInstalledIds(full.installedIds);
           setBindings(full.bindings);

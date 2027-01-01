@@ -23,6 +23,7 @@ import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
 import { ChatAvatar } from "@features/spaces/chat/components/ChatAvatar";
 import { reloadSpaceConversations } from "@features/spaces/chat/spaceConversationsResource";
 import { useVersionedPicture } from "@shared/lib/versionedPicture";
+import { toSquarePng } from "@shared/lib/squarePng";
 
 export function useGroupPicture(spaceId: string, conversationId: string, version = 0) {
   return useVersionedPicture(`group-avatar:${spaceId}:${conversationId}`, version, (asked) =>
@@ -91,7 +92,7 @@ export function GroupSettingsDialog({
     if (!file || busy) return;
     setBusy(true);
     try {
-      const png = await fileToSquarePng(file);
+      const png = await toSquarePng(file);
       const { avatar_version } = await spacesAPI.uploadConversationAvatar(
         spaceId,
         conversation.id,
@@ -273,42 +274,4 @@ export function GroupSettingsDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-async function fileToSquarePng(file: File): Promise<Blob> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Could not read image."));
-      el.src = url;
-    });
-    const side = Math.min(256, Math.max(64, Math.min(img.naturalWidth, img.naturalHeight)));
-    const canvas = document.createElement("canvas");
-    canvas.width = side;
-    canvas.height = side;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas unavailable.");
-    const minDim = Math.min(img.naturalWidth, img.naturalHeight);
-    ctx.drawImage(
-      img,
-      (img.naturalWidth - minDim) / 2,
-      (img.naturalHeight - minDim) / 2,
-      minDim,
-      minDim,
-      0,
-      0,
-      side,
-      side,
-    );
-    return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error("Could not encode PNG."))),
-        "image/png",
-      );
-    });
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }

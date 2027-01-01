@@ -5,7 +5,6 @@ import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 import { tasksAPI } from "@features/spaces";
 import { editorFor } from "./workflowEditor";
 import { createWorkflow } from "./workflowFiles";
-import { asWorkflow, emptyWorkflow } from "./workflowGraph";
 import { askHost, attempt, readWorkflow, type Account } from "./workflowHost";
 import { openPlace } from "./workflowPaths";
 
@@ -303,17 +302,13 @@ export async function openSharedProjectWorkflow(
     }
 
     if (!localId) {
-      const base = asWorkflow(
-        {
-          name: shared.name,
-          description: shared.description,
-          blocks: bound.blocks,
-          edges: bound.edges,
-          variables: bound.variables,
-        },
-        emptyWorkflow(shared.name),
-      );
-      localId = await createWorkflow(base);
+      localId = await createWorkflow({
+        name: shared.name,
+        description: shared.description,
+        blocks: bound.blocks,
+        edges: bound.edges,
+        variables: bound.variables,
+      });
       setSharedWorkflowLink(account, localId, {
         spaceId: shared.space_id,
         projectId: shared.project_id,

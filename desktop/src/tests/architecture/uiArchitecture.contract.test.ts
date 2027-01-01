@@ -21,14 +21,7 @@ const customPropertyDefinitionOwners = new Set([
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
   "src/features/agents/connected-apps/appHostTheme.ts",
 ]);
-const allowedSourceRoots = new Set([
-  "api",
-  "app",
-  "features",
-  "main.tsx",
-  "shared",
-  "tests",
-]);
+const allowedSourceRoots = new Set(["api", "app", "features", "main.tsx", "shared", "tests"]);
 
 describe("UI architecture contract", () => {
   it("frames every in-window page with FramedPage", () => {
@@ -65,7 +58,7 @@ describe("UI architecture contract", () => {
     expect([...new Set(failures)], failures.join("\n")).toEqual([]);
   });
 
-  it("names .tsx files in PascalCase and every other file in snake_case", () => {
+  it("names .tsx files in PascalCase and every other file in camelCase", () => {
     const kept = new Set(["index", "main"]);
     const failures = walk("src", new Set([".tsx", ".ts", ".css", ".js", ".mjs"]))
       .map(desktopPath)
@@ -75,9 +68,9 @@ describe("UI architecture contract", () => {
         if (kept.has(stem) || stem.startsWith("__")) return false;
         const tail = rest.slice(0, -1);
         if (file.endsWith(".tsx")) return !/^[A-Z][A-Za-z0-9]*$/.test(stem);
-        return ![stem, ...tail].every((part) => /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(part));
+        return ![stem, ...tail].every((part) => /^[a-z][A-Za-z0-9]*$/.test(part));
       })
-      .map((path) => `${path}: .tsx files are PascalCase, every other file snake_case`);
+      .map((path) => `${path}: .tsx files are PascalCase, every other file camelCase`);
     expect(failures, failures.join("\n")).toEqual([]);
   });
 

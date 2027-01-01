@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   createPath,
   NavigationType,
@@ -32,23 +40,70 @@ export function useWorkspaceViewId(): string | null {
   return useContext(WorkspaceViewIdContext);
 }
 
-export function useWorkspaceViewFocused(): boolean {
-  const tabId = useContext(WorkspaceViewIdContext);
-  return useWorkspaceStore((state) => {
-    if (!tabId) return true;
-    const pane = dockLeaves(state.layout.root).find(
-      (candidate) => candidate.id === state.layout.focusedPaneId,
-    );
-    return pane?.activeViewId === tabId;
-  });
+type WorkspaceState = ReturnType<typeof useWorkspaceStore.getState>;
+
+function viewFocused({ layout }: WorkspaceState, tabId: string | null): boolean {
+  if (!tabId) return true;
+  const pane = dockLeaves(layout.root).find((candidate) => candidate.id === layout.focusedPaneId);
+  return pane?.activeViewId === tabId;
 }
 
-export function useWorkspaceViewShown(): boolean {
+function viewShown({ layout }: WorkspaceState, tabId: string | null): boolean {
+  return !tabId || dockLeaves(layout.root).some((pane) => pane.activeViewId === tabId);
+}
+
+/** While it doesn't `matter` this stays true, and changing tabs doesn't draw the caller again. */
+export function useWorkspaceViewFocused(matters = true): boolean {
   const tabId = useContext(WorkspaceViewIdContext);
-  return useWorkspaceStore((state) => {
-    if (!tabId) return true;
-    return dockLeaves(state.layout.root).some((pane) => pane.activeViewId === tabId);
-  });
+  return useWorkspaceStore((state) => !matters || viewFocused(state, tabId));
+}
+
+/** While it doesn't `matter` this stays true, and changing tabs doesn't draw the caller again. */
+export function useWorkspaceViewShown(matters = true): boolean {
+  const tabId = useContext(WorkspaceViewIdContext);
+  return useWorkspaceStore((state) => !matters || viewShown(state, tabId));
+}
+
+export interface ViewWatch {
+  now(): boolean;
+  watch(onChange: () => void): () => void;
+}
+
+function useViewWatch(is: (state: WorkspaceState, tabId: string | null) => boolean): ViewWatch {
+  const tabId = useContext(WorkspaceViewIdContext);
+  return useMemo(
+    () => ({
+      now: () => is(useWorkspaceStore.getState(), tabId),
+      watch: (onChange) =>
+        useWorkspaceStore.subscribe((state, before) => {
+          if (is(state, tabId) !== is(before, tabId)) onChange();
+        }),
+    }),
+    [is, tabId],
+  );
+}
+
+/** Whether this view has the focus, for effects and presses. It never draws the caller again. */
+export const useWorkspaceViewFocusWatch = () => useViewWatch(viewFocused);
+
+/** Whether this view is on screen, for effects and presses. It never draws the caller again. */
+export const useWorkspaceViewShownWatch = () => useViewWatch(viewShown);
+
+/** Keeps `start` running while this view has the focus. It never draws the caller again. */
+export function useWhileWorkspaceViewFocused(start: (() => () => void) | undefined): void {
+  const focus = useWorkspaceViewFocusWatch();
+  useLayoutEffect(() => {
+    if (!start) return;
+    let stop = focus.now() ? start() : undefined;
+    const unwatch = focus.watch(() => {
+      stop?.();
+      stop = focus.now() ? start() : undefined;
+    });
+    return () => {
+      unwatch();
+      stop?.();
+    };
+  }, [focus, start]);
 }
 
 function syncWorkspaceViewRouteHistory(tabId: string, route: string): void {

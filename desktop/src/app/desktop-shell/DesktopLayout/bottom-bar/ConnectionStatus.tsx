@@ -37,7 +37,7 @@ import {
 } from "@features/agents";
 import { openDevicesDialog } from "@shared/lib/devicesDialog";
 import { useSpacesConnection } from "@features/spaces";
-import { SyncStatusPanelContent, SyncStatusPopover, useSyncSummary } from "@features/account/sync";
+import { SyncStatusPanelContent, useSyncSummary } from "@features/account/sync";
 import { hasTauriInternals } from "@shared/platform/tauri";
 
 const LiveHostDialog = lazyPart(() =>
@@ -139,12 +139,7 @@ export function MachinesStatus() {
   return account ? <ComputerMenu key={account} /> : null;
 }
 
-export function SyncStatus() {
-  const account = useUserStore((state) => state.me?.id || state.accountId);
-  return account ? <SyncStatusPopover /> : null;
-}
-
-function ComputerMenu({ onCloseInspector }: { onCloseInspector?: () => void }) {
+function ComputerMenu() {
   const connected = useSpacesConnection((state) => state.state === "connected");
   const syncSummary = useSyncSummary();
   const devices = useHostsStore((state) => state.devices);
@@ -194,92 +189,86 @@ function ComputerMenu({ onCloseInspector }: { onCloseInspector?: () => void }) {
         : !computers.length
           ? "Sign in to Misty on another computer to see it here."
           : "Select an online computer to inspect its local sessions.";
-  const panel = (
-    <>
-      <PopoverHeader close={!onCloseInspector} title="Computers" detail={`${count} connected`} />
-      {line ? <PopoverText>{line}</PopoverText> : <PaneLoading inline label="Checking computers" />}
-      {available && computers.length ? (
-        <PopoverBody>
-          {computers.map((device) => {
-            const reachable = device.online && device.remote_control;
-            return (
-              <ListRow
-                key={device.id}
-                label={device.name || "Computer"}
-                leading={Laptop}
-                description={
-                  !device.remote_control
-                    ? "Remote control off"
-                    : device.online
-                      ? "Online"
-                      : "Offline"
-                }
-                trailing={reachable ? <StateMark kind="online" /> : undefined}
-                onOpen={
-                  reachable
-                    ? () => {
-                        setOpen(false);
-                        setInspect(device.id);
-                      }
-                    : undefined
-                }
-              />
-            );
-          })}
-        </PopoverBody>
-      ) : null}
-      {syncSummary.totalItems > 0 ? (
-        <Surface tone="faint" edge="hairline" radius="md" className="mt-2 p-2">
-          <SyncStatusPanelContent close={false} />
-        </Surface>
-      ) : null}
-      <PopoverActions>
-        <Button
-          variant="quiet"
-          icon={RefreshCw}
-          disabled={!connected || refreshing}
-          onClick={() => setRevision((n) => n + 1)}
-        >
-          Refresh
-        </Button>
-        <Button
-          variant="secondary"
-          icon={Settings}
-          onClick={() => {
-            setOpen(false);
-            onCloseInspector?.();
-            openDevicesDialog("connections");
-          }}
-        >
-          Manage computers
-        </Button>
-      </PopoverActions>
-    </>
-  );
   return (
     <>
-      {onCloseInspector ? (
-        panel
-      ) : (
-        <Popover
-          open={open}
-          onOpenChange={(next) => {
-            setOpen(next);
-            if (next && connected && !refreshing) setRevision((n) => n + 1);
-          }}
-        >
-          <MenuTrigger
-            kind="popover"
-            label={`Computers, ${count} connected`}
-            icon={Server}
-            value={String(count)}
-            chevron={false}
-          />
-          <PopoverContent size="md" side="top" align="end" aria-label="Computers">
-            {panel}
-          </PopoverContent>
-        </Popover>
-      )}
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (next && connected && !refreshing) setRevision((n) => n + 1);
+        }}
+      >
+        <MenuTrigger
+          kind="popover"
+          label={`Computers, ${count} connected`}
+          icon={Server}
+          value={String(count)}
+          chevron={false}
+        />
+        <PopoverContent size="md" side="top" align="end" aria-label="Computers">
+          <PopoverHeader title="Computers" detail={`${count} connected`} />
+          {line ? (
+            <PopoverText>{line}</PopoverText>
+          ) : (
+            <PaneLoading inline label="Checking computers" />
+          )}
+          {available && computers.length ? (
+            <PopoverBody>
+              {computers.map((device) => {
+                const reachable = device.online && device.remote_control;
+                return (
+                  <ListRow
+                    key={device.id}
+                    label={device.name || "Computer"}
+                    leading={Laptop}
+                    description={
+                      !device.remote_control
+                        ? "Remote control off"
+                        : device.online
+                          ? "Online"
+                          : "Offline"
+                    }
+                    trailing={reachable ? <StateMark kind="online" /> : undefined}
+                    onOpen={
+                      reachable
+                        ? () => {
+                            setOpen(false);
+                            setInspect(device.id);
+                          }
+                        : undefined
+                    }
+                  />
+                );
+              })}
+            </PopoverBody>
+          ) : null}
+          {syncSummary.totalItems > 0 ? (
+            <Surface tone="faint" edge="hairline" radius="md" className="mt-2 p-2">
+              <SyncStatusPanelContent close={false} />
+            </Surface>
+          ) : null}
+          <PopoverActions>
+            <Button
+              variant="quiet"
+              icon={RefreshCw}
+              disabled={!connected || refreshing}
+              onClick={() => setRevision((n) => n + 1)}
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="secondary"
+              icon={Settings}
+              onClick={() => {
+                setOpen(false);
+                openDevicesDialog("connections");
+              }}
+            >
+              Manage computers
+            </Button>
+          </PopoverActions>
+        </PopoverContent>
+      </Popover>
       {selected ? (
         <LiveHostDialog
           hostId={selected.id}

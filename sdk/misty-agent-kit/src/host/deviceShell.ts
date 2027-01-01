@@ -222,15 +222,10 @@ export function connectShell(
   const attach = async () => {
     try {
       check();
-      stream = await hostAttachTerminal(
-        computerId,
-        id,
-        {
-          onData: receive,
-          onClose: () => fail(new Error(disconnected)),
-        },
-        { snapshotChunks: true },
-      );
+      stream = await hostAttachTerminal(computerId, id, {
+        onData: receive,
+        onClose: () => fail(new Error(disconnected)),
+      });
       check();
       if (stream.initial.id !== id || !stream.initial.running || stream.initial.folder !== folder)
         throw new Error(disconnected);

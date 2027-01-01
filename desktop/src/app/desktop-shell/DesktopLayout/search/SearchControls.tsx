@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 import { FileText, Galaxy, Hammer, Layers, MessagesSquare, TerminalSquare, X } from "lucide-react";
 import {
   Badge,
@@ -62,7 +62,6 @@ export function SearchControls({
   stopActing,
   stopDrilldown,
   clearScope,
-  trailing,
   onChange,
 }: {
   filter: FilterKind | null;
@@ -80,7 +79,6 @@ export function SearchControls({
   stopActing?(): void;
   stopDrilldown?(): void;
   clearScope?(): void;
-  trailing?: ReactNode;
   onChange(value: string): void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -202,7 +200,6 @@ export function SearchControls({
             </Text>
           ) : null}
         </Surface>
-        {trailing}
       </div>
       <Separator />
     </>

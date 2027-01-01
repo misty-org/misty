@@ -52,46 +52,11 @@ export interface HostChangesResult {
 export interface HostSubscribeInitial {
   status: HostStatusResult;
   runs: HostRunsResult;
-  terminals: HostTerminalInfo[];
 }
 
 export type HostStreamEvent =
   | { event: "runs.changed"; running: number; waiting: number; runs: HostRunsResult }
-  | {
-      event: "terminal.state";
-      id: string;
-      agent?: string | null;
-      state: string;
-      title?: string | null;
-      custom_label?: string | null;
-      cwd?: string | null;
-    }
-  | { event: "terminal.closed"; id: string; code?: number | null }
-  | { event: "build.changed"; area: string; change: unknown }
-  | {
-      event: "engine.output";
-      session: string;
-      engine_seq?: number;
-      seq?: number;
-      run_id?: string;
-      output: unknown;
-    }
-  | {
-      event: "engine.gate";
-      session: string;
-      ask?: number;
-      run_id?: string;
-      request_id?: string;
-      gate: unknown;
-    }
-  | {
-      event: "engine.granted";
-      session: string;
-      grant?: unknown;
-      run_id?: string;
-      request_id?: string;
-    }
-  | { event: "engine.closed"; session: string; reason?: string };
+  | { event: "build.changed"; area: string; change: unknown };
 
 export type TerminalStreamEvent =
   | {

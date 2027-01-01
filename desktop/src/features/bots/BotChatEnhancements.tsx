@@ -7,15 +7,15 @@ import { waitingAgentsLabel } from "@features/agents/transcript";
 import type { GlobalAiMessage } from "@features/agents/transcript";
 import { MistyMarkdown } from "@features/agents";
 
-export const BOT_REACTION_EMOJIS = ["👍", "❤️", "🎉", "😂", "🤔", "👀"] as const;
+const BOT_REACTION_EMOJIS = ["👍", "❤️", "🎉", "😂", "🤔", "👀"] as const;
 
-type ReactionMap = Record<string, Record<string, { person: boolean; bot: boolean }>>;
+type ReactionMap = Record<string, Record<string, { person: boolean }>>;
 
 function reactionsKey(chatId: string) {
   return `misty.bot.reactions:${chatId}`;
 }
 
-export function readBotReactions(chatId: string): ReactionMap {
+function readBotReactions(chatId: string): ReactionMap {
   try {
     const raw = window.localStorage.getItem(reactionsKey(chatId));
     return raw ? (JSON.parse(raw) as ReactionMap) : {};
@@ -24,13 +24,11 @@ export function readBotReactions(chatId: string): ReactionMap {
   }
 }
 
-export function toggleBotReaction(chatId: string, messageId: string, emoji: string): ReactionMap {
+function toggleBotReaction(chatId: string, messageId: string, emoji: string): ReactionMap {
   const map = readBotReactions(chatId);
   const forMsg = { ...(map[messageId] ?? {}) };
-  const existing = forMsg[emoji] ?? { person: false, bot: false };
-  const nextEntry = { ...existing, person: !existing.person };
-  if (!nextEntry.person && !nextEntry.bot) delete forMsg[emoji];
-  else forMsg[emoji] = nextEntry;
+  if (forMsg[emoji]?.person) delete forMsg[emoji];
+  else forMsg[emoji] = { person: true };
   const next = { ...map, [messageId]: forMsg };
   try {
     window.localStorage.setItem(reactionsKey(chatId), JSON.stringify(next));
@@ -66,7 +64,7 @@ export function useBotDetailedView(botId: string) {
   return { detailed: shown.detailed, setDetailed };
 }
 
-export interface ParsedNextStep {
+interface ParsedNextStep {
   label: string;
   prompt: string;
 }
@@ -378,9 +376,8 @@ export const BotSimpleBubbleTranscript = memo(function BotSimpleBubbleTranscript
 
               <div className={`flex items-center gap-1 px-8 ${isUser ? "justify-end" : ""}`}>
                 {[...mergedEmojis].map((emoji) => {
-                  const entry = storedReactions[emoji];
-                  const botMarked = parsed.botReactions.includes(emoji) || Boolean(entry?.bot);
-                  const personMarked = Boolean(entry?.person);
+                  const botMarked = parsed.botReactions.includes(emoji);
+                  const personMarked = Boolean(storedReactions[emoji]?.person);
                   const count = (botMarked ? 1 : 0) + (personMarked ? 1 : 0);
                   return (
                     <Pressable

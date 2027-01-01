@@ -7,25 +7,8 @@ import {
   type FriendlySchedule,
 } from "@misty/agent-kit/bots/scheduleTimes";
 
-const WEEKDAY_TO_NUM: Record<AutomationWeekday, number> = {
-  sun: 0,
-  mon: 1,
-  tue: 2,
-  wed: 3,
-  thu: 4,
-  fri: 5,
-  sat: 6,
-};
-
-const NUM_TO_WEEKDAY: Record<number, AutomationWeekday> = {
-  0: "sun",
-  1: "mon",
-  2: "tue",
-  3: "wed",
-  4: "thu",
-  5: "fri",
-  6: "sat",
-};
+/** By the number cron gives them. */
+const weekdays: readonly AutomationWeekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 function formatHHMM(hour: number, minute: number): string {
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
@@ -41,25 +24,22 @@ function parseHHMM(raw: string): { hour: number; minute: number } | null {
   return { hour, minute };
 }
 
-export function defaultAutomationSchedule(): AutomationScheduleValue {
-  return {
-    mode: "weekdays",
-    intervalEvery: 30,
-    intervalUnit: "minutes",
-    time: "09:00",
-    weekdays: ["mon", "tue", "wed", "thu", "fri"],
-    dayOfMonth: 1,
-    cron: "0 9 * * 1-5",
-  };
-}
+const usual: AutomationScheduleValue = {
+  mode: "weekdays",
+  intervalEvery: 30,
+  intervalUnit: "minutes",
+  time: "09:00",
+  weekdays: ["mon", "tue", "wed", "thu", "fri"],
+  dayOfMonth: 1,
+  cron: "0 9 * * 1-5",
+};
 
 export function scheduleValueFromCron(cronExpr: string): AutomationScheduleValue {
-  const base = defaultAutomationSchedule();
   const friendly = friendlyFromCron(cronExpr);
   switch (friendly.kind) {
     case "every_minutes":
       return {
-        ...base,
+        ...usual,
         mode: "interval",
         intervalEvery: friendly.interval,
         intervalUnit: "minutes",
@@ -67,7 +47,7 @@ export function scheduleValueFromCron(cronExpr: string): AutomationScheduleValue
       };
     case "every_hours":
       return {
-        ...base,
+        ...usual,
         mode: "interval",
         intervalEvery: friendly.interval,
         intervalUnit: "hours",
@@ -75,29 +55,29 @@ export function scheduleValueFromCron(cronExpr: string): AutomationScheduleValue
       };
     case "daily":
       return {
-        ...base,
+        ...usual,
         mode: "daily",
         time: formatHHMM(friendly.hour, friendly.minute),
         cron: cronExpr,
       };
     case "weekdays":
       return {
-        ...base,
+        ...usual,
         mode: "weekdays",
-        weekdays: friendly.days.map((d) => NUM_TO_WEEKDAY[d] ?? "mon"),
+        weekdays: friendly.days.map((d) => weekdays[d] ?? "mon"),
         time: formatHHMM(friendly.hour, friendly.minute),
         cron: cronExpr,
       };
     case "month_day":
       return {
-        ...base,
+        ...usual,
         mode: "monthly",
         dayOfMonth: friendly.dayOfMonth,
         time: formatHHMM(friendly.hour, friendly.minute),
         cron: cronExpr,
       };
     case "raw":
-      return { ...base, mode: "cron", cron: friendly.cron };
+      return { ...usual, mode: "cron", cron: friendly.cron };
   }
 }
 
@@ -128,7 +108,7 @@ export function cronFromScheduleValue(value: AutomationScheduleValue): {
     return { cron: cronFromFriendly({ kind: "daily", ...clock }) };
   }
   if (value.mode === "weekdays") {
-    const days = value.weekdays.map((w) => WEEKDAY_TO_NUM[w]);
+    const days = value.weekdays.map((day) => weekdays.indexOf(day));
     if (days.length === 0) return { cron: null, error: "Pick at least one weekday." };
     return { cron: cronFromFriendly({ kind: "weekdays", days, ...clock }) };
   }

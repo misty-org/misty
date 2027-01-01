@@ -8,7 +8,7 @@ import {
   readAPIAccountId,
   readAPISessionGeneration,
 } from "@api/client/session";
-import { currentProfile, currentWindowId, spaceWindow } from "@app/windows";
+import { currentProfile, currentWindowId, spaceWindow, type ViewWatch } from "@app/windows";
 import { useShortcutHandler, useShortcutLabel } from "@features/settings/shortcuts";
 import { agentAccountId } from "@features/agents/personal/agentAccount";
 import { hasTauriInternals } from "@shared/platform/tauri";
@@ -131,15 +131,14 @@ export function useFavoriteEditor({
   account,
   space,
   scope,
-  current,
-  focused,
+  focus,
   resolve,
 }: {
   account: string;
   space: string | null;
   scope: string;
-  current(): boolean;
-  focused(): boolean;
+  /** Whether the chat it belongs to has the focus. The picker closes when it loses it. */
+  focus: ViewWatch;
   resolve(): Promise<string>;
 }) {
   const [review, setReview] = useState<Review>();
@@ -163,8 +162,15 @@ export function useFavoriteEditor({
       processing.current = false;
     };
   }, [scope, account, space]);
+  useLayoutEffect(
+    () =>
+      focus.watch(() => {
+        if (active.current && !focus.now()) close();
+      }),
+    [focus],
+  );
   function begin() {
-    if (!scope || active.current || !current() || !hasTauriInternals()) return false;
+    if (!scope || active.current || !focus.now() || !hasTauriInternals()) return false;
     const generation = readAPISessionGeneration();
     const profile = currentProfile().id;
     const windowId = currentWindowId();
@@ -185,7 +191,7 @@ export function useFavoriteEditor({
         currentWindowId() === windowId &&
         spaceWindow().spaceId === space &&
         document.visibilityState !== "hidden" &&
-        current()
+        focus.now()
       );
     active.current = token;
     if (!valid()) {
@@ -280,8 +286,7 @@ export function useFavoriteEditor({
     () =>
       !!scope &&
       !active.current &&
-      focused() &&
-      current() &&
+      focus.now() &&
       !document.activeElement?.closest(
         ".xterm,.cm-editor,[data-terminal-pane],[data-private-editor],[data-browser-shortcuts],[hidden],[inert],[aria-hidden=true]",
       ) &&

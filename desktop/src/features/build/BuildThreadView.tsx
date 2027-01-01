@@ -5,6 +5,7 @@ import { WorkspaceToolsContext } from "@features/agents";
 import { useChatEnded, useWaitingAgents, ChatForkDialog } from "@features/agents/transcript";
 import { AgentWorkspaceFrame } from "@features/agents/workScreens";
 import { ChatFind, buildThreadFindKey } from "@features/agents/chat-find";
+import { useWorkspaceViewFocusWatch } from "@app/windows";
 import type { Space } from "@features/spaces";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import {
@@ -112,26 +113,18 @@ function BuildThreadView({
     requestAnimationFrame(() => textareaRef.current?.focus());
   }, []);
 
-  const {
-    tools,
-    explorer,
-    preview,
-    killingShell,
-    killingShellId,
-    setKillingShellId,
-    killShell,
-    focused,
-  } = useBuildThreadTools({
-    thread,
-    folderName,
-    scope,
-    account,
-    space,
-    tabId,
-    checkout,
-    verified,
-    focusComposer,
-  });
+  const { tools, explorer, preview, killingShell, killingShellId, setKillingShellId, killShell } =
+    useBuildThreadTools({
+      thread,
+      folderName,
+      scope,
+      account,
+      space,
+      tabId,
+      checkout,
+      verified,
+      focusComposer,
+    });
 
   const { launcher, selectedEngine, activeOption, activeEngineLabel, viewerUserId, profile } =
     useThreadAgent({
@@ -203,13 +196,13 @@ function BuildThreadView({
     sendPrompt: (text) => sender.deliverPrompt(text),
     truncateDisabled: Boolean(remoteFolder),
   });
-  const editorFolder = !remoteFolder && focused ? (verified.folder?.path ?? checkout) : undefined;
+  const viewFocus = useWorkspaceViewFocusWatch();
   const { header, dialogs, openDialog, openShare, folderActions } = useBuildThreadHeader({
     account,
     scope,
     thread,
     folder: verified.folder?.path ?? checkout,
-    editorFolder,
+    editorFolder: remoteFolder ? undefined : (verified.folder?.path ?? checkout),
     tabId,
   });
   const openSwarm = useSwarmCommand(thread);
@@ -252,7 +245,7 @@ function BuildThreadView({
     engineOptions: launcher.options,
     localDevice,
     disabled: sender.sending,
-    asksForModel: focused && !offlineReadOnly,
+    offline: offlineReadOnly,
   });
 
   const { place, publishDialog } = useBuildThreadPlace({
@@ -310,7 +303,7 @@ function BuildThreadView({
             <ChatFind
               findKey={buildThreadFindKey(thread.id)}
               rootRef={chatRootRef}
-              active={focused}
+              active={viewFocus.now}
               hasOlder={structured.hasOlder}
               loadOlder={structured.loadOlder}
             />

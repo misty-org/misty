@@ -71,9 +71,13 @@ export { nativeWorkspaceRecoveryEnabled } from "./recovery/workspaceRecoveryPlat
 
 export {
   releaseWorkspaceViewRouteHistory,
+  useWhileWorkspaceViewFocused,
   useWorkspaceViewFocused,
+  useWorkspaceViewFocusWatch,
   useWorkspaceViewId,
   useWorkspaceViewShown,
+  useWorkspaceViewShownWatch,
+  type ViewWatch,
 } from "./tabs/WorkspaceViewRouteScope";
 export { accountScopeFor, localAccountScope } from "./tabs/accountScope";
 export {

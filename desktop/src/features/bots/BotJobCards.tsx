@@ -51,7 +51,7 @@ function StartedAgents({
   bot: StoredBotRecord;
   agents: BotFactData["agent"][];
   availableAgents?: readonly string[];
-  onSwitchAgent?(agent: BotFactData["agent"], engineId: string): Promise<void> | void;
+  onSwitchAgent(agent: BotFactData["agent"], engineId: string): Promise<void>;
 }) {
   const navigate = useNavigate();
   const devices = useHostsStore((state) => state.devices);
@@ -74,20 +74,9 @@ function StartedAgents({
         const pick = (nextEngine: string) => {
           if (nextEngine === currentEngine) return;
           setChosen((now) => ({ ...now, [agent.run_id]: nextEngine }));
-          if (onSwitchAgent) {
-            void Promise.resolve(onSwitchAgent(agent, nextEngine)).catch((error: unknown) =>
-              notify({ tone: "error", message: errorText(error) }),
-            );
-          } else {
-            void navigate(
-              showAgentChat({
-                workspaceId: agent.workspace_id,
-                sessionId: agent.session_id,
-                title: agent.title,
-                engine: nextEngine,
-              }),
-            );
-          }
+          void onSwitchAgent(agent, nextEngine).catch((error: unknown) =>
+            notify({ tone: "error", message: errorText(error) }),
+          );
         };
         return (
           <div key={agent.run_id} className="flex min-w-0 items-center gap-2 pr-2">
@@ -140,7 +129,6 @@ function ScheduleCards({
   schedules,
   onEdit,
 }: {
-  bot: StoredBotRecord;
   schedules: BotFactData["schedule"][];
   onEdit(automationId: string): void;
 }) {
@@ -345,7 +333,7 @@ export function BotJobCards({
   answered: boolean;
   availableAgents?: readonly string[];
   onEditSchedule(automationId?: string): void;
-  onSwitchAgent?(agent: BotFactData["agent"], engineId: string): Promise<void> | void;
+  onSwitchAgent(agent: BotFactData["agent"], engineId: string): Promise<void>;
 }) {
   const facts = recordedFactsOf(job);
   const agents = factsWith(facts, "agent").map(({ data }) => data);
@@ -369,9 +357,7 @@ export function BotJobCards({
         />
       ) : null}
       {change ? <BotChangeCard job={job} change={change} /> : null}
-      {schedules.length ? (
-        <ScheduleCards bot={bot} schedules={schedules} onEdit={onEditSchedule} />
-      ) : null}
+      {schedules.length ? <ScheduleCards schedules={schedules} onEdit={onEditSchedule} /> : null}
       {proposals.map((proposal) => (
         <ProposedBot key={proposal.name} bot={bot} proposal={proposal} />
       ))}

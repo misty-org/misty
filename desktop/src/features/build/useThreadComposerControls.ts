@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { ActionBarItem } from "@misty-ui/desktop";
+import { useWorkspaceViewFocused } from "@app/windows";
 import { updateBuildThread, type BuildThread } from "./buildThreads";
 import { useBuildComposerExtras } from "./BuildComposerControls";
 import { useWorkComposerControls } from "./workspaces/WorkComposerControls";
@@ -18,7 +19,7 @@ export function useThreadComposerControls({
   engineOptions,
   localDevice,
   disabled,
-  asksForModel,
+  offline,
 }: {
   account: string;
   scope: string;
@@ -29,8 +30,8 @@ export function useThreadComposerControls({
   engineOptions: readonly EngineOption[];
   localDevice: ReturnType<typeof localPlatformInfo>;
   disabled: boolean;
-  /** Opens the models by itself while the thread has none. */
-  asksForModel: boolean;
+  /** Its computer can’t be reached, so the thread is only read. */
+  offline: boolean;
 }) {
   const {
     items: runtimeItems,
@@ -62,7 +63,8 @@ export function useThreadComposerControls({
 
   // A thread that still has no usable agent asks for one once its engines load.
   const askedForModel = useRef(false);
-  const lacksModel = asksForModel && !engine && !thread.started && engineOptions.length > 0;
+  const noModel = !offline && !engine && !thread.started && engineOptions.length > 0;
+  const lacksModel = useWorkspaceViewFocused(noModel) && noModel;
   useEffect(() => {
     if (!lacksModel || askedForModel.current) return;
     const frame = requestAnimationFrame(() => {

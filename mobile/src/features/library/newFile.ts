@@ -11,7 +11,7 @@ const pageText = `${JSON.stringify({ format: "misty-page", version: 1, state: ""
 
 const texts = {
   notebook: ["Untitled notebook", ".notebook", () => pageText],
-  page: ["Untitled page", ".page", () => pageText],
+  page: ["Untitled note", ".page", () => pageText],
   whiteboard: ["Untitled whiteboard", ".excalidraw", whiteboardText],
 } as const;
 const office = {

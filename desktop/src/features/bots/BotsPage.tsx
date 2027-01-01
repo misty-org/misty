@@ -201,7 +201,7 @@ function sideColumn(
  * A Bot: the chat, header and composer a thread of Build has. What only a Bot has, its screen and
  * its settings, opens beside the chat. The sidebar lists the Bots.
  */
-function BotPlace({ route, tabId }: { route: string; tabId: string }) {
+export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
   const navigate = useNavigate();
   const account = useAuth().user?.id ?? "";
   const computers = useComputers();
@@ -377,9 +377,4 @@ function BotPlace({ route, tabId }: { route: string; tabId: string }) {
       {work}
     </FramedPage>
   );
-}
-
-/** The Bots page. */
-export function BotsPage(props: { route: string; tabId: string }) {
-  return <BotPlace {...props} />;
 }
