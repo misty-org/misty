@@ -146,7 +146,7 @@ fn a_recorded_codex_turn_projects_its_patch_and_command_as_tool_rows() {
         for effect in effects {
             match effect {
                 Effect::Out(output) => outputs.push(output),
-                Effect::Gate { native, ask } => {
+                Effect::Gate { native, ask, .. } => {
                     let verdict = if ask.kind == RequestKind::FileChange {
                         GateVerdict::Allow
                     } else {
