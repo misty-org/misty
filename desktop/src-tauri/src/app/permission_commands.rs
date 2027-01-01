@@ -3,6 +3,7 @@ use tauri::{AppHandle, Webview};
 
 use crate::browser::app_windows;
 use crate::permissions::Permission;
+use misty_agents::engine::guard::rules as guard;
 
 const DOWNLOADS_ID: &str = "grant-downloads";
 
@@ -62,4 +63,21 @@ pub fn sandbox_permission_set(
     let permission = Permission::from_id(&id).ok_or("Unknown permission.")?;
     crate::permissions::set(&app, permission, on);
     Ok(())
+}
+
+/// What the guard asks the person about, on this computer.
+#[tauri::command]
+pub async fn guard_rules_list(webview: Webview) -> Result<Vec<guard::Switch>, String> {
+    require_person_window(&webview)?;
+    guard::Rules::default()
+        .list()
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn guard_rule_set(webview: Webview, id: String, on: bool) -> Result<(), String> {
+    require_person_window(&webview)?;
+    guard::Rules::default()
+        .set(&id, on)
+        .map_err(|error| error.to_string())
 }

@@ -158,6 +158,7 @@ test(
     mkdirSync(tasks);
     for (const name of ["agentsProgram.ts", "windowsWorkers.ts"])
       copyFileSync(fileURLToPath(new URL(name, import.meta.url)), join(tasks, name));
+    writeFileSync(join(tasks, "nahFetch.ts"), "");
     // No compiler, network, Tauri process or workspace outputs in this fixture.
     writeFileSync(
       join(root, "cargo"),

@@ -603,6 +603,8 @@
     "artifact_disk_status",
     "artifact_disk_push",
     "reveal_main_window",
+    "guard_rule_set",
+    "guard_rules_list",
     "sandbox_permission_set",
     "sandbox_permissions_list",
     "save_authenticated_user",

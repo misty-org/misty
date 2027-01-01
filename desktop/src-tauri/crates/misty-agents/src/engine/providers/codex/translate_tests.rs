@@ -313,12 +313,20 @@ fn a_thread_grant_answers_the_same_command_without_a_card() {
         } }),
         5,
     );
-    assert_eq!(
-        again,
-        vec![Effect::Reply {
-            id: json!(2),
-            result: json!({ "decision": "acceptForSession" })
-        }]
+    // The guard looks first, whatever was granted.
+    let Effect::Gate {
+        native,
+        granted: true,
+        ..
+    } = &again[0]
+    else {
+        panic!("{again:?}");
+    };
+    let passed = state.gate_result(native, GateVerdict::Allow, 6);
+    assert!(items(&passed).is_empty());
+    assert!(
+        matches!(&passed[..], [Effect::Reply { id, result }] if *id == json!(2) && result["decision"] == "accept"),
+        "{passed:?}"
     );
 }
 

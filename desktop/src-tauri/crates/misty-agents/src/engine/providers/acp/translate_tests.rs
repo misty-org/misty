@@ -122,7 +122,16 @@ fn allow_for_this_thread_answers_once_natively_and_passes_the_same_ask_again() {
         &permission("make build"),
         5,
     );
-    let sent = writes(&again);
+    // The guard looks first, whatever was granted.
+    let Effect::Gate {
+        native,
+        granted: true,
+        ..
+    } = &again[0]
+    else {
+        panic!("no look by the guard");
+    };
+    let sent = writes(&state.gate_result(native, GateVerdict::Allow, 5));
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0]["result"]["outcome"]["optionId"], "once");
     let other = state.on_agent_request(

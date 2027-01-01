@@ -1,0 +1,31 @@
+{
+  "version": "2.0.1",
+  "source": "https://github.com/manuelschipper/nah/releases/download/v2.0.1",
+  "programs": {
+    "aarch64-apple-darwin": {
+      "archive": "nah-aarch64-apple-darwin.tar.gz",
+      "sha256": "2cc9afd973d35c58e3dfdb0b291183aa70c40ecd439f57142ccad6354e5a3861",
+      "program": "ac7b1aac3510755ef27d84f8a6da6db6b398791b2fb934225c58b0b5c64a9d96"
+    },
+    "x86_64-apple-darwin": {
+      "archive": "nah-x86_64-apple-darwin.tar.gz",
+      "sha256": "382ef588d71a09967cc207c6dddec093d28d5c4a3951641c3bacc3ca30da17ed",
+      "program": "39e12257cd2e49a2934c1fab9d7056eba694aec007cd20ecda0ab879f378c546"
+    },
+    "aarch64-unknown-linux": {
+      "archive": "nah-aarch64-unknown-linux-musl.tar.gz",
+      "sha256": "b0f65ad18691aa60caa69fe9bd087ae5c3e2189ba3cca04d77271abb74fa1a95",
+      "program": "b6e36436e68597dfe4b9d8cba25cc4df382bc3d853373b230beb359bcd064175"
+    },
+    "x86_64-unknown-linux": {
+      "archive": "nah-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "a256815ac90cec7bda619f2f7747388b81e318692bbec8df8244be6d01a6c85e",
+      "program": "5816b35176d3aed8ec4ba333dd1890716b22684622c74de1d79b3f5b6f4741af"
+    },
+    "x86_64-pc-windows-msvc": {
+      "archive": "nah-x86_64-pc-windows-msvc.zip",
+      "sha256": "bb30d6507fbe93138548c6d79a9a46cfb903da0d74aff6ee272890a392a961ac",
+      "program": "bb928b1dd9c387da2cbc5c15fa256b1f43395bbef011ecd524b5c59aa8c3c932"
+    }
+  }
+}

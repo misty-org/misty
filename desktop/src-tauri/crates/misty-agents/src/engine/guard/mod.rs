@@ -1,36 +1,21 @@
 //! The guard: the last wall before an agent loses something for good.
 //!
-//! [`guard`] reads one step an agent is about to take and says to go on, or that a person has to say yes first. It
-//! comes after permits, modes and saved answers, and none of them can answer for the person. It holds:
+//! [`guard`] hands one step an agent is about to take to nah, which says to go on or that it would do harm. Then a
+//! person has to say yes first. It comes after permits, modes and saved answers, and none of them can answer for the
+//! person. What nah holds is in its rules, which the person can switch on and off.
 //!
-//! - deleting outside the work folder, the whole work folder, or a folder of backups
-//! - wiping a disk or a database
-//! - Git steps that lose work: changes no commit has, commits no other branch has, forced pushes, deleted branches
-//!
-//! It stays quiet on everything else. Inside the work folder a plain delete goes on, and a Git step is held only
-//! when something would really be lost, which it looks up.
-//!
-//! **What it can't see.** It reads commands, not what programs do:
-//!
-//! - Deletes in Python, Node or any other language, also in one line such as `python3 -c "os.remove(...)"`.
-//! - Programs the agent writes or downloads and then runs, and what `make`, `npm run` or a test does inside.
-//! - What a pipe brings from somewhere else, as in `curl ... | sh`.
-//! - Scripts that are large, not written for a shell, or made by the same command in a way it can't follow. In a
-//!   script it can read, a path in a variable it can't fill in goes on.
-//! - SQL in a file, and databases deleted through a program it doesn't know.
-//! - What a file held before it was written over.
-//! - Text typed later into a shell that is open. Where an engine doesn't show that text, opening the shell is held.
-//!
+//! **What it can't see.** nah reads commands, and the code in them, but not what programs do: a script the agent wrote
+//! earlier, what `make` or `npm run` does inside, SQL in a file, or text typed into a shell that is already open.
 //! So it is a wall against accidents. Only the sandbox stops an agent that wants to get past it.
 
-mod git;
-mod shell;
-mod walls;
+mod nah;
 
 pub mod gate;
 pub mod link;
+pub mod rules;
 
-use std::path::{Path, PathBuf};
+use std::ffi::OsString;
+use std::path::PathBuf;
 
 use serde_json::Value;
 
@@ -54,53 +39,50 @@ pub enum Act {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wall {
-    DeletesOutside,
-    WipesDisk,
-    DropsData,
-    LosesGitWork,
-    RewritesRemote,
-    DeletesBranchOrBackup,
-    /// What is typed into an open shell is never shown to Misty.
-    OpensShell,
-}
-
-/// A person has to say yes first, and why, in words they understand.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Hold {
-    pub wall: Wall,
-    pub why: String,
-}
-
 /// Where a run works.
 #[derive(Clone, Debug, Default)]
 pub struct Place {
-    /// The first is the work folder. The others are open to the run too.
-    pub folders: Vec<PathBuf>,
+    pub folder: PathBuf,
     /// What the run's programs find in their environment, over Misty's own.
-    pub env: Vec<(String, String)>,
-    /// The engine doesn't show what is typed into an open shell.
-    pub typed_unseen: bool,
-    /// Holds everything that could be a wall, and looks nothing up.
-    strict: bool,
+    pub env: Vec<(OsString, OsString)>,
+    #[cfg(test)]
+    pub rules: Option<PathBuf>,
 }
 
-/// Whether this step may go on, or a person has to say yes to it first.
-pub fn guard(act: &Act, place: &Place) -> Option<Hold> {
-    match act {
-        Act::Command { text, cwd } => walls::command(text, cwd.as_deref(), place),
-        Act::Delete { paths } => walls::deletes(paths, place),
+impl Place {
+    fn rules(&self) -> rules::Rules {
+        #[cfg(test)]
+        if let Some(folder) = &self.rules {
+            return rules::Rules::at(folder);
+        }
+        rules::Rules::default()
     }
 }
 
-/// Whether a step may turn out to be a wall. Nothing is looked up, so this can run anywhere.
-pub fn may_hold(act: &Act) -> bool {
-    let place = Place {
-        strict: true,
-        ..Place::default()
+const FAILED: &str =
+    "Misty couldn't check whether this loses something, so a person has to look at it.";
+
+/// Why a person has to say yes to this step first, or nothing when it may go on. A guard that fails holds the step.
+pub async fn guard(act: &Act, place: &Place) -> Option<String> {
+    let (text, cwd) = match act {
+        Act::Command { text, cwd } => (text.clone(), cwd.as_deref()),
+        Act::Delete { paths } => (format!("rm -rf -- {}", quoted(paths)), None),
     };
-    guard(act, &place).is_some()
+    nah::holds(&text, cwd.unwrap_or(&place.folder), &place.env, &place.rules())
+        .await
+        .unwrap_or_else(|failed| {
+            tracing::warn!("the guard couldn't check a step: {failed}");
+            Some(FAILED.to_owned())
+        })
+}
+
+/// Each word so that a shell reads it as one.
+fn quoted<'a>(words: impl IntoIterator<Item = &'a String>) -> String {
+    let words = words.into_iter();
+    words
+        .map(|word| format!("'{}'", word.replace('\'', r"'\''")))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn text_of(input: &Value) -> Option<String> {
@@ -109,14 +91,13 @@ fn text_of(input: &Value) -> Option<String> {
         .find_map(|key| match &input[*key] {
             Value::String(text) => Some(text.clone()),
             // A list of arguments, each quoted so that it stays one word.
-            Value::Array(words) => Some(
-                words
+            Value::Array(words) => {
+                let words: Vec<String> = words
                     .iter()
-                    .filter_map(Value::as_str)
-                    .map(|word| format!("'{}'", word.replace('\'', r"'\''")))
-                    .collect::<Vec<_>>()
-                    .join(" "),
-            ),
+                    .filter_map(|word| word.as_str().map(str::to_owned))
+                    .collect();
+                Some(quoted(&words))
+            }
             _ => None,
         })
         .filter(|text| !text.trim().is_empty())
@@ -184,14 +165,6 @@ pub fn act_of(kind: RequestKind, tool: &str, input: &Value) -> Option<Act> {
         text
     };
     Some(Act::Command { text, cwd })
-}
-
-fn home_of(place: &Place) -> Option<PathBuf> {
-    let given = place.env.iter().find(|(name, _)| name == "HOME");
-    given
-        .map(|(_, home)| PathBuf::from(home))
-        .or_else(dirs::home_dir)
-        .filter(|home| home.is_absolute() && home != Path::new("/"))
 }
 
 #[cfg(test)]

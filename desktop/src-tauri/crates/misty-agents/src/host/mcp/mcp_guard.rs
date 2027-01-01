@@ -14,9 +14,6 @@ use crate::engine::approvals::RequestKind;
 use crate::engine::guard::{act_of, guard, Act, Place};
 use crate::tools::ActionSpec;
 
-const CANT_CHECK: &str =
-    "Misty couldn't check whether this loses something, so you have to look at it.";
-
 /// What a call does on this computer that could lose something. `folder` is where the run works.
 fn act(tool: &str, input: &Value, folder: &Path) -> Option<Act> {
     match tool {
@@ -50,24 +47,18 @@ impl HostMcpServer {
         if spec.loses() {
             return Some(format!("{}: this can't be brought back.", spec.title));
         }
-        let mut place = Place::default();
-        place.folders = if config.caller == CallerKind::OrdinaryChat {
-            let given = config.card.allowed_projects.iter();
-            given
-                .filter_map(|folder| std::fs::canonicalize(folder).ok())
-                .collect()
+        let folder = if config.caller == CallerKind::OrdinaryChat {
+            let mut given = config.card.allowed_projects.iter();
+            given.find_map(|folder| std::fs::canonicalize(folder).ok())
         } else {
-            self.command_place(config, "")
-                .into_iter()
-                .map(|(root, _)| root)
-                .collect()
+            self.command_place(config, "").ok().map(|(root, _)| root)
+        }?;
+        let act = act(&spec.full_name(), input, &folder)?;
+        let place = Place {
+            folder,
+            ..Place::default()
         };
-        let act = act(&spec.full_name(), input, place.folders.first()?)?;
-        // It asks Git, which can take a while.
-        match tokio::task::spawn_blocking(move || guard(&act, &place)).await {
-            Ok(found) => found.map(|hold| hold.why),
-            Err(_) => Some(CANT_CHECK.to_owned()),
-        }
+        guard(&act, &place).await
     }
 }
 
@@ -112,17 +103,13 @@ mod tests {
         std::fs::write(repo.join("dirty/till.txt"), "two").unwrap();
 
         let remove = |path: &str, force: bool| json!({ "path": repo.join(path).to_string_lossy(), "force": force });
-        assert_eq!(
-            held(&repo, "worktree.remove", remove("clean", true)).await,
-            None
-        );
         // Git itself refuses this one.
         assert_eq!(
             held(&repo, "worktree.remove", remove("dirty", false)).await,
             None
         );
         let why = held(&repo, "worktree.remove", remove("dirty", true)).await;
-        assert!(why.unwrap().contains("till.txt"));
+        assert!(why.unwrap().contains("worktree"));
 
         let run = |words: &[&str], cwd: &str| json!({ "argv": words, "cwd": cwd });
         let reset = ["git", "reset", "--hard"];

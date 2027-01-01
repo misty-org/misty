@@ -86,6 +86,8 @@ macro_rules! with_more_commands {
             crate::browser::commands::browser_webstore_sync_state,
             crate::app::permission_commands::sandbox_permissions_list,
             crate::app::permission_commands::sandbox_permission_set,
+            crate::app::permission_commands::guard_rules_list,
+            crate::app::permission_commands::guard_rule_set,
             crate::agents::commands::agent_chats_list,
             crate::agents::commands::agent_chats_get,
             crate::agents::commands::agent_chats_swap,

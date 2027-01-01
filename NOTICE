@@ -54,6 +54,9 @@ Under the MIT License (text at the end of this section)
   browser-use (https://github.com/browser-use/browser-use)
     Copyright (c) 2024 Gregor Zunic
     What a browser step changed on a page.
+  nah (https://github.com/manuelschipper/nah)
+    Copyright (c) 2026 Manuel Schipper
+    The guard's program, carried unchanged inside misty-agents. It says which commands would lose something.
   page-agent (https://github.com/alibaba/page-agent)
     Copyright (c) 2026 SimonLuvRamen
     Copyright (c) 2026 Alibaba Group Holding Limited

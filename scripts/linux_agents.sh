@@ -53,6 +53,9 @@ USER misty
 WORKDIR /misty/desktop/src-tauri
 DOCKERFILE
 
+# The container can't write here, so what misty-agents carries has to be there before.
+node "$root/scripts/nahFetch.ts" "$arch-unknown-linux-gnu"
+
 run() {
   docker run --rm --init ${platform[@]+"${platform[@]}"} --volume "$root:/misty:ro" "${volumes[@]}" \
     --cpus "$jobs" --env CARGO_BUILD_JOBS="$jobs" "$@"

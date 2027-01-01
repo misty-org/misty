@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { workerBuild, checkWindowsImage } from "./windowsWorkers.ts";
 
 const tauri = fileURLToPath(new URL("../desktop/src-tauri", import.meta.url));
+const nahFetch = fileURLToPath(new URL("./nahFetch.ts", import.meta.url));
 
 function targetOf(args: string[]): string | undefined {
   for (const [index, arg] of args.entries()) {
@@ -306,6 +307,8 @@ export function buildAgentsProgram(
     // and `misty-desktop` reuse compiled dependencies instead of building everything twice.
     const targetDir = join(root, "target");
     const built = targets.map((target) => {
+      // misty-agents carries the guard's own program.
+      execFileSync(process.execPath, [nahFetch, target], { stdio: "inherit" });
       const build = workerBuild(
         target,
         command(target, release, explicitTarget, includeCefHelper),
