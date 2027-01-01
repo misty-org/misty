@@ -2,8 +2,6 @@ import type { ReactNode } from "react";
 import {
   Badge,
   Button,
-  DialogBody,
-  DialogFooter,
   ListRow,
   Progress,
   RowGroup,
@@ -12,26 +10,21 @@ import {
 import { cliEngineDisplayName, type ImportedSessionResult } from "@api/native/sessionImport";
 
 export function SessionImportResultStep(props: {
-  embedded?: boolean;
   importing: boolean;
   doneCount: number;
   totalCount: number;
   results: readonly ImportedSessionResult[];
   setup: ReactNode;
   setupCount: number;
-  /** Takes back this whole import. Missing when it made nothing. */
-  onUndo?: () => void;
-  undoing: boolean;
   onOpenThread: (conversationId: string) => void;
-  onClose: () => void;
 }) {
   const successes = props.results.filter((item) => item.ok && item.conversationId);
   const failures = props.results.filter((item) => !item.ok);
   const progressPercent =
     props.totalCount > 0 ? Math.round((props.doneCount / props.totalCount) * 100) : 0;
 
-  const body = (
-    <>
+  return (
+    <div className="grid gap-3 py-1">
       {props.importing ? (
         <div className="grid gap-2">
           <Progress value={progressPercent} />
@@ -100,52 +93,6 @@ export function SessionImportResultStep(props: {
         </RowGroup>
       ) : null}
       {props.setup}
-    </>
-  );
-
-  if (props.embedded) {
-    return <div className="grid gap-3 py-1">{body}</div>;
-  }
-
-  return (
-    <>
-      <DialogBody className="grid gap-3 py-1">{body}</DialogBody>
-
-      <DialogFooter
-        start={
-          !props.importing && props.onUndo ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="quiet"
-              disabled={props.undoing}
-              onClick={props.onUndo}
-            >
-              Undo import
-            </Button>
-          ) : undefined
-        }
-      >
-        <Button
-          type="button"
-          size="md"
-          variant="secondary"
-          disabled={props.importing}
-          onClick={props.onClose}
-        >
-          Done
-        </Button>
-        {!props.importing && successes[0]?.conversationId ? (
-          <Button
-            type="button"
-            size="md"
-            variant="primary"
-            onClick={() => props.onOpenThread(successes[0]!.conversationId!)}
-          >
-            Open chat
-          </Button>
-        ) : null}
-      </DialogFooter>
-    </>
+    </div>
   );
 }

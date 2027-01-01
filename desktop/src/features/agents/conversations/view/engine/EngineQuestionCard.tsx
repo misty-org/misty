@@ -2,8 +2,6 @@ import {
   lazy,
   Suspense,
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   type KeyboardEvent,
 } from "react";
@@ -14,11 +12,9 @@ import {
   ChoiceList,
   IconButton,
   Input,
-  QuestionFiles,
   QuestionPanel,
   Text,
 } from "@misty-ui/desktop";
-import { maxMistyDraftAttachments } from "@features/agents/conversations/composer/mistyImageValues";
 import type { ItemOf, Question } from "@misty/agent-kit/turns/turnItemTypes";
 import { questionWaiting } from "@misty/agent-kit/turns/turnView";
 import { desktopOs } from "@shared/platform/desktopOs";
@@ -33,12 +29,6 @@ import { useTurnAnswers } from "@features/agents/turns/turnAnswers";
 import { answerEngineQuestion } from "./engineApi";
 import { forgetQuestionDraft, useQuestionDraft } from "./questionDrafts";
 import { useQuestionProgress } from "./useQuestionProgress";
-import {
-  pickQuestionFile,
-  questionAnswerTooLarge,
-  withQuestionFiles,
-  type QuestionFile,
-} from "./questionFiles";
 
 const QuestionPreview = lazy(() => import("./QuestionPreview"));
 
@@ -54,8 +44,7 @@ function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
   return match ? Number(match[1]) : Number.NaN;
 }
 
-// These documents belong to the private review, so keep them on this question only, never in a
-// draft that can be sent to a shared thread.
+/** The person picked one of the choices, so what they typed waits behind it. */
 function setAside(question: Question, choice: QuestionChoice | undefined) {
   return !question.multiple && Boolean(choice?.picked.length);
 }
@@ -64,12 +53,10 @@ type QuestionProps = {
   runId: string;
   item: ItemOf<"input_request">;
   conversationId?: string;
-  checkRun?: (runId: string) => void;
-  privateFiles?: boolean;
 };
 
 export function EngineQuestionCard(props: QuestionProps) {
-  const { runId, item, privateFiles, checkRun } = props;
+  const { runId, item } = props;
   // Recycled cards must never carry an answer or a pending picker into a new request.
   const key = JSON.stringify([
     runId,
@@ -78,7 +65,6 @@ export function EngineQuestionCard(props: QuestionProps) {
     item.id,
     item.requestId,
     item.questions,
-    Boolean(privateFiles && checkRun && questionWaiting(item)),
   ]);
   return (
     <div data-question-request={key}>
@@ -92,8 +78,6 @@ function QuestionRequest({
   runId,
   item,
   conversationId,
-  checkRun,
-  privateFiles,
 }: QuestionProps & { requestKey: string }) {
   const {
     answerQuestion = answerEngineQuestion,
@@ -113,9 +97,6 @@ function QuestionRequest({
     distinct && item.questions.length > 1,
   );
   const { choices } = draft;
-  const [files, setFiles] = useState(new Map<string, QuestionFile[]>());
-  const [preparing, setPreparing] = useState<string>();
-  const pending = useRef<symbol | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<"answered" | "skipped">();
   const [error, setError] = useState("");
@@ -133,53 +114,14 @@ function QuestionRequest({
     item.answers && typeof item.answers === "object"
       ? (item.answers as Record<string, string | string[] | undefined>)
       : undefined;
-  const busy = sending || preparing !== undefined;
   const progress = useQuestionProgress(
     item.questions,
-    (q) => Boolean(answerOf(q, choices.get(q.question)) || files.get(q.id)?.length),
-    closed || busy,
+    (q) => Boolean(answerOf(q, choices.get(q.question))),
+    closed || sending,
     // What was asked and answered shows whole.
     { page: closed ? null : draft.page, hidden: draft.hidden },
     (next) => change(() => next),
   );
-  const full = Array.from(files.values()).flat().length >= maxMistyDraftAttachments;
-  const canAttach = privateFiles && checkRun && !closed && distinct;
-  useLayoutEffect(
-    () => () => {
-      pending.current = null;
-    },
-    [],
-  );
-
-  const attach = async (question: Question, pasted?: File) => {
-    if (!canAttach || !checkRun || pending.current || busy || full) return;
-    progress.cancel();
-    const slot = Symbol();
-    pending.current = slot;
-    setPreparing(question.id);
-    setError("");
-    try {
-      const file = await pickQuestionFile(() => {
-        if (pending.current !== slot) throw new Error("This request has closed.");
-        checkRun(runId);
-      }, pasted);
-      if (!file || pending.current !== slot) return;
-      const current = files.get(question.id) ?? [];
-      if (current.some(({ name }) => name === file.name))
-        throw new Error("Remove the existing document before attaching one with the same name.");
-      setFiles(new Map(files).set(question.id, [...current, file]));
-      if (!question.multiple) write(question, choices.get(question.question)?.own ?? "");
-    } catch (reason) {
-      if (pending.current === slot)
-        setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      if (pending.current === slot) {
-        pending.current = null;
-        setPreparing(undefined);
-      }
-    }
-  };
-
   const pick = (question: Question, label: string) => {
     change((current) => ({ choices: withPicked(current.choices, question, label) }));
     progress.afterSelection(question);
@@ -190,7 +132,7 @@ function QuestionRequest({
   };
 
   const send = async (skip: boolean) => {
-    if (closed || busy || pending.current || (!skip && (!progress.complete || progress.guided)))
+    if (closed || sending || (!skip && (!progress.complete || progress.guided)))
       return;
     progress.cancel();
     setSending(true);
@@ -199,21 +141,11 @@ function QuestionRequest({
       const answers: EngineAnswers = Object.create(null);
       if (!skip) {
         for (const question of item.questions) {
-          const choice = choices.get(question.question);
-          const answer = withQuestionFiles(
-            answerOf(question, choice),
-            setAside(question, choice) ? undefined : files.get(question.id),
-          );
+          const answer = answerOf(question, choices.get(question.question));
           if (answer) answers[question.question] = answer;
         }
-        if (files.size && questionAnswerTooLarge(answers))
-          throw new Error(
-            "Answers with documents must fit in 64 KiB. Shorten the answer or remove a file.",
-          );
       }
-      checkRun?.(runId);
       await answerQuestion(runId, item.requestId, skip ? null : answers);
-      setFiles(new Map());
       setSent(skip ? "skipped" : "answered");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -225,7 +157,7 @@ function QuestionRequest({
   const { active: first, guided, collapsed } = progress;
   const single = guided || item.questions.length === 1 ? first : undefined;
   const selectOption = (event: KeyboardEvent, question: Question, digit: number) => {
-    if (closed || busy || collapsed || event.defaultPrevented || event.nativeEvent.isComposing)
+    if (closed || sending || collapsed || event.defaultPrevented || event.nativeEvent.isComposing)
       return;
     const option = question.options[digit - 1];
     if (!option || digit > 9) return;
@@ -241,8 +173,6 @@ function QuestionRequest({
   const answers = (question: Question) => {
     const choice = choices.get(question.question);
     const displaced = setAside(question, choice);
-    const documents = files.get(question.id) ?? [];
-    const restorable = displaced && Boolean(choice?.own || documents.length);
     return (
       <>
         {question.options.length ? (
@@ -269,7 +199,7 @@ function QuestionRequest({
             onSelect={(label) => pick(question, label)}
             shortcuts={question === single}
             shortcutPrefix={progress.editing ? (desktopOs() === "macos" ? "⌥" : "Alt+") : undefined}
-            disabled={closed || busy}
+            disabled={closed || sending}
           />
         ) : null}
         {question.options.length && !question.freeText ? null : (
@@ -277,63 +207,27 @@ function QuestionRequest({
             aria-label={`Your own answer: ${question.question}`}
             placeholder={question.options.length ? "Something else" : "Your answer"}
             value={displaced ? "" : (choice?.own ?? "")}
-            disabled={closed || busy}
+            disabled={closed || sending}
             onFocus={() => {
               progress.cancel();
               progress.setEditing(true);
             }}
             onBlur={() => progress.setEditing(false)}
-            onPaste={
-              canAttach && !restorable
-                ? (event) => {
-                    const files = event.clipboardData.files;
-                    if (!files?.length || event.clipboardData.getData("text/plain")) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (files.length > 1 || full)
-                      setError(
-                        full
-                          ? "Remove a document before adding another."
-                          : "Paste one document at a time.",
-                      );
-                    else void attach(question, files[0]);
-                  }
-                : undefined
-            }
             onChange={(event) => write(question, event.target.value)}
             onKeyDown={(event) =>
               selectOption(event, question, answerBoxShortcutDigit(event.nativeEvent))
             }
           />
         )}
-        {!closed && restorable && (
+        {!closed && displaced && choice?.own && (
           <Button
             variant="quiet"
             className="justify-self-start"
-            disabled={busy}
-            onClick={() => write(question, choice?.own ?? "")}
+            disabled={sending}
+            onClick={() => write(question, choice.own)}
           >
-            {documents.length ? "Restore answer with documents" : "Restore typed answer"}
+            Restore typed answer
           </Button>
-        )}
-        {canAttach && !restorable && (!question.options.length || question.freeText) && (
-          <QuestionFiles
-            question={question.question}
-            files={documents}
-            preparing={preparing === question.id}
-            disabled={busy}
-            full={full}
-            onAttach={() => void attach(question)}
-            onRemove={(index) => {
-              progress.cancel();
-              const next = new Map(files);
-              const kept = (files.get(question.id) ?? []).filter((_, i) => i !== index);
-              if (kept.length) next.set(question.id, kept);
-              else next.delete(question.id);
-              setFiles(next);
-              setError("");
-            }}
-          />
         )}
       </>
     );
@@ -362,7 +256,7 @@ function QuestionRequest({
           {!collapsed && distinct && item.questions.length > 1 && (
             <IconButton
               label={guided ? "Show all questions" : "One question at a time"}
-              disabled={busy}
+              disabled={sending}
               onClick={progress.toggleGuide}
             >
               {guided ? <List /> : <ListOrdered />}
@@ -371,7 +265,7 @@ function QuestionRequest({
           <IconButton
             label={collapsed ? "Show question" : "Hide question"}
             aria-expanded={!collapsed}
-            disabled={busy}
+            disabled={sending}
             onClick={progress.toggleCollapse}
           >
             {collapsed ? <ChevronDown /> : <ChevronUp />}
@@ -407,11 +301,11 @@ function QuestionRequest({
             {guided ? (
               <>
                 {progress.index > 0 && (
-                  <BackButton label="Previous question" disabled={busy} onClick={progress.back} />
+                  <BackButton label="Previous question" disabled={sending} onClick={progress.back} />
                 )}
                 <Button
                   variant="primary"
-                  disabled={!progress.canAdvance || busy}
+                  disabled={!progress.canAdvance || sending}
                   onClick={progress.next}
                 >
                   {progress.isLast ? "Review answers" : "Next"}
@@ -420,14 +314,14 @@ function QuestionRequest({
             ) : (
               <Button
                 variant="primary"
-                disabled={!progress.complete || busy}
+                disabled={!progress.complete || sending}
                 onClick={() => void send(false)}
               >
                 Answer
               </Button>
             )}
             {canSkip ? (
-              <Button variant="quiet" disabled={busy} onClick={() => void send(true)}>
+              <Button variant="quiet" disabled={sending} onClick={() => void send(true)}>
                 Skip
               </Button>
             ) : null}

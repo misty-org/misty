@@ -1,15 +1,11 @@
 import type { ServerRequest } from "@misty/core/request";
 import {
-  DEFAULT_DESKTOP_SEVERITIES,
-  deleteHostNotificationPreferences,
-  fetchNotificationPreferences,
-  noticeKindOf,
-  noticeKindOn,
-  normalizeSeverityMap,
-  resolveHostSeverities,
-  saveNotificationPreferences,
-  type NotificationSeverity,
-  type SeverityToggleMap,
+DEFAULT_DESKTOP_SEVERITIES,fetchNotificationPreferences,
+noticeKindOf,
+noticeKindOn,
+normalizeSeverityMap,
+resolveHostSeverities,type NotificationSeverity,
+type SeverityToggleMap
 } from "@misty/live/notices/phoneNotices";
 import { createDeviceSetting } from "@shared/lib/deviceSetting";
 import { useDoNotDisturb } from "@shared/lib/doNotDisturb";
@@ -80,31 +76,5 @@ export async function syncNotificationPreferencesFromServer(
     }));
   } catch {
     // Offline or unauthenticated: local device preferences remain authoritative.
-  }
-}
-
-/** Persists a host's severity map to the server (empty hostDeviceId saves the account default). */
-export async function pushHostNotificationPreferencesToServer(
-  request: ServerRequest,
-  hostDeviceId: string,
-  severities: SeverityToggleMap,
-): Promise<void> {
-  try {
-    await saveNotificationPreferences(request, hostDeviceId, severities);
-  } catch {
-    // Keep local choice even if server sync fails transiently.
-  }
-}
-
-/** Removes a host-specific override on the server so it falls back to defaults. */
-export async function resetHostNotificationPreferencesOnServer(
-  request: ServerRequest,
-  hostDeviceId: string,
-): Promise<void> {
-  if (!hostDeviceId) return;
-  try {
-    await deleteHostNotificationPreferences(request, hostDeviceId);
-  } catch {
-    // Keep local reset even if server sync fails transiently.
   }
 }

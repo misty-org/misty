@@ -29,7 +29,6 @@ export interface McpConfigEntry {
   name: string;
   source: McpConfigSource;
   scope: "user" | "project";
-  workspaceFile: boolean;
   path: string;
   format: "json" | "toml" | "yaml";
   enabled: boolean;
@@ -57,7 +56,11 @@ export interface McpConfigSection {
 }
 
 export type McpRuntimeStatus =
-  "ready" | "no_session" | "session_ended" | "unsupported" | "unavailable";
+  | "ready"
+  | "no_session"
+  | "session_ended"
+  | "unsupported"
+  | "unavailable";
 
 export interface McpRuntimeEntry {
   name: string;
@@ -102,27 +105,6 @@ export type McpErrorCode =
   | "internal";
 
 export type McpProbeStatus = "connected" | "needs_auth" | "failed" | "unsupported";
-
-export interface McpProbePlan {
-  kind: "stdio" | "http" | "unknown";
-  command: string | null;
-  args: string[];
-  cwd: string | null;
-  envKeys: string[];
-  url: string | null;
-  headerKeys: string[];
-  fingerprint: string;
-}
-
-export interface McpProbeResult {
-  status: McpProbeStatus;
-  message: string | null;
-  tools: string[];
-  toolCount: number;
-  serverName: string | null;
-  protocolVersion: string | null;
-  elapsedMs: number;
-}
 
 export interface McpManagedServer {
   id: string;

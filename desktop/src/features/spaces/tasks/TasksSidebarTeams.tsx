@@ -24,7 +24,6 @@ import {
   usePointerReorder,
 } from "@misty-ui/desktop";
 import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
-import { projectRepositoryPort } from "@features/spaces/code-review/projectPorts";
 import { useProjectCheckout } from "@features/spaces/code-review/projectRepositoryStore";
 import { failed } from "./taskErrors";
 import { sameScope, type TaskScope, type TeamPlace } from "./taskScope";
@@ -102,7 +101,7 @@ function TeamRows({
   const has: Partial<Record<TeamPlace, boolean>> = {
     triage: Boolean(setup?.triage),
     cycles: Boolean(setup?.cycle_weeks),
-    repository: Boolean(projectRepositoryPort.maybe()) && Boolean(team.repository_url || checkout),
+    repository: Boolean(team.repository_url || checkout),
   };
   const waiting = setup?.triage
     ? s.data.tasks.filter((task) => task.team_id === team.id && task.status === "triage").length

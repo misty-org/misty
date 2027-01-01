@@ -1,13 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import { GitFork, ScrollText, SquareSlash } from "lucide-react";
 import { SuggestionItem, SuggestionPopup } from "@misty-ui/desktop";
 import { engineCatalog } from "@features/agents/engines/enginesApi";
@@ -21,6 +12,7 @@ import {
 } from "@misty/agent-kit/composer/slashCommands";
 import { askApp } from "@misty/agent-kit/host/appRequests";
 import { parseHostId, parseRemoteFolder } from "@misty/core/project/remoteFolder";
+import { putCaret, useCaretMoves, useMenuChoice, type ComposerPopupMenu } from "./composerMenu";
 
 const EMPTY_CATALOG: EngineCatalog = { commands: [], skills: [] };
 const REMOTE_CATALOG_TTL_MS = 5 * 60_000;
@@ -62,23 +54,9 @@ export interface UseSlashCommandMenuInput {
   builtIn?: readonly BuiltInSlashCommand[];
 }
 
-export interface UseSlashCommandMenuResult {
-  popup: ReactNode;
-  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-}
-
-function nextSelectableIndex(
-  items: readonly SlashMenuItem[],
-  start: number,
-  direction: 1 | -1,
-): number {
-  if (!items.length) return 0;
-  for (let step = 1; step <= items.length; step += 1) {
-    const candidate = (start + direction * step + items.length) % items.length;
-    if (!items[candidate]?.disabled) return candidate;
-  }
-  return start;
-}
+const slashKey = (at: ReturnType<typeof detectSlashTrigger>) =>
+  at ? `${at.kind}:${at.rangeStart}:${at.query}` : null;
+const slashKeyAt = (text: string, caret: number) => slashKey(detectSlashTrigger(text, caret));
 
 function iconForSlashItem(item: SlashMenuItem) {
   if (item.type === "skill") return ScrollText;
@@ -98,42 +76,20 @@ export function useSlashCommandMenu({
   workspaceId,
   disabled = false,
   builtIn,
-}: UseSlashCommandMenuInput): UseSlashCommandMenuResult {
+}: UseSlashCommandMenuInput): ComposerPopupMenu {
   const [catalog, setCatalog] = useState<EngineCatalog>(EMPTY_CATALOG);
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [caretTick, setCaretTick] = useState(0);
 
   const remote = useMemo(() => parseHostId(hostId) ?? parseRemoteFolder(folder), [folder, hostId]);
 
-  const trigger = useMemo(() => {
-    void caretTick;
-    if (disabled) return null;
-    const caret = textareaRef.current?.selectionStart ?? value.length;
-    return detectSlashTrigger(value, caret);
-  }, [caretTick, disabled, textareaRef, value]);
+  const caret = textareaRef.current?.selectionStart ?? value.length;
+  const trigger = useMemo(
+    () => (disabled ? null : detectSlashTrigger(value, caret)),
+    [caret, disabled, value],
+  );
+  const triggerKey = slashKey(trigger);
+  useCaretMoves(textareaRef, disabled, triggerKey, slashKeyAt);
 
-  const triggerKey = trigger ? `${trigger.kind}:${trigger.rangeStart}:${trigger.query}` : null;
-  const triggerKeyRef = useRef(triggerKey);
-  triggerKeyRef.current = triggerKey;
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el || disabled) return;
-    const bump = () => {
-      const next = detectSlashTrigger(el.value, el.selectionStart ?? el.value.length);
-      const nextKey = next ? `${next.kind}:${next.rangeStart}:${next.query}` : null;
-      if (nextKey !== triggerKeyRef.current) setCaretTick((tick) => tick + 1);
-    };
-    el.addEventListener("keyup", bump);
-    el.addEventListener("click", bump);
-    el.addEventListener("select", bump);
-    return () => {
-      el.removeEventListener("keyup", bump);
-      el.removeEventListener("click", bump);
-      el.removeEventListener("select", bump);
-    };
-  }, [disabled, textareaRef]);
   useEffect(() => {
     if (!engine) {
       setCatalog(EMPTY_CATALOG);
@@ -171,13 +127,6 @@ export function useSlashCommandMenu({
     });
   }, [builtIn, catalog, engine, isDismissed, trigger]);
 
-  useEffect(() => {
-    const firstEnabled = items.findIndex((item) => !item.disabled);
-    setActiveIndex(firstEnabled >= 0 ? firstEnabled : 0);
-  }, [items, triggerKey]);
-
-  const safeIndex = items.length > 0 ? Math.min(activeIndex, items.length - 1) : 0;
-
   const selectItem = useCallback(
     (item: SlashMenuItem) => {
       if (!trigger || item.disabled) return;
@@ -192,44 +141,17 @@ export function useSlashCommandMenu({
       const next = applySlashSelection(value, trigger, item);
       onChange(next.text);
       setDismissedKey(null);
-      requestAnimationFrame(() => {
-        const el = textareaRef.current;
-        if (!el) return;
-        el.focus();
-        el.setSelectionRange(next.cursor, next.cursor);
-      });
+      putCaret(textareaRef, next.cursor);
     },
     [onChange, textareaRef, trigger, value],
   );
 
-  const onKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (!trigger || isDismissed || items.length === 0) return;
-
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setDismissedKey(triggerKey);
-        return;
-      }
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        setActiveIndex((prev) => nextSelectableIndex(items, prev, 1));
-        return;
-      }
-      if (event.key === "ArrowUp") {
-        event.preventDefault();
-        setActiveIndex((prev) => nextSelectableIndex(items, prev, -1));
-        return;
-      }
-      if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey)) {
-        const selected = items[safeIndex];
-        if (!selected || selected.disabled) return;
-        event.preventDefault();
-        selectItem(selected);
-      }
-    },
-    [isDismissed, items, safeIndex, selectItem, trigger, triggerKey],
-  );
+  const { index, pick, onKeyDown } = useMenuChoice({
+    items,
+    restartOn: items,
+    onChoose: selectItem,
+    onClose: () => setDismissedKey(triggerKey),
+  });
 
   const popup =
     trigger && !isDismissed && items.length > 0 ? (
@@ -238,17 +160,17 @@ export function useSlashCommandMenu({
         aria-label={trigger.kind === "skill" ? "Skills and commands" : "Commands and skills"}
         followSelection
       >
-        {items.map((item, index) => (
+        {items.map((item, at) => (
           <SuggestionItem
             key={item.id}
             icon={iconForSlashItem(item)}
             label={item.label}
             detail={item.disabled ? (item.disabledReason ?? item.description) : item.description}
-            selected={!item.disabled && index === safeIndex}
+            selected={!item.disabled && at === index}
             aria-disabled={item.disabled || undefined}
             className={item.disabled ? "pointer-events-none opacity-50" : undefined}
             onPointerMove={() => {
-              if (!item.disabled && index !== safeIndex) setActiveIndex(index);
+              if (!item.disabled && at !== index) pick(at);
             }}
             onPointerDown={() => selectItem(item)}
           />

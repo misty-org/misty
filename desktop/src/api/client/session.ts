@@ -2,7 +2,6 @@ interface APISessionProvider {
   isTransitioning: () => boolean;
   readGeneration: () => number;
   readToken: (path?: string) => Promise<string | null>;
-  requestCredentials?: () => RequestCredentials;
   isSignedOut?: () => boolean;
   readAccountId?: () => string;
 }
@@ -37,10 +36,6 @@ export function readAPIAccountId(): string {
 
 export function isAPISignedOut(): boolean {
   return provider.isSignedOut?.() ?? false;
-}
-
-export function apiRequestCredentials(): RequestCredentials {
-  return provider.requestCredentials?.() ?? "include";
 }
 
 export function notifyAPISessionInvalid(): void {

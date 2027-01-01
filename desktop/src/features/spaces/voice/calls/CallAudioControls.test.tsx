@@ -94,7 +94,7 @@ it("drives the live call's audio while a call is on", () => {
     pickDevice: vi.fn(),
   };
   useCallStore.setState({ audio: live });
-  render(<CallAudioControls quiet />);
+  render(<CallAudioControls />);
   fireEvent.click(screen.getByRole("button", { name: "Unmute" }));
   fireEvent.click(screen.getByRole("button", { name: "Undeafen" }));
   expect(live.toggleMic).toHaveBeenCalled();
@@ -105,7 +105,7 @@ it("drives the live call's audio while a call is on", () => {
 it("toggles directly on the rail and keeps device selection on right click and Shift+F10", async () => {
   render(
     <RailAudioControls>
-      <CallAudioControls quiet />
+      <CallAudioControls />
     </RailAudioControls>,
   );
   expect(screen.getAllByRole("button")).toHaveLength(2);
@@ -124,24 +124,14 @@ it("toggles directly on the rail and keeps device selection on right click and S
   expect(useSavedCallAudio.getState().value).toEqual({ muted: true, deafened: true });
 });
 
-it("orders Mute before Deafen by default and flips them when reversed", () => {
+it("puts Mute before Deafen", () => {
   render(
     <RailAudioControls>
-      <CallAudioControls quiet />
+      <CallAudioControls />
     </RailAudioControls>,
   );
   expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
     "Mute",
     "Deafen",
-  ]);
-  cleanup();
-  render(
-    <RailAudioControls>
-      <CallAudioControls quiet reverse />
-    </RailAudioControls>,
-  );
-  expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-    "Deafen",
-    "Mute",
   ]);
 });

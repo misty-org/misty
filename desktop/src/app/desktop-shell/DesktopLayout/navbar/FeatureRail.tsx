@@ -135,7 +135,7 @@ export function FeatureRail({
         <NowPlayingButton side={inward} onOpen={onOpen} />
       </div>
       <RailAudioControls call={callSlot}>
-        <CallAudioControls quiet />
+        <CallAudioControls />
       </RailAudioControls>
       {accountSlot}
     </div>

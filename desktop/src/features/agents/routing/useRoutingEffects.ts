@@ -11,7 +11,7 @@ import { turnLimits } from "@features/agents/runs/local-run/turnLimits";
 import { useTurnItemsStore } from "@features/agents/turns/turnItemsStore";
 import { accountProfilesAPI, type AccountProfileView } from "@api/native/accountProfiles";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import { consumeLimitWait, type PersistedLimitWait } from "./limitWaitStore";
+import { takeLimitWait, type PersistedLimitWait } from "./limitWaitStore";
 import {
   classifyTurnFailure,
   evaluateSwitchBack,
@@ -60,14 +60,7 @@ function failureTextFromTurn(turn: ConversationTurn): string {
   return "";
 }
 
-function makeCountdownId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `route-${crypto.randomUUID().slice(0, 8)}`;
-  }
-  return `route-${Date.now().toString(36)}`;
-}
-
-/** Observes newly failed turns in a thread and arms the 15-second cancel countdown (CHAT-05). */
+/** Observes newly failed turns in a thread and arms the 15-second cancel countdown. */
 export function useAutoRoutingTrigger(input: {
   conversationId: string;
   working: boolean;
@@ -211,10 +204,7 @@ export function useAutoRoutingTrigger(input: {
         if (triedSet.size > 1 || classified.isRateLimit) {
           useRoutingRuntimeStore.getState().setExhausted(conversationId, {
             runId: latestRun.run.id,
-            problemLabel: classified.label,
-            reason: classified.summary,
             attempts,
-            atMs: Date.now(),
           });
           notify({
             tone: "error",
@@ -227,8 +217,6 @@ export function useAutoRoutingTrigger(input: {
       const now = Date.now();
       const durationMs = Math.max(5, config.countdownSeconds) * 1000;
       useRoutingRuntimeStore.getState().setCountdown(conversationId, {
-        id: makeCountdownId(),
-        conversationId,
         runId: latestRun.run.id,
         prompt,
         problem: classified.kind,
@@ -237,12 +225,10 @@ export function useAutoRoutingTrigger(input: {
         from: currentTuple,
         action: plan.chosen,
         originalResetAtMs: classified.resetAtMs,
-        startedAtMs: now,
         durationMs,
         deadlineMs: now + durationMs,
         pausedRemainingMs: null,
         executing: false,
-        attempts,
       });
     })();
 
@@ -311,7 +297,7 @@ export function usePersistedWaitRunner(input: {
     // If native core_runner already fired resume_after_limit for this failed run, clear the
     // persisted wait immediately so we never dispatch a duplicate turn.
     if (failedRunId && nativeResumedRunIds.has(failedRunId)) {
-      consumeLimitWait(limitWait.conversationId, limitWait.id);
+      takeLimitWait(limitWait.conversationId, limitWait.id);
       return;
     }
 
@@ -321,7 +307,7 @@ export function usePersistedWaitRunner(input: {
         const sourceRunId = event.payload?.runId;
         noteNativeLimitResume(sourceRunId);
         if (active && failedRunId && sourceRunId === failedRunId) {
-          consumeLimitWait(limitWait.conversationId, limitWait.id);
+          takeLimitWait(limitWait.conversationId, limitWait.id);
         }
       })
         .then((fn) => {
@@ -341,7 +327,7 @@ export function usePersistedWaitRunner(input: {
     const check = () => {
       if (!active) return;
       if (failedRunId && nativeResumedRunIds.has(failedRunId)) {
-        consumeLimitWait(limitWait.conversationId, limitWait.id);
+        takeLimitWait(limitWait.conversationId, limitWait.id);
         return;
       }
       if (Date.now() >= effectiveResumeAtMs) {

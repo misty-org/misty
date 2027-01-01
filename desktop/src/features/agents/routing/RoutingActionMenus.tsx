@@ -197,7 +197,6 @@ export function SwitchTargetMenu({
                 {
                   engine: routing.engine,
                   profileId: profile.id,
-                  profileLabel: profile.label,
                 },
                 prompt,
               );
@@ -261,7 +260,7 @@ export function SwitchTargetMenu({
 
 /**
  * Shared "Wait until reset" button or duration picker (up to 7 days) + per-chat "Wait it out here"
- * toggle for rate-limited failed turns (CHAT-06 / CHAT-07).
+ * toggle for rate-limited failed turns.
  */
 export function WaitForResetControl({
   routing,

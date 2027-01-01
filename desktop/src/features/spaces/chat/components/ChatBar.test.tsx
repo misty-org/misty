@@ -62,9 +62,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the chat's bar", () => {
-  function bar(extra: Partial<Parameters<typeof useChatBar>[0]> = {}) {
+  function bar() {
     return renderHook(() =>
-      useChatBar({ spaceId: "sp", conversationId: "c", muteId: "sp/c", ...extra }),
+      useChatBar({ spaceId: "sp", conversationId: "c", muteId: "sp/c" }),
     );
   }
   const item = (result: { current: ReturnType<typeof useChatBar> }, id: string) =>
@@ -86,8 +86,8 @@ describe("the chat's bar", () => {
   });
 
   it("hides and shows the members, remembering the choice", () => {
-    const { result } = bar({ side: { label: "Profile", icon: (() => null) as never } });
-    expect(item(result, "side").label).toBe("Profile");
+    const { result } = bar();
+    expect(item(result, "side").label).toBe("Members");
     expect(item(result, "side").pressed).toBe(true);
     act(() => item(result, "side").onSelect?.());
     expect(useChatSidebarPreferences.getState().value.hideMembers).toBe(true);

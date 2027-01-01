@@ -16,7 +16,7 @@ import {
   TurnAnswersContext,
   type TurnAnswers,
 } from "@features/agents/transcript";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
@@ -82,7 +82,7 @@ export function SharedBuildChatView({
   const [copyOpen, setCopyOpen] = useState(false);
 
   const chat = data?.chat;
-  useWorkspaceViewTitleSafe(tabId, chat?.title ?? "Shared chat");
+  useWorkspaceViewTitle(tabId, chat?.title ?? "Shared chat");
 
   const sharedTurns = useMemo(
     () => (chat && data ? sharedBuildTurnsAsSharedTurns(chat, data.turns) : []),

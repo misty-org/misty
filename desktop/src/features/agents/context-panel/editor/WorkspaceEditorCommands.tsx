@@ -13,11 +13,7 @@ import {
   type WorkspaceChangeSnapshot,
 } from "@misty-ui/desktop";
 import { IS_MAC } from "./editorPaneSetup";
-import {
-  editorPoint,
-  revealPoint,
-  type WorkspaceEditorBinding,
-} from "./workspaceEditorNavigation";
+import { editorPoint, revealPoint, type WorkspaceEditorBinding } from "./workspaceEditorNavigation";
 import {
   copyEditorContext,
   installWorkspaceEditorActions,

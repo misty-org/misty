@@ -302,7 +302,6 @@ export function WorkspaceSessionView({
                 conversationId={effectiveConversationId}
                 workspaceId={workspaceId}
                 account={viewerUserId}
-                title={name}
                 spaceId={registrySession?.linkedSpaceId || spaceId || undefined}
                 engine={engine}
                 agentId={profile.id}

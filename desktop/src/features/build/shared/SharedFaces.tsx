@@ -30,13 +30,8 @@ export function SharedFace({
 }
 
 /** Everyone in a shared workspace, on its row in the sidebar. */
-export function MemberFaces({
-  workspace,
-  most = 3,
-}: {
-  workspace: SharedWorkspace;
-  most?: number;
-}) {
+export function MemberFaces({ workspace }: { workspace: SharedWorkspace }) {
+  const most = 3;
   const { nameOf } = useSpacePeople(workspace.space_id);
   const { members, online } = workspace;
   if (!members.length) return null;

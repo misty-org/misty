@@ -50,7 +50,6 @@ export function BuildSidebarOverlays({
       <RemoteFolderDialog account={account} />
       {startFrom ? (
         <StartFromPullRequestDialog
-          open
           account={account}
           scope={scope}
           repo={startFrom}

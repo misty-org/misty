@@ -1,4 +1,3 @@
-import type { SpaceAttentionMark } from "@app/shell/shellNavigationPort";
 import { Layers, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
@@ -89,7 +88,7 @@ export function SpaceSwitcher({
   variant?: "rail" | "bar";
   value?: string | null;
   onSelect: (spaceId: string | null) => void;
-  counts: { total: number; bySpace: Map<string, SpaceAttentionMark> };
+  counts: { total: number; bySpace: Map<string, { count: number; state?: "waiting" | "working" | "results" }> };
 }) {
   const open = useSpaceSwitcher((state) => state.open);
   const setOpen = useSpaceSwitcher((state) => state.setOpen);
@@ -183,7 +182,7 @@ export function SpaceSwitcher({
               faceEditLabel="Change picture"
             />
             <ProfileCardName name={name} line={memberLine(space.member_count)} />
-            <SpaceSettingsItems space={space} onDialog={controls.onDialog} card />
+            <SpaceSettingsItems space={space} onDialog={controls.onDialog} />
           </>
         ) : null}
         <ProfileCardGroup scroll>

@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { History } from "lucide-react";
-import { Button, Disclosure, SettingsRow, SettingsSection, Text } from "@misty-ui/desktop";
+import { Button,SettingsRow,SettingsSection,Text } from "@misty-ui/desktop";
 import type { PermitPlace } from "@misty/live/permissions/pageRules";
 import { PermissionHistoryDrawer } from "@features/spaces/team-environment";
 import type { TeamHistoryPage } from "@features/spaces/team-environment";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import { AutoPolicySection } from "./AutoPolicySection";
 import { PlaceRuleRows } from "./RuleRows";
 import { usePermits } from "./usePermits";
 
@@ -19,13 +18,10 @@ export function PlaceRules({
   spaceId,
   kind,
   placeId,
-  repoFolder,
 }: {
   spaceId: string;
   kind: PermitPlace["kind"];
   placeId: string;
-  /** Optional linked local repository path to edit `.misty/auto-policy.md` alongside place rules. */
-  repoFolder?: string;
 }) {
   const { permits, load, change, remember } = usePermits(spaceId);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -54,11 +50,6 @@ export function PlaceRules({
           </SettingsRow>
         ) : null}
         {kind === "workspace" && native ? (
-          repoFolder ? (
-            <Disclosure kind="row" title="Repository Auto policy (.misty/auto-policy.md)">
-              <AutoPolicySection activeRepoFolder={repoFolder} includeDecisionLog={false} />
-            </Disclosure>
-          ) : (
             <SettingsRow
               label="Plain-word Auto rules"
               description="Repository restrictions in .misty/auto-policy.md layer with your personal Auto rules; stricter rules always win."
@@ -67,7 +58,6 @@ export function PlaceRules({
                 Per repo
               </Text>
             </SettingsRow>
-          )
         ) : null}
         {spaceId ? (
           <PermissionHistoryDrawer

@@ -7,17 +7,6 @@ interface TextOp {
   text: string;
 }
 
-function transformInsert(incoming: TextOp, against: TextOp): TextOp {
-  if (against.pos <= incoming.pos) {
-    return { pos: incoming.pos + against.text.length, text: incoming.text };
-  }
-  return incoming;
-}
-
-function applyInsert(doc: string, op: TextOp): string {
-  return doc.slice(0, op.pos) + op.text + doc.slice(op.pos);
-}
-
 function createFakeOpLogHub(options: { autoAck?: boolean } = {}): {
   transport: Transport;
   dropAll: (code?: number, reason?: string) => void;
@@ -89,48 +78,29 @@ function createFakeOpLogHub(options: { autoAck?: boolean } = {}): {
 }
 
 describe("openOtRoom", () => {
-  it("converges two peers applying concurrent insertions via deterministic rebase", async () => {
+  it("sends each change to everyone else in the room", async () => {
     const { transport } = createFakeOpLogHub();
-    let docA = "hello";
-    let docB = "hello";
-
-    const roomA = openOtRoom<TextOp>({
-      transport,
-      space: "sp_1",
-      fileId: "art_1",
-      participant: "human",
-      transform: transformInsert,
-      onRemoteOp: (op) => {
-        docA = applyInsert(docA, op);
-      },
-    });
-    const roomB = openOtRoom<TextOp>({
-      transport,
-      space: "sp_1",
-      fileId: "art_1",
-      participant: "agent_claude",
-      agent: { id: "ag_claude", name: "Claude" },
-      transform: transformInsert,
-      onRemoteOp: (op) => {
-        docB = applyInsert(docB, op);
-      },
-    });
-
-    await Promise.all([roomA.synced, roomB.synced]);
-
-    const opA: TextOp = { pos: 0, text: "[A]" };
-    const opB: TextOp = { pos: 5, text: "[B]" };
-    docA = applyInsert(docA, opA);
-    docB = applyInsert(docB, opB);
-
-    const [seqA, seqB] = await Promise.all([roomA.sendOp(opA), roomB.sendOp(opB)]);
-    expect(seqA).toBe(1);
-    expect(seqB).toBe(2);
-    expect(docA).toBe("[A]hello[B]");
-    expect(docB).toBe("[A]hello[B]");
-
-    roomA.close();
-    roomB.close();
+    const join = async (participant: string) => {
+      const got: TextOp[] = [];
+      const room = openOtRoom<TextOp>({
+        transport,
+        space: "sp_1",
+        fileId: "art_1",
+        participant,
+        onRemoteOp: (op) => got.push(op),
+      });
+      await room.synced;
+      return { got, room };
+    };
+    const one = await join("human");
+    const two = await join("agent_claude");
+    const first = { pos: 0, text: "[A]" };
+    const second = { pos: 5, text: "[B]" };
+    expect(await Promise.all([one.room.sendOp(first), two.room.sendOp(second)])).toEqual([1, 2]);
+    expect(one.got).toEqual([second]);
+    expect(two.got).toEqual([first]);
+    one.room.close();
+    two.room.close();
   });
 
   it("rejects inflight, queued, and subsequent sendOp calls immediately on close()", async () => {
@@ -140,7 +110,6 @@ describe("openOtRoom", () => {
       space: "sp_1",
       fileId: "art_1",
       participant: "agent",
-      transform: transformInsert,
     });
     await room.synced;
 
@@ -161,7 +130,6 @@ describe("openOtRoom", () => {
       space: "sp_1",
       fileId: "art_1",
       participant: "agent",
-      transform: transformInsert,
     });
     await room.synced;
 
@@ -182,7 +150,6 @@ describe("openOtRoom", () => {
       space: "sp_1",
       fileId: "art_1",
       participant: "agent",
-      transform: transformInsert,
     });
     const syncedPromise = room.synced;
     room.close();

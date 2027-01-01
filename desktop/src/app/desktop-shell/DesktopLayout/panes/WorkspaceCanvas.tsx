@@ -27,7 +27,6 @@ import {
   workspaceTabsById,
 } from "@app/windows";
 import type { DockSplitDirection } from "@app/windows";
-import type { NativeDomainHandler } from "@misty/agent-kit";
 import {
   lazy,
   Suspense,
@@ -75,12 +74,7 @@ const BuddyPanel = lazy(() =>
   })),
 );
 
-const SpaceToolHost = lazy(() =>
-  import("@features/spaces/rooms/SpaceToolHost").then((m) => ({ default: m.SpaceToolHost })),
-);
-
-// React's compiler leaves a component with an import() in it as it is, so this stays out here.
-const loadBuildTools = () => import("@features/build/buildDomainHandler");
+const WindowToolsHost = lazy(() => import("@app/desktop-shell/window-tools/WindowToolsHost"));
 
 export function WorkspaceCanvas(props: {
   tabPosition?: TabSide;
@@ -194,17 +188,6 @@ export function WorkspaceCanvas(props: {
   const { user } = useAuth();
   const windowSpace = useWindowSpace();
   const navigation = useShellNavigation(openTab);
-  const buildScopeRef = useRef(navigation.scope);
-  useLayoutEffect(() => {
-    buildScopeRef.current = navigation.scope;
-  }, [navigation.scope]);
-  const buildToolHandler = useMemo<NativeDomainHandler>(
-    () => async (action, input, context) => {
-      const { createBuildDomainHandler } = await loadBuildTools();
-      return createBuildDomainHandler(() => buildScopeRef.current)(action, input, context);
-    },
-    [],
-  );
   useSpaceMentionCounting();
   // Only these use the window's sidebar. The other pages have a layout of their own.
   const hideSidebar = ![
@@ -335,7 +318,6 @@ export function WorkspaceCanvas(props: {
               onOpen={openTab}
             />
           }
-          footer={null}
         >
           {!hideSidebar && (
             <WorkspaceSidebar
@@ -419,7 +401,7 @@ export function WorkspaceCanvas(props: {
       </BottomBarModeContext.Provider>
       <ContentBackdropLayer side={side} isStartPage={isStartPage} />
       <Suspense fallback={null}>
-        <SpaceToolHost spaceId={windowSpace?.id} buildHandler={buildToolHandler} />
+        <WindowToolsHost spaceId={windowSpace?.id} buildScope={navigation.scope} />
       </Suspense>
       <PromptLinkHost account={user?.id} spaceId={windowSpace?.id} />
       <PaneSwapMode />

@@ -24,6 +24,7 @@ export {
   requestBrowserWebviewLayoutByRuntimeId,
   showAdoptedBrowserPage,
 } from "./webviews/browserRuntime";
+export { watchHostBounds } from "./webviews/watchHostBounds";
 export { pageLabel } from "./webviews/pageLabel";
 export { prewarmTurn, shownPageBox, whenPageHostShown } from "./webviews/pagePrewarm";
 export {

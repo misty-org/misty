@@ -5,13 +5,7 @@ import {
   FaceStack,
   FramedBar,
   FramedPage,
-  ListRow,
   PlacedIn,
-  Popover,
-  PopoverBody,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTrigger,
   RenameItemDialog,
   RowActions,
   SidePanel,
@@ -69,86 +63,26 @@ function RoomName({ name, onRename }: { name: string; onRename?(name: string): P
   );
 }
 
-export function RoomPresence({
-  spaceId,
-  people,
-  followingKey,
-  onFollow,
-}: {
-  spaceId: string;
-  people: RoomPerson[];
-  followingKey?: string | null;
-  onFollow?(person: RoomPerson): void;
-}) {
+export function RoomPresence({ spaceId, people }: { spaceId: string; people: RoomPerson[] }) {
   const known = useTaskPeople(spaceId);
-  const [open, setOpen] = useState(false);
   if (!people.length) return null;
-  const byKey = new Map(people.map((p) => [p.key, p]));
-  const stack = (
+  return (
     <FaceStack
-      people={people.map((person) => {
-        const following = followingKey === person.key;
-        const tip = onFollow
-          ? following
-            ? `Following ${person.name}, click to stop`
-            : `${person.name}, click to follow`
-          : person.name;
-        return {
-          id: person.key,
-          name: tip,
-          face: (
-            <TaskPersonFace
-              {...(person.userId ? { userId: person.userId } : {})}
-              {...(person.agentId ? { agentId: person.agentId } : {})}
-              people={known}
-              size="sm"
-            />
-          ),
-        };
-      })}
+      people={people.map((person) => ({
+        id: person.key,
+        name: person.name,
+        face: (
+          <TaskPersonFace
+            {...(person.userId ? { userId: person.userId } : {})}
+            {...(person.agentId ? { agentId: person.agentId } : {})}
+            people={known}
+            size="sm"
+          />
+        ),
+      }))}
       label={`${people.length} here`}
-      onSelect={
-        onFollow
-          ? (id) => {
-              const found = byKey.get(id);
-              if (found) onFollow(found);
-            }
-          : undefined
-      }
       most={6}
     />
-  );
-  if (!onFollow || people.length <= 6) return stack;
-  return (
-    <div className="flex items-center gap-1">
-      {stack}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button variant="quiet" size="sm" aria-label="People here">
-            {`+${people.length - 6}`}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent kind="panel" size="sm" align="end">
-          <PopoverHeader title="People here" />
-          <PopoverBody>
-            <div className="grid gap-1">
-              {people.map((person) => (
-                <ListRow
-                  key={person.key}
-                  label={person.name}
-                  description={followingKey === person.key ? "Following" : "Editing"}
-                  selected={followingKey === person.key}
-                  onOpen={() => {
-                    onFollow(person);
-                    setOpen(false);
-                  }}
-                />
-              ))}
-            </div>
-          </PopoverBody>
-        </PopoverContent>
-      </Popover>
-    </div>
   );
 }
 
@@ -176,8 +110,6 @@ export function RoomFrame(props: {
   item?: Artifact;
   onRename?(name: string): Promise<void>;
   people: RoomPerson[];
-  followingKey?: string | null;
-  onFollow?(person: RoomPerson): void;
   tools?: ReactNode;
   /** Its own rows in the menu of what one can do with it. */
   menu?(): ReactNode;
@@ -199,12 +131,7 @@ export function RoomFrame(props: {
   }, [rows]);
   const tools = (
     <>
-      <RoomPresence
-        spaceId={props.spaceId}
-        people={props.people}
-        followingKey={props.followingKey}
-        onFollow={props.onFollow}
-      />
+      <RoomPresence spaceId={props.spaceId} people={props.people} />
       {props.tools}
     </>
   );

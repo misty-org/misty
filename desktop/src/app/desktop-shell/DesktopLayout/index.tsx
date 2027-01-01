@@ -183,7 +183,6 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
   const stripAccount = !isAuthRoute ? (
     <>
       <AccountIsland
-        inRail
         open={accountMenuOpen}
         onOpenChange={(open) => {
           if (open) {

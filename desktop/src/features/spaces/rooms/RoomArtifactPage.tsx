@@ -1,35 +1,16 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { EmptyState, PaneLoading } from "@misty-ui/desktop";
 import { useWorkspaceViewTitle } from "@app/windows";
 import { artifactsAPI } from "@features/spaces/api/artifacts";
-import { announceArtifact, onArtifactChange } from "@features/spaces/artifacts/artifactEvents";
+import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
 import {
   getPendingArtifact,
   isPendingArtifactId,
-  peekArtifact,
 } from "@features/spaces/artifacts/artifactHandoff";
 import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
+import { useOpenArtifact } from "@features/spaces/artifacts/useOpenArtifact";
 import { roomKinds, type RoomKind } from "./roomKinds";
 import { roomTitle } from "./RoomBar";
-
-type Opened =
-  | { state: "loading" }
-  | { state: "failed"; error: string }
-  | { state: "ready"; artifact: Artifact };
-
-function initialOpened(spaceId: string, artifactId: string, kind: RoomKind): Opened {
-  const pending = getPendingArtifact(artifactId);
-  if (pending) {
-    if (pending.resolved) return { state: "ready", artifact: pending.resolved };
-    if (pending.error) return { state: "failed", error: pending.error };
-    if (kind === "sheets" || kind === "slides")
-      return { state: "ready", artifact: pending.placeholder };
-    return { state: "loading" };
-  }
-  const cached = peekArtifact(spaceId, artifactId);
-  if (cached) return { state: "ready", artifact: cached };
-  return { state: "loading" };
-}
 
 export function RoomArtifactPage(props: {
   spaceId: string;
@@ -40,8 +21,12 @@ export function RoomArtifactPage(props: {
 }) {
   const { spaceId, artifactId, kind, workspaceTabId, render } = props;
   const info = roomKinds[kind];
-  const [opened, setOpened] = useState<Opened>(() => initialOpened(spaceId, artifactId, kind));
-  const [round, setRound] = useState(0);
+  const { opened, show, retry } = useOpenArtifact(
+    spaceId,
+    artifactId,
+    info.noun,
+    kind === "sheets" || kind === "slides",
+  );
   const pendingMeta = getPendingArtifact(artifactId);
   const title =
     opened.state === "ready"
@@ -51,92 +36,13 @@ export function RoomArtifactPage(props: {
         : info.name;
   useWorkspaceViewTitle(workspaceTabId, title);
 
-  useEffect(() => {
-    let current = true;
-    const pending = getPendingArtifact(artifactId);
-    if (pending) {
-      if (pending.resolved) {
-        setOpened({ state: "ready", artifact: pending.resolved });
-        return;
-      }
-      if (pending.error) {
-        setOpened({ state: "failed", error: pending.error });
-        return;
-      }
-      if (kind === "sheets" || kind === "slides") {
-        setOpened({ state: "ready", artifact: pending.placeholder });
-      } else {
-        setOpened({ state: "loading" });
-      }
-      void pending.promise.then(
-        (artifact) => {
-          if (current) setOpened({ state: "ready", artifact });
-        },
-        (cause: unknown) => {
-          if (current)
-            setOpened({
-              state: "failed",
-              error:
-                cause instanceof Error && cause.message
-                  ? cause.message
-                  : `The ${info.noun} couldn't be created.`,
-            });
-        },
-      );
-      return () => {
-        current = false;
-      };
-    }
-
-    const cached = round === 0 ? peekArtifact(spaceId, artifactId) : null;
-    if (cached) {
-      setOpened({ state: "ready", artifact: cached });
-      return;
-    }
-
-    setOpened({ state: "loading" });
-    artifactsAPI.get(spaceId, artifactId).then(
-      (artifact) => {
-        if (!current) return;
-        setOpened({ state: "ready", artifact });
-      },
-      (cause: unknown) => {
-        if (current)
-          setOpened({
-            state: "failed",
-            error:
-              cause instanceof Error && cause.message
-                ? cause.message
-                : `The ${info.noun} couldn't open.`,
-          });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [spaceId, artifactId, round, info.noun, kind]);
-
-  // Renamed, moved or shared while it is open.
-  useEffect(
-    () =>
-      onArtifactChange((change) => {
-        if (change.kind !== "changed" || change.spaceId !== spaceId) return;
-        setOpened((now) =>
-          now.state === "ready" && now.artifact.id === change.artifact.id
-            ? { state: "ready", artifact: change.artifact }
-            : now,
-        );
-      }),
-    [spaceId],
-  );
-
   if (opened.state !== "ready")
     return (
       <PaneLoading
         label={`Opening the ${info.noun}`}
         what={`the ${info.noun}`}
         error={opened.state === "failed" ? opened.error : null}
-        onRetry={() => setRound((value) => value + 1)}
+        onRetry={retry}
       />
     );
   if (!info.opens(opened.artifact.name))
@@ -148,6 +54,6 @@ export function RoomArtifactPage(props: {
     if (!target) return;
     const renamed = await artifactsAPI.rename(spaceId, target.id, name);
     announceArtifact(renamed);
-    setOpened({ state: "ready", artifact: renamed });
+    show(renamed);
   });
 }

@@ -83,7 +83,6 @@ function Row(props: {
   nested?: boolean;
   depth?: number;
   detail?: string;
-  onOpen?(): void;
 }) {
   const { item, place, nested = false, depth = 0, detail } = props;
   const { spaceId, shelf, canWrite, open: openItem } = useLibrary();
@@ -111,7 +110,6 @@ function Row(props: {
         onPointerEnter={() => prefetchLibraryArtifact(item)}
         onClick={() => {
           openItem(item);
-          props.onOpen?.();
         }}
         className="flex min-w-0 items-center gap-(--ui-row-gap) self-stretch text-left text-control after:absolute after:inset-0 after:rounded-md after:content-['']"
       >

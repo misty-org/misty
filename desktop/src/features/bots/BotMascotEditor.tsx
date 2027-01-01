@@ -1,3 +1,4 @@
+import { toBase64 } from "@misty/core/text/base64";
 import { useRef, useState } from "react";
 import { Dices, ImagePlus, SlidersHorizontal } from "lucide-react";
 import {
@@ -40,17 +41,10 @@ function escapeXml(text: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function utf8ToBase64(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
 function sheetSvgDataUrl(bg: string, accent: string, label: string): string {
   const initial = escapeXml((Array.from(label.trim())[0] || "M").toUpperCase());
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg}"/><stop offset="100%" stop-color="${accent}"/></linearGradient></defs><rect width="128" height="128" rx="28" fill="url(#g)"/><circle cx="96" cy="30" r="24" fill="rgba(255,255,255,0.14)"/><text x="64" y="78" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="48" font-weight="700">${initial}</text></svg>`;
-  return `data:image/svg+xml;base64,${utf8ToBase64(svg)}`;
+  return `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(svg))}`;
 }
 
 async function resizeUploadedImage(file: File): Promise<string> {

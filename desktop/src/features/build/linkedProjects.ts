@@ -3,7 +3,8 @@ import type { WorkbenchRow } from "@misty-ui/desktop";
 import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import type { SpaceProject } from "@misty/core/tasks/projectTypes";
 import { canonicalRepoKey } from "@misty/core/tasks/teamSource";
-import { projectRepositoryPort, tasksAPI, useSpaceResource } from "@features/spaces";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
+import { tasksAPI, useSpaceResource } from "@features/spaces";
 import { updateLocalRepository, type LocalRepositoryEntry } from "./repositoryRegistry";
 
 const remoteCache = new Map<string, string>();
@@ -28,8 +29,6 @@ export function useFolderRemotes(
   });
 
   useEffect(() => {
-    const port = projectRepositoryPort.maybe();
-    if (!port) return;
     let live = true;
     const missing = repos.filter(
       (repo) => repo.isGit && repo.executionHostId === "local" && !remoteCache.has(repo.path),
@@ -55,7 +54,7 @@ export function useFolderRemotes(
     void Promise.all(
       missing.map(async (repo) => {
         try {
-          const info = await port.remoteInfo(repo.path);
+          const info = await repositoryForgeAPI.remoteInfo(repo.path);
           remoteCache.set(repo.path, canonicalRepoKey(info.url));
         } catch {
           remoteCache.set(repo.path, "");

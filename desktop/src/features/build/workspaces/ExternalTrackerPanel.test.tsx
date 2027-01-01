@@ -1,10 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty-ui/desktop";
-import {
-  archiveBuildThread,
-  createBuildThread,
-} from "@features/build/buildThreads";
+import { archiveBuildThread, createBuildThread } from "@features/build/buildThreads";
 import { ExternalTrackerPanel } from "./ExternalTrackerPanel";
 import { linkedTrackerThread } from "./taskWorkspace";
 import {

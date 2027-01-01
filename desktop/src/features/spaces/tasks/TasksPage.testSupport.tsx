@@ -8,6 +8,7 @@ import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import type { SavedView, SpaceProject } from "@misty/core/tasks/projectTypes";
 import type { SpaceTeam, SpaceTask, TaskChange } from "@misty/core/tasks/taskTypes";
 import { TasksPage, type TasksPageProps } from "./TasksPage";
+import { setTasksSidebarHost } from "./tasksSidebarHost";
 
 /** A Tasks page over a made-up server, for its tests. */
 const server = vi.hoisted(() => ({
@@ -169,10 +170,15 @@ function Address() {
   const { pathname, search } = useLocation();
   return <output aria-label="Address">{pathname + search}</output>;
 }
+/** Holds the page's places, as the window's sidebar does. */
+function Sidebar() {
+  return <div ref={setTasksSidebarHost} />;
+}
 export const open = (at = "/tasks", props: Partial<TasksPageProps> = {}) =>
   render(
     <MemoryRouter initialEntries={[at]}>
       <TooltipProvider>
+        <Sidebar />
         <TasksPage space={studio} {...props} />
         <Address />
       </TooltipProvider>

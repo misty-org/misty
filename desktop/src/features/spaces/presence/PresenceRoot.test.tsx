@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 
 vi.mock("@features/spaces", () => ({
   TaskNotifier: ({ accountId }: { accountId: string }) => <p>{`Tasks for ${accountId}`}</p>,
-  connectStatusControl: () => () => undefined,
 }));
 vi.mock("@features/spaces/voice", () => ({ CallHost: () => <p>Calls</p> }));
 vi.mock("./presenceMirror", () => ({}));
@@ -11,7 +10,6 @@ vi.mock("./MessageNotifier", () => ({ MessageNotifier: () => <p>Messages</p> }))
 const hooks = vi.hoisted(() => ({ useStatusUpdates: vi.fn(), useProfileUpdates: vi.fn() }));
 vi.mock("./statusStore", () => ({
   useStatusUpdates: hooks.useStatusUpdates,
-  setStatusFromApp: vi.fn(),
 }));
 vi.mock("./profileUpdates", () => ({ useProfileUpdates: hooks.useProfileUpdates }));
 

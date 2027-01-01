@@ -11,7 +11,7 @@ import {
 } from "@misty-ui/desktop";
 import { wallTimeOf } from "@misty/core/calendar/weekLayout";
 import { useUnfocusedKeys } from "@shared/hooks/useUnfocusedKeys";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 import { useReportPageTravel } from "@app/windows";
 import { openExternalLink } from "@shared/platform/openExternalLink";
 import { CalendarBar } from "./CalendarBar";
@@ -54,7 +54,6 @@ import { useTaskDrag } from "./useTaskDrag";
 /** The person's own days, with their tasks on them. */
 export function CalendarPage({
   toolbar,
-  toolbarLine,
   sidebarHeaderSlot,
   sidebarSlot,
   onShowSidebar,
@@ -269,7 +268,7 @@ export function CalendarPage({
 
   const lastDay = shiftDayString(range.from, range.days - 1);
   const { title, week, tabTitle } = calendarTitles(look, day, range);
-  useWorkspaceViewTitleSafe(undefined, tabTitle);
+  useWorkspaceViewTitle(undefined, tabTitle);
   const itemHeader = fields ? (
     <CalendarItemHeader
       fields={fields}
@@ -362,7 +361,6 @@ export function CalendarPage({
       <FramedPage
         autoSaveId="calendar"
         toolbar={toolbar}
-        toolbarLine={toolbarLine}
         header={
           <CalendarBar
             look={look}

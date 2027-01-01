@@ -1,21 +1,20 @@
-import type { ReactNode } from "react";
-import { Plus, SlidersHorizontal } from "lucide-react";
+import { Plus,SlidersHorizontal } from "lucide-react";
 import {
-  Button,
-  ChoiceGroup,
-  createUiMemory,
-  EmptyState,
-  IconButton,
-  ListRow,
-  OptionSelect,
-  PaneLoading,
-  Popover,
-  PopoverBody,
-  PopoverContent,
-  PopoverTrigger,
-  RowGroupSection,
-  SettingsRow,
-  Tooltip,
+Button,
+ChoiceGroup,
+createUiMemory,
+EmptyState,
+IconButton,
+ListRow,
+OptionSelect,
+PaneLoading,
+Popover,
+PopoverBody,
+PopoverContent,
+PopoverTrigger,
+RowGroupSection,
+SettingsRow,
+Tooltip,
 } from "@misty-ui/desktop";
 import { defaultProjectLook } from "@misty/core/tasks/projectLists";
 import type { SavedView } from "@misty/core/tasks/projectTypes";
@@ -27,7 +26,7 @@ import { ViewMark } from "@features/spaces/tasks/ToneIcon";
 import { ViewMenuItems } from "@features/spaces/tasks/ViewMenu";
 import { lookConfig } from "@features/spaces/tasks/taskDisplay";
 import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
-import { PlaceBar, PlaceColumn, PlaceFrame } from "./PlaceFrame";
+import { PlaceBar,PlaceColumn,PlaceFrame } from "./PlaceFrame";
 
 type ViewKind = SavedView["kind"];
 type ViewOrder = "own" | "name" | "created" | "updated";
@@ -60,7 +59,7 @@ const orders: Record<Exclude<ViewOrder, "own">, (a: SavedView, b: SavedView) => 
 };
 
 /** The saved views of the Space, or of one team: everyone's, then the person's own. */
-export function ViewsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) {
+export function ViewsPage({ s }: { s: TasksPageState }) {
   const { work, team, people } = s;
   const key = `${s.place}:${team?.id ?? "all"}`;
   const { kind, order } = kept.useEntry(key) ?? { kind: "tasks", order: "own" };
@@ -120,7 +119,7 @@ export function ViewsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) 
     <PlaceFrame
       label="Views"
       toolbar={[
-        <TasksHeader key="header" s={s} lead={lead}>
+        <TasksHeader key="header" s={s}>
           <Button variant="primary" icon={Plus} onClick={start}>
             New view
           </Button>

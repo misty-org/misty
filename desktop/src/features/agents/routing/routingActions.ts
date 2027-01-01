@@ -10,11 +10,7 @@ import {
   notifyAccountProfilesChanged,
   type AccountProfileView,
 } from "@api/native/accountProfiles";
-import {
-  formatResetClockTime,
-  scheduleLimitWait,
-  type PersistedLimitWait,
-} from "./limitWaitStore";
+import { formatResetClockTime, scheduleLimitWait } from "./limitWaitStore";
 import { useRoutingRuntimeStore } from "./modelRoutingStore";
 
 export interface RoutingEngineOption {
@@ -27,7 +23,6 @@ export interface SwitchTargetInput {
   model?: string;
   effort?: string;
   profileId?: string | null;
-  profileLabel?: string;
 }
 
 /** Applies a switched engine, model, effort, and per-chat account profile to local stores. */
@@ -80,9 +75,8 @@ export async function applyRoutingSelection(input: {
   }
 }
 
-/** Resolves profile display label and persists a CHAT-06 wait-for-reset entry for a thread. */
+/** Saves a wait for a chat's usage limit to reset, and returns the words that say so. */
 export async function createPersistedThreadWait(input: {
-  account: string;
   conversationId: string;
   engine: string;
   engineLabel: string;
@@ -95,7 +89,7 @@ export async function createPersistedThreadWait(input: {
   prompt: string;
   reason: string;
   failedRunId?: string;
-}): Promise<{ wait: PersistedLimitWait; noticeMessage: string }> {
+}): Promise<string> {
   let profileLabel = "Local sign-in";
   if (input.isLocalHost && input.profileId && supportsAccountProfiles(input.engine)) {
     const profiles = await accountProfilesAPI
@@ -104,23 +98,7 @@ export async function createPersistedThreadWait(input: {
     profileLabel = profiles.find((item) => item.id === input.profileId)?.name ?? "Account";
   }
   useRoutingRuntimeStore.getState().setCountdown(input.conversationId, null);
-  const wait = scheduleLimitWait({
-    conversationId: input.conversationId,
-    account: input.account,
-    prompt: input.prompt,
-    engine: input.engine,
-    engineLabel: input.engineLabel,
-    model: input.model,
-    effort: input.effort,
-    profileId: input.profileId,
-    profileLabel,
-    hostId: input.hostId,
-    failedRunId: input.failedRunId,
-    reason: input.reason,
-    resetAtMs: input.resetAtMs,
-  });
-  return {
-    wait,
-    noticeMessage: `Waiting until ${formatResetClockTime(wait.resetAtMs)} to continue this turn.`,
-  };
+  const { isLocalHost: _, ...held } = input;
+  const wait = scheduleLimitWait({ ...held, profileLabel });
+  return `Waiting until ${formatResetClockTime(wait.resetAtMs)} to continue this turn.`;
 }

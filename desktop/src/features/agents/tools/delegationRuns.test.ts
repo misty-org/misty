@@ -10,6 +10,7 @@ const run = vi.hoisted(() => ({
   verify: vi.fn(),
 }));
 
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "main" }) }));
 vi.mock("@tauri-apps/api/core", async () => {
   const { fakeInvoke } = await import("./run-state/fakeMistyDb.testSupport");
   return {
@@ -90,7 +91,6 @@ beforeEach(async () => {
     {
       agentId: "agent",
       spaceId: "team",
-      windowLabel: "team-window",
       permissionMode: "ask",
     } as AiInvocationRequest,
     { account: "me", engineId: "claude" },
@@ -228,7 +228,7 @@ async function workerFixture(parentRunId = "parent", spaceId = "team", account =
   await rememberRun(
     "worker",
     "",
-    { agentId: "agent", spaceId, windowLabel: "worker-window" } as AiInvocationRequest,
+    { agentId: "agent", spaceId } as AiInvocationRequest,
     { account, parentRunId },
   );
   await saveChild("me", "parent", child("worker"));

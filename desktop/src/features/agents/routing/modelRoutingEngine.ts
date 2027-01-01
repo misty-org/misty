@@ -25,36 +25,34 @@ import {
   type SwitchBackRecord,
 } from "./modelRoutingStore";
 
-export const ROUTING_PROBLEM_OPTIONS: readonly { value: RoutingProblemKind; label: string }[] = [
-  { value: "rate_limit", label: "Rate limit reached" },
-  { value: "signed_out", label: "Signed out" },
-  { value: "billing", label: "Billing issue" },
-  { value: "temporarily_unavailable", label: "Temporarily unavailable" },
-  { value: "model_unavailable", label: "Model unavailable" },
-  { value: "connection_failed", label: "Connection failed" },
-  { value: "context_limit", label: "Context limit reached" },
-];
+const PROBLEM_LABELS: Record<RoutingProblemKind, string> = {
+  rate_limit: "Rate limit reached",
+  signed_out: "Signed out",
+  billing: "Billing issue",
+  temporarily_unavailable: "Temporarily unavailable",
+  model_unavailable: "Model unavailable",
+  connection_failed: "Connection failed",
+  context_limit: "Context limit reached",
+  other: "Turn failed",
+};
 
-export function routingProblemLabel(kind: RoutingProblemKind): string {
-  switch (kind) {
-    case "rate_limit":
-      return "Rate limit reached";
-    case "signed_out":
-      return "Signed out";
-    case "billing":
-      return "Billing issue";
-    case "temporarily_unavailable":
-      return "Temporarily unavailable";
-    case "model_unavailable":
-      return "Model unavailable";
-    case "connection_failed":
-      return "Connection failed";
-    case "context_limit":
-      return "Context limit reached";
-    case "other":
-      return "Turn failed";
-  }
-}
+/** The problems a person can pick in "Test a model". */
+export const ROUTING_PROBLEM_OPTIONS = (Object.keys(PROBLEM_LABELS) as RoutingProblemKind[])
+  .filter((kind) => kind !== "other")
+  .map((value) => ({ value, label: PROBLEM_LABELS[value] }));
+
+export const routingProblemLabel = (kind: RoutingProblemKind): string => PROBLEM_LABELS[kind];
+
+const ACCOUNT_HOP_FIXES: ReadonlySet<RoutingProblemKind> = new Set([
+  "rate_limit",
+  "signed_out",
+  "billing",
+]);
+const MODEL_HOP_FIXES: ReadonlySet<RoutingProblemKind> = new Set([
+  ...ACCOUNT_HOP_FIXES,
+  "temporarily_unavailable",
+  "model_unavailable",
+]);
 
 export interface ClassifiedFailure {
   kind: RoutingProblemKind;
@@ -62,9 +60,6 @@ export interface ClassifiedFailure {
   isRateLimit: boolean;
   resetAtMs: number | null;
   summary: string;
-  allowsAccountHop: boolean;
-  allowsModelHop: boolean;
-  allowsWait: boolean;
 }
 
 const CONTEXT_LIMIT_RE =
@@ -97,31 +92,27 @@ function activeLimitResetAt(snapshot: ProviderLimits | undefined, now: number): 
   return blocked[0]?.resetsAt ?? null;
 }
 
-export function isProviderAtLimit(
+function isProviderAtLimit(
   engine: string,
   snapshots: readonly ProviderLimits[],
-  now = Date.now(),
-): { limited: boolean; resetAtMs: number | null } {
+  now: number,
+): boolean {
   const providerId = limitProviderForEngine(engine);
-  if (!providerId) return { limited: false, resetAtMs: null };
-  const snapshot = snapshots.find((row) => row.id === providerId);
-  if (!snapshot || snapshot.status !== "ok") return { limited: false, resetAtMs: null };
-  const blocked = snapshot.windows.find(
+  const snapshot = providerId ? snapshots.find((row) => row.id === providerId) : undefined;
+  if (snapshot?.status !== "ok") return false;
+  return snapshot.windows.some(
     (window) =>
       (window.status === "rejected" || window.usedPercent >= 100) &&
       (window.resetsAt == null || window.resetsAt > now),
   );
-  if (!blocked) return { limited: false, resetAtMs: null };
-  return { limited: true, resetAtMs: blocked.resetsAt ?? null };
 }
 
 export function classifyTurnFailure(input: {
   failureText?: string;
   turnError?: Failure | null;
   usageSnapshot?: ProviderLimits;
-  now?: number;
 }): ClassifiedFailure {
-  const now = input.now ?? Date.now();
+  const now = Date.now();
   const rawMessage = (input.turnError?.message || input.failureText || "").trim();
   const snapshotReset = activeLimitResetAt(input.usageSnapshot, now);
 
@@ -164,23 +155,14 @@ export function classifyTurnFailure(input: {
     isRateLimit: kind === "rate_limit",
     resetAtMs,
     summary: rawMessage || routingProblemLabel(kind),
-    allowsAccountHop: kind === "rate_limit" || kind === "signed_out" || kind === "billing",
-    allowsModelHop:
-      kind === "rate_limit" ||
-      kind === "signed_out" ||
-      kind === "billing" ||
-      kind === "temporarily_unavailable" ||
-      kind === "model_unavailable",
-    allowsWait: kind === "rate_limit",
   };
 }
 
-export function matchesModelPattern(pattern: string, modelId: string): boolean {
+function matchesModelPattern(pattern: string, modelId: string): boolean {
   const cleanPattern = pattern.trim().toLowerCase();
   const cleanModel = modelId.trim().toLowerCase();
   if (!cleanPattern || cleanPattern === "*") return true;
-  if (!cleanModel || cleanModel === "default")
-    return cleanPattern === "default" || cleanPattern === "*";
+  if (!cleanModel || cleanModel === "default") return cleanPattern === "default";
   if (!cleanPattern.includes("*")) return cleanPattern === cleanModel;
   const escaped = cleanPattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
   return new RegExp(`^${escaped}$`, "i").test(cleanModel);
@@ -201,7 +183,7 @@ export function matchingModelsForEntry(
   );
 }
 
-export function resolveConcreteModelForEntry(
+function resolveConcreteModelForEntry(
   entry: RoutingTierEntry,
   modelsByEngine: Record<string, EngineModel[]>,
 ): { modelId: string; modelLabel: string } | null {
@@ -232,45 +214,27 @@ export function resolveConcreteModelForEntry(
   return null;
 }
 
-export function findTierForModel(
+function findTierForModel(
   config: ModelRoutingConfig,
   engine: string,
   modelId: string,
-): { tier: RoutingTier; matchedEntryIndex: number; viaFallback: boolean } | null {
+): RoutingTier | undefined {
   const cleanEngine = engine.trim().toLowerCase();
   const cleanModel = modelId.trim();
-
-  for (const tier of config.tiers) {
-    const exactIndex = tier.entries.findIndex(
-      (entry) =>
-        entry.engine === cleanEngine &&
-        entry.kind === "model" &&
-        entry.model.toLowerCase() === cleanModel.toLowerCase(),
-    );
-    if (exactIndex >= 0) {
-      return { tier, matchedEntryIndex: exactIndex, viaFallback: false };
-    }
-    const patternIndex = tier.entries.findIndex(
-      (entry) =>
-        entry.engine === cleanEngine &&
-        entry.kind === "pattern" &&
-        matchesModelPattern(entry.model, cleanModel || "default"),
-    );
-    if (patternIndex >= 0) {
-      return { tier, matchedEntryIndex: patternIndex, viaFallback: false };
-    }
-  }
-
-  if (config.fallbackTierId) {
-    const fallback = config.tiers.find((tier) => tier.id === config.fallbackTierId);
-    if (fallback) {
-      return { tier: fallback, matchedEntryIndex: -1, viaFallback: true };
-    }
-  }
-  return null;
+  return (
+    config.tiers.find((tier) =>
+      tier.entries.some(
+        (entry) =>
+          entry.engine === cleanEngine &&
+          (entry.kind === "model"
+            ? entry.model.toLowerCase() === cleanModel.toLowerCase()
+            : matchesModelPattern(entry.model, cleanModel || "default")),
+      ),
+    ) ?? config.tiers.find((tier) => tier.id === config.fallbackTierId)
+  );
 }
 
-export interface TierSwitchAlternative {
+interface TierSwitchAlternative {
   engine: string;
   engineLabel: string;
   modelId: string;
@@ -286,39 +250,36 @@ export function tierAlternativesForChat(input: {
   modelId: string;
   installedEngineIds: ReadonlySet<string>;
   modelsByEngine: Record<string, EngineModel[]>;
-  usageSnapshots?: readonly ProviderLimits[];
-  now?: number;
+  usageSnapshots: readonly ProviderLimits[];
+  now: number;
 }): TierSwitchAlternative[] {
-  const found = findTierForModel(input.config, input.engine, input.modelId);
-  if (!found) return [];
-  const now = input.now ?? Date.now();
-  const snapshots = input.usageSnapshots ?? [];
+  const tier = findTierForModel(input.config, input.engine, input.modelId);
+  if (!tier) return [];
   const out: TierSwitchAlternative[] = [];
   const seen = new Set<string>();
   const currentKey = `${input.engine.toLowerCase()}::${(input.modelId || "default").toLowerCase()}`;
 
-  for (const entry of found.tier.entries) {
+  for (const entry of tier.entries) {
     if (!input.installedEngineIds.has(entry.engine)) continue;
     const resolved = resolveConcreteModelForEntry(entry, input.modelsByEngine);
     if (!resolved) continue;
     const key = `${entry.engine.toLowerCase()}::${(resolved.modelId || "default").toLowerCase()}`;
     if (key === currentKey || seen.has(key)) continue;
     seen.add(key);
-    const { limited } = isProviderAtLimit(entry.engine, snapshots, now);
     out.push({
       engine: entry.engine,
       engineLabel: engineName(entry.engine),
       modelId: resolved.modelId,
       modelLabel: resolved.modelLabel,
       effort: entry.effort,
-      tierName: found.tier.name,
-      limited,
+      tierName: tier.name,
+      limited: isProviderAtLimit(entry.engine, input.usageSnapshots, input.now),
     });
   }
   return out;
 }
 
-export interface RoutingTraceStep {
+interface RoutingTraceStep {
   id: string;
   stepId: RoutingStepId;
   stepLabel: string;
@@ -329,7 +290,7 @@ export interface RoutingTraceStep {
   why: string;
 }
 
-export interface RoutingPlanContext {
+interface RoutingPlanContext {
   config: ModelRoutingConfig;
   waitItOutHere: boolean;
   problem: RoutingProblemKind;
@@ -349,19 +310,6 @@ export interface RoutingPlanResult {
   matchedTierName: string | null;
 }
 
-function problemCapabilities(problem: RoutingProblemKind) {
-  return {
-    allowsAccountHop: problem === "rate_limit" || problem === "signed_out" || problem === "billing",
-    allowsModelHop:
-      problem === "rate_limit" ||
-      problem === "signed_out" ||
-      problem === "billing" ||
-      problem === "temporarily_unavailable" ||
-      problem === "model_unavailable",
-    allowsWait: problem === "rate_limit",
-  };
-}
-
 export function formatTupleSummary(tuple: RoutingTuple): string {
   const modelPart =
     tuple.modelLabel && tuple.modelLabel.toLowerCase() !== tuple.engineLabel.toLowerCase()
@@ -374,490 +322,257 @@ export function formatTupleSummary(tuple: RoutingTuple): string {
 export function planRoutingAction(context: RoutingPlanContext): RoutingPlanResult {
   const now = context.now ?? Date.now();
   const { config, current, problem, resetAtMs, waitItOutHere } = context;
-  const trace: RoutingTraceStep[] = [];
-  const caps = problemCapabilities(problem);
-  const installedMap = new Map(context.installedEngines.map((item) => [item.id, item.label]));
+  const installed = new Map(context.installedEngines.map((item) => [item.id, item.label]));
   const tried = context.alreadyTriedKeys ?? new Set<string>();
-  const matchedTier = findTierForModel(config, current.engine, current.model);
+  const tier = findTierForModel(config, current.engine, current.model);
+  const problemWords = routingProblemLabel(problem).toLowerCase();
+  const trace: RoutingTraceStep[] = [];
+  let chosen: PlannedRoutingAction | null = null;
+
+  const note = (
+    stepId: RoutingStepId,
+    id: string,
+    status: RoutingTraceStep["status"],
+    candidateLabel: string,
+    why: string,
+    engine?: string,
+  ) => {
+    const stepLabel = ROUTING_STEP_META[stepId].label;
+    trace.push({ id, stepId, stepLabel, candidateLabel, ...(engine ? { engine } : {}), status, why });
+  };
+  /** Takes the first option that works; the ones after it are only listed. */
+  const offer = (
+    stepId: RoutingStepId,
+    id: string,
+    candidateLabel: string,
+    action: PlannedRoutingAction,
+    why: string,
+    engine?: string,
+  ) => {
+    if (chosen) {
+      note(stepId, id, "skipped", candidateLabel, "Earlier fallback option already matched.", engine);
+      return;
+    }
+    chosen = action;
+    note(stepId, id, "chosen", candidateLabel, why, engine);
+  };
+
+  const tryAccounts = (enabled: boolean) => {
+    const skip = (id: string, why: string) =>
+      note("another_account", id, "skipped", "Other accounts", why);
+    if (waitItOutHere)
+      return skip("step-account-wait-here", "This chat is set to wait it out here.");
+    if (!enabled) return skip("step-account-disabled", "Step is turned off.");
+    if (!ACCOUNT_HOP_FIXES.has(problem))
+      return skip(
+        "step-account-inapplicable",
+        `Switching accounts does not fix ${problemWords}.`,
+      );
+    if (!supportsAccountProfiles(current.engine))
+      return note(
+        "another_account",
+        "step-account-unsupported",
+        "unavailable",
+        current.engineLabel,
+        `${current.engineLabel} does not use multiple account profiles.`,
+        current.engine,
+      );
+
+    const candidates: { profileId: string | null; label: string; signedIn: boolean | null }[] = [];
+    if (current.profileId !== null)
+      candidates.push({ profileId: null, label: "Local sign-in", signedIn: true });
+    for (const profile of context.profilesByEngine[current.engine] ?? []) {
+      if (!profile.enabled || profile.id === current.profileId) continue;
+      candidates.push({ profileId: profile.id, label: profile.name, signedIn: profile.signedIn });
+    }
+    if (candidates.length === 0)
+      return note(
+        "another_account",
+        "step-account-none",
+        "unavailable",
+        `No other ${current.engineLabel} account`,
+        "Add a second account profile in Hub › Agents.",
+      );
+
+    for (const { profileId, label, signedIn } of candidates) {
+      const target = { ...current, profileId, profileLabel: label };
+      const id = `account-${profileId ?? "local"}`;
+      const title = `${current.engineLabel} (${label})`;
+      const refused =
+        signedIn === false
+          ? "Account is signed out."
+          : tried.has(routingTupleKey(target))
+            ? "Already tried during this recovery."
+            : null;
+      if (refused) note("another_account", id, "skipped", title, refused, current.engine);
+      else
+        offer(
+          "another_account",
+          id,
+          title,
+          { kind: "switch_account", target, reason: `Switch to ${title}` },
+          "Available signed-in account on the same engine.",
+          current.engine,
+        );
+    }
+  };
+
+  const tryTier = (enabled: boolean) => {
+    const skip = (id: string, why: string) =>
+      note("next_tier_model", id, "skipped", "Tier models", why);
+    if (waitItOutHere) return skip("step-tier-wait-here", "This chat is set to wait it out here.");
+    if (!enabled) return skip("step-tier-disabled", "Step is turned off.");
+    if (!MODEL_HOP_FIXES.has(problem))
+      return skip("step-tier-inapplicable", `Switching models does not fix ${problemWords}.`);
+    if (!tier || tier.entries.length === 0)
+      return note(
+        "next_tier_model",
+        "step-tier-none",
+        "unavailable",
+        "No matching tier",
+        "This model is not in any tier and no fallback tier is set.",
+      );
+
+    for (const entry of tier.entries) {
+      const { engine } = entry;
+      const id = `tier-${entry.id}`;
+      const engineLabel = installed.get(engine) ?? engineName(engine);
+      const resolved = installed.has(engine)
+        ? resolveConcreteModelForEntry(entry, context.modelsByEngine)
+        : null;
+      if (!resolved) {
+        note(
+          "next_tier_model",
+          id,
+          "unavailable",
+          `${engineLabel}, ${entry.label || entry.model}`,
+          installed.has(engine)
+            ? `No installed ${engineLabel} model matches ${entry.model}.`
+            : `${engineLabel} is not installed on this computer.`,
+          engine,
+        );
+        continue;
+      }
+
+      const profileId = engine === current.engine ? current.profileId : null;
+      const profile = (context.profilesByEngine[engine] ?? []).find(
+        (item) => item.enabled && item.id === profileId,
+      );
+      const target: RoutingTuple = {
+        engine,
+        engineLabel,
+        model: resolved.modelId,
+        modelLabel: resolved.modelLabel,
+        effort: entry.effort || current.effort,
+        profileId,
+        profileLabel: profileId ? (profile?.name ?? "Account") : "Local sign-in",
+      };
+      const title = formatTupleSummary(target);
+      const key = routingTupleKey(target);
+      const refused =
+        key === routingTupleKey(current)
+          ? "Currently active model that just failed."
+          : tried.has(key)
+            ? "Already tried during this recovery."
+            : problem === "rate_limit" && engine === current.engine
+              ? `Same ${engineLabel} account is currently rate-limited.`
+              : isProviderAtLimit(engine, context.usageSnapshots, now)
+                ? `${engineLabel} is currently at its usage limit.`
+                : null;
+      if (refused) note("next_tier_model", id, "skipped", title, refused, engine);
+      else
+        offer(
+          "next_tier_model",
+          id,
+          title,
+          {
+            kind: "switch_model",
+            target,
+            tierName: tier.name,
+            reason: `Switch to ${title} in ${tier.name}`,
+          },
+          `Next available model in ${tier.name}.`,
+          engine,
+        );
+    }
+  };
+
+  const tryWait = (enabled: boolean) => {
+    const skip = (id: string, why: string, label = "Wait for reset") =>
+      note("wait_for_reset", id, "skipped", label, why);
+    if (!enabled && !waitItOutHere) return skip("step-wait-disabled", "Step is turned off.");
+    if (problem !== "rate_limit")
+      return skip("step-wait-inapplicable", "Waiting applies only to usage limits.");
+    if (resetAtMs === null)
+      return note(
+        "wait_for_reset",
+        "step-wait-no-time",
+        "unavailable",
+        "Wait for reset",
+        "The provider did not report when the limit resets.",
+      );
+    const waitMs = resetAtMs - now;
+    const clock = formatResetClockTime(resetAtMs, now);
+    const cap = formatWaitCapLabel(config.maxWaitMs);
+    if (waitMs <= 0)
+      return skip("step-wait-elapsed", "Reset time has already passed. Retry directly.");
+    if (waitMs > config.maxWaitMs)
+      return skip(
+        "step-wait-over-cap",
+        `Longer than your maximum wait of ${cap}.`,
+        `Reset at ${clock}`,
+      );
+    offer(
+      "wait_for_reset",
+      chosen ? "step-wait-later" : "step-wait-chosen",
+      `Wait until ${clock}`,
+      { kind: "wait", resetAtMs, reason: `Wait until ${clock}` },
+      `Within your ${cap} maximum wait.`,
+    );
+  };
+
+  const notifyAndStop = () => {
+    const reason = `No automatic fallback could recover from ${problemWords}.`;
+    offer(
+      "notify_and_stop",
+      chosen ? "step-notify-later" : "step-notify-chosen",
+      chosen ? "Notify you and stop" : "Notify you and keep the failed turn",
+      { kind: "notify", reason },
+      "Reached the end of your fallback steps.",
+    );
+  };
 
   if (problem === "context_limit" || problem === "other") {
     const reason =
       problem === "context_limit"
         ? "Context limits cannot be recovered by switching models automatically."
         : "This error needs your attention before continuing.";
-    trace.push({
-      id: "notify-attention",
-      stepId: "notify_and_stop",
-      stepLabel: ROUTING_STEP_META.notify_and_stop.label,
-      candidateLabel: "Notify you",
-      status: "chosen",
-      why: reason,
-    });
-    return {
-      chosen: { kind: "notify", reason },
-      trace,
-      matchedTierName: matchedTier?.tier.name ?? null,
-    };
-  }
-
-  if (!config.enabled && !waitItOutHere) {
-    trace.push({
-      id: "routing-disabled",
-      stepId: "notify_and_stop",
-      stepLabel: ROUTING_STEP_META.notify_and_stop.label,
-      candidateLabel: "Model routing is turned off",
-      status: "skipped",
-      why: "Turn on Model routing to switch accounts or models automatically.",
-    });
-    return {
-      chosen: null,
-      trace,
-      matchedTierName: matchedTier?.tier.name ?? null,
-    };
-  }
-
-  let chosen: PlannedRoutingAction | null = null;
-
-  for (const step of config.steps) {
-    const stepLabel = ROUTING_STEP_META[step.id].label;
-
-    if (step.id === "another_account") {
-      if (waitItOutHere) {
-        trace.push({
-          id: "step-account-wait-here",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Other accounts",
-          status: "skipped",
-          why: "This chat is set to wait it out here.",
-        });
-        continue;
-      }
-      if (!step.enabled) {
-        trace.push({
-          id: "step-account-disabled",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Other accounts",
-          status: "skipped",
-          why: "Step is turned off.",
-        });
-        continue;
-      }
-      if (!caps.allowsAccountHop) {
-        trace.push({
-          id: "step-account-inapplicable",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Other accounts",
-          status: "skipped",
-          why: `Switching accounts does not fix ${routingProblemLabel(problem).toLowerCase()}.`,
-        });
-        continue;
-      }
-      if (!supportsAccountProfiles(current.engine)) {
-        trace.push({
-          id: "step-account-unsupported",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: current.engineLabel,
-          engine: current.engine,
-          status: "unavailable",
-          why: `${current.engineLabel} does not use multiple account profiles.`,
-        });
-        continue;
-      }
-
-      const enabledProfiles = (context.profilesByEngine[current.engine] ?? []).filter(
-        (profile) => profile.enabled,
-      );
-      const candidates: { profileId: string | null; label: string; signedIn: boolean | null }[] =
-        [];
-      if (current.profileId !== null) {
-        candidates.push({ profileId: null, label: "Local sign-in", signedIn: true });
-      }
-      for (const profile of enabledProfiles) {
-        if (profile.id === current.profileId) continue;
-        candidates.push({
-          profileId: profile.id,
-          label: profile.name,
-          signedIn: profile.signedIn,
-        });
-      }
-
-      if (candidates.length === 0) {
-        trace.push({
-          id: "step-account-none",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: `No other ${current.engineLabel} account`,
-          status: "unavailable",
-          why: "Add a second account profile in Hub › Agents.",
-        });
-        continue;
-      }
-
-      for (const candidate of candidates) {
-        const target: RoutingTuple = {
-          ...current,
-          profileId: candidate.profileId,
-          profileLabel: candidate.label,
-        };
-        const candidateTitle = `${current.engineLabel} (${candidate.label})`;
-        if (candidate.signedIn === false) {
-          trace.push({
-            id: `account-${candidate.profileId ?? "local"}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: candidateTitle,
-            engine: current.engine,
-            status: "skipped",
-            why: "Account is signed out.",
-          });
-          continue;
-        }
-        if (tried.has(routingTupleKey(target))) {
-          trace.push({
-            id: `account-${candidate.profileId ?? "local"}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: candidateTitle,
-            engine: current.engine,
-            status: "skipped",
-            why: "Already tried during this recovery.",
-          });
-          continue;
-        }
-        if (!chosen) {
-          chosen = {
-            kind: "switch_account",
-            target,
-            reason: `Switch to ${candidateTitle}`,
-          };
-          trace.push({
-            id: `account-${candidate.profileId ?? "local"}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: candidateTitle,
-            engine: current.engine,
-            status: "chosen",
-            why: "Available signed-in account on the same engine.",
-          });
-        } else {
-          trace.push({
-            id: `account-${candidate.profileId ?? "local"}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: candidateTitle,
-            engine: current.engine,
-            status: "skipped",
-            why: "Earlier fallback option already matched.",
-          });
-        }
-      }
-      continue;
-    }
-
-    if (step.id === "next_tier_model") {
-      if (waitItOutHere) {
-        trace.push({
-          id: "step-tier-wait-here",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Tier models",
-          status: "skipped",
-          why: "This chat is set to wait it out here.",
-        });
-        continue;
-      }
-      if (!step.enabled) {
-        trace.push({
-          id: "step-tier-disabled",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Tier models",
-          status: "skipped",
-          why: "Step is turned off.",
-        });
-        continue;
-      }
-      if (!caps.allowsModelHop) {
-        trace.push({
-          id: "step-tier-inapplicable",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Tier models",
-          status: "skipped",
-          why: `Switching models does not fix ${routingProblemLabel(problem).toLowerCase()}.`,
-        });
-        continue;
-      }
-      if (!matchedTier || matchedTier.tier.entries.length === 0) {
-        trace.push({
-          id: "step-tier-none",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "No matching tier",
-          status: "unavailable",
-          why: "This model is not in any tier and no fallback tier is set.",
-        });
-        continue;
-      }
-
-      const currentTupleKey = routingTupleKey(current);
-      for (const entry of matchedTier.tier.entries) {
-        const entryEngineLabel = installedMap.get(entry.engine) ?? engineName(entry.engine);
-        const entryTitle = `${entryEngineLabel}, ${entry.label || entry.model}`;
-        if (!installedMap.has(entry.engine)) {
-          trace.push({
-            id: `tier-${entry.id}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: entryTitle,
-            engine: entry.engine,
-            status: "unavailable",
-            why: `${entryEngineLabel} is not installed on this computer.`,
-          });
-          continue;
-        }
-        const resolved = resolveConcreteModelForEntry(entry, context.modelsByEngine);
-        if (!resolved) {
-          trace.push({
-            id: `tier-${entry.id}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: entryTitle,
-            engine: entry.engine,
-            status: "unavailable",
-            why: `No installed ${entryEngineLabel} model matches ${entry.model}.`,
-          });
-          continue;
-        }
-
-        const profiles = (context.profilesByEngine[entry.engine] ?? []).filter((p) => p.enabled);
-        const targetProfileId = entry.engine === current.engine ? current.profileId : null;
-        const targetProfileLabel = targetProfileId
-          ? (profiles.find((p) => p.id === targetProfileId)?.name ?? "Account")
-          : "Local sign-in";
-
-        const target: RoutingTuple = {
-          engine: entry.engine,
-          engineLabel: entryEngineLabel,
-          model: resolved.modelId,
-          modelLabel: resolved.modelLabel,
-          effort: entry.effort || current.effort,
-          profileId: targetProfileId,
-          profileLabel: targetProfileLabel,
-        };
-        const targetKey = routingTupleKey(target);
-        const targetDisplay = formatTupleSummary(target);
-
-        if (targetKey === currentTupleKey) {
-          trace.push({
-            id: `tier-${entry.id}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: targetDisplay,
-            engine: entry.engine,
-            status: "skipped",
-            why: "Currently active model that just failed.",
-          });
-          continue;
-        }
-        if (tried.has(targetKey)) {
-          trace.push({
-            id: `tier-${entry.id}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: targetDisplay,
-            engine: entry.engine,
-            status: "skipped",
-            why: "Already tried during this recovery.",
-          });
-          continue;
-        }
-        if (problem === "rate_limit" && entry.engine === current.engine) {
-          trace.push({
-            id: `tier-${entry.id}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: targetDisplay,
-            engine: entry.engine,
-            status: "skipped",
-            why: `Same ${entryEngineLabel} account is currently rate-limited.`,
-          });
-          continue;
-        }
-        const limitCheck = isProviderAtLimit(entry.engine, context.usageSnapshots, now);
-        if (limitCheck.limited) {
-          trace.push({
-            id: `tier-${entry.id}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: targetDisplay,
-            engine: entry.engine,
-            status: "skipped",
-            why: `${entryEngineLabel} is currently at its usage limit.`,
-          });
-          continue;
-        }
-
-        if (!chosen) {
-          chosen = {
-            kind: "switch_model",
-            target,
-            tierId: matchedTier.tier.id,
-            tierName: matchedTier.tier.name,
-            reason: `Switch to ${targetDisplay} in ${matchedTier.tier.name}`,
-          };
-          trace.push({
-            id: `tier-${entry.id}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: targetDisplay,
-            engine: entry.engine,
-            status: "chosen",
-            why: `Next available model in ${matchedTier.tier.name}.`,
-          });
-        } else {
-          trace.push({
-            id: `tier-${entry.id}`,
-            stepId: step.id,
-            stepLabel,
-            candidateLabel: targetDisplay,
-            engine: entry.engine,
-            status: "skipped",
-            why: "Earlier fallback option already matched.",
-          });
-        }
-      }
-      continue;
-    }
-
-    if (step.id === "wait_for_reset") {
-      if (!step.enabled && !waitItOutHere) {
-        trace.push({
-          id: "step-wait-disabled",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Wait for reset",
-          status: "skipped",
-          why: "Step is turned off.",
-        });
-        continue;
-      }
-      if (!caps.allowsWait) {
-        trace.push({
-          id: "step-wait-inapplicable",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Wait for reset",
-          status: "skipped",
-          why: "Waiting applies only to usage limits.",
-        });
-        continue;
-      }
-      if (resetAtMs === null) {
-        trace.push({
-          id: "step-wait-no-time",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Wait for reset",
-          status: "unavailable",
-          why: "The provider did not report when the limit resets.",
-        });
-        continue;
-      }
-      const waitMs = resetAtMs - now;
-      if (waitMs <= 0) {
-        trace.push({
-          id: "step-wait-elapsed",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Wait for reset",
-          status: "skipped",
-          why: "Reset time has already passed. Retry directly.",
-        });
-        continue;
-      }
-      if (waitMs > config.maxWaitMs) {
-        trace.push({
-          id: "step-wait-over-cap",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: `Reset at ${formatResetClockTime(resetAtMs, now)}`,
-          status: "skipped",
-          why: `Longer than your maximum wait of ${formatWaitCapLabel(config.maxWaitMs)}.`,
-        });
-        continue;
-      }
-
-      if (!chosen) {
-        chosen = {
-          kind: "wait",
-          resetAtMs,
-          waitMs,
-          reason: `Wait until ${formatResetClockTime(resetAtMs, now)}`,
-        };
-        trace.push({
-          id: "step-wait-chosen",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: `Wait until ${formatResetClockTime(resetAtMs, now)}`,
-          status: "chosen",
-          why: `Within your ${formatWaitCapLabel(config.maxWaitMs)} maximum wait.`,
-        });
-      } else {
-        trace.push({
-          id: "step-wait-later",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: `Wait until ${formatResetClockTime(resetAtMs, now)}`,
-          status: "skipped",
-          why: "Earlier fallback option already matched.",
-        });
-      }
-      continue;
-    }
-
-    if (step.id === "notify_and_stop") {
-      if (!chosen) {
-        const reason = `No automatic fallback could recover from ${routingProblemLabel(problem).toLowerCase()}.`;
-        chosen = { kind: "notify", reason };
-        trace.push({
-          id: "step-notify-chosen",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Notify you and keep the failed turn",
-          status: "chosen",
-          why: "Reached the end of your fallback steps.",
-        });
-      } else {
-        trace.push({
-          id: "step-notify-later",
-          stepId: step.id,
-          stepLabel,
-          candidateLabel: "Notify you and stop",
-          status: "skipped",
-          why: "Earlier fallback option already matched.",
-        });
-      }
+    offer("notify_and_stop", "notify-attention", "Notify you", { kind: "notify", reason }, reason);
+  } else if (!config.enabled && !waitItOutHere) {
+    note(
+      "notify_and_stop",
+      "routing-disabled",
+      "skipped",
+      "Model routing is turned off",
+      "Turn on Model routing to switch accounts or models automatically.",
+    );
+  } else {
+    for (const step of config.steps) {
+      if (step.id === "another_account") tryAccounts(step.enabled);
+      else if (step.id === "next_tier_model") tryTier(step.enabled);
+      else if (step.id === "wait_for_reset") tryWait(step.enabled);
+      else notifyAndStop();
     }
   }
 
-  return {
-    chosen,
-    trace,
-    matchedTierName: matchedTier?.tier.name ?? null,
-  };
+  return { chosen, trace, matchedTierName: tier?.name ?? null };
 }
 
 export function evaluateSwitchBack(input: {
   record: SwitchBackRecord;
   usageSnapshots: readonly ProviderLimits[];
-  now?: number;
 }): { originalReset: boolean; currentLowWarning: string | null } {
-  const now = input.now ?? Date.now();
+  const now = Date.now();
   const { record, usageSnapshots } = input;
   const elapsedMs = now - record.switchedAtMs;
 

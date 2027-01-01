@@ -30,16 +30,11 @@ async function startChild(
   target: DelegationTarget,
 ): Promise<string> {
   const created = await aiSurfaceAPI.createInvocation({
-    mode: "drawer",
-    surfaceId: "global",
     trigger: "delegated",
     prompt: delegatedPrompt(task),
     agentId: entry.agentId,
     spaceId: entry.spaceId,
     delegationTarget: { ...target, verify: () => assertDelegationScope(target) },
-    executionMode: (entry.executionMode || "user") as "user" | "agent",
-    taskId: entry.taskId || undefined,
-    windowLabel: entry.windowLabel || undefined,
     collaborationMode: (entry.collaborationMode || undefined) as "act" | "plan" | undefined,
     permissionMode: entry.permissionMode || undefined,
     idempotencyKey: delegationKey(entry.runId, callId),

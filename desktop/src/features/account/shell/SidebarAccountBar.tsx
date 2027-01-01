@@ -1,12 +1,8 @@
 import { type ReactNode } from "react";
 import { inwardSide, OverlaySideProvider } from "@misty-ui/desktop";
-import { RailAccountContext } from "./railAccountContext";
-
-export { RailAccountContext };
 
 export function RailAccount({ children, side }: { children: ReactNode; side: "left" | "right" }) {
   return (
-    <RailAccountContext.Provider value={true}>
       <div
         data-rail-account=""
         data-misty-window-drag-block="true"
@@ -14,6 +10,5 @@ export function RailAccount({ children, side }: { children: ReactNode; side: "le
       >
         <OverlaySideProvider value={inwardSide[side]}>{children}</OverlaySideProvider>
       </div>
-    </RailAccountContext.Provider>
   );
 }

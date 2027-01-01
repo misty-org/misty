@@ -1,9 +1,6 @@
 import { useServerConversations } from "@features/agents/sessions";
 import type { TerminalAgentId } from "@features/agents";
-import {
-  buildThreadPath,
-  updateBuildThread,
-} from "@features/build/buildThreads";
+import { buildThreadPath, updateBuildThread } from "@features/build/buildThreads";
 import { currentWorkScope } from "@features/build/workspaces/workDraft";
 import { workspaceThread } from "@features/build/workspaces/workspaceThread";
 

@@ -13,4 +13,3 @@ export { CallHost } from "./calls/CallHost";
 export { CallRingOverlay, noteOutgoingCallRing } from "./calls/CallRingOverlay";
 export { useCallSession } from "./calls/callSessionStore";
 export { playCallSound, previewSound } from "./calls/callSounds";
-export { screenAudioPort } from "./calls/screenAudioPort";

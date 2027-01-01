@@ -100,12 +100,12 @@ export function BuildPinnedThreads({
                   onDelete={onDeleteThread}
                 />
               </div>
-              {(node && childrenOpen) || sideChats[thread.id]?.open ? (
+              {(node && childrenOpen) || sideChats[thread.id] ? (
                 <BuildThreadTreeBranch
                   scope={scope}
                   nodes={node && childrenOpen ? node.children : []}
                   lead={
-                    sideChats[thread.id]?.open ? (
+                    sideChats[thread.id] ? (
                       <BuildSideChatItem
                         key={`side:${thread.id}`}
                         conversationId={thread.id}

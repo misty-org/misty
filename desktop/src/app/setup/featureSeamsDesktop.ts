@@ -1,42 +1,17 @@
-import "./featureSeamsShared";
-import {
-  botsPersistencePort,
-  sessionsPersistencePort,
-} from "@features/agents/sessions/persistencePort";
-import { loadScreenAudio, loadTrackerInbox } from "@features/spaces/lazyParts";
-import {
-  desktopBotsPersistence,
-  desktopSessionsPersistence,
-} from "@features/agents/sessions/desktopPersistence";
 import { clearRequestTraces, followRequestTraces } from "@api/client/requestTraces";
 import { useUserStore } from "@features/account/core";
 import { provideBuildHere } from "@api/native/build";
 import {
   accountResets,
   deviceDataErasers,
-  hostTransportPort,
-  openSignOutSheet,
-  relayHostTransport,
 } from "@features/account";
-import { MistyMarkdown } from "@features/agents";
-import { repositoryForgeAPI, skillsAndProjectAPI } from "@features/agents/projectRepository";
-import { signOutSheetPort } from "@features/account/accountSeams";
-import { lazyTool } from "@misty-ui/desktop";
-import { noteExportPort, noteNativeRoutesPort } from "@features/spaces/noteSetup";
-import { engineConfigHost } from "@features/agents/engine-config/host";
 import {
   dockLeaves,
   spacesDirectory,
-  switchSpaceWindow,
   useProfileWindowStore,
   useSpaceWindowStore,
   useWorkspaceStore,
-  useWorkspaceViewTitle,
 } from "@app/windows";
-import { loadLinkPreview } from "@features/files/access";
-import { linkPreviewPort } from "@shared/lib/linkPreviewPort";
-import { workspaceViewTitlePort } from "@shared/lib/workspaceTitlePort";
-import { shellNavigationPort } from "@app/shell/shellNavigationPort";
 import { requestOpenRoute } from "@shared/lib/openRoute";
 import { elsewherePort } from "@shared/platform/nativeInvoke";
 import { liveAgentsPort } from "@shared/lib/liveAgentsPort";
@@ -48,26 +23,28 @@ import { getBuildThread, getBuildThreadsState } from "@features/build/buildThrea
 import { requestBuildFoldersEdit } from "@features/build/worktreePrefs";
 import { useBotsStore } from "@features/agents/sessions";
 import { appendSessionDraft } from "@features/build/workspaces/useSessionDraft";
-import { agentControlPort } from "@shared/lib/agentControlPort";
-import * as desktopAgentControl from "@api/native/agentControl";
 import {
   appendWorkDraft,
   openWorkDraft,
   workDraftRoute,
   workDraftTargets,
 } from "@features/build/workspaces/workDraft";
-import { useFocusedRoute } from "@shell/navbar/SpaceNavigator";
 import { shortcutScope } from "@features/settings/shortcuts";
 import type { ShortcutScope } from "@shared/shortcuts/shortcutTypes";
 import { allBrowsingData, clearBrowsingData, personStore } from "@features/browser";
-import { screenAudioPort } from "@features/spaces/voice";
+import {
+  endCallsForAccountReset,
+  previewSound,
+  useActiveVoiceChannel,
+  useCallSpeaking,
+} from "@features/spaces/voice";
+import { soundPreviewPort } from "@features/settings/soundPreviews";
 import { botSchedulePort } from "@shared/lib/botSchedulePort";
 import {
-  projectRepositoryPort,
   followProjectCheckouts,
-  blankOfficeFilesPort,
+  resetSpacesAccountState,
+  voiceActivity,
   useSpacesStore,
-  useWindowSpace,
 } from "@features/spaces";
 
 liveAgentsPort.provide({ list: listLiveAgents, route: liveAgentRoute });
@@ -155,26 +132,6 @@ commentDraftPort.provide({
     return { targetId: resolvedId, route };
   },
 });
-shellNavigationPort.provide({
-  switchSpace: switchSpaceWindow,
-  useFocusedRoute,
-  useActiveSpace: useWindowSpace,
-});
-workspaceViewTitlePort.provide(useWorkspaceViewTitle);
-linkPreviewPort.provide(loadLinkPreview);
-projectRepositoryPort.provide({
-  Views: lazyTool(async () => ({
-    default: (await import("@features/spaces/code-review/ProjectRepositoryViews"))
-      .ProjectRepositoryViews,
-  })),
-  Inbox: lazyTool(async () => ({
-    default: (await loadTrackerInbox()).WorkbenchTrackerInbox,
-  })),
-  remoteInfo: repositoryForgeAPI.remoteInfo,
-  clone: repositoryForgeAPI.clone,
-  readMistyJson: skillsAndProjectAPI.readMistyJson,
-  runMistyJsonScript: skillsAndProjectAPI.runMistyJsonScript,
-});
 const desktopScope = () => {
   const { me, accountId } = useUserStore.getState();
   return {
@@ -203,27 +160,11 @@ elsewherePort.call = async (command, args, folder) => {
   const { runElsewhere } = await import("@features/agents/remote-projects/remoteProjectCommands");
   return runElsewhere(command, args, folder);
 };
-signOutSheetPort.provide(openSignOutSheet);
-screenAudioPort.provide(async (room, onStopped) => {
-  const { shareScreenAudio } = await loadScreenAudio();
-  return shareScreenAudio(room, onStopped);
+accountResets.listen(() => {
+  endCallsForAccountReset();
+  resetSpacesAccountState();
+  clearRequestTraces();
 });
-noteNativeRoutesPort.provide(async () => [
-  (await import("@features/spaces/note/noteApiImport")).handleImport,
-]);
-noteExportPort.provide(async (...args) =>
-  (await import("@features/spaces/note/noteExport")).exportNoteAs(...args),
-);
-blankOfficeFilesPort.provide({
-  createBlankDocxBytes: () =>
-    import("@features/spaces/docs/docsNative").then((m) => m.createBlankDocxBytes()),
-  createBlankXlsxBytes: () =>
-    import("@features/spaces/sheets/sheetsNative").then((m) => m.createBlankXlsxBytes()),
-  createBlankPptxBytes: () =>
-    import("@features/spaces/slides/slidesNative").then((m) => m.createBlankPptxBytes()),
-});
-
-accountResets.listen(clearRequestTraces);
 
 deviceDataErasers.listen(async () => {
   if (personStore()) await clearBrowsingData(allBrowsingData);
@@ -245,11 +186,5 @@ function focusedShortcutScope(): ShortcutScope {
 
 shortcutScope.provide(focusedShortcutScope);
 
-engineConfigHost.provide({
-  Markdown: MistyMarkdown,
-});
-
-hostTransportPort.provide(relayHostTransport);
-agentControlPort.provide(desktopAgentControl);
-sessionsPersistencePort.provide(desktopSessionsPersistence);
-botsPersistencePort.provide(desktopBotsPersistence);
+soundPreviewPort.provide(previewSound);
+voiceActivity.provide({ useActiveVoiceChannel, useCallSpeaking });

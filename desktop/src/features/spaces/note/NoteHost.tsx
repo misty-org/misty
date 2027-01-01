@@ -12,7 +12,7 @@ import { useTaskPeople } from "@features/spaces/tasks/TaskFace";
 import { personColor } from "@shared/lib/personTone";
 import { openExternalLink } from "@shared/platform/openExternalLink";
 import { markPlaced } from "./notebookBlocks";
-import { noteApi } from "./noteApi";
+import { noteApi } from "./noteApiImport";
 import { useNoteEmoji } from "./noteEmoji";
 import { noteItems } from "./noteItems";
 import { noteMath } from "./noteMath";

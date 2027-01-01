@@ -503,14 +503,9 @@ export async function sweepRemoveWorktreeItem(params: {
     skipSettle = false,
     allowSettleFailure = false,
   } = params;
-  const requestId =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-
   const outcome = await invoke<SweepRemoveOutcome>("project_worktree_sweep_remove", {
     account,
-    requestId,
+    requestId: crypto.randomUUID(),
     request: {
       repoRoot: item.raw.repoRoot,
       worktreePath: item.raw.path,

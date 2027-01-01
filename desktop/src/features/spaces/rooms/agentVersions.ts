@@ -1,8 +1,10 @@
-import { FILE_META } from "@misty/live";
 import * as Y from "yjs";
 import { SpaceRequestError } from "@features/spaces/api/api";
 import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { onVersionSaved } from "@features/spaces/artifacts/artifactEvents";
+
+/** Where a live document keeps which saved version it holds. */
+export const FILE_META = "misty:file";
 
 export interface AgentVersions {
   /** Waits until what agents saved so far is taken in. Throws while it can't be read. */

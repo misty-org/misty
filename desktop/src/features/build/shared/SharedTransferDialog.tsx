@@ -34,13 +34,11 @@ export function SharedTransferDialog({
   workspace,
   userId,
   onClose,
-  onRequested,
 }: {
   space: Space;
   workspace: SharedWorkspace;
   userId: string;
   onClose(): void;
-  onRequested?(): void;
 }) {
   const members = useSpacesStore((state) => state.membersBySpace[space.id]);
   const teams = useSpaceTeams(space.id).filter(
@@ -78,7 +76,6 @@ export function SharedTransferDialog({
         ...(message.trim() ? { message: message.trim() } : {}),
       });
       notify({ message: `Transfer request sent to ${destinationName}` });
-      onRequested?.();
       onClose();
     } catch (error) {
       setProblem(errorText(error));

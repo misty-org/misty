@@ -1,16 +1,6 @@
 import type { OpenPage } from "@misty/agent-kit/runs/openPage";
 import type { DelegationTarget } from "@features/agents/runs/local-run/delegationTarget";
-import type { AiSurfaceId } from "@misty/agent-kit/runs/invocationTypes";
 
-type AiInvocationMode = "quick" | "drawer";
-type AiTrigger =
-  | "message"
-  | "selection"
-  | "object"
-  | "event"
-  | "handoff"
-  | "continuation"
-  | "delegated";
 export interface AiInvocationRequest {
   engineId?: string;
   images?: { mimeType: string; dataUrl: string }[];
@@ -18,19 +8,10 @@ export interface AiInvocationRequest {
   /** The page of Misty the person has open beside the chat. */
   page?: OpenPage;
   spaceId?: string;
-  profile?: string;
-  historyTurns?: { invocation_id?: string; prompt: string; reply?: string; created_at: string }[];
+  historyTurns?: { prompt: string; reply?: string; created_at: string }[];
   agentId?: string;
-  taskId?: string;
-  executionMode?: "user" | "agent";
-  windowLabel?: string;
-  mode: AiInvocationMode;
-  surfaceId: AiSurfaceId;
-  trigger: AiTrigger;
+  trigger: "message" | "delegated";
   prompt: string;
-  attachmentIds?: string[];
-  modelId?: string;
-  reasoningEffort?: "" | "low" | "medium" | "high" | "xhigh";
   conversationId?: string;
   /** Desktop workspace checkout folder path (host-verified against linked project grants). */
   workspaceFolder?: string;
@@ -49,5 +30,4 @@ export interface AiInvocationRequest {
   /** The settings the message is sent with, for the window that shows it. */
   turnSettings?: unknown;
   idempotencyKey: string;
-  timezone?: string;
 }

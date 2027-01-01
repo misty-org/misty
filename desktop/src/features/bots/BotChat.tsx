@@ -129,12 +129,12 @@ export function BotChat({
     chat.runs.filter(({ run }) => !isWakePrompt(run.prompt)),
   );
   useEffect(() => {
-    for (const { entry, result } of thread.perRun) {
+    for (const { turn: entry, result } of thread.perTurn) {
       if (!result.turnItems.length) continue;
       const live = ["accepted", "streaming", "needs_input"].includes(entry.status);
       (live ? baseTurnItems : seedTurnItems)(entry.run.id, result.turnItems);
     }
-  }, [thread.perRun]);
+  }, [thread.perTurn]);
   const { transcriptRef, showEarlier } = useTranscriptScroll({
     shown: true,
     conversationId: chatId,
@@ -150,8 +150,8 @@ export function BotChat({
       string,
       { job?: BotJobRecord; answer: string; mention: ReturnType<typeof mentionOf> }
     >();
-    for (const { entry, result } of thread.perRun) {
-      const { messages } = result.conversation;
+    for (const { turn: entry, result } of thread.perTurn) {
+      const { messages } = result;
       const answer = messages.findLast(
         (message) => message.role === "assistant" && message.content.trim(),
       );
@@ -163,7 +163,7 @@ export function BotChat({
       for (const message of messages) byMessage.set(message.id, turn);
     }
     return byMessage;
-  }, [chat.jobs, thread.perRun]);
+  }, [chat.jobs, thread.perTurn]);
   const switchStartedAgent = useCallback(
     async (started: BotFactData["agent"], engineId: string) => {
       await chat.send(`Use ${engineDisplayName(engineId)} instead for “${started.title}”.`);

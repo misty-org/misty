@@ -33,7 +33,10 @@ import {
   useBuildThreads,
 } from "@features/build/buildThreads";
 import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
-import { useWorkspaceStructuredSessionStore } from "@features/build/workspaces/workspaceStructuredSessionStore";
+import {
+  sessionNeedsApproval,
+  useWorkspaceStructuredSessionStore,
+} from "@features/build/workspaces/workspaceStructuredSessionStore";
 import { lazyPart } from "@shared/lib/LazyPart";
 
 const AgentDashboard = lazyPart(() =>
@@ -151,12 +154,7 @@ function OpenDashboard({ scope, close }: { scope: string; close(): void }) {
       for (const thread of buildThreads) {
         const live = state.sessions[thread.id];
         if (!live?.activeRunId) continue;
-        const activeRun = live.runs.find((item) => item.run.id === live.activeRunId);
-        const requests =
-          activeRun?.events.filter((event) => event.kind === "approval_request").length ?? 0;
-        const decisions =
-          activeRun?.events.filter((event) => event.kind === "approval_decision").length ?? 0;
-        next[thread.id] = requests > decisions ? "needs_you" : "working";
+        next[thread.id] = sessionNeedsApproval(live) ? "needs_you" : "working";
       }
       return next;
     }),

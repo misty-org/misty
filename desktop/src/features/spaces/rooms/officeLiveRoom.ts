@@ -1,3 +1,4 @@
+import { fromBase64, toBase64 } from "@misty/core/text/base64";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openOtRoom, type OtPeer, type OtRoomClient } from "@misty/live";
 import { roomTransport } from "@features/spaces/rooms/roomTransport";
@@ -9,22 +10,6 @@ export interface OfficeLiveOp {
   bytesBase64: string;
   /** The version these bytes were saved as. */
   version?: number;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-function base64ToBytes(encoded: string): Uint8Array {
-  const binary = atob(encoded);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
 }
 
 export function useOfficeLiveRoom(
@@ -49,9 +34,8 @@ export function useOfficeLiveRoom(
           space: spaceId,
           fileId: artifactId,
           participant: `human:${artifactId}`,
-          transform: (incoming) => incoming,
           onRemoteOp: (op) => {
-            onRemoteRef.current(base64ToBytes(op.bytesBase64), op.version);
+            onRemoteRef.current(fromBase64(op.bytesBase64), op.version);
           },
         });
         roomRef.current = room;
@@ -84,7 +68,7 @@ export function useOfficeLiveRoom(
           kind,
           action: "edit",
           author: "human",
-          bytesBase64: bytesToBase64(bytes),
+          bytesBase64: toBase64(bytes),
           version,
         });
       } catch {

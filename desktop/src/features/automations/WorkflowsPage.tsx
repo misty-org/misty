@@ -1,6 +1,6 @@
 import { lazy } from "react";
 import { ToolSuspense } from "@misty-ui/desktop";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 import { AccountsPage } from "./pages/AccountsPage";
 import { FilesPage } from "./pages/FilesPage";
 import { HomePage } from "./pages/HomePage";
@@ -56,6 +56,6 @@ export function WorkflowsPage({ route, tabId }: { route: string; tabId: string }
 
 /** Only while no workflow is open, since that gives the tab its own name. */
 function PageTitle({ tabId }: { tabId: string }) {
-  useWorkspaceViewTitleSafe(tabId, "Automations");
+  useWorkspaceViewTitle(tabId, "Automations");
   return null;
 }

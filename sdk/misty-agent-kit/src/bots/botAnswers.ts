@@ -1,6 +1,6 @@
 import { wireList, wireOf, wireText } from "@misty/core/wireFields";
 import type { BotCardSpec, BotSiteConfig } from "./botCardTypes";
-import { cardFolders } from "./botCardWords";
+import { cardFolders, usesEverySpace } from "./botCardWords";
 import { approvalReach, type BotApprovalQuestion } from "./botJobTypes";
 
 export type BotAnswer = "refused" | "allowed_once" | "allowed_run" | "allowed_always";
@@ -58,10 +58,9 @@ export function cardAfterAlways(card: BotCardSpec, question: BotApprovalQuestion
     sites: add.sites.length
       ? [...card.sites.filter((site) => !added.has(site.origin.toLowerCase())), ...add.sites]
       : card.sites,
-    // An empty list already means every Space.
-    allowed_spaces: card.allowed_spaces.length
-      ? merged(card.allowed_spaces, add.spaces)
-      : card.allowed_spaces,
+    allowed_spaces: usesEverySpace(card)
+      ? card.allowed_spaces
+      : merged(card.allowed_spaces, add.spaces),
     allowed_network_hosts: merged(card.allowed_network_hosts, add.hosts),
     command_line_enabled: card.command_line_enabled || add.command_line,
     open_web_enabled: card.open_web_enabled || add.open_web,

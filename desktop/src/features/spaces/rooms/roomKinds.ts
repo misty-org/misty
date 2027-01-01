@@ -78,6 +78,3 @@ export function roomOf(artifact: { name: string }): RoomKind | null {
 /** The address of anything in the Library: what Misty edits opens in its editor, the rest is shown. */
 export const libraryItemPath = (artifact: { space_id: string; id: string; name: string }) =>
   `/spaces/${encodeURIComponent(artifact.space_id)}/${roomOf(artifact) ?? "file"}/${encodeURIComponent(artifact.id)}`;
-
-export const roomPath = (spaceId: string, kind: RoomKind, artifactId: string) =>
-  `/spaces/${encodeURIComponent(spaceId)}/${kind}/${encodeURIComponent(artifactId)}`;

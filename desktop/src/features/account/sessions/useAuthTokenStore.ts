@@ -60,8 +60,6 @@ export async function saveAccountAuthToken(
     });
   } catch (error) {
     recordTokenDebugEvent({
-      level: "error",
-      scope: "account-auth-token",
       message: "Could not store Misty account sessions in this device's keystore.",
       detail: errorDetail(error),
     });
@@ -98,8 +96,6 @@ async function loadAccountAuthToken(): Promise<string | null> {
     if (generation === accountSessionGeneration) cachedToken = null;
     writeTokenStoredMarker(false);
     recordTokenDebugEvent({
-      level: "error",
-      scope: "account-auth-token",
       message: "Could not read Misty account sessions from this device's keystore.",
       detail: errorDetail(error),
     });

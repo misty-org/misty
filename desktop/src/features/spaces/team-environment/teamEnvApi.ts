@@ -146,9 +146,6 @@ const base = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/team-e
 export const teamEnvAPI = {
   getEnvironment: (spaceId: string) => teamEnvRequest<SpaceTeamEnvironment>(base(spaceId)),
 
-  getApprovalPolicy: (spaceId: string) =>
-    teamEnvRequest<SpaceTeamApprovalPolicy>(`${base(spaceId)}/policy`),
-
   saveApprovalPolicy: (
     spaceId: string,
     payload: { revision: number; plain_policy: TeamPlainPolicy; summary?: string },
@@ -170,9 +167,6 @@ export const teamEnvAPI = {
       sendJson("POST", summary ? { summary } : {}),
     ),
 
-  listSkills: (spaceId: string) =>
-    teamEnvRequest<{ skills: SpaceTeamSkill[]; can_edit: boolean }>(`${base(spaceId)}/skills`),
-
   createSkill: (spaceId: string, input: SpaceTeamSkillInput) =>
     teamEnvRequest<SpaceTeamSkill>(`${base(spaceId)}/skills`, sendJson("POST", input)),
 
@@ -187,11 +181,6 @@ export const teamEnvAPI = {
       method: "DELETE",
     }),
 
-  listMcpServers: (spaceId: string) =>
-    teamEnvRequest<{ mcp_servers: SpaceTeamMcpServer[]; can_edit: boolean }>(
-      `${base(spaceId)}/mcp-servers`,
-    ),
-
   createMcpServer: (spaceId: string, input: SpaceTeamMcpServerInput) =>
     teamEnvRequest<SpaceTeamMcpServer>(`${base(spaceId)}/mcp-servers`, sendJson("POST", input)),
 
@@ -205,9 +194,6 @@ export const teamEnvAPI = {
     teamEnvRequest<void>(`${base(spaceId)}/mcp-servers/${encodeURIComponent(serverId)}`, {
       method: "DELETE",
     }),
-
-  getModelGuide: (spaceId: string) =>
-    teamEnvRequest<SpaceTeamModelGuide>(`${base(spaceId)}/model-guide`),
 
   saveModelGuide: (spaceId: string, payload: { revision: number; content: string }) =>
     teamEnvRequest<SpaceTeamModelGuide>(`${base(spaceId)}/model-guide`, sendJson("PUT", payload)),
@@ -231,9 +217,7 @@ const emptyEntry = (): SpaceTeamEnvCacheEntry => ({
 });
 
 interface TeamEnvStoreState {
-  activeSpaceId: string;
   bySpace: Record<string, SpaceTeamEnvCacheEntry>;
-  setActiveSpaceId: (spaceId: string) => void;
   loadEnvironment: (
     spaceId: string,
     options?: { force?: boolean },
@@ -266,7 +250,6 @@ interface TeamEnvStoreState {
     spaceId: string,
     payload: { revision: number; content: string },
   ) => Promise<SpaceTeamModelGuide>;
-  reset: () => void;
 }
 
 const STALE_MS = 15_000;
@@ -283,15 +266,7 @@ function patchEntry(
 }
 
 export const useTeamEnvStore = create<TeamEnvStoreState>((set, get) => ({
-  activeSpaceId: "",
   bySpace: {},
-
-  setActiveSpaceId: (spaceId) => {
-    const clean = spaceId.trim();
-    if (get().activeSpaceId !== clean) {
-      set({ activeSpaceId: clean });
-    }
-  },
 
   loadEnvironment: async (spaceId, options) => {
     const clean = spaceId.trim();
@@ -301,7 +276,6 @@ export const useTeamEnvStore = create<TeamEnvStoreState>((set, get) => ({
       return current.environment;
     }
     set((state) => ({
-      activeSpaceId: state.activeSpaceId || clean,
       bySpace: patchEntry(state.bySpace, clean, (entry) => ({
         ...entry,
         loading: true,
@@ -512,49 +486,16 @@ export const useTeamEnvStore = create<TeamEnvStoreState>((set, get) => ({
     return saved;
   },
 
-  reset: () => set({ activeSpaceId: "", bySpace: {} }),
 }));
 
-/**
- * Resolves the active Space ID from explicit input, the team-env store, or the current window route.
- * Never guesses across unrelated Spaces.
- */
-export function resolveActiveTeamEnvSpaceId(explicitSpaceId?: string): string {
-  const direct = explicitSpaceId?.trim();
-  if (direct) return direct;
-  try {
-    const fromWindow = spaceWindow().spaceId?.trim();
-    if (fromWindow) return fromWindow;
-  } catch {
-    // Fallback if window context is unavailable in non-shell tests.
-  }
-  const fromStore = useTeamEnvStore.getState().activeSpaceId.trim();
-  if (fromStore) return fromStore;
-  if (typeof window !== "undefined") {
-    const match = /^\/spaces\/([^/?#]+)/.exec(window.location.pathname);
-    if (match?.[1]) {
-      try {
-        return decodeURIComponent(match[1]);
-      } catch {
-        return match[1];
-      }
-    }
-  }
-  return "";
-}
-
-/**
- * Returns the cached Space team model-selection guide for worker orchestration (TEAM-11).
- */
-export function getCachedTeamModelGuide(
-  explicitSpaceId?: string,
-): { spaceId: string; content: string; revision: number } | null {
-  const spaceId = resolveActiveTeamEnvSpaceId(explicitSpaceId);
-  if (!spaceId) return null;
-  const guide = useTeamEnvStore.getState().bySpace[spaceId]?.environment?.model_guide;
-  const content = guide?.content?.trim() ?? "";
-  if (!guide || !content) return null;
-  return { spaceId, content, revision: guide.revision };
+/** The team's model guide of this window's Space. */
+export async function readTeamModelGuide(): Promise<string | undefined> {
+  const spaceId = spaceWindow().spaceId?.trim();
+  if (!spaceId) return undefined;
+  const store = useTeamEnvStore.getState();
+  const environment =
+    store.bySpace[spaceId]?.environment ?? (await store.loadEnvironment(spaceId).catch(() => null));
+  return environment?.model_guide.content.trim() || undefined;
 }
 
 /**

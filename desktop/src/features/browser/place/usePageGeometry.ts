@@ -1,11 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import {
-  browserRuntimeResumeEvent,
-  isBrowserLayoutMoving,
-  onBrowserSettled,
-} from "@app/windows";
-import { appZoomChangedEvent } from "@shared/hooks/useAppZoom";
+import { isBrowserLayoutMoving } from "@app/windows";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import type { PagePresentation } from "@features/browser/settings/browserDisplay";
 import {
@@ -14,6 +9,7 @@ import {
 } from "@features/browser/webviews/browserAdoptedPages";
 import { visibleBrowserBounds } from "@features/browser/webviews/browserHostBounds";
 import { hostShown } from "@features/browser/webviews/hostShown";
+import { watchHostBounds } from "@features/browser/webviews/watchHostBounds";
 import { useBrowserTabs } from "./browserTabs";
 import { livePage } from "./webPages";
 import { requestBrowserWebviewLayoutByRuntimeId } from "@features/browser/webviews/browserRuntimeSync";
@@ -63,28 +59,13 @@ export function usePageGeometry(
     };
     refresh.current = schedule;
     const host = hostRef.current;
-    const resize = new ResizeObserver(schedule);
-    if (host) resize.observe(host);
-    const scrolled = (event: Event) => {
-      if (
-        !hostRef.current ||
-        (event.target instanceof Node && event.target.contains(hostRef.current))
-      )
-        schedule();
-    };
-    const dialogs = new MutationObserver(schedule);
-    dialogs.observe(document.body, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["aria-hidden", "inert", "hidden", "data-tab-kept"],
-    });
+    const stopWatching = watchHostBounds(hostRef, viewId, schedule);
     const tabPanel = host?.closest('[role="tabpanel"]');
     const panelObserver = tabPanel ? new MutationObserver(schedule) : null;
     if (tabPanel && panelObserver) {
       panelObserver.observe(tabPanel, { attributes: true, attributeFilter: ["class", "style"] });
     }
     const recover = () => requestBrowserWebviewLayoutByRuntimeId(viewId);
-    const stopSettled = onBrowserSettled(schedule);
     // AppKit owns the attached page during a window drag. Always remeasure
     // afterward, even if the final DOM bounds match the pre-drag cache.
     const stopResize = hasTauriInternals()
@@ -99,33 +80,15 @@ export function usePageGeometry(
           if (!disposed && payload.id === viewId) recover();
         })
       : null;
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", scrolled, true);
-    window.addEventListener(browserRuntimeResumeEvent, schedule);
-    window.addEventListener(appZoomChangedEvent, schedule);
-    window.addEventListener("misty:workspace-geometry-changed", recover);
-    window.visualViewport?.addEventListener("resize", schedule);
-    window.visualViewport?.addEventListener("scroll", schedule);
-    document.addEventListener("visibilitychange", schedule);
     synchronize();
     return () => {
       disposed = true;
       refresh.current = undefined;
       if (frame) window.cancelAnimationFrame(frame);
-      resize.disconnect();
-      dialogs.disconnect();
+      stopWatching();
       panelObserver?.disconnect();
-      stopSettled();
       if (stopResize) void stopResize.then((end) => end()).catch(() => undefined);
       if (stopCdpReady) void stopCdpReady.then((end) => end()).catch(() => undefined);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", scrolled, true);
-      window.removeEventListener(browserRuntimeResumeEvent, schedule);
-      window.removeEventListener(appZoomChangedEvent, schedule);
-      window.removeEventListener("misty:workspace-geometry-changed", recover);
-      window.visualViewport?.removeEventListener("resize", schedule);
-      window.visualViewport?.removeEventListener("scroll", schedule);
-      document.removeEventListener("visibilitychange", schedule);
       if (shown) void hideAdoptedBrowserPage(viewId, 0, anotherTabIsReady(viewId));
     };
   }, [hostRef, viewId]);

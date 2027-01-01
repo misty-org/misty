@@ -219,14 +219,6 @@ export function dismissMigrationCard(surface: MigrationSurface): void {
   useMigrationCardsStore.getState().set((current) => ({ ...current, [surface]: true }));
 }
 
-export function restoreMigrationCard(surface: MigrationSurface): void {
-  useMigrationCardsStore.getState().set((current) => {
-    const next = { ...current };
-    delete next[surface];
-    return next;
-  });
-}
-
 export function restoreAllMigrationCards(): void {
   useMigrationCardsStore.getState().set(() => ({}));
 }
@@ -292,12 +284,8 @@ export const useMigrationHistoryStore = createDeviceSetting<MigrationBatchRecord
   },
 });
 
-export function recordMigrationBatch(batch: Omit<MigrationBatchRecord, "at" | "undone"> & { at?: number }): void {
-  const entry: MigrationBatchRecord = {
-    ...batch,
-    at: batch.at ?? Date.now(),
-    undone: false,
-  };
+export function recordMigrationBatch(batch: Omit<MigrationBatchRecord, "at" | "undone">): void {
+  const entry: MigrationBatchRecord = { ...batch, at: Date.now(), undone: false };
   useMigrationHistoryStore.getState().set((current) => [
     entry,
     ...current.filter((item) => item.id !== entry.id),

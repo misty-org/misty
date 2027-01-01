@@ -121,17 +121,16 @@ function SignOutDialog(props: { asking: Asking | null; onClose(): void }) {
   );
 }
 
-export function SessionsSection({ filterByDevice = false }: { filterByDevice?: boolean } = {}) {
+export function SessionsSection() {
   const user = useUserStore((state) => state.me?.id ?? state.accountId);
   return (
     <ScopedSessions
       key={JSON.stringify([user, readAPISessionGeneration()])}
-      filterByDevice={filterByDevice}
     />
   );
 }
 
-function ScopedSessions({ filterByDevice }: { filterByDevice: boolean }) {
+function ScopedSessions() {
   const sessions = useSessionsStore((state) => state.sessions);
   const error = useSessionsStore((state) => state.error);
   const load = useSessionsStore((state) => state.load);
@@ -144,8 +143,7 @@ function ScopedSessions({ filterByDevice }: { filterByDevice: boolean }) {
   }, [load]);
 
   const choices = new Map<string, string>();
-  if (filterByDevice)
-    for (const session of sessions ?? []) {
+  for (const session of sessions ?? []) {
       if (session.device_id && (!choices.has(session.device_id) || session.current))
         choices.set(
           session.device_id,
@@ -163,7 +161,7 @@ function ScopedSessions({ filterByDevice }: { filterByDevice: boolean }) {
         others.every((row) => asking.ids.includes(row.id)));
   return (
     <>
-      {filterByDevice && sessions && (device || choices.size > 0) && (
+      {sessions && (device || choices.size > 0) && (
         <Row label="Filter sessions by device">
           <OptionSelect
             aria-label="Filter sessions by device"

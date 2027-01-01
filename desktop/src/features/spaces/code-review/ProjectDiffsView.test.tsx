@@ -27,7 +27,7 @@ vi.mock("@features/agents/projectRepository", () => ({
 vi.mock("@features/files/access", () => ({ FileNameIcon: () => null }));
 vi.mock("@features/agents", () => ({ MistyMarkdown: () => null }));
 const view = (checkout = "/repo") => (
-  <ProjectDiffsView checkout={checkout} repoLabel="repo" defaultBranch="trunk" webUrl={null} />
+  <ProjectDiffsView checkout={checkout} repoLabel="repo" defaultBranch="trunk" />
 );
 const status = {
   branch: "feature",
@@ -240,9 +240,7 @@ it("preserves the filter and unsent message across workspace history and graph n
     <ProjectDiffsView
       checkout="/review"
       repoLabel="repo"
-      webUrl={null}
       defaultBranch="main"
-      workspaceReview
     />,
   );
   await screen.findByText("feature");
@@ -262,60 +260,6 @@ it("preserves the filter and unsent message across workspace history and graph n
   );
   expect((screen.getByLabelText("Filter files") as HTMLInputElement).value).toBe("src/");
   expect(api.commitAndPush).not.toHaveBeenCalled();
-});
-
-it("opens pull requests and issues in Tasks when linked to a team", async () => {
-  const opened: string[] = [];
-  const onOpen = (event: Event) => {
-    const detail = (event as CustomEvent<{ route: string }>).detail;
-    if (detail?.route) opened.push(detail.route);
-  };
-  window.addEventListener("misty:open-route", onOpen);
-  try {
-    render(
-      <ProjectDiffsView
-        workspaceReview
-        spaceId="team"
-        trackerProject={{
-          id: "proj-1",
-          space_id: "team",
-          name: "App",
-          key: "APP",
-          description: "",
-          position: 0,
-          role: "admin",
-          private: false,
-          is_default: false,
-          member_count: 1,
-          task_count: 0,
-          done_count: 0,
-          can_manage: true,
-          revision: 1,
-          owner_user_id: "u1",
-          repository_url: "git@github.com:org/review.git",
-          repository_default_branch: "trunk",
-          created_at: "2026-01-01T00:00:00Z",
-          updated_at: "2026-01-01T00:00:00Z",
-        }}
-        checkout="/review"
-        repoLabel="repo"
-        defaultBranch="trunk"
-        webUrl={null}
-      />,
-    );
-    await screen.findByText("feature");
-    fireEvent.click(button("Pull requests"));
-    fireEvent.click(button("Issues"));
-    expect(api.remoteInfo).not.toHaveBeenCalled();
-    expect(api.pullRequests).not.toHaveBeenCalled();
-    expect(api.issues).not.toHaveBeenCalled();
-    expect(opened).toEqual([
-      "/spaces/team/tasks?team=proj-1&surface=prs",
-      "/spaces/team/tasks?team=proj-1&surface=issues",
-    ]);
-  } finally {
-    window.removeEventListener("misty:open-route", onOpen);
-  }
 });
 
 it("separates unmerged and untracked U entries, keeps conflicts out of bulk writes and drops a resolved selection", async () => {
@@ -389,7 +333,6 @@ it("keeps staging one unmerged file deliberate and scoped to its exact path", as
       spaceId="space"
       repoLabel="repo"
       defaultBranch="trunk"
-      webUrl={null}
     />,
   );
   await screen.findByText("Conflicts (2)");
@@ -418,13 +361,11 @@ it("reads only a selected workspace conflict under the current account and root,
   const readFile = vi.fn().mockResolvedValue({ kind: "binary", truncated: false, text: null });
   render(
     <ProjectDiffsView
-      workspaceReview
       workspaceAccount="account"
       checkout="/linked"
       readConflictFile={readFile}
       repoLabel="repo"
       defaultBranch="trunk"
-      webUrl={null}
     />,
   );
   await screen.findByText("Conflicts (1)");
@@ -454,8 +395,6 @@ it("tours Workbench patches without staging, opening an agent or reading another
       checkout="/review"
       repoLabel="repo"
       defaultBranch="trunk"
-      webUrl={null}
-      workspaceReview
     />,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Guided diff tour" }));

@@ -32,15 +32,7 @@ const dotColorClass: Record<SyncItemState, string> = {
 const HOVER_OPEN_DELAY_MS = 180;
 const HOVER_CLOSE_DELAY_MS = 160;
 
-export function SyncStatusDot({
-  itemId,
-  size = "sm",
-  className,
-}: {
-  itemId: string;
-  size?: "sm" | "md";
-  className?: string;
-}) {
+export function SyncStatusDot({ itemId }: { itemId: string }) {
   const record = useSyncItemStatus(itemId);
   const networkOnline = useSyncStatusStore((s) => s.networkOnline);
   const [open, setOpen] = useState(false);
@@ -80,11 +72,7 @@ export function SyncStatusDot({
   const description =
     state === "error"
       ? record?.errorMessage || "Changes could not reach Misty. Try syncing again."
-      : state === "offline_waiting"
-        ? "Changes are kept on this computer and will sync once the connection returns."
-        : state === "syncing"
-          ? "Sending recent changes to Misty so they stay up to date on your other devices."
-          : "All recent changes for this item are synced across your devices.";
+      : "Changes are kept on this computer and will sync once the connection returns.";
 
   const handleRetry = async () => {
     if (retrying) return;
@@ -99,7 +87,7 @@ export function SyncStatusDot({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <span
-        className={cn("relative z-10 inline-flex shrink-0 items-center", className)}
+        className="relative z-10 inline-flex shrink-0 items-center"
         onPointerEnter={scheduleOpen}
         onPointerLeave={scheduleClose}
         onClick={(event) => event.stopPropagation()}
@@ -119,11 +107,7 @@ export function SyncStatusDot({
           >
             <span
               aria-hidden="true"
-              className={cn(
-                "rounded-full",
-                size === "sm" ? "size-1.5" : "size-2",
-                dotColorClass[state],
-              )}
+              className={cn("size-1.5 rounded-full", dotColorClass[state])}
             />
           </Pressable>
         </PopoverTrigger>

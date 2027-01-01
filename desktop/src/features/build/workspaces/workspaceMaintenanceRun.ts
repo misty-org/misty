@@ -30,7 +30,9 @@ export type MaintenanceSession = {
 export type MaintenanceEvidence = MaintenanceGit | "unknown" | "folder";
 
 type HostCleanupOutcome =
-  { status: "done" } | { status: "kept"; reason: string } | { status: "cancelled" };
+  | { status: "done" }
+  | { status: "kept"; reason: string }
+  | { status: "cancelled" };
 
 interface CleanupController {
   cancelled: boolean;

@@ -142,10 +142,8 @@ export async function backgroundCommandStart(params: {
   conversationId: string;
   folder: string;
   command: string;
-  label?: string;
-  monitor?: boolean;
-  notifyOnOutput?: boolean;
-  notifyOnExit?: boolean;
+  monitor: boolean;
+  notifyOnExit: boolean;
 }): Promise<BackgroundCommandItem> {
   return invoke<BackgroundCommandItem>("background_command_start", params);
 }

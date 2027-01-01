@@ -6,7 +6,7 @@ import {
 } from "@misty/together/sharedWorkspaceAccess";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { apiRequest } from "@api/client/request";
-import { shellSwitchSpace } from "@app/shell/shellNavigationPort";
+import { switchSpaceWindow } from "@app/windows";
 import { useUserStore } from "@features/account";
 import {
   blockedBySecondFactor,
@@ -69,7 +69,7 @@ export function SpaceInvitations() {
       const outcome = await respondInvite(inviteId, accept);
       if (outcome === "pending") notifyJoinPending(spaceName);
       if (outcome !== "joined") return;
-      shellSwitchSpace(spaceId);
+      switchSpaceWindow(spaceId);
       if (!useUserStore.getState().me?.second_factor && (await blockedBySecondFactor(spaceId)))
         notifySecondFactorNeeded(spaceName);
     } catch {
@@ -93,7 +93,7 @@ export function SpaceInvitations() {
       const label = invite.workspace_name || "shared workspace";
       if (accept) {
         notify({ message: `Joined ${label}.` });
-        if (invite.space_id) shellSwitchSpace(invite.space_id);
+        if (invite.space_id) switchSpaceWindow(invite.space_id);
       } else {
         notify({ message: `Declined invitation to ${label}.` });
       }

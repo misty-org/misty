@@ -88,13 +88,12 @@ function fileIconFor(name: string): FileGlyph {
 
 const folderGlyph: FileGlyph = { icon: Folder, tone: itemTones.folder };
 
-function EntryIcon(props: FileGlyph & { size?: number; className?: string }) {
-  const Icon = props.icon;
+function EntryIcon({ icon: Icon, tone }: FileGlyph) {
   return (
     <Icon
       aria-hidden="true"
       focusable="false"
-      className={cn("block shrink-0", props.tone && itemToneClass(props.tone), props.className)}
+      className={cn("block shrink-0", tone && itemToneClass(tone))}
     />
   );
 }
@@ -103,12 +102,10 @@ export function FileNameIcon(props: {
   name: string;
   kind?: "file" | "folder";
   open?: boolean;
-  size?: number;
-  className?: string;
 }) {
   const glyph =
     props.kind === "folder"
       ? { ...folderGlyph, icon: props.open ? FolderOpen : Folder }
       : fileIconFor(props.name);
-  return <EntryIcon {...glyph} size={props.size} className={props.className} />;
+  return <EntryIcon {...glyph} />;
 }

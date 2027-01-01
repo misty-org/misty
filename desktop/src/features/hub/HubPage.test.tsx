@@ -28,8 +28,8 @@ vi.mock("@features/settings/extensions/githubRepos", () => ({
   saveExtensionInstall: hub.saveInstall,
   saveExtensionRepo: hub.saveRepo,
 }));
-vi.mock("@features/agents/sessions/desktopPersistence", () => ({
-  desktopBotsPersistence: { list: vi.fn(async () => []) },
+vi.mock("@features/agents/sessions/persistence", () => ({
+  botsPersistence: { list: vi.fn(async () => []) },
 }));
 
 vi.mock("@misty/agent-kit/host/appRequests", async (original) => ({

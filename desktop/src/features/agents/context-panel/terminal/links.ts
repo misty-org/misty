@@ -5,7 +5,6 @@ const PATH_CANDIDATE = /(?:[A-Za-z]:[\\/](?![\\/])|\/)[^\s`"'<>|]+(?: [^\s`"'<>|
 
 const TRAILING_NOISE = /[,;:!?)\]}"']+$/;
 
-const URL_CANDIDATE = /\bhttps?:\/\/[^\s`"'<>|]+/g;
 // Keep bare development ports local to explicitly attached desktop terminals.
 // A boundary token avoids turning e-mail addresses and path segments into links.
 const DEVELOPMENT_URL =
@@ -231,21 +230,19 @@ export function createUrlLinkProvider(options: {
   term: Terminal;
   onActivate: (url: string) => void;
   onActivateExternal?: (url: string) => void;
-  localPorts?: boolean;
 }): ILinkProvider {
   const { term, onActivate, onActivateExternal } = options;
   return {
     provideLinks(y, callback) {
       const log = logicalLineAt(term, y);
-      if (!log || !log.text.includes(options.localPorts ? ":" : "://")) {
+      if (!log || !log.text.includes(":")) {
         callback(undefined);
         return;
       }
       const links: ILink[] = [];
-      const pattern = options.localPorts ? DEVELOPMENT_URL : URL_CANDIDATE;
-      pattern.lastIndex = 0;
+      DEVELOPMENT_URL.lastIndex = 0;
       let match: RegExpExecArray | null;
-      while ((match = pattern.exec(log.text)) !== null) {
+      while ((match = DEVELOPMENT_URL.exec(log.text)) !== null) {
         if (links.length >= MAX_LINKS_PER_LINE) break;
         const raw = match[1] ?? match[0];
         const text = raw.replace(URL_TRAILING_NOISE, "");

@@ -1,3 +1,4 @@
+import type { StructuredRunEvent } from "@misty/agent-kit/bots/structuredTranscript";
 import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import {
   turnIsOver,
@@ -41,10 +42,29 @@ export function sliceTurnsUpToMessage(
   return { atRunId: lastRunId, sourceTurns: chosen };
 }
 
-function safeTag(value: string): string {
+export function safeTag(value: string): string {
   const cleaned = value.replace(/[^A-Za-z0-9_-]/g, "");
   return cleaned.slice(-10) || "turn";
 }
+
+/** Moves a turn's events to its copy in another conversation. */
+export const eventsForCopy = (
+  events: readonly StructuredRunEvent[],
+  runId: string,
+  conversationId: string,
+): StructuredRunEvent[] =>
+  events.map((event) =>
+    event.kind === itemEvent && event.payload.item && typeof event.payload.item === "object"
+      ? {
+          ...event,
+          run_id: runId,
+          payload: {
+            ...event.payload,
+            item: { ...event.payload.item, turnId: runId, threadId: conversationId },
+          },
+        }
+      : { ...event, run_id: runId },
+  );
 
 /**
  * Produces independent cloned turns for the forked conversation so its turn IDs, item store
@@ -57,40 +77,16 @@ export function cloneTurnsForFork(
 ): ConversationTurn[] {
   const convTag = safeTag(targetConversationId);
   return sourceTurns.map((turn, index) => {
-    const clonedRunId = `fork_${convTag}_${index}_${safeTag(turn.run.id)}`;
+    const id = `fork_${convTag}_${index}_${safeTag(turn.run.id)}`;
     return {
+      ...turn,
       run: {
         ...turn.run,
-        id: clonedRunId,
+        id,
         session_id: targetConversationId,
         workspace_id: targetWorkspaceId,
       },
-      events: turn.events.map((event) => {
-        if (
-          event.kind === itemEvent &&
-          event.payload.item &&
-          typeof event.payload.item === "object"
-        ) {
-          return {
-            ...event,
-            run_id: clonedRunId,
-            payload: {
-              ...event.payload,
-              item: {
-                ...(event.payload.item as Record<string, unknown>),
-                turnId: clonedRunId,
-                threadId: targetConversationId,
-              },
-            },
-          };
-        }
-        return {
-          ...event,
-          run_id: clonedRunId,
-        };
-      }),
-      nextSeq: turn.nextSeq,
-      status: turn.status,
+      events: eventsForCopy(turn.events, id, targetConversationId),
     };
   });
 }
@@ -101,17 +97,16 @@ export function defaultForkTitle(sourceTitle: string): string {
   return trimmed.startsWith("Fork - ") ? trimmed : `Fork - ${trimmed}`;
 }
 
-export function defaultForkBranch(label: string): string {
+/** A branch named after a chat, with an end of its own so it is new. */
+export function branchForCopy(prefix: string, label: string, otherwise: string): string {
   const words = label
     .toLowerCase()
-    .replace(/^fork\s*-\s*/, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 32)
     .replace(/-+$/g, "");
-  const suffix =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 4)
-      : Math.random().toString(36).slice(2, 6);
-  return `fork/${words || "branch"}-${suffix}`;
+  return `${prefix}/${words || otherwise}-${crypto.randomUUID().slice(0, 4)}`;
 }
+
+export const defaultForkBranch = (label: string) =>
+  branchForCopy("fork", label.replace(/^fork\s*-\s*/i, ""), "branch");

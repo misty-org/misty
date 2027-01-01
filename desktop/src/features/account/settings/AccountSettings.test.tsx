@@ -292,7 +292,7 @@ describe("the account's sessions", () => {
         session("legacy"),
       ],
     });
-    render(signedIn(<SessionsSection filterByDevice />));
+    render(signedIn(<SessionsSection />));
     await flush();
     expect(screen.getByRole("button", { name: "Sign out all…" })).toBeTruthy();
     const picker = screen.getByRole("combobox", { name: "Filter sessions by device" });

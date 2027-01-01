@@ -1,79 +1,67 @@
 import { useAuth } from "@features/account";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty-ui/desktop";
-import { useEffect } from "react";
+import { useEffect, type ComponentType } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { voiceChannelPage } from "@features/spaces/callsPort";
 import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
-import {
-  nativeEditorsPort,
-  type NativeEditorsBundle,
-} from "@features/spaces/overview/sectionPorts";
 
-async function loadChat() {
-  const { SpaceChatEntry } = await import("@features/spaces/chat/SpaceChatEntry");
-  return { default: SpaceChatEntry };
+interface EditorProps {
+  spaceId: string;
+  artifactId: string;
+  workspaceTabId?: string;
 }
-const Chat = lazyTool(loadChat);
-async function loadTasks() {
-  const { TasksPage } = await import("@features/spaces/tasks/TasksPage");
-  return { default: TasksPage };
-}
-const Tasks = lazyTool(loadTasks);
-async function loadLibrary() {
-  const { LibraryPage } = await import("@features/spaces/library/LibraryPage");
-  return { default: LibraryPage };
-}
-const Library = lazyTool(loadLibrary);
 
-async function loadVoice() {
-  return { default: voiceChannelPage.get() };
-}
-const Voice = lazyTool(loadVoice);
+const loaders = {
+  chat: async () => ({
+    default: (await import("@features/spaces/chat/SpaceChatEntry")).SpaceChatEntry,
+  }),
+  tasks: async () => ({ default: (await import("@features/spaces/tasks/TasksPage")).TasksPage }),
+  artifacts: async () => ({
+    default: (await import("@features/spaces/library/LibraryPage")).LibraryPage,
+  }),
+  voice: async () => ({
+    default: (await import("@features/spaces/voice/calls/VoiceChannelPage")).VoiceChannelPage,
+  }),
+  page: async () => ({ default: (await import("@features/spaces/note/NoteRoute")).NoteRoute }),
+  docs: async () => ({ default: (await import("@features/spaces/docs/DocsPage")).DocsPage }),
+  slides: async () => ({
+    default: (await import("@features/spaces/slides/SlidesRoute")).SlidesRoute,
+  }),
+  sheets: async () => ({
+    default: (await import("@features/spaces/sheets/SheetsRoute")).SheetsRoute,
+  }),
+  whiteboard: async () => ({
+    default: (await import("@features/spaces/whiteboard/WhiteboardRoute")).WhiteboardRoute,
+  }),
+  file: async () => ({ default: (await import("@features/spaces/file/FilePage")).FilePage }),
+};
+
+const Chat = lazyTool(loaders.chat);
+const Tasks = lazyTool(loaders.tasks);
+const Library = lazyTool(loaders.artifacts);
+const Voice = lazyTool(loaders.voice);
+
+/** What each address of the Library opens in. Files are anything Misty shows but doesn't edit. */
+const editors: Partial<Record<string, ComponentType<EditorProps>>> = {
+  page: lazyTool(loaders.page),
+  docs: lazyTool(loaders.docs),
+  slides: lazyTool(loaders.slides),
+  sheets: lazyTool(loaders.sheets),
+  whiteboard: lazyTool(loaders.whiteboard),
+  file: lazyTool(loaders.file),
+};
+
+const chatSections = ["home", "settings", "social", "chat"];
 
 export async function preloadSpaceSection(section: string) {
-  switch (section) {
-    case "home":
-    case "settings":
-    case "social":
-    case "chat":
-      await loadChat();
-      break;
-    case "tasks":
-      await loadTasks();
-      break;
-    case "artifacts":
-      await loadLibrary();
-      break;
-    case "voice":
-      await loadVoice();
-      break;
-    case "docs":
-    case "slides":
-    case "sheets":
-    case "page":
-    case "whiteboard":
-    case "file":
-      await nativeEditorsPort.maybe()?.preload(section);
-      break;
-  }
+  const name = chatSections.includes(section) ? "chat" : section;
+  if (Object.hasOwn(loaders, name)) await loaders[name as keyof typeof loaders]();
 }
-
-/** The editor each address of the Library opens in. */
-const editorNames: Record<string, Exclude<keyof NativeEditorsBundle, "preload"> | undefined> = {
-  page: "Note",
-  docs: "Docs",
-  slides: "Slides",
-  sheets: "Sheets",
-  whiteboard: "Whiteboard",
-  file: "File",
-};
 
 export function SpaceSectionView(props: {
   spaceId: string;
   section: string;
   itemId?: string;
-  taskSearch?: string;
   workspaceTabId?: string;
 }) {
   const { spaceId, itemId = "" } = props;
@@ -95,7 +83,7 @@ export function SpaceSectionView(props: {
     if (spaceId && user) void loadSpace(spaceId);
   }, [loadSpace, spaceId, user]);
   // Every other section names its own tab.
-  useWorkspaceViewTitleSafe(props.workspaceTabId, section === "artifacts" ? "Library" : "");
+  useWorkspaceViewTitle(props.workspaceTabId, section === "artifacts" ? "Library" : "");
 
   if (transitioning) return <PaneLoading label="Switching accounts" />;
 
@@ -126,37 +114,31 @@ export function SpaceSectionView(props: {
     );
   }
 
-  const editors = nativeEditorsPort.maybe();
-  const editorName = editorNames[section];
-  const editor = (id: string) => {
-    const Editor = editorName && editors?.[editorName];
-    return Editor ? (
-      <Editor key={id} spaceId={spaceId} artifactId={id} workspaceTabId={props.workspaceTabId} />
-    ) : (
-      <EmptyState title="This page can’t open here" />
-    );
-  };
-
+  const Editor = editors[section];
   return (
     <div
       className={
-        props.taskSearch !== undefined
-          ? "relative h-full min-h-0 overflow-hidden pb-(--inset-bottom)"
-          : "relative h-full min-h-0 overflow-hidden"
+        "relative h-full min-h-0 overflow-hidden"
       }
     >
       <ToolSuspense label="Loading page" what="the page">
         {section === "tasks" ? (
-          <Tasks key={spaceId} space={space} initialSearch={props.taskSearch} externalSidebar />
+          <Tasks key={spaceId} space={space} />
         ) : section === "artifacts" ? (
-          <Library key={spaceId} spaceId={spaceId} externalSidebar />
-        ) : editorName ? (
+          <Library key={spaceId} spaceId={spaceId} />
+        ) : Editor ? (
           <Library
             key={spaceId}
             spaceId={spaceId}
             itemId={itemId}
-            editor={editor}
-            externalSidebar
+            editor={(id) => (
+              <Editor
+                key={id}
+                spaceId={spaceId}
+                artifactId={id}
+                workspaceTabId={props.workspaceTabId}
+              />
+            )}
           />
         ) : section === "voice" ? (
           <Voice
@@ -165,10 +147,7 @@ export function SpaceSectionView(props: {
             channelId={itemId}
             workspaceTabId={props.workspaceTabId}
           />
-        ) : section === "home" ||
-          section === "settings" ||
-          section === "social" ||
-          section === "chat" ? (
+        ) : chatSections.includes(section) ? (
           <Chat
             key={spaceId}
             spaceId={spaceId}

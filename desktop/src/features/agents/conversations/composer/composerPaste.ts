@@ -1,4 +1,4 @@
-import { maxMistyTextBytes } from "./mistyImageValues";
+const maxMistyTextBytes = 1024 * 1024;
 
 /** About a hundred lines: more than that pushes everything else out of the message box. */
 export const PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES = 6 * 1024;

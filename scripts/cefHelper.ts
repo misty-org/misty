@@ -39,19 +39,6 @@ function hasExplicitTarget(args: string[]): boolean {
   );
 }
 
-export function buildCefHelper(args: string[]) {
-  if (process.platform !== "darwin" || args[0] !== "dev") return;
-  if (args.includes("--help") || args.includes("-h")) return;
-  const { release, targets } = agentsBuilds(args);
-  const explicitTarget = hasExplicitTarget(args);
-  for (const target of targets) {
-    execFileSync("cargo", cefHelperArgs(target, release, explicitTarget), {
-      stdio: "inherit",
-      env: { ...process.env, CARGO_TARGET_DIR: join(tauri, "target") },
-    });
-  }
-}
-
 export function buildCefHelperForBundle(args: string[]): {
   binary: string;
   release: boolean;

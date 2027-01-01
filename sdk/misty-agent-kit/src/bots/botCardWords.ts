@@ -27,6 +27,11 @@ export const cardFolders = (entries: readonly string[]) => entries.filter(isFold
 export const cardTeams = (entries: readonly string[]) =>
   entries.filter((entry) => !isFolder(entry));
 
+/** How a card names every Space. Older cards have an empty list for it. */
+export const everySpace = ["*"];
+export const usesEverySpace = (card: Pick<BotCardSpec, "allowed_spaces">) =>
+  !card.allowed_spaces.length || card.allowed_spaces.includes("*");
+
 /**
  * What a new Bot has before its owner allows anything: Full access, so it reads public pages and works in the Spaces
  * without asking. A folder, commands, a sign-in and clicking on a website still need a yes and go on its card. The
@@ -37,7 +42,7 @@ export const startingBotCard: BotCardSpec = {
   provider: "",
   model: "",
   usual_space_id: null,
-  allowed_spaces: [],
+  allowed_spaces: everySpace,
   allowed_projects: [],
   sites: [],
   open_web_enabled: false,
@@ -75,10 +80,9 @@ export function isRaisingBotPowers(before: BotCardSpec | null, next: BotCardSpec
   if (next.open_web_enabled && !before.open_web_enabled) return true;
   if (next.command_line_enabled && !before.command_line_enabled) return true;
 
-  // A card without Spaces on it reaches every Space the permits allow.
-  if (before.allowed_spaces.length) {
+  if (!usesEverySpace(before)) {
     const prevSpaces = new Set(before.allowed_spaces);
-    if (!next.allowed_spaces.length || next.allowed_spaces.some((id) => !prevSpaces.has(id)))
+    if (usesEverySpace(next) || next.allowed_spaces.some((id) => !prevSpaces.has(id)))
       return true;
   }
 

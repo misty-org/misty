@@ -358,7 +358,6 @@ export function ArtifactDetails(props: {
       )}
       {diffPair && versions ? (
         <ArtifactVersionDiffDialog
-          open
           artifact={artifact}
           versions={versions}
           initialTargetVersion={diffPair.target}

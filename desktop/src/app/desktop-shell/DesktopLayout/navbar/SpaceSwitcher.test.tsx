@@ -62,9 +62,6 @@ vi.mock("@features/spaces/sidebar", async () => ({
     return new Map([["work", 2]]);
   },
 }));
-vi.mock("@app/shell/shellNavigationPort", () => ({
-  shellSwitchSpace: world.switchTo,
-}));
 
 const button = (name: string) => screen.getByRole("button", { name });
 function openDropdown(trigger: HTMLElement) {

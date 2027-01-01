@@ -36,7 +36,7 @@ const SAVE_AFTER_MS = 1_500;
 const failure = (cause: unknown, fallback: string) =>
   cause instanceof Error && cause.message ? cause.message : fallback;
 
-export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec): OpenedRoom {
+export function useJsonRoom(artifact: Artifact, codec: RoomCodec): OpenedRoom {
   const spaceId = artifact.space_id;
   const codecRef = useRef(codec);
   codecRef.current = codec;
@@ -56,7 +56,6 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
     void openJsonRoom(
       spaceId,
       artifact.id,
-      appId,
       {
         load: (doc, text) => codecRef.current.load(doc, text),
         save: (doc) => codecRef.current.save(doc),
@@ -127,7 +126,7 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
       room?.close();
       syncStatusActions.removeItem(`doc:${artifact.id}`);
     };
-  }, [live, spaceId, artifact.id, artifact.name, appId, round]);
+  }, [live, spaceId, artifact.id, artifact.name, round]);
 
   useEffect(() => {
     if (live) return;

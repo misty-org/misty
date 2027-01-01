@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from "y-protocols/awareness";
 import * as Y from "yjs";
-import type { Room } from "../room/room.js";
 import type { Identity } from "../room/types.js";
 import { bindExcalidraw } from "./index.js";
 import type { ExcalidrawAPILike, ExcalidrawLibrary } from "./excalidraw.js";
@@ -76,11 +75,10 @@ function board() {
   const awareness = new Awareness(doc);
   quiet(awareness);
   const room = {
-    id: "rm",
     doc,
     awareness,
     identity: (clientId: number) => people.get(clientId) ?? null,
-  } as unknown as Room;
+  };
   const otherDoc = new Y.Doc();
   const otherAwareness = new Awareness(otherDoc);
   quiet(otherAwareness);

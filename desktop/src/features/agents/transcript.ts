@@ -1,7 +1,6 @@
-export {
-  buildStructuredTranscript,
-  type StructuredRunDescriptor,
-  type StructuredRunEvent,
+export type {
+  StructuredRunDescriptor,
+  StructuredRunEvent,
 } from "@misty/agent-kit/bots/structuredTranscript";
 export { AgentConversationTranscript } from "./conversations/view/AgentConversationTranscript";
 export { useShowAllSteps } from "./conversations/view/allSteps";
@@ -31,13 +30,13 @@ export {
   useChatAgentsByParent,
   chatAgentStatus,
 } from "./runs/threads/waitingAgents";
-export { useSideQuestionStore } from "./conversations/view/sideQuestionStore";
 export {
   openSideQuestion,
   parseSideQuestionCommand,
-  SideQuestionPanel,
+  useSideQuestionStore,
   type RemoteSideQuestionRequest,
-} from "./conversations/view/SideQuestionPanel";
+} from "./conversations/view/sideQuestionStore";
+export { SideQuestionPanel } from "./conversations/view/SideQuestionPanel";
 export {
   ChatForkDialog,
   type ChatForkSubmitChoice,

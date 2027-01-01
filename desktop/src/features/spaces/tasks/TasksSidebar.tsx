@@ -1,44 +1,37 @@
 import {
-  Box,
-  CircleUserRound,
-  Ellipsis,
-  GitPullRequest,
-  House,
-  Inbox,
-  Layers,
-  ListTodo,
-  PanelLeft,
-  Search,
-  SquarePen,
-  Tag,
-  Users,
-  type LucideIcon,
+Box,
+CircleUserRound,
+Ellipsis,
+GitPullRequest,
+House,
+Inbox,
+Layers,
+ListTodo,Search,
+SquarePen,
+Tag,
+Users,
+type LucideIcon
 } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-  FramedBar,
-  IconButton,
-  MenuCheckItem,
-  MenuItem,
-  MenuSeparator,
-  MenuSubmenu,
-  NavRow,
-  NavRowLabel,
-  OverflowFadeText,
-  RowTools,
-  Text,
+DropdownMenu,
+DropdownMenuContent,
+DropdownMenuTrigger,IconButton,
+MenuCheckItem,
+MenuItem,
+MenuSeparator,
+MenuSubmenu,
+NavRow,
+NavRowLabel,RowTools,
+Text
 } from "@misty-ui/desktop";
 import { SidebarMigrationCard } from "@features/account/migrations";
-import { spaceNavigationName } from "@features/spaces";
-import { chatSectionClass, sidebarMarkSlotClass } from "@features/spaces/sidebar";
+import { chatSectionClass,sidebarMarkSlotClass } from "@features/spaces/sidebar";
 import { inboxUnread } from "@misty/core/tasks/inboxWords";
 import { SidebarFavorites } from "./TasksFavorites";
-import { PlaceRow, PlaceSection } from "./TasksSidebarRow";
+import { PlaceRow,PlaceSection } from "./TasksSidebarRow";
 import { SidebarTeams } from "./TasksSidebarTeams";
-import { optionalPlaces, sidebarPlaces, tasksSidebar } from "./tasksSidebarHelpers";
-import { placeShortcut, type OwnPlace, type SpacePlace } from "./taskScope";
+import { optionalPlaces,sidebarPlaces } from "./tasksSidebarHelpers";
+import { placeShortcut,type OwnPlace,type SpacePlace } from "./taskScope";
 import type { TaskPageActions } from "./useTaskPageActions";
 import type { TasksPageState } from "./useTasksPageState";
 
@@ -160,69 +153,23 @@ export function TasksSidebarSectionBar({ s }: { s: TasksPageState }) {
   );
 }
 
-/** The top of the page's sidebar: the Space, a search and a new task. */
-export function TasksSidebarBar({
-  s,
-  hideCollapse = false,
-}: {
-  s: TasksPageState;
-  hideCollapse?: boolean;
-}) {
-  return (
-    <FramedBar
-      aria-label="Current Space"
-      size="main"
-      className="px-2"
-      data-misty-window-drag-block="true"
-      start={
-        <Text weight="semibold" size="control" className="min-w-0 pl-(--ui-icon-inset)">
-          <OverflowFadeText>{spaceNavigationName(s.space)}</OverflowFadeText>
-        </Text>
-      }
-    >
-      <div className="flex items-center">
-        <IconButton label="Search" shortcut="/" onClick={() => s.setFinding(true)}>
-          <Search />
-        </IconButton>
-        {s.mayAdd ? (
-          <IconButton label="New task" shortcut="C" onClick={() => s.startTask()}>
-            <SquarePen />
-          </IconButton>
-        ) : null}
-        {!hideCollapse ? (
-          <IconButton label="Hide sidebar" shortcut="[" onClick={tasksSidebar.toggle}>
-            <PanelLeft />
-          </IconButton>
-        ) : null}
-      </div>
-    </FramedBar>
-  );
-}
-
 /** Every place on the page: the person's own, their favorites, the Space's, then their teams'. */
 export function TasksSidebar({
   s,
   a,
   reviews,
-  flush = false,
 }: {
   s: TasksPageState;
   a: TaskPageActions;
   /** Whether there are repositories whose pull requests can be listed. */
   reviews: boolean;
-  /** Removes top padding when placed directly under `TasksSidebarSectionBar`. */
-  flush?: boolean;
 }) {
   const unread = inboxUnread(s.work.inbox);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <nav
         aria-label="Tasks"
-        className={
-          flush
-            ? "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            : "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        }
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div className={chatSectionClass}>
           {ownPlaces

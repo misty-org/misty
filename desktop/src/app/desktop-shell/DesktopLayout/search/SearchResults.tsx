@@ -25,9 +25,9 @@ import {
 } from "@misty-ui/desktop";
 import type { SearchHit, SearchHitAction } from "./searchTypes";
 
-function Hint(props: { className?: string; children: ReactNode }) {
+function Hint(props: { children: ReactNode }) {
   return (
-    <Text bare tone="muted" className={props.className}>
+    <Text bare tone="muted">
       {props.children}
     </Text>
   );

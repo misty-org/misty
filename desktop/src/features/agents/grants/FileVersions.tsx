@@ -54,11 +54,9 @@ const restored = (of: VersionsOf, id: number) => disk.restoreVersion(of.path, id
 
 export function FileVersions({
   of,
-  settled,
   onRestored,
 }: {
   of: VersionsOf;
-  settled: boolean;
   onRestored?(): void;
 }) {
   const [versions, setVersions] = useState<Shown[]>([]);
@@ -68,7 +66,6 @@ export function FileVersions({
 
   useEffect(() => {
     setVersions([]);
-    if (!settled) return;
     let live = true;
     void listed(of).then(
       (found) => live && setVersions(found),
@@ -78,7 +75,7 @@ export function FileVersions({
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, settled, round]);
+  }, [key, round]);
 
   if (!versions.length) return null;
 

@@ -79,7 +79,6 @@ function Listing() {
 function show(
   conversation: SpaceConversation | undefined,
   space: Partial<Space> = {},
-  onNewThread?: () => void,
 ) {
   useSpacesStore.setState({
     spaces: [{ id: spaceId, role: "owner", ...space } as Space],
@@ -93,7 +92,6 @@ function show(
         spaceId={spaceId}
         conversation={conversation}
         onDeleted={onDeleted}
-        threadAction={onNewThread && <Button onClick={onNewThread}>New thread</Button>}
       >
         <Button>Row</Button>
       </ChannelRowMenu>

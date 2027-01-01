@@ -1,6 +1,5 @@
 import "@app/setup/featureSeamsDesktop";
 import "@app/setup/settingsSections";
-import { initializeHostAgentsRuntime } from "@features/agents/hostAgentsRuntime";
 import type * as AppShell from "@app/shell";
 import type { SettingsSection } from "@features/settings";
 import { fireEvent } from "@testing-library/react";
@@ -78,7 +77,6 @@ vi.mock("./preferences/useSettingsStore", async (importOriginal) => {
 vi.mock("@features/account/native-session", () => ({
   InstallerCard: () => <div data-testid="installer-card" />,
 }));
-initializeHostAgentsRuntime();
 describe("SettingsWorkspace", () => {
   let container: HTMLDivElement;
   let root: Root;

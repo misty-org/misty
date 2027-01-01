@@ -1,43 +1,30 @@
-import { Bell, BellOff, LogOut, Settings2, UserPlus, UsersRound } from "lucide-react";
+import { Bell,BellOff,LogOut,Settings2,UserPlus,UsersRound } from "lucide-react";
 import type { Space } from "@features/spaces/api/dto/entities";
-import type { ReactNode } from "react";
 import {
-  DropdownMenuSeparator,
-  MenuCheckItem,
-  MenuItem,
-  MenuSeparator,
-  MenuSubmenu,
-  ProfileCardGroup,
+MenuCheckItem,
+MenuItem,
+MenuSeparator,
+MenuSubmenu,
+ProfileCardGroup
 } from "@misty-ui/desktop";
 import {
-  MUTE_DURATIONS,
-  isOverrideMuted,
-  setMutedWithNotice,
-  setTargetNoticeLevel,
-  spaceNoticeKey,
-  useMessageNotices,
+MUTE_DURATIONS,
+isOverrideMuted,
+setMutedWithNotice,
+setTargetNoticeLevel,
+spaceNoticeKey,
+useMessageNotices,
 } from "@shared/lib/messageNotices";
 import { canManageSpaceLifecycle } from "@misty/live/spaces/spaceLifecycle";
 import { spaceSettingsPages } from "@misty/live/spaces/spaceSettingsPages";
 import { spaceCan } from "@features/spaces/roles/useSpaceRoles";
 import type { SpaceDialog } from "./SpaceDialogs";
 
-export function SpaceMenuGroup(props: { card?: boolean; first?: boolean; children: ReactNode }) {
-  if (props.card) return <ProfileCardGroup>{props.children}</ProfileCardGroup>;
-  return (
-    <>
-      {props.first ? null : <DropdownMenuSeparator />}
-      {props.children}
-    </>
-  );
-}
-
 export function SpaceSettingsItems(props: {
   space: Space;
   onDialog: (dialog: SpaceDialog) => void;
-  card?: boolean;
 }) {
-  const { space, onDialog, card } = props;
+  const { space, onDialog } = props;
   const noticeKey = spaceNoticeKey(space.id);
   const muted = useMessageNotices(
     (state) =>
@@ -55,7 +42,7 @@ export function SpaceSettingsItems(props: {
   return (
     <>
       {hasOwn ? (
-        <SpaceMenuGroup card={card} first>
+        <ProfileCardGroup>
           {canInvite ? (
             <MenuItem
               icon={<UserPlus />}
@@ -76,9 +63,9 @@ export function SpaceSettingsItems(props: {
               onSelect={later(() => onDialog("people"))}
             />
           ) : null}
-        </SpaceMenuGroup>
+        </ProfileCardGroup>
       ) : null}
-      <SpaceMenuGroup card={card} first={!hasOwn}>
+      <ProfileCardGroup>
         <MenuSubmenu icon={Bell} label="Notifications">
           {(
             [
@@ -126,7 +113,7 @@ export function SpaceSettingsItems(props: {
             onSelect={later(() => onDialog("leave"))}
           />
         ) : null}
-      </SpaceMenuGroup>
+      </ProfileCardGroup>
     </>
   );
 }

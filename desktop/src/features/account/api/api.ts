@@ -271,8 +271,6 @@ async function requestJson<T>(
       ? `Could not reach Misty server at ${apiBase}. ${errorMessage(error)}`
       : `Missing Misty API base URL for ${method} ${path}.`;
     recordAccountAPIDebugEvent({
-      level: "error",
-      scope: "account-api",
       message,
       detail: `${method} ${url}`,
     });

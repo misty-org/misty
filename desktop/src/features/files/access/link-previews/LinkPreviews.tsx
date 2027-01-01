@@ -5,18 +5,10 @@ import { knownLinkPreview, loadLinkPreview, type LinkPreview } from "./api";
 import { extractLinks } from "@misty/live/spaces/messageLinks";
 import { useLinkPreviewSetting } from "./settings";
 
-export function LinkPreviews({
-  text,
-  enabled = true,
-  max = 3,
-}: {
-  text: string;
-  enabled?: boolean;
-  max?: number;
-}) {
+export function LinkPreviews({ text }: { text: string }) {
   const allowed = useLinkPreviewSetting((state) => state.enabled);
-  if (!enabled || !allowed) return null;
-  const links = extractLinks(text, max);
+  if (!allowed) return null;
+  const links = extractLinks(text, 3);
   if (!links.length) return null;
   return (
     <div role="list" className="mt-2 grid gap-2" aria-label="Link previews">

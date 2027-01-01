@@ -1,13 +1,12 @@
-import type { ReactNode } from "react";
-import { Lock, Plus } from "lucide-react";
-import { Button, EmptyState, ListRow, RowGroupSection, Text } from "@misty-ui/desktop";
+import { Lock,Plus } from "lucide-react";
+import { Button,EmptyState,ListRow,RowGroupSection,Text } from "@misty-ui/desktop";
 import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
 import { TeamMenuItems } from "@features/spaces/tasks/TasksSidebarTeams";
 import { TeamMark } from "@features/spaces/tasks/ToneIcon";
 import { teamActions } from "@features/spaces/tasks/useTeamActions";
 import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
-import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
+import { PlaceColumn,PlaceFrame } from "./PlaceFrame";
 
 const people = (count: number) => (count === 1 ? "1 person" : `${count} people`);
 const open = (team: SpaceTeam) => {
@@ -16,7 +15,7 @@ const open = (team: SpaceTeam) => {
 };
 
 /** Every team of the Space, with a way into the ones the person isn't in. */
-export function TeamsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) {
+export function TeamsPage({ s }: { s: TasksPageState }) {
   const { join } = teamActions(s);
   const section = (title: string, teams: SpaceTeam[]) =>
     teams.length ? (
@@ -51,7 +50,7 @@ export function TeamsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) 
     <PlaceFrame
       label="Teams"
       toolbar={[
-        <TasksHeader key="header" s={s} lead={lead}>
+        <TasksHeader key="header" s={s}>
           {s.maker ? (
             <Button variant="primary" icon={Plus} onClick={() => s.setMakingTeam(true)}>
               New team

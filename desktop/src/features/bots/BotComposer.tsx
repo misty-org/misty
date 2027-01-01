@@ -1,10 +1,6 @@
 import type { ComponentProps } from "react";
 import { notify } from "@misty-ui/desktop";
-import {
-  uploadFiles,
-  wordsFor,
-  type ChatFile,
-} from "@features/build/workspaces/chatFiles";
+import { uploadFiles, wordsFor, type ChatFile } from "@features/build/workspaces/chatFiles";
 import { ThreadComposer } from "@features/build/workspaces/ThreadComposer";
 import type { useChatReply } from "@features/build/workspaces/UseChatReply";
 import { useSessionDraft } from "@features/build/workspaces/useSessionDraft";

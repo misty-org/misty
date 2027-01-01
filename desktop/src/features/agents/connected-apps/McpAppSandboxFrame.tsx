@@ -80,7 +80,6 @@ export interface McpAppSandboxFrameProps {
   /** Optional hook to refetch app HTML from the server on reload. */
   onReload?: () => void;
   /** Reason string passed to `view.close(...)` on unmount. */
-  closeReason?: string;
 }
 
 export function McpAppSandboxFrame({
@@ -95,7 +94,6 @@ export function McpAppSandboxFrame({
   toolInput,
   toolResult,
   onReload,
-  closeReason = "The step was closed.",
 }: McpAppSandboxFrameProps) {
   const inlineHostRef = useRef<HTMLDivElement>(null);
   const fullscreenHostRef = useRef<HTMLDivElement>(null);
@@ -257,9 +255,9 @@ export function McpAppSandboxFrame({
       sized?.disconnect();
       themed?.disconnect();
       viewRef.current = null;
-      void view.close(closeReason);
+      void view.close("The MCP app view was closed.");
     };
-  }, [uri, html, meta, tool, title, validatedProxy, generation, closeReason, syncDimensions]);
+  }, [uri, html, meta, tool, title, validatedProxy, generation, syncDimensions]);
 
   // Reparent the live slot cleanly between inline and fullscreen overlay preserving state.
   useLayoutEffect(() => {

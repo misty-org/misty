@@ -1,9 +1,7 @@
 import type { ComponentProps } from "react";
-import { EmptyState, ToolSuspense, notify } from "@misty-ui/desktop";
-import { openExternalLink } from "@shared/platform/openExternalLink";
-import { projectRepositoryPort } from "./projectPorts";
-import { repoWebUrl, shortRepoName } from "./projectRepositoryStore";
-import type { ProjectRepositoryViews, ProjectRepoSurface } from "./ProjectRepositoryViews";
+import { ToolSuspense, lazyTool } from "@misty-ui/desktop";
+import { repoWebUrl } from "./projectRepositoryStore";
+import type { ProjectRepoSurface } from "./ProjectRepositoryViews";
 
 export function forgeUrl(raw: string, surface: ProjectRepoSurface) {
   const root = repoWebUrl(raw);
@@ -23,34 +21,14 @@ export function forgeUrl(raw: string, surface: ProjectRepoSurface) {
   }
 }
 
-export function ProjectRepositorySurface(props: ComponentProps<typeof ProjectRepositoryViews>) {
-  const Views = projectRepositoryPort.maybe()?.Views;
-  if (Views)
-    return (
-      <ToolSuspense label="Loading the repository" what="the repository">
-        <Views {...props} />
-      </ToolSuspense>
-    );
-  const url = forgeUrl(props.team.repository_url ?? "", props.surface);
+const Views = lazyTool(async () => ({
+  default: (await import("./ProjectRepositoryViews")).ProjectRepositoryViews,
+}));
+
+export function ProjectRepositorySurface(props: ComponentProps<typeof Views>) {
   return (
-    <EmptyState
-      title={url ? shortRepoName(props.team.repository_url) : "Repository unavailable"}
-      line={
-        url
-          ? "Open this view in your browser. Local checkout tools are on your computer."
-          : "Open the team settings to check the repository link."
-      }
-      action={
-        url
-          ? {
-              label: "Open in browser",
-              onClick: () =>
-                void openExternalLink(url).catch(() =>
-                  notify({ message: "Couldn't open the repository.", tone: "error" }),
-                ),
-            }
-          : { label: "Team settings", onClick: props.onOpenSettings }
-      }
-    />
+    <ToolSuspense label="Loading the repository" what="the repository">
+      <Views {...props} />
+    </ToolSuspense>
   );
 }

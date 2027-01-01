@@ -25,15 +25,4 @@ export const copy = {
     : navigator.platform.includes("Win")
       ? "Reveal in Explorer"
       : "Reveal in file manager",
-  probeConfirmTitle: "Run the MCP config from this folder?",
-  probeConfirmDetail:
-    "These servers are defined in config files inside the folder, which can come with a cloned repository. Checking them really starts these commands or connects to these addresses on this device, so continue only if you trust the repository. Your environment variables aren't filled into addresses or headers during the check.",
-  probeConfirmRun: "Run check",
-  probeConfirmCommand: "Command",
-  probeConfirmCwd: "Folder",
-  probeConfirmEnv: "Environment",
-  probeConfirmUrl: "Address",
-  probeConfirmHeaders: "Headers",
-  probeConfirmUnavailable:
-    "This server's config couldn't be read, so what it would run can't be shown.",
 } as const;

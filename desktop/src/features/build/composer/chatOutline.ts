@@ -42,7 +42,7 @@ export function useOlderMessages({
           conversationId,
           title: "",
           viewer: { id: account, name: "" },
-          agent: { id: "", name: "", engine: "" },
+          agentId: "",
           turns: page.turns,
         });
         return {

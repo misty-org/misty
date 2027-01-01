@@ -26,7 +26,6 @@ interface NativeReadAloudStatePayload {
 type ActiveBackend = "native" | "web" | null;
 
 interface ReadAloudState {
-  probed: boolean;
   nativeAvailable: boolean;
   webAvailable: boolean;
   available: boolean;
@@ -56,7 +55,6 @@ export function getReadAloudPrefs(): ReadAloudPrefs {
 }
 
 export const useReadAloudStore = create<ReadAloudState>(() => ({
-  probed: false,
   nativeAvailable: false,
   webAvailable: false,
   available: false,
@@ -98,7 +96,6 @@ function updateAvailability(
     const nativeAvailable = partial.nativeAvailable ?? state.nativeAvailable;
     const webAvailable = partial.webAvailable ?? state.webAvailable;
     return {
-      probed: true,
       nativeAvailable,
       webAvailable,
       available: nativeAvailable || webAvailable,

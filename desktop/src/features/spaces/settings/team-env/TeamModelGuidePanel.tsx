@@ -17,9 +17,9 @@ import {
 import { APIRequestError } from "@api/client/errors";
 import {
   DEFAULT_MODEL_SELECTION_GUIDE,
-  mergeModelSelectionGuidesWithTeam,
+  mergeModelSelectionGuides,
   useModelSelectionGuideState,
-} from "@features/agents/tools";
+} from "@api/native/modelSelectionGuide";
 import { errorText } from "@shared/lib/format";
 import { useTeamEnvStore, type SpaceTeamModelGuide } from "@features/spaces/team-environment";
 
@@ -55,7 +55,7 @@ export function TeamModelGuidePanel({
 
   const mergedPreview = useMemo(
     () =>
-      mergeModelSelectionGuidesWithTeam({
+      mergeModelSelectionGuides({
         teamGuide: draft,
         globalGuide: localGuideState.globalGuide,
       }),
@@ -205,8 +205,8 @@ export function TeamModelGuidePanel({
               Shows how this Space guide combines with your personal global guide (repository and
               folder overrides apply above both when working inside a linked repo).
             </Text>
-            {mergedPreview.promptBlock ? (
-              <CodeBlock header="Effective guide preview" code={mergedPreview.promptBlock} wrap />
+            {mergedPreview ? (
+              <CodeBlock header="Effective guide preview" code={mergedPreview} wrap />
             ) : (
               <Text size="meta" tone="muted">
                 Neither this Space nor your personal global guide has instructions yet.

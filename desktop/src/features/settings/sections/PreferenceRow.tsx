@@ -5,13 +5,13 @@ import { useDevicePreferences } from "@features/settings/device-preferences/stor
 import { ChoiceControl, SwitchControl, TextControl } from "@features/settings/SettingsControls";
 import { useSettingsStore } from "@features/settings/preferences/useSettingsStore";
 
-export function PreferenceRow({ id, description }: { id: string; description?: string }) {
+export function PreferenceRow({ id }: { id: string }) {
   const d = definitionById.get(id)!;
   const store = useSettingsStore();
   const ready = useDevicePreferences((s) => s.ready);
   if (!store.settings)
     return (
-      <Row label={d.label} description={description}>
+      <Row label={d.label}>
         <PaneLoading label={d.label} row />
       </Row>
     );
@@ -19,7 +19,7 @@ export function PreferenceRow({ id, description }: { id: string; description?: s
   const value = fromLegacy(d, section?.[d.key]);
   const update = (next: string | number | boolean) => store.updateSetting(d.section, d.key, next);
   return (
-    <Row label={d.label} description={description}>
+    <Row label={d.label}>
       {d.type === "boolean" ? (
         <SwitchControl
           checked={Boolean(value)}

@@ -100,7 +100,7 @@ describe("what an always answer saves on the card", () => {
 
   it("keeps a card open to every Space, and adds to a card that is kept to some", () => {
     const ask = question({ details: { add: { spaces: ["s2"] } } });
-    expect(cardAfterAlways(startingBotCard, ask).allowed_spaces).toEqual([]);
+    expect(cardAfterAlways(startingBotCard, ask).allowed_spaces).toEqual(["*"]);
     const kept = { ...startingBotCard, allowed_spaces: ["s1"] };
     expect(cardAfterAlways(kept, ask).allowed_spaces).toEqual(["s1", "s2"]);
   });

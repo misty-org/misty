@@ -8,42 +8,29 @@ const REFRESH_TTL_MS = 30_000;
 interface RoutingUsageState {
   snapshots: ProviderLimits[];
   fetchedAt: number;
-  loading: boolean;
   refresh: (force?: boolean) => Promise<ProviderLimits[]>;
 }
 
 let inFlight: Promise<ProviderLimits[]> | null = null;
 
-export const useRoutingUsageStore = create<RoutingUsageState>((set, get) => ({
+const useRoutingUsageStore = create<RoutingUsageState>((set, get) => ({
   snapshots: [],
   fetchedAt: 0,
-  loading: false,
   async refresh(force = false) {
     const state = get();
     if (!force && state.fetchedAt > 0 && Date.now() - state.fetchedAt < REFRESH_TTL_MS) {
       return state.snapshots;
     }
     if (inFlight) return inFlight;
-    if (state.snapshots.length === 0) set({ loading: true });
     inFlight = cachedUsageLimits()
       .then((result) => {
-        const current = get();
-        const same = JSON.stringify(current.snapshots) === JSON.stringify(result.providers);
-        if (same && !current.loading) {
-          set({ fetchedAt: Date.now() });
-          return current.snapshots;
-        }
-        set({
-          snapshots: same ? current.snapshots : result.providers,
-          fetchedAt: Date.now(),
-          loading: false,
-        });
-        return same ? current.snapshots : result.providers;
+        const { snapshots } = get();
+        const same = JSON.stringify(snapshots) === JSON.stringify(result.providers);
+        const next = same ? snapshots : result.providers;
+        set({ snapshots: next, fetchedAt: Date.now() });
+        return next;
       })
-      .catch(() => {
-        set({ loading: false });
-        return get().snapshots;
-      })
+      .catch(() => get().snapshots)
       .finally(() => {
         inFlight = null;
       });

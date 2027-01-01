@@ -19,14 +19,13 @@ import type { Conversation } from "./types";
 
 function read(turn: ConversationTurn) {
   const over = turnIsOver(turn.status);
-  const { turnItems, conversation } = buildStructuredTranscript({
-    sessionId: turn.run.session_id,
-    title: "",
+  const { turnItems, messages } = buildStructuredTranscript({
+    conversationId: turn.run.session_id,
     viewerUserId: turn.run.owner_user_id,
     run: turn.run,
     events: turn.events,
   });
-  const [asked, reply] = conversation.messages;
+  const [asked, reply] = messages;
   const view = turnView({ ...seedItems(turnItems), ended: over });
   const body = turnBody(turnItems);
   const byItself = asked?.source === "by_itself";

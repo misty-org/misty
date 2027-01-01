@@ -187,7 +187,7 @@ test(
         [
           "--input-type=module",
           "--eval",
-          'import {buildAgentsProgram} from "./tasks/agents_program.ts"; buildAgentsProgram(["dev"]);',
+          'import {buildAgentsProgram} from "./tasks/agentsProgram.ts"; buildAgentsProgram(["dev"]);',
         ],
         { cwd: root, env },
       );

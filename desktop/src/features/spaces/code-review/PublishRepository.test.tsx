@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { deferred } from "@/tests/mocks/deferred";
 import { apiSessionInvalidEvent } from "@api/client/session";
 import { ProjectDiffsView } from "./ProjectDiffsView";
-import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 
 const api = vi.hoisted(() => ({
   account: "local",
@@ -13,8 +12,6 @@ const api = vi.hoisted(() => ({
   generation: 3,
   ready: true,
   referenceOnly: false,
-  owner: "local",
-  folder: "/approved/work",
   invoke: vi.fn(),
   open: vi.fn(),
   status: vi.fn(),
@@ -40,26 +37,12 @@ vi.mock("@features/spaces/core", () => {
   const getState = () => ({
     snapshotReady: api.ready,
     referenceOnly: api.referenceOnly,
-    spaces: [{ id: "personal-key", owner_user_id: api.owner }],
+    spaces: [{ id: "personal-key" }],
   });
   return {
     useSpacesStore: Object.assign((read: (state: unknown) => unknown) => read(getState()), {
       getState,
     }),
-  };
-});
-vi.mock("./projectRepositoryStore", async (load) => {
-  const getState = () => ({
-    generation: 1,
-    owns: () => true,
-    byProjectId: { team: api.folder },
-  });
-  return {
-    ...(await load<object>()),
-    useProjectRepositoryStore: Object.assign(
-      (read: (state: unknown) => unknown) => read(getState()),
-      { getState },
-    ),
   };
 });
 vi.mock("@api/client/session", async (load) => ({
@@ -77,25 +60,13 @@ const owner = {
   spaceId: "personal-key",
   folder: "/approved/work",
 };
-const view = (team = false, folder = owner.folder) => (
+const view = (folder = owner.folder) => (
   <ProjectDiffsView
-    workspaceReview={!team}
     checkout={folder}
     workspaceAccount={owner.account}
     spaceId={owner.spaceId}
     defaultBranch="main"
-    webUrl={null}
     repoLabel="work"
-    trackerProject={
-      team
-        ? ({
-            id: "team",
-            space_id: owner.spaceId,
-            owner_user_id: owner.account,
-            revision: 1,
-          } as SpaceTeam)
-        : undefined
-    }
   />
 );
 const status = { hasRemotes: false, branch: "main", unstaged: [], staged: [], untracked: [] };
@@ -118,14 +89,14 @@ const button = (name: string) => screen.findByRole("button", { name });
 const click = async (name: string) => fireEvent.click(await button(name));
 const enter = async (label: string, value: string) =>
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
-const start = async (team = false) => {
-  const surface = render(view(team));
+const start = async () => {
+  const surface = render(view());
   await click("Publish");
   expect(api.host).not.toHaveBeenCalled();
   return surface;
 };
-const review = async (team = false) => {
-  const surface = await start(team);
+const review = async () => {
+  const surface = await start();
   await click("Check account");
   await enter("Repository name", "demo");
   await click("Review");
@@ -146,8 +117,6 @@ beforeEach(() => {
     generation: 3,
     ready: true,
     referenceOnly: false,
-    owner: "local",
-    folder: owner.folder,
   });
   api.status.mockResolvedValue(status);
   api.host.mockResolvedValue(host);
@@ -198,7 +167,7 @@ it("publishes only after reviewing the exact signed-in namespace, checkout, bran
   await waitFor(() => expect(api.status).toHaveBeenCalledTimes(2));
 });
 
-it("supports an empty GitLab team with SSH and requires fresh public consent after editing", async () => {
+it("supports an empty GitLab repository with SSH and requires fresh public consent after editing", async () => {
   const expected = { ...host, provider: "gitlab", host: "gitlab.com", head: null };
   api.host.mockResolvedValue(expected);
   api.publish.mockResolvedValue({
@@ -208,7 +177,7 @@ it("supports an empty GitLab team with SSH and requires fresh public consent aft
     remoteName: "publish",
     status: "remote_added",
   });
-  await start(true);
+  await start();
   fireEvent.click(screen.getByRole("radio", { name: "GitLab" }));
   await click("Check account");
   await enter("Repository name", "demo");
@@ -298,10 +267,10 @@ it("keeps the published namespace fixed, blocks bad names and retries only the a
   expect(api.publish).not.toHaveBeenCalled();
 });
 
-it.each(["account", "profile", "windowId", "space", "generation", "folder", "owner"] as const)(
+it.each(["account", "profile", "windowId", "space", "generation"] as const)(
   "invalidates a pending publication on %s change",
   async (key) => {
-    await review(true);
+    await review();
     const late = deferred<typeof host>();
     api.host.mockReturnValueOnce(late.promise);
     await click("Publish");
@@ -321,7 +290,7 @@ it("does not carry account discovery into a different checkout", async () => {
   api.host.mockReturnValueOnce(late.promise);
   const surface = await start();
   await click("Check account");
-  surface.rerender(view(false, "/other"));
+  surface.rerender(view("/other"));
   await act(async () => late.resolve(host));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(api.publish).not.toHaveBeenCalled();
@@ -337,7 +306,7 @@ it("requires explicit no-remotes and a live Space the person is in", async () =>
   ]) {
     Object.assign(
       api,
-      { owner: "local", ready: true, referenceOnly: false, space: owner.spaceId },
+      { ready: true, referenceOnly: false, space: owner.spaceId },
       overrides,
     );
     api.status.mockResolvedValue({ ...status, ...overrides });
@@ -347,15 +316,4 @@ it("requires explicit no-remotes and a live Space the person is in", async () =>
     expect(api.host).not.toHaveBeenCalled();
     surface.unmount();
   }
-});
-
-it("publishes a person's own folder in a Space someone else owns, but not a team's", async () => {
-  api.owner = "other";
-  api.status.mockResolvedValue(status);
-  const own = render(view());
-  expect(await button("Publish")).toBeTruthy();
-  own.unmount();
-  render(view(true));
-  await screen.findByText("Working tree is clean.");
-  expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
 });

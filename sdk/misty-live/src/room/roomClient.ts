@@ -8,7 +8,6 @@ import {
 } from "y-protocols/awareness";
 import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
-import type { Unsubscribe } from "./types.js";
 import { MistyError, asMistyError, safely } from "./errors.js";
 import type { RoomWireOptions, RoomOpened } from "./protocol.js";
 import { retryDelay } from "./timing.js";
@@ -19,7 +18,7 @@ import {
   type Transport,
   type TransportConnection,
 } from "./transport.js";
-import type { AvatarTone, Identity } from "./types.js";
+import type { AvatarTone, Identity, Unsubscribe } from "./types.js";
 
 const MESSAGE_SYNC = 0;
 const MESSAGE_AWARENESS = 1;
@@ -41,47 +40,27 @@ const TONES: ReadonlySet<string> = new Set([
   "gray",
 ]);
 
-type RoomStatus = "connected" | "disconnected";
-
-interface SyncTap {
-  incoming(message: Uint8Array): boolean;
-  outgoing(update: Uint8Array, origin: unknown): boolean;
-}
-
 interface RoomClientOptions {
   transport: Transport;
   space: string;
   key: string;
   options?: RoomWireOptions;
-  identity?: Identity;
-  doc?: Y.Doc;
 }
 
-interface RoomClient {
-  readonly key: string;
-  readonly space: string;
+export interface RoomClient {
   readonly doc: Y.Doc;
   readonly awareness: Awareness;
+  /** What the room's own changes carry as their origin, so nobody sends them back. */
   readonly origin: object;
   readonly synced: Promise<void>;
-  readonly opened: Promise<RoomOpened>;
-  readonly admitted: RoomOpened | null;
+  /** What the server last said about the room. It stays while the link is down. */
   readonly latest: RoomOpened | null;
-  readonly linked: boolean;
   readonly connected: boolean;
-  readonly lost: MistyError | null;
+  /** Who is behind a presence, as the server wrote it. */
   identity(clientId: number): Identity | null;
   onLost(listener: (error: MistyError) => void): Unsubscribe;
   onConnection(listener: (connected: boolean) => void): Unsubscribe;
-  onStatus(listener: (status: RoomStatus) => void): Unsubscribe;
-  onSync(listener: (synced: boolean) => void): Unsubscribe;
-  onClose(listener: (code: number, reason: string) => void): Unsubscribe;
   onProblem(listener: (problem: MistyError) => void): Unsubscribe;
-  sendUpdate(update: Uint8Array): boolean;
-  applySync(message: Uint8Array): void;
-  tapSync(tap: SyncTap): Unsubscribe;
-  resend(clients: number[]): void;
-  disconnect(): void;
   close(): void;
 }
 
@@ -143,8 +122,7 @@ const problemFor = (code: unknown, message: unknown): MistyError => {
 export function openRoomClient(options: RoomClientOptions): RoomClient {
   const { transport, space, key } = options;
   const wire: RoomWireOptions = { ...(options.options ?? {}) };
-  const ownsDoc = options.doc === undefined;
-  const doc = options.doc ?? new Y.Doc({ gc: wire.gc ?? true });
+  const doc = new Y.Doc({ gc: wire.gc ?? true });
   const awareness = new Awareness(doc);
   stopOutdatedCheck(awareness);
   const origin: object = {};
@@ -164,15 +142,11 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
   let movedTo: string | undefined;
   let reauth = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let tap: SyncTap | null = null;
   let tooLarge = false;
   let size: "saved" | "warning" | "blocked" = "saved";
   let readOnlySaid = false;
   const lostListeners = new Set<(error: MistyError) => void>();
   const connectionListeners = new Set<(connected: boolean) => void>();
-  const statusListeners = new Set<(status: RoomStatus) => void>();
-  const syncListeners = new Set<(synced: boolean) => void>();
-  const closeListeners = new Set<(code: number, reason: string) => void>();
   const problemListeners = new Set<(problem: MistyError) => void>();
   let resolveSynced!: () => void;
   let rejectSynced!: (error: Error) => void;
@@ -181,14 +155,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
     rejectSynced = reject;
   });
   synced.catch(() => undefined);
-  let resolveOpened!: (opened: RoomOpened) => void;
-  let rejectOpened!: (error: Error) => void;
-  const opened = new Promise<RoomOpened>((resolve, reject) => {
-    resolveOpened = resolve;
-    rejectOpened = reject;
-  });
-  opened.catch(() => undefined);
-
   const each = <T extends unknown[]>(listeners: Set<(...args: T) => void>, ...args: T) => {
     for (const listener of [...listeners]) safely(() => listener(...args));
   };
@@ -222,7 +188,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
       everSynced = true;
       resolveSynced();
     }
-    each(syncListeners, true);
     if (was === "down") each(connectionListeners, true);
   };
 
@@ -252,7 +217,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
     }
     if (type === MESSAGE_SYNC) {
       const message = decoding.readTailAsUint8Array(decoder);
-      if (tap?.incoming(message)) return;
       applySync(message);
       return;
     }
@@ -322,32 +286,26 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
     conn = null;
     was?.close();
     rejectSynced(error);
-    rejectOpened(error);
     const listeners = [...lostListeners];
     lostListeners.clear();
     for (const listener of listeners) safely(() => listener(error));
   };
 
-  const linkDown = (code: number, reason: string) => {
+  const linkDown = () => {
     conn = null;
-    const wasAdmitted = admitted !== null;
     admitted = null;
-    const wasSynced = isSynced;
     isSynced = false;
     dropRemoteStates();
-    each(closeListeners, code, reason);
-    if (wasSynced) each(syncListeners, false);
-    if (wasAdmitted) each(statusListeners, "disconnected");
     if (link === "up") {
       link = "down";
       each(connectionListeners, false);
     }
   };
 
-  const closed = (code: number, reason: string) => {
+  const closed = (code: number) => {
     const steady = upSince !== 0 && Date.now() - upSince >= STEADY_MS;
     upSince = 0;
-    linkDown(code, reason);
+    linkDown();
     if (destroyed || stopped) return;
     if (FINAL_CLOSES.has(code)) {
       lose(closeError(code));
@@ -398,9 +356,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
           if (mine !== generation || destroyed) return;
           admitted = said;
           latest = said;
-          resolveOpened(said);
-          each(statusListeners, "connected");
-          if (mine !== generation || !admitted) return;
           sendRaw(
             frameOf((encoder) => {
               encoding.writeVarUint(encoder, MESSAGE_SYNC);
@@ -417,10 +372,10 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
           if (mine !== generation || destroyed) return;
           receiveText(message);
         },
-        closed(code, reason) {
+        closed(code) {
           if (mine !== generation || destroyed) return;
           generation += 1;
-          closed(code, reason);
+          closed(code);
         },
       },
     );
@@ -428,7 +383,6 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
 
   const onUpdate = (update: Uint8Array, from: unknown) => {
     if (from === origin || destroyed) return;
-    if (tap?.outgoing(update, from)) return;
     if (!admitted) return;
     sendRaw(
       frameOf((encoder) => {
@@ -448,38 +402,18 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
   awareness.on("update", onAwareness);
 
   const client: RoomClient = {
-    key,
-    space,
     doc,
     awareness,
     origin,
     synced,
-    opened,
-    get admitted() {
-      return admitted;
-    },
     get latest() {
       return latest;
-    },
-    get linked() {
-      return admitted !== null && !destroyed;
     },
     get connected() {
       return admitted !== null && isSynced && !destroyed;
     },
-    get lost() {
-      return lost;
-    },
     identity(clientId) {
-      const said = identityOf(awareness.getStates().get(clientId));
-      if (said || clientId !== doc.clientID) return said;
-      if (latest?.identity.id)
-        return {
-          user_id: latest.identity.id,
-          name: latest.identity.name,
-          tone: options.identity?.tone ?? null,
-        };
-      return options.identity ?? null;
+      return identityOf(awareness.getStates().get(clientId));
     },
     onLost(listener) {
       if (lost) {
@@ -494,51 +428,9 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
       connectionListeners.add(listener);
       return () => connectionListeners.delete(listener);
     },
-    onStatus(listener) {
-      statusListeners.add(listener);
-      return () => statusListeners.delete(listener);
-    },
-    onSync(listener) {
-      syncListeners.add(listener);
-      return () => syncListeners.delete(listener);
-    },
-    onClose(listener) {
-      closeListeners.add(listener);
-      return () => closeListeners.delete(listener);
-    },
     onProblem(listener) {
       problemListeners.add(listener);
       return () => problemListeners.delete(listener);
-    },
-    sendUpdate(update) {
-      return sendRaw(
-        frameOf((encoder) => {
-          encoding.writeVarUint(encoder, MESSAGE_SYNC);
-          syncProtocol.writeUpdate(encoder, update);
-        }),
-      );
-    },
-    applySync,
-    tapSync(next) {
-      tap = next;
-      return () => {
-        if (tap === next) tap = null;
-      };
-    },
-    resend(clients) {
-      const states = awareness.getStates();
-      sendAwareness(clients.filter((client) => states.has(client)));
-    },
-    disconnect() {
-      if (destroyed || stopped) return;
-      stopped = true;
-      clearTimeout(timer);
-      timer = undefined;
-      generation += 1;
-      const was = conn;
-      conn = null;
-      was?.close();
-      linkDown(CLOSE_CODES.normal, "");
     },
     close() {
       if (destroyed) return;
@@ -555,15 +447,10 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
       doc.off("update", onUpdate);
       awareness.off("update", onAwareness);
       awareness.destroy();
-      if (ownsDoc) doc.destroy();
-      const left = new MistyError("cancelled", "The room was left.");
-      rejectSynced(left);
-      rejectOpened(left);
+      doc.destroy();
+      rejectSynced(new MistyError("cancelled", "The room was left."));
       lostListeners.clear();
       connectionListeners.clear();
-      statusListeners.clear();
-      syncListeners.clear();
-      closeListeners.clear();
       problemListeners.clear();
     },
   };

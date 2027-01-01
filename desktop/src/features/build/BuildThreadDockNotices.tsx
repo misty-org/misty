@@ -88,7 +88,6 @@ export function BuildThreadDockNotices({
         conversationId={thread.id}
         workspaceId={thread.id}
         account={account || "local"}
-        title={thread.title}
         folder={folder}
         spaceId={spaceId}
         engine={engine}

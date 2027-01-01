@@ -7,7 +7,7 @@ import {
   isDeviceConfirmationRequiredError,
   type CurrentDeviceConfirmationResponse,
 } from "@features/account/api/deviceTrust";
-import { agentControlPort, readLocalDeviceKeys } from "@shared/lib/agentControlPort";
+import { readLocalDeviceKeys } from "@api/native/agentControl";
 import { desktopOs } from "@shared/platform/desktopOs";
 
 const lookAgainMs = 3000;
@@ -54,7 +54,6 @@ async function settle(
   accountId: string,
   api: Pick<typeof deviceTrustAPI, "requestCurrentConfirmation" | "getCurrentConfirmation">,
 ): Promise<boolean> {
-  if (!agentControlPort.maybe()) return false;
   let canceled = false;
   let wake: () => void = () => undefined;
   const cancel = () => {

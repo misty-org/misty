@@ -1,3 +1,4 @@
+import { saidInTurns } from "@misty/agent-kit/conversation/turnsConversation";
 import {
   aiSurfaceAPI,
   engineRunId,
@@ -7,12 +8,7 @@ import {
 } from "@features/agents";
 import { apiRequest } from "@api/client/request";
 import { spaceWindow } from "@app/windows";
-import {
-  buildStructuredTranscript,
-  conversationIdFor,
-  threads,
-  type AiInvocationEvent,
-} from "@features/agents/transcript";
+import { conversationIdFor, threads, type AiInvocationEvent } from "@features/agents/transcript";
 import { hostLabel } from "@features/agents/remote-projects";
 import { useSessionRegistry } from "@features/agents/sessions";
 import { isBuddyWorkspace } from "@features/agents/page-agents/pageWorkspace";
@@ -478,23 +474,7 @@ export async function runPrompt(
 
   const provisionalRunId = makeSessionItemId("wrun");
   let currentRunId = provisionalRunId;
-  const history = (existing?.runs ?? [])
-    .filter((r) => r.status === "completed" || r.status === "canceled")
-    .map((r) => {
-      const built = buildStructuredTranscript({
-        sessionId: conversationId,
-        title,
-        viewerUserId: account,
-        run: r.run,
-        events: r.events,
-      });
-      const reply = built.conversation.messages.find((m) => m.role === "assistant")?.content;
-      return {
-        prompt: r.run.prompt,
-        reply: reply || (r.status === "canceled" ? "(Stopped before finishing)" : undefined),
-        at: r.run.created_at ?? new Date().toISOString(),
-      };
-    });
+  const history = saidInTurns(existing?.runs ?? []);
 
   const promptToSend = expandWorkflowSkillPrompt(trimmed, {
     spaceId: spaceOf(session),

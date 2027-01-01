@@ -28,7 +28,6 @@ import { refreshPlaces } from "./useFilesPlaces";
 export function PlaceRow({
   place,
   current,
-  here,
   icon: Icon,
   mark,
   label,
@@ -37,7 +36,6 @@ export function PlaceRow({
 }: {
   place: FilesPlace;
   current: FilesPlace | null;
-  here?: boolean;
   icon?: LucideIcon;
   mark?: ReactNode;
   label: string;
@@ -46,7 +44,7 @@ export function PlaceRow({
 }) {
   return (
     <NavRow
-      current={here ?? (current !== null && samePlace(place, current))}
+      current={current !== null && samePlace(place, current)}
       {...goPress(place, onGo)}
       data-collection-place={JSON.stringify(place)}
     >

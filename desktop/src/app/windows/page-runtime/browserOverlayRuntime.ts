@@ -1,11 +1,10 @@
-import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { checkBrowserOverlayTransparency } from "./browserOverlayGuard";
 import { notifyBrowserSettled } from "./browserSwitchHandoff";
 import {
-  browserWebviewSuspensions,
-  desiredVisibleRuntimeIds,
-  visibleRuntimeIds,
+browserWebviewSuspensions,
+desiredVisibleRuntimeIds,
+visibleRuntimeIds,
 } from "./browserRuntimeSets";
 
 let browserOverlayQueue = Promise.resolve();
@@ -38,18 +37,6 @@ export function setBrowserWebviewsSuspended(suspended: boolean, reason = "defaul
   ) {
     scheduleBrowserOverlayResume();
   }
-}
-
-/**
- * Declarative reaction-based hook for components that render floating/modal UI over native
- * browser pages. Automatically releases its suspension token on unmount or when `active` clears.
- */
-export function useBrowserOverlay(active: boolean, reason: string): void {
-  useEffect(() => {
-    if (!active) return;
-    setBrowserWebviewsSuspended(true, reason);
-    return () => setBrowserWebviewsSuspended(false, reason);
-  }, [active, reason]);
 }
 
 export function reconcileBrowserOverlayState(): void {

@@ -1,4 +1,5 @@
 import {
+  Box,
   CloudUpload,
   FileCode2,
   Folder,
@@ -25,9 +26,10 @@ import { requestBuildFoldersEdit, requestWorktreeBranchEdit } from "./worktreePr
 import type { WorktreeInfo } from "./worktrees";
 import type { WorkspaceFolder } from "./workspaces/workspaceFolder";
 
-/** Where a Build thread works, after its computer: its folder, then its branch. Before it starts, the
- * branch opens the choice between the folder itself and a worktree of its own. A folder without Git
- * offers to set it up, and one without a remote offers to publish it. */
+/** What a Build thread works on: its project, then its branch; its computer goes between them.
+ * Before it starts, the branch opens the choice between the folder itself and a worktree of its own.
+ * A folder without Git has no branch and offers to set Git up from the project, and one without a
+ * remote offers to publish it. */
 export function buildPlaceSegments({
   thread,
   folder,
@@ -59,10 +61,11 @@ export function buildPlaceSegments({
   const pullRequest = (
     <MenuItem icon={GitPullRequest} label="Pull request and commits…" onSelect={onPullRequest} />
   );
+  const initialize = folder && !folder.git && !thread.started ? onInitializeGit : undefined;
   const place: PathLineSegment[] = [
     {
       id: "folder",
-      icon: Folder,
+      icon: Box,
       label: folderLabel,
       menu: disabled ? undefined : (
         <>
@@ -103,6 +106,9 @@ export function buildPlaceSegments({
               />
             </>
           ) : null}
+          {initialize ? (
+            <MenuItem icon={GitBranchPlus} label="Initialize Git" onSelect={initialize} />
+          ) : null}
           {/* Without a branch beside it, the folder is the only place for this. */}
           {folder ? null : (
             <>
@@ -114,19 +120,7 @@ export function buildPlaceSegments({
       ),
     },
   ];
-  if (!folder) return place;
-  if (!folder.git) {
-    if (thread.started || disabled || !onInitializeGit) return place;
-    return [
-      ...place,
-      {
-        id: "checkout",
-        icon: Folder,
-        label: "This folder",
-        menu: <MenuItem icon={GitBranchPlus} label="Initialize Git" onSelect={onInitializeGit} />,
-      },
-    ];
-  }
+  if (!folder?.git) return place;
   const publish = onPublish ? (
     <MenuItem icon={CloudUpload} label="Publish repository…" onSelect={onPublish} />
   ) : null;
@@ -165,7 +159,7 @@ export function buildPlaceSegments({
         ? worktreeLabel
         : isExistingWorktree
           ? existingLabel
-          : `Local (${branch})`,
+          : branch,
       menu: disabled ? undefined : (
         <>
           <MenuRadioGroup

@@ -5,11 +5,9 @@ import { MediaPlayerCard, Surface } from "@misty-ui/desktop";
 export function PreviewAudio({
   url,
   name,
-  startAt,
 }: {
   url: string;
   name: string;
-  startAt?: number;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -44,7 +42,6 @@ export function PreviewAudio({
           preload="metadata"
           onLoadedMetadata={(event) => {
             const player = event.currentTarget;
-            if (startAt) player.currentTime = startAt;
             setPosition(player.currentTime);
             setLength(Number.isFinite(player.duration) ? player.duration : null);
           }}

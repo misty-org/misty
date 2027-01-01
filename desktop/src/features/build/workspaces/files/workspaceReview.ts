@@ -1,9 +1,6 @@
 // Target the exact worktree copy. In Misty, mint a local-only intent at the editor gesture and
 // recheck ownership around each asynchronous step.
-import {
-  currentWorkScope,
-  openWorkDraft,
-} from "@features/build/workspaces/workDraft";
+import { currentWorkScope, openWorkDraft } from "@features/build/workspaces/workDraft";
 import {
   documentKey,
   normalizedText,

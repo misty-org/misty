@@ -1,9 +1,11 @@
 export { resolveReachableThreadDevice, selectThreadDevice } from "./composer/threadDeviceSelector";
 export { useSlashCommandMenu } from "./conversations/composer/controls/UseSlashCommandMenu";
+export { useAtMentionMenu } from "./conversations/composer/controls/UseAtMentionMenu";
 export {
   composeComposerMenus,
-  useAtMentionMenu,
-} from "./conversations/composer/controls/UseAtMentionMenu";
+  putCaret,
+  useMenuChoice,
+} from "./conversations/composer/controls/composerMenu";
 export {
   engineModeItem,
   modelEffortItem,
@@ -28,7 +30,6 @@ export { chatEffort } from "./conversations/composer/controls/engineOptions";
 export { engineModesFor, useEngineModes } from "./engines/engineModes";
 export { chooseMode, effectivePermissionMode, usePermissionMode } from "./plans/permissionMode";
 export { useCollaborationStore } from "./plans/store";
-export { dataUrl as attachmentDataUrl } from "./conversations/composer/localAttachments";
 export { mostAttachmentsPerDraft as mostDraftAttachments } from "@misty/agent-kit/host/queuedMessages";
 export { isPastedText, pastedText } from "./conversations/composer/pastedText";
 export { useVoiceNoteSetting } from "./conversations/composer/voiceNote";

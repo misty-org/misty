@@ -1,13 +1,12 @@
-import type { ReactNode } from "react";
-import { EmptyState, PaneLoading } from "@misty-ui/desktop";
+import { EmptyState,PaneLoading } from "@misty-ui/desktop";
 import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { TaskBreakdown } from "./TaskBreakdown";
 import { TaskListPage } from "./TaskListPage";
-import { TaskPage, TaskPanel } from "./TaskPanel";
+import { TaskPage,TaskPanel } from "./TaskPanel";
 import type { StartRepositoryWorkspace } from "@features/spaces/code-review/ProjectRepositoryViews";
 import { TaskViewBar } from "./TaskViewBar";
 import type { taskViews } from "./TaskViewSetup";
-import { TasksHeader, trailOf } from "./TasksHeader";
+import { TasksHeader,trailOf } from "./TasksHeader";
 import { CyclesPage } from "./places/CyclesPage";
 import { HomePage } from "./places/HomePage";
 import { InboxPage } from "./places/InboxPage";
@@ -29,7 +28,6 @@ export function TasksPlace({
   g,
   a,
   views,
-  lead,
   onOpenInBuild,
   startRepositoryWorkspace,
   onLink,
@@ -38,7 +36,6 @@ export function TasksPlace({
   g: TaskPageGroups;
   a: TaskPageActions;
   views: ReturnType<typeof taskViews>;
-  lead: ReactNode;
   /** Opens a checkout's changes and commits in Build. */
   onOpenInBuild?(checkout: string): void;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
@@ -103,7 +100,6 @@ export function TasksPlace({
       <TaskPage
         key={pageTask.id}
         {...viewProps(pageTask)}
-        lead={lead}
         from={from}
         onClose={() => s.setPageId(null)}
         onBack={() => s.setPageId(null)}
@@ -117,14 +113,13 @@ export function TasksPlace({
         s={s}
         g={g}
         a={a}
-        lead={lead}
         menu={menu}
         filtering={filtering}
         onSearch={search}
         end={side()}
       />
     );
-  const page = { s, a, lead };
+  const page = { s, a };
   switch (scope.kind) {
     case "inbox":
       return <InboxPage {...page} viewProps={viewProps} />;
@@ -162,7 +157,7 @@ export function TasksPlace({
           <PlaceFrame
             label="Repository"
             fill
-            toolbar={[<TasksHeader key="header" s={s} lead={lead} />]}
+            toolbar={[<TasksHeader key="header" s={s} />]}
           >
             <EmptyState
               title="No repository yet"
@@ -177,7 +172,6 @@ export function TasksPlace({
       return (
         <RepositoryPage
           s={s}
-          lead={lead}
           onOpenInBuild={onOpenInBuild}
           startRepositoryWorkspace={startRepositoryWorkspace}
           onTaskCreated={(taskId, spaceId) => a.openById(taskId, spaceId)}

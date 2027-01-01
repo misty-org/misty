@@ -49,18 +49,6 @@ export function EmbeddedUniversalPreviewView(props: {
   mimeType: string;
   url: string;
   placeholder?: string;
-  loading?: boolean;
-  error?: string;
-  imageRef?: React.RefObject<HTMLImageElement | null>;
-  videoRef?: React.RefObject<HTMLVideoElement | null>;
-  mediaStyle?: React.CSSProperties;
-  autoPlay?: boolean;
-  loop?: boolean;
-  startAt?: number;
-  onVideoEnded?: () => void;
-  onVideoMetadata?: () => void;
-  onVideoTime?: () => void;
-  fallbackAction?: React.ReactNode;
   text?: PreviewText;
   compact?: boolean;
 }) {
@@ -73,11 +61,7 @@ export function EmbeddedUniversalPreviewView(props: {
   const isReadableDocument =
     !isRichOffice &&
     (textExtensions.has(extension) || officeExtensions.has(extension) || extension === "zip");
-  const {
-    resource,
-    loading: documentLoading,
-    error: documentError,
-  } = useEmbeddedDocument(
+  const { resource, loading, error } = useEmbeddedDocument(
     props.url,
     extension,
     props.mimeType,
@@ -85,12 +69,12 @@ export function EmbeddedUniversalPreviewView(props: {
     props.runtime.readBytes,
     props.runtime.extractDocumentText,
   );
-  if (props.loading || documentLoading) return <PaneLoading label="Loading preview" />;
-  if (props.error || documentError)
+  if (loading) return <PaneLoading label="Loading preview" />;
+  if (error)
     return (
       <>
         <props.runtime.Error
-          error={props.error || documentError}
+          error={error}
           scope="files:embedded-preview"
           title="File preview could not be loaded"
         />
@@ -98,7 +82,6 @@ export function EmbeddedUniversalPreviewView(props: {
           icon={<PlaceholderIcon icon={FileQuestion} />}
           title="Preview needs attention"
           detail="This file couldn't be previewed."
-          action={props.fallbackAction}
         />
       </>
     );
@@ -109,8 +92,6 @@ export function EmbeddedUniversalPreviewView(props: {
         name={props.name}
         url={props.url}
         placeholder={props.placeholder}
-        imageRef={props.imageRef}
-        mediaStyle={props.mediaStyle}
       />
     );
   if (isImage && props.url)
@@ -118,8 +99,6 @@ export function EmbeddedUniversalPreviewView(props: {
       <ZoomableImage
         name={props.name}
         url={props.url}
-        imageRef={props.imageRef}
-        mediaStyle={props.mediaStyle}
         compact={props.compact}
       />
     );
@@ -129,19 +108,11 @@ export function EmbeddedUniversalPreviewView(props: {
         key={props.url}
         url={props.url}
         placeholder={props.placeholder}
-        videoRef={props.videoRef}
-        mediaStyle={props.mediaStyle}
-        autoPlay={props.autoPlay}
-        loop={props.loop}
-        startAt={props.startAt}
-        onEnded={props.onVideoEnded}
-        onMetadata={props.onVideoMetadata}
-        onTime={props.onVideoTime}
       />
     );
   if (isAudio && props.url)
     return (
-      <PreviewAudio key={props.url} url={props.url} name={props.name} startAt={props.startAt} />
+      <PreviewAudio key={props.url} url={props.url} name={props.name} />
     );
   if (isRichOffice && props.url)
     return (
@@ -218,7 +189,6 @@ export function EmbeddedUniversalPreviewView(props: {
       icon={<PlaceholderIcon icon={FileQuestion} />}
       title={`${friendlyType(extension, props.mimeType)} file`}
       detail="Misty can inspect this file and make the original available to you."
-      action={props.fallbackAction}
     />
   );
 }
@@ -226,14 +196,6 @@ export function EmbeddedUniversalPreviewView(props: {
 function PreviewVideo(props: {
   url: string;
   placeholder?: string;
-  videoRef?: React.RefObject<HTMLVideoElement | null>;
-  mediaStyle?: React.CSSProperties;
-  autoPlay?: boolean;
-  loop?: boolean;
-  startAt?: number;
-  onEnded?: () => void;
-  onMetadata?: () => void;
-  onTime?: () => void;
 }) {
   const [ready, setReady] = useState(false);
   const [placeholderShown, setPlaceholderShown] = useState(Boolean(props.placeholder));
@@ -249,26 +211,16 @@ function PreviewVideo(props: {
         />
       ) : null}
       <video
-        ref={props.videoRef}
         className={cn(
           "col-start-1 row-start-1 block max-h-full max-w-full object-contain transition-[filter,transform]",
           !ready && "invisible",
         )}
-        style={props.mediaStyle}
         src={props.url}
         poster={props.placeholder}
         controls
         preload="metadata"
-        autoPlay={props.autoPlay}
-        loop={props.loop}
-        onEnded={props.onEnded}
-        onLoadedMetadata={(event) => {
-          if (props.startAt) event.currentTarget.currentTime = props.startAt;
-          setReady(true);
-          props.onMetadata?.();
-        }}
+        onLoadedMetadata={() => setReady(true)}
         onError={() => setReady(true)}
-        onTimeUpdate={props.onTime}
       />
     </div>
   );
@@ -278,8 +230,6 @@ function PreviewImage(props: {
   name: string;
   url: string;
   placeholder: string;
-  imageRef?: React.RefObject<HTMLImageElement | null>;
-  mediaStyle?: React.CSSProperties;
 }) {
   const [ready, setReady] = useState(false);
   const [placeholderShown, setPlaceholderShown] = useState(true);
@@ -296,12 +246,10 @@ function PreviewImage(props: {
       ) : null}
       {props.url ? (
         <img
-          ref={props.imageRef}
           className={cn(
             "col-start-1 row-start-1 block max-h-full max-w-full object-contain transition-[filter,transform]",
             !ready && "invisible",
           )}
-          style={props.mediaStyle}
           src={props.url}
           alt={props.name}
           decoding="async"
@@ -388,23 +336,17 @@ const IMAGE_ZOOM_LEVELS = [0.5, 1, 1.5, 2, 3, 4];
 function ZoomableImage({
   name,
   url,
-  imageRef,
-  mediaStyle,
   compact,
 }: {
   name: string;
   url: string;
-  imageRef?: React.RefObject<HTMLImageElement | null>;
-  mediaStyle?: React.CSSProperties;
   compact?: boolean;
 }) {
   const [zoom, setZoom] = useState(1);
   if (compact) {
     return (
       <img
-        ref={imageRef}
         className="block max-h-full max-w-full object-contain transition-[filter,transform]"
-        style={mediaStyle}
         src={url}
         alt={name}
       />
@@ -434,12 +376,8 @@ function ZoomableImage({
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
         <img
-          ref={imageRef}
           className="block max-h-full max-w-full object-contain transition-[filter,transform]"
-          style={{
-            ...mediaStyle,
-            transform: `${mediaStyle?.transform ? `${mediaStyle.transform} ` : ""}scale(${zoom})`,
-          }}
+          style={{ transform: `scale(${zoom})` }}
           src={url}
           alt={name}
         />

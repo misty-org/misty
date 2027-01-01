@@ -57,7 +57,7 @@ test("Windows dev runs a copy of the executable so Cargo can relink", () => {
     const args = prepareTauriDevelopment(["dev"]);
     const runner = JSON.parse(args[2]).build.runner;
     assert.match(runner.args[1], /x86_64-pc-windows-msvc/);
-    assert.match(runner.args[1], /run_windows_desktop\.ts/);
+    assert.match(runner.args[1], /runWindowsDesktop\.ts/);
   } finally {
     Object.defineProperty(process, "platform", platform);
   }

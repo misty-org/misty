@@ -16,7 +16,6 @@ import type { McpDeleteRequest, McpInspectResult, McpSaveRequest } from "./types
 export interface McpServerFormOptions {
   /** Pass an existing `entryId` (`managed:<id>` or `claude_user:<name>`) to edit, or `null` to add. */
   editEntryId?: string | null;
-  workspace?: string | null;
   onClose: () => void;
   onSave: (request: McpSaveRequest) => Promise<unknown>;
   onDelete?: (request: McpDeleteRequest) => Promise<void>;
@@ -27,7 +26,6 @@ export type McpServerForm = ReturnType<typeof useMcpServerForm>;
 /** The add and edit form's draft of a server, and what its buttons do with it. */
 export function useMcpServerForm({
   editEntryId = null,
-  workspace = null,
   onClose,
   onSave,
   onDelete,
@@ -54,7 +52,7 @@ export function useMcpServerForm({
     setLoading(true);
     setLoadError("");
     void mcpAPI
-      .inspect(editEntryId, workspace)
+      .inspect(editEntryId)
       .then((info) => {
         if (!active) return;
         setInspected(info);
@@ -71,7 +69,7 @@ export function useMcpServerForm({
     return () => {
       active = false;
     };
-  }, [editEntryId, workspace]);
+  }, [editEntryId]);
 
   const isCliOrigin = inspected?.origin === "cli";
   const readonlyReason = inspected && !inspected.writable ? inspected.readonlyReason : null;

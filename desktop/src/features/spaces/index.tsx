@@ -28,7 +28,6 @@ export { memberCan, prepareMemberCan, spaceCan, useSpaceCan } from "./roles/useS
 export {
   ChatSearchBox,
   chatBarActions,
-  chatMembersItem,
   chatMuteItem,
   chatPinnedItem,
   chatThreadsItem,
@@ -37,7 +36,7 @@ export {
 export { PinnedHeaderBar } from "./chat/components/ChatPinnedList";
 export { ChatMemberList } from "./chat/components/ChatMemberList";
 export { useSpaceChatTyping } from "./chat/hooks/useSpaceChatTyping";
-export { callStageView, voiceActivity, voiceChannelPage } from "./callsPort";
+export { voiceActivity } from "./callsPort";
 export { SpaceSectionView } from "./overview/SpaceSectionView";
 export { SpaceWindowBridge } from "./SpaceWindowBridge";
 export { setViewingPlace } from "./list/createSpacesRealtimeActions";
@@ -54,7 +53,6 @@ export { canChangeSpacePicture, useSpacePictureEditor } from "./components/UseSp
 export { GlobalCreateSpaceDialog } from "./create/GlobalCreateSpaceDialog";
 export { NoSpaces } from "./create/NoSpaces";
 export { inviteToken } from "@misty/live/spaces/inviteToken";
-export { connectStatusControl } from "./rooms/statusControl";
 export { artifactIdFromRoute } from "./routes/spaceRoute";
 export { roomKinds } from "./rooms/roomKinds";
 export { preloadSpaceSection } from "./overview/SpaceSectionView";
@@ -120,10 +118,8 @@ export {
   turnOnSecondFactor,
   useBlockedBySecondFactor,
 } from "./settings/spaceSecurity";
-export { blankOfficeFilesPort, nativeEditorsPort } from "./overview/sectionPorts";
 export { SpaceInvitations } from "./components/SpaceInvitations";
 
-export { projectRepositoryPort } from "./code-review/projectPorts";
 export { SourceControlSection } from "./code-review/SourceControlSection";
 export { isPrivateAudience } from "@misty/live/spaces/channelAudience";
 export { issueTemplateSource } from "./code-review/issueTemplates";

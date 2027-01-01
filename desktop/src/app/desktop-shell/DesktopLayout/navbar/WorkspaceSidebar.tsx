@@ -44,10 +44,10 @@ function TasksSidebarHostSlot() {
   const ref = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const node = ref.current;
-    setTasksSidebarHost(node, null);
+    setTasksSidebarHost(node);
     return () => {
       if (useTasksSidebarHost.getState().host === node) {
-        setTasksSidebarHost(null, null);
+        setTasksSidebarHost(null);
       }
     };
   }, []);

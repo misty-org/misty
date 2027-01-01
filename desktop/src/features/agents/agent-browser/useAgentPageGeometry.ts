@@ -1,14 +1,11 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import type { BrowserBounds } from "@app/windows";
-import { visibleBrowserBounds } from "@features/browser";
-import { browserRuntimeResumeEvent, isBrowserLayoutMoving } from "@app/windows";
+import { isBrowserLayoutMoving, type BrowserBounds } from "@app/windows";
 import {
   hideAdoptedBrowserPage,
-  requestBrowserWebviewLayoutByRuntimeId,
   showAdoptedBrowserPage,
+  visibleBrowserBounds,
+  watchHostBounds,
 } from "@features/browser";
-import { onBrowserSettled } from "@app/windows";
-import { appZoomChangedEvent } from "@shared/hooks/useAppZoom";
 
 export const agentPageKey = (viewId: string) =>
   viewId.startsWith("preview-") ? `preview-page:${viewId}` : `agent-page:${viewId}`;
@@ -23,18 +20,21 @@ export function agentPageHostShown(host: HTMLElement): boolean {
 export function useAgentPageGeometry(
   hostRef: RefObject<HTMLDivElement | null>,
   viewId: string,
-  options: {
+  {
+    handoff = false,
+    presentation,
+  }: {
+    /** The next tab takes this one's place, so it stays up until then. */
     handoff?: boolean;
     presentation?: BrowserBounds["presentation"];
   } = {},
 ) {
-  const handoff = options.handoff === true;
-  const display = useRef(options.presentation);
+  const display = useRef(presentation);
   const refresh = useRef<(() => void) | undefined>(undefined);
   useLayoutEffect(() => {
-    display.current = options.presentation;
+    display.current = presentation;
     refresh.current?.();
-  }, [options.presentation]);
+  }, [presentation]);
   useLayoutEffect(() => {
     if (!viewId) return;
     let disposed = false;
@@ -64,31 +64,7 @@ export function useAgentPageGeometry(
     };
     const host = hostRef.current;
     refresh.current = schedule;
-    const resize = new ResizeObserver(schedule);
-    if (host) resize.observe(host);
-    const scrolled = (event: Event) => {
-      if (
-        !hostRef.current ||
-        (event.target instanceof Node && event.target.contains(hostRef.current))
-      )
-        schedule();
-    };
-    const dialogs = new MutationObserver(schedule);
-    dialogs.observe(document.body, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["aria-hidden", "inert", "hidden", "data-tab-kept"],
-    });
-    const recover = () => requestBrowserWebviewLayoutByRuntimeId(viewId);
-    const stopSettled = onBrowserSettled(schedule);
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", scrolled, true);
-    window.addEventListener(browserRuntimeResumeEvent, schedule);
-    window.addEventListener(appZoomChangedEvent, schedule);
-    window.addEventListener("misty:workspace-geometry-changed", recover);
-    window.visualViewport?.addEventListener("resize", schedule);
-    window.visualViewport?.addEventListener("scroll", schedule);
-    document.addEventListener("visibilitychange", schedule);
+    const stopWatching = watchHostBounds(hostRef, viewId, schedule);
     schedule();
     const timers = [50, 200, 600].map((delay) => window.setTimeout(schedule, delay));
     return () => {
@@ -96,17 +72,7 @@ export function useAgentPageGeometry(
       refresh.current = undefined;
       if (frame) window.cancelAnimationFrame(frame);
       timers.forEach((timer) => window.clearTimeout(timer));
-      resize.disconnect();
-      dialogs.disconnect();
-      stopSettled();
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", scrolled, true);
-      window.removeEventListener(browserRuntimeResumeEvent, schedule);
-      window.removeEventListener(appZoomChangedEvent, schedule);
-      window.removeEventListener("misty:workspace-geometry-changed", recover);
-      window.visualViewport?.removeEventListener("resize", schedule);
-      window.visualViewport?.removeEventListener("scroll", schedule);
-      document.removeEventListener("visibilitychange", schedule);
+      stopWatching();
       queueMicrotask(() => {
         const switching = handoff && host?.isConnected === true && agentPageHostShown(host);
         void hideAdoptedBrowserPage(viewId, switching ? 120 : 0);

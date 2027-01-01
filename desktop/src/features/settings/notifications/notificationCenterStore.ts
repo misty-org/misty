@@ -42,7 +42,6 @@ export interface NotificationItem {
 }
 
 export interface RecordNotificationInput {
-  id?: string;
   dedupeKey?: string;
   severity: NotificationSeverity;
   source: NotificationSource;
@@ -54,8 +53,6 @@ export interface RecordNotificationInput {
   actorName?: string;
   engine?: string;
   botId?: string;
-  createdAt?: number;
-  read?: boolean;
   /** Plays the configured severity chime when true (default true). */
   playSound?: boolean;
 }
@@ -147,7 +144,7 @@ function nextNotificationId(): string {
 export function recordNotification(input: RecordNotificationInput): NotificationItem | null {
   const title = input.title.trim().slice(0, 160);
   if (!title) return null;
-  const now = input.createdAt ?? Date.now();
+  const now = Date.now();
   let created: NotificationItem | null = null;
   let shouldPlay = input.playSound !== false;
 
@@ -178,7 +175,7 @@ export function recordNotification(input: RecordNotificationInput): Notification
     }
 
     const item: NotificationItem = {
-      id: input.id || nextNotificationId(),
+      id: nextNotificationId(),
       ...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {}),
       severity: input.severity,
       source: input.source,
@@ -191,17 +188,17 @@ export function recordNotification(input: RecordNotificationInput): Notification
       ...(input.engine ? { engine: input.engine } : {}),
       ...(input.botId ? { botId: input.botId } : {}),
       createdAt: now,
-      read: Boolean(input.read),
+      read: false,
     };
     created = item;
     return { items: trimHistory([item, ...current.items]) };
   });
 
-  if (shouldPlay && !input.read) {
+  if (shouldPlay) {
     void playSeverityChime(input.severity, { hostDeviceId: input.hostDeviceId });
   }
   const emitted = created as NotificationItem | null;
-  if (emitted && !input.read && typeof window !== "undefined") {
+  if (emitted && typeof window !== "undefined") {
     window.dispatchEvent(
       new CustomEvent("misty:notification-recorded", {
         detail: {

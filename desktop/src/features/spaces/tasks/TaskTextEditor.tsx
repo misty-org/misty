@@ -1,10 +1,5 @@
 import { pickFiles } from "@shared/lib/filePick";
-import { Collaboration } from "@tiptap/extension-collaboration";
-import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
-import type { AnyExtension } from "@tiptap/core";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import type { Awareness } from "y-protocols/awareness";
-import type * as Y from "yjs";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { AtSign } from "lucide-react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -45,29 +40,6 @@ export interface TaskEditorHandle {
   uploadFiles?(files: File[]): void;
 }
 
-/**
- * A live room for the text: the document and everyone's cursors are shared through it, so the
- * editor binds to `field` of `doc` instead of holding its own content, and `markdown` is ignored.
- */
-export interface TaskEditorRoom {
-  doc: Y.Doc;
-  awareness: Awareness;
-  field: string;
-  user: { name: string; color: string };
-}
-
-function caretOf(user: Record<string, unknown>) {
-  const caret = document.createElement("span");
-  caret.className = "collaboration-cursor__caret";
-  caret.style.borderColor = String(user.color);
-  const label = document.createElement("div");
-  label.className = "collaboration-cursor__label";
-  label.style.backgroundColor = String(user.color);
-  label.textContent = String(user.name);
-  caret.append(label);
-  return caret;
-}
-
 function resolver(spaceId: string) {
   return async (source: string) => {
     if (source.startsWith(artifactFileScheme)) {
@@ -100,14 +72,8 @@ export function TaskTextEditor({
   mentions,
   knownTasks,
   onOpenTask,
-  room,
-  extraExtensions,
-  onEditor,
   ref,
 }: {
-  extraExtensions?: AnyExtension[];
-  onEditor?(editor: Editor | null): void;
-  room?: TaskEditorRoom;
   mentions?: { id: string; name: string; face?: React.ReactElement }[];
   spaceId: string;
   markdown: string;
@@ -124,8 +90,6 @@ export function TaskTextEditor({
   onOpenTask?(task: KnownTask): void;
   ref?: React.Ref<TaskEditorHandle>;
 }) {
-  // The caller keeps `room` the same object while it is bound: a new one rebuilds the editor.
-  const live = room;
   const known = useRef(knownTasks);
   const opener = useRef(onOpenTask);
   useEffect(() => {
@@ -137,26 +101,14 @@ export function TaskTextEditor({
       ...taskSchemaExtensions({
         image: taskImage(resolver(spaceId)),
         linkProtocols: ["misty-file", "misty-artifact"],
-        collaborative: Boolean(live),
       }),
       taskKeyChips(
         () => known.current?.() ?? new Map(),
         (task) => opener.current?.(task),
       ),
       mermaidDiagrams,
-      ...(extraExtensions ?? []),
-      ...(live
-        ? [
-            Collaboration.configure({ document: live.doc, field: live.field }),
-            CollaborationCaret.configure({
-              provider: { awareness: live.awareness },
-              user: live.user,
-              render: caretOf,
-            }),
-          ]
-        : []),
     ],
-    [spaceId, live, extraExtensions],
+    [spaceId],
   );
   const handlers = useRef({ onChange, onSubmit, onEscape, onFiles });
   const written = useRef("");
@@ -237,7 +189,8 @@ export function TaskTextEditor({
       immediatelyRender: false,
       editable,
       extensions,
-      ...(live ? {} : { content: markdown, contentType: "markdown" as const }),
+      content: markdown,
+      contentType: "markdown",
       autofocus: autoFocus ? "end" : false,
       editorProps: {
         attributes: {
@@ -344,15 +297,9 @@ export function TaskTextEditor({
     },
     [extensions],
   );
-  const editorListener = useRef(onEditor);
-  useEffect(() => {
-    editorListener.current = onEditor;
-  });
   useEffect(() => {
     editorRef.current = editor;
     written.current = editor?.getMarkdown() ?? "";
-    editorListener.current?.(editor);
-    return () => editorListener.current?.(null);
   }, [editor]);
   useEffect(() => editor?.setEditable(editable, false), [editor, editable]);
   useImperativeHandle(

@@ -22,7 +22,6 @@ export function workspaceToolset({
   scope,
   account,
   spaceId,
-  project,
   explorer,
   commandsRef,
   checkout,
@@ -38,7 +37,6 @@ export function workspaceToolset({
   scope: string;
   account: string;
   spaceId?: string;
-  project: ComponentProps<typeof WorkspaceChangesPane>["project"];
   explorer: FilesPane["explorer"];
   commandsRef: FilesPane["commandsRef"];
   checkout: string | undefined;
@@ -78,7 +76,6 @@ export function workspaceToolset({
         paneTabId={paneTabId}
         checkout={checkout}
         folder={verified.folder}
-        project={project}
         spaceId={spaceId}
         account={account}
         stacked={stacked}

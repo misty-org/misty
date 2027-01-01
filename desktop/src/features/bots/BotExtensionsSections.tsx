@@ -72,7 +72,7 @@ function useHubExtensionsState() {
 /** MCP services this Bot is allowed to call (requires signed Bot card + Hub binding). */
 export function BotServicesSection({ bot }: { bot: StoredBotRecord }) {
   const { repos, installedIds, bindings, setBindings } = useHubExtensionsState();
-  const { inventory, reload: reloadInventory } = useMcpInventory(null);
+  const { inventory, reload: reloadInventory } = useMcpInventory();
   const [connections, setConnections] = useState<DirectAppSummary[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
 

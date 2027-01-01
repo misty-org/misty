@@ -48,7 +48,6 @@ export interface DraftMetadata {
 }
 
 type DraftMetadataResolver = (input: {
-  accountId: string;
   scope: string;
   workspaceId: string;
   target: string;
@@ -72,7 +71,6 @@ const LOCAL_STORAGE_PREFIX = "misty.session-drafts.v1:";
 const BROADCAST_CHANNEL = "misty:session-drafts";
 
 const EMPTY_BAG: AccountDraftBag = { drafts: {}, tombstones: {}, syncedKeys: [] };
-const EMPTY_LIST: StoredDraftEntry[] = [];
 
 const lastTypedByKey = new Map<string, number>();
 const changeListeners = new Set<(event: DraftChangeEvent) => void>();
@@ -164,66 +162,31 @@ export function resolveDraftIdentity(
   const pageInfo = parsePageWorkspace(workspaceId);
   const accountId =
     tuple?.[0]?.trim() ||
-    "" ||
     (pageInfo?.account && pageInfo.account !== "local" ? pageInfo.account : "") ||
     activeAccountFallback();
   const normalizedScope = tuple ? accountGlobalKey(scope) : scope;
 
-  if (scope === "bot") {
-    const targetId = `${workspaceId}:${target}`;
-    return {
-      accountId,
-      draftKey: clampKey(`bot:${targetId}`),
-      targetKind: "bot",
-      targetId: targetId.slice(0, MAX_DRAFT_KEY_LEN),
-      normalizedScope,
-    };
-  }
-
-  if (workspaceId === "shared") {
-    return {
-      accountId,
-      draftKey: clampKey(`shared:${target}`),
-      targetKind: "shared",
-      targetId: target.slice(0, MAX_DRAFT_KEY_LEN),
-      normalizedScope,
-    };
-  }
-
-  if (pageInfo || scope === "page-agents" || scope === "global-page-agent") {
-    const pageKind = pageInfo?.pageKind || (scope === "global-page-agent" ? "global" : "page");
-    const targetId = `${pageKind}:${target}`;
-    return {
-      accountId,
-      draftKey: clampKey(`page:${targetId}`),
-      targetKind: "page",
-      targetId: targetId.slice(0, MAX_DRAFT_KEY_LEN),
-      normalizedScope,
-    };
-  }
-
-  if (tuple && workspaceId === target) {
-    return {
-      accountId,
-      draftKey: clampKey(`thread:${target}`),
-      targetKind: "thread",
-      targetId: target.slice(0, MAX_DRAFT_KEY_LEN),
-      normalizedScope,
-    };
-  }
-
-  const targetId = `${workspaceId}:${target}`;
-  const draftKey = tuple
-    ? clampKey(`workspace:${workspaceId}:${target}`)
-    : clampKey(`workspace:${scope}:${workspaceId}:${target}`);
-
-  return {
+  const named = (
+    targetKind: DraftTargetKind,
+    targetId: string,
+    key = `${targetKind}:${targetId}`,
+  ) => ({
     accountId,
-    draftKey,
-    targetKind: "workspace",
+    draftKey: clampKey(key),
+    targetKind,
     targetId: targetId.slice(0, MAX_DRAFT_KEY_LEN),
     normalizedScope,
-  };
+  });
+
+  if (scope === "bot") return named("bot", `${workspaceId}:${target}`);
+  if (workspaceId === "shared") return named("shared", target);
+  if (pageInfo || scope === "page-agents" || scope === "global-page-agent") {
+    const pageKind = pageInfo?.pageKind || (scope === "global-page-agent" ? "global" : "page");
+    return named("page", `${pageKind}:${target}`);
+  }
+  if (tuple && workspaceId === target) return named("thread", target);
+  const targetId = `${workspaceId}:${target}`;
+  return named("workspace", targetId, `workspace:${tuple ? "" : `${scope}:`}${targetId}`);
 }
 
 function normalizeEntry(raw: unknown): StoredDraftEntry | null {
@@ -255,9 +218,9 @@ function normalizeEntry(raw: unknown): StoredDraftEntry | null {
   };
 }
 
-function pruneBag(bag: AccountDraftBag, allowWhitespaceOnly = false): AccountDraftBag {
+function pruneBag(bag: AccountDraftBag): AccountDraftBag {
   const entries = Object.values(bag.drafts)
-    .filter((entry) => (allowWhitespaceOnly ? entry.text.length > 0 : entry.text.trim().length > 0))
+    .filter((entry) => entry.text.trim())
     .sort((a, b) => b.updatedAt - a.updatedAt || a.draftKey.localeCompare(b.draftKey))
     .slice(0, MAX_STORED_DRAFTS);
   const drafts: Record<string, StoredDraftEntry> = {};
@@ -329,7 +292,7 @@ function readCachedLocalBag(accountId: string): AccountDraftBag {
 function writeLocalBag(accountId: string, bag: AccountDraftBag): void {
   clearTimeout(localPersistTimers.get(accountId));
   localPersistTimers.delete(accountId);
-  const persistable = pruneBag(bag, false);
+  const persistable = pruneBag(bag);
   initialLocalBagCache.set(accountId, persistable);
   if (typeof window === "undefined") return;
   try {
@@ -374,37 +337,28 @@ function getNativeStorage(): NativeDraftSettingMap | null {
   return nativeStorage;
 }
 
-function scheduleNativePersist(accountId: string, immediate = false): void {
-  const storage = getNativeStorage();
-  if (!storage) return;
-  const existing = nativePersistTimers.get(accountId);
-  if (existing !== undefined) {
-    clearTimeout(existing);
-    nativePersistTimers.delete(accountId);
-  }
-  const write = () => {
-    nativePersistTimers.delete(accountId);
-    const bag = pruneBag(useDraftsStore.getState().byAccount[accountId] ?? EMPTY_BAG, false);
-    storage.set(accountId, bag);
-  };
-  if (immediate) {
-    write();
-    return;
-  }
-  nativePersistTimers.set(accountId, setTimeout(write, NATIVE_PERSIST_DEBOUNCE_MS));
+function persistNativeNow(accountId: string): void {
+  clearTimeout(nativePersistTimers.get(accountId));
+  nativePersistTimers.delete(accountId);
+  getNativeStorage()?.set(
+    accountId,
+    pruneBag(useDraftsStore.getState().byAccount[accountId] ?? EMPTY_BAG),
+  );
+}
+
+function scheduleNativePersist(accountId: string): void {
+  if (!getNativeStorage()) return;
+  clearTimeout(nativePersistTimers.get(accountId));
+  nativePersistTimers.set(
+    accountId,
+    setTimeout(() => persistNativeNow(accountId), NATIVE_PERSIST_DEBOUNCE_MS),
+  );
 }
 
 /** Saves what still waits to be saved immediately (e.g. on app unload). */
 export function flushNativeDraftsPersist(): void {
   for (const accountId of [...localPersistTimers.keys()]) persistLocalNow(accountId);
-  const storage = getNativeStorage();
-  if (!storage) return;
-  for (const [accountId, timer] of nativePersistTimers) {
-    clearTimeout(timer);
-    nativePersistTimers.delete(accountId);
-    const bag = pruneBag(useDraftsStore.getState().byAccount[accountId] ?? EMPTY_BAG, false);
-    storage.set(accountId, bag);
-  }
+  for (const accountId of [...nativePersistTimers.keys()]) persistNativeNow(accountId);
 }
 
 function ensureBroadcast(): void {
@@ -459,6 +413,10 @@ interface DraftsStoreState {
 
 const useDraftsStore = create<DraftsStoreState>(() => ({ byAccount: {} }));
 
+function showBag(accountId: string, bag: AccountDraftBag): void {
+  useDraftsStore.setState((prev) => ({ byAccount: { ...prev.byAccount, [accountId]: bag } }));
+}
+
 function ensureLoaded(accountId: string): AccountDraftBag {
   ensureBroadcast();
   const state = useDraftsStore.getState();
@@ -507,9 +465,7 @@ function mergeBagFromStorage(accountId: string, incoming: AccountDraftBag): void
     ownProp(useDraftsStore.getState().byAccount, accountId) ?? readCachedLocalBag(accountId);
   const merged = mergeTwoBags(current, incoming);
   if (JSON.stringify(merged) === JSON.stringify(current)) return;
-  useDraftsStore.setState((prev) => ({
-    byAccount: { ...prev.byAccount, [accountId]: merged },
-  }));
+  showBag(accountId, merged);
   writeLocalBag(accountId, merged);
 }
 
@@ -552,10 +508,13 @@ export function getAccountDraftBag(accountId: string): AccountDraftBag {
   return ensureLoaded(accountId);
 }
 
+const draftsOf = (bag: AccountDraftBag) =>
+  Object.values(bag.drafts)
+    .filter((entry) => entry.text.trim())
+    .sort((a, b) => b.updatedAt - a.updatedAt || a.draftKey.localeCompare(b.draftKey));
+
 export function getAccountDrafts(accountId: string): StoredDraftEntry[] {
-  const bag = getAccountDraftBag(accountId);
-  const list = Object.values(bag.drafts).filter((entry) => entry.text.trim().length > 0);
-  return list.sort((a, b) => b.updatedAt - a.updatedAt || a.draftKey.localeCompare(b.draftKey));
+  return draftsOf(getAccountDraftBag(accountId));
 }
 
 export function useAccountDrafts(accountId: string): StoredDraftEntry[] {
@@ -563,11 +522,7 @@ export function useAccountDrafts(accountId: string): StoredDraftEntry[] {
     if (!accountId) return EMPTY_BAG;
     return ownProp(state.byAccount, accountId) ?? readCachedLocalBag(accountId);
   });
-  return useMemo(() => {
-    const list = Object.values(bag.drafts).filter((entry) => entry.text.trim().length > 0);
-    if (list.length === 0) return EMPTY_LIST;
-    return list.sort((a, b) => b.updatedAt - a.updatedAt || a.draftKey.localeCompare(b.draftKey));
-  }, [bag]);
+  return useMemo(() => draftsOf(bag), [bag]);
 }
 
 /** What was typed but not sent in each chat, by chat, without the one that is open. */
@@ -601,10 +556,10 @@ function writeDraftValue(
   const now = Date.now();
   lastTypedByKey.set(draftKey, now);
 
+  const wasSynced = currentBag.syncedKeys.includes(draftKey);
   if (next.length === 0) {
     // Clearing a draft removes it locally and tombstones it if it was ever synced.
     const { [draftKey]: _removed, ...restDrafts } = currentBag.drafts;
-    const wasSynced = currentBag.syncedKeys.includes(draftKey);
     const nextTombstones = wasSynced
       ? { ...currentBag.tombstones, [draftKey]: now }
       : currentBag.tombstones;
@@ -613,11 +568,9 @@ function writeDraftValue(
       tombstones: nextTombstones,
       syncedKeys: currentBag.syncedKeys,
     };
-    useDraftsStore.setState((prev) => ({
-      byAccount: { ...prev.byAccount, [accountId]: nextBag },
-    }));
+    showBag(accountId, nextBag);
     scheduleLocalPersist(accountId);
-    scheduleNativePersist(accountId, false);
+    scheduleNativePersist(accountId);
     emitDraftChange({ accountId, draftKey, kind: "delete" });
     return;
   }
@@ -627,7 +580,6 @@ function writeDraftValue(
   const meta =
     needsMeta && metadataResolver
       ? metadataResolver({
-          accountId,
           scope: normalizedScope,
           workspaceId,
           target,
@@ -654,7 +606,6 @@ function writeDraftValue(
   };
 
   const hasOldTombstone = ownProp(currentBag.tombstones, draftKey) !== undefined;
-  const wasSynced = currentBag.syncedKeys.includes(draftKey);
   let nextTombstones = currentBag.tombstones;
   if (!hasContent && wasSynced) {
     nextTombstones = { ...currentBag.tombstones, [draftKey]: now };
@@ -667,19 +618,11 @@ function writeDraftValue(
     tombstones: nextTombstones,
     syncedKeys: currentBag.syncedKeys,
   };
-  useDraftsStore.setState((prev) => ({
-    byAccount: { ...prev.byAccount, [accountId]: nextBag },
-  }));
-  if (hasContent) {
-    scheduleLocalPersist(accountId);
-    scheduleNativePersist(accountId, false);
-    emitDraftChange({ accountId, draftKey, kind: "upsert" });
-  } else {
-    scheduleLocalPersist(accountId);
-    if (!wasSynced) return;
-    scheduleNativePersist(accountId, false);
-    emitDraftChange({ accountId, draftKey, kind: "delete" });
-  }
+  showBag(accountId, nextBag);
+  scheduleLocalPersist(accountId);
+  if (!hasContent && !wasSynced) return;
+  scheduleNativePersist(accountId);
+  emitDraftChange({ accountId, draftKey, kind: hasContent ? "upsert" : "delete" });
 }
 
 /** Appends text to a chat's unsent draft without sending it. */
@@ -737,11 +680,9 @@ export function deleteDraftByKey(
     tombstones: { ...currentBag.tombstones, [draftKey]: now },
     syncedKeys: currentBag.syncedKeys,
   });
-  useDraftsStore.setState((prev) => ({
-    byAccount: { ...prev.byAccount, [accountId]: nextBag },
-  }));
+  showBag(accountId, nextBag);
   writeLocalBag(accountId, nextBag);
-  scheduleNativePersist(accountId, true);
+  persistNativeNow(accountId);
   announceLocalChange(accountId);
   emitDraftChange({ accountId, draftKey, kind: "delete" });
   return removed;
@@ -764,11 +705,9 @@ export function restoreDraftEntry(accountId: string, entry: StoredDraftEntry): v
     tombstones: restTombstones,
     syncedKeys: currentBag.syncedKeys,
   });
-  useDraftsStore.setState((prev) => ({
-    byAccount: { ...prev.byAccount, [accountId]: nextBag },
-  }));
+  showBag(accountId, nextBag);
   writeLocalBag(accountId, nextBag);
-  scheduleNativePersist(accountId, true);
+  persistNativeNow(accountId);
   announceLocalChange(accountId);
   emitDraftChange({ accountId, draftKey: entry.draftKey, kind: "upsert" });
 }
@@ -884,11 +823,9 @@ export function mergeRemoteDrafts(
 
   const nextBag = pruneBag({ drafts, tombstones, syncedKeys: [...nextSynced] });
   if (JSON.stringify(nextBag) === JSON.stringify(currentBag)) return;
-  useDraftsStore.setState((prev) => ({
-    byAccount: { ...prev.byAccount, [accountId]: nextBag },
-  }));
+  showBag(accountId, nextBag);
   writeLocalBag(accountId, nextBag);
-  scheduleNativePersist(accountId, false);
+  scheduleNativePersist(accountId);
   announceLocalChange(accountId);
 }
 
@@ -937,11 +874,9 @@ export function markDraftSynced(
     tombstones: currentBag.tombstones,
     syncedKeys: [...syncedSet],
   });
-  useDraftsStore.setState((prev) => ({
-    byAccount: { ...prev.byAccount, [accountId]: nextBag },
-  }));
+  showBag(accountId, nextBag);
   writeLocalBag(accountId, nextBag);
-  scheduleNativePersist(accountId, false);
+  scheduleNativePersist(accountId);
 }
 
 /** Clears a pending delete tombstone once the server has confirmed deletion. */
@@ -961,9 +896,7 @@ export function markDraftDeletedOnServer(
     tombstones: restTombstones,
     syncedKeys: nextSynced,
   });
-  useDraftsStore.setState((prev) => ({
-    byAccount: { ...prev.byAccount, [accountId]: nextBag },
-  }));
+  showBag(accountId, nextBag);
   writeLocalBag(accountId, nextBag);
-  scheduleNativePersist(accountId, false);
+  scheduleNativePersist(accountId);
 }

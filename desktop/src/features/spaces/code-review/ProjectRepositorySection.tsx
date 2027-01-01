@@ -8,8 +8,7 @@ import {
   notify,
 } from "@misty-ui/desktop";
 import { useCheckoutPicker, useRepositoryKey } from "./useCheckoutPicker";
-import type { MistyJsonConfig } from "@features/agents/projectRepository";
-import { projectRepositoryPort } from "./projectPorts";
+import { skillsAndProjectAPI, type MistyJsonConfig } from "@features/agents/projectRepository";
 import { LinkRepositoryDialog } from "@features/spaces/tasks/NewTeamDialog";
 import { saveProjectRepository } from "@features/spaces/tasks/useTasks";
 import { type SpaceTeam } from "@misty/core/tasks/taskTypes";
@@ -26,16 +25,13 @@ function ScopedProjectRepositorySection({
   spaceId,
   team,
   manage,
-  onChanged,
 }: {
   spaceId: string;
   team: SpaceTeam;
   manage: boolean;
-  onChanged?: () => void;
 }) {
-  const local = projectRepositoryPort.maybe();
   const checkout = useProjectCheckout(team.id);
-  const { picking, cloneRepo, locateFolder } = useCheckoutPicker(team, local?.clone);
+  const { picking, cloneRepo, locateFolder } = useCheckoutPicker(team);
   const clearCheckout = useProjectRepositoryStore((state) => state.clearCheckout);
   const [linking, setLinking] = useState(false);
   const [unlinking, setBusy] = useState(false);
@@ -51,12 +47,12 @@ function ScopedProjectRepositorySection({
   const mistyJson = readConfig?.checkout === checkout ? readConfig?.config : undefined;
 
   useEffect(() => {
-    if (!checkout || !local) {
+    if (!checkout) {
       setReadConfig(null);
       return;
     }
     let cancelled = false;
-    void local
+    void skillsAndProjectAPI
       .readMistyJson(checkout)
       .then((cfg) => {
         if (!cancelled) setReadConfig(cfg ? { checkout, config: cfg } : null);
@@ -67,7 +63,7 @@ function ScopedProjectRepositorySection({
     return () => {
       cancelled = true;
     };
-  }, [checkout, local]);
+  }, [checkout]);
 
   const unlinkRepo = async () => {
     const current = () => {
@@ -90,7 +86,6 @@ function ScopedProjectRepositorySection({
       await saveProjectRepository(spaceId, team.id, "", "", team.revision);
       if (!current()) return;
       if (checkout) clearCheckout(team.id);
-      onChanged?.();
       notify({ message: "Unlinked repository." });
     } catch {
       throw Error("Couldn’t unlink the repository. Refresh the team and check your access.");
@@ -100,10 +95,10 @@ function ScopedProjectRepositorySection({
   };
 
   const runScript = async (script: "setup" | "dev" | "settle") => {
-    if (!local || !checkout || runningScript || !mistyJson?.scripts[script]) return;
+    if (!checkout || runningScript || !mistyJson?.scripts[script]) return;
     setRunningScript(script);
     try {
-      await local.runMistyJsonScript(checkout, script);
+      await skillsAndProjectAPI.runMistyJsonScript(checkout, script);
       notify({ message: `Ran misty.json ${script} script.` });
     } catch (cause) {
       notify({
@@ -142,7 +137,7 @@ function ScopedProjectRepositorySection({
           ) : null}
         </div>
       </SettingsRow>
-      {local && (team.repository_url || checkout) ? (
+      {team.repository_url || checkout ? (
         <SettingsRow
           label="Local checkout on this device"
           description={checkout ?? "Not cloned on this device yet."}
@@ -191,10 +186,7 @@ function ScopedProjectRepositorySection({
           spaceId={spaceId}
           team={team}
           onClose={() => setLinking(false)}
-          onLinked={() => {
-            setLinking(false);
-            onChanged?.();
-          }}
+          onLinked={() => setLinking(false)}
         />
       ) : null}
     </SettingsSection>

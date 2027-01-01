@@ -13,7 +13,10 @@ import {
 } from "@misty-ui/desktop";
 import { DesktopSettingsRow } from "@features/settings";
 import { notifyCliConfigChanged } from "@features/agents/engine-config/channels/providers";
-import { engineName, type ConfigurableEngineId } from "@features/agents/engine-config/channels/engines";
+import {
+  engineName,
+  type ConfigurableEngineId,
+} from "@features/agents/engine-config/channels/engines";
 import { notifyCliManageChanged } from "@api/native/cliManage";
 import { pickPaths } from "@shared/lib/filePick";
 import { binKey, type EngineSettings, type SaveEngineSettings } from "./api";

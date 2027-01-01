@@ -4,7 +4,7 @@ import { Navigate } from "react-router-dom";
 import { EmptyState, Surface } from "@misty-ui/desktop";
 import { useWorkspaceViewShown, type DesktopPage, type WorkspaceView } from "@app/windows";
 import { useWindowSpace } from "@features/spaces";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 import { browserAvailable } from "@shared/platform/os";
 import { buildThreadRouteId, useBuildThread } from "@features/build/buildThreads";
 import { BuildLanding } from "@features/build/BuildLanding";
@@ -56,7 +56,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const sharedBuildChatId = page === "workbench" ? sharedBuildChatRouteId(tab.route) : undefined;
   const shared = page === "workbench" ? sharedRouteOf(tab.route) : undefined;
   const thread = useBuildThread(threadId && account ? scope : undefined, threadId);
-  useWorkspaceViewTitleSafe(
+  useWorkspaceViewTitle(
     tab.id,
     {
       // A shared workspace, a shared Build chat, a Bot, Tasks and Calendar name their own tab.

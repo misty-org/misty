@@ -1,6 +1,6 @@
 import type * as Y from "yjs";
-import { colorsOf, peersOf, TONE_INK } from "../room/identity";
-import type { Room } from "../room/room";
+import type { RoomClient } from "../room/roomClient";
+import type { AvatarTone } from "../room/types";
 
 interface ExcalidrawElementLike {
   id: string;
@@ -57,6 +57,17 @@ interface PeerState {
   selected?: Record<string, boolean>;
 }
 
+const TONE_COLORS: Record<AvatarTone, string> = {
+  red: "#eab7ab",
+  orange: "#f0c38e",
+  yellow: "#f0d58c",
+  green: "#c5cf8e",
+  blue: "#a0c4d4",
+  purple: "#d3b3c9",
+  gray: "#d5c9b8",
+};
+const TONE_INK = "#3c3836";
+
 const LOCAL = Symbol("misty-excalidraw");
 const POINTER_MS = 40;
 
@@ -73,7 +84,7 @@ export function bindExcalidraw<
   Element extends ExcalidrawElementLike,
   File extends ExcalidrawFileLike,
 >(
-  room: Room,
+  room: Pick<RoomClient, "doc" | "awareness" | "identity">,
   parts: { api: ExcalidrawAPILike<Element, File>; excalidraw: ExcalidrawLibrary },
   options: ExcalidrawOptions = {},
 ): ExcalidrawBinding<Element, File> {
@@ -129,16 +140,15 @@ export function bindExcalidraw<
     const touched = change ? [...change.added, ...change.updated, ...change.removed] : [];
     if (touched.length && touched.every((client) => client === doc.clientID)) return;
     const collaborators = new Map<string, unknown>();
-    const known = new Map(peersOf(room).map((peer) => [peer.clientId, peer]));
     for (const [client, raw] of awareness.getStates()) {
       if (client === doc.clientID) continue;
       const outer = (raw ?? {}) as PeerState & { presence?: PeerState | null };
       const state: PeerState = outer.presence ? { ...outer, ...outer.presence } : outer;
-      const who = known.get(client) ?? room.identity(client);
+      const who = room.identity(client);
       collaborators.set(String(client), {
         id: who?.user_id ?? String(client),
         username: who?.name ?? null,
-        color: { background: colorsOf(who?.tone ?? null).color, stroke: TONE_INK },
+        color: { background: TONE_COLORS[who?.tone ?? "gray"], stroke: TONE_INK },
         pointer: state.pointer,
         button: state.button,
         selectedElementIds: state.selected,

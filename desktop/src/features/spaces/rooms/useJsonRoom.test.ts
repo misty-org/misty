@@ -46,7 +46,7 @@ it("merges an agent's version into a note that isn't live, with what is typed th
   api.content.mockResolvedValue(new Blob([saveNote(first)]));
   api.saveVersion.mockResolvedValue({ ...artifact, current_version: 3 });
 
-  const view = renderHook(() => useJsonRoom(artifact, "page", noteCodec));
+  const view = renderHook(() => useJsonRoom(artifact, noteCodec));
   await waitFor(() => expect(view.result.current.state).toBe("ready"));
   const opened = view.result.current;
   if (opened.state !== "ready") throw new Error("The note didn't open.");

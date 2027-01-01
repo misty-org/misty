@@ -41,7 +41,6 @@ export interface ArtifactCommentsDrawerProps {
   /** Optional callback to start pin placement mode on canvas/HTML. */
   pinMode?: boolean;
   onTogglePinMode?(): void;
-  readOnly?: boolean;
 }
 
 export function ArtifactCommentsDrawer({
@@ -56,7 +55,6 @@ export function ArtifactCommentsDrawer({
   onSelectThread,
   pinMode,
   onTogglePinMode,
-  readOnly = false,
 }: ArtifactCommentsDrawerProps) {
   const people = useTaskPeople(spaceId);
   const {
@@ -258,7 +256,7 @@ export function ArtifactCommentsDrawer({
           onChange={setFilter}
           options={filterOptions}
         />
-        {onTogglePinMode && !readOnly ? (
+        {onTogglePinMode ? (
           <IconButton
             label={pinMode ? "Exit pin mode" : "Pin a comment"}
             aria-pressed={pinMode}
@@ -270,26 +268,25 @@ export function ArtifactCommentsDrawer({
       </div>
 
       <div className="misty-scrollbar-stable flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
-        {!readOnly ? (
-          <Surface tone="card" edge="hairline" radius="lg" className="flex flex-col gap-2 p-2.5">
-            {artifactType === "html" && htmlCandidates.length ? (
-              <OptionSelect
-                aria-label="HTML element"
-                value={htmlSelector}
-                placeholder="Attach to an HTML element (optional)"
-                onValueChange={setHtmlSelector}
-                options={[
-                  { value: "", label: "Whole preview or pinned spot" },
-                  ...htmlCandidates.map((item) => ({
-                    value: item.selector,
-                    label: item.quote
-                      ? `${item.selector} — ${item.quote.slice(0, 42)}`
-                      : item.selector,
-                  })),
-                ]}
-              />
-            ) : null}
-            <CommentComposer
+        <Surface tone="card" edge="hairline" radius="lg" className="flex flex-col gap-2 p-2.5">
+          {artifactType === "html" && htmlCandidates.length ? (
+            <OptionSelect
+              aria-label="HTML element"
+              value={htmlSelector}
+              placeholder="Attach to an HTML element (optional)"
+              onValueChange={setHtmlSelector}
+              options={[
+                { value: "", label: "Whole preview or pinned spot" },
+                ...htmlCandidates.map((item) => ({
+                  value: item.selector,
+                  label: item.quote
+                    ? `${item.selector} — ${item.quote.slice(0, 42)}`
+                    : item.selector,
+                })),
+              ]}
+            />
+          ) : null}
+          <CommentComposer
               spaceId={spaceId}
               placeholder={
                 pendingAnchor ? "Write a comment for this pin…" : "Start a comment thread…"
@@ -308,8 +305,7 @@ export function ArtifactCommentsDrawer({
               }
               onSubmit={handleCreate}
             />
-          </Surface>
-        ) : null}
+        </Surface>
 
         {loading && !loaded ? (
           <PaneLoading inline label="Loading comments" what="comments" />

@@ -3,18 +3,6 @@ import type { SpacePlace } from "./taskScope";
 
 const yes = (stored: unknown) => (stored === true ? true : undefined);
 
-const folded = createUiMemory<boolean>({
-  scope: "tasks-sidebar-folded",
-  limit: 1,
-  normalize: yes,
-});
-
-/** Whether the Tasks page's sidebar is folded away, kept for the device. */
-export const tasksSidebar = {
-  useFolded: () => folded.useEntry("folded") ?? false,
-  toggle: () => folded.set("folded", (current) => (current ? undefined : true)),
-};
-
 /** The sections and the teams folded away in the sidebar. */
 const foldedParts = createUiMemory<boolean>({ scope: "tasks-sidebar-parts", normalize: yes });
 export const sidebarParts = {

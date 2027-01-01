@@ -9,12 +9,10 @@ export function SpaceSetupCards({
   spaceId,
   isOwner,
   showInvitation = false,
-  dismissible = false,
 }: {
   spaceId: string;
   isOwner: boolean;
   showInvitation?: boolean;
-  dismissible?: boolean;
 }) {
   const [dismissed, setDismissed] = useState(false);
   const [dialog, setDialog] = useState<SpaceDialog>(null);
@@ -33,11 +31,9 @@ export function SpaceSetupCards({
             Invite someone to chat, write notes, draw and share files here, with their agents.
           </Text>
         </div>
-        {dismissible ? (
-          <IconButton label="Dismiss setup" onClick={() => setDismissed(true)}>
-            <X />
-          </IconButton>
-        ) : null}
+        <IconButton label="Dismiss setup" onClick={() => setDismissed(true)}>
+          <X />
+        </IconButton>
       </div>
       <div className="flex gap-2">
         <Button variant="secondary" icon={UserPlus} onClick={() => setDialog("invite")}>

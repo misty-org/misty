@@ -1,18 +1,16 @@
-import type { ReactNode } from "react";
 import {
-  Bell,
-  BellOff,
-  MessagesSquare,
-  Pin,
-  Search,
-  TextSearch,
-  Users,
-  type LucideIcon,
+Bell,
+BellOff,
+MessagesSquare,
+Pin,
+Search,
+TextSearch,
+Users
 } from "lucide-react";
-import { IconButton, IndicatorDot, type ActionBarItem } from "@misty-ui/desktop";
-import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@shared/hooks/ChatBarItems";
+import { IconButton,IndicatorDot,type ActionBarItem } from "@misty-ui/desktop";
+import { chatCallItems,type ChatBarCalls } from "@shared/hooks/ChatBarItems";
 import { useMuted } from "@shared/lib/messageNotices";
-import { spaceChatFindKey, useChatFindStore } from "@features/agents/chat-find";
+import { spaceChatFindKey,useChatFindStore } from "@features/agents/chat-find";
 import { useScopedChatPanel } from "@features/spaces/chat/chatSidePanelStore";
 import { useChatSidebarPreferences } from "@features/spaces/chat/sidebar/chatSidebarPreferences";
 
@@ -68,16 +66,14 @@ export function chatPinnedItem(props: { open: boolean; toggle(): void }): Action
   };
 }
 
-export function chatMembersItem(props: {
+function chatMembersItem(props: {
   open: boolean;
   toggle(): void;
-  label?: string;
-  icon?: LucideIcon;
 }): ActionBarItem {
   return {
     id: "side",
-    icon: props.icon ?? Users,
-    label: props.label ?? "Members",
+    icon: Users,
+    label: "Members",
     priority: 5,
     pressed: props.open,
     onSelect: props.toggle,
@@ -91,7 +87,6 @@ export function chatBarActions(parts: {
   pinned: ActionBarItem;
   members?: ActionBarItem;
   extra?: ActionBarItem[];
-  more?: ReactNode;
 }): ActionBarItem[] {
   return [
     ...chatCallItems(parts.calls),
@@ -100,7 +95,6 @@ export function chatBarActions(parts: {
     parts.pinned,
     ...(parts.members ? [parts.members] : []),
     ...(parts.extra ?? []),
-    ...chatMoreItem(parts.more),
   ];
 }
 
@@ -128,8 +122,6 @@ export function useChatBar(props: {
   muteId: string;
   calls?: ChatBarCalls;
   threads?: { unread: number; open: boolean; toggle(): void };
-  side?: { label: string; icon: LucideIcon };
-  more?: ReactNode;
 }) {
   const { spaceId, conversationId = "", muteId } = props;
   const panel = useScopedChatPanel((state) => state);
@@ -161,8 +153,6 @@ export function useChatBar(props: {
     members: chatMembersItem({
       open: sidePressed,
       toggle: toggleSide,
-      label: props.side?.label,
-      icon: props.side?.icon,
     }),
     extra: [
       {
@@ -174,7 +164,6 @@ export function useChatBar(props: {
         onSelect: toggleSearchPanel,
       },
     ],
-    more: props.more,
   });
 
   const search = <ChatSearchBox findKey={spaceChatFindKey(spaceId, conversationId)} />;

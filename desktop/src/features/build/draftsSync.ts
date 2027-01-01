@@ -62,20 +62,49 @@ const DELETE_DEBOUNCE_MS = 300;
 const FOCUS_REFRESH_MIN_MS = 15_000;
 const MANUAL_REFRESH_MIN_MS = 2_000;
 
-function resolveScopeForLookup(scope: string): string {
-  return scope || currentWorkScope();
+const PAGES: Record<string, DraftMetadata> = {
+  browser: { title: "Browser agent", folderLabel: "Browser", route: "/browser" },
+  files: { title: "Files agent", folderLabel: "Files", route: "/files" },
+};
+const BUDDY: DraftMetadata = { title: "Buddy", folderLabel: "Misty", route: "/build" };
+
+/** A Bot's or workspace's draft names its owner and its chat, apart or as `owner:chat`. */
+function ownerAndChat(draft: { workspaceId: string; target: string; targetId: string }) {
+  const [owner = "", ...chat] = draft.targetId.split(":");
+  return { ownerId: draft.workspaceId || owner, chatId: draft.target || chat.join(":") };
+}
+
+function botRoute(botId: string, chatId: string): string | undefined {
+  const bot = useBotsStore.getState().botsById[botId];
+  if (bot)
+    return botsPath({
+      bot: bot.botId,
+      ...(chatId && chatId !== bot.sessionId ? { chat: chatId } : {}),
+    });
+  return botId ? botsPath({ bot: botId }) : undefined;
+}
+
+function sharedChatOf(chatId: string) {
+  for (const [workspaceId, chats] of Object.entries(useSharedStore.getState().chats)) {
+    const chat = chats.find((item) => item.id === chatId);
+    if (!chat) continue;
+    const { spaceId } = spaceWindow();
+    return {
+      title: chat.title,
+      route: spaceId ? sharedWorkspacePath(spaceId, workspaceId, chatId) : undefined,
+    };
+  }
+  return undefined;
 }
 
 /** Resolves human-readable title, folder/context label, and route for a draft target. */
-export function resolveDraftMetadata(input: {
-  accountId: string;
-  scope: string;
-  workspaceId: string;
-  target: string;
-  targetKind: StoredDraftEntry["targetKind"];
-  targetId: string;
-}): DraftMetadata {
-  const scope = resolveScopeForLookup(input.scope);
+export function resolveDraftMetadata(
+  input: Pick<
+    StoredDraftEntry,
+    "scope" | "workspaceId" | "target" | "targetKind" | "targetId"
+  >,
+): DraftMetadata {
+  const scope = input.scope || currentWorkScope();
 
   if (input.targetKind === "thread") {
     const threadId = input.targetId || input.target;
@@ -112,21 +141,12 @@ export function resolveDraftMetadata(input: {
   }
 
   if (input.targetKind === "bot") {
-    const sep = input.targetId.indexOf(":");
-    const botId = input.workspaceId || (sep > 0 ? input.targetId.slice(0, sep) : input.targetId);
-    const chatId = input.target || (sep > 0 ? input.targetId.slice(sep + 1) : "");
+    const { ownerId: botId, chatId } = ownerAndChat(input);
     const bot = useBotsStore.getState().botsById[botId];
     const groupChat = useBotChats
       .getState()
       .chats.find((item) => item.id === chatId && item.group_id);
-    const route = bot
-      ? botsPath({
-          bot: bot.botId,
-          ...(chatId && chatId !== bot.sessionId ? { chat: chatId } : {}),
-        })
-      : botId
-        ? botsPath({ bot: botId })
-        : undefined;
+    const route = botRoute(botId, chatId);
     return {
       title: groupChat?.title || bot?.name || "Bot",
       folderLabel: groupChat ? `${bot?.name || "Bot"} group` : "Bot",
@@ -135,38 +155,20 @@ export function resolveDraftMetadata(input: {
   }
 
   if (input.targetKind === "shared") {
-    const chatId = input.targetId || input.target;
-    const chatsByWorkspace = useSharedStore.getState().chats;
-    for (const [sharedWorkspaceId, chats] of Object.entries(chatsByWorkspace)) {
-      const chat = chats.find((item) => item.id === chatId);
-      if (chat) {
-        const spaceId = spaceWindow().spaceId;
-        return {
-          title: chat.title || "Shared chat",
-          folderLabel: "Shared workspace",
-          ...(spaceId ? { route: sharedWorkspacePath(spaceId, sharedWorkspaceId, chat.id) } : {}),
-        };
-      }
-    }
-    return { title: "Shared chat", folderLabel: "Shared workspace" };
+    const chat = sharedChatOf(input.targetId || input.target);
+    return {
+      title: chat?.title || "Shared chat",
+      folderLabel: "Shared workspace",
+      ...(chat?.route ? { route: chat.route } : {}),
+    };
   }
 
   if (input.targetKind === "page") {
-    const pageKind = input.targetId.split(":")[0] || "page";
-    if (pageKind === "browser") {
-      return { title: "Browser agent", folderLabel: "Browser", route: "/browser" };
-    }
-    if (pageKind === "files") {
-      return { title: "Files agent", folderLabel: "Files", route: "/files" };
-    }
-    return { title: "Buddy", folderLabel: "Misty", route: "/build" };
+    return PAGES[input.targetId.split(":")[0]!] ?? BUDDY;
   }
 
   if (input.targetKind === "workspace") {
-    const sep = input.targetId.indexOf(":");
-    const workspaceId =
-      input.workspaceId || (sep > 0 ? input.targetId.slice(0, sep) : input.targetId);
-    const target = input.target || (sep > 0 ? input.targetId.slice(sep + 1) : "");
+    const { ownerId: workspaceId, chatId: target } = ownerAndChat(input);
     const workspace = getWorkspaceCatalog(scope).items.find((item) => item.id === workspaceId);
     const session = target ? useSessionRegistry.getState().sessionsById[target] : undefined;
     const serverConv = target ? useServerConversations.getState().byId[target] : undefined;
@@ -191,18 +193,22 @@ export function resolveDraftDeviceName(deviceId: string): string {
   return "Other device";
 }
 
-async function copyDraftFallback(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    notify({ message: "Draft copied" });
-  } catch {
-    notify({ tone: "error", message: "Could not copy draft to the clipboard." });
-  }
+/** Says why a draft's own chat can't be opened here. Its text can still be taken along. */
+function offerCopy(message: string, text: string): void {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify({ message: "Draft copied" });
+    } catch {
+      notify({ tone: "error", message: "Could not copy draft to the clipboard." });
+    }
+  };
+  notify({ message, action: { label: "Copy draft", onSelect: () => void copy() } });
 }
 
 /** Opens the chat/thread/bot/workspace corresponding to a draft so it is ready in the composer. */
 export function openDraftTarget(entry: StoredDraftEntry): boolean {
-  const scope = resolveScopeForLookup(entry.scope);
+  const scope = entry.scope || currentWorkScope();
 
   if (entry.targetKind === "thread") {
     const threadId = entry.targetId || entry.target;
@@ -230,80 +236,42 @@ export function openDraftTarget(entry: StoredDraftEntry): boolean {
       );
       return true;
     }
-    notify({
-      message: "That thread isn’t on this computer yet.",
-      action: { label: "Copy draft", onSelect: () => void copyDraftFallback(entry.text) },
-    });
+    offerCopy("That thread isn’t on this computer yet.", entry.text);
     return false;
   }
 
   if (entry.targetKind === "bot") {
-    const sep = entry.targetId.indexOf(":");
-    const botId = entry.workspaceId || (sep > 0 ? entry.targetId.slice(0, sep) : entry.targetId);
-    const chatId = entry.target || (sep > 0 ? entry.targetId.slice(sep + 1) : "");
-    const bot = useBotsStore.getState().botsById[botId];
-    if (bot && !bot.archived) {
-      requestOpenRoute(
-        botsPath({
-          bot: bot.botId,
-          ...(chatId && chatId !== bot.sessionId ? { chat: chatId } : {}),
-        }),
-      );
+    const { ownerId, chatId } = ownerAndChat(entry);
+    const { archived } = useBotsStore.getState().botsById[ownerId] ?? {};
+    const route = botRoute(ownerId, archived ? "" : chatId);
+    if (route) {
+      requestOpenRoute(route);
       return true;
     }
-    if (botId) {
-      requestOpenRoute(botsPath({ bot: botId }));
-      return true;
-    }
-    notify({
-      message: "That Bot isn’t available on this device.",
-      action: { label: "Copy draft", onSelect: () => void copyDraftFallback(entry.text) },
-    });
+    offerCopy("That Bot isn’t available on this device.", entry.text);
     return false;
   }
 
   if (entry.targetKind === "shared") {
-    const chatId = entry.targetId || entry.target;
-    if (entry.route && sharedRouteOf(entry.route)) {
-      requestOpenRoute(entry.route);
+    const route =
+      entry.route && sharedRouteOf(entry.route)
+        ? entry.route
+        : sharedChatOf(entry.targetId || entry.target)?.route;
+    if (route) {
+      requestOpenRoute(route);
       return true;
     }
-    const chatsByWorkspace = useSharedStore.getState().chats;
-    const spaceId = spaceWindow().spaceId;
-    if (spaceId) {
-      for (const [sharedWorkspaceId, chats] of Object.entries(chatsByWorkspace)) {
-        if (chats.some((item) => item.id === chatId)) {
-          requestOpenRoute(sharedWorkspacePath(spaceId, sharedWorkspaceId, chatId));
-          return true;
-        }
-      }
-    }
-    notify({
-      message: "Open the shared workspace to continue this draft.",
-      action: { label: "Copy draft", onSelect: () => void copyDraftFallback(entry.text) },
-    });
+    offerCopy("Open the shared workspace to continue this draft.", entry.text);
     return false;
   }
 
   if (entry.targetKind === "page") {
-    const pageKind = entry.targetId.split(":")[0] || "";
-    if (pageKind === "browser") {
-      requestOpenRoute("/browser");
-      return true;
-    }
-    if (pageKind === "files") {
-      requestOpenRoute("/files");
-      return true;
-    }
-    requestOpenRoute("/build");
+    requestOpenRoute((PAGES[entry.targetId.split(":")[0]!] ?? BUDDY).route!);
     return true;
   }
 
   if (entry.targetKind === "workspace") {
-    const sep = entry.targetId.indexOf(":");
-    const workspaceId =
-      entry.workspaceId || (sep > 0 ? entry.targetId.slice(0, sep) : entry.targetId);
-    const target = entry.target || (sep > 0 ? entry.targetId.slice(sep + 1) : "");
+    const { ownerId: workspaceId, chatId: target } = ownerAndChat(entry);
     const thread = workspaceThread(
       scope,
       workspaceId,
@@ -316,19 +284,13 @@ export function openDraftTarget(entry: StoredDraftEntry): boolean {
       requestOpenRoute(buildThreadPath(thread.id));
       return true;
     }
-    notify({
-      message: "That chat isn’t open on this computer.",
-      action: { label: "Copy draft", onSelect: () => void copyDraftFallback(entry.text) },
-    });
+    offerCopy("That chat isn’t open on this computer.", entry.text);
     return false;
   }
 
   // Generic / cross-device draft (e.g. phone "new" draft): open Build and offer copy.
   requestOpenRoute("/build");
-  notify({
-    message: "This draft was started on another device.",
-    action: { label: "Copy draft", onSelect: () => void copyDraftFallback(entry.text) },
-  });
+  offerCopy("This draft was started on another device.", entry.text);
   return true;
 }
 
@@ -410,14 +372,7 @@ export function useDraftsSync(account: string, signedIn: boolean): void {
         if (entry && entry.dirty && entry.text.trim()) {
           const pushedAt = entry.updatedAt;
           const syncId = `draft:${draftKey}`;
-          const meta = resolveDraftMetadata({
-            accountId: account,
-            scope: entry.scope,
-            workspaceId: entry.workspaceId,
-            target: entry.target,
-            targetKind: entry.targetKind,
-            targetId: entry.targetId,
-          });
+          const meta = resolveDraftMetadata(entry);
           const draftTitle = meta.title || entry.title || "Unsent draft";
           syncStatusActions.markSyncing(syncId, {
             kind: "draft",

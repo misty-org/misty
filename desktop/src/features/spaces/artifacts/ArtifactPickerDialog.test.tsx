@@ -46,7 +46,6 @@ function show(props: Partial<Parameters<typeof ArtifactPickerDialog>[0]> = {}) {
       <ArtifactPickerDialog
         spaceId="s1"
         title="Add a picture"
-        multiple={false}
         onPick={onPick}
         onCancel={onCancel}
         {...props}
@@ -70,35 +69,23 @@ afterEach(() => {
 });
 
 describe("ArtifactPickerDialog", () => {
-  it("lists only the kinds it accepts and narrows them by search", async () => {
+  it("lists what there is and narrows it by search", async () => {
     api.list.mockResolvedValue(list);
-    show({ accept: ["image/*"] });
+    show();
     expect(await screen.findByText("shot.png")).toBeTruthy();
     expect(screen.getByText("photo.jpg")).toBeTruthy();
-    expect(screen.queryByText("clip.mp4")).toBeNull();
     fireEvent.change(screen.getByLabelText("Search artifacts"), { target: { value: "PHOTO" } });
     await waitFor(() => expect(screen.queryByText("shot.png")).toBeNull());
     fireEvent.change(screen.getByLabelText("Search artifacts"), { target: { value: "zzz" } });
     expect(await screen.findByText("Nothing matches")).toBeTruthy();
   });
 
-  it("picks one artifact and hands it back", async () => {
-    api.list.mockResolvedValue(list);
-    const { onPick } = show({ action: "Use" });
-    await screen.findByText("shot.png");
-    const use = screen.getByRole("button", { name: "Use" });
-    expect(use.hasAttribute("disabled")).toBe(true);
-    fireEvent.click(row("shot.png"));
-    fireEvent.click(row("clip.mp4"));
-    await waitFor(() => expect(use.hasAttribute("disabled")).toBe(false));
-    fireEvent.click(use);
-    expect(onPick).toHaveBeenCalledWith([expect.objectContaining({ id: "b" })]);
-  });
-
   it("picks several, up to its most", async () => {
     api.list.mockResolvedValue(list);
-    const { onPick } = show({ multiple: true, most: 2 });
+    const { onPick } = show({ most: 2 });
     await screen.findByText("shot.png");
+    const add = screen.getByRole("button", { name: "Add" });
+    expect(add.hasAttribute("disabled")).toBe(true);
     fireEvent.click(row("shot.png"));
     fireEvent.click(row("clip.mp4"));
     fireEvent.click(row("photo.jpg"));
@@ -106,7 +93,7 @@ describe("ArtifactPickerDialog", () => {
     fireEvent.click(row("clip.mp4"));
     await waitFor(() => expect(screen.queryByText("2 picked")).toBeNull());
     fireEvent.click(row("photo.jpg"));
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(add);
     expect(onPick.mock.calls[0]![0].map((each: Artifact) => each.id)).toEqual(["a", "c"]);
   });
 

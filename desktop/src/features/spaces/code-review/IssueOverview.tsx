@@ -37,7 +37,6 @@ import { issueSubmitShortcut } from "./IssueDialog";
 
 export function IssueOverview({
   issue,
-  privateLinks,
   fields,
   forge,
   repoLabel,
@@ -52,7 +51,6 @@ export function IssueOverview({
   submitComment,
 }: {
   issue: ForgeIssue;
-  privateLinks?: React.ReactNode;
   fields?: ItemFieldSource;
   forge: ForgeKind;
   repoLabel: string;
@@ -197,7 +195,6 @@ export function IssueOverview({
           </Pressable>
           <ActionBar width="content" label="Issue actions" items={actions} />
         </div>
-        {privateLinks}
         {fields && (
           <GitHubItemFields
             key={fields.key}

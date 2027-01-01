@@ -7,28 +7,28 @@ import { useProfileWindowStore } from "@app/windows";
 import type { LocalTrackerTarget as TrackerTarget } from "@misty/core/git/trackerPages";
 import { trackerProvider } from "@misty/core/tasks/teamSource";
 import { WorkbenchTrackerInbox } from "@features/spaces/tasks/trackers/TrackerInbox";
-import { ExternalLink, GitBranch } from "lucide-react";
+import { ExternalLink,GitBranch } from "lucide-react";
 import {
-  Button,
-  ButtonStack,
-  FramedBar,
-  IconButton,
-  RowGroup,
-  Text,
-  notify,
+Button,
+ButtonStack,
+FramedBar,
+IconButton,
+RowGroup,
+Text,
+notify,
 } from "@misty-ui/desktop";
-import { useCheckoutPicker, useRepositoryKey } from "./useCheckoutPicker";
+import { useCheckoutPicker,useRepositoryKey } from "./useCheckoutPicker";
 import { openExternalLink } from "@shared/platform/openExternalLink";
-import { repositoryForgeAPI, type ForgeIssue } from "@features/agents/projectRepository";
+import { type ForgeIssue } from "@features/agents/projectRepository";
 import { tasksAPI } from "@features/spaces/tasks/tasksApi";
 import { ProjectIssuesView } from "./ProjectIssuesView";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
 import { type SpaceTeam } from "@misty/core/tasks/taskTypes";
 import {
-  shortRepoName,
-  repoWebUrl,
-  useProjectCheckout,
-  useProjectRepositoryStore,
+shortRepoName,
+repoWebUrl,
+useProjectCheckout,
+useProjectRepositoryStore,
 } from "./projectRepositoryStore";
 
 export type ProjectRepoSurface = "issues" | "prs";
@@ -90,7 +90,7 @@ function ScopedProjectRepositoryViews({
     picking: busy,
     cloneRepo,
     locateFolder,
-  } = useCheckoutPicker(team, repositoryForgeAPI.clone);
+  } = useCheckoutPicker(team);
 
   const createTaskFromIssue = async (issue: ForgeIssue) => {
     try {

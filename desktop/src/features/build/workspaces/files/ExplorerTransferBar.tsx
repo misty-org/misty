@@ -1,26 +1,22 @@
-import { useMemo, useState } from "react";
+import { useMemo,useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import {
-  Badge,
-  Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  OptionSelect,
-  OverflowFadeText,
-  notify,
+Button,
+Dialog,
+DialogBody,
+DialogContent,
+DialogFooter,
+DialogHeader,
+DialogTitle,
+Input,
+OptionSelect,
+OverflowFadeText,
+notify
 } from "@misty-ui/desktop";
 import { confirmAction } from "@shared/lib/confirmAction";
 import { filesAPI } from "@features/agents";
-import {
-  normalizeRepositoryPath,
-  useRepositoryRegistry,
-} from "@features/build/repositoryRegistry";
-import { extractDroppedFilePaths, planCrossCheckoutTransfer } from "./explorerTransfers";
+import { normalizeRepositoryPath,useRepositoryRegistry } from "@features/build/repositoryRegistry";
+import { extractDroppedFilePaths,planCrossCheckoutTransfer } from "./explorerTransfers";
 
 export async function handleExplorerFileDrop(
   dataTransfer: DataTransfer,
@@ -176,7 +172,6 @@ export function ExplorerTransferBar({
             {plan.map((item) => (
               <div key={item.from} className="flex items-center justify-between gap-2">
                 <OverflowFadeText className="text-caption">{`${item.from} -> ${item.to}`}</OverflowFadeText>
-                {item.conflict && <Badge>Conflict</Badge>}
               </div>
             ))}
           </DialogBody>

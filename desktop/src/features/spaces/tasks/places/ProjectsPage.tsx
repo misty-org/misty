@@ -1,13 +1,12 @@
-import type { ReactNode } from "react";
-import { Layers, Plus } from "lucide-react";
-import { Button, ChoiceGroup, IconButton, SidewaysScroll } from "@misty-ui/desktop";
+import { Layers,Plus } from "lucide-react";
+import { Button,ChoiceGroup,IconButton,SidewaysScroll } from "@misty-ui/desktop";
 import { startOfProject } from "@features/spaces/tasks/NewProjectDialog";
 import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
 import { ViewMenuItems } from "@features/spaces/tasks/ViewMenu";
 import { useProjectLook } from "@features/spaces/tasks/useProjectLook";
 import type { TaskPageActions } from "@features/spaces/tasks/useTaskPageActions";
 import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
-import { PlaceBar, PlaceFrame } from "./PlaceFrame";
+import { PlaceBar,PlaceFrame } from "./PlaceFrame";
 import { ProjectList } from "./ProjectList";
 import { ProjectTools } from "./ProjectTools";
 
@@ -15,11 +14,9 @@ import { ProjectTools } from "./ProjectTools";
 export function ProjectsPage({
   s,
   a,
-  lead,
 }: {
   s: TasksPageState;
   a: TaskPageActions;
-  lead?: ReactNode;
 }) {
   const { scope, work, list, team } = s;
   const view = scope.kind === "view" ? list.view : undefined;
@@ -45,7 +42,6 @@ export function ProjectsPage({
         <TasksHeader
           key="header"
           s={s}
-          lead={lead}
           menu={view ? <ViewMenuItems s={s} view={view} /> : undefined}
         >
           <Button

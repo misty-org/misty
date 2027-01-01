@@ -18,7 +18,6 @@ function VersionsDialog({ path }: { path: string }) {
         <DialogBody>
           <FileVersions
             of={{ kind: "disk", path }}
-            settled
             onRestored={() => void useFilesStore.getState().reloadFile(path)}
           />
         </DialogBody>

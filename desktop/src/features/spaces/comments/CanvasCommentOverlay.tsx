@@ -23,7 +23,6 @@ export interface CanvasCommentOverlayProps {
     clientY: number,
   ): { elementId?: string; label?: string } | null;
   /** Whether resolved pins should also appear on the overlay. */
-  showResolved?: boolean;
 }
 
 interface PositionedPin {
@@ -47,7 +46,6 @@ export function CanvasCommentOverlay({
   onCreatePin,
   pendingAnchor,
   resolveElementAt,
-  showResolved = false,
 }: CanvasCommentOverlayProps) {
   const layerRef = useRef<HTMLDivElement>(null);
 
@@ -75,13 +73,13 @@ export function CanvasCommentOverlay({
       ) {
         const number = index;
         index += 1;
-        if (thread.status === "open" || showResolved || thread.id === selectedThreadId) {
+        if (thread.status === "open" || thread.id === selectedThreadId) {
           out.push({ thread, number, x: anchor.x, y: anchor.y });
         }
       }
     }
     return out;
-  }, [selectedThreadId, showResolved, threads]);
+  }, [selectedThreadId, threads]);
 
   const handleSurfaceClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!pinMode || !layerRef.current) return;

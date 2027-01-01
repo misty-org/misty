@@ -24,7 +24,7 @@ import {
 import { DesktopSettingsRow as Row } from "@features/settings";
 import { deviceTrustAPI, signingInTrustAPI } from "@features/account/api/deviceTrust";
 import { useUserStore } from "@features/account/sessions/useUserStore";
-import { readLocalDeviceKeys } from "@shared/lib/agentControlPort";
+import { readLocalDeviceKeys } from "@api/native/agentControl";
 import { desktopOs } from "@shared/platform/desktopOs";
 import { errorText } from "@shared/lib/format";
 

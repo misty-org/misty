@@ -181,7 +181,6 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
       <MenuItem icon={Pencil} label="Rename" onSelect={onRenameFolder} />
       {repo.executionHostId === "local" ? (
         <ShareWorkspaceItem
-          workspaceId={undefined}
           name={repo.name}
           folder={repo.path}
           isGit={repo.isGit}

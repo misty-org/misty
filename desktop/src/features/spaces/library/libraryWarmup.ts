@@ -3,7 +3,6 @@ import { fetchArtifactBytesCached } from "@features/spaces/artifacts/artifactHan
 import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import { isOfficeDoc } from "@features/spaces/docs/docsRoute";
 import { preloadSpaceSection } from "@features/spaces/overview/SpaceSectionView";
-import { blankOfficeFilesPort } from "@features/spaces/overview/sectionPorts";
 import { roomOf, type RoomKind } from "@features/spaces/rooms/roomKinds";
 
 const isOfficeSheet = (artifact: Artifact) => /\.xlsx$/i.test(artifact.name);
@@ -14,56 +13,25 @@ const PREFETCH_MAX_BYTES = 20 * 1024 * 1024;
 const warmedKinds = new Map<RoomKind, Promise<void>>();
 let scheduledAll = false;
 
-let blankDocxPromise: Promise<Uint8Array> | null = null;
-let blankXlsxPromise: Promise<Uint8Array> | null = null;
-let blankPptxPromise: Promise<Uint8Array> | null = null;
-
-function cachedBlank(
-  current: Promise<Uint8Array> | null,
-  assign: (next: Promise<Uint8Array> | null) => void,
-  make: () => Promise<Uint8Array>,
-): Promise<Uint8Array> {
-  if (current) return current;
-  const promise = make().catch((error) => {
-    assign(null);
-    throw error;
-  });
-  assign(promise);
-  return promise;
+/** Makes an empty file once, and again only after a failure. */
+function once(make: () => Promise<Uint8Array>): () => Promise<Uint8Array> {
+  let made: Promise<Uint8Array> | undefined;
+  return () =>
+    (made ??= make().catch((error) => {
+      made = undefined;
+      throw error;
+    }));
 }
 
-/** Cached blank `.docx` bytes — generated once per app session instead of on every New click. */
-export function getBlankDocxBytes(): Promise<Uint8Array> {
-  return cachedBlank(
-    blankDocxPromise,
-    (next) => {
-      blankDocxPromise = next;
-    },
-    () => blankOfficeFilesPort.maybe()?.createBlankDocxBytes() ?? Promise.resolve(new Uint8Array()),
-  );
-}
-
-/** Cached blank `.xlsx` bytes — generated once per app session. */
-export function getBlankXlsxBytes(): Promise<Uint8Array> {
-  return cachedBlank(
-    blankXlsxPromise,
-    (next) => {
-      blankXlsxPromise = next;
-    },
-    () => blankOfficeFilesPort.maybe()?.createBlankXlsxBytes() ?? Promise.resolve(new Uint8Array()),
-  );
-}
-
-/** Cached blank `.pptx` bytes — generated once per app session. */
-export function getBlankPptxBytes(): Promise<Uint8Array> {
-  return cachedBlank(
-    blankPptxPromise,
-    (next) => {
-      blankPptxPromise = next;
-    },
-    () => blankOfficeFilesPort.maybe()?.createBlankPptxBytes() ?? Promise.resolve(new Uint8Array()),
-  );
-}
+export const getBlankDocxBytes = once(async () =>
+  (await import("@features/spaces/docs/docsNative")).createBlankDocxBytes(),
+);
+export const getBlankXlsxBytes = once(async () =>
+  (await import("@features/spaces/sheets/sheetsNative")).createBlankXlsxBytes(),
+);
+export const getBlankPptxBytes = once(async () =>
+  (await import("@features/spaces/slides/slidesNative")).createBlankPptxBytes(),
+);
 
 /** Preloads a Library app's route chunk, editor bundle, and WASM engine (deduplicated). */
 export function warmLibraryKind(kind: RoomKind): Promise<void> {

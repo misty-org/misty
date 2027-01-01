@@ -1,7 +1,6 @@
 import {
   SettingsRow,
   SettingsSection,
-  BottomBar,
   cn,
   FramedBar,
   FramedPage,
@@ -35,10 +34,7 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
   const overlay = props.presentation === "overlay";
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const navigation = Boolean(
-    props.items.length ||
-    props.navigationHeader ||
-    props.navigationOverride ||
-    props.navigationFooter,
+    props.items.length || props.navigationHeader || props.navigationOverride,
   );
   const rail = (
     <Text bare as="div" tone="muted" className="flex min-h-0 flex-1 flex-col pt-2.5 pb-4">
@@ -50,9 +46,6 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
           onSelect={props.onSelect}
         />
       )}
-      {props.navigationFooter ? (
-        <div className="shrink-0 px-3">{props.navigationFooter}</div>
-      ) : null}
     </Text>
   );
   return (
@@ -66,13 +59,12 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
             start={
               props.title ? (
                 <div className="flex min-w-0 items-center gap-1">
-                  {props.back}
                   <Text
                     as="h1"
                     size="title"
                     weight="semibold"
                     tone="bright"
-                    className={cn("min-w-0", !props.back && "pl-3.5")}
+                    className="min-w-0 pl-3.5"
                   >
                     {props.title}
                   </Text>
@@ -81,7 +73,6 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
             }
           >
             <div ref={setBarSlot} className="flex min-w-0 items-center gap-2 empty:hidden" />
-            {props.actions}
             <IconButton label={`Close ${props.ariaLabel.toLowerCase()}`} onClick={props.onClose}>
               <X />
             </IconButton>
@@ -123,7 +114,6 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
           </div>
         </div>
         {props.saveBar}
-        {props.corner !== undefined ? <BottomBar>{props.corner}</BottomBar> : null}
       </main>
     </FramedPage>
   );
@@ -294,14 +284,10 @@ interface DesktopSettingsFrameProps<Id extends string> {
   navigationLabel: string;
   onClose?: () => void;
   saveBar?: ReactNode;
-  corner?: ReactNode;
   onSelect: (id: Id) => void;
   presentation?: "page" | "overlay";
   title: ReactNode;
-  back?: ReactNode;
-  actions?: ReactNode;
   navigationHeader?: ReactNode;
   navigationOverride?: ReactNode;
-  navigationFooter?: ReactNode;
   contentHeader?: ReactNode;
 }

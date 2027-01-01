@@ -140,7 +140,6 @@ export function TaskPage({
   onBack,
   onTeam,
   from,
-  lead,
   tools,
   bare = false,
   ...props
@@ -149,8 +148,6 @@ export function TaskPage({
   onTeam(teamId: string): void;
   /** The list it was opened from, by its name. */
   from: string;
-  /** What stands before that name, as in the list's own header. */
-  lead?: React.ReactNode;
   /** What else can be done with it where it is shown, such as putting it off in the inbox. */
   tools?: React.ReactNode;
   /** The list stands beside it, so its name and the way back to it are left out. */
@@ -222,7 +219,6 @@ export function TaskPage({
           <FramedBar
             start={
               <div className="flex min-w-0 items-center gap-0.5">
-                {lead}
                 <PathLine label="Where this task is" segments={trail} className="pl-1" />
                 <TaskMore props={props} current={current} />
               </div>

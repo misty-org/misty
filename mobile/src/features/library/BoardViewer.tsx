@@ -1,3 +1,4 @@
+import { fromBase64, toBase64 } from "@misty/core/text/base64";
 import { KeyboardPage, useThemeColor } from "@misty-ui/mobile";
 import { useNavigation, usePreventRemove, type NavigationAction } from "@react-navigation/native";
 import { File } from "expo-file-system";
@@ -51,14 +52,6 @@ export type FileRoom = {
   onLive: (on: boolean) => void;
   onNotice: (text: string) => void;
 };
-
-const toBase64 = (bytes: Uint8Array) => {
-  let text = "";
-  for (let at = 0; at < bytes.length; at += 0x2000)
-    text += String.fromCharCode(...bytes.subarray(at, at + 0x2000));
-  return btoa(text);
-};
-const fromBase64 = (text: string) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
 
 const opens = /^(https?|mailto|tel):/i;
 /** How long leaving waits for a page that doesn't answer. */

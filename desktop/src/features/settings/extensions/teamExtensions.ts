@@ -9,12 +9,6 @@ import { scanExtensionFiles, type SecurityFinding } from "./security";
 
 const DEFAULT_TEAM_MCP_ENGINES = ["claude", "codex"];
 
-export interface ManagedTeamSkillSummary {
-  skillId: string;
-  slug: string;
-  filePath: string;
-}
-
 export interface TeamSkillApplyResult {
   skill: SpaceTeamSkill;
   localSlug: string;
@@ -156,19 +150,6 @@ export async function applyTeamSkillToComputer(
     filePath: saved.filePath,
     warnings: scan.findings.filter((f) => f.severity === "warning"),
   };
-}
-
-/**
- * Removes a previously applied Team skill from this computer's local managed skills store.
- */
-export async function removeTeamSkillFromComputer(
-  spaceId: string,
-  skillSlug: string,
-): Promise<void> {
-  if (!hasTauriInternals()) return;
-  await invoke<void>("skills_delete_managed", {
-    skillId: teamSkillLocalId(spaceId, skillSlug),
-  });
 }
 
 /**

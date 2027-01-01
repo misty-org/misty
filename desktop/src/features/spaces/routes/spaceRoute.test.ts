@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { roomKinds, roomPath, type RoomKind } from "@features/spaces/rooms/roomKinds";
+import { roomKinds, type RoomKind } from "@features/spaces/rooms/roomKinds";
 import { artifactIdFromRoute } from "./spaceRoute";
 
 it("finds the file of every editor's route, a Note's too, so the window bar shows who is in it", () => {
   for (const kind of Object.keys(roomKinds) as RoomKind[])
-    expect(artifactIdFromRoute(`${roomPath("one", kind, "a file")}?view=read`), kind).toBe(
+    expect(artifactIdFromRoute(`/spaces/one/${kind}/a%20file?view=read`), kind).toBe(
       "a file",
     );
 });

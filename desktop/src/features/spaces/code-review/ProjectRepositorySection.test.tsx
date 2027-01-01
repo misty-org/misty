@@ -11,7 +11,10 @@ const api = vi.hoisted(() => ({
   readMistyJson: vi.fn(),
   runMistyJsonScript: vi.fn(),
 }));
-vi.mock("./projectPorts", () => ({ projectRepositoryPort: { maybe: () => api } }));
+vi.mock("@features/agents/projectRepository", () => ({
+  repositoryForgeAPI: api,
+  skillsAndProjectAPI: api,
+}));
 vi.mock("@features/spaces/tasks/NewTeamDialog", () => ({ LinkRepositoryDialog: () => null }));
 vi.mock("@features/spaces/tasks/useTasks", () => ({ saveProjectRepository: vi.fn() }));
 vi.mock("@shared/lib/filePick", () => ({ pickPaths: vi.fn() }));

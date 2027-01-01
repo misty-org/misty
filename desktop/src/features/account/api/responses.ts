@@ -48,8 +48,6 @@ export async function parseResponse<T>(
     const fallback = `${method} ${requestUrl} failed: ${response.status} ${response.statusText || "HTTP error"}`;
     const errorMessage = message || fallback;
     recordAccountAPIDebugEvent({
-      level: "error",
-      scope: "account-api",
       message: errorMessage,
       detail: `${fallback}\n${payloadDetail(payload)}`,
     });
@@ -73,17 +71,12 @@ async function parsePayload(response: Response, method: string, path: string): P
     );
   }
 }
-export function recordAccountAPIDebugEvent(event: {
-  level: "info" | "warn" | "error";
-  scope: string;
-  message: string;
-  detail?: string;
-}): void {
+export function recordAccountAPIDebugEvent(event: { message: string; detail?: string }): void {
   if (!import.meta.env.DEV && import.meta.env.VITE_MISTY_DEBUG !== "1") {
     return;
   }
   void import("@shared/platform/clientDebug").then(({ recordClientDebugEvent }) => {
-    recordClientDebugEvent(event);
+    recordClientDebugEvent({ level: "error", scope: "account-api", ...event });
   });
 }
 function textPreview(value: string): string {

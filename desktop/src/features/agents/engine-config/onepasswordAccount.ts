@@ -20,22 +20,25 @@ function normalizeSelection(raw: unknown): OnePasswordAccountSelection | undefin
   };
 }
 
+/** One account for every agent, kept under the key this setting has always had. */
+const key = "default";
+
 const storage = createDeviceSettingMap<OnePasswordAccountSelection | null>({
   scope: "shell.onepassword-account.v1",
   normalize: (raw) => (raw === null ? null : normalizeSelection(raw)),
 });
 
-export function useOnePasswordAccount(scope: string): string | null {
-  return storage.useEntry(scope)?.account ?? null;
+export function useOnePasswordAccount(): string | null {
+  return storage.useEntry(key)?.account ?? null;
 }
 
-export function setOnePasswordAccount(scope: string, account: string | null): boolean {
+export function setOnePasswordAccount(account: string | null): boolean {
   if (account === null) {
-    storage.set(scope, null);
+    storage.set(key, null);
     return true;
   }
   const trimmed = account.trim();
   if (!VALID_ACCOUNT_RE.test(trimmed)) return false;
-  storage.set(scope, { account: trimmed, updatedAt: Date.now() });
+  storage.set(key, { account: trimmed, updatedAt: Date.now() });
   return true;
 }

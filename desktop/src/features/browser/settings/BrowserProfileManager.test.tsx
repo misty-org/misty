@@ -50,7 +50,7 @@ afterEach(() => {
 
 describe("BrowserProfileManager", () => {
   it("creates, clones, and runs user-confirmed cookie import for a named profile", async () => {
-    render(<BrowserProfileManager account="acct-ui" profileId="prof-ui" />);
+    render(<BrowserProfileManager />);
 
     fireEvent.change(screen.getByLabelText("New browser profile name"), {
       target: { value: "QA" },

@@ -12,20 +12,6 @@ type PullRequestBlockerKind =
   | "draft"
   | "review-required";
 
-export interface PullRequestBlockerThread {
-  id: string;
-  path?: string | null;
-  line?: number | null;
-  resolved: boolean;
-  outdated?: boolean;
-  comments: ReadonlyArray<{
-    author: string;
-    body: string;
-    url?: string | null;
-    createdAt?: string | null;
-  }>;
-}
-
 interface PullRequestBlockerContext {
   checkName?: string;
   checkStatus?: string;
@@ -185,13 +171,10 @@ function commentTimestamp(comment: ForgePrReviewComment): number {
 
 /**
  * Derives a ranked queue of open pull request blockers: failed checks, merge
- * conflicts, branch updates, requested changes, unresolved review threads,
+ * conflicts, branch updates, requested changes, inline review comments,
  * draft state, and missing required reviews.
  */
-export function derivePullRequestBlockers(
-  pr: ForgePullRequest,
-  threads?: readonly PullRequestBlockerThread[],
-): PullRequestBlockerSummary {
+export function derivePullRequestBlockers(pr: ForgePullRequest): PullRequestBlockerSummary {
   const state = pr.state.toLowerCase();
   const isOpen = state === "open" || state === "opened";
   const checked = checkList(pr.checks ?? []).summary;
@@ -321,44 +304,8 @@ export function derivePullRequestBlockers(
     }
   }
 
-  // 4. Unresolved review threads (explicit threads if supplied, plus inline review comments on PR)
+  // 4. Inline review comments, one per place and reviewer
   const seenThreadKeys = new Set<string>();
-  if (threads) {
-    for (const thread of threads) {
-      if (thread.resolved) continue;
-      const root = thread.comments[0];
-      const reviewer = root?.author?.trim() || "";
-      const location = formatLocation(thread.path, thread.line);
-      const excerpt = firstPlainLine(root?.body);
-      const dedupeKey = `${location ?? ""}\0${reviewer.toLowerCase()}`;
-      seenThreadKeys.add(dedupeKey);
-      const detailParts = [
-        reviewer ? `Review by ${reviewer}` : "Unresolved review thread",
-        location,
-      ].filter((part): part is string => Boolean(part));
-      items.push({
-        id: `thread:${thread.id}`,
-        kind: "review-thread",
-        title:
-          excerpt || (location ? `Unresolved feedback on ${location}` : "Unresolved review thread"),
-        detail: detailParts.join(", "),
-        badgeLabel: "Unresolved",
-        badgeTone: "amber",
-        detailsUrl: safeExternalUrl(root?.url) ?? prUrl,
-        actor: reviewer || undefined,
-        location,
-        actionable: true,
-        context: {
-          reviewer: reviewer || undefined,
-          commentExcerpt: root?.body,
-          filePath: safeRelativePath(thread.path),
-          line: thread.line ?? null,
-        },
-      });
-    }
-  }
-
-  // Surface inline review comments from PR payload when not already represented by threads.
   const inlineComments = reviewComments
     .filter((comment) => Boolean(comment.path) && comment.body.trim().length > 0)
     .filter((comment) => {

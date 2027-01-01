@@ -1,29 +1,29 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { Search } from "lucide-react";
 import {
-  activeLayoutView,
-  useWorkspaceStore,
-  type MistyPage,
-  type WorkspaceView,
+activeLayoutView,
+useWorkspaceStore,
+type MistyPage,
+type WorkspaceView,
 } from "@app/windows";
 import { BrowserTravel } from "@features/browser";
 import {
-  Button,
-  IconButton,
-  OverflowFadeText,
-  cn,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Text,
-  WorkspaceToolbar,
+Button,
+IconButton,
+OverflowFadeText,
+cn,
+Popover,
+PopoverContent,
+PopoverTrigger,
+Text,
+WorkspaceToolbar,
 } from "@misty-ui/desktop";
 import { avatarOutline } from "@shared/lib/avatarDecoration";
 import { platform } from "@shared/platform/os";
 import { useShortcutLabel } from "@features/settings/shortcuts";
 import {
-  BuddyPanelButton,
-  SidebarButton,
+BuddyPanelButton,
+SidebarButton,
 } from "@shell/bottom-bar/BottomBarButtons";
 import { InboxButton } from "@shell/inbox/InboxButton";
 import { PageAgentsButton } from "@features/agents/page-agents/PageAgentsButton";
@@ -31,13 +31,13 @@ import { SidebarNav } from "@shell/navbar/SidebarNav";
 import { SpaceSwitcher } from "@shell/navbar/SpaceSwitcher";
 import { useSearchDialog } from "@app/shell/searchStore";
 import {
-  type PresencePlace,
-  setViewingPlace,
-  artifactIdFromRoute,
-  ChatAvatar,
-  useMemberPicture,
-  useSpacesStore,
-  useWindowSpace,
+type PresencePlace,
+setViewingPlace,
+artifactIdFromRoute,
+ChatAvatar,
+useMemberPicture,
+useSpacesStore,
+useWindowSpace,
 } from "@features/spaces";
 import { useUserStore } from "@features/account/core";
 import { openWorkspaceRoute } from "@app/shell/spaceNavigation";
@@ -75,14 +75,13 @@ function PresenceAvatar(props: {
   avatarVersion?: number;
   portraitSlot?: number | null;
   avatarDecoration?: unknown;
-  size?: "xs" | "sm";
 }) {
   const picture = useMemberPicture(props.userId, props.avatarVersion ?? 0, props.portraitSlot);
   return (
     <ChatAvatar
       id={props.userId}
       name={props.name}
-      size={props.size ?? "xs"}
+      size="xs"
       src={picture ?? undefined}
       outline={avatarOutline(props.avatarDecoration)}
     />
@@ -90,12 +89,10 @@ function PresenceAvatar(props: {
 }
 
 export function WindowBar(props: {
-  terminalTools?: ReactNode;
   railOnly?: boolean;
   gridColumn: number | string;
   side?: "left" | "right";
   captionSlot?: boolean;
-  tray?: ReactNode;
   section?: MistyPage;
   onOpen(view: WorkspaceView): void;
 }) {
@@ -145,7 +142,6 @@ export function WindowBar(props: {
           !props.captionSlot && "pr-[var(--pane-seam-right,0px)]",
         )}
       >
-        {props.terminalTools}
         {space && onlineOthers.length > 0 ? (
           <Popover>
             <PopoverTrigger asChild>
@@ -173,7 +169,6 @@ export function WindowBar(props: {
                           avatarDecoration={
                             member?.avatar_decoration ?? (isMe ? me?.avatar_decoration : undefined)
                           }
-                          size="xs"
                         />
                       </span>
                     );
@@ -229,7 +224,6 @@ export function WindowBar(props: {
                           avatarDecoration={
                             member?.avatar_decoration ?? (isMe ? me?.avatar_decoration : undefined)
                           }
-                          size="xs"
                         />
                         <OverflowFadeText>{label}</OverflowFadeText>
                       </span>
@@ -248,7 +242,6 @@ export function WindowBar(props: {
         {props.section === "browser" || props.section === "files" ? (
           <PageAgentsButton page={props.section} />
         ) : null}
-        {props.tray}
         <IconButton
           label="Search"
           shortcut={searchShortcut}

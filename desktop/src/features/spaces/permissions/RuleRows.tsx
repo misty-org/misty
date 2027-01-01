@@ -24,7 +24,6 @@ export function ChoiceRow({
   label,
   line,
   value,
-  options = choices,
   words = choiceWords,
   disabled,
   onChange,
@@ -32,7 +31,6 @@ export function ChoiceRow({
   label: string;
   line?: string;
   value: Choice;
-  options?: readonly Choice[];
   words?: Record<Choice, string>;
   disabled?: boolean;
   onChange: (choice: Choice) => void;
@@ -43,7 +41,7 @@ export function ChoiceRow({
         aria-label={label}
         value={value}
         disabled={disabled}
-        options={options.map((choice) => ({ value: choice, label: words[choice] }))}
+        options={choices.map((choice) => ({ value: choice, label: words[choice] }))}
         onValueChange={(choice) => onChange(choice as Choice)}
       />
     </SettingsRow>

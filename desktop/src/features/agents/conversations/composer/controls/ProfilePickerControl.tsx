@@ -143,19 +143,16 @@ export interface ProfilePickerProps {
   onSelect: (profileId: string | null) => void;
   disabled?: boolean;
   mode?: ActionBarMode;
-  onManage?: () => void;
 }
 
 function ProfileMenuRows({
   profiles,
   selectedValue,
   onSelect,
-  onManage,
 }: {
   profiles: readonly AccountProfileView[];
   selectedValue: string;
   onSelect: (profileId: string | null) => void;
-  onManage: () => void;
 }) {
   return (
     <>
@@ -186,7 +183,7 @@ function ProfileMenuRows({
         ))}
       </MenuRadioGroup>
       <MenuSeparator />
-      <MenuItem icon={Settings2} label="Manage accounts" onSelect={onManage} />
+      <MenuItem icon={Settings2} label="Manage accounts" onSelect={() => openHubSection("engines-channels")} />
     </>
   );
 }
@@ -198,7 +195,6 @@ export function ProfilePickerControl({
   onSelect,
   disabled = false,
   mode = "full",
-  onManage = () => openHubSection("engines-channels"),
 }: ProfilePickerProps) {
   const [open, setOpen] = useState(false);
   if (profiles.length === 0) return null;
@@ -236,7 +232,6 @@ export function ProfilePickerControl({
           profiles={profiles}
           selectedValue={selectedValue}
           onSelect={onSelect}
-          onManage={onManage}
         />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -250,7 +245,6 @@ export function profilePickerItem(props: {
   selectedProfileId: string | null;
   onSelect: (profileId: string | null) => void;
   disabled?: boolean;
-  onManage?: () => void;
 }): ActionBarItem | null {
   const {
     engine,
@@ -258,7 +252,6 @@ export function profilePickerItem(props: {
     selectedProfileId,
     onSelect,
     disabled = false,
-    onManage = () => openHubSection("engines-channels"),
   } = props;
   if (!engine || !supportsAccountProfiles(engine) || profiles.length === 0) return null;
 
@@ -282,7 +275,6 @@ export function profilePickerItem(props: {
         profiles={profiles}
         selectedValue={selectedValue}
         onSelect={onSelect}
-        onManage={onManage}
       />
     ),
     render: (mode: ActionBarMode) => (
@@ -292,7 +284,6 @@ export function profilePickerItem(props: {
         onSelect={onSelect}
         disabled={disabled}
         mode={mode}
-        onManage={onManage}
       />
     ),
   };

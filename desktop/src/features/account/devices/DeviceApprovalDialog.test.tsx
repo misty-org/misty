@@ -19,7 +19,7 @@ vi.mock("./deviceSignInApi", () => ({
 vi.mock("@features/account/api/deviceTrust", () => ({
   deviceTrustAPI: { listConfirmations: mocks.listConfirmations },
 }));
-vi.mock("@shared/lib/agentControlPort", () => ({
+vi.mock("@api/native/agentControl", () => ({
   checkBiometricAvailability: () => Promise.resolve({ available: true }),
   signDeviceRecordWithBiometrics: vi.fn(),
 }));

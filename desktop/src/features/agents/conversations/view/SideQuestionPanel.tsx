@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Copy, MessagesSquare, Square, Volume2, X } from "lucide-react";
 import {
   Badge,
@@ -23,31 +23,14 @@ import {
 import {
   closeSideQuestion,
   executeSideQuestion,
-  openSideQuestion,
-  parseSideQuestionCommand,
   useSideQuestionStore,
   type RemoteSideQuestionRequest,
-  type SideExchange,
-  type SideHistoryTurn,
-  type SideQuestionCommand,
 } from "./sideQuestionStore";
 
-export {
-  closeSideQuestion,
-  openSideQuestion,
-  parseSideQuestionCommand,
-  useSideQuestionStore,
-  type RemoteSideQuestionRequest,
-  type SideExchange,
-  type SideHistoryTurn,
-  type SideQuestionCommand,
-};
-
-export interface SideQuestionPanelProps {
+interface SideQuestionPanelProps {
   conversationId: string;
   workspaceId: string;
   account: string;
-  title: string;
   folder?: string;
   spaceId?: string;
   engine?: string;
@@ -60,7 +43,7 @@ export interface SideQuestionPanelProps {
 }
 
 /**
- * Compact side-question card for `/btw` and `/side` prompts (CHAT-23).
+ * Compact side-question card for `/btw` and `/side` prompts.
  * Executes in a forked (when idle) or ephemeral read-only side session so it never cancels,
  * queues onto, or mutates the main agent's running turn.
  */
@@ -68,7 +51,6 @@ export function SideQuestionPanel({
   conversationId,
   workspaceId,
   account,
-  title,
   folder,
   spaceId,
   engine,
@@ -84,22 +66,21 @@ export function SideQuestionPanel({
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const readAloudAvailable = useReadAloudAvailable();
 
-  const runningExchange = useMemo(
-    () => session?.exchanges.find((item) => item.status === "running"),
-    [session?.exchanges],
-  );
-  const latestAnswered = useMemo(
-    () => [...(session?.exchanges ?? [])].reverse().find((item) => item.answer.trim()),
-    [session?.exchanges],
-  );
+  const open = Boolean(session);
+  const exchanges = session?.exchanges;
+  const pendingQuestion = session?.pendingQuestion;
+  /** The side chat that waits for its first question. */
+  const empty = !pendingQuestion && !exchanges?.length ? session?.sideConversationId : undefined;
+  const runningExchange = exchanges?.find((item) => item.status === "running");
+  const latestAnswered = exchanges?.findLast((item) => item.answer.trim());
   const readAloudId = latestAnswered ? `side:${latestAnswered.id}` : "";
   const readingSide = useIsReadingMessage(readAloudId);
 
   useEffect(() => useSideQuestionStore.getState().addPanel(conversationId), [conversationId]);
 
   useEffect(() => {
-    if (session?.open) ensureReadAloudProbed();
-  }, [session?.open]);
+    if (open) ensureReadAloudProbed();
+  }, [open]);
 
   useEffect(() => {
     return () => {
@@ -109,21 +90,13 @@ export function SideQuestionPanel({
   }, [conversationId, session?.sideConversationId]);
 
   useEffect(() => {
-    if (!session?.open) return;
     const node = bodyRef.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [session?.exchanges, session?.open]);
+  }, [exchanges]);
 
   useEffect(() => {
-    if (session?.open && !session.pendingQuestion && !session.exchanges.length) {
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [
-    session?.exchanges.length,
-    session?.open,
-    session?.pendingQuestion,
-    session?.sideConversationId,
-  ]);
+    if (empty) requestAnimationFrame(() => inputRef.current?.focus());
+  }, [empty]);
 
   const ask = useCallback(
     async (rawQuestion: string) => {
@@ -137,7 +110,6 @@ export function SideQuestionPanel({
           conversationId,
           workspaceId,
           account,
-          title,
           folder,
           spaceId,
           engine,
@@ -162,19 +134,18 @@ export function SideQuestionPanel({
       runRemote,
       runs,
       spaceId,
-      title,
       workspaceId,
     ],
   );
 
   // Automatically dispatch any queued question from `/btw <question>` or `/side <question>`.
   useEffect(() => {
-    if (!session?.open || !session.pendingQuestion) return;
+    if (!pendingQuestion) return;
     const next = useSideQuestionStore.getState().consumePending(conversationId);
     if (next) void ask(next);
-  }, [ask, conversationId, session?.open, session?.pendingQuestion]);
+  }, [ask, conversationId, pendingQuestion]);
 
-  if (!session?.open) return null;
+  if (!session) return null;
 
   const dismiss = () => {
     abortRef.current?.abort();

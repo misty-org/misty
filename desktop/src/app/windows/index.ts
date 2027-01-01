@@ -124,7 +124,6 @@ export {
   reconcileBrowserOverlayState,
   setBrowserPointerGestureActive,
   setBrowserWebviewsSuspended,
-  useBrowserOverlay,
 } from "./page-runtime/browserOverlayRuntime";
 export {
   adoptedPages,

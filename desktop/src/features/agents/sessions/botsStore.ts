@@ -1,3 +1,4 @@
+import { everySpace } from "@misty/agent-kit/bots/botCardWords";
 import { create } from "zustand";
 import type {
   BotCardSpec,
@@ -5,7 +6,7 @@ import type {
   SignedBotRecord,
 } from "@misty/agent-kit/bots/botCardTypes";
 import { botWorkspaceId, parseBotWorkspaceId, type BotRecord } from "@misty/agent-kit/bots/botIdentity";
-import { botsPersistencePort } from "./persistencePort";
+import { botsPersistence } from "./persistence";
 import { useSessionRegistry } from "./sessionRegistry";
 
 export { botWorkspaceId, parseBotWorkspaceId, type BotRecord };
@@ -51,7 +52,7 @@ function defaultBotCard(input: {
     provider: input.provider?.trim().toLowerCase() || "claude",
     model: input.model?.trim() ?? "",
     usual_space_id: input.usualSpaceId ?? null,
-    allowed_spaces: [],
+    allowed_spaces: everySpace,
     allowed_projects: [],
     sites: [],
     open_web_enabled: false,
@@ -231,30 +232,14 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
       if (get().account !== account) {
         set({ account, botsById: {}, signedById: {}, hydrated: false });
       }
-      const persistence = botsPersistencePort.maybe();
-      if (!persistence || !account) {
+      if (!account) {
         set({ hydrated: true });
         return;
       }
       const before = get().botsById;
-      let bots: StoredBotRecord[] | null = null;
-      if (persistence.listWithSigned) {
-        const entries = await persistence.listWithSigned(account).catch(() => null);
-        if (entries) {
-          bots = entries
-            .filter((entry) => Boolean(entry.record?.botId))
-            .map((entry) =>
-              named(hydrateStoredBot(entry.record, entry.signed, before[entry.record.botId])),
-            );
-        }
-      } else {
-        const rows = await persistence.list(account).catch(() => null);
-        if (rows) {
-          bots = rows
-            .filter((row) => Boolean(row?.botId))
-            .map((row) => named(hydrateStoredBot(row, undefined, before[row.botId])));
-        }
-      }
+      const bots = (await botsPersistence.list(account).catch(() => null))
+        ?.filter(({ record }) => record?.botId)
+        .map(({ record, signed }) => named(hydrateStoredBot(record, signed, before[record.botId])));
       if (get().account !== account) return;
       if (!bots) {
         set({ hydrated: true });
@@ -294,8 +279,7 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
 
     async deleteBot(botId) {
       const existing = get().botsById[botId];
-      const persistence = botsPersistencePort.maybe();
-      if (persistence && existing) await persistence.delete(existing);
+      if (existing) await botsPersistence.delete(existing);
       if (existing) {
         useSessionRegistry.getState().archiveSession(existing.sessionId);
       }

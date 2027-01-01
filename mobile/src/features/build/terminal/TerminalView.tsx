@@ -1,3 +1,4 @@
+import { toBase64 } from "@misty/core/text/base64";
 import type { Held } from "@misty/core/keys/heldKeys";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useColorScheme, useWindowDimensions } from "react-native";
@@ -6,12 +7,6 @@ import page from "../../../../assets/terminal/terminal.html";
 import type { TerminalPage, TerminalTold } from "../../../../web/terminal/src/bridge";
 
 export type TerminalViewHandle = Omit<TerminalPage, "open" | "look" | "write"> & { write(bytes: Uint8Array, reset: boolean): void };
-
-function base64(bytes: Uint8Array) {
-  let letters = "";
-  for (let at = 0; at < bytes.length; at += 0x2000) letters += String.fromCharCode(...bytes.subarray(at, at + 0x2000));
-  return btoa(letters);
-}
 
 /** A terminal's screen, drawn by the desktop's own terminal on a page packed into the app. It is only a screen: what runs is elsewhere. */
 export function TerminalView({
@@ -46,7 +41,7 @@ export function TerminalView({
   useImperativeHandle(
     ref,
     () => ({
-      write: (bytes, reset) => run("write", base64(bytes), reset),
+      write: (bytes, reset) => run("write", toBase64(bytes), reset),
       key: (key) => run("key", key),
       hold: (held) => run("hold", held),
       type: (text) => run("type", text),

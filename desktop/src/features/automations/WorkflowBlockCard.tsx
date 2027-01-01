@@ -145,7 +145,7 @@ function Tools({ block, shown }: { block: Block; shown: boolean }) {
   );
 }
 
-function Title({ block, children }: { block: Block; children?: React.ReactNode }) {
+function Title({ block }: { block: Block }) {
   const step = useStep(block.id);
   const forms = useEditorState((state) => state.forms);
   return (
@@ -154,7 +154,6 @@ function Title({ block, children }: { block: Block; children?: React.ReactNode }
       <Text size="control" weight="medium" tone="bright" className="min-w-0 flex-1">
         {block.name}
       </Text>
-      {children}
       {block.enabled ? (
         step ? (
           <StepMark step={step} />

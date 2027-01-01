@@ -1,10 +1,10 @@
 import { create } from "zustand";
-import { buildStructuredTranscript } from "@misty/agent-kit/bots/structuredTranscript";
+import { saidInTurns } from "@misty/agent-kit/conversation/turnsConversation";
 import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
-import { turnIsOver, type ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
+import { turnIsOver,type ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { mistyEngine } from "@misty/agent-kit/engines/engineModels";
-import { parseRemoteFolder, type RemoteFolder } from "@misty/core/project/remoteFolder";
-import { defaultEngineId, followEngineRun } from "@features/agents/engines/engineRun";
+import { parseRemoteFolder,type RemoteFolder } from "@misty/core/project/remoteFolder";
+import { defaultEngineId,followEngineRun } from "@features/agents/engines/engineRun";
 import { agentAccountId } from "@features/agents/personal/agentAccount";
 import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
 import { conversationIdFor } from "@features/agents/runs/local-run/runIdentity";
@@ -53,7 +53,6 @@ export interface SideExchange {
 }
 
 export interface SideSessionState {
-  open: boolean;
   sideConversationId: string;
   mode: "pending" | "forked" | "ephemeral";
   anchorMessage: GlobalAiMessage | null;
@@ -89,152 +88,78 @@ interface SideQuestionStore {
   close(conversationId: string): void;
 }
 
-function makeSideId(conversationId: string): string {
-  const tag = conversationId.replace(/[^A-Za-z0-9_-]/g, "").slice(-16) || "chat";
-  const stamp = Date.now().toString(36);
-  const rand = Math.random().toString(36).slice(2, 6);
-  return `side-${tag}-${stamp}-${rand}`;
-}
+const stamp = () => `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 4)}`;
 
-export function makeSideExchangeId(): string {
-  return `sq_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-}
+const newSession = (conversationId: string): SideSessionState => ({
+  sideConversationId: `side-${conversationId.replace(/[^A-Za-z0-9_-]/g, "").slice(-16) || "chat"}-${stamp()}`,
+  mode: "pending",
+  anchorMessage: null,
+  helper: null,
+  pendingQuestion: null,
+  exchanges: [],
+});
 
-export const useSideQuestionStore = create<SideQuestionStore>((set, get) => ({
-  byConversation: {},
-  panels: {},
+export const useSideQuestionStore = create<SideQuestionStore>((set, get) => {
+  const put = (conversationId: string, session: SideSessionState) =>
+    set((state) => ({ byConversation: { ...state.byConversation, [conversationId]: session } }));
+  const change = (
+    conversationId: string,
+    patch: (session: SideSessionState) => Partial<SideSessionState>,
+  ) => {
+    const session = get().byConversation[conversationId];
+    if (session) put(conversationId, { ...session, ...patch(session) });
+  };
+  return {
+    byConversation: {},
+    panels: {},
 
-  addPanel(conversationId) {
-    const count = (by: number) =>
-      set(({ panels }) => ({
-        panels: { ...panels, [conversationId]: (panels[conversationId] ?? 0) + by },
-      }));
-    count(1);
-    return () => count(-1);
-  },
+    addPanel(conversationId) {
+      const count = (by: number) =>
+        set(({ panels }) => ({
+          panels: { ...panels, [conversationId]: (panels[conversationId] ?? 0) + by },
+        }));
+      count(1);
+      return () => count(-1);
+    },
 
-  open(conversationId, question, anchorMessage = null) {
-    const trimmed = question?.trim() || null;
-    set((state) => {
-      const existing = state.byConversation[conversationId];
-      const reuse =
-        existing && existing.open && (!anchorMessage || existing.anchorMessage === anchorMessage);
-      return {
-        byConversation: {
-          ...state.byConversation,
-          [conversationId]: reuse
-            ? {
-                ...existing,
-                open: true,
-                pendingQuestion: trimmed ?? existing.pendingQuestion,
-              }
-            : {
-                open: true,
-                sideConversationId: makeSideId(conversationId),
-                mode: "pending",
-                anchorMessage,
-                helper: null,
-                pendingQuestion: trimmed,
-                exchanges: [],
-              },
-        },
-      };
-    });
-  },
+    open(conversationId, question, anchorMessage = null) {
+      const pendingQuestion = question?.trim() || null;
+      const existing = get().byConversation[conversationId];
+      if (existing && (!anchorMessage || existing.anchorMessage === anchorMessage))
+        change(conversationId, (session) => ({
+          pendingQuestion: pendingQuestion ?? session.pendingQuestion,
+        }));
+      else put(conversationId, { ...newSession(conversationId), anchorMessage, pendingQuestion });
+    },
 
-  openHelper(conversationId, helper) {
-    set((state) => {
-      if (state.byConversation[conversationId]?.helper?.id === helper.id) return state;
-      return {
-        byConversation: {
-          ...state.byConversation,
-          [conversationId]: {
-            open: true,
-            sideConversationId: makeSideId(conversationId),
-            mode: "ephemeral",
-            anchorMessage: null,
-            helper,
-            pendingQuestion: null,
-            exchanges: [],
-          },
-        },
-      };
-    });
-  },
+    openHelper(conversationId, helper) {
+      if (get().byConversation[conversationId]?.helper?.id === helper.id) return;
+      put(conversationId, { ...newSession(conversationId), mode: "ephemeral", helper });
+    },
 
-  consumePending(conversationId) {
-    const current = get().byConversation[conversationId];
-    if (!current?.pendingQuestion) return null;
-    const question = current.pendingQuestion;
-    set((state) => {
-      const latest = state.byConversation[conversationId];
-      if (!latest) return state;
-      return {
-        byConversation: {
-          ...state.byConversation,
-          [conversationId]: { ...latest, pendingQuestion: null },
-        },
-      };
-    });
-    return question;
-  },
+    consumePending(conversationId) {
+      const question = get().byConversation[conversationId]?.pendingQuestion;
+      if (!question) return null;
+      change(conversationId, () => ({ pendingQuestion: null }));
+      return question;
+    },
 
-  setMode(conversationId, mode) {
-    set((state) => {
-      const latest = state.byConversation[conversationId];
-      if (!latest) return state;
-      return {
-        byConversation: {
-          ...state.byConversation,
-          [conversationId]: { ...latest, mode },
-        },
-      };
-    });
-  },
+    setMode: (conversationId, mode) => change(conversationId, () => ({ mode })),
 
-  addExchange(conversationId, exchange) {
-    set((state) => {
-      const latest = state.byConversation[conversationId];
-      if (!latest) return state;
-      return {
-        byConversation: {
-          ...state.byConversation,
-          [conversationId]: {
-            ...latest,
-            exchanges: [...latest.exchanges, exchange],
-          },
-        },
-      };
-    });
-  },
+    addExchange: (conversationId, exchange) =>
+      change(conversationId, ({ exchanges }) => ({ exchanges: [...exchanges, exchange] })),
 
-  updateExchange(conversationId, exchangeId, patch) {
-    set((state) => {
-      const latest = state.byConversation[conversationId];
-      if (!latest) return state;
-      return {
-        byConversation: {
-          ...state.byConversation,
-          [conversationId]: {
-            ...latest,
-            exchanges: latest.exchanges.map((item) =>
-              item.id === exchangeId ? { ...item, ...patch } : item,
-            ),
-          },
-        },
-      };
-    });
-  },
+    updateExchange: (conversationId, exchangeId, patch) =>
+      change(conversationId, ({ exchanges }) => ({
+        exchanges: exchanges.map((item) => (item.id === exchangeId ? { ...item, ...patch } : item)),
+      })),
 
-  close(conversationId) {
-    set((state) => {
-      if (!(conversationId in state.byConversation)) return state;
-      const next = { ...state.byConversation };
-      delete next[conversationId];
-      return { byConversation: next };
-    });
-  },
-}));
+    close(conversationId) {
+      const { [conversationId]: closed, ...others } = get().byConversation;
+      if (closed) set({ byConversation: others });
+    },
+  };
+});
 
 /** Opens the side-question panel for `conversationId` without interrupting any active turn. */
 export function openSideQuestion(
@@ -261,34 +186,13 @@ function errorMessage(cause: unknown): string {
 }
 
 function buildSeedHistory(
-  conversationId: string,
-  title: string,
-  account: string,
   runs: readonly ConversationTurn[],
   anchorMessage: GlobalAiMessage | null,
 ): { atRunId: string | null; history: SideHistoryTurn[] } {
   const sourceTurns = anchorMessage
     ? sliceTurnsUpToMessage(runs, anchorMessage).sourceTurns
     : runs.filter((turn) => turnIsOver(turn.status));
-  const atRunId = sourceTurns.at(-1)?.run.id ?? null;
-  const history: SideHistoryTurn[] = sourceTurns
-    .filter((turn) => turn.status === "completed" || turn.status === "canceled")
-    .map((turn) => {
-      const built = buildStructuredTranscript({
-        sessionId: conversationId,
-        title,
-        viewerUserId: account || "local",
-        run: turn.run,
-        events: turn.events,
-      });
-      const reply = built.conversation.messages.find((msg) => msg.role === "assistant")?.content;
-      return {
-        prompt: turn.run.prompt,
-        reply: reply || (turn.status === "canceled" ? "(Stopped before finishing)" : undefined),
-        at: turn.run.created_at ?? new Date().toISOString(),
-      };
-    });
-  return { atRunId, history };
+  return { atRunId: sourceTurns.at(-1)?.run.id ?? null, history: saidInTurns(sourceTurns) };
 }
 
 async function resolveNativeId(
@@ -317,7 +221,6 @@ export interface ExecuteSideQuestionParams {
   conversationId: string;
   workspaceId: string;
   account: string;
-  title: string;
   folder?: string;
   spaceId?: string;
   engine?: string;
@@ -338,7 +241,6 @@ export async function executeSideQuestion(params: ExecuteSideQuestionParams): Pr
     conversationId,
     workspaceId,
     account,
-    title,
     folder,
     spaceId,
     engine,
@@ -353,7 +255,7 @@ export async function executeSideQuestion(params: ExecuteSideQuestionParams): Pr
   const activeSession = useSideQuestionStore.getState().byConversation[conversationId];
   if (!activeSession) return;
 
-  const exchangeId = makeSideExchangeId();
+  const exchangeId = `sq_${stamp()}`;
   const priorExchanges = activeSession.exchanges.filter(
     (item) => item.status === "completed" || item.status === "canceled",
   );
@@ -367,6 +269,14 @@ export async function executeSideQuestion(params: ExecuteSideQuestionParams): Pr
 
   const update = (patch: Partial<SideExchange>) =>
     useSideQuestionStore.getState().updateExchange(conversationId, exchangeId, patch);
+  const finish = ({ text, error }: { text?: string; error?: string }) =>
+    update(
+      !error
+        ? { answer: text, status: "completed", error: undefined }
+        : error === "Stopped."
+          ? { answer: text || undefined, status: "canceled", error: undefined }
+          : { answer: text || undefined, status: "failed", error },
+    );
 
   try {
     const effectiveEngine = engine && engine !== mistyEngine ? engine : await defaultEngineId();
@@ -374,7 +284,7 @@ export async function executeSideQuestion(params: ExecuteSideQuestionParams): Pr
     const { helper } = activeSession;
     const { atRunId, history: baseHistory } = helper
       ? { atRunId: null, history: helper.history }
-      : buildSeedHistory(conversationId, title, account, runs, activeSession.anchorMessage);
+      : buildSeedHistory(runs, activeSession.anchorMessage);
     const priorSideHistory: SideHistoryTurn[] = priorExchanges.map((item) => ({
       prompt: item.question,
       reply: item.answer || undefined,
@@ -438,22 +348,12 @@ export async function executeSideQuestion(params: ExecuteSideQuestionParams): Pr
         onText: (text) => update({ answer: text }),
         signal,
       });
-      if (result.error) {
-        update({
-          answer: result.text || undefined,
-          status: result.error === "Stopped." ? "canceled" : "failed",
-          error: result.error === "Stopped." ? undefined : result.error,
-        });
-      } else {
-        update({ answer: result.text, status: "completed", error: undefined });
-      }
+      finish(result);
       return;
     }
 
     const isGemini = effectiveEngine === "gemini";
     const created = await aiSurfaceAPI.createInvocation({
-      mode: "quick",
-      surfaceId: "global",
       trigger: "message",
       prompt: framedPrompt,
       engineId: effectiveEngine,
@@ -461,7 +361,6 @@ export async function executeSideQuestion(params: ExecuteSideQuestionParams): Pr
       spaceId: spaceId || undefined,
       conversationId: activeSession.sideConversationId,
       workspaceFolder: folder || undefined,
-      executionMode: "user",
       collaborationMode: isGemini ? "act" : "plan",
       permissionMode: isGemini ? "supervised" : "plan",
       historyTurns: fullHistory?.length
@@ -478,15 +377,7 @@ export async function executeSideQuestion(params: ExecuteSideQuestionParams): Pr
       onText: (text) => update({ answer: text }),
       signal,
     });
-    if (result.error) {
-      update({
-        answer: result.text || undefined,
-        status: result.error === "Stopped." ? "canceled" : "failed",
-        error: result.error === "Stopped." ? undefined : result.error,
-      });
-    } else {
-      update({ answer: result.text, status: "completed", error: undefined });
-    }
+    finish(result);
   } catch (cause) {
     if (signal.aborted) {
       update({ status: "canceled" });

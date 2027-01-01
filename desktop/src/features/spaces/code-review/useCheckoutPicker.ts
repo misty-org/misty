@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { notify } from "@misty-ui/desktop";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import { pickPaths } from "@shared/lib/filePick";
 import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { useProjectRepositoryStore } from "./projectRepositoryStore";
-
-type Clone = (url: string, parent: string) => Promise<string>;
 
 // Remount the form and its child views on an owner change, even if the
 // two users have a clone at exactly the same path on the same computer.
@@ -13,7 +12,7 @@ export function useRepositoryKey(spaceId: string, team?: SpaceTeam) {
   return JSON.stringify([generation, spaceId, team?.id]);
 }
 
-export function useCheckoutPicker(team: SpaceTeam, clone: Clone | undefined) {
+export function useCheckoutPicker(team: SpaceTeam) {
   const [picking, setPicking] = useState(false);
   const live = useRef<symbol | null>(null);
   const setCheckout = useProjectRepositoryStore((state) => state.setCheckout);
@@ -28,7 +27,7 @@ export function useCheckoutPicker(team: SpaceTeam, clone: Clone | undefined) {
   const pick = async (cloning: boolean) => {
     const remote = team.repository_url;
     const operation = live.current;
-    if (!operation || picking || (cloning && (!remote || !clone))) return;
+    if (!operation || picking || (cloning && !remote)) return;
     const initial = useProjectRepositoryStore.getState().byProjectId[team.id];
     const current = () => {
       const state = useProjectRepositoryStore.getState();
@@ -45,7 +44,7 @@ export function useCheckoutPicker(team: SpaceTeam, clone: Clone | undefined) {
         title: cloning ? "Choose where to clone" : "Locate local checkout",
       });
       if (!picked || !current()) return;
-      const path = cloning && clone && remote ? await clone(remote, picked) : picked;
+      const path = cloning && remote ? await repositoryForgeAPI.clone(remote, picked) : picked;
       if (!current()) return;
       setCheckout(team.id, path);
       if (useProjectRepositoryStore.getState().byProjectId[team.id] !== path)

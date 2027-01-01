@@ -3,7 +3,7 @@ import type { AccountMeResponse } from "@features/account/api/accountTypes";
 import { AccountDeleteDialog } from "@features/account/export/AccountDeleteDialog";
 import { AccountExportDialog } from "@features/account/export/AccountExportDialog";
 import { useAuth } from "@features/account/sessions/authState";
-import { signOutSheetPort } from "@features/account/accountSeams";
+import { openSignOutSheet } from "@features/account/sign-in-sheet/SignOutSheet";
 import { openSignInSheet } from "@features/account/setup/serverSetup";
 import { useUserStore } from "@features/account/sessions/useUserStore";
 import {
@@ -267,11 +267,7 @@ export function AccountRemovalSection() {
       <Row label="Sign out" description="Sign out of Misty on this device.">
         <Button
           variant="secondary"
-          onClick={() => {
-            const openSheet = signOutSheetPort.maybe();
-            if (openSheet) openSheet();
-            else void logout();
-          }}
+          onClick={openSignOutSheet}
         >
           Sign out
         </Button>

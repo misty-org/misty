@@ -60,13 +60,13 @@ const upward: Record<string, number> = {
   "hub -> bots": 1,
   "hub -> build": 1,
   "settings -> account": 1,
-  "settings -> agents": 5,
+  "settings -> agents": 4,
   "settings -> build": 4,
   "settings -> spaces": 2,
 };
 
 /** How many imports still reach into the folders of another feature. They only fall. */
-const reachingIn = 111;
+const reachingIn = 106;
 
 describe("feature layering contract", () => {
   it("sees the imports between features", () => {

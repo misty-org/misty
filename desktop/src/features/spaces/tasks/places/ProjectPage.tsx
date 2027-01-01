@@ -102,12 +102,10 @@ export function ProjectDetails({
 export function ProjectPage({
   s,
   a,
-  lead,
   tabs,
 }: {
   s: TasksPageState;
   a: TaskPageActions;
-  lead?: ReactNode;
   /** The bar with the project's tabs. */
   tabs: ReactNode;
 }) {
@@ -136,7 +134,6 @@ export function ProjectPage({
         <TasksHeader
           key="header"
           s={s}
-          lead={lead}
           menu={
             <ProjectMenuItems s={s} a={a} project={project} onUpdate={() => setWriting(true)} />
           }

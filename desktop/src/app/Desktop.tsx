@@ -1,7 +1,6 @@
 import "@app/setup/featureSeamsDesktop";
 import "@app/setup/settingsEffects";
 import "@app/setup/settingsSections";
-import { initializeHostAgentsRuntime } from "@features/agents/hostAgentsRuntime";
 import { installExternalLinkRouting } from "@shared/platform/openExternalLink";
 import ReactDOM from "react-dom/client";
 import { AppErrorBoundary } from "@app/setup/AppErrorBoundary";
@@ -9,7 +8,6 @@ import { applyCachedAppTheme } from "@features/settings";
 import { installUiStorage } from "@shared/lib/uiStorage";
 import { loadServerChoice } from "@api/deployment/serverChoice";
 installExternalLinkRouting();
-initializeHostAgentsRuntime();
 applyCachedAppTheme();
 installUiStorage();
 if (import.meta.env.DEV || import.meta.env.VITE_MISTY_DEBUG === "1") {

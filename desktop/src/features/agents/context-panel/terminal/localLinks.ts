@@ -65,7 +65,6 @@ export function localTerminalLinks(
         onActivateExternal: (url) => {
           if (mode === "legacy" || active()) openTerminalUrl(url, { external: true });
         },
-        localPorts: true,
       }),
     ),
   );

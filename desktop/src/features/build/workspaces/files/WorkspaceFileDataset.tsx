@@ -9,10 +9,7 @@ import {
 } from "@misty-ui/desktop";
 import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 import { openSystemExternalLink } from "@shared/platform/openExternalLink";
-import {
-  digest,
-  scopeKeys,
-} from "@features/build/workspaces/workspaceRecoveryHelpers";
+import { digest, scopeKeys } from "@features/build/workspaces/workspaceRecoveryHelpers";
 import type { EditorOwner } from "./workspaceDrafts";
 import { canPageDataset, readDatasetRange, type WorkspaceFile } from "./workspaceFilesHelpers";
 

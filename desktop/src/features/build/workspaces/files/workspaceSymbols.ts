@@ -1,10 +1,5 @@
 import type { EditorSymbols } from "@features/agents/projectRepository";
-import {
-  documentKey,
-  pendingPaths,
-  useWorkspaceDrafts,
-  type EditorOwner,
-} from "./workspaceDrafts";
+import { documentKey, pendingPaths, useWorkspaceDrafts, type EditorOwner } from "./workspaceDrafts";
 import {
   indexWorkspaceFiles,
   searchWorkspaceFiles,

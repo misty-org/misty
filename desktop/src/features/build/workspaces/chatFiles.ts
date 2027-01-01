@@ -1,3 +1,4 @@
+import { fromBase64, toBase64 } from "@misty/core/text/base64";
 import { readWebFile } from "@api/client/webFile";
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { useCallback, useMemo } from "react";
@@ -10,7 +11,6 @@ import {
 } from "@misty/agent-kit/host/queuedMessages";
 import { apiRequest } from "@api/client/request";
 import {
-  attachmentDataUrl,
   isPastedText,
   mostDraftAttachments,
   pastedText,
@@ -195,7 +195,7 @@ async function prepareInline(file: File): Promise<ChatFile> {
   const mimeType = inferMimeType(name, file.type);
   const byteSize = file.size;
   checkAttachment({ name, size: byteSize });
-  const previewUrl = attachmentDataUrl(await file.arrayBuffer(), mimeType);
+  const previewUrl = `data:${mimeType};base64,${toBase64(new Uint8Array(await file.arrayBuffer()))}`;
   const id = makeSessionItemId("file");
   rememberRawFile(id, file);
   return { id, name, mimeType, byteSize, width: 0, height: 0, previewUrl, state: "ready" };
@@ -338,11 +338,7 @@ export function useChatFiles(...where: string[]) {
 
 function bytesFromDataUrl(dataUrl: string): Uint8Array<ArrayBuffer> {
   // The page's own network rules don't let it fetch a data: address.
-  const content = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
-  const buffer = new ArrayBuffer(content.length);
-  const bytes = new Uint8Array(buffer);
-  for (let index = 0; index < content.length; index += 1) bytes[index] = content.charCodeAt(index);
-  return bytes;
+  return fromBase64(dataUrl.slice(dataUrl.indexOf(",") + 1));
 }
 
 /** Resolves a staged ChatFile into a Blob for Space attachment upload. */

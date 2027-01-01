@@ -14,10 +14,7 @@ import {
 import { TerminalConnectionCheck, thisComputerDeviceId } from "@features/agents";
 import { DeviceHubSection } from "@features/account/devices-ui/hub";
 import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@features/settings";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { MobilePairingSection } from "@features/account/shell/MobilePairingSection";
 import { HostPickerDialog } from "@features/build/HostPicker";
 import type { DeviceSection } from "@shared/lib/devicesDialog";

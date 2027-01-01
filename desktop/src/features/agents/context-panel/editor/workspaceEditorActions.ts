@@ -69,7 +69,12 @@ export function workspaceSearchSeed(view: EditorView) {
 }
 
 type Shortcut =
-  "review-note" | "copy-context" | "word-wrap" | "preview" | "next-change" | "previous-change";
+  | "review-note"
+  | "copy-context"
+  | "word-wrap"
+  | "preview"
+  | "next-change"
+  | "previous-change";
 export function installWorkspaceEditorActions(
   target: HTMLElement,
   run: (action: Shortcut, repeat: boolean) => boolean,

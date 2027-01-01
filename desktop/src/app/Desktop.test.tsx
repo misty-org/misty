@@ -11,9 +11,6 @@ vi.mock("@app/setup/settingsEffects", () => ({}));
 vi.mock("@app/setup/settingsSections", () => ({}));
 vi.mock("@app/styles/styles.css", () => ({}));
 vi.mock("@app/desktop-shell/DesktopLayout", () => ({}));
-vi.mock("@features/agents/hostAgentsRuntime", () => ({
-  initializeHostAgentsRuntime: () => host.calls.push("agents"),
-}));
 vi.mock("@shared/platform/openExternalLink", () => ({
   installExternalLinkRouting: () => host.calls.push("links"),
 }));
@@ -37,7 +34,7 @@ describe("starting the desktop app", () => {
       await startup;
     });
     expect(host.calls).toEqual(
-      expect.arrayContaining(["links", "agents", "theme", "storage", "server"]),
+      expect.arrayContaining(["links", "theme", "storage", "server"]),
     );
     expect(root.textContent).toBe("Misty is here");
   });

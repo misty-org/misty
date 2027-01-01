@@ -98,13 +98,11 @@ export function VoiceLobby({
   spaceId,
   channelId,
   title,
-  joining = false,
   onJoin,
 }: {
   spaceId: string;
   channelId: string;
   title?: string;
-  joining?: boolean;
   onJoin: (start: { video: boolean; muted: boolean }) => void;
 }) {
   const userId = useSignedInUserId();
@@ -213,7 +211,7 @@ export function VoiceLobby({
       action={
         <Button
           variant="primary"
-          disabled={!userId || joining || (cameraOn && previewDevice !== cameraDevice)}
+          disabled={!userId || (cameraOn && previewDevice !== cameraDevice)}
           onClick={() => onJoin({ video: cameraOn, muted: !audio.micOn })}
         >
           Join

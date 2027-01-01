@@ -5,7 +5,6 @@ import {
   EmptyState,
   FramedBar,
   FramedPage,
-  OverflowFadeText,
   PaneLoading,
   Portal,
   SidePanel,
@@ -38,11 +37,6 @@ interface LibraryPageProps {
   itemId?: string;
   /** The editor for it, given the id it was opened under. */
   editor?(id: string): ReactNode;
-  /**
-   * When true, Library claims the shell's unified WorkspaceSidebar via portal instead of rendering
-   * a second inline sidebar under the tab strip.
-   */
-  externalSidebar?: boolean;
 }
 
 /** Something just made opens under a stand-in id, and keeps it so its editor stays put. */
@@ -70,12 +64,10 @@ function useOpenId(itemId: string) {
   return { id: itemId, editorId: itemId, making: null };
 }
 
-function LibraryView({ itemId = "", editor, externalSidebar }: Omit<LibraryPageProps, "spaceId">) {
-  const { spaceId, spaceName, shelf, loaded, manages, openHome } = useLibrary();
+function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">) {
+  const { spaceId, shelf, loaded, manages, openHome } = useLibrary();
   const focused = useWorkspaceViewFocused();
-  const shellHost = useLibrarySidebarHost((state) => state.host);
-  const claimShellSidebar = Boolean(externalSidebar);
-  const portalTarget = claimShellSidebar && focused ? shellHost : null;
+  const host = useLibrarySidebarHost((state) => state.host);
   const navigate = useNavigate();
   const params = new URLSearchParams(useLocation().search);
   const target = libraryTarget(params);
@@ -149,43 +141,16 @@ function LibraryView({ itemId = "", editor, externalSidebar }: Omit<LibraryPageP
   const pickedHomeItem = place.at === "home" ? shelf.find(home.picked) : undefined;
   const showHomeDetails =
     place.at === "home" && loaded && shelf.items.length > 0 && home.detailsShown;
-  const sidebar = <LibrarySidebar place={place} />;
   return (
     <>
-      {portalTarget ? <Portal container={portalTarget}>{sidebar}</Portal> : null}
+      {host && focused ? (
+        <Portal container={host}>
+          <LibrarySidebar place={place} />
+        </Portal>
+      ) : null}
       <FramedPage
         autoSaveId="library"
         headerLine={false}
-        start={
-          claimShellSidebar
-            ? null
-            : {
-                id: "tree",
-                label: "Resize the library sidebar",
-                width: 264,
-                minWidth: 210,
-                maxWidth: 420,
-                keep: true,
-                header: (
-                  <FramedBar
-                    aria-label="Current Space"
-                    size="main"
-                    className="px-2"
-                    start={
-                      <Text
-                        as="h1"
-                        weight="semibold"
-                        size="control"
-                        className="min-w-0 pl-(--ui-icon-inset)"
-                      >
-                        <OverflowFadeText>{spaceName}</OverflowFadeText>
-                      </Text>
-                    }
-                  />
-                ),
-                content: sidebar,
-              }
-        }
         end={
           panel
             ? {
@@ -257,10 +222,10 @@ function LibraryView({ itemId = "", editor, externalSidebar }: Omit<LibraryPageP
   );
 }
 
-export function LibraryPage({ spaceId, itemId, editor, externalSidebar }: LibraryPageProps) {
+export function LibraryPage({ spaceId, itemId, editor }: LibraryPageProps) {
   return (
     <LibraryProvider key={spaceId} spaceId={spaceId}>
-      <LibraryView itemId={itemId} editor={editor} externalSidebar={externalSidebar} />
+      <LibraryView itemId={itemId} editor={editor} />
     </LibraryProvider>
   );
 }

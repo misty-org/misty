@@ -173,7 +173,7 @@ export function ModelRoutingSection() {
       message: `Removed ${label} from tier.`,
       action: {
         label: "Undo",
-        onSelect: () => restoreTierEntry(removed.tierId, removed.entry, removed.index),
+        onSelect: () => restoreTierEntry(tierId, removed.entry, removed.index),
       },
     });
   };
@@ -184,7 +184,7 @@ export function ModelRoutingSection() {
       what: "This turns automatic model routing off and restores the original tiers and fallback steps on this computer.",
       confirmLabel: "Reset",
       onConfirm: () => {
-        resetModelRoutingConfig(true);
+        resetModelRoutingConfig();
       },
     });
   };
@@ -410,4 +410,3 @@ export function ModelRoutingSection() {
   );
 }
 
-export default ModelRoutingSection;

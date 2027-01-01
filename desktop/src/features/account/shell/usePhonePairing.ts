@@ -13,7 +13,7 @@ import {
   type PhonePairingClaim,
   type PhonePairingOffer,
 } from "@features/account";
-import { agentControlPort, signDeviceRecordWithBiometrics } from "@shared/lib/agentControlPort";
+import { signDeviceRecordWithBiometrics } from "@api/native/agentControl";
 import { errorText } from "@shared/lib/format";
 
 const POLL_INTERVAL_MS = 1_500;
@@ -233,27 +233,22 @@ export function usePhonePairing(accountId: string) {
     setDecisionError("");
     try {
       if (approve) {
-        let signedNote: string | undefined;
-        if (agentControlPort.maybe()) {
-          const payloadJson = deviceConfirmSignPayload({
+        const signed = await signDeviceRecordWithBiometrics({
+          accountId,
+          domain: DOMAIN_DEVICE_CONFIRM,
+          payloadJson: deviceConfirmSignPayload({
             confirmationId: claim.confirmation_id,
             targetDeviceId: claim.target_device_id,
             userPresentJkt: claim.user_present_jkt,
             backgroundJkt: claim.background_jkt,
-          });
-          const signed = await signDeviceRecordWithBiometrics({
-            accountId,
-            domain: DOMAIN_DEVICE_CONFIRM,
-            payloadJson,
-            version: 1,
-            reason: `Approve and trust ${claim.target_name || "phone"}`,
-            requireBiometric: true,
-          });
-          signedNote = signed.signature;
-        }
+          }),
+          version: 1,
+          reason: `Approve and trust ${claim.target_name || "phone"}`,
+          requireBiometric: true,
+        });
         const result = await phonePairingAPI.approve(
           offer.id,
-          signedNote ? { signed_note: signedNote } : {},
+          signed.signature ? { signed_note: signed.signature } : {},
         );
         if (!mountedRef.current) return;
         setOffer(null);

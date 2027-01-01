@@ -37,6 +37,7 @@ import {
 import { notifyCliConfigChanged } from "@features/agents/engine-config/channels/providers";
 import { engineName } from "@features/agents/engine-config/channels/engines";
 import { errorText } from "@shared/lib/format";
+import { StringListDialog } from "./StringListDialog";
 
 function looksSecretName(name: string): boolean {
   const upper = name.toUpperCase();
@@ -59,108 +60,30 @@ export function ExtraArgsDialog({
   onClose: () => void;
 }) {
   const name = engineName(engine);
-  const [draft, setDraft] = useState<string[]>(args);
-  const [adding, setAdding] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const add = () => {
-    const trimmed = adding.trim();
-    if (!trimmed) return;
-    setDraft((prev) => [...prev, trimmed]);
-    setAdding("");
-    setError("");
-  };
-
-  const commit = async () => {
-    setSaving(true);
-    setError("");
-    try {
-      const next = await cliManageAPI.saveLaunchConfig(engine, { extraArgs: draft });
-      notifyCliManageChanged();
-      notifyCliConfigChanged();
-      onSaved(next);
-      onClose();
-    } catch (reason) {
-      setError(errorText(reason));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <Dialog open onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent aria-describedby={undefined} size="md">
-        <DialogHeader>
-          <DialogTitle>
-            <span className="inline-flex items-center gap-2">
-              <AgentLogo agent={engine} name={name} />
-              <span>{name} extra arguments</span>
-            </span>
-          </DialogTitle>
-        </DialogHeader>
-        <DialogBody className="grid gap-3">
-          <Text size="meta" tone="muted" wrap>
-            Each entry is passed directly as one CLI argument when Misty launches this agent.
-          </Text>
-          <RowGroup>
-            {draft.length === 0 ? (
-              <EmptyState inline line="No extra arguments" />
-            ) : (
-              draft.map((arg, index) => (
-                <ListRow
-                  key={`${arg}-${index}`}
-                  label={arg}
-                  trailing={
-                    <RowTools>
-                      <IconButton
-                        label={`Remove ${arg}`}
-                        onClick={() => setDraft((list) => list.filter((_, idx) => idx !== index))}
-                      >
-                        <X />
-                      </IconButton>
-                    </RowTools>
-                  }
-                />
-              ))
-            )}
-          </RowGroup>
-          <div className="grid gap-1.5">
-            <div className="flex items-center gap-2">
-              <Input
-                aria-label="CLI argument"
-                aria-invalid={error ? true : undefined}
-                placeholder="--flag or value"
-                value={adding}
-                spellCheck={false}
-                onChange={(event) => {
-                  setAdding(event.target.value);
-                  setError("");
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    add();
-                  }
-                }}
-              />
-              <Button disabled={!adding.trim()} onClick={add}>
-                Add
-              </Button>
-            </div>
-            <FieldError message={error} />
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="quiet" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" disabled={saving} onClick={() => void commit()}>
-            Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <StringListDialog
+      title={
+        <span className="inline-flex items-center gap-2">
+          <AgentLogo agent={engine} name={name} />
+          <span>{name} extra arguments</span>
+        </span>
+      }
+      note={
+        <Text size="meta" tone="muted" wrap>
+          Each entry is passed directly as one CLI argument when Misty launches this agent.
+        </Text>
+      }
+      entries={args}
+      empty="No extra arguments"
+      inputLabel="CLI argument"
+      placeholder="--flag or value"
+      save={async (extraArgs) => {
+        const next = await cliManageAPI.saveLaunchConfig(engine, { extraArgs });
+        notifyCliManageChanged();
+        onSaved(next);
+      }}
+      onClose={onClose}
+    />
   );
 }
 

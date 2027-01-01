@@ -78,7 +78,6 @@ export function ChannelRowMenu(props: {
   conversation?: SpaceConversation;
   onDeleted?(): void;
   children: ReactNode;
-  threadAction?: ReactNode;
 }) {
   const { user } = useAuth();
   const rights = useChannelRights(props.spaceId);
@@ -387,7 +386,6 @@ export function ChannelRowMenu(props: {
   const showTools = hovered || menuOpen;
   const tools = (
     <RowTools reveal="cover" ground="chrome">
-      {props.threadAction}
       <RowActions
         label="Channel actions"
         onOpenChange={setMenuOpen}

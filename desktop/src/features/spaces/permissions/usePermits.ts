@@ -17,7 +17,7 @@ import type { MemoryPlaceKind } from "@misty/live/permissions/memoryTypes";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { onRealtimeOpen } from "@api/realtime/realtimeExtras";
 import { useAuth } from "@features/account";
-import { signDeviceRecordWithBiometrics } from "@shared/lib/agentControlPort";
+import { signDeviceRecordWithBiometrics } from "@api/native/agentControl";
 import { errorText } from "@shared/lib/format";
 import { spacePermissionsEvent } from "@shared/lib/spacePermissionsEvent";
 import { permissionsAPI } from "./permissionsApi";

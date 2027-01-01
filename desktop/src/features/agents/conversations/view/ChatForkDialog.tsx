@@ -19,7 +19,7 @@ import {
   Text,
 } from "@misty-ui/desktop";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
-import { isSimpleBranch } from "@misty/core/workspaces/worktreeNames";
+import { allowedWorkspaceRef } from "@misty/core/workspaces/worktreeNames";
 import { threadForkCapabilities, type ThreadForkCapabilities } from "@api/native/threadFork";
 import { defaultForkBranch, defaultForkTitle } from "./forkTurns";
 
@@ -78,15 +78,6 @@ function errorText(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   return "Couldn't fork this conversation.";
-}
-
-function validBranch(branch: string): boolean {
-  const trimmed = branch.trim();
-  return (
-    trimmed.length > 0 &&
-    trimmed.length <= 160 &&
-    trimmed.split("/").every((segment) => isSimpleBranch(segment))
-  );
 }
 
 export function ChatForkDialog({
@@ -222,7 +213,7 @@ export function ChatForkDialog({
 
   const canWorktree = Boolean(selectedRepo?.isGit) && (sameHost || hostId === "local");
   const wantsWorktree = canWorktree && checkoutMode === "worktree";
-  const branchOk = !wantsWorktree || validBranch(branch);
+  const branchOk = !wantsWorktree || allowedWorkspaceRef(branch.trim(), "base");
 
   const continuationHint = useMemo(() => {
     if (!sameHost) {

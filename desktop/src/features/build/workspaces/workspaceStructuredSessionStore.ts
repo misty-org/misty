@@ -12,9 +12,7 @@ import type { QueuedTurnSettings, SettingChange } from "./queuedPromptSettings";
 import {
   keptByHost,
   persistConversationQueue,
-  prunePersistedQueues,
   savedQueues,
-  toPersistedItem,
   type PersonalQueuedPrompt,
   type QueuedDeliveryState,
   type QueuedFile,
@@ -62,24 +60,20 @@ export interface WorkspaceStructuredSessionState {
   queue: PersonalQueuedPrompt[];
   /** Active warning when a queued/steered message changes agent, model, effort, or mode. */
   pendingSettingsWarning?: PendingSettingsWarning | null;
-  /** Incrementally tracked count of unanswered approval requests on the active run. */
-  pendingApprovals?: number;
   error: string | null;
   /** Whether earlier turns are saved and not shown yet. */
   hasOlder?: boolean;
 }
 
+/** Whether the running turn waits for the person to allow something. */
 export function sessionNeedsApproval(live: WorkspaceStructuredSessionState): boolean {
-  if (!live.activeRunId) return false;
-  if (typeof live.pendingApprovals === "number") return live.pendingApprovals > 0;
-  const activeRun = live.runs.find((item) => item.run.id === live.activeRunId);
-  if (!activeRun) return false;
-  let pending = 0;
-  for (const event of activeRun.events) {
-    if (event.kind === "approval_request") pending += 1;
-    else if (event.kind === "approval_decision") pending -= 1;
+  const waiting = new Set<unknown>();
+  const active = live.runs.find((item) => item.run.id === live.activeRunId);
+  for (const { kind, payload } of active?.events ?? []) {
+    if (kind === "approval_request") waiting.add(payload.approval_id);
+    else if (kind === "approval_decision") waiting.delete(payload.approval_id);
   }
-  return pending > 0;
+  return waiting.size > 0;
 }
 
 interface WorkspaceStructuredSessionStore {
@@ -159,7 +153,6 @@ interface WorkspaceStructuredSessionStore {
     ownerUserId: string,
   ): PersonalQueuedPrompt | undefined;
   setPendingSettingsWarning(conversationId: string, warning: PendingSettingsWarning | null): void;
-  setError(conversationId: string, error: string | null): void;
   /**
    * Adds saved turns. A turn already here is replaced only when the saved copy is `newer`.
    * `live` also shows the last turn as working when it is not over.
@@ -177,580 +170,299 @@ interface WorkspaceStructuredSessionStore {
 /** How much of each run's reply has been shown, so a full message adds only what is new. */
 export const runStreamedLength = new Map<string, number>();
 
-function hydrateInitialSessions(): Record<string, WorkspaceStructuredSessionState> {
-  const persisted = savedQueues.getState().value;
-  const sessions: Record<string, WorkspaceStructuredSessionState> = {};
-  for (const [conversationId, queue] of Object.entries(persisted)) {
-    if (!queue.length) continue;
-    sessions[conversationId] = {
-      ...emptySession(conversationId),
-      queue: [...queue],
-    };
-  }
-  return sessions;
-}
+export const makeSessionItemId = (prefix: string) => `${prefix}_${crypto.randomUUID()}`;
 
-export function makeSessionItemId(prefix: string): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `${prefix}_${crypto.randomUUID()}`;
-  }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
+const emptySession = (conversationId: string): WorkspaceStructuredSessionState => ({
+  conversationId,
+  runs: [],
+  activeRunId: null,
+  activeTurnSettings: null,
+  queue: [],
+  pendingSettingsWarning: null,
+  error: null,
+});
 
-function emptySession(conversationId: string): WorkspaceStructuredSessionState {
-  return {
-    conversationId,
-    runs: [],
-    activeRunId: null,
-    activeTurnSettings: null,
-    queue: [],
-    pendingSettingsWarning: null,
-    error: null,
-  };
+const initialSessions = () =>
+  Object.fromEntries(
+    Object.entries(savedQueues.getState().value)
+      .filter(([, queue]) => queue.length)
+      .map(([id, queue]) => [id, { ...emptySession(id), queue: [...queue] }]),
+  );
+
+const endedRun = { activeRunId: null, activeTurnSettings: null };
+
+/** The event with more of the same text in it, when `payload` only goes on with what it says. */
+function continued(
+  last: StructuredRunEvent | undefined,
+  kind: string,
+  payload: Record<string, unknown>,
+): StructuredRunEvent | undefined {
+  if (
+    !last ||
+    last.kind !== kind ||
+    (kind !== "text_delta" && kind !== "reasoning_delta") ||
+    (kind === "reasoning_delta" && last.payload.item_id !== payload.item_id) ||
+    typeof last.payload.delta !== "string" ||
+    typeof payload.delta !== "string"
+  )
+    return undefined;
+  return { ...last, payload: { ...last.payload, delta: last.payload.delta + payload.delta } };
 }
 
 export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSessionStore>(
-  (set, get) => ({
-    sessions: hydrateInitialSessions(),
-
-    startRun(conversationId, run, turnSettings) {
-      const nowIso = run.created_at ?? new Date().toISOString();
-      const acceptedEvent: StructuredRunEvent = {
-        run_id: run.id,
-        seq: 1,
-        kind: "accepted",
-        timestamp: nowIso,
-        payload: {},
-      };
-      const entry: WorkspaceStructuredRun = {
-        run: { ...run, created_at: nowIso },
-        events: [acceptedEvent],
-        nextSeq: 2,
-        status: "running",
-      };
+  (set, get) => {
+    type Session = WorkspaceStructuredSessionState;
+    /** Changes a conversation that is here. Nothing happens when `change` returns nothing. */
+    const change = (id: string, patch: (session: Session) => Partial<Session> | undefined) =>
       set((state) => {
-        const current = state.sessions[conversationId] ?? emptySession(conversationId);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              runs: [...current.runs, entry],
-              activeRunId: run.id,
-              activeTurnSettings:
-                turnSettings !== undefined ? turnSettings : current.activeTurnSettings,
-              error: null,
-            },
-          },
-        };
+        const session = state.sessions[id];
+        const next = session && patch(session);
+        return next ? { sessions: { ...state.sessions, [id]: { ...session, ...next } } } : state;
       });
-    },
-
-    setActiveTurnSettings(conversationId, settings) {
-      set((state) => {
-        const current = state.sessions[conversationId] ?? emptySession(conversationId);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              activeTurnSettings: settings,
-            },
-          },
-        };
+    /** Changes a conversation, or starts it. */
+    const put = (id: string, patch: (session: Session) => Partial<Session>) =>
+      set(({ sessions }) => {
+        const session = sessions[id] ?? emptySession(id);
+        return { sessions: { ...sessions, [id]: { ...session, ...patch(session) } } };
       });
-    },
+    /** Changes what waits in a conversation, and keeps it over a reload. */
+    const changeQueue = (
+      id: string,
+      next: (queue: PersonalQueuedPrompt[]) => PersonalQueuedPrompt[] | undefined,
+    ) => {
+      const session = get().sessions[id];
+      const queue = session && next(session.queue);
+      if (!queue) return;
+      change(id, () => ({ queue }));
+      persistConversationQueue(id, queue);
+    };
+    const changeItem = (
+      id: string,
+      matches: (item: PersonalQueuedPrompt) => boolean,
+      patch: Partial<PersonalQueuedPrompt>,
+    ) =>
+      changeQueue(id, (queue) =>
+        queue.some(matches)
+          ? queue.map((item) => (matches(item) ? { ...item, ...patch } : item))
+          : undefined,
+      );
+    const take = (id: string, matches: (item: PersonalQueuedPrompt) => boolean) => {
+      const taken = get().sessions[id]?.queue.find(matches);
+      if (taken) changeQueue(id, (queue) => queue.filter((item) => item.id !== taken.id));
+      return taken;
+    };
+    const ownItem = (itemId: string, ownerUserId: string) => (item: PersonalQueuedPrompt) =>
+      item.id === itemId && item.ownerUserId === ownerUserId;
 
-    rekeyRun(conversationId, fromRunId, toRunId) {
-      if (!fromRunId || !toRunId || fromRunId === toRunId) return;
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current) return state;
-        const runs = current.runs.map((entry) =>
-          entry.run.id === fromRunId
-            ? {
-                ...entry,
-                run: { ...entry.run, id: toRunId },
-                events: entry.events.map((ev) => ({ ...ev, run_id: toRunId })),
-              }
-            : entry,
-        );
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              runs,
-              activeRunId: current.activeRunId === fromRunId ? toRunId : current.activeRunId,
-            },
-          },
+    return {
+      sessions: initialSessions(),
+
+      startRun(conversationId, run, turnSettings) {
+        const createdAt = run.created_at ?? new Date().toISOString();
+        const entry: WorkspaceStructuredRun = {
+          run: { ...run, created_at: createdAt },
+          events: [{ run_id: run.id, seq: 1, kind: "accepted", timestamp: createdAt, payload: {} }],
+          nextSeq: 2,
+          status: "running",
         };
-      });
-    },
+        put(conversationId, (session) => ({
+          runs: [...session.runs, entry],
+          activeRunId: run.id,
+          activeTurnSettings:
+            turnSettings !== undefined ? turnSettings : session.activeTurnSettings,
+          error: null,
+        }));
+      },
 
-    appendEvent(conversationId, runId, kind, payload, opts) {
-      const timestamp = (opts?.at ? new Date(opts.at) : new Date()).toISOString();
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current) return state;
-        let matched = false;
-        const runs = current.runs.map((entry) => {
-          if (entry.run.id !== runId) return entry;
-          matched = true;
-          const last = entry.events[entry.events.length - 1];
-          const canCoalesceText =
-            kind === "text_delta" &&
-            !opts?.clearActive &&
-            typeof payload.delta === "string" &&
-            last?.kind === "text_delta" &&
-            typeof last.payload.delta === "string";
-          const canCoalesceReasoning =
-            kind === "reasoning_delta" &&
-            !opts?.clearActive &&
-            typeof payload.delta === "string" &&
-            last?.kind === "reasoning_delta" &&
-            typeof last.payload.delta === "string" &&
-            last.payload.item_id === payload.item_id;
-          if (canCoalesceText || canCoalesceReasoning) {
-            const merged: StructuredRunEvent = {
-              ...last,
-              timestamp,
-              payload: {
-                ...last.payload,
-                delta: (last.payload.delta as string) + (payload.delta as string),
-              },
-            };
-            const events = entry.events.slice(0, -1);
-            events.push(merged);
-            return {
-              ...entry,
-              events,
-              status: opts?.status ?? entry.status,
-            };
-          }
-          const event: StructuredRunEvent = {
-            run_id: runId,
-            seq: entry.nextSeq,
-            kind,
-            timestamp,
-            payload,
-          };
-          return {
+      setActiveTurnSettings: (conversationId, settings) =>
+        put(conversationId, () => ({ activeTurnSettings: settings })),
+
+      rekeyRun(conversationId, fromRunId, toRunId) {
+        if (!fromRunId || !toRunId || fromRunId === toRunId) return;
+        change(conversationId, ({ runs, activeRunId }) => ({
+          runs: runs.map((entry) =>
+            entry.run.id === fromRunId
+              ? {
+                  ...entry,
+                  run: { ...entry.run, id: toRunId },
+                  events: entry.events.map((event) => ({ ...event, run_id: toRunId })),
+                }
+              : entry,
+          ),
+          activeRunId: activeRunId === fromRunId ? toRunId : activeRunId,
+        }));
+      },
+
+      appendEvent(conversationId, runId, kind, payload, opts = {}) {
+        const timestamp = (opts.at ? new Date(opts.at) : new Date()).toISOString();
+        change(conversationId, (session) => {
+          const entry = session.runs.find(({ run }) => run.id === runId);
+          if (!entry) return undefined;
+          const more = continued(entry.events.at(-1), kind, payload);
+          const event = { run_id: runId, seq: entry.nextSeq, kind, timestamp, payload };
+          const next: WorkspaceStructuredRun = {
             ...entry,
-            events: [...entry.events, event],
-            nextSeq: entry.nextSeq + 1,
-            status: opts?.status ?? entry.status,
+            status: opts.status ?? entry.status,
+            ...(more
+              ? { events: [...entry.events.slice(0, -1), { ...more, timestamp }] }
+              : { events: [...entry.events, event], nextSeq: entry.nextSeq + 1 }),
           };
-        });
-        if (!matched) return state;
-        const clearingActive = Boolean(opts?.clearActive && current.activeRunId === runId);
-        const approvalDelta =
-          current.activeRunId === runId
-            ? kind === "approval_request"
-              ? 1
-              : kind === "approval_decision"
-                ? -1
-                : 0
-            : 0;
-        const nextPendingApprovals = clearingActive
-          ? 0
-          : Math.max(0, (current.pendingApprovals ?? 0) + approvalDelta);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              runs,
-              activeRunId: clearingActive ? null : current.activeRunId,
-              activeTurnSettings: clearingActive ? null : current.activeTurnSettings,
-              pendingApprovals: nextPendingApprovals,
-              error: opts?.error !== undefined ? opts.error : current.error,
-            },
-          },
-        };
-      });
-    },
-
-    enqueuePrompt(conversationId, text, ownerUserId, files, page, opts) {
-      const item: PersonalQueuedPrompt = {
-        id: makeSessionItemId("q"),
-        text: text.trim(),
-        ...(files?.length ? { files } : {}),
-        ...(page ? { page } : {}),
-        ownerUserId,
-        createdAt: Date.now(),
-        deliveryState: opts?.deliveryState ?? "queued",
-        ...(opts?.settings ? { settings: opts.settings } : {}),
-        ...(opts?.statusNote ? { statusNote: opts.statusNote } : {}),
-      };
-      let nextQueue: PersonalQueuedPrompt[] = [];
-      set((state) => {
-        const current = state.sessions[conversationId] ?? emptySession(conversationId);
-        nextQueue = [...current.queue, item];
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              queue: nextQueue,
-            },
-          },
-        };
-      });
-      persistConversationQueue(conversationId, nextQueue);
-      return item;
-    },
-
-    showWaiting(conversationId, waiting, { all } = {}) {
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current && !waiting.length) return state;
-        const session = current ?? emptySession(conversationId);
-        const byId = new Map(
-          session.queue.filter((item) => keptByHost(item) && !all).map((item) => [item.id, item]),
-        );
-        const steering = new Set(
-          session.queue.filter((item) => item.deliveryState === "steering").map(({ id }) => id),
-        );
-        for (const item of waiting)
-          byId.set(item.id, steering.has(item.id) ? { ...item, deliveryState: "steering" } : item);
-        const kept = [...byId.values()].sort((a, b) => a.position! - b.position!);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...session,
-              queue: [...kept, ...session.queue.filter((item) => !keptByHost(item))],
-            },
-          },
-        };
-      });
-    },
-
-    dropRun(conversationId, runId) {
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current?.runs.some(({ run }) => run.id === runId)) return state;
-        const isActive = current.activeRunId === runId;
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              runs: current.runs.filter(({ run }) => run.id !== runId),
-              activeRunId: isActive ? null : current.activeRunId,
-              activeTurnSettings: isActive ? null : current.activeTurnSettings,
-            },
-          },
-        };
-      });
-    },
-
-    setQueuedDeliveryState(conversationId, itemId, deliveryState, opts) {
-      let updatedQueue: PersonalQueuedPrompt[] | null = null;
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current) return state;
-        let matched = false;
-        const queue = current.queue.map((item) => {
-          if (item.id !== itemId) return item;
-          matched = true;
-          const nextNote =
-            opts?.statusNote === null
-              ? undefined
-              : opts?.statusNote !== undefined
-                ? opts.statusNote
-                : item.statusNote;
           return {
-            ...item,
-            deliveryState,
-            ...(nextNote ? { statusNote: nextNote } : { statusNote: undefined }),
+            runs: session.runs.map((item) => (item === entry ? next : item)),
+            error: opts.error !== undefined ? opts.error : session.error,
+            ...(opts.clearActive && session.activeRunId === runId ? endedRun : {}),
           };
         });
-        if (!matched) return state;
-        updatedQueue = queue;
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: { ...current, queue },
-          },
-        };
-      });
-      if (updatedQueue) persistConversationQueue(conversationId, updatedQueue);
-    },
+      },
 
-    setQueuedPromptSettings(conversationId, itemId, settings, ownerUserId) {
-      let updatedQueue: PersonalQueuedPrompt[] | null = null;
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current) return state;
-        let matched = false;
-        const queue = current.queue.map((item) => {
-          if (item.id !== itemId || item.ownerUserId !== ownerUserId) return item;
-          matched = true;
-          return {
-            ...item,
-            ...(settings ? { settings } : { settings: undefined }),
-          };
-        });
-        if (!matched) return state;
-        updatedQueue = queue;
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: { ...current, queue },
-          },
+      enqueuePrompt(conversationId, text, ownerUserId, files, page, opts) {
+        const item: PersonalQueuedPrompt = {
+          id: makeSessionItemId("q"),
+          text: text.trim(),
+          ...(files?.length ? { files } : {}),
+          ...(page ? { page } : {}),
+          ownerUserId,
+          createdAt: Date.now(),
+          deliveryState: opts?.deliveryState ?? "queued",
+          ...(opts?.settings ? { settings: opts.settings } : {}),
+          ...(opts?.statusNote ? { statusNote: opts.statusNote } : {}),
         };
-      });
-      if (updatedQueue) persistConversationQueue(conversationId, updatedQueue);
-    },
+        put(conversationId, () => ({}));
+        changeQueue(conversationId, (queue) => [...queue, item]);
+        return item;
+      },
 
-    reorderQueue(conversationId, itemId, targetIndex, ownerUserId) {
-      let updatedQueue: PersonalQueuedPrompt[] | null = null;
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current) return state;
-        const from = current.queue.findIndex(
-          (item) => item.id === itemId && item.ownerUserId === ownerUserId,
-        );
-        if (from < 0) return state;
-        const clamped = Math.max(0, Math.min(current.queue.length - 1, targetIndex));
-        if (from === clamped) return state;
-        const next = [...current.queue];
-        const [moved] = next.splice(from, 1);
-        if (!moved) return state;
-        next.splice(clamped, 0, moved);
-        updatedQueue = next;
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: { ...current, queue: next },
-          },
-        };
-      });
-      if (updatedQueue) persistConversationQueue(conversationId, updatedQueue);
-    },
-
-    editQueuedPrompt(conversationId, itemId, nextText, ownerUserId) {
-      const trimmed = nextText.trim();
-      if (!trimmed) return;
-      let updatedQueue: PersonalQueuedPrompt[] | null = null;
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current) return state;
-        let matched = false;
-        const queue = current.queue.map((item) => {
-          if (item.id !== itemId || item.ownerUserId !== ownerUserId) return item;
-          matched = true;
-          return { ...item, text: trimmed };
-        });
-        if (!matched) return state;
-        updatedQueue = queue;
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: { ...current, queue },
-          },
-        };
-      });
-      if (updatedQueue) persistConversationQueue(conversationId, updatedQueue);
-    },
-
-    cancelQueuedPrompt(conversationId, itemId, ownerUserId) {
-      let updatedQueue: PersonalQueuedPrompt[] | null = null;
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current) return state;
-        const queue = current.queue.filter(
-          (item) => !(item.id === itemId && item.ownerUserId === ownerUserId),
-        );
-        if (queue.length === current.queue.length) return state;
-        updatedQueue = queue;
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: { ...current, queue },
-          },
-        };
-      });
-      if (updatedQueue) persistConversationQueue(conversationId, updatedQueue);
-    },
-
-    takeQueuedPrompt(conversationId, itemId, ownerUserId) {
-      const current = get().sessions[conversationId];
-      if (!current) return undefined;
-      const item = current.queue.find(
-        (entry) => entry.id === itemId && entry.ownerUserId === ownerUserId,
-      );
-      if (!item) return undefined;
-      let updatedQueue: PersonalQueuedPrompt[] = [];
-      set((state) => {
-        const latest = state.sessions[conversationId];
-        if (!latest) return state;
-        updatedQueue = latest.queue.filter((q) => q.id !== item.id);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...latest,
-              queue: updatedQueue,
-            },
-          },
-        };
-      });
-      persistConversationQueue(conversationId, updatedQueue);
-      return item;
-    },
-
-    popNextQueuedPrompt(conversationId, ownerUserId) {
-      const current = get().sessions[conversationId];
-      if (!current) return undefined;
-      const idx = current.queue.findIndex(
-        (item) =>
-          !keptByHost(item) && item.ownerUserId === ownerUserId && item.deliveryState !== "sending",
-      );
-      if (idx < 0) return undefined;
-      const [item] = current.queue.slice(idx, idx + 1);
-      if (!item) return undefined;
-      let updatedQueue: PersonalQueuedPrompt[] = [];
-      set((state) => {
-        const latest = state.sessions[conversationId];
-        if (!latest) return state;
-        updatedQueue = latest.queue.filter((q) => q.id !== item.id);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...latest,
-              queue: updatedQueue,
-            },
-          },
-        };
-      });
-      persistConversationQueue(conversationId, updatedQueue);
-      return item;
-    },
-
-    setPendingSettingsWarning(conversationId, warning) {
-      set((state) => {
-        const current = state.sessions[conversationId] ?? emptySession(conversationId);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              pendingSettingsWarning: warning,
-            },
-          },
-        };
-      });
-    },
-
-    setError(conversationId, error) {
-      set((state) => {
-        const current = state.sessions[conversationId] ?? emptySession(conversationId);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: { ...current, error },
-          },
-        };
-      });
-    },
-
-    showSaved(conversationId, turns, { hasOlder, newer, live } = {}) {
-      set((state) => {
-        const current = state.sessions[conversationId] ?? emptySession(conversationId);
-        const runs = newer
-          ? withSavedTurns(current.runs, turns)
-          : withSavedTurns(turns, current.runs);
-        const last = runs.at(-1);
-        const active = live ? last?.run.id : current.activeRunId;
-        const activeTurn = runs.find((turn) => turn.run.id === active);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              runs,
-              activeRunId: activeTurn && !turnIsOver(activeTurn.status) ? activeTurn.run.id : null,
-              hasOlder: hasOlder ?? current.hasOlder,
-            },
-          },
-        };
-      });
-    },
-
-    adoptConversation(fromConversationId, toConversationId) {
-      if (!fromConversationId || !toConversationId || fromConversationId === toConversationId)
-        return;
-      const adopted: { queue: PersonalQueuedPrompt[] | null } = { queue: null };
-      set((state) => {
-        const source = state.sessions[fromConversationId];
-        if (!source) return state;
-        const target = state.sessions[toConversationId];
-        const next = { ...state.sessions };
-        delete next[fromConversationId];
-        if (!target) {
-          adopted.queue = source.queue;
-          next[toConversationId] = {
-            ...source,
-            conversationId: toConversationId,
-          };
-        } else {
-          const existingIds = new Set(target.runs.map((r) => r.run.id));
-          const mergedRuns = withSavedTurns(
-            target.runs,
-            source.runs.filter((r) => !existingIds.has(r.run.id)),
+      showWaiting(conversationId, waiting, { all } = {}) {
+        if (!waiting.length && !get().sessions[conversationId]) return;
+        put(conversationId, ({ queue }) => {
+          const byId = new Map(
+            queue.filter((item) => keptByHost(item) && !all).map((item) => [item.id, item]),
           );
-          const existingQueueIds = new Set(target.queue.map((q) => q.id));
-          const mergedQueue = [
-            ...source.queue.filter((q) => !existingQueueIds.has(q.id)),
-            ...target.queue,
-          ];
-          adopted.queue = mergedQueue;
-          next[toConversationId] = {
-            ...target,
-            runs: mergedRuns,
-            activeRunId: target.activeRunId ?? source.activeRunId,
-            activeTurnSettings: target.activeTurnSettings ?? source.activeTurnSettings,
-            queue: mergedQueue,
-            pendingSettingsWarning: target.pendingSettingsWarning ?? source.pendingSettingsWarning,
-            error: target.error ?? source.error,
-          };
-        }
-        return { sessions: next };
-      });
-      if (adopted.queue !== null) {
-        const finalQueue: PersonalQueuedPrompt[] = adopted.queue;
-        savedQueues.getState().set((current) => {
-          const next = { ...current };
-          delete next[fromConversationId];
-          const own = finalQueue.filter((item) => !keptByHost(item));
-          if (own.length) next[toConversationId] = own.map(toPersistedItem);
-          else delete next[toConversationId];
-          return prunePersistedQueues(next);
+          const steering = new Set(
+            queue.filter((item) => item.deliveryState === "steering").map(({ id }) => id),
+          );
+          for (const item of waiting)
+            byId.set(
+              item.id,
+              steering.has(item.id) ? { ...item, deliveryState: "steering" } : item,
+            );
+          const kept = [...byId.values()].sort((a, b) => a.position! - b.position!);
+          return { queue: [...kept, ...queue.filter((item) => !keptByHost(item))] };
         });
-      }
-    },
+      },
 
-    resetSession(conversationId) {
-      const current = get().sessions[conversationId];
-      if (current?.activeRunId) runStreamedLength.delete(current.activeRunId);
-      set((state) => {
-        const next = { ...state.sessions };
-        delete next[conversationId];
-        return { sessions: next };
-      });
-      persistConversationQueue(conversationId, []);
-    },
+      dropRun(conversationId, runId) {
+        change(conversationId, ({ runs, activeRunId }) =>
+          runs.some(({ run }) => run.id === runId)
+            ? {
+                runs: runs.filter(({ run }) => run.id !== runId),
+                ...(activeRunId === runId ? endedRun : {}),
+              }
+            : undefined,
+        );
+      },
 
-    resetAll() {
-      runStreamedLength.clear();
-      set({ sessions: {} });
-      savedQueues.getState().set({});
-    },
-  }),
+      setQueuedDeliveryState(conversationId, itemId, deliveryState, opts) {
+        const note = opts?.statusNote;
+        changeItem(conversationId, (item) => item.id === itemId, {
+          deliveryState,
+          ...(note === undefined ? {} : { statusNote: note || undefined }),
+        });
+      },
+
+      setQueuedPromptSettings: (conversationId, itemId, settings, ownerUserId) =>
+        changeItem(conversationId, ownItem(itemId, ownerUserId), { settings }),
+
+      reorderQueue(conversationId, itemId, targetIndex, ownerUserId) {
+        changeQueue(conversationId, (queue) => {
+          const from = queue.findIndex(ownItem(itemId, ownerUserId));
+          const to = Math.max(0, Math.min(queue.length - 1, targetIndex));
+          if (from < 0 || from === to) return undefined;
+          const next = [...queue];
+          next.splice(to, 0, ...next.splice(from, 1));
+          return next;
+        });
+      },
+
+      editQueuedPrompt(conversationId, itemId, nextText, ownerUserId) {
+        const text = nextText.trim();
+        if (text) changeItem(conversationId, ownItem(itemId, ownerUserId), { text });
+      },
+
+      cancelQueuedPrompt(conversationId, itemId, ownerUserId) {
+        take(conversationId, ownItem(itemId, ownerUserId));
+      },
+
+      takeQueuedPrompt: (conversationId, itemId, ownerUserId) =>
+        take(conversationId, ownItem(itemId, ownerUserId)),
+
+      popNextQueuedPrompt: (conversationId, ownerUserId) =>
+        take(
+          conversationId,
+          (item) =>
+            !keptByHost(item) &&
+            item.ownerUserId === ownerUserId &&
+            item.deliveryState !== "sending",
+        ),
+
+      setPendingSettingsWarning: (conversationId, pendingSettingsWarning) =>
+        put(conversationId, () => ({ pendingSettingsWarning })),
+
+      showSaved(conversationId, turns, { hasOlder, newer, live } = {}) {
+        put(conversationId, (session) => {
+          const runs = newer
+            ? withSavedTurns(session.runs, turns)
+            : withSavedTurns(turns, session.runs);
+          const active = live ? runs.at(-1)?.run.id : session.activeRunId;
+          const activeTurn = runs.find((turn) => turn.run.id === active);
+          return {
+            runs,
+            activeRunId: activeTurn && !turnIsOver(activeTurn.status) ? activeTurn.run.id : null,
+            hasOlder: hasOlder ?? session.hasOlder,
+          };
+        });
+      },
+
+      adoptConversation(fromConversationId, toConversationId) {
+        const { [fromConversationId]: source, ...sessions } = get().sessions;
+        if (!source || !toConversationId || fromConversationId === toConversationId) return;
+        const target = sessions[toConversationId] ?? emptySession(toConversationId);
+        const inTarget = new Set(target.queue.map(({ id }) => id));
+        const queue = [...source.queue.filter(({ id }) => !inTarget.has(id)), ...target.queue];
+        set({
+          sessions: {
+            ...sessions,
+            [toConversationId]: {
+              ...source,
+              ...target,
+              runs: withSavedTurns(source.runs, target.runs),
+              activeRunId: target.activeRunId ?? source.activeRunId,
+              activeTurnSettings: target.activeTurnSettings ?? source.activeTurnSettings,
+              queue,
+              pendingSettingsWarning:
+                target.pendingSettingsWarning ?? source.pendingSettingsWarning,
+              error: target.error ?? source.error,
+            },
+          },
+        });
+        persistConversationQueue(fromConversationId, []);
+        persistConversationQueue(toConversationId, queue);
+      },
+
+      resetSession(conversationId) {
+        const { [conversationId]: session, ...sessions } = get().sessions;
+        if (session?.activeRunId) runStreamedLength.delete(session.activeRunId);
+        set({ sessions });
+        persistConversationQueue(conversationId, []);
+      },
+
+      resetAll() {
+        runStreamedLength.clear();
+        set({ sessions: {} });
+        savedQueues.getState().set({});
+      },
+    };
+  },
 );
 
 // Merge asynchronously loaded native device-setting queues (SQLite / multi-window updates)

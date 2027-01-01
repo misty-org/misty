@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { DesktopSettingsRow as Row } from "@features/settings";
 import { directAppsAPI } from "@api/directApps";
@@ -12,26 +12,18 @@ import {
   notify,
   useNotice,
 } from "@misty-ui/desktop";
-import { mcpAPI } from "./api";
-import { copy } from "./copy";
 import { errorMessageOf } from "./errorMessage";
-import type { McpConfigEntry, McpDeleteTarget, McpProbePlan } from "./types";
+import type { McpDeleteTarget } from "./types";
 import { useMcpInventory } from "./useMcpInventory";
 import { useMcpProbes } from "./useMcpProbes";
 import { McpCliServerRow } from "./McpCliServerRow";
 import { McpManagedServerRow } from "./McpManagedServerRow";
-import { McpProbeConfirmDialog } from "./McpProbeConfirmDialog";
 import { McpSecretDialog } from "./McpSecretDialog";
 import { McpServerFormDialog } from "./McpServerFormDialog";
 import {
   setOnePasswordAccount,
   useOnePasswordAccount,
 } from "@features/agents/engine-config/onepasswordAccount";
-
-interface WorkspaceProbeConfirm {
-  entry: McpConfigEntry;
-  plan: McpProbePlan;
-}
 
 export function McpServersSection({
   addOpenExternal,
@@ -44,7 +36,6 @@ export function McpServersSection({
   const [internalAddOpen, setInternalAddOpen] = useState(false);
   const [editEntryId, setEditEntryId] = useState<string | null>(null);
   const [checkingAll, setCheckingAll] = useState(false);
-  const [workspaceConfirm, setWorkspaceConfirm] = useState<WorkspaceProbeConfirm | null>(null);
   const [pendingDelete, setPendingDelete] = useState<McpDeleteTarget | null>(null);
 
   const addOpen = addOpenExternal ?? internalAddOpen;
@@ -65,36 +56,16 @@ export function McpServersSection({
     setManagedEnabled,
     saveServer,
     deleteServer,
-    probeTools,
     setToolEnabled,
     pendingId,
-  } = useMcpInventory(null);
+  } = useMcpInventory();
   const errorMessage = error
     ? errorMessageOf(error, "Check your CLI configuration and try again.")
     : "";
   useNotice(Boolean(errorMessage && inventory), { message: errorMessage, tone: "error" });
-  const savedOnePasswordAccount = useOnePasswordAccount("default");
-  const probes = useMcpProbes(probeTools);
+  const savedOnePasswordAccount = useOnePasswordAccount();
+  const probes = useMcpProbes();
   const { runProbe } = probes;
-
-  const requestCliProbe = useCallback(
-    async (entry: McpConfigEntry) => {
-      if (entry.workspaceFile) {
-        try {
-          const plan = await mcpAPI.probePlan(entry, null);
-          setWorkspaceConfirm({ entry, plan });
-        } catch (cause) {
-          notify({
-            tone: "error",
-            message: errorMessageOf(cause, copy.probeConfirmUnavailable),
-          });
-        }
-        return;
-      }
-      await runProbe(entry.id);
-    },
-    [runProbe],
-  );
 
   if (!native) return null;
   if (loading && !inventory) return <PaneLoading label="MCP servers" inline />;
@@ -120,7 +91,7 @@ export function McpServersSection({
         if (server.enabled) jobs.push(runProbe(server.entryId));
       }
       for (const entry of cliEntries) {
-        if (entry.enabled && !entry.workspaceFile) {
+        if (entry.enabled) {
           jobs.push(runProbe(entry.id));
         }
       }
@@ -173,7 +144,7 @@ export function McpServersSection({
         }
       >
         {savedOnePasswordAccount ? (
-          <Button variant="quiet" size="sm" onClick={() => setOnePasswordAccount("default", null)}>
+          <Button variant="quiet" size="sm" onClick={() => setOnePasswordAccount(null)}>
             Clear saved account
           </Button>
         ) : null}
@@ -213,7 +184,7 @@ export function McpServersSection({
           probes={probes}
           disabledTools={disabledToolsByServer[entry.id] ?? []}
           pending={pendingId === entry.id}
-          onProbe={() => void requestCliProbe(entry)}
+          onProbe={() => void runProbe(entry.id)}
           onSignIn={(url, name) => void handleOAuthTrigger(url, name)}
           onEdit={setEditEntryId}
           onRemove={setPendingDelete}
@@ -225,7 +196,6 @@ export function McpServersSection({
       {secret ? (
         <McpSecretDialog
           inventory={inventory}
-          scope="default"
           onClose={() => setSecret(false)}
           onAdded={() => {
             setSecret(false);
@@ -237,7 +207,6 @@ export function McpServersSection({
       {addOpen || editEntryId ? (
         <McpServerFormDialog
           editEntryId={editEntryId}
-          workspace={null}
           onClose={() => {
             setAddOpen(false);
             setEditEntryId(null);
@@ -274,17 +243,6 @@ export function McpServersSection({
         }}
       />
 
-      <McpProbeConfirmDialog
-        plan={workspaceConfirm?.plan ?? null}
-        onClose={() => setWorkspaceConfirm(null)}
-        onConfirm={() => {
-          if (!workspaceConfirm) return;
-          const { entry, plan } = workspaceConfirm;
-          setWorkspaceConfirm(null);
-          probes.expand(entry.id);
-          void runProbe(entry.id, plan.fingerprint);
-        }}
-      />
     </>
   );
 }

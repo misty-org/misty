@@ -29,7 +29,7 @@ const realRect = Element.prototype.getBoundingClientRect;
 
 function show(side: "left" | "right" = "left") {
   return render(
-    <SidebarDrawer side={side} gridColumn={1} footer={<span>Profile</span>}>
+    <SidebarDrawer side={side} gridColumn={1}>
       <span>Sidebar rows</span>
     </SidebarDrawer>,
   );
@@ -51,9 +51,7 @@ beforeEach(() => {
   for (const fn of [native.suspended, native.modernStyle, native.lights]) fn.mockClear();
   Element.prototype.getBoundingClientRect = function () {
     if (this.hasAttribute("data-rail-slot")) return { ...box, right: 48, width: 48 } as DOMRect;
-    return (
-      this.hasAttribute("data-sidebar-hidden") ? { ...box, top: 730, height: 70 } : box
-    ) as DOMRect;
+    return box as DOMRect;
   };
   HTMLElement.prototype.setPointerCapture = () => undefined;
   useSidebarCollapsedStore.setState({ collapsed: false });
@@ -76,7 +74,6 @@ describe("the sidebar drawer", () => {
           side={side}
           gridColumn={1}
           rail={<button>Modes</button>}
-          footer={<span>Profile</span>}
         >
           <span>Sidebar rows</span>
         </SidebarDrawer>
@@ -93,34 +90,26 @@ describe("the sidebar drawer", () => {
       expect(screen.getByRole("separator", { name: "Resize sidebar" })).toBeTruthy();
     },
   );
-  it("shows the sidebar and its footer while open", () => {
+  it("shows the sidebar while open", () => {
     const { container } = show();
     expect(screen.getByText("Sidebar rows")).toBeTruthy();
-    expect(screen.getByText("Profile")).toBeTruthy();
     expect(drawer(container).dataset.collapsed).toBeUndefined();
     expect(screen.getByRole("separator", { name: "Resize sidebar" })).toBeTruthy();
   });
 
   it.each(["left", "right"] as const)(
-    "keeps the %s profile available through collapse and peek",
+    "peeks from the %s edge while collapsed",
     (side) => {
       const { container } = show(side);
-      const profile = screen.getByText("Profile");
       act(() => useSidebarCollapsedStore.setState({ collapsed: true }));
       expect(screen.getByText("Sidebar rows").closest("[inert]")).not.toBeNull();
-      expect(profile.closest('[inert], [aria-hidden="true"], .invisible')).toBeNull();
       const edge = side === "left" ? 3 : 297;
-      pointer(edge, 760);
-      expect(drawer(container).dataset.revealed).toBeUndefined();
       pointer(edge);
       expect(drawer(container).dataset.revealed).toBe("true");
       pointer(600);
       act(() => void vi.advanceTimersByTime(200));
       expect(drawer(container).dataset.revealed).toBeUndefined();
-      expect(screen.getByText("Profile")).toBe(profile);
-      expect(profile.closest('[inert], [aria-hidden="true"], .invisible')).toBeNull();
       act(() => useSidebarCollapsedStore.setState({ collapsed: false }));
-      expect(screen.getByText("Profile")).toBe(profile);
     },
   );
 

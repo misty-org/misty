@@ -21,7 +21,6 @@ export type CalendarTaskDates = Required<Pick<CalendarTask, "due">> & Pick<Calen
 export interface CalendarPageProps {
   /** The page's own rows, over the calendar. */
   toolbar?: ReactNode[];
-  toolbarLine?: boolean;
   /** The place in the page's sidebar header for the search box. */
   sidebarHeaderSlot?: HTMLElement | null;
   /** The place in the page's sidebar for the month, the calendars and what is still to plan. */

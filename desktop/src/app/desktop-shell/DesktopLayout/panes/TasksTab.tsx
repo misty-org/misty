@@ -26,7 +26,6 @@ export function TasksTab({
   return (
     <UnifiedTasksPage
       space={space}
-      externalSidebar
       onOpenInBuild={desktop ? (checkout) => void openCheckoutChanges(owner, checkout) : undefined}
       workspaceFor={desktop ? taskWorkspaceActions(owner, threads, catalog) : undefined}
       startRepositoryWorkspace={desktop ? repositoryWorkspaceActions(owner) : undefined}

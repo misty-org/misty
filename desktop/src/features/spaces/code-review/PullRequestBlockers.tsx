@@ -15,7 +15,6 @@ import {
   buildBlockerPrompt,
   derivePullRequestBlockers,
   type PullRequestBlocker,
-  type PullRequestBlockerThread,
 } from "@misty/core/git/prBlockers";
 import {
   isAPISessionTransitioning,
@@ -75,7 +74,6 @@ export function PullRequestBlockers({
   repoLabel,
   checkout,
   spaceId,
-  threads,
   disabled,
   onActive,
 }: {
@@ -83,7 +81,6 @@ export function PullRequestBlockers({
   repoLabel: string;
   checkout?: string;
   spaceId?: string;
-  threads?: readonly PullRequestBlockerThread[];
   disabled: boolean;
   onActive(active: boolean): void;
 }) {
@@ -91,7 +88,7 @@ export function PullRequestBlockers({
   const [pending, setPending] = useState<PendingDraft>();
   const live = useRef(false);
 
-  const summary = useMemo(() => derivePullRequestBlockers(pr, threads), [pr, threads]);
+  const summary = useMemo(() => derivePullRequestBlockers(pr), [pr]);
   const canDraft = Boolean(workDraftPort.maybe());
 
   useLayoutEffect(() => {

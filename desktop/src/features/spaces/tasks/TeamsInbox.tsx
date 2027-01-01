@@ -1,11 +1,14 @@
-import { EmptyState, ToolSuspense } from "@misty-ui/desktop";
+import { EmptyState, ToolSuspense, lazyTool } from "@misty-ui/desktop";
 import { useAuth } from "@features/account";
-import { projectRepositoryPort } from "@features/spaces/code-review/projectPorts";
 import { useProjectRepositoryStore } from "@features/spaces/code-review/projectRepositoryStore";
 import { ProjectRepositorySurface } from "@features/spaces/code-review/ProjectRepositorySurface";
 import type { SpaceName } from "./TeamOptions";
 import type { StartRepositoryWorkspace } from "@features/spaces/code-review/ProjectRepositoryViews";
 import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
+
+const Inbox = lazyTool(async () => ({
+  default: (await import("./trackers/TrackerInbox")).WorkbenchTrackerInbox,
+}));
 
 /** The issues or the pull requests of every team with a repository. */
 export function TeamsInbox({
@@ -33,8 +36,7 @@ export function TeamsInbox({
   const linked = teams.filter(
     (team) => team.space_id === space?.id && (team.repository_url || folders[team.id]),
   );
-  const Inbox = projectRepositoryPort.maybe()?.Inbox;
-  if (!Inbox || !space || !linked.length)
+  if (!space || !linked.length)
     return (
       <EmptyState
         title={source === "prs" ? "No pull requests" : "No issues"}

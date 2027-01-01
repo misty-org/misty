@@ -41,7 +41,6 @@ export const MANUAL_WAIT_PRESETS: readonly WaitDurationOption[] = [
 export interface PersistedLimitWait {
   id: string;
   conversationId: string;
-  account: string;
   /** Prompt held to be dispatched once `Date.now() >= resetAtMs`. */
   prompt: string;
   /** Engine/model/profile parked on for this wait. */
@@ -77,104 +76,71 @@ const DEFAULT_LIMIT_WAITS: LimitWaitStoreData = {
   waitHere: {},
 };
 
-function cleanString(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
+const recordOf = (raw: unknown): Record<string, unknown> =>
+  raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
+const trimmed = (value: unknown): string => textOf(value).trim();
+const isNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
 
 function normalizeWait(raw: unknown): PersistedLimitWait | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const item = raw as Record<string, unknown>;
-  const id = cleanString(item.id).trim();
-  const conversationId = cleanString(item.conversationId).trim();
-  const prompt = cleanString(item.prompt).trim();
-  const engine = cleanString(item.engine).trim();
-  const createdAtMs =
-    typeof item.createdAtMs === "number" && Number.isFinite(item.createdAtMs)
-      ? item.createdAtMs
-      : Date.now();
-  const resetAtMs =
-    typeof item.resetAtMs === "number" && Number.isFinite(item.resetAtMs) ? item.resetAtMs : 0;
+  const item = recordOf(raw);
+  const id = trimmed(item.id);
+  const conversationId = trimmed(item.conversationId);
+  const prompt = trimmed(item.prompt);
+  const engine = trimmed(item.engine);
+  const createdAtMs = isNumber(item.createdAtMs) ? item.createdAtMs : Date.now();
+  const resetAtMs = isNumber(item.resetAtMs) ? item.resetAtMs : 0;
   if (!id || !conversationId || !prompt || !engine || resetAtMs <= 0) return undefined;
-  const clampedReset = Math.min(resetAtMs, createdAtMs + MAX_LIMIT_WAIT_MS);
   return {
     id,
     conversationId,
-    account: cleanString(item.account),
     prompt,
     engine,
-    engineLabel: cleanString(item.engineLabel) || engine,
-    model: cleanString(item.model),
-    effort: cleanString(item.effort),
-    profileId:
-      typeof item.profileId === "string" && item.profileId.trim() ? item.profileId.trim() : null,
-    profileLabel: cleanString(item.profileLabel) || "Local sign-in",
-    hostId: cleanString(item.hostId) || "local",
-    failedRunId:
-      typeof item.failedRunId === "string" && item.failedRunId.trim()
-        ? item.failedRunId.trim()
-        : undefined,
-    reason: cleanString(item.reason) || "Usage limit reached",
+    engineLabel: textOf(item.engineLabel) || engine,
+    model: textOf(item.model),
+    effort: textOf(item.effort),
+    profileId: trimmed(item.profileId) || null,
+    profileLabel: textOf(item.profileLabel) || "Local sign-in",
+    hostId: textOf(item.hostId) || "local",
+    failedRunId: trimmed(item.failedRunId) || undefined,
+    reason: textOf(item.reason) || "Usage limit reached",
     createdAtMs,
-    resetAtMs: clampedReset,
+    resetAtMs: Math.min(resetAtMs, createdAtMs + MAX_LIMIT_WAIT_MS),
   };
 }
 
 function normalizeStore(raw: unknown): LimitWaitStoreData {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return DEFAULT_LIMIT_WAITS;
-  const source = raw as Record<string, unknown>;
+  const source = recordOf(raw);
   const waits: Record<string, PersistedLimitWait> = {};
-  if (source.waits && typeof source.waits === "object" && !Array.isArray(source.waits)) {
-    const entries = Object.entries(source.waits as Record<string, unknown>).slice(
-      -MAX_WAIT_ENTRIES,
-    );
-    for (const [key, value] of entries) {
-      const normalized = normalizeWait(value);
-      if (normalized) waits[key] = normalized;
-    }
+  for (const [key, value] of Object.entries(recordOf(source.waits)).slice(-MAX_WAIT_ENTRIES)) {
+    const wait = normalizeWait(value);
+    if (wait) waits[key] = wait;
   }
-  const waitHere: Record<string, boolean> = {};
-  if (source.waitHere && typeof source.waitHere === "object" && !Array.isArray(source.waitHere)) {
-    const entries = Object.entries(source.waitHere as Record<string, unknown>).slice(
-      -MAX_WAIT_HERE_ENTRIES,
-    );
-    for (const [key, value] of entries) {
-      if (typeof key === "string" && key.trim() && value === true) {
-        waitHere[key] = true;
-      }
-    }
-  }
+  const waitHere = Object.fromEntries(
+    Object.entries(recordOf(source.waitHere))
+      .slice(-MAX_WAIT_HERE_ENTRIES)
+      .filter(([key, value]) => key.trim() && value === true),
+  ) as Record<string, boolean>;
   return { version: 1, waits, waitHere };
 }
 
-export const useLimitWaitSetting = createDeviceSetting<LimitWaitStoreData>({
+const useLimitWaitSetting = createDeviceSetting<LimitWaitStoreData>({
   scope: "shell.limit-waits.v1",
   defaults: DEFAULT_LIMIT_WAITS,
   normalize: normalizeStore,
 });
-
-function makeWaitId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `wait-${crypto.randomUUID()}`;
-  }
-  return `wait-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
 
 export function clampWaitDurationMs(ms: number): number {
   if (!Number.isFinite(ms) || ms <= 0) return DEFAULT_MAX_LIMIT_WAIT_MS;
   return Math.max(MIN_AUTO_WAIT_CAP_MS, Math.min(MAX_LIMIT_WAIT_MS, Math.round(ms)));
 }
 
-export function useLimitWait(conversationId: string | undefined): PersistedLimitWait | undefined {
-  return useLimitWaitSetting((state) =>
-    conversationId ? state.value.waits[conversationId] : undefined,
-  );
-}
+export const useLimitWait = (conversationId: string): PersistedLimitWait | undefined =>
+  useLimitWaitSetting((state) => state.value.waits[conversationId]);
 
-export function useWaitItOutHere(conversationId: string | undefined): boolean {
-  return useLimitWaitSetting((state) =>
-    conversationId ? state.value.waitHere[conversationId] === true : false,
-  );
-}
+export const useWaitItOutHere = (conversationId: string): boolean =>
+  useLimitWaitSetting((state) => state.value.waitHere[conversationId] === true);
 
 export function setWaitItOutHere(conversationId: string, enabled: boolean): void {
   if (!conversationId) return;
@@ -187,19 +153,17 @@ export function setWaitItOutHere(conversationId: string, enabled: boolean): void
 }
 
 export function scheduleLimitWait(
-  input: Omit<PersistedLimitWait, "id" | "createdAtMs"> & { createdAtMs?: number },
+  input: Omit<PersistedLimitWait, "id" | "createdAtMs">,
 ): PersistedLimitWait {
-  const now = input.createdAtMs ?? Date.now();
+  const now = Date.now();
   const minResetAt = now + 5_000;
   const maxResetAt = now + MAX_LIMIT_WAIT_MS;
   const clampedResetAt = Math.max(minResetAt, Math.min(maxResetAt, Math.round(input.resetAtMs)));
   const entry: PersistedLimitWait = {
     ...input,
-    id: makeWaitId(),
+    id: `wait-${crypto.randomUUID()}`,
     createdAtMs: now,
     resetAtMs: clampedResetAt,
-    hostId: input.hostId || "local",
-    profileLabel: input.profileLabel || "Local sign-in",
     reason: input.reason || "Usage limit reached",
   };
   useLimitWaitSetting.getState().set((current) => {
@@ -213,37 +177,20 @@ export function scheduleLimitWait(
   return entry;
 }
 
-export function cancelLimitWait(conversationId: string): PersistedLimitWait | undefined {
-  if (!conversationId) return undefined;
-  const existing = useLimitWaitSetting.getState().value.waits[conversationId];
-  if (!existing) return undefined;
-  useLimitWaitSetting.getState().set((current) => {
-    if (!current.waits[conversationId]) return current;
-    const nextWaits = { ...current.waits };
-    delete nextWaits[conversationId];
-    return { ...current, waits: nextWaits };
-  });
-  return existing;
-}
-
 /**
- * Atomically claims and removes a persisted wait before dispatching its held prompt so duplicate
- * timers or sibling windows cannot send the same prompt twice.
+ * Takes a chat's wait out, all of it or none. Whoever gets it back is the only one who may send its
+ * prompt, so two timers or two windows can't send it twice. With `expectedId`, only that wait.
  */
-export function consumeLimitWait(
+export function takeLimitWait(
   conversationId: string,
   expectedId?: string,
 ): PersistedLimitWait | undefined {
-  if (!conversationId) return undefined;
   const existing = useLimitWaitSetting.getState().value.waits[conversationId];
-  if (!existing) return undefined;
-  if (expectedId && existing.id !== expectedId) return undefined;
+  if (!existing || (expectedId && existing.id !== expectedId)) return undefined;
   useLimitWaitSetting.getState().set((current) => {
-    const stored = current.waits[conversationId];
+    const { [conversationId]: stored, ...waits } = current.waits;
     if (!stored || (expectedId && stored.id !== expectedId)) return current;
-    const nextWaits = { ...current.waits };
-    delete nextWaits[conversationId];
-    return { ...current, waits: nextWaits };
+    return { ...current, waits };
   });
   return existing;
 }
@@ -251,16 +198,10 @@ export function consumeLimitWait(
 export function formatWaitCapLabel(ms: number): string {
   const exact = AUTO_WAIT_CAP_OPTIONS.find((item) => item.ms === ms);
   if (exact) return exact.label;
-  if (ms >= DAY_MS) {
-    const days = Math.round(ms / DAY_MS);
-    return days === 1 ? "1 day" : `${days} days`;
-  }
-  if (ms >= HOUR_MS) {
-    const hours = Math.round(ms / HOUR_MS);
-    return hours === 1 ? "1 hour" : `${hours} hours`;
-  }
-  const minutes = Math.max(1, Math.round(ms / MINUTE_MS));
-  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  const counted = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`;
+  if (ms >= DAY_MS) return counted(Math.round(ms / DAY_MS), "day");
+  if (ms >= HOUR_MS) return counted(Math.round(ms / HOUR_MS), "hour");
+  return counted(Math.max(1, Math.round(ms / MINUTE_MS)), "minute");
 }
 
 export function formatCountdownDuration(ms: number): string {

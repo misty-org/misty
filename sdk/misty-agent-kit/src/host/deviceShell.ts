@@ -1,3 +1,4 @@
+import { fromBase64 } from "@misty/core/text/base64";
 import {
   hostAttachTerminal,
   hostTerminalClose,
@@ -44,7 +45,7 @@ function snapshotReader(interrupt: () => void) {
     const limit = split ? snapshotChunk : maxSnapshotBytes;
     if (typeof data !== "string" || data.length > Math.ceil(limit / 3) * 4)
       throw new Error(disconnected);
-    const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0));
+    const bytes = fromBase64(data);
     if (bytes.length > limit) throw new Error(disconnected);
     if (!split) {
       if (frame) throw new Error(disconnected);

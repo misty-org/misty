@@ -22,7 +22,7 @@ vi.mock("@features/spaces", () => ({
 vi.mock("@features/account", () => ({
   useUserStore: { getState: () => ({ me: { second_factor: spaces.secondFactor } }) },
 }));
-vi.mock("@app/shell/shellNavigationPort", () => ({ shellSwitchSpace: spaces.switchTo }));
+vi.mock("@app/windows", () => ({ switchSpaceWindow: spaces.switchTo }));
 
 const { SpaceInvitations } = await import("@features/spaces/components/SpaceInvitations");
 

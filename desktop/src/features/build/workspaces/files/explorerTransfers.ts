@@ -1,5 +1,4 @@
 export interface DropTransferInput {
-  paths?: readonly string[];
   uriList?: string;
   filePaths?: readonly string[];
 }
@@ -8,7 +7,6 @@ export interface CrossCheckoutTransferPlanItem {
   from: string;
   to: string;
   mode: "copy" | "move";
-  conflict: boolean;
 }
 
 const CONTROL_CHARS = /[\p{Cc}]/u;
@@ -46,8 +44,8 @@ function decodeFileUri(uri: string): string | null {
 }
 
 /**
- * Extracts and deduplicates safe absolute OS paths from Tauri drop events,
- * `text/uri-list` payloads, or File objects with native `.path` properties.
+ * Extracts and deduplicates safe absolute OS paths from `text/uri-list`
+ * payloads or File objects with native `.path` properties.
  */
 export function extractDroppedFilePaths(input: DropTransferInput): string[] {
   const out: string[] = [];
@@ -61,7 +59,6 @@ export function extractDroppedFilePaths(input: DropTransferInput): string[] {
     out.push(clean);
   };
 
-  for (const path of input.paths ?? []) push(path);
   for (const path of input.filePaths ?? []) push(path);
   if (input.uriList) {
     for (const line of input.uriList.split(/\r?\n/)) {
@@ -81,7 +78,6 @@ export function planCrossCheckoutTransfer(input: {
   targetRoot: string;
   relativePaths: readonly string[];
   mode: "copy" | "move";
-  existingTargetPaths?: ReadonlySet<string>;
 }): CrossCheckoutTransferPlanItem[] {
   const sourceRoot = normalizeRoot(input.sourceRoot);
   const targetRoot = normalizeRoot(input.targetRoot);
@@ -112,9 +108,6 @@ export function planCrossCheckoutTransfer(input: {
       from,
       to,
       mode: input.mode,
-      conflict: Boolean(
-        input.existingTargetPaths?.has(normalizedRel) || input.existingTargetPaths?.has(to),
-      ),
     });
   }
 

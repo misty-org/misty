@@ -18,7 +18,6 @@ import {
   useSavedNoiseReduction,
 } from "./callDevices";
 import { playCallSound } from "./callSounds";
-import { screenAudioPort } from "./screenAudioPort";
 
 const noise = () => import("./noiseReduction");
 
@@ -42,7 +41,8 @@ provideCalls({
   room: { webAudioMix: true },
   screenPickerHasSound: () =>
     typeof navigator !== "undefined" && /Windows|Linux/i.test(navigator.userAgent),
-  shareScreenSound: (room, onStopped) => screenAudioPort.maybe()?.(room, onStopped),
+  shareScreenSound: async (room, onStopped) =>
+    (await import("./screenAudio")).shareScreenAudio(room, onStopped),
 });
 
 onRealtimeMessage("voice.full", readVoiceFull);

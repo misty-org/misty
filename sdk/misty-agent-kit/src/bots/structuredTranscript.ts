@@ -1,21 +1,9 @@
-import {
-  isOutgoingConversationMessage,
-  type ConversationAuthor,
-  type ConversationAuthorRole,
-  type ConversationDeliveryState,
-} from "@misty-ui/shared/conversation";
+import type { ConversationAuthorRole } from "@misty-ui/shared/conversation";
 import { messageUsage } from "../conversation/chatUsage";
 import { withFailure } from "../conversation/failureSummary";
-import type { GlobalAiConversation, GlobalAiMessage } from "../conversation/conversationTypes";
+import type { GlobalAiMessage } from "../conversation/conversationTypes";
 import type { AiProgressItem } from "../runs/invocationTypes";
-import type {
-  ApprovalAnswer,
-  ApprovalDecision,
-  Item,
-  ItemOf,
-  RequestKind,
-  TokenUsage,
-} from "../turns/turnItemTypes";
+import type { ApprovalDecision, Item, RequestKind, TokenUsage } from "../turns/turnItemTypes";
 import {
   closedItems,
   itemEvent,
@@ -29,25 +17,12 @@ const ANSI_CSI_OSC_RE =
   // eslint-disable-next-line no-control-regex
   /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]|\r/g;
 
-const RAW_TERMINAL_EVENT_KINDS = new Set([
-  "pty_output",
-  "pty_chunk",
-  "terminal_chunk",
-  "raw_terminal",
-  "raw_ansi",
-  "cli_prompt",
-  "shell_prompt",
-]);
-
-function stripAnsiNoise(text: string): string {
-  return text.replace(ANSI_CSI_OSC_RE, "");
-}
+const stripAnsiNoise = (text: string) => text.replace(ANSI_CSI_OSC_RE, "");
 
 export interface StructuredRunEvent {
   run_id: string;
   seq: number;
   kind: string;
-  duplicate?: boolean;
   timestamp: string;
   payload: Record<string, unknown>;
 }
@@ -69,153 +44,64 @@ export interface StructuredRunDescriptor {
   by_itself?: boolean;
 }
 
-export interface StructuredApprovalRecord {
-  approvalId: string;
-  tool: string;
-  summary: string;
-  ownerUserId?: string;
-  revision?: number;
-  status: "pending" | "decided";
-  decision?: string;
-  actorUserId?: string;
-  requestedAt: string;
-  decidedAt?: string;
-}
-
 interface StructuredTranscriptInput {
-  sessionId: string;
-  title: string;
+  conversationId: string;
   viewerUserId: string;
-  promptAuthor?: {
-    id: string;
-    name: string;
-    role?: ConversationAuthorRole;
-  };
+  /** Who wrote the prompt. The run's owner, when it isn't said. */
+  author?: { id: string; name: string };
   run: StructuredRunDescriptor;
   events: readonly StructuredRunEvent[];
-  defaultAssistant?: {
-    id?: string;
-    name?: string;
-    role?: "agent" | "bot";
-    engine?: string;
-  };
 }
 
 export interface StructuredTranscriptResult {
-  conversation: GlobalAiConversation;
+  /** The prompt and the answer to it. */
+  messages: [prompt: GlobalAiMessage, answer: GlobalAiMessage];
   turnItems: Item[];
-  events: StructuredRunEvent[];
-  dedupedCount: number;
-  approvals: StructuredApprovalRecord[];
-  deliveryState: ConversationDeliveryState;
-  assistantAuthor: ConversationAuthor;
-  agentProfile: { id: string; name: string; engine: string };
+  createdAt: string;
+  updatedAt: string;
 }
 
-function asString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
-
-function asNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-function sanitizeText(value: unknown): string {
-  const raw = asString(value);
-  if (!raw) return "";
-  return stripAnsiNoise(raw);
-}
-
+const asString = (value: unknown) => (typeof value === "string" ? value : undefined);
+const sanitizeText = (value: unknown) => stripAnsiNoise(asString(value) ?? "");
 const words = (text: string) => text.replace(/\s+/g, "");
+const msOf = (iso: string) => Date.parse(iso) || 0;
 
-function parseTimestampMs(iso: string | undefined): number {
-  if (!iso) return 0;
-  const parsed = Date.parse(iso);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function normalizeDecision(raw: string | undefined): ApprovalDecision {
-  switch (raw) {
-    case "allow_once":
-      return { decision: "allow_once" };
-    case "allow_thread":
-      return { decision: "allow_thread" };
-    case "allow_always":
-      return { decision: "allow_always" };
-    case "deny":
-      return { decision: "deny" };
-    case "cancel":
-      return { decision: "cancel" };
-    default:
-      return { decision: "allow_once" };
-  }
-}
+const decisions = new Set(["allow_once", "allow_thread", "allow_always", "deny", "cancel"]);
+const decisionOf = (raw: unknown) =>
+  ({ decision: decisions.has(raw as string) ? raw : "allow_once" }) as ApprovalDecision;
 
 function requestKindForTool(tool: string): RequestKind {
-  const lower = tool.toLowerCase();
-  if (lower.includes("read") || lower.includes("view")) return "file-read";
-  if (lower.includes("write") || lower.includes("edit") || lower.includes("patch"))
-    return "file-change";
-  if (lower.includes("bash") || lower.includes("exec") || lower.includes("command"))
-    return "command";
-  return "permission";
+  const has = (...names: string[]) => names.some((name) => tool.toLowerCase().includes(name));
+  if (has("read", "view")) return "file-read";
+  if (has("write", "edit", "patch")) return "file-change";
+  return has("bash", "exec", "command") ? "command" : "permission";
 }
 
-/**
- * Deduplicates normalized structured run events by `(run_id, seq)` and rejects
- * raw terminal / ANSI noise events so Workspace and Bot surfaces share one
- * clean structured event stream.
- */
-function normalizeStructuredRunEvents(events: readonly StructuredRunEvent[]): {
-  events: StructuredRunEvent[];
-  dedupedCount: number;
-} {
-  const seen = new Set<string>();
-  const normalized: StructuredRunEvent[] = [];
-  let dedupedCount = 0;
-
+/** The events in order, each once. */
+function orderedEvents(events: readonly StructuredRunEvent[]): StructuredRunEvent[] {
+  const bySeq = new Map<string, StructuredRunEvent>();
   for (const event of events) {
-    if (RAW_TERMINAL_EVENT_KINDS.has(event.kind)) continue;
     const key = `${event.run_id}:${event.seq}`;
-    if (seen.has(key)) {
-      dedupedCount += 1;
-      continue;
-    }
-    seen.add(key);
-    normalized.push(event);
+    if (!bySeq.has(key)) bySeq.set(key, event);
   }
-
-  normalized.sort((a, b) => a.seq - b.seq);
-  return { events: normalized, dedupedCount };
+  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
 }
 
-/**
- * Maps a structured run and its normalized event stream into the exact
- * `GlobalAiConversation`, `TurnItems` (`Item[]`), and `AgentProfile` consumed
- * by `AgentConversationTranscript` / `AgentConversationView` / `AgentMessage`.
- */
-export function buildStructuredTranscript(
-  input: StructuredTranscriptInput,
-): StructuredTranscriptResult {
-  const { events, dedupedCount } = normalizeStructuredRunEvents(input.events);
-  const runId = input.run.id;
-  const threadId = input.sessionId;
-  const firstTimestamp = input.run.created_at ?? events[0]?.timestamp ?? new Date(0).toISOString();
-  const lastTimestamp = events[events.length - 1]?.timestamp ?? firstTimestamp;
-
-  const promptRole: ConversationAuthorRole =
-    input.promptAuthor?.role ?? input.run.actor_kind ?? "human";
-  const promptUserId = input.promptAuthor?.id ?? input.run.owner_user_id;
-  const promptName = input.promptAuthor?.name ?? "You";
-  const promptMine = isOutgoingConversationMessage(
-    { role: promptRole, userId: promptUserId },
-    input.viewerUserId,
-  );
+/** What a turn's events come to: its two messages, and the steps shown between them. */
+export function buildStructuredTranscript({
+  conversationId: threadId,
+  viewerUserId,
+  author,
+  run,
+  events: recorded,
+}: StructuredTranscriptInput): StructuredTranscriptResult {
+  const events = orderedEvents(recorded);
+  const runId = run.id;
+  const createdAt = run.created_at ?? events[0]?.timestamp ?? new Date(0).toISOString();
+  const promptUserId = author?.id ?? run.owner_user_id;
+  const prompt = stripAnsiNoise(run.prompt);
 
   const turnItems: Item[] = [];
-  const pushItem = (make: (ordinal: number) => Item) => {
-    turnItems.push(make(turnItems.length));
-  };
   const places = new Map<string, number>();
   /** Adds an item, or replaces the earlier report of it where it stands. */
   const putItem = (item: Item) => {
@@ -223,152 +109,100 @@ export function buildStructuredTranscript(
     places.set(item.id, ordinal);
     turnItems[ordinal] = { ...item, threadId, turnId: runId, ordinal };
   };
+  const at = { threadId, turnId: runId, ordinal: 0 };
   const steps = recordedSteps(events);
 
-  const cleanPrompt = stripAnsiNoise(input.run.prompt);
-  pushItem((ordinal) => ({
+  putItem({
+    ...at,
     id: `item:${runId}:prompt`,
-    threadId,
-    turnId: runId,
-    ordinal,
     status: "completed",
-    startedAtMs: parseTimestampMs(firstTimestamp) || undefined,
+    startedAtMs: msOf(createdAt) || undefined,
     type: "user_message",
-    text: cleanPrompt,
-    attachments: (input.run.files ?? []).map(({ name, mime }) => ({ name, mime })),
+    text: prompt,
+    attachments: (run.files ?? []).map(({ name, mime }) => ({ name, mime })),
     intent: "turn_start",
     sender: promptUserId,
-  }));
+  });
 
-  const approvals = new Map<string, StructuredApprovalRecord>();
-  const approvalItemIndex = new Map<string, number>();
-
-  let deliveryState: ConversationDeliveryState = "accepted";
-  let messageState: NonNullable<GlobalAiMessage["state"]> = "pending";
-  let provider = input.defaultAssistant?.engine ?? "claude";
+  let state: NonNullable<GlobalAiMessage["state"]> = "pending";
   let model: string | undefined;
   let usage: GlobalAiMessage["usage"];
-  let finalMessageId = `msg:${runId}:assistant`;
-  let finalTimestamp = lastTimestamp;
+  let updatedAt = events.at(-1)?.timestamp ?? createdAt;
   let finalText = "";
   let failure = "";
-  /** What the agent wrote, one part between two steps. */
-  const saying = (messageId: string | undefined, text: string, whole: boolean) => {
-    const id = messageId ? `item:${runId}:text:${messageId}` : undefined;
+  /** What the agent wrote or thought, in its place between its steps. `whole` replaces what it said before. */
+  const say = (
+    type: "assistant_message" | "reasoning",
+    partId: string | undefined,
+    text: string,
+    whole = false,
+  ) => {
+    const name = `item:${runId}:${type === "reasoning" ? type : "text"}`;
+    const id = partId ? `${name}:${partId}` : undefined;
     const last = turnItems.at(-1);
     const known = id
       ? turnItems.find((item) => item.id === id)
-      : last?.type === "assistant_message" && !last.parentId
+      : last?.type === type && !last.parentId
         ? last
         : undefined;
-    if (known?.type === "assistant_message") {
-      known.text = whole ? text : known.text + text;
-      return;
-    }
-    pushItem((ordinal) => ({
-      id: id ?? `item:${runId}:text:${ordinal}`,
-      threadId,
-      turnId: runId,
-      ordinal,
-      status: "running",
-      type: "assistant_message",
-      text,
-      streaming: true,
-    }));
-  };
-  /** What the agent thought, in its place between its words and steps. */
-  const thinking = (thoughtId: string | undefined, text: string) => {
-    const id = thoughtId ? `item:${runId}:reasoning:${thoughtId}` : undefined;
-    const last = turnItems.at(-1);
-    const known = id
-      ? turnItems.find((item) => item.id === id)
-      : last?.type === "reasoning" && !last.parentId
-        ? last
-        : undefined;
-    if (known?.type === "reasoning") {
-      known.text += text;
-      return;
-    }
-    pushItem((ordinal) => ({
-      id: id ?? `item:${runId}:reasoning:${ordinal}`,
-      threadId,
-      turnId: runId,
-      ordinal,
-      status: "running",
-      type: "reasoning",
-      text,
-      streaming: true,
-    }));
-  };
-  let assistantAuthor: ConversationAuthor = {
-    role: input.defaultAssistant?.role ?? "agent",
-    id: input.defaultAssistant?.id ?? `agent:${threadId}`,
-    ownerUserId: input.run.owner_user_id,
-    name: input.defaultAssistant?.name ?? "Misty",
+    if (known?.type === type) known.text = whole ? text : known.text + text;
+    else
+      putItem({
+        ...at,
+        id: id ?? `${name}:${turnItems.length}`,
+        status: "running",
+        type,
+        text,
+        streaming: true,
+      });
   };
 
-  for (const event of events) {
-    const payload = event.payload ?? {};
-    const atMs = parseTimestampMs(event.timestamp) || undefined;
-
-    switch (event.kind) {
-      case "accepted": {
-        deliveryState = "accepted";
-        messageState = "pending";
-        break;
-      }
+  for (const { kind, payload, seq, timestamp } of events) {
+    const atMs = msOf(timestamp) || undefined;
+    switch (kind) {
       case "running": {
-        deliveryState = "streaming";
-        messageState = "streaming";
-        provider = asString(payload.provider) ?? provider;
+        state = "streaming";
         model = asString(payload.model) ?? model;
         break;
       }
       case "reasoning_delta": {
-        const chunk = sanitizeText(payload.delta ?? payload.text);
-        if (chunk) thinking(asString(payload.item_id), chunk);
+        const text = sanitizeText(payload.delta ?? payload.text);
+        if (text) say("reasoning", asString(payload.item_id), text);
         break;
       }
       case "text_delta": {
-        const chunk = sanitizeText(payload.delta ?? payload.text);
-        if (chunk) {
-          saying(asString(payload.item_id), chunk, false);
-          deliveryState = "streaming";
-          messageState = "streaming";
-        }
+        const text = sanitizeText(payload.delta ?? payload.text);
+        if (!text) break;
+        say("assistant_message", asString(payload.item_id), text);
+        state = "streaming";
         break;
       }
       case "message": {
-        // A whole message replaces what was streamed of it so far.
-        saying(asString(payload.item_id), sanitizeText(payload.text), true);
-        deliveryState = "streaming";
-        messageState = "streaming";
+        say("assistant_message", asString(payload.item_id), sanitizeText(payload.text), true);
+        state = "streaming";
         break;
       }
       case "tool_call": {
-        const itemId = asString(payload.item_id) ?? `tool:${runId}:${event.seq}`;
+        const id = asString(payload.item_id) ?? `tool:${runId}:${seq}`;
         // The step itself was recorded too, and says more.
-        if (steps.has(itemId)) break;
-        const toolName = asString(payload.tool) ?? "tool";
-        const args = payload.arguments ?? null;
-        const rawResult = payload.result;
-        const cleanResult = typeof rawResult === "string" ? stripAnsiNoise(rawResult) : rawResult;
-        const errorText = sanitizeText(payload.error);
-        const failed = Boolean(errorText);
-
+        if (steps.has(id)) break;
+        const error = sanitizeText(payload.error);
+        const result = payload.result;
         putItem({
-          id: itemId,
-          threadId,
-          turnId: runId,
-          ordinal: 0,
-          status: failed ? "failed" : "completed",
+          ...at,
+          id,
+          status: error ? "failed" : "completed",
           startedAtMs: atMs,
           completedAtMs: atMs,
-          native: { strength: "weak", id: itemId },
+          native: { strength: "weak", id },
           type: "tool",
-          name: toolName,
-          input: args,
-          output: failed ? { isError: true, content: errorText } : cleanResult,
+          name: asString(payload.tool) ?? "tool",
+          input: payload.arguments ?? null,
+          output: error
+            ? { isError: true, content: error }
+            : typeof result === "string"
+              ? stripAnsiNoise(result)
+              : result,
           pictures: [],
         });
         break;
@@ -384,203 +218,120 @@ export function buildStructuredTranscript(
         break;
       }
       case "approval_request": {
-        const approvalId = asString(payload.approval_id) ?? `apr:${runId}:${event.seq}`;
+        const requestId = asString(payload.approval_id) ?? `apr:${runId}:${seq}`;
         const tool = asString(payload.tool) ?? "permission";
-        const summary = sanitizeText(payload.summary) || `Approve ${tool}`;
-        const ownerUserId = asString(payload.owner_user_id);
-        const revision = asNumber(payload.revision);
-
-        approvals.set(approvalId, {
-          approvalId,
-          tool,
-          summary,
-          ownerUserId,
-          revision,
-          status: "pending",
-          requestedAt: event.timestamp,
-        });
-
-        deliveryState = "needs_input";
-        messageState = "streaming";
-
-        const index = turnItems.length;
-        approvalItemIndex.set(approvalId, index);
-        pushItem((ordinal) => ({
-          id: `approval:${approvalId}`,
-          threadId,
-          turnId: runId,
-          ordinal,
+        state = "streaming";
+        putItem({
+          ...at,
+          id: `approval:${requestId}`,
           status: "waiting",
           startedAtMs: atMs,
           type: "approval_request",
-          requestId: approvalId,
+          requestId,
           kind: requestKindForTool(tool),
-          prompt: summary,
+          prompt: sanitizeText(payload.summary) || `Approve ${tool}`,
           options: [
             { id: "allow_once", label: "Allow once", kind: "allow_once" },
             { id: "deny", label: "Deny", kind: "reject_once" },
           ],
           answer: null,
-        }));
+        });
         break;
       }
       case "approval_decision": {
-        const approvalId = asString(payload.approval_id);
-        if (!approvalId) break;
-        const decisionStr = asString(payload.decision) ?? "allow_once";
-        const actorUserId = asString(payload.actor_user_id) ?? input.run.owner_user_id;
-        const existing = approvals.get(approvalId);
-        if (existing) {
-          existing.status = "decided";
-          existing.decision = decisionStr;
-          existing.actorUserId = actorUserId;
-          existing.decidedAt = event.timestamp;
-        }
-        const idx = approvalItemIndex.get(approvalId);
-        if (idx !== undefined) {
-          const item = turnItems[idx] as ItemOf<"approval_request">;
-          const answer: ApprovalAnswer = {
-            ...normalizeDecision(decisionStr),
-            byUser: actorUserId,
+        const asked = turnItems[places.get(`approval:${asString(payload.approval_id)}`) ?? -1];
+        if (asked?.type !== "approval_request") break;
+        putItem({
+          ...asked,
+          status: "completed",
+          completedAtMs: atMs,
+          answer: {
+            ...decisionOf(payload.decision),
+            byUser: asString(payload.actor_user_id) ?? run.owner_user_id,
             atMs: atMs ?? 0,
-          };
-          turnItems[idx] = {
-            ...item,
-            status: "completed",
-            completedAtMs: atMs,
-            answer,
-          };
-        }
-        deliveryState = "streaming";
+          },
+        });
         break;
       }
-      case "completed": {
-        deliveryState = "sent";
-        messageState = "completed";
-        model = asString(payload.model) ?? model;
-        finalMessageId = asString(payload.message_id) ?? finalMessageId;
-        finalTimestamp = event.timestamp;
-        const text = sanitizeText(payload.text);
-        if (text) finalText = text;
-        const rawAuthor = payload.author as Record<string, unknown> | undefined;
-        if (rawAuthor && typeof rawAuthor === "object") {
-          const role = asString(rawAuthor.role);
-          assistantAuthor = {
-            role: role === "bot" ? "bot" : "agent",
-            id: asString(rawAuthor.id) ?? assistantAuthor.id,
-            ownerUserId: asString(rawAuthor.owner_user_id) ?? assistantAuthor.ownerUserId,
-            name: asString(rawAuthor.name) ?? assistantAuthor.name,
-          };
-        }
-        break;
-      }
-      case "failed": {
-        deliveryState = "failed";
-        messageState = "failed";
-        finalTimestamp = event.timestamp;
-        const err = sanitizeText(payload.error ?? payload.message);
-        if (err) failure = err;
-        break;
-      }
+      case "completed":
+      case "failed":
       case "canceled": {
-        deliveryState = "canceled";
-        messageState = "canceled";
-        finalTimestamp = event.timestamp;
+        state = kind;
+        updatedAt = timestamp;
+        if (kind === "completed") {
+          model = asString(payload.model) ?? model;
+          finalText = sanitizeText(payload.text) || finalText;
+        }
+        if (kind === "failed") failure = sanitizeText(payload.error ?? payload.message) || failure;
         break;
       }
-      default:
-        break;
     }
   }
 
-  const over = messageState !== "pending" && messageState !== "streaming";
+  const over = state !== "pending" && state !== "streaming";
   // The whole answer replaces what was streamed when that doesn't hold it.
   if (finalText.trim() && !words(answerOf(turnItems)).includes(words(finalText))) {
     const kept = turnItems.filter((item) => item.type !== "assistant_message" || item.parentId);
     turnItems.splice(0, turnItems.length, ...kept);
-    saying("answer", finalText.trim(), true);
+    say("assistant_message", "answer", finalText.trim(), true);
   }
-  const answered = answerOf(turnItems);
-  const answerText = failure ? withFailure(answered, failure) : answered;
   for (const item of turnItems) {
-    if (item.type !== "assistant_message" && item.type !== "reasoning") continue;
-    if (item.parentId) continue;
-    item.streaming = messageState === "streaming";
-    if (messageState === "completed") {
+    if ((item.type !== "assistant_message" && item.type !== "reasoning") || item.parentId) continue;
+    item.streaming = state === "streaming";
+    if (state === "completed") {
       item.status = "completed";
-      item.completedAtMs = parseTimestampMs(finalTimestamp) || undefined;
+      item.completedAtMs = msOf(updatedAt) || undefined;
     }
   }
+  const answer = answerOf(turnItems);
   const progress = turnItems.flatMap((item): AiProgressItem[] => {
     const step = item.parentId ? null : stepToProgress(item);
     return step ? [step] : [];
   });
 
-  const promptMessage: GlobalAiMessage = {
-    id: `prompt:${runId}`,
-    role: "user",
-    mode: "ask",
-    content: cleanPrompt,
-    createdAt: firstTimestamp,
-    state: "completed",
-    source: input.run.by_itself ? "by_itself" : undefined,
-    attachments: input.run.files?.map(({ name, mime, size }) => ({
-      id: "",
-      name,
-      mimeType: mime,
-      byteSize: size,
-      width: 0,
-      height: 0,
-      previewUrl: "",
-      state: "ready",
-    })),
-    author: {
-      id: promptUserId,
-      name: promptName,
-      mine: promptMine,
-    },
-  };
-
-  const tookMs = Math.max(0, parseTimestampMs(finalTimestamp) - parseTimestampMs(firstTimestamp));
-  const assistantMessage: GlobalAiMessage = {
-    id: finalMessageId,
-    role: "assistant",
-    mode: "ask",
-    invocationId: runId,
-    content: answerText,
-    createdAt: finalTimestamp,
-    state: messageState,
-    model,
-    usage,
-    durationMs: over ? tookMs || undefined : undefined,
-    progress: progress.length ? progress : undefined,
-    reasoning: reasoningOf(turnItems) || undefined,
-  };
-
-  const conversation: GlobalAiConversation = {
-    id: threadId,
-    agentId: assistantAuthor.id,
-    title: input.title,
-    createdAt: firstTimestamp,
-    updatedAt: finalTimestamp,
-    messages: [promptMessage, assistantMessage],
-    remote: true,
-  };
-
-  const agentProfile = {
-    id: assistantAuthor.id,
-    name: assistantAuthor.name,
-    engine: provider,
-  };
-
   return {
-    conversation,
-    turnItems: over ? closedItems(turnItems, deliveryState === "sent") : turnItems,
-    events,
-    dedupedCount,
-    approvals: [...approvals.values()],
-    deliveryState,
-    assistantAuthor,
-    agentProfile,
+    messages: [
+      {
+        id: `prompt:${runId}`,
+        role: "user",
+        mode: "ask",
+        content: prompt,
+        createdAt,
+        state: "completed",
+        source: run.by_itself ? "by_itself" : undefined,
+        attachments: run.files?.map(({ name, mime, size }) => ({
+          id: "",
+          name,
+          mimeType: mime,
+          byteSize: size,
+          width: 0,
+          height: 0,
+          previewUrl: "",
+          state: "ready",
+        })),
+        author: {
+          id: promptUserId,
+          name: author?.name ?? "You",
+          mine: promptUserId === viewerUserId,
+        },
+      },
+      {
+        id: `msg:${runId}:assistant`,
+        role: "assistant",
+        mode: "ask",
+        invocationId: runId,
+        content: failure ? withFailure(answer, failure) : answer,
+        createdAt: updatedAt,
+        state,
+        model,
+        usage,
+        durationMs: (over && Math.max(0, msOf(updatedAt) - msOf(createdAt))) || undefined,
+        progress: progress.length ? progress : undefined,
+        reasoning: reasoningOf(turnItems) || undefined,
+      },
+    ],
+    turnItems: over ? closedItems(turnItems, state === "completed") : turnItems,
+    createdAt,
+    updatedAt,
   };
 }

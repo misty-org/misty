@@ -18,7 +18,11 @@ import {
   useWorkspaceDrafts,
   type EditorOwner,
 } from "./workspaceDrafts";
-import { listWorkspaceDirectory, workspaceAbsolutePath, type FileTarget } from "./workspaceFilesHelpers";
+import {
+  listWorkspaceDirectory,
+  workspaceAbsolutePath,
+  type FileTarget,
+} from "./workspaceFilesHelpers";
 
 export interface UseWorkspaceFileStateArgs {
   scope: string;

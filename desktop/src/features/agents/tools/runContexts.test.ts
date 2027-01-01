@@ -24,11 +24,8 @@ vi.mock("@shared/platform/nativeInvoke", () => ({
 const request = (over: Partial<AiInvocationRequest> = {}) =>
   ({
     agentId: "agent",
-    windowLabel: "main",
-    taskId: "task",
     permissionMode: "auto",
     collaborationMode: "act",
-    executionMode: "agent",
     ...over,
   }) as AiInvocationRequest;
 
@@ -39,17 +36,11 @@ beforeEach(() => {
 });
 
 it("binds Space tools to the originating window without adding a screen grant", async () => {
-  await rememberRun("run", undefined, request({ spaceId: "space", windowLabel: undefined }));
+  await rememberRun("run", undefined, request({ spaceId: "space"  }));
   expect(await loadRunEntry("run")).toMatchObject({
-    windowLabel: "",
     toolsWindowLabel: "tools-host",
   });
-  await rememberRun("explicit", undefined, request());
-  expect(await loadRunEntry("explicit")).toMatchObject({
-    windowLabel: "main",
-    toolsWindowLabel: "main",
-  });
-  await rememberRun("personal", undefined, request({ windowLabel: undefined }));
+  await rememberRun("personal", undefined, request());
   expect((await loadRunEntry("personal"))?.toolsWindowLabel).toBe("");
 });
 
@@ -57,12 +48,9 @@ it("carries what the run was sent with", async () => {
   await rememberRun("run", "conversation", request());
   expect(await loadRunEntry("run")).toMatchObject({
     agentId: "agent",
-    taskId: "task",
-    windowLabel: "main",
     conversationId: "conversation",
     permissionMode: "auto",
     collaborationMode: "act",
-    executionMode: "agent",
   });
 });
 

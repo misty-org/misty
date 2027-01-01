@@ -14,9 +14,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./tasksApi", () => ({ tasksAPI: api }));
 vi.mock("@shared/lib/filePick", () => ({ pickPaths: api.pickPaths }));
-vi.mock("@features/spaces/code-review/projectPorts", () => ({
-  projectRepositoryPort: { maybe: () => api, get: () => api },
-}));
+vi.mock("@features/agents/projectRepository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@features/spaces/list/applyRealtimeEvent", () => ({ spaceTaskEvent: "task" }));
 vi.mock("@features/spaces/api/spaceResource", () => ({
   peekSpaceResource: () => [team],

@@ -17,21 +17,11 @@ import {
 
 export interface TurnTruncateImpact {
   targetRunId: string;
-  cutoffIndex: number;
   removedTurnCount: number;
   laterTurnCount: number;
   changedFileCount: number;
   changedArtifactCount: number;
   hasSnapshots: boolean;
-}
-
-interface ConversationTruncateResult {
-  conversationId: string;
-  removedTurns: number;
-  remainingTurns: number;
-  engineRolledBack: boolean;
-  engineReset: boolean;
-  note?: string;
 }
 
 export interface TruncateConversationParams {
@@ -48,13 +38,9 @@ export interface TruncateConversationParams {
 export interface TruncateConversationOutcome {
   targetRunId: string;
   removedCount: number;
-  remainingCount: number;
   restoredFiles: string[];
   revertedArtifacts: string[];
-  skippedFiles: number;
   failedItems: string[];
-  engineRolledBack: boolean;
-  engineReset: boolean;
 }
 
 /**
@@ -73,10 +59,6 @@ export function resolveMessageRunId(
   }
   if (message.id.startsWith("prompt:")) {
     const candidate = message.id.slice("prompt:".length);
-    if (knownIds.has(candidate)) return candidate;
-  }
-  if (message.id.startsWith("assistant:")) {
-    const candidate = message.id.slice("assistant:".length);
     if (knownIds.has(candidate)) return candidate;
   }
 
@@ -120,7 +102,6 @@ export async function inspectTurnTruncateImpact(params: {
   if (!targetRunId || cutoffIndex < 0) {
     return {
       targetRunId: targetRunId ?? "",
-      cutoffIndex: -1,
       removedTurnCount: 0,
       laterTurnCount: 0,
       changedFileCount: 0,
@@ -150,7 +131,6 @@ export async function inspectTurnTruncateImpact(params: {
 
   return {
     targetRunId,
-    cutoffIndex,
     removedTurnCount: affected.length,
     laterTurnCount: Math.max(0, affected.length - 1),
     changedFileCount,
@@ -211,7 +191,6 @@ export async function truncateConversationFromMessage(
 
   const restoredFiles: string[] = [];
   const revertedArtifacts: string[] = [];
-  let skippedFiles = 0;
   const failedItems: string[] = [];
   let engineAlreadyRolledBack = false;
 
@@ -239,7 +218,6 @@ export async function truncateConversationFromMessage(
         for (const artifact of result.revertedArtifacts) {
           if (!revertedArtifacts.includes(artifact)) revertedArtifacts.push(artifact);
         }
-        skippedFiles += result.skippedFiles.length;
         for (const failure of [...result.failedFiles, ...result.failedArtifacts]) {
           failedItems.push(`${failure.path}: ${failure.reason}`);
         }
@@ -255,20 +233,15 @@ export async function truncateConversationFromMessage(
   }
 
   // Step 2: Persist truncation in SQLite and roll back / reset native engine context.
-  let engineRolledBack = engineAlreadyRolledBack;
-  let engineReset = false;
   if (hasTauriInternals()) {
-    const dbAccount = account || "local";
-    const truncated = await invoke<ConversationTruncateResult>("conversation_turns_truncate", {
-      account: dbAccount,
+    await invoke("conversation_turns_truncate", {
+      account: account || "local",
       conversation: conversationId,
       nativeConversationId: nativeId,
       fromRunId: targetRunId,
       removeRunIds,
       rollbackEngine: !engineAlreadyRolledBack,
     });
-    engineRolledBack = engineAlreadyRolledBack || truncated.engineRolledBack;
-    engineReset = truncated.engineReset;
   }
 
   // Step 3: Truncate in-memory Zustand stores & stream caches cleanly.
@@ -318,13 +291,9 @@ export async function truncateConversationFromMessage(
   return {
     targetRunId,
     removedCount: removedRuns.length,
-    remainingCount: keptRuns.length,
     restoredFiles,
     revertedArtifacts,
-    skippedFiles,
     failedItems,
-    engineRolledBack,
-    engineReset,
   };
 }
 
@@ -370,7 +339,7 @@ function summarizeRevertNotice(
 }
 
 /**
- * CHAT-20: Truncates from `message` onward (reversing file changes if checked), persists to SQLite,
+ * Truncates from `message` onward (reversing file changes if checked), persists to SQLite,
  * rolls back engine context, and sends `nextText` immediately so the conversation branches cleanly.
  */
 export async function editAndResendTurn(
@@ -391,7 +360,7 @@ export async function editAndResendTurn(
 }
 
 /**
- * CHAT-21: Deletes `message`'s turn and all later turns (optionally reverting files changed in
+ * Deletes `message`'s turn and all later turns (optionally reverting files changed in
  * deleted turns), rolls back engine context, and persists the truncated conversation.
  */
 export async function deleteTurnAndLater(

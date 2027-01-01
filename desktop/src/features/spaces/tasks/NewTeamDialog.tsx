@@ -15,15 +15,13 @@ import {
   FieldError,
   IconButton,
   Input,
-  OptionSelect,
   Text,
 } from "@misty-ui/desktop";
 import { pickPaths } from "@shared/lib/filePick";
-import { projectRepositoryPort } from "@features/spaces/code-review/projectPorts";
+import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import { saveProjectRepository } from "./useTasks";
 import { tasksAPI } from "./tasksApi";
 import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
-import type { SpaceName } from "./TeamOptions";
 import {
   shortRepoName,
   useProjectRepositoryStore,
@@ -41,9 +39,6 @@ interface SourceDialogProps {
 }
 
 interface CreateTeamProps extends SourceDialogProps {
-  /** The Spaces it can be made in, where that isn't given by the page. */
-  spaces?: readonly SpaceName[];
-  onSpace?(spaceId: string): void;
   onCreated(team: SpaceTeam): void;
 }
 
@@ -98,7 +93,7 @@ function TeamSourceDialog(props: CreateTeamProps | LinkRepositoryProps) {
       setLocalFolder("");
       setLocalUrl("");
       setRepoBranch("");
-      const info = await projectRepositoryPort.get().remoteInfo(picked);
+      const info = await repositoryForgeAPI.remoteInfo(picked);
       if (!live.current) return;
       if (!shareableRemote(info.url)) {
         setError("Choose a Git folder with an HTTPS or SSH remote without embedded credentials.");
@@ -255,14 +250,6 @@ function TeamSourceDialog(props: CreateTeamProps | LinkRepositoryProps) {
             <DialogTitle>
               {step === "sources" && linking ? "Link repository to " + props.team.name : stepTitle}
             </DialogTitle>
-            {!linking && step === "sources" && props.spaces && props.spaces.length > 1 ? (
-              <OptionSelect
-                aria-label="Space"
-                value={spaceId}
-                onValueChange={(next) => props.onSpace?.(next)}
-                options={props.spaces.map((space) => ({ value: space.id, label: space.name }))}
-              />
-            ) : null}
           </div>
         </DialogHeader>
         <DialogBody>
@@ -270,7 +257,7 @@ function TeamSourceDialog(props: CreateTeamProps | LinkRepositoryProps) {
             <ProjectSourcePicker
               initialQuery={query}
               purpose={linking ? "link" : "team"}
-              allowLocal={Boolean(projectRepositoryPort.maybe())}
+              allowLocal
               onSelect={openSource}
             />
           ) : (

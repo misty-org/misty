@@ -10,15 +10,8 @@ import {
   type SyncItemRecord,
 } from "./syncStatusStore";
 
-let syncCloseDialogActive = false;
-
 type CloseRequestListener = (closingOnlyWindow: boolean) => void;
 const closeRequestListeners = new Set<CloseRequestListener>();
-
-/** True while `UnsavedCloseDialog` is intercepting a close/quit request. */
-export function isSyncCloseGuardOpen(): boolean {
-  return syncCloseDialogActive;
-}
 
 /**
  * Allows Misty's native quit listener (`UnsavedQuitGuard`) to hand off a close/quit request
@@ -58,13 +51,6 @@ export function useUnsavedCloseGuard(): UnsavedCloseGuardState {
   const [error, setError] = useState("");
   const bypassCloseRef = useRef(false);
   const closingOnlyWindowRef = useRef(true);
-
-  useEffect(() => {
-    syncCloseDialogActive = open;
-    return () => {
-      syncCloseDialogActive = false;
-    };
-  }, [open]);
 
   // Accept handoffs from `UnsavedQuitGuard` (e.g. Cmd+Q or last-window close).
   useEffect(() => {

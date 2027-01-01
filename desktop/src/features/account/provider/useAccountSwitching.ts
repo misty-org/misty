@@ -30,6 +30,30 @@ export function useAccountSwitching(
 ) {
   const saveAuthenticatedUser = useNativeSessionStore((state) => state.saveAuthenticatedUser);
   const navigate = useNavigate();
+  /** Closes the account that is open and opens another one that is signed in here. */
+  const openAccount = useCallback(
+    async (accountId: string, previousAccountId: string) => {
+      await flushWorkspaceRecovery();
+      if (previousAccountId) await saveAccountWorkspace(previousAccountId);
+      resetAccountScopedState(previousAccountId);
+      const saved = await activateAccountSession(accountId);
+      const me = await accountFetchMe();
+      assertAccountIdentity(me, saved.id);
+      const nextUser = authUserFromMe(me, saved);
+      await updateSavedAccountSession(nextUser);
+      await saveAuthenticatedUser(nextUser);
+      await restoreAccountWorkspace(nextUser.id);
+      useUserStore.getState().setMe(me);
+      setUserState(nextUser);
+      setAccounts(listSavedAccountSessions());
+      if (window.location.pathname.startsWith("/spaces/")) {
+        navigate(routes.build, {
+          replace: true,
+        });
+      }
+    },
+    [navigate, saveAuthenticatedUser, setUserState, setAccounts],
+  );
   const switchAccount = useCallback(
     async (accountId: string) => {
       if (accountId === activeUser?.id) return;
@@ -38,24 +62,7 @@ export function useAccountSwitching(
       const previousMe = useUserStore.getState().me;
       beginAccountOperation();
       try {
-        await flushWorkspaceRecovery();
-        if (previousAccountId) await saveAccountWorkspace(previousAccountId);
-        resetAccountScopedState(previousAccountId);
-        const saved = await activateAccountSession(accountId);
-        const me = await accountFetchMe();
-        assertAccountIdentity(me, saved.id);
-        const nextUser = authUserFromMe(me, saved);
-        await updateSavedAccountSession(nextUser);
-        await saveAuthenticatedUser(nextUser);
-        await restoreAccountWorkspace(nextUser.id);
-        useUserStore.getState().setMe(me);
-        setUserState(nextUser);
-        setAccounts(listSavedAccountSessions());
-        if (window.location.pathname.startsWith("/spaces/")) {
-          navigate(routes.build, {
-            replace: true,
-          });
-        }
+        await openAccount(accountId, previousAccountId);
       } catch (error) {
         const restoredPreviousAccount = await tryRestoreSavedSession(previousAccountId);
         if (restoredPreviousAccount) {
@@ -79,8 +86,7 @@ export function useAccountSwitching(
       activeUser,
       beginAccountOperation,
       finishAccountOperation,
-      navigate,
-      saveAuthenticatedUser,
+      openAccount,
       setUserState,
       setAccounts,
     ],
@@ -91,24 +97,7 @@ export function useAccountSwitching(
       beginAccountOperation();
       const previousAccountId = activeUser?.id ?? "";
       try {
-        await flushWorkspaceRecovery();
-        if (previousAccountId) await saveAccountWorkspace(previousAccountId);
-        resetAccountScopedState(previousAccountId);
-        const saved = await activateAccountSession(accountId);
-        const me = await accountFetchMe();
-        assertAccountIdentity(me, saved.id);
-        const nextUser = authUserFromMe(me, saved);
-        await updateSavedAccountSession(nextUser);
-        await saveAuthenticatedUser(nextUser);
-        await restoreAccountWorkspace(nextUser.id);
-        useUserStore.getState().setMe(me);
-        setUserState(nextUser);
-        setAccounts(listSavedAccountSessions());
-        if (window.location.pathname.startsWith("/spaces/")) {
-          navigate(routes.build, {
-            replace: true,
-          });
-        }
+        await openAccount(accountId, previousAccountId);
       } catch (error) {
         await deactivateActiveAccount().catch(() => undefined);
         setAccounts(listSavedAccountSessions());
@@ -119,15 +108,7 @@ export function useAccountSwitching(
         finishAccountOperation();
       }
     },
-    [
-      activeUser?.id,
-      beginAccountOperation,
-      finishAccountOperation,
-      navigate,
-      saveAuthenticatedUser,
-      setUserState,
-      setAccounts,
-    ],
+    [activeUser?.id, beginAccountOperation, finishAccountOperation, openAccount, setAccounts],
   );
   return { switchAccount, resumeAccount };
 }

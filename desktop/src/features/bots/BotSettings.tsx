@@ -22,6 +22,8 @@ import {
   formatDollarsCents,
   formatWorkingTime,
   isBypassRisky,
+  everySpace,
+  usesEverySpace,
 } from "@misty/agent-kit/bots/botCardWords";
 import { cardFolderNames } from "@misty/agent-kit/bots/botAnswers";
 import { createBotJobsApi } from "@misty/agent-kit/bots/botJobsApi";
@@ -106,11 +108,12 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
   const teamIds = cardTeams(card.allowed_projects);
   const folders = card.allowed_projects.filter((entry) => !teamIds.includes(entry));
   const folderNames = cardFolderNames(card);
-  const spaceWords = card.allowed_spaces.length
-    ? card.allowed_spaces
+  const every = usesEverySpace(card);
+  const spaceWords = every
+    ? "Every Space"
+    : card.allowed_spaces
         .map((id) => spaces.find((space) => space.id === id)?.name ?? "A Space you left")
-        .join(", ")
-    : "Every Space";
+        .join(", ");
   const withCurrent = (list: number[], value: number) =>
     [...new Set([...list, value])].sort((a, b) => a - b);
 
@@ -226,7 +229,6 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
             <MenuTrigger label="Spaces" value={spaceWords} />
             <DropdownMenuContent align="end">
               {spaces.map((space) => {
-                const every = !card.allowed_spaces.length;
                 const on = every || card.allowed_spaces.includes(space.id);
                 return (
                   <MenuCheckItem
@@ -241,7 +243,7 @@ function About({ bot, computers }: { bot: StoredBotRecord; computers: Computers 
                         {
                           card: {
                             allowed_spaces: spaces.every((item) => list.includes(item.id))
-                              ? []
+                              ? everySpace
                               : list,
                           },
                         },

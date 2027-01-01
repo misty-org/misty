@@ -10,11 +10,9 @@ type SectionId = HubSectionId | DeviceSection | "server";
 /** Single clean header row for a Hub section pane. */
 export function HubHeader({
   title,
-  start,
   children,
 }: {
   title: string;
-  start?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -26,7 +24,6 @@ export function HubHeader({
             <Text as="h1" size="title" weight="semibold" tone="bright" className="min-w-0">
               {title}
             </Text>
-            {start}
           </div>
         }
       >
@@ -82,17 +79,15 @@ export function HubColumn({
 export function HubSection({
   id,
   title,
-  description,
   children,
 }: {
   id: SectionId;
   title?: string;
-  description?: ReactNode;
   children: ReactNode;
 }) {
   const marks = { "data-settings-target": `page:${id}`, tabIndex: -1 };
   return title ? (
-    <TitledSettingsSection title={title} section={id} description={description} {...marks}>
+    <TitledSettingsSection title={title} section={id} {...marks}>
       {children}
     </TitledSettingsSection>
   ) : (

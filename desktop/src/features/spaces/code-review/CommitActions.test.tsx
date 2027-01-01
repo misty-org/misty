@@ -27,7 +27,6 @@ const view = (
     checkout="/local"
     repoLabel="myrepo"
     branchLabel="trunk"
-    webUrl={null}
   />
 );
 beforeEach(() => {

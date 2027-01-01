@@ -32,7 +32,7 @@ const shown = (turns: ConversationTurn[]) =>
     conversationId: "c1",
     title: "Tests",
     viewer: { id: "me", name: "You" },
-    agent: { id: "a", name: "Claude", engine: "claude" },
+    agentId: "a",
     turns,
   });
 
@@ -112,16 +112,10 @@ describe("saved turns", () => {
     };
     const { result } = shown([failed]).perTurn[0]!;
     expect(result.turnItems.find((item) => item.id === "q")?.status).toBe("interrupted");
-    expect(splitFailure(result.conversation.messages.at(-1)!.content)).toEqual({
+    expect(splitFailure(result.messages[1].content)).toEqual({
       answer: "First I'll look.\n\nHere is the plan.",
       reason: "No quota.",
     });
-  });
-
-  it("asks nothing more once a turn is over", () => {
-    const asking = turn("r3", 3, [["approval_request", { approval_id: "a1", tool: "command" }]]);
-    expect(shown([asking]).pendingApprovals).toHaveLength(1);
-    expect(shown([{ ...asking, status: "canceled" }]).pendingApprovals).toEqual([]);
   });
 
   it("refuses what is not a turn", () => {

@@ -1,17 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-export function DeferUntilIdle(props: { children: ReactNode; timeout?: number }) {
+export function DeferUntilIdle(props: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  const { timeout = 2000 } = props;
   useEffect(() => {
     if (ready) return;
     const reveal = () => setReady(true);
     if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(reveal, { timeout });
+      const id = window.requestIdleCallback(reveal, { timeout: 2000 });
       return () => window.cancelIdleCallback(id);
     }
     const id = window.setTimeout(reveal, 300);
     return () => window.clearTimeout(id);
-  }, [ready, timeout]);
+  }, [ready]);
   return ready ? <>{props.children}</> : null;
 }

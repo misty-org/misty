@@ -12,10 +12,8 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { requestOpenRoute } from "@shared/lib/openRoute";
 import { noChangesLine } from "@misty/core/git/workingTree";
 import { FileNameIcon } from "@features/files/access";
-import { openExternalLink } from "@shared/platform/openExternalLink";
 import {
   hasPendingChatEditsIn,
   repositoryForgeAPI,
@@ -31,9 +29,7 @@ import { ResolveWorkspaceConflict } from "./ResolveWorkspaceConflict";
 import { CommitBox } from "./CommitBox";
 import { SubmodulePicker } from "./SubmodulePicker";
 import { SourceDraftAction } from "./SourceDraftAction";
-import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { CheckoutToolbar } from "./CheckoutToolbar";
-import { spaceTasksPath } from "@features/spaces/tasks/tasksRoute";
 
 export function ProjectDiffsView(props: Parameters<typeof CheckoutChanges>[0]) {
   return (
@@ -48,33 +44,22 @@ function CheckoutChanges({
   checkout,
   repoLabel,
   defaultBranch,
-  webUrl,
   spaceId,
-  workspaceReview,
-  trackerProject,
   workspaceAccount,
   readConflictFile,
   hasPendingEdits,
   stacked = false,
-  onOpenFileDiff,
-  onOpenHistory,
   conversationId,
 }: {
   checkout: string;
   repoLabel: string;
   defaultBranch: string;
-  webUrl: string | null;
   spaceId?: string;
-  workspaceReview?: boolean;
-  trackerProject?: SpaceTeam;
   workspaceAccount?: string;
   readConflictFile?: ReadConflictFile;
   hasPendingEdits?(): boolean;
   /** The changes over their files, for a narrow panel. */
   stacked?: boolean;
-  /** Show only the file list and commit box (Editor opens diffs in center tabs). */
-  onOpenFileDiff?(path: string, staged: boolean): void;
-  onOpenHistory?(): void;
   /** The chat that made these changes, which review comments are sent to. */
   conversationId?: string;
 }) {
@@ -147,22 +132,13 @@ function CheckoutChanges({
     notify({ message: "Save or discard open editor changes before switching branches." });
     return false;
   };
-  const openTasksSurface = (surface: "prs" | "issues") =>
-    spaceId && trackerProject
-      ? () =>
-          requestOpenRoute(
-            spaceTasksPath(spaceId, new URLSearchParams({ team: trackerProject.id, surface })),
-            false,
-          )
-      : undefined;
-  if (workspaceReview && panel === "history")
+  if (panel === "history")
     return (
       <ProjectCommitsView
         spaceId={spaceId}
         checkout={effectiveCheckout}
         repoLabel={effectiveRepoLabel}
         branchLabel={status?.branch || defaultBranch}
-        webUrl={webUrl}
         onBack={() => setPanel(undefined)}
       />
     );
@@ -188,26 +164,13 @@ function CheckoutChanges({
       conversationId={conversationId}
     />
   );
-  const groupFor = (area: Parameters<typeof group>[0]) => {
-    const props = group(area);
-    if (!onOpenFileDiff) return props;
-    return {
-      ...props,
-      onSelect: (path: string) => {
-        props.onSelect(path);
-        onOpenFileDiff(path, area === "staged");
-      },
-    };
-  };
   const fileColumn = (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <CheckoutToolbar
         checkout={effectiveCheckout}
         account={workspaceAccount}
         spaceId={spaceId}
-        team={trackerProject}
         status={status}
-        workspaceReview={workspaceReview}
         loading={loading}
         defaultBranch={defaultBranch}
         onSwitch={(change) => {
@@ -228,14 +191,11 @@ function CheckoutChanges({
         query={query}
         onQuery={setQuery}
         busy={busy}
-        onHistory={onOpenHistory ?? (workspaceReview ? () => setPanel("history") : undefined)}
-        onPullRequests={workspaceReview ? openTasksSurface("prs") : undefined}
-        onIssues={workspaceReview ? openTasksSurface("issues") : undefined}
+        onHistory={() => setPanel("history")}
         onPull={() =>
           void runGit(() => repositoryForgeAPI.pull(effectiveCheckout), "Pulled latest changes.")
         }
         onPush={() => void pushBranch()}
-        onWeb={webUrl ? () => void openExternalLink(webUrl) : undefined}
         onRefresh={() => void load()}
       />
 
@@ -299,28 +259,28 @@ function CheckoutChanges({
               </Button>
             )}
             {scope === "base" ? (
-              <WorkingTreeFiles {...common} {...groupFor("base")} />
+              <WorkingTreeFiles {...common} {...group("base")} />
             ) : (
               <>
                 <WorkingTreeFiles
                   {...common}
-                  {...groupFor("conflicts")}
+                  {...group("conflicts")}
                   onResolve={workspaceAccount ? setResolving : undefined}
                 />
                 <WorkingTreeFiles
                   {...common}
-                  {...groupFor("staged")}
+                  {...group("staged")}
                   onStage={(paths) => stage(paths, true)}
                 />
                 <WorkingTreeFiles
                   {...common}
-                  {...groupFor("unstaged")}
+                  {...group("unstaged")}
                   onStage={(paths) => stage(paths)}
                   onDiscard={(path) => void discardFile(path, false)}
                 />
                 <WorkingTreeFiles
                   {...common}
-                  {...groupFor("untracked")}
+                  {...group("untracked")}
                   onStage={(paths) => stage(paths)}
                   onDiscard={(path) => void discardFile(path, true)}
                 />
@@ -394,7 +354,7 @@ function CheckoutChanges({
               checkout={effectiveCheckout}
               account={workspaceAccount}
               onResolve={workspaceAccount ? setResolving : undefined}
-              readFile={workspaceReview ? readConflictFile : undefined}
+              readFile={readConflictFile}
               unstaged={scope === "unstaged"}
             >
               {patches}

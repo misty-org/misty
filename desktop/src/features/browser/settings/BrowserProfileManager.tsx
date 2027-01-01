@@ -25,15 +25,9 @@ import {
 } from "./browserProfiles";
 import { CookieImportDialog } from "./CookieImportDialog";
 
-export function BrowserProfileManager({
-  account,
-  profileId,
-}: {
-  account?: string;
-  profileId?: string;
-}) {
-  const resolvedAccount = accountScopeFor(account ?? readAPIAccountId());
-  const resolvedProfile = profileId ?? currentProfile().id ?? "default";
+export function BrowserProfileManager() {
+  const resolvedAccount = accountScopeFor(readAPIAccountId());
+  const resolvedProfile = currentProfile().id ?? "default";
   const scope = browserProfileScope(resolvedAccount, resolvedProfile);
   const profiles = useBrowserProfiles(scope);
 

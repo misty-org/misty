@@ -1,13 +1,7 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import { ScrollText } from "lucide-react";
 import { SuggestionItem, SuggestionPopup } from "@misty-ui/desktop";
+import { putCaret, useMenuChoice } from "@features/agents/composerControls";
 import { detectSlashTrigger } from "@misty/agent-kit/composer/slashCommands";
 import { loadExtensionHubState } from "@features/settings/extensions/githubRepos";
 import { extensionsChanged, readLocalSkills } from "@features/hub/hubSources";
@@ -96,7 +90,6 @@ export function useBotSlashMenu({
 }: UseBotSlashMenuInput) {
   const [skills, setSkills] = useState<AssignedBotSkill[]>([]);
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -131,12 +124,6 @@ export function useBotSlashMenu({
     }));
   }, [isDismissed, skills, trigger]);
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [triggerKey]);
-
-  const safeIndex = items.length > 0 ? Math.min(activeIndex, items.length - 1) : 0;
-
   const selectItem = useCallback(
     (item: (typeof items)[number]) => {
       if (!trigger) return;
@@ -145,57 +132,30 @@ export function useBotSlashMenu({
       const nextCursor = trigger.rangeStart + item.insert.length;
       onChange(nextText);
       setDismissedKey(null);
-      requestAnimationFrame(() => {
-        const el = textareaRef.current;
-        if (!el) return;
-        el.focus();
-        el.setSelectionRange(nextCursor, nextCursor);
-      });
+      putCaret(textareaRef, nextCursor);
     },
     [onChange, textareaRef, trigger, value],
   );
 
-  const onKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (!trigger || isDismissed || items.length === 0) return;
-
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setDismissedKey(triggerKey);
-        return;
-      }
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        setActiveIndex((prev) => (prev + 1) % items.length);
-        return;
-      }
-      if (event.key === "ArrowUp") {
-        event.preventDefault();
-        setActiveIndex((prev) => (prev - 1 + items.length) % items.length);
-        return;
-      }
-      if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey)) {
-        const selected = items[safeIndex];
-        if (!selected) return;
-        event.preventDefault();
-        selectItem(selected);
-      }
-    },
-    [isDismissed, items, safeIndex, selectItem, trigger, triggerKey],
-  );
+  const { index, pick, onKeyDown } = useMenuChoice({
+    items,
+    restartOn: triggerKey,
+    onChoose: selectItem,
+    onClose: () => setDismissedKey(triggerKey),
+  });
 
   const popup =
     trigger && !isDismissed && items.length > 0 ? (
       <SuggestionPopup composer aria-label="Bot skills" followSelection>
-        {items.map((item, index) => (
+        {items.map((item, at) => (
           <SuggestionItem
             key={item.id}
             icon={ScrollText}
             label={item.label}
             detail={item.description}
-            selected={index === safeIndex}
+            selected={at === index}
             onPointerMove={() => {
-              if (index !== safeIndex) setActiveIndex(index);
+              if (at !== index) pick(at);
             }}
             onPointerDown={() => selectItem(item)}
           />

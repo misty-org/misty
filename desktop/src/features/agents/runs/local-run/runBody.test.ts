@@ -1,17 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const host = vi.hoisted(() => ({
-  signedIn: true,
   defaultEngine: "claude" as string | Error,
   modes: [] as unknown[],
   mode: { id: "bypass", kind: "acts" } as { id: string; kind: string; native?: string } | undefined,
   state: { permissionMode: "", mode: "act" } as Record<string, unknown>,
-  apps: [] as unknown[],
-  invoked: [] as [string, unknown][],
   choices: { model: "", effort: "" },
 }));
 
-vi.mock("@app/windows", () => ({ currentProfile: () => ({ timezone: "UTC" }) }));
+vi.mock("@app/windows", () => ({ currentProfile: () => ({ id: "local" }) }));
 vi.mock("@features/agents/engines/enginesApi", () => ({
   engineModels: vi.fn(async () => [{ id: "opus", default: true }, { id: "sonnet" }]),
 }));
@@ -31,22 +28,10 @@ vi.mock("@misty/agent-kit/engines/engineModes", () => ({ resolveEngineMode: () =
 vi.mock("@features/agents/plans/permissionMode", () => ({ DEFAULT_PERMISSION_MODE: "default" }));
 vi.mock("@features/agents/personal/agentAccount", () => ({
   agentAccountId: () => "acct",
-  isSignedIn: () => host.signedIn,
 }));
 vi.mock("@features/agents/localRun", () => ({
   blankConversationState: () => ({ permissionMode: "", mode: undefined }),
-  collaborationOf: () => ({ mode: "act" }),
   readConversationState: vi.fn(async () => host.state),
-}));
-vi.mock("@api/native/invoke", () => ({
-  invoke: vi.fn(async (command: string, args: unknown) => {
-    host.invoked.push([command, args]);
-    if (command === "direct_apps_list") return host.apps;
-    return undefined;
-  }),
-}));
-vi.mock("@features/agents/conversations/composer/localAttachments", () => ({
-  localAttachmentsForRun: vi.fn(async () => [{ name: "notes.txt" }]),
 }));
 vi.mock("@features/agents/conversations/composer/controls/composerChoices", async (original) => ({
   ...(await original<object>()),
@@ -57,8 +42,6 @@ import { buildRunBody } from "./runBody";
 
 const input = (patch: Record<string, unknown> = {}) =>
   ({
-    mode: "chat",
-    surfaceId: "global",
     trigger: "message",
     prompt: "Summarize the plan",
     agentId: "ada",
@@ -66,12 +49,9 @@ const input = (patch: Record<string, unknown> = {}) =>
   }) as never;
 
 beforeEach(() => {
-  host.signedIn = true;
   host.defaultEngine = "claude";
   host.mode = { id: "full-access", native: "bypass", kind: "no_asking" };
   host.state = { permissionMode: "", mode: "act" };
-  host.apps = [];
-  host.invoked = [];
   host.choices = { model: "sonnet", effort: "high" };
 });
 
@@ -119,7 +99,6 @@ describe("buildRunBody", () => {
   );
 
   it("sends the run's folder, attachments and mode", async () => {
-    host.apps = [{ id: "app" }];
     const { body, permissionMode, collaborationMode } = await buildRunBody(
       input({
         engineId: "codex",
@@ -138,13 +117,8 @@ describe("buildRunBody", () => {
       engine_mode: "bypass",
       permission_mode: "full-access",
       conversation_id: "conv",
-      signed_in: true,
-      apps_connected: true,
       engine: { id: "codex", model: "sonnet", effort: "high", space: "space-1" },
-      attachments: [
-        { name: "notes.txt" },
-        { name: "image-1", mime_type: "image/png", data_url: "data:x" },
-      ],
+      attachments: [{ name: "image-1", mime_type: "image/png", data_url: "data:x" }],
     });
   });
 
@@ -195,19 +169,13 @@ describe("Gemini CLI request", () => {
     host.mode = { id: "supervised", kind: "asks", native: "default" };
   });
   it("never sends a stale conversation model or effort to Gemini", async () => {
-    const result = await buildRunBody(
-      input({ modelId: "sonnet", reasoningEffort: "high" }),
-      "run",
-      "conv",
-    );
+    const result = await buildRunBody(input(), "run", "conv");
     expect(result).toMatchObject({
       engineId: "gemini",
       permissionMode: "supervised",
       modelId: "",
       body: { engine: { id: "gemini", model: "", effort: "" }, engine_mode: "default" },
     });
-    expect(result.body.model_id).toBeUndefined();
-    expect(result.body.reasoning_effort).toBeUndefined();
   });
   it.each([{ collaborationMode: "plan" }, { permissionMode: "plan" }])(
     "refuses unsupported scope or permissions %o",

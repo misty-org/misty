@@ -5,13 +5,11 @@ import { Button, FramedBar, IconButton, Text, notify } from "@misty-ui/desktop";
 export function PendingPromptBar({
   prompt,
   sending,
-  label = "Send",
   onSend,
   onDismiss,
 }: {
   prompt: string;
   sending: boolean;
-  label?: string;
   onSend(): void;
   onDismiss(): void;
 }) {
@@ -35,7 +33,7 @@ export function PendingPromptBar({
       }
     >
       <Button size="sm" variant="primary" icon={Send} disabled={sending} onClick={onSend}>
-        {label}
+        Send
       </Button>
       <IconButton label="Copy prompt" onClick={() => void copyPrompt()}>
         <Copy />

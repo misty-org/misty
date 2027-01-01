@@ -45,10 +45,7 @@ vi.mock("./files/workspaceFilesHelpers", () => ({
 }));
 vi.mock("./takeOffList", () => ({ takeOffList: mac.listed }));
 
-import {
-  addLocalRepository,
-  getLocalRepositories,
-} from "@features/build/repositoryRegistry";
+import { addLocalRepository, getLocalRepositories } from "@features/build/repositoryRegistry";
 import { getWorkspaceCatalog, replaceWorkspaceCatalog } from "./catalog";
 import { workspaceAnswers } from "./deviceWorkspaces";
 import { folderHandle } from "./handles";

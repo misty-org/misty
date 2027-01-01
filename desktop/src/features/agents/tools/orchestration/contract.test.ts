@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { ACTION_CATALOG } from "@misty/agent-kit";
+import catalog from "@misty/agent-kit/tools/actions_generated.json";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { commands, reads, workerActions, type Command } from "./contract";
@@ -53,7 +53,7 @@ function values(field: Field): unknown[] {
   return ["one"];
 }
 
-const actions = ACTION_CATALOG.actions.filter(({ domain }) => domain === "orchestration");
+const actions = catalog.actions.filter(({ domain }) => domain === "orchestration");
 it.each(actions.map((spec) => [spec.action, spec] as const))(
   "%s takes what its schema tells an agent",
   (action, spec) => {
@@ -62,7 +62,7 @@ it.each(actions.map((spec) => [spec.action, spec] as const))(
       .filter(([name]) => name !== "repo" && name !== "baseBranch");
     const base = Object.fromEntries(fields.map(([name, field]) => [name, values(field)[0]]));
     const required = Object.fromEntries(
-      Object.entries(base).filter(([name]) => spec.required_fields.includes(name)),
+      Object.entries(base).filter(([name]) => (spec.required_fields as string[]).includes(name)),
     );
     const inputs = [
       required,

@@ -229,7 +229,6 @@ export function useBuildThreadTools({
     scope,
     account,
     spaceId: space?.id,
-    project: undefined,
     explorer,
     commandsRef,
     checkout,

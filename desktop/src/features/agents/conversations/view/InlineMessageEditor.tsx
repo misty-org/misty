@@ -21,7 +21,7 @@ export interface InlineMessageEditorProps {
 }
 
 /**
- * In-place editor shown directly inside a user message bubble for CHAT-20 (Edit an earlier
+ * In-place editor shown directly inside a user message bubble (edit an earlier
  * message), with optional snapshot file/artifact revert and Cancel / Save & resend actions.
  */
 export function InlineMessageEditor({

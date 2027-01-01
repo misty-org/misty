@@ -57,14 +57,12 @@ type Picker = {
   priority: number;
   rows: ReactNode;
   disabled?: boolean;
-  shrink?: boolean;
   /** Always its icon alone, with what is picked in the tooltip. */
   iconOnly?: boolean;
   /** Show a disclosure chevron next to the label when not icon-only. */
   chevron?: boolean;
   /** Optional trigger text/icon tone override. */
   triggerClassName?: string;
-  onOpen?: () => void;
 };
 export function composerPicker(input: Picker): ActionBarItem {
   const { icon } = input;
@@ -73,7 +71,6 @@ export function composerPicker(input: Picker): ActionBarItem {
     icon,
     label: input.value,
     priority: input.priority,
-    shrink: input.shrink,
     disabled: input.disabled,
     menu: input.rows,
     render: (mode: ActionBarMode) => (
@@ -85,12 +82,8 @@ export function composerPicker(input: Picker): ActionBarItem {
 function ComposerMenu({ input, mode }: { input: Picker; mode: ActionBarMode }) {
   const { icon } = input;
   const [open, setOpen] = useState(false);
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    if (next) input.onOpen?.();
-  };
   return (
-    <DropdownMenu open={open} onOpenChange={toggle}>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       {mode === "icon" ? (
         <MenuTrigger
           label={`${input.name}: ${input.value}`}

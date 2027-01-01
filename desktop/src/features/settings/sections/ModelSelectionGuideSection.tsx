@@ -28,7 +28,6 @@ import {
   mergeModelSelectionGuides,
   normalizeGuideFolderPath,
   readRepoModelGuideFile,
-  removeWorkspaceModelSelectionGuide,
   setGlobalModelSelectionGuide,
   setWorkspaceModelSelectionGuide,
   useModelSelectionGuideState,
@@ -125,13 +124,13 @@ export function ModelSelectionGuideSection() {
       return;
     }
     let active = true;
-    void readRepoModelGuideFile(accountId, selectedFolder).then((text) => {
+    void readRepoModelGuideFile(selectedFolder).then((text) => {
       if (active) setRepoGuideText(text);
     });
     return () => {
       active = false;
     };
-  }, [accountId, selectedFolder]);
+  }, [selectedFolder]);
 
   useEffect(
     () => () => {
@@ -235,7 +234,7 @@ export function ModelSelectionGuideSection() {
       what: "This removes the per-folder override in Settings. Any .misty/model-guide.md file in the repository stays untouched.",
       confirmLabel: "Remove",
       onConfirm: () => {
-        removeWorkspaceModelSelectionGuide(folder);
+        setWorkspaceModelSelectionGuide(folder, "");
         if (selectedFolder === folder) setFolderDraft("");
       },
     });
@@ -327,14 +326,14 @@ export function ModelSelectionGuideSection() {
                   onBlur={() => commitGlobal(globalDraft)}
                 />
               </Field>
-            ) : effectivePreview.promptBlock ? (
+            ) : effectivePreview ? (
               <div className="grid gap-1.5 py-1">
                 <Text size="caption" tone="muted">
                   Combined instructions sent to agents
                   {selectedFolder ? ` in ${folderLabel(selectedFolder)}` : ""}
                 </Text>
                 <Text as="div" size="meta" wrap className="whitespace-pre-wrap">
-                  {effectivePreview.promptBlock}
+                  {effectivePreview}
                 </Text>
               </div>
             ) : (
@@ -469,5 +468,3 @@ export function ModelSelectionGuideSection() {
     </>
   );
 }
-
-export default ModelSelectionGuideSection;

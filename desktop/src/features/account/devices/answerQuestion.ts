@@ -3,7 +3,7 @@ import type { BotApprovalQuestion } from "@misty/agent-kit/bots/botJobTypes";
 import type { BotAnswer } from "@misty/agent-kit/bots/botAnswers";
 import { DOMAIN_BOT_APPROVAL, botApprovalSignPayload } from "@misty/core/devices/signedRecords";
 import { apiRequest } from "@api/client/request";
-import { signDeviceRecordWithBiometrics } from "@shared/lib/agentControlPort";
+import { signDeviceRecordWithBiometrics } from "@api/native/agentControl";
 
 /** Answers what an agent or a Bot asked, signed by this device so its computer knows the owner answered. */
 export async function answerQuestion(

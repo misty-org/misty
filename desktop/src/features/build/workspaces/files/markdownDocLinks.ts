@@ -25,7 +25,8 @@ type MarkdownNode = {
 };
 
 export type MarkdownDocLinkTextPart =
-  { type: "text"; value: string } | { type: "docLink"; target: string; label: string };
+  | { type: "text"; value: string }
+  | { type: "docLink"; target: string; label: string };
 
 export type ParsedMarkdownDocLink = {
   target: string;

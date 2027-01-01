@@ -43,7 +43,9 @@ vi.mock("@features/account", async () => ({
   openDeviceApproval: vi.fn(),
   hostTransport: () => ({ request: test.inventory }),
 }));
-vi.mock("@features/account/devices-ui/hub", () => ({ DeviceHubSection: () => <div>Simulator list</div> }));
+vi.mock("@features/account/devices-ui/hub", () => ({
+  DeviceHubSection: () => <div>Simulator list</div>,
+}));
 vi.mock("@features/account/shell/MobilePairingSection", () => ({
   MobilePairingSection: () => <div>Pairing codes</div>,
 }));

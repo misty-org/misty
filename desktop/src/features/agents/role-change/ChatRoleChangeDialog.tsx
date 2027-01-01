@@ -59,7 +59,7 @@ const ROLE_OPTIONS: ReadonlyArray<{
 
 /**
  * Converts a chat between standalone thread, nested worker under a parent thread, and Bot
- * (TEAM-39), with persisted SQLite rollback and an Undo action toast.
+ *, with persisted SQLite rollback and an Undo action toast.
  *
  * Converting to a Bot preserves Misty's signed-Bot-card rule by routing to the owner's real Bot
  * setup flow on their confirmed computer while recording the conversion + undo handle.

@@ -77,7 +77,7 @@ export function McpCliServerRow({
             <MenuItem
               icon={FolderOpen}
               label={copy.reveal}
-              onSelect={() => void mcpAPI.reveal(entry.path, null).catch(() => undefined)}
+              onSelect={() => void mcpAPI.reveal(entry.path).catch(() => undefined)}
             />
             {canEditCli ? (
               <MenuItem
@@ -102,9 +102,7 @@ export function McpCliServerRow({
           <IconButton
             label={expanded ? `Hide tools for ${entry.name}` : `Show tools for ${entry.name}`}
             onClick={() =>
-              probes.toggleExpanded(key, () => {
-                if (!entry.workspaceFile) void probes.runProbe(key);
-              })
+              probes.toggleExpanded(key, () => void probes.runProbe(key))
             }
           >
             {expanded ? <ChevronDown /> : <ChevronRight />}

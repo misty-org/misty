@@ -36,7 +36,7 @@ const team = space({ id: "team", name: "Team" });
 const theirs = space({ id: "theirs", name: "Theirs", role: "member", owner_user_id: "them" });
 
 it("keeps the Space list and creation action out of the current Space menu", () => {
-  open(<SpaceSettingsItems space={team} onDialog={vi.fn()} card />);
+  open(<SpaceSettingsItems space={team} onDialog={vi.fn()} />);
   expect(screen.queryByText("New Space")).toBeNull();
   expect(screen.queryByText(team.name)).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Preferences" })).toBeTruthy();

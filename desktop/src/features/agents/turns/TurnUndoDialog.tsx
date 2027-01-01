@@ -28,7 +28,6 @@ export interface TurnUndoDialogProps {
   preview: TurnUndoPreview | null;
   loading: boolean;
   loadError: string;
-  onCompleted?(result: TurnUndoResult): void;
 }
 
 function actionBadge(file: TurnUndoFilePreview): {
@@ -108,7 +107,6 @@ export function TurnUndoDialog({
   preview,
   loading,
   loadError,
-  onCompleted,
 }: TurnUndoDialogProps) {
   const [revertArtifacts, setRevertArtifacts] = useState(true);
   const [rollbackEngine, setRollbackEngine] = useState(true);
@@ -131,7 +129,6 @@ export function TurnUndoDialog({
     recordTurnUndone(result);
     const notice = summarizeResult(result);
     notify(notice);
-    onCompleted?.(result);
   };
 
   return (

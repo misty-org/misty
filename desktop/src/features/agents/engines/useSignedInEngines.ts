@@ -1,5 +1,5 @@
 import { useCachedResource } from "@api/cache/cachedResource";
-import { cliAPI } from "@features/agents/engine-config/host";
+import { cliAPI } from "@features/agents/engine-config/clis/api";
 import { supportedGemini } from "@features/agents/engine-config/gemini";
 import { listEngines } from "./enginesApi";
 

@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage, cn, type AvatarSize } from "@misty
 import { useShallow } from "zustand/react/shallow";
 import { emailName, initialsForProfile } from "./accountMenuText";
 
-export function useAccountFace(portraitSlot?: number | null) {
+export function useAccountFace() {
   const currentUser = useNativeSessionStore((state) => state.status?.currentUser ?? null);
   const { user } = useAuth();
   const me = useUserStore(
@@ -28,7 +28,7 @@ export function useAccountFace(portraitSlot?: number | null) {
   const displayName = accountMe?.username ?? account?.username ?? emailName(email) ?? "Misty";
   const initials = initialsForProfile(displayName, email);
   const avatarVersion = accountMe?.avatarVersion ?? user?.avatarVersion ?? 0;
-  const avatarUrl = useAccountAvatarUrl(account?.id, avatarVersion, portraitSlot);
+  const avatarUrl = useAccountAvatarUrl(account?.id, avatarVersion);
   const outline = accountMe ? accountMe.outline : user?.avatarDecoration?.outline;
   return {
     accountId: account?.id,
@@ -40,19 +40,14 @@ export function useAccountFace(portraitSlot?: number | null) {
   };
 }
 
-export function AccountAvatar(props: {
-  size?: AvatarSize;
-  portraitSlot?: number | null;
-  shape?: "circle" | "tile";
-  className?: string;
-}) {
-  const face = useAccountFace(props.portraitSlot);
+export function AccountAvatar({ size }: { size?: AvatarSize }) {
+  const face = useAccountFace();
   return (
     <Avatar
-      shape={props.shape ?? "tile"}
-      size={props.size}
+      shape="circle"
+      size={size}
       outline={face.outline}
-      className={cn("shrink-0", props.className)}
+      className="shrink-0"
     >
       {face.avatarUrl ? (
         <AvatarImage src={face.avatarUrl} alt={`${face.displayName} profile picture`} />

@@ -114,11 +114,6 @@ export const useStatusStore = create<StatusState>((set, get) => ({
   },
 }));
 
-export async function setStatusFromApp(patch: Record<string, unknown>): Promise<ChosenStatus> {
-  await useStatusStore.getState().setMine(patch as Partial<ChosenStatus>);
-  return useStatusStore.getState().mine;
-}
-
 export function useMyPresence(): PresenceStatus {
   return useStatusStore((state) =>
     state.mine.chosen === "invisible"

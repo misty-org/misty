@@ -2,7 +2,6 @@ import { httpOutageRemainingMs, httpRequest } from "./client/http";
 import { onRateLimitRecovery } from "./client/rateLimit";
 import { parseRetryAfter } from "./client/errors";
 import {
-  apiRequestCredentials,
   readAPIAuthToken,
   readAPISessionGeneration,
   notifyAPISessionInvalid,
@@ -84,7 +83,7 @@ async function stream(signal: AbortSignal, generation: number, deliver: Subscrib
       const response = await httpRequest(`${base}/me/events`, {
         headers,
         signal,
-        credentials: apiRequestCredentials(),
+        credentials: "include",
       });
       delay = Math.max(delay, parseRetryAfter(response.headers.get("Retry-After")) ?? 0);
       if (!response.ok || !response.body) {
@@ -92,7 +91,6 @@ async function stream(signal: AbortSignal, generation: number, deliver: Subscrib
         if (
           response.status === 401 &&
           !token &&
-          apiRequestCredentials() !== "omit" &&
           generation === readAPISessionGeneration() &&
           !signal.aborted
         )

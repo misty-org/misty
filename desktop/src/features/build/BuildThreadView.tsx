@@ -325,8 +325,6 @@ function BuildThreadView({
                       onRetryFolder={refreshFolder}
                       unsavedElsewhere={!verified.busy && explorer.unavailable.length > 0}
                       onDiscardUnsaved={() => void explorer.discardUnavailable()}
-                      terminalsError={false}
-                      onRetryTerminals={() => {}}
                     />
                   </div>
                 ) : null}
@@ -401,7 +399,7 @@ function BuildThreadView({
                   (!verified.folder && !checkout)
                 }
                 items={composerItems}
-                path={[device, ...place]}
+                path={[...place.slice(0, 1), device, ...place.slice(1)]}
                 usage={{
                   conversationId: thread.id,
                   engine: selectedEngine,

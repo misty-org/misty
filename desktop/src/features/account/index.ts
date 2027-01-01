@@ -76,8 +76,6 @@ export {
   hostTerminalInput,
   hostTerminalResize,
   hostTransport,
-  hostTransportPort,
-  relayHostTransport,
 } from "./devices/hostTransport";
 export { TwoFactorSection } from "./settings/TwoFactorSection";
 export { DeviceApprovalDialog } from "./devices/DeviceApprovalDialog";

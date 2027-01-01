@@ -64,7 +64,7 @@ function waitMs(ms: number): Promise<void> {
   return ms > 0 ? new Promise((done) => setTimeout(done, ms)) : Promise.resolve();
 }
 
-export const useSpacesStore = create<SpacesStore>((set, get) => ({
+const noSpaces = {
   spaces: [],
   invitations: [],
   membersBySpace: {},
@@ -76,6 +76,10 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
   typingByConversation: {},
   snapshotReady: false,
   referenceOnly: false,
+} satisfies Partial<SpacesStore>;
+
+export const useSpacesStore = create<SpacesStore>((set, get) => ({
+  ...noSpaces,
   loading: false,
   sending: false,
   error: null,
@@ -331,17 +335,7 @@ export function resetSpacesAccountState(): void {
   spacesAccountGeneration += 1;
   referenceMode.resetSpaceReferenceMode();
   useSpacesStore.setState({
-    spaces: [],
-    invitations: [],
-    membersBySpace: {},
-    messagesBySpace: {},
-    messageLoadingBySpace: {},
-    messageErrorsBySpace: {},
-    messageHistoryBySpace: {},
-    presenceBySpace: {},
-    typingByConversation: {},
-    snapshotReady: false,
-    referenceOnly: false,
+    ...noSpaces,
     loading: true,
     sending: false,
     error: null,

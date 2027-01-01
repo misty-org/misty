@@ -152,31 +152,3 @@ it("Jump to latest resumes following before the next chunk or scroll event", asy
   expect(readChatScroll("jump")?.bottom).toBe(true);
 });
 
-function Anchored({ initialId }: { initialId?: string }) {
-  const { scrollRef, onScroll } = useChatScroll({
-    memoryKey: "opened-anchor",
-    ready: true,
-    size: 1,
-    initialId,
-  });
-  return (
-    <div ref={scrollRef} onScroll={onScroll} role="log">
-      <div data-message-id="prompt">My last prompt</div>
-    </div>
-  );
-}
-it("starts at the user's last prompt once and retains a deliberate reading position when reopened", async () => {
-  messageTop = 332;
-  const view = render(<Anchored initialId="prompt" />);
-  const log = view.getByRole("log");
-  expect(log.scrollTop).toBe(332);
-  fireEvent.wheel(log, { deltaY: -40 });
-  log.scrollTop = 292;
-  fireEvent.scroll(log);
-  await nextFrame();
-  view.rerender(<Anchored initialId="other" />);
-  expect(log.scrollTop).toBe(292);
-  view.unmount();
-  const reopened = render(<Anchored initialId="prompt" />);
-  expect(reopened.getByRole("log").scrollTop).toBe(292);
-});

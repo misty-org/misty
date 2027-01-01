@@ -9,10 +9,7 @@
     "./src/workflows/runtime/*.ts"
   ],
   "exports": {
-    ".": {
-      "types": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
+    "./tools/actions_generated.json": "./src/tools/actions_generated.json",
     "./mcp-apps": {
       "types": "./src/mcpApps.ts",
       "default": "./src/mcpApps.ts"

@@ -23,6 +23,13 @@ const unwrap = (state: unknown): unknown =>
     ? (state as Wrapped).value
     : state;
 
+/** Reads a setting that belongs to another feature, as it was saved. Undefined outside the app. */
+export const readDeviceSetting = (scope: string): Promise<unknown> =>
+  invoke<Stored>("settings_session_state", { scope }).then(
+    (stored) => unwrap(stored?.state),
+    () => undefined,
+  );
+
 const channelName = "misty:device-setting";
 const listeners = new Map<string, () => void>();
 let channel: BroadcastChannel | null = null;

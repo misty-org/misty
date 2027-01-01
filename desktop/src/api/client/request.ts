@@ -6,7 +6,6 @@ import { APIRequestError, decodeAPIError } from "./errors";
 import { httpRequest } from "./http";
 import { deleteAPICachePrefix, mutationCachePrefix } from "@api/cache/apiCache";
 import {
-  apiRequestCredentials,
   isAPISessionTransitioning,
   notifyAPISessionInvalid,
   readAPIAccountId,
@@ -102,7 +101,7 @@ async function authenticatedResponse(
   let response: Response;
   try {
     response = await httpRequest(`${base}${path}`, {
-      credentials: apiRequestCredentials(),
+      credentials: "include",
       ...init,
       headers,
     });
@@ -121,7 +120,7 @@ async function authenticatedResponse(
     finish?.(response.status);
     const text = await response.text();
     assertStableAPISession(accountGeneration);
-    if (response.status === 401 && !token && apiRequestCredentials() !== "omit")
+    if (response.status === 401 && !token)
       notifyAPISessionInvalid();
     const decoded = decodeAPIError(text);
     throw new APIRequestError(

@@ -46,7 +46,6 @@ import {
   reviewBadge,
 } from "@misty/core/git/forgeWords";
 import type { ForgePullRequest } from "@features/agents/projectRepository";
-import type { PullRequestBlockerThread } from "@misty/core/git/prBlockers";
 import { openExternalLink } from "@shared/platform/openExternalLink";
 import { ForgeLabelBadge, ForgeUserAvatar } from "./ForgeVisuals";
 import {
@@ -219,7 +218,6 @@ type OverviewProps = Controls & {
   repoLabel: string;
   checkout?: string;
   spaceId?: string;
-  blockerThreads?: readonly PullRequestBlockerThread[];
   discussions?: ReactNode;
   reviewers?: ReviewerSource;
   fields?: ItemFieldSource;
@@ -239,7 +237,7 @@ type OverviewProps = Controls & {
 };
 
 export function PullRequestOverview(props: OverviewProps) {
-  const { repoLabel, checkout, spaceId, blockerThreads, discussions, reviewers, fields } = props;
+  const { repoLabel, checkout, spaceId, discussions, reviewers, fields } = props;
   const { onReviewersActive, checksAction, checkLogs, forge, loading, activePr, load } = props;
   const { commentText, setCommentText, commenting, submitComment } = props;
   const { descOpen, setDescOpen, activityOpen, setActivityOpen } = props;
@@ -390,7 +388,6 @@ export function PullRequestOverview(props: OverviewProps) {
           repoLabel={repoLabel}
           checkout={checkout}
           spaceId={spaceId}
-          threads={blockerThreads}
           disabled={loading || controls.actionBusy}
           onActive={onReviewersActive}
         />

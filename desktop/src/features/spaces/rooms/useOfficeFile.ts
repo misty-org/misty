@@ -34,7 +34,9 @@ export interface OfficeHost {
 }
 
 type Loaded =
-  { state: "loading" } | { state: "failed"; error: string } | { state: "ready"; bytes: Uint8Array };
+  | { state: "loading" }
+  | { state: "failed"; error: string }
+  | { state: "ready"; bytes: Uint8Array };
 
 function initialBytesFor(spaceId: string, id: string): Uint8Array | null {
   if (isPendingArtifactId(id)) {

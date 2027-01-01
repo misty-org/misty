@@ -14,24 +14,21 @@ export function EngineNextStep({
   engine,
   view,
   state,
-  size,
 }: {
   engine: EngineId;
   view: ReturnType<typeof useEngineReadiness>["view"];
   state: EngineSetupState;
-  size?: "sm" | "md";
 }) {
   const [signingIn, setSigningIn] = useState<{ provider?: string } | null>(null);
   const name = ENGINE_NAMES[engine] ?? engine;
   return (
     <>
       {state === "failed" ? (
-        <Button size={size} disabled={view.loading} onClick={view.refresh}>
+        <Button disabled={view.loading} onClick={view.refresh}>
           Check again
         </Button>
       ) : state === "get" ? (
         <Button
-          size={size}
           aria-label={`Get ${name}`}
           onClick={() =>
             void openExternalLink(ENGINE_DOCS_URLS[engine]).catch(() =>
@@ -42,7 +39,7 @@ export function EngineNextStep({
           Get it
         </Button>
       ) : state === "sign-in" ? (
-        <SignInButton size={size} label={`Sign in to ${name}`} onSignIn={setSigningIn} />
+        <SignInButton label={`Sign in to ${name}`} onSignIn={setSigningIn} />
       ) : null}
       <SignInDialog
         request={signingIn ? { engine, ...signingIn } : null}

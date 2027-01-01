@@ -1,4 +1,9 @@
 import type { TerminalAgentId } from "@features/agents";
+import {
+  branchForCopy,
+  eventsForCopy,
+  safeTag,
+} from "@features/agents/conversations/view/forkTurns";
 import { hostLabel } from "@features/agents/remote-projects";
 import { savedConversations, uploadSoon } from "@features/agents/sessions";
 import {
@@ -26,7 +31,6 @@ import {
   type SharedTurn,
   type SharedWorkspace,
 } from "@misty/together/sharedWorkspaces";
-import { itemEvent } from "@misty/agent-kit/turns/recordedItems";
 import type { SpacePeople } from "./sharedPeople";
 
 export interface SharedCopyTarget {
@@ -56,11 +60,6 @@ export interface SharedCopyResult {
   copiedTurns: number;
 }
 
-function safeTag(value: string): string {
-  const cleaned = value.replace(/[^A-Za-z0-9_-]/g, "");
-  return cleaned.slice(-10) || "turn";
-}
-
 /** Suggests a clean title for a private Build thread copied from a shared chat. */
 export function defaultSharedCopyTitle(chatTitle: string, workspaceName: string): string {
   const cleanChat = chatTitle.trim();
@@ -73,20 +72,8 @@ export function defaultSharedCopyTitle(chatTitle: string, workspaceName: string)
 }
 
 /** Suggests a valid Git branch name for copying a shared chat into a new worktree. */
-export function defaultSharedCopyBranch(label: string): string {
-  const words = label
-    .toLowerCase()
-    .replace(/^copy\s+of\s+/i, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32)
-    .replace(/-+$/g, "");
-  const suffix =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 4)
-      : Math.random().toString(36).slice(2, 6);
-  return `copy/${words || "chat"}-${suffix}`;
-}
+export const defaultSharedCopyBranch = (label: string) =>
+  branchForCopy("copy", label.replace(/^copy\s+of\s+/i, ""), "chat");
 
 function inSharedChat(turn: SharedTurn): boolean {
   return turn.state !== "queued" && !(turn.state === "canceled" && !turn.started_at && !turn.turn);
@@ -120,24 +107,7 @@ function rewriteEventsForSnapshot(
   note: string,
 ): { events: StructuredRunEvent[]; nextSeq: number } {
   const at = turn.started_at || turn.finished_at || turn.created_at;
-  const savedEvents = turn.turn?.events ?? [];
-  const rewritten = savedEvents.map((event): StructuredRunEvent => {
-    if (event.kind === itemEvent && event.payload.item && typeof event.payload.item === "object") {
-      return {
-        ...event,
-        run_id: clonedRunId,
-        payload: {
-          ...event.payload,
-          item: {
-            ...(event.payload.item as Record<string, unknown>),
-            turnId: clonedRunId,
-            threadId: targetConversationId,
-          },
-        },
-      };
-    }
-    return { ...event, run_id: clonedRunId };
-  });
+  const rewritten = eventsForCopy(turn.turn?.events ?? [], clonedRunId, targetConversationId);
   let nextSeq = Math.max(turn.turn?.nextSeq ?? 1, ...rewritten.map((event) => event.seq + 1));
   const alreadyTerminal = rewritten.some(
     (event) => event.kind === "completed" || event.kind === "failed" || event.kind === "canceled",

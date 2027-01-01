@@ -1,22 +1,22 @@
-import { useState, type ReactNode } from "react";
-import { Pencil, Settings2, Star, StarOff } from "lucide-react";
+import { useState } from "react";
+import { Pencil,Settings2,Star,StarOff } from "lucide-react";
 import {
-  EmptyState,
-  ListRow,
-  MenuItem,
-  PaneLoading,
-  RenameItemDialog,
-  RingMeter,
-  RowGroupSection,
-  Text,
+EmptyState,
+ListRow,
+MenuItem,
+PaneLoading,
+RenameItemDialog,
+RingMeter,
+RowGroupSection,
+Text,
 } from "@misty-ui/desktop";
-import { cycleDays, cycleName, cyclesInOrder, shareOf } from "@misty/core/tasks/cycles";
+import { cycleDays,cycleName,cyclesInOrder,shareOf } from "@misty/core/tasks/cycles";
 import type { TeamCycle } from "@misty/core/tasks/projectTypes";
 import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
 import { CycleIcon } from "@features/spaces/tasks/ToneIcon";
 import { tasksAPI } from "@features/spaces/tasks/tasksApi";
 import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
-import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
+import { PlaceColumn,PlaceFrame } from "./PlaceFrame";
 
 /** How much of a cycle is done, as a ring and its count. */
 export const CycleProgress = ({ cycle }: { cycle: TeamCycle }) => (
@@ -29,7 +29,7 @@ export const CycleProgress = ({ cycle }: { cycle: TeamCycle }) => (
 );
 
 /** A team's cycles: the one it is in, those to come, and those behind. */
-export function CyclesPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) {
+export function CyclesPage({ s }: { s: TasksPageState }) {
   const { team, work } = s;
   const [renaming, setRenaming] = useState<TeamCycle | null>(null);
   if (!team) return null;
@@ -69,7 +69,6 @@ export function CyclesPage({ s, lead }: { s: TasksPageState; lead?: ReactNode })
         <TasksHeader
           key="header"
           s={s}
-          lead={lead}
           menu={
             <MenuItem
               icon={Settings2}

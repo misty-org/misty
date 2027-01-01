@@ -28,7 +28,6 @@ export function CommentComposer({
   busy = false,
   anchor,
   onClearAnchor,
-  onCancel,
   onSubmit,
 }: {
   spaceId: string;
@@ -39,7 +38,6 @@ export function CommentComposer({
   busy?: boolean;
   anchor?: ArtifactCommentAnchor | null;
   onClearAnchor?(): void;
-  onCancel?(): void;
   onSubmit(body: string, mentions: string[]): Promise<void> | void;
 }) {
   const people = useTaskPeople(spaceId);
@@ -146,36 +144,18 @@ export function CommentComposer({
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             void handleSubmit();
-            return;
-          }
-          if (event.key === "Escape" && onCancel) {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
           }
         }}
       />
 
-      {text.trim() || onCancel ? (
+      {text.trim() ? (
         <div className="flex items-center justify-between gap-2">
           <Text size="caption" tone="muted">
             Type @ to mention
           </Text>
-          <div className="flex items-center gap-1.5">
-            {onCancel ? (
-              <Button size="sm" variant="quiet" disabled={busy} onClick={onCancel}>
-                Cancel
-              </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={busy || !text.trim()}
-              onClick={() => void handleSubmit()}
-            >
-              {submitLabel}
-            </Button>
-          </div>
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => void handleSubmit()}>
+            {submitLabel}
+          </Button>
         </div>
       ) : null}
     </div>

@@ -1,16 +1,8 @@
-import type { ReactNode } from "react";
 import { create } from "zustand";
 
-interface TasksSidebarHostState {
-  host: HTMLDivElement | null;
-  top: ReactNode;
-}
+/** Where the window's sidebar holds the Tasks page's places. */
+export const useTasksSidebarHost = create<{ host: HTMLDivElement | null }>(() => ({ host: null }));
 
-export const useTasksSidebarHost = create<TasksSidebarHostState>(() => ({
-  host: null,
-  top: null,
-}));
-
-export function setTasksSidebarHost(host: HTMLDivElement | null, top: ReactNode = null): void {
-  useTasksSidebarHost.setState({ host, top });
+export function setTasksSidebarHost(host: HTMLDivElement | null): void {
+  useTasksSidebarHost.setState({ host });
 }

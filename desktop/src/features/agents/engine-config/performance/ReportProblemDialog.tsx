@@ -48,28 +48,26 @@ function makeReportId(): string {
 }
 
 function sanitizeLogs(lines: readonly string[]): string {
-  return (
-    lines
-      .join("\n")
-      // Scrub JWTs (header.payload.signature)
-      .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_JWT]")
-      // Scrub sensitive HTTP headers
-      .replace(
-        /\b((?:proxy-)?authorization|set-cookie|cookie|x-api-key|x-auth-token|api-key)\s*:\s*[^\r\n"]+/gi,
-        "$1: [REDACTED]",
-      )
-      // Scrub API keys, OAuth/PAT/Slack/Google/GitLab/Bearer tokens
-      .replace(
-        /\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,}|glpat-[A-Za-z0-9_-]{12,}|xox[bpasr]-[A-Za-z0-9-]{10,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,})\b/gi,
-        "[REDACTED]",
-      )
-      // Scrub user home directory paths (macOS, Linux, Windows)
-      .replace(/\/Users\/[^/\s"'`<>|]+/g, "/Users/[user]")
-      .replace(/\/home\/[^/\s"'`<>|]+/g, "/home/[user]")
-      .replace(/\b[A-Za-z]:[\\/]Users[\\/][^\\/\s"'`<>|]+/gi, "[HOME]")
-      // Scrub email addresses
-      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
-  );
+  return lines
+    .join("\n")
+    // Scrub JWTs (header.payload.signature)
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_JWT]")
+    // Scrub sensitive HTTP headers
+    .replace(
+      /\b((?:proxy-)?authorization|set-cookie|cookie|x-api-key|x-auth-token|api-key)\s*:\s*[^\r\n"]+/gi,
+      "$1: [REDACTED]",
+    )
+    // Scrub API keys, OAuth/PAT/Slack/Google/GitLab/Bearer tokens
+    .replace(
+      /\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,}|glpat-[A-Za-z0-9_-]{12,}|xox[bpasr]-[A-Za-z0-9-]{10,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,})\b/gi,
+      "[REDACTED]",
+    )
+    // Scrub user home directory paths (macOS, Linux, Windows)
+    .replace(/\/Users\/[^/\s"'`<>|]+/g, "/Users/[user]")
+    .replace(/\/home\/[^/\s"'`<>|]+/g, "/home/[user]")
+    .replace(/\b[A-Za-z]:[\\/]Users[\\/][^\\/\s"'`<>|]+/gi, "[HOME]")
+    // Scrub email addresses
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]");
 }
 
 export function ReportProblemDialog() {

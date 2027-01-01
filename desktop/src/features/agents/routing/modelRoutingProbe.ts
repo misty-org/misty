@@ -2,7 +2,7 @@ import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
 import { engineName } from "@misty/agent-kit/engines/engineNames";
 import type { ProviderLimits } from "@misty/agent-kit/usage/providerUsage";
 import { listEngineModels, listEngines } from "@features/agents/engines/enginesApi";
-import { cliAPI } from "@features/agents/engine-config/host";
+import { cliAPI } from "@features/agents/engine-config/clis/api";
 import { cachedUsageLimits } from "@features/agents/engine-config/usage";
 import { accountProfilesAPI, type AccountProfileView } from "@api/native/accountProfiles";
 import { planRoutingAction, type RoutingPlanResult } from "./modelRoutingEngine";
@@ -35,7 +35,6 @@ export async function probeAndTestModelRouting(input: {
   profileLabel: string;
   modelId: string;
   problem: RoutingProblemKind;
-  simulatedWaitMs?: number;
   usageSnapshots?: readonly ProviderLimits[];
 }): Promise<ModelProbeResult> {
   const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -145,7 +144,7 @@ export async function probeAndTestModelRouting(input: {
 
   const now = Date.now();
   const simulatedResetAtMs =
-    input.problem === "rate_limit" ? now + (input.simulatedWaitMs ?? 2 * 60 * 60 * 1000) : null;
+    input.problem === "rate_limit" ? now + 2 * 60 * 60 * 1000 : null;
 
   const plan = planRoutingAction({
     config: input.config,

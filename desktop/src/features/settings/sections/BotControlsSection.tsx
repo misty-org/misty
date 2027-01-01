@@ -6,7 +6,7 @@ import { readDeviceHeaders } from "@api/client/deviceHeaders";
 import { apiRequest } from "@api/client/request";
 import { readAPIAccountId } from "@api/client/session";
 import { DesktopSettingsRow as Row } from "@features/settings/components/DesktopSettingsUI";
-import { stopAllBotsLocal } from "@shared/lib/agentControlPort";
+import { stopAllBotsLocal } from "@api/native/agentControl";
 import { errorText } from "@shared/lib/format";
 
 async function settingsDeviceRequest<T>(path: string, init?: RequestInit): Promise<T> {

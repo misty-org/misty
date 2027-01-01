@@ -1,31 +1,30 @@
-import type { ReactNode } from "react";
-import { AlarmClock, BellOff, CheckCheck, CircleDot, Mail, MailOpen, Trash2 } from "lucide-react";
+import { AlarmClock,BellOff,CheckCheck,CircleDot,Mail,MailOpen,Trash2 } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  EmptyState,
-  ErrorState,
-  FramedPage,
-  IconButton,
-  ListRow,
-  MenuItem,
-  MenuSeparator,
-  MenuSubmenu,
-  MenuTrigger,
-  PaneLoading,
-  RowGroupLabel,
-  StateMark,
+DropdownMenu,
+DropdownMenuContent,
+EmptyState,
+ErrorState,
+FramedPage,
+IconButton,
+ListRow,
+MenuItem,
+MenuSeparator,
+MenuSubmenu,
+MenuTrigger,
+PaneLoading,
+RowGroupLabel,
+StateMark,
 } from "@misty-ui/desktop";
 import { inboxNarrowed } from "@misty/core/tasks/inboxLook";
-import { inboxLine, inboxTitle, inboxUnread } from "@misty/core/tasks/inboxWords";
+import { inboxLine,inboxTitle,inboxUnread } from "@misty/core/tasks/inboxWords";
 import type { InboxItem } from "@misty/core/tasks/projectTypes";
 import { who } from "@misty/core/tasks/taskActivity";
 import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 import { LaterMenuItems } from "@features/spaces/tasks/TaskMenus";
 import { TaskPersonFace } from "@features/spaces/tasks/TaskFace";
-import { TaskPage, type TaskViewProps } from "@features/spaces/tasks/TaskPanel";
+import { TaskPage,type TaskViewProps } from "@features/spaces/tasks/TaskPanel";
 import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
-import { inboxActions, type InboxActions } from "@features/spaces/tasks/inboxActions";
+import { inboxActions,type InboxActions } from "@features/spaces/tasks/inboxActions";
 import type { TaskPageActions } from "@features/spaces/tasks/useTaskPageActions";
 import type { TasksPageState } from "@features/spaces/tasks/useTasksPageState";
 import { InboxTools } from "./InboxTools";
@@ -66,12 +65,10 @@ function ItemMenu({ s, inbox, item }: { s: TasksPageState; inbox: InboxActions; 
 export function InboxPage({
   s,
   a,
-  lead,
   viewProps,
 }: {
   s: TasksPageState;
   a: TaskPageActions;
-  lead?: ReactNode;
   viewProps(task: SpaceTask): Omit<TaskViewProps, "onClose">;
 }) {
   const { work } = s;
@@ -131,7 +128,6 @@ export function InboxPage({
   const listHeader = (
     <TasksHeader
       s={s}
-      lead={lead}
       menu={
         <>
           <MenuItem

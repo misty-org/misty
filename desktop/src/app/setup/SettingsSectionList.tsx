@@ -104,7 +104,7 @@ export const settingsSections = {
   account: AccountSection,
   status: StatusSection,
   "account-removal": AccountRemovalSection,
-  sessions: () => <SessionsSection filterByDevice />,
+  sessions: SessionsSection,
   "two-factor": TwoFactorSection,
   password: PasswordSection,
   blocked: BlockedSection,

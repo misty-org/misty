@@ -12,6 +12,7 @@ const fixture = vi.hoisted(() => ({
   follow: vi.fn(),
   verify: vi.fn(),
 }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "main" }) }));
 vi.mock("@tauri-apps/api/core", async () => {
   const { fakeInvoke } = await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
   return {
@@ -64,7 +65,6 @@ async function remember(
     run,
     options.chat ?? "thread",
     {
-      windowLabel: "chat",
       agentId: options.agent ?? "main",
       spaceId: options.space ?? "alpha",
       collaborationMode: options.plan ? "plan" : "act",

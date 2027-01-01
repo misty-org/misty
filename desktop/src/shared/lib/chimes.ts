@@ -16,7 +16,6 @@ export const CHIME_IDS = [
 ] as const;
 
 export type ChimeId = (typeof CHIME_IDS)[number];
-export type SoundId = ChimeId;
 export type SoundChoice = ChimeId | "none";
 
 export const CHIME_OPTIONS: ReadonlyArray<{ value: SoundChoice; label: string }> = [

@@ -25,7 +25,7 @@ import {
 import {
   recordLocalDeviceRevocation,
   signDeviceRecordWithBiometrics,
-} from "@shared/lib/agentControlPort";
+} from "@api/native/agentControl";
 import { deviceTrustAPI, type OwnerBotTrustSummary } from "@features/account/api/deviceTrust";
 import { errorText } from "@shared/lib/format";
 

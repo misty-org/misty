@@ -17,10 +17,7 @@ interface ChatScrollOptions {
   ready: boolean;
   size: number;
   loadOlder?: () => Promise<unknown> | void;
-  manualPaging?: boolean;
   targetId?: string;
-  /** First render only, after explicit links and saved reading positions. */
-  initialId?: string;
 }
 
 function distanceFromBottom(element: HTMLElement) {
@@ -93,7 +90,7 @@ export function useChatScroll(options: ChatScrollOptions) {
         ? { bottom: false, ...current.anchor }
         : undefined;
     if (place) rememberChatScroll(latest.current.memoryKey, place);
-    if (!latest.current.manualPaging && element.scrollTop <= topThreshold) void loadMore();
+    if (element.scrollTop <= topThreshold) void loadMore();
   }, [element, loadMore]);
 
   const onScroll = useCallback(() => {
@@ -145,7 +142,6 @@ export function useChatScroll(options: ChatScrollOptions) {
       current.end = element.scrollHeight - element.clientHeight;
       const size = latest.current.size;
       if (
-        !latest.current.manualPaging &&
         element.scrollHeight <= element.clientHeight &&
         current.filledFor !== size
       ) {
@@ -155,11 +151,8 @@ export function useChatScroll(options: ChatScrollOptions) {
     };
     const place = readChatScroll(memoryKey);
     const target = latest.current.targetId;
-    const initialId = latest.current.initialId;
     const wantedId =
-      target ||
-      (place && !place.bottom ? place.id : undefined) ||
-      (initialId && findMessage(element, initialId) ? initialId : undefined);
+      target || (place && !place.bottom ? place.id : undefined);
     const begin = () => {
       const stop = observeScrollContent(element, adjust);
       const intent = observeScrollIntent(element, recordPosition);

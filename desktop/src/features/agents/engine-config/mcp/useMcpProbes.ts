@@ -1,25 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { listenDirectApps } from "@api/directApps";
 import { hasTauriInternals } from "@shared/platform/tauri";
+import { mcpAPI } from "./api";
 import { errorMessageOf } from "./errorMessage";
 import type { McpToolsListResult } from "./types";
-
-type ProbeTools = (entryId: string, planFingerprint?: string) => Promise<McpToolsListResult>;
 
 export type McpProbes = ReturnType<typeof useMcpProbes>;
 
 /** What each server answered when it was last checked, and which ones show their tools. */
-export function useMcpProbes(probeTools: ProbeTools) {
+export function useMcpProbes() {
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
   const [probeResults, setProbeResults] = useState<Record<string, McpToolsListResult>>({});
   const [probingKeys, setProbingKeys] = useState<Record<string, boolean>>({});
   const native = hasTauriInternals();
 
   const runProbe = useCallback(
-    async (entryId: string, planFingerprint?: string) => {
+    async (entryId: string) => {
       setProbingKeys((prev) => ({ ...prev, [entryId]: true }));
       try {
-        const result = await probeTools(entryId, planFingerprint);
+        const result = await mcpAPI.toolsList(entryId);
         setProbeResults((prev) => ({ ...prev, [entryId]: result }));
       } catch (cause) {
         const message = errorMessageOf(cause, "Couldn't probe this MCP server.");
@@ -41,7 +40,7 @@ export function useMcpProbes(probeTools: ProbeTools) {
         setProbingKeys((prev) => ({ ...prev, [entryId]: false }));
       }
     },
-    [probeTools],
+    [],
   );
 
   // Re-probe any server waiting on OAuth sign-in once the browser flow finishes.

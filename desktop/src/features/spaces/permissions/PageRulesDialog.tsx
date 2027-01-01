@@ -130,24 +130,18 @@ type RulesDialogTab = "page" | "auto" | "log";
 
 /** What agents may read, change, remember and share on one page, plus Auto mode policy & decision log. */
 export function PageRulesDialog({
-  sides: initialSides,
   initialPage,
-  initialTab = "page",
   resolveSides,
   onClose,
 }: {
-  sides?: RuleSide[];
-  initialPage?: RulePage;
-  initialTab?: RulesDialogTab;
-  resolveSides?: (page: RulePage) => RuleSide[];
+  initialPage: RulePage;
+  resolveSides: (page: RulePage) => RuleSide[];
   onClose(): void;
 }) {
   const native = hasTauriInternals();
-  const [tab, setTab] = useState<RulesDialogTab>(native ? initialTab : "page");
-  const [selectedPage, setSelectedPage] = useState<RulePage>(
-    initialPage ?? initialSides?.[0]?.page ?? "my_work",
-  );
-  const sides = resolveSides ? resolveSides(selectedPage) : (initialSides ?? []);
+  const [tab, setTab] = useState<RulesDialogTab>("page");
+  const [selectedPage, setSelectedPage] = useState(initialPage);
+  const sides = resolveSides(selectedPage);
   const [chosen, setChosen] = useState(sides[0]?.id ?? "");
   const side = sides.find((item) => item.id === chosen) ?? sides[0];
   if (!side) return null;
@@ -181,20 +175,18 @@ export function PageRulesDialog({
               <ApprovalDecisionLog compact />
             ) : (
               <>
-                {resolveSides ? (
-                  <Field label="Page">
-                    <OptionSelect
-                      aria-label="Page"
-                      value={selectedPage}
-                      options={pageOptions}
-                      onValueChange={(next) => {
-                        const page = next as RulePage;
-                        setSelectedPage(page);
-                        setChosen(resolveSides(page)[0]?.id ?? "");
-                      }}
-                    />
-                  </Field>
-                ) : null}
+                <Field label="Page">
+                  <OptionSelect
+                    aria-label="Page"
+                    value={selectedPage}
+                    options={pageOptions}
+                    onValueChange={(next) => {
+                      const page = next as RulePage;
+                      setSelectedPage(page);
+                      setChosen(resolveSides(page)[0]?.id ?? "");
+                    }}
+                  />
+                </Field>
                 {sides.length > 1 ? (
                   <ChoiceGroup
                     label="Whose rules"

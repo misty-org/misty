@@ -29,7 +29,6 @@ vi.mock("@features/spaces/presence", () => ({
 }));
 
 import { NoticeViewport } from "@misty-ui/desktop";
-import { RailAccount } from "./SidebarAccountBar";
 import { AccountIsland } from "./AccountIsland";
 
 afterEach(() => {
@@ -64,7 +63,7 @@ it("shows the account button while signed in, and no Sync or separate Settings b
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   expect(
     screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label")),
-  ).toEqual(["Account", "Edit picture"]);
+  ).toEqual(["Account"]);
 });
 
 it("removes the account and says to sign in while the session is expired", async () => {
@@ -78,26 +77,3 @@ it("removes the account and says to sign in while the session is expired", async
   expect(onSignIn).toHaveBeenCalledTimes(2);
   await waitFor(() => expect(screen.queryByText(/You've been signed out/)).toBeNull());
 });
-
-it.each(["left", "right"] as const)(
-  "places only the account avatar at the bottom of the %s rail",
-  (side) => {
-    render(
-      <RailAccount side={side}>
-        <AccountIsland
-          open={false}
-          onOpenChange={vi.fn()}
-          onOpenAccountSettings={vi.fn()}
-          settingsOpen={false}
-          onSettingsClick={vi.fn()}
-          onSignIn={vi.fn()}
-        />
-      </RailAccount>,
-    );
-    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
-    expect(
-      screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label")),
-    ).toEqual(["Account"]);
-  },
-);

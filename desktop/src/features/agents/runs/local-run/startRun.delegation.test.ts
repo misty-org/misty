@@ -27,9 +27,7 @@ vi.mock("./runIdentity", () => ({
 }));
 
 const parent: AiInvocationRequest = {
-  mode: "drawer",
   trigger: "message",
-  surfaceId: "global",
   agentId: "agent",
   prompt: "Review",
   idempotencyKey: "turn",
@@ -170,7 +168,6 @@ describe("recording the effective CLI for later delegation", () => {
     await startLocalRun({
       ...parent,
       engineId: "claude",
-      modelId: "sonnet",
       permissionMode: "full-access",
     });
     expect(host.remember).toHaveBeenCalledWith(
@@ -183,7 +180,7 @@ describe("recording the effective CLI for later delegation", () => {
 
   it("never records a requested CLI when the body resolved no engine", async () => {
     host.build.mockResolvedValue({ ...built, engineId: undefined, body: {} });
-    await startLocalRun({ ...parent, engineId: "claude", modelId: "sonnet" });
+    await startLocalRun({ ...parent, engineId: "claude" });
     const ownership = host.remember.mock.calls[0]?.[3];
     expect(ownership).toMatchObject({ account: "owner" });
     expect(ownership).not.toHaveProperty("engineId");

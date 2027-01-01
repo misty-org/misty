@@ -1,26 +1,5 @@
-import { createPort } from "@shared/lib/seams";
 import type * as Y from "yjs";
 import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
-import type { NoteExportFormat } from "./noteExport";
-
-/** The routes this app answers itself. They load with the note editor, never at startup. */
-export const noteNativeRoutesPort = createPort<() => Promise<NoteApiRoute[]>>("noteNativeRoutes");
-
-let routes: NoteApiRoute[] = [];
-
-export async function loadNoteRoutes(): Promise<void> {
-  routes = (await noteNativeRoutesPort.maybe()?.()) ?? [];
-}
-
-export const noteExportPort =
-  createPort<
-    (
-      format: NoteExportFormat,
-      doc: Y.Doc,
-      title: string,
-      names: { file(id: string): string },
-    ) => Promise<void>
-  >("noteExport");
 
 export interface NoteApiContext {
   spaceId: string;
@@ -29,12 +8,6 @@ export interface NoteApiContext {
   me: { id: string; name: string };
   editable: boolean;
 }
-
-export type NoteApiRoute = (
-  url: URL,
-  init: RequestInit | undefined,
-  ctx: NoteApiContext,
-) => Promise<Response> | null;
 
 export const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -55,25 +28,4 @@ export async function bodyBytes(init: RequestInit | undefined): Promise<Uint8Arr
 
 export async function bodyJson<T>(init: RequestInit | undefined): Promise<T> {
   return JSON.parse(new TextDecoder().decode(await bodyBytes(init))) as T;
-}
-
-export function noteApi(ctx: NoteApiContext) {
-  return (url: URL, init: RequestInit | undefined): Promise<Response> | null => {
-    for (const route of routes) {
-      const answered = route(url, init, ctx);
-      if (answered)
-        return answered.catch((cause: unknown) =>
-          errorResponse(
-            500,
-            "LOCAL_FAILED",
-            cause instanceof Error
-              ? cause.message
-              : typeof cause === "string"
-                ? cause
-                : "Something went wrong. Try again.",
-          ),
-        );
-    }
-    return null;
-  };
 }

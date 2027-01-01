@@ -9,7 +9,7 @@ import {
   SplitPane,
   SplitPanes,
 } from "@misty-ui/desktop";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 import { WorkflowPanel } from "./panel/WorkflowPanel";
 import { RunBar, RunPanel } from "./RunPanel";
 import { WorkflowCanvas } from "./WorkflowCanvas";
@@ -32,7 +32,7 @@ function Opened({ tabId }: { tabId?: string }) {
   const run = useEditorState((state) => state.run?.id);
   const waiting = useEditorState((state) => state.run?.status === "waiting");
   const [logs, setLogs] = useState(false);
-  useWorkspaceViewTitleSafe(tabId, name ?? "Workflow");
+  useWorkspaceViewTitle(tabId, name ?? "Workflow");
   // A run someone started or that asks them something shows itself.
   useEffect(() => {
     if (run) setLogs(true);

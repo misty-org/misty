@@ -22,10 +22,7 @@ import { RemoteHostOfflineError, useSshHealthStore } from "@features/agents/remo
 const local = vi.hoisted(() => ({ invoke: vi.fn(), chatDirty: vi.fn() }));
 vi.mock("@api/native/invoke", () => ({ invoke: local.invoke }));
 vi.mock("@features/agents/projectRepository", () => ({ isChatEditorDirty: local.chatDirty }));
-vi.mock(
-  "@app/windows",
-  async () => await import("@app/windows/recovery/unsavedChanges"),
-);
+vi.mock("@app/windows", async () => await import("@app/windows/recovery/unsavedChanges"));
 
 const owner: EditorOwner = {
   account: "alice",

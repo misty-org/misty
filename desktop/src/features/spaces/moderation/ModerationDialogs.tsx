@@ -130,14 +130,12 @@ export function TimeoutMemberDialog({
   memberName,
   open,
   onOpenChange,
-  onDone,
 }: {
   spaceId: string;
   userId: string;
   memberName: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onDone?: () => void;
 }) {
   const [duration, setDuration] = useState("600");
   const [reason, setReason] = useState("");
@@ -157,7 +155,6 @@ export function TimeoutMemberDialog({
         .catch(() => undefined);
       setReason("");
       onOpenChange(false);
-      onDone?.();
       notify({
         message: `Timed out ${memberName}.`,
       });

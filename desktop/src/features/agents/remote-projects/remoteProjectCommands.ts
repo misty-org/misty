@@ -1,3 +1,4 @@
+import { fromBase64 } from "@misty/core/text/base64";
 import type { GitBranchCatalog, GitBranchChange, GitConflictChange } from "@misty-ui/desktop";
 import type { GitPatchDiff } from "@misty/core/git/repositoryTypes";
 import { useUserStore } from "@features/account/core";
@@ -164,7 +165,7 @@ async function readBytes({ access, relative, args }: Call): Promise<ArrayBuffer>
     if (part.version !== version)
       throw new RemoteProjectError("changed", "This file changed while it was read. Try again.");
     if (!range) end = part.size;
-    const bytes = Uint8Array.from(atob(part.base64), (char) => char.charCodeAt(0));
+    const bytes = fromBase64(part.base64);
     if (!bytes.length) break;
     parts.push(bytes);
     at += bytes.length;

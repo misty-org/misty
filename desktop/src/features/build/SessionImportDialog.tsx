@@ -13,7 +13,7 @@ import { normalizeRepositoryPath } from "./repositoryRegistry";
 import { AgentProjectsImportPanel } from "./AgentProjectsImportPanel";
 import { SessionImportConfirmStep } from "./SessionImportConfirmStep";
 import { SessionImportResultStep } from "./SessionImportResultStep";
-import { SessionImportSelectStep, type ImportView } from "./SessionImportSelectStep";
+import { SessionImportSelectStep } from "./SessionImportSelectStep";
 import { useAgentMigration, type AgentMigrationSource } from "./useAgentMigration";
 
 export function SessionImportDialog() {
@@ -160,12 +160,6 @@ export function SessionImportDialog() {
       ) : m.source === "sessions" ? (
         m.sessionPhase === "select" ? (
           <SessionImportSelectStep
-            embedded
-            view={"chats" as ImportView}
-            onViewChange={() => {}}
-            setupCount={0}
-            setup={null}
-            earlier={null}
             engineFilter={m.engineFilter}
             onEngineFilterChange={m.setEngineFilter}
             showImported={m.showImported}
@@ -214,12 +208,9 @@ export function SessionImportDialog() {
               });
             }}
             onOpenExisting={m.openThread}
-            onCancel={closeMigrationModal}
-            onContinue={() => m.setSessionPhase("confirm")}
           />
         ) : m.sessionPhase === "confirm" ? (
           <SessionImportConfirmStep
-            embedded
             selectedGroups={m.selectedGroups}
             selectedCount={m.selectedSessions.length}
             repoPathsInBuild={m.repoPathsInBuild}
@@ -231,40 +222,28 @@ export function SessionImportDialog() {
             onOverrideFolder={(groupKey, target) =>
               m.setFolderOverrides((prev) => ({ ...prev, [groupKey]: target }))
             }
-            setupCount={0}
-            setup={null}
-            onBack={() => m.setSessionPhase("select")}
-            onImport={() => void m.handleImportSessionsOrSetup()}
           />
         ) : (
           <SessionImportResultStep
-            embedded
             importing={m.sessionPhase === "importing"}
             doneCount={m.importProgress.done}
             totalCount={m.importProgress.total}
             results={m.importResults}
             setupCount={0}
             setup={null}
-            undoing={m.undoing !== null}
-            onUndo={onUndo}
             onOpenThread={m.openThread}
-            onClose={closeMigrationModal}
           />
         )
       ) : m.source === "setup" ? (
         m.sessionPhase === "complete" || m.sessionPhase === "importing" ? (
           <SessionImportResultStep
-            embedded
             importing={m.sessionPhase === "importing"}
             doneCount={m.importProgress.done}
             totalCount={m.importProgress.total}
             results={[]}
             setupCount={m.setupResults.filter((r) => r.ok).length}
             setup={<ImportSetupResults results={m.setupResults} />}
-            undoing={m.undoing !== null}
-            onUndo={onUndo}
             onOpenThread={m.openThread}
-            onClose={closeMigrationModal}
           />
         ) : (
           <div className="grid gap-3">

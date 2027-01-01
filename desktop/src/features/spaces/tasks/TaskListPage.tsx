@@ -81,7 +81,6 @@ export function TaskListPage({
   s,
   g,
   a,
-  lead,
   menu,
   filtering,
   onSearch,
@@ -90,7 +89,6 @@ export function TaskListPage({
   s: TasksPageState;
   g: TaskPageGroups;
   a: TaskPageActions;
-  lead?: ReactNode;
   menu(task: SpaceTask): ReactNode;
   filtering: TaskFilterProps;
   onSearch(words?: string): void;
@@ -105,7 +103,6 @@ export function TaskListPage({
     <TasksHeader
       key="header"
       s={s}
-      lead={lead}
       menu={hasMenu(s) ? <ListMenu s={s} a={a} /> : undefined}
     >
       <TriageTools s={s} a={a} />

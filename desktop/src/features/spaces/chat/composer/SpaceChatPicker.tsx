@@ -32,7 +32,6 @@ export function SpaceChatPicker({
       <ArtifactPickerDialog
         spaceId={spaceId}
         title="Add to this chat"
-        multiple
         most={room}
         onPick={(artifacts) => {
           onClose();

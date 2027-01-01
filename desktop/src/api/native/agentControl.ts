@@ -1,18 +1,43 @@
 import { invoke } from "@shared/platform/nativeInvoke";
-import type {
-  BiometricAvailability,
-  BotSiteStatus,
-  BotWatchFrame,
-  DeviceKeysSummary,
-  SignedRecordOutput,
-} from "@shared/lib/agentControlPort";
 
-export type {
-  BiometricAvailability,
-  BotSiteStatus,
-  BotWatchFrame,
-  DeviceKeysSummary,
-  SignedRecordOutput,
+export type BiometricAvailability = {
+  available: boolean;
+  platform: string;
+  canRaiseBotPowers: boolean;
+  reason: string;
+};
+
+export type SignedRecordOutput = {
+  signature: string;
+  signerDeviceId: string;
+  signerJkt: string;
+  issuedAt: number;
+};
+
+export type DeviceKeysSummary = {
+  deviceId: string;
+  userPresentJkt: string;
+  userPresentJwk: Record<string, unknown>;
+  backgroundJkt: string;
+  backgroundJwk: Record<string, unknown>;
+};
+
+export type BotSiteStatus = {
+  origin: string;
+  mode: "my_sites" | "open_web";
+  status: "signed_in" | "needs_you" | "never_signed_in";
+  clickAllowed: boolean;
+  updatedAt: number;
+};
+
+export type BotWatchFrame = {
+  botId: string;
+  tabId: string;
+  url: string;
+  title: string;
+  isSigninPage: boolean;
+  pngBase64: string;
+  capturedAt: number;
 };
 
 export function checkBiometricAvailability(): Promise<BiometricAvailability> {
@@ -76,15 +101,6 @@ export function clearBotSiteSignIn(params: {
   origin: string;
 }): Promise<void> {
   return invoke<void>("bot_browser_clear_signin", params);
-}
-
-export function setBotSiteClickAllowed(params: {
-  accountId: string;
-  botId: string;
-  origin: string;
-  clickAllowed: boolean;
-}): Promise<void> {
-  return invoke<void>("bot_browser_set_click_allowed", params);
 }
 
 export function captureBotWatchFrame(params: {

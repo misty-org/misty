@@ -1,39 +1,38 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect,useMemo,useRef,useState,type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AgentLogo,
-  Button,
-  ChoiceGroup,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  FieldError,
-  Input,
-  Label,
-  OptionSelect,
-  PaneLoading,
-  Text,
-  notify,
+AgentLogo,
+Button,
+ChoiceGroup,
+Dialog,
+DialogBody,
+DialogContent,
+DialogDescription,
+DialogFooter,
+DialogHeader,
+DialogTitle,
+Field,
+FieldError,
+Input,
+Label,
+OptionSelect,
+PaneLoading,
+Text,
+notify,
 } from "@misty-ui/desktop";
 import type { TerminalAgentId } from "@features/agents";
 import { engineDisplayName } from "@features/agents/engineCatalog";
 import { errorText } from "@shared/lib/format";
-import { hasChat, OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
+import { hasChat,OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
-import { isSimpleBranch } from "@misty/core/workspaces/worktreeNames";
-import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/together/sharedWorkspaces";
-import { addLocalRepository, useRepositoryRegistry } from "@features/build/repositoryRegistry";
+import { allowedWorkspaceRef } from "@misty/core/workspaces/worktreeNames";
+import type { SharedChat,SharedTurn,SharedWorkspace } from "@misty/together/sharedWorkspaces";
+import { addLocalRepository,useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import { pickWorkspaceFolder } from "@features/build/workspaces/workspaceFolder";
 import {
-  copySharedChatToBuild,
-  defaultSharedCopyBranch,
-  defaultSharedCopyTitle,
-  type SharedCopyResult,
+copySharedChatToBuild,
+defaultSharedCopyBranch,
+defaultSharedCopyTitle
 } from "./sharedCopyToBuild";
 import type { SpacePeople } from "./sharedPeople";
 
@@ -54,17 +53,6 @@ export interface SharedChatCopyDialogProps {
   joinedFolder?: string;
   /** Optional custom provenance header for read-only shared Build chats. */
   provenance?: string;
-  /** Called after the private Build thread is created. */
-  onCopied?(result: SharedCopyResult): void;
-}
-
-function validBranch(branch: string): boolean {
-  const trimmed = branch.trim();
-  return (
-    trimmed.length > 0 &&
-    trimmed.length <= 160 &&
-    trimmed.split("/").every((segment) => isSimpleBranch(segment))
-  );
 }
 
 /**
@@ -84,7 +72,6 @@ export function SharedChatCopyDialog({
   people,
   joinedFolder,
   provenance,
-  onCopied,
 }: SharedChatCopyDialogProps) {
   const navigate = useNavigate();
   const repositories = useRepositoryRegistry(scope);
@@ -129,7 +116,7 @@ export function SharedChatCopyDialog({
   const isLocalFolder = Boolean(selectedRepo && !parseRemoteFolder(selectedRepo.path));
   const canWorktree = Boolean(selectedRepo?.isGit && isLocalFolder);
   const wantsWorktree = canWorktree && checkoutMode === "worktree";
-  const branchOk = !wantsWorktree || validBranch(branch);
+  const branchOk = !wantsWorktree || allowedWorkspaceRef(branch.trim(), "base");
 
   const visibleTurnCount = useMemo(
     () =>
@@ -200,7 +187,6 @@ export function SharedChatCopyDialog({
       });
       notify({ message: "Copied to a private Build thread." });
       onOpenChange(false);
-      onCopied?.(result);
       navigate(result.path);
     } catch (cause) {
       setError(errorText(cause));

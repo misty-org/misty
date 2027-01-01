@@ -59,9 +59,11 @@ import { useWorkspaceRecoveryState } from "@app/windows/recovery/nativeWorkspace
 import { useSetupStore } from "@features/account/setup/useSetupStore";
 
 async function waitOutSplash() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 1_050));
-  });
+  const shown = () => document.querySelector('[data-testid="desktop-layout"]');
+  for (let waited = 0; waited < 100 && !shown(); waited += 1)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
 }
 
 function LocationProbe() {

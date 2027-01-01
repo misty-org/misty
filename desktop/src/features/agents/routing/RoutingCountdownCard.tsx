@@ -11,9 +11,9 @@ import { useAgentRoutingContext } from "./RoutingContext";
 /**
  * Unified inline routing card mounted above the composer inside an `AgentRoutingProvider`.
  * Covers:
- * - CHAT-05 live 15-second cancel countdown before switching account/model or starting a wait
- * - CHAT-06 persisted wait-for-reset countdown up to 7 days with Try now, Switch to…, and Cancel wait
- * - CHAT-05 switch-back prompt when the original account/model limit resets
+ * - live 15-second cancel countdown before switching account/model or starting a wait
+ * - persisted wait-for-reset countdown up to 7 days with Try now, Switch to…, and Cancel wait
+ * - switch-back prompt when the original account/model limit resets
  * - Compact status indicator when "Wait it out here" is enabled for this chat
  */
 export function RoutingCountdownCard() {

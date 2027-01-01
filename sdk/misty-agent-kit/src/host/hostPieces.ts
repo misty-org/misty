@@ -1,3 +1,5 @@
+import { fromBase64 } from "@misty/core/text/base64";
+
 /** Part of a value that was too large for one message. */
 interface HostPiece {
   piece: number;
@@ -18,11 +20,6 @@ export function pieceOf(data: unknown): HostPiece | null {
     : null;
 }
 
-function bytesOf(base64: string): Uint8Array {
-  const binary = atob(base64);
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-}
-
 /** Puts a value back together from the pieces a computer sent in order. */
 export class PieceReader {
   private parts: Uint8Array[] = [];
@@ -31,7 +28,7 @@ export class PieceReader {
   add({ piece, pieces, data }: HostPiece): { value: unknown } | "broken" | null {
     if (piece !== this.parts.length || pieces > MOST_PIECES || piece >= pieces) return "broken";
     try {
-      this.parts.push(bytesOf(data));
+      this.parts.push(fromBase64(data));
       if (this.parts.length < pieces) return null;
       const whole = new Uint8Array(this.parts.reduce((size, part) => size + part.length, 0));
       let at = 0;

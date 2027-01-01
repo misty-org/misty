@@ -103,14 +103,12 @@ function VersionMenu({
 }
 
 export function ArtifactVersionDiffDialog({
-  open,
   artifact,
   versions,
   initialTargetVersion,
   initialBaseVersion,
   onClose,
 }: {
-  open: boolean;
   artifact: Artifact;
   versions: ArtifactVersion[];
   initialTargetVersion: number;
@@ -138,7 +136,6 @@ export function ArtifactVersionDiffDialog({
   }, [defaultBase, initialTargetVersion]);
 
   useEffect(() => {
-    if (!open) return;
     let live = true;
     setState({ kind: "loading" });
     void Promise.all([
@@ -163,7 +160,7 @@ export function ArtifactVersionDiffDialog({
     return () => {
       live = false;
     };
-  }, [artifact, baseVersion, open, targetVersion]);
+  }, [artifact, baseVersion, targetVersion]);
 
   const versionRows = (chosen: number, choose: (version: number) => void) =>
     sorted.map((v) => (
@@ -177,7 +174,7 @@ export function ArtifactVersionDiffDialog({
     ));
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogTitle>Compare versions — {artifact.name}</DialogTitle>

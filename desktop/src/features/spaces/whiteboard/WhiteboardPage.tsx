@@ -63,7 +63,7 @@ export function WhiteboardPage({
   artifact: Artifact;
   onRename(name: string): Promise<void>;
 }) {
-  const opened = useJsonRoom(artifact, "whiteboard", whiteboardCodec);
+  const opened = useJsonRoom(artifact, whiteboardCodec);
   if (opened.state === "loading") {
     return <PaneLoading label="Opening the whiteboard" what="the whiteboard" />;
   }
@@ -239,7 +239,7 @@ function WhiteboardRoom({
 
     if (room) {
       const binding = bindExcalidraw(
-        room.room as unknown as Parameters<typeof bindExcalidraw>[0],
+        room.room,
         { api, excalidraw: { CaptureUpdateAction, reconcileElements, restoreElements } },
         { onRemote: frame },
       );

@@ -38,14 +38,12 @@ async function checkoutOf(account: string, repo: string, branch: string) {
 
 /** Starts a chat on the branch of a pull request, or on any other branch. Only for a folder on this computer. */
 export function StartFromPullRequestDialog({
-  open,
   account,
   scope,
   repo,
   onClose,
   onStarted,
 }: {
-  open: boolean;
   account: string;
   scope: string;
   repo: LocalRepositoryEntry;
@@ -60,7 +58,6 @@ export function StartFromPullRequestDialog({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
     let alive = true;
     setPulls(undefined);
     setNumber("");
@@ -78,7 +75,7 @@ export function StartFromPullRequestDialog({
     return () => {
       alive = false;
     };
-  }, [open, repo.path]);
+  }, [repo.path]);
 
   const pull = pulls?.find((choice) => String(choice.number) === number);
   const wanted = pull?.head ?? branch.trim();
@@ -113,7 +110,7 @@ export function StartFromPullRequestDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
+    <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New thread from a pull request</DialogTitle>

@@ -3,14 +3,9 @@
 import { followUpPlan, quotedPreviousAnswer } from "./workerFollowUp";
 import type { WorkerArchive } from "./workerOutput";
 import type { Command, MessageType, TaskStatus, WorkerPlacement } from "./contract";
-import {
-  appendModelSelectionGuideToContext,
-  workerSelection,
-  type WorkerSelection,
-} from "./workerSelection";
-import { buildOrchestrationTaskDisplayMetadata } from "./orchestrationTaskDisplay";
-import { abbreviateOrchestrationTasks } from "./orchestrationTaskSummary";
-import { describeMutationRequestState } from "./orchestrationMutationRequest";
+import { MODEL_GUIDE_HEADING } from "@api/native/modelSelectionGuide";
+import { workerSelection, type WorkerSelection } from "./workerSelection";
+import { briefTasks, requestStateText, taskNames } from "./taskWording";
 import { LocalToolRejected } from "@features/agents/tools/host";
 
 export interface Task {
@@ -166,6 +161,13 @@ export function summary(run: Run) {
     pendingGates: run.gates.filter((g) => g.status === "pending").length,
   };
 }
+const maxBrief = 8000;
+/** The brief with as much of the model guide after it as fits. */
+function withModelGuide(brief: string, guide: string | undefined): string {
+  const room = maxBrief - brief.length - 2;
+  if (!guide || room < 80 || brief.includes(MODEL_GUIDE_HEADING)) return brief;
+  return `${brief}\n\n${guide.slice(0, room).trimEnd()}`;
+}
 function createTask(run: Run, input: Extract<Command, { action: "task-create" | "worker-start" }>) {
   const parent = "parent" in input ? input.parent : undefined;
   if (parent) find(run.tasks, parent);
@@ -174,7 +176,7 @@ function createTask(run: Run, input: Extract<Command, { action: "task-create" | 
   const task: Task = {
     id: key("task"),
     spec: input.spec,
-    ...buildOrchestrationTaskDisplayMetadata(input),
+    ...taskNames(input),
     parent,
     deps,
     status: deps.every((id) => find(run.tasks, id).status === "completed") ? "ready" : "pending",
@@ -234,7 +236,7 @@ function lookup(state: Ledger, actor: string, requestId: string) {
     run: r?.run,
     dispatch: r?.dispatch,
   };
-  return { ...result, interpretation: describeMutationRequestState(result) };
+  return { ...result, interpretation: requestStateText(requestId, result.state, r?.method) };
 }
 function mailbox(
   run: Run,
@@ -394,7 +396,7 @@ export function applyCommand(
     case "run-show":
       return {
         run: summary(run),
-        tasks: abbreviateOrchestrationTasks(run.tasks),
+        tasks: briefTasks(run.tasks),
         gates: run.gates,
         workers: run.dispatches.map(workerInfo),
       };
@@ -406,7 +408,7 @@ export function applyCommand(
           (!input.status || t.status === input.status) && (!input.ready || t.status === "ready"),
       );
       return {
-        tasks: input.brief ? abbreviateOrchestrationTasks(tasks) : tasks,
+        tasks: input.brief ? briefTasks(tasks) : tasks,
         count: tasks.length,
       };
     }
@@ -472,8 +474,8 @@ export function applyCommand(
           .filter((g) => g.task === task.id && g.resolution)
           .map((g) => g.question + " — " + g.resolution),
       ].join("\n");
-      if (baseBrief.length > 8000) throw deny("Shorten the decision context before dispatch.");
-      const brief = appendModelSelectionGuideToContext(baseBrief, modelSelectionGuide, 8000);
+      if (baseBrief.length > maxBrief) throw deny("Shorten the decision context before dispatch.");
+      const brief = withModelGuide(baseBrief, modelSelectionGuide);
       const row: Dispatch = {
         id: dispatch,
         task: task.id,

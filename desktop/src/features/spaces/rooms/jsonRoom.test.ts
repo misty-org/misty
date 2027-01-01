@@ -8,7 +8,6 @@ const bytes = vi.fn();
 const content = vi.fn();
 const origin = {};
 vi.mock("@misty/live", () => ({
-  FILE_META: "misty:file",
   openRoomClient: () => ({
     doc,
     origin,
@@ -46,7 +45,6 @@ it("is unsaved from an edit until the save lands, and says once when it can't sa
   const room = await openJsonRoom(
     "space",
     "file",
-    "page",
     { load: () => undefined, save: () => "{}" },
     { version: 1, notice },
   );
@@ -107,7 +105,7 @@ async function openWhole() {
   const first = fileOf(doc);
   bytes.mockResolvedValueOnce(first);
   const notice = vi.fn();
-  const room = await openJsonRoom("space", "file", "page", whole, { version: 1, notice });
+  const room = await openJsonRoom("space", "file", whole, { version: 1, notice });
   await room.ready;
   await vi.advanceTimersByTimeAsync(0);
   bytes.mockClear();
@@ -159,7 +157,7 @@ it("doesn't count that the room was filled from its file as something to save", 
   doc = new Y.Doc();
   const file = agentWrites(fileOf(doc), "Hello.");
   content.mockResolvedValue(new Blob([file as Uint8Array<ArrayBuffer>]));
-  const room = await openJsonRoom("space", "file", "page", whole, { version: 1, notice: vi.fn() });
+  const room = await openJsonRoom("space", "file", whole, { version: 1, notice: vi.fn() });
   await room.ready;
   expect(doc.getMap("misty:file").has("loaded")).toBe(true);
 
@@ -223,7 +221,7 @@ it("doesn't save over an agent's version that it couldn't read", async () => {
 it("takes in what an agent saved while nobody had the note open", async () => {
   doc.getText("body").insert(0, "Hello.");
   bytes.mockResolvedValue(agentWrites(fileOf(doc), " Agent."));
-  const room = await openJsonRoom("space", "file", "page", whole, { version: 2, notice: vi.fn() });
+  const room = await openJsonRoom("space", "file", whole, { version: 2, notice: vi.fn() });
   await room.ready;
   await vi.advanceTimersByTimeAsync(6000);
   expect(text(doc)).toBe("Hello. Agent.");

@@ -101,19 +101,10 @@ export function useWorkspaceStructuredSession({
         conversationId,
         title,
         viewer: { id: viewerUserId, name: viewerName },
-        agent: { id: agentProfile.id, name: agentLabel, engine: agentEngine },
+        agentId: agentProfile.id,
         turns: runs,
       }),
-    [
-      agentEngine,
-      agentLabel,
-      agentProfile.id,
-      conversationId,
-      runs,
-      title,
-      viewerName,
-      viewerUserId,
-    ],
+    [agentProfile.id, conversationId, runs, title, viewerName, viewerUserId],
   );
 
   const saved = useSavedSession({
@@ -174,6 +165,34 @@ export function useWorkspaceStructuredSession({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [working]);
 
+  /** What every message of this chat is sent with. */
+  const chat = useMemo(
+    () => ({
+      conversationId,
+      workspaceId,
+      title,
+      folder,
+      spaceId,
+      scope,
+      account: viewerUserId,
+      agentId: agentProfile.id,
+      engine: agentEngine,
+      registrySessionId,
+    }),
+    [
+      agentEngine,
+      agentProfile.id,
+      conversationId,
+      folder,
+      registrySessionId,
+      scope,
+      spaceId,
+      title,
+      viewerUserId,
+      workspaceId,
+    ],
+  );
+
   const sendPrompt = useCallback(
     async (
       text: string,
@@ -189,36 +208,16 @@ export function useWorkspaceStructuredSession({
       const [page] = await Promise.all([readPage?.(), ready()]);
       return runPrompt(
         {
-          conversationId,
-          workspaceId,
+          ...chat,
           title: override?.title ?? title,
           folder: override?.folder ?? folder,
-          spaceId,
-          scope,
-          account: viewerUserId,
-          agentId: agentProfile.id,
           engine: override?.engine || engine || agentProfile.engine || "",
-          registrySessionId,
         },
         text,
         { files, page, onRestoreDraft: override?.onRestoreDraft },
       );
     },
-    [
-      agentProfile.engine,
-      agentProfile.id,
-      conversationId,
-      engine,
-      folder,
-      readPage,
-      ready,
-      registrySessionId,
-      scope,
-      spaceId,
-      title,
-      viewerUserId,
-      workspaceId,
-    ],
+    [agentProfile.engine, chat, engine, folder, readPage, ready, title],
   );
 
   const answerApproval = useCallback(
@@ -347,12 +346,7 @@ export function useWorkspaceStructuredSession({
             const taken = queueItemId
               ? latest.takeQueuedPrompt(conversationId, queueItemId, viewerUserId)
               : undefined;
-            const stopped = await stopActiveRun({
-              conversationId,
-              folder,
-              registrySessionId,
-            });
-            if (!stopped) {
+            if (!(await stopActiveRun({ conversationId, folder, registrySessionId }))) {
               if (taken) {
                 useWorkspaceStructuredSessionStore
                   .getState()
@@ -373,18 +367,7 @@ export function useWorkspaceStructuredSession({
             await applyQueuedTurnSettings(viewerUserId, conversationId, candidateSettings);
             await ready();
             const outcome = await runPrompt(
-              {
-                conversationId,
-                workspaceId,
-                title,
-                folder,
-                spaceId,
-                scope,
-                account: viewerUserId,
-                agentId: agentProfile.id,
-                engine: candidateSettings.engine || agentEngine,
-                registrySessionId,
-              },
+              { ...chat, engine: candidateSettings.engine || agentEngine },
               trimmed,
               {
                 files: effectiveFiles,
@@ -438,22 +421,11 @@ export function useWorkspaceStructuredSession({
         } else {
           if (!queuedItem || !keptByHost(queuedItem)) {
             // It is saved in the queue first, so it runs next when the agent can't take it now.
-            const queued = await queueHere(
-              {
-                conversationId,
-                workspaceId,
-                title,
-                folder,
-                spaceId,
-                scope,
-                account: viewerUserId,
-                agentId: agentProfile.id,
-                engine: agentEngine,
-                registrySessionId,
-              },
-              trimmed,
-              { files: effectiveFiles, page: queuedItem?.page, settings: candidateSettings },
-            );
+            const queued = await queueHere(chat, trimmed, {
+              files: effectiveFiles,
+              page: queuedItem?.page,
+              settings: candidateSettings,
+            });
             if (!queued.id) throw new Error(queued.error || "This message couldn’t be sent.");
             if (queueItemId) store.cancelQueuedPrompt(conversationId, queueItemId, viewerUserId);
             itemId = queued.id;
@@ -492,7 +464,7 @@ export function useWorkspaceStructuredSession({
     },
     [
       agentEngine,
-      agentProfile.id,
+      chat,
       conversationId,
       elsewhere,
       folder,
@@ -500,11 +472,7 @@ export function useWorkspaceStructuredSession({
       ready,
       registrySessionId,
       runNext,
-      scope,
-      spaceId,
-      title,
       viewerUserId,
-      workspaceId,
     ],
   );
 
@@ -517,24 +485,9 @@ export function useWorkspaceStructuredSession({
       store.setQueuedDeliveryState(conversationId, itemId, "sending", { statusNote: null });
       const item = store.takeQueuedPrompt(conversationId, itemId, viewerUserId);
       if (!item) return false;
-      const [page] = await Promise.all([
-        item.page ? Promise.resolve(item.page) : readPage?.(),
-        ready(),
-      ]);
-      const nextEngine = item.settings?.engine || agentEngine;
+      const [page] = await Promise.all([item.page ?? readPage?.(), ready()]);
       const outcome = await runPrompt(
-        {
-          conversationId,
-          workspaceId,
-          title,
-          folder,
-          spaceId,
-          scope,
-          account: viewerUserId,
-          agentId: agentProfile.id,
-          engine: nextEngine,
-          registrySessionId,
-        },
+        { ...chat, engine: item.settings?.engine || agentEngine },
         item.text,
         {
           files: item.files,
@@ -548,22 +501,7 @@ export function useWorkspaceStructuredSession({
       }
       return outcome.ok;
     },
-    [
-      agentEngine,
-      agentProfile.id,
-      conversationId,
-      folder,
-      queuedItemOf,
-      readPage,
-      ready,
-      registrySessionId,
-      runNext,
-      scope,
-      spaceId,
-      title,
-      viewerUserId,
-      workspaceId,
-    ],
+    [agentEngine, chat, conversationId, queuedItemOf, readPage, ready, runNext, viewerUserId],
   );
 
   useEffect(() => {
@@ -575,11 +513,7 @@ export function useWorkspaceStructuredSession({
   }, [cancelSteer, conversationId, sendQueuedItem, steer]);
 
   const stop = useCallback(async () => {
-    await stopActiveRun({
-      conversationId,
-      folder,
-      registrySessionId,
-    });
+    await stopActiveRun({ conversationId, folder, registrySessionId });
   }, [conversationId, folder, registrySessionId]);
 
   const reorderQueue = useCallback(
@@ -622,8 +556,6 @@ export function useWorkspaceStructuredSession({
 
   return {
     conversation: adapted.conversation,
-    approvals: adapted.approvals,
-    pendingApprovals: adapted.pendingApprovals,
     runs,
     activeRunId,
     working,

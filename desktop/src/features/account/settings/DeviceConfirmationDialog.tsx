@@ -25,7 +25,7 @@ import {
   checkBiometricAvailability,
   signDeviceRecordWithBiometrics,
   type BiometricAvailability,
-} from "@shared/lib/agentControlPort";
+} from "@api/native/agentControl";
 import { APIRequestError } from "@api/client/errors";
 import { deviceTrustAPI } from "@features/account/api/deviceTrust";
 import { useThisDevice } from "@features/account/devices/confirmThisDevice";

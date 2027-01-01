@@ -97,7 +97,7 @@ export const BuildSideChatItem = memo(function BuildSideChatItem({
   onSelect(): void;
 }) {
   const side = useSideQuestionStore((state) => state.byConversation[conversationId]);
-  if (!side?.open) return null;
+  if (!side) return null;
   const latest = side.exchanges.at(-1);
   const label =
     latest?.question.trim() || side.pendingQuestion?.trim() || side.helper?.title || "Side chat";
@@ -175,7 +175,7 @@ export function BuildThreadTreeBranch({
       {nodes.map((node) => {
         const hasChildren = node.children.length > 0;
         const childrenOpen = hasChildren && isChildrenOpen(node);
-        const hasSideChat = Boolean(node.thread && sideChats[node.thread.id]?.open);
+        const hasSideChat = Boolean(node.thread && sideChats[node.thread.id]);
         const sideRow =
           node.thread && hasSideChat ? (
             <BuildSideChatItem

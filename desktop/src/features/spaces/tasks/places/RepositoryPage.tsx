@@ -1,13 +1,12 @@
-import type { ReactNode } from "react";
-import { Hammer, Settings2 } from "lucide-react";
-import { ChoiceGroup, MenuItem, SidewaysScroll } from "@misty-ui/desktop";
+import { Hammer,Settings2 } from "lucide-react";
+import { ChoiceGroup,MenuItem,SidewaysScroll } from "@misty-ui/desktop";
 import { useProjectCheckout } from "@features/spaces/code-review/projectRepositoryStore";
 import { ProjectRepositorySurface } from "@features/spaces/code-review/ProjectRepositorySurface";
 import type { StartRepositoryWorkspace } from "@features/spaces/code-review/ProjectRepositoryViews";
 import { TasksHeader } from "@features/spaces/tasks/TasksHeader";
 import { TeamsInbox } from "@features/spaces/tasks/TeamsInbox";
-import type { TasksPageState, TasksSurface } from "@features/spaces/tasks/useTasksPageState";
-import { PlaceBar, PlaceFrame } from "./PlaceFrame";
+import type { TasksPageState,TasksSurface } from "@features/spaces/tasks/useTasksPageState";
+import { PlaceBar,PlaceFrame } from "./PlaceFrame";
 
 const surfaces: readonly { value: TasksSurface; label: string }[] = [
   { value: "prs", label: "Pull requests" },
@@ -20,13 +19,11 @@ const surfaces: readonly { value: TasksSurface; label: string }[] = [
  */
 export function RepositoryPage({
   s,
-  lead,
   onOpenInBuild,
   startRepositoryWorkspace,
   onTaskCreated,
 }: {
   s: TasksPageState;
-  lead?: ReactNode;
   /** Opens a checkout's changes and commits. */
   onOpenInBuild?(checkout: string): void;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
@@ -43,7 +40,6 @@ export function RepositoryPage({
         <TasksHeader
           key="header"
           s={s}
-          lead={lead}
           menu={
             team ? (
               <>

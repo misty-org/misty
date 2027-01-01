@@ -1,5 +1,5 @@
 export { LazyFilesPage as FilesPage } from "./LazyFilesPage";
-export { FILES_ROUTE, openFilesPage } from "./filesRoute";
+export { FILES_ROUTE } from "./filesRoute";
 export { FilesAccessSection } from "./settings/FilesAccessSection";
 export { FilesBackupsSection, FilesVersionsSection } from "./settings/FilesKeepingSections";
 export {

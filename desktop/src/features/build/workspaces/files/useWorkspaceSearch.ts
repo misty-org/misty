@@ -2,7 +2,11 @@ import { useCallback, useMemo } from "react";
 import type { WorkspaceFileSearch } from "@misty-ui/desktop";
 import { findNameMatches, prepareFileNameFilterPaths } from "./explorerNameMatches";
 import { isMarkdownFile } from "@features/agents/projectRepository";
-import { indexWorkspaceFiles, searchWorkspaceFiles, workspaceMatches } from "./workspaceFilesHelpers";
+import {
+  indexWorkspaceFiles,
+  searchWorkspaceFiles,
+  workspaceMatches,
+} from "./workspaceFilesHelpers";
 import type { EditorOwner } from "./workspaceDrafts";
 import type { EditorTarget } from "./editorTabs";
 

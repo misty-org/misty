@@ -89,14 +89,6 @@ export function TaskPersonFace({
   return <UnassignedFace size={size === "glyph" ? "glyph" : "xs"} />;
 }
 
-export function TaskFace({
-  task,
-  people,
-  size = "xs",
-}: {
-  task: SpaceTask;
-  people: TaskPeople;
-  size?: AvatarSize;
-}) {
-  return <TaskPersonFace userId={task.assignee_user_id} people={people} size={size} />;
+export function TaskFace({ task, people }: { task: SpaceTask; people: TaskPeople }) {
+  return <TaskPersonFace userId={task.assignee_user_id} people={people} />;
 }

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   current: vi.fn(),
-  port: { maybe: vi.fn() },
 }));
 vi.mock("@features/account/api/deviceTrust", () => ({
   deviceTrustAPI: {
@@ -19,8 +18,7 @@ vi.mock("@features/account/api/deviceTrust", () => ({
 vi.mock("@api/client/deviceHeaders", () => ({
   readDeviceHeaders: async () => ({ "X-Misty-Device-Name": "Ana%27s%20Mac" }),
 }));
-vi.mock("@shared/lib/agentControlPort", () => ({
-  agentControlPort: mocks.port,
+vi.mock("@api/native/agentControl", () => ({
   readLocalDeviceKeys: async () => ({
     deviceId: "dev_new",
     userPresentJkt: "present",
@@ -49,7 +47,6 @@ const pending = (code: string, minutes = 15) => ({
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  mocks.port.maybe.mockReturnValue({});
 });
 afterEach(() => {
   vi.useRealTimers();

@@ -52,8 +52,8 @@ const turn = (id: string, words: string, byItself?: boolean): ConversationTurn =
 
 it("marks a turn nobody typed by its run and never by its words", () => {
   const source = ({ run, events }: ConversationTurn) =>
-    buildStructuredTranscript({ sessionId: "chat", title: "", viewerUserId: "me", run, events })
-      .conversation.messages[0]?.source;
+    buildStructuredTranscript({ conversationId: "chat", viewerUserId: "me", run, events })
+      .messages[0]?.source;
   expect(source(turn("a", prompt(finished), true))).toBe("by_itself");
   expect(source(turn("b", prompt(finished)))).toBeUndefined();
 });

@@ -23,7 +23,11 @@ import {
 } from "@features/agents/engine-config/channels/engines";
 import { OTHER_AGENT_HELP } from "@misty/agent-kit/engines/engineNames";
 import { notifyCliConfigChanged } from "@features/agents/engine-config/channels/providers";
-import { geminiRequirement, geminiSignIn, supportedGemini } from "@features/agents/engine-config/gemini";
+import {
+  geminiRequirement,
+  geminiSignIn,
+  supportedGemini,
+} from "@features/agents/engine-config/gemini";
 import {
   cliManageAPI,
   listenCliManageProgress,

@@ -10,7 +10,6 @@ import type { SpaceTask } from "@misty/core/tasks/taskTypes";
 import { inboxKeys } from "./inboxKeys";
 import { startOfProject } from "./NewProjectDialog";
 import { placeKeys } from "./taskScope";
-import { tasksSidebar } from "./tasksSidebarHelpers";
 import type { CommandPage, LinkPage, TasksPageState } from "./useTasksPageState";
 import type { TaskPageGroups } from "./useTaskPageGroups";
 import type { TaskPageActions } from "./useTaskPageActions";
@@ -180,7 +179,6 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     if (event.key === "/") s.setFinding(true);
     else if (event.key === "." && (s.listing || targets.length)) command("root");
     else if (key === "c" && !event.shiftKey) s.startTask();
-    else if (event.key === "[") tasksSidebar.toggle();
     else return false;
     return true;
   };

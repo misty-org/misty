@@ -27,7 +27,6 @@ export function SidebarDrawer(props: {
   gridColumn: number;
   rail?: ReactNode;
   railOnly?: boolean;
-  footer?: ReactNode;
   children: ReactNode;
 }) {
   const preference = useSidebarCollapsedStore((state) => state.collapsed);
@@ -36,7 +35,6 @@ export function SidebarDrawer(props: {
   const wrapper = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
-  const footer = useRef<HTMLDivElement>(null);
   const [resizing, setResizing] = useState(false);
   const hidden = props.railOnly || (collapsed && !revealed);
   const wasPreferred = useRef(preference);
@@ -109,7 +107,7 @@ export function SidebarDrawer(props: {
             x < (railBounds?.right ?? bounds.left) + edgeZone
           : x <= (railBounds?.left ?? bounds.right) &&
             x > (railBounds?.left ?? bounds.right) - edgeZone);
-      if (onEdge && !rail.current?.querySelector(popup) && !contains(footer.current, x, y)) {
+      if (onEdge && !rail.current?.querySelector(popup)) {
         clearTimeout(timer);
         timer = undefined;
         setRevealedTracked(true);
@@ -204,21 +202,6 @@ export function SidebarDrawer(props: {
         >
           {props.rail}
         </Surface>
-      ) : null}
-      {props.footer ? (
-        <div
-          ref={footer}
-          data-sidebar-hidden={hidden || undefined}
-          className={cn(
-            "group/footer pointer-events-none relative row-start-2 z-[var(--stack-overlay-top)]",
-            hidden && props.rail
-              ? "w-[var(--rail-w)]"
-              : "w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
-            left ? "justify-self-start" : "justify-self-end",
-          )}
-        >
-          {props.footer}
-        </div>
       ) : null}
       {hidden ? null : (
         <div

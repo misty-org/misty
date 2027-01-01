@@ -4,7 +4,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { startLocalRunWork } from "@features/agents/tools";
 import { answerFor } from "@features/agents/tools/host";
 import { rememberRun, loadRunEntry } from "@features/agents/tools/runContexts";
-import { runIdFor } from "@features/agents/runs/local-run/runIdentity";
 import { startLocalRun } from "@features/agents/runs/local-run/startRun";
 import { rows, settings } from "@features/agents/tools/run-state/fakeMistyDb.testSupport";
 import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
@@ -49,6 +48,7 @@ vi.mock("@api/native/invoke", async () => ({
   invoke: (await import("@tauri-apps/api/core")).invoke,
 }));
 vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ label: "main" }) }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "window-1" }) }));
 vi.mock("@api/client/session", async (actual) => ({
   ...(await actual<object>()),
@@ -59,10 +59,12 @@ vi.mock("@features/agents/localRun", async () => ({
   rememberRun: (await import("@features/agents/tools/runContexts")).rememberRun,
   blankConversationState: () => ({}),
   readConversationState: async () => ({}),
-  collaborationOf: () => ({ mode: "act" }),
 }));
 vi.mock("@app/windows", () => ({
-  currentProfile: () => ({ id: "local" }),
+  currentProfile: () => {
+    if (fixture.changed) fixture.active.clear();
+    return { id: "local" };
+  },
   spaceWindow: () => ({ spaceId: "alpha" }),
   spacesSnapshot: () => ({ spaces: [...fixture.active].map((id) => ({ id })) }),
 }));
@@ -103,12 +105,6 @@ vi.mock("@features/agents/conversations/composer/controls/composerChoices", asyn
   choicesForTurn: async () => ({}),
   takeBrowserAttachment: () => undefined,
 }));
-vi.mock("@features/agents/conversations/composer/localAttachments", () => ({
-  localAttachmentsForRun: async () => {
-    if (fixture.changed) fixture.active.clear();
-    return [];
-  },
-}));
 vi.mock("@features/account/core", () => ({}));
 
 const call = (action: string, args: Record<string, unknown>, runId = "p") =>
@@ -141,7 +137,6 @@ beforeEach(async () => {
     "p",
     "conversation",
     {
-      windowLabel: "chat",
       agentId: "ada",
       spaceId: "alpha",
       collaborationMode: "act",
@@ -219,7 +214,6 @@ it("reuses the native run identity when the start acknowledgment is lost", async
   });
   expect([...fixture.starts.keys()]).toEqual([first]);
   expect(fixture.launches).toBe(1);
-  expect(await runIdFor("me", String(fixture.starts.get(first!)?.idempotency_key))).toEqual(first);
 });
 
 const desktopParent = (extra: Partial<AiInvocationRequest> = {}) =>
@@ -228,11 +222,7 @@ const desktopParent = (extra: Partial<AiInvocationRequest> = {}) =>
     spaceId: "alpha",
     conversationId: "current-thread",
     idempotencyKey: "thread-turn:1",
-    windowLabel: "window-1",
-    mode: "drawer",
-    surfaceId: "global",
     trigger: "message",
-    executionMode: "user",
     prompt: "Check",
     permissionMode: "supervised",
     collaborationMode: "act",
@@ -246,7 +236,6 @@ it("launches a worker from the registered desktop's own serialized parent", asyn
     engine: { id: "claude", space: "alpha" },
     conversation_id: "current-thread",
     profile: "local",
-    window_label: "window-1",
   });
   expect(
     await call(
@@ -264,8 +253,6 @@ it("launches a worker from the registered desktop's own serialized parent", asyn
     delegated_from: invocationId,
     conversation_id: "",
     profile: "local",
-    window_label: "window-1",
-    execution_mode: "user",
     engine: { id: "codex", space: "alpha", fresh: true },
     worker_worktree: "new-child",
     permission_mode: "supervised",
@@ -408,7 +395,7 @@ it("does not treat preparation as startup, and recovers a late native confirmati
   await rememberRun(
     "later",
     "conversation",
-    { agentId: "ada", spaceId: "alpha", windowLabel: "chat" } as AiInvocationRequest,
+    { agentId: "ada", spaceId: "alpha" } as AiInvocationRequest,
     { account: "me", engineId: "claude" },
   );
   fixture.followState = "completed";
@@ -431,7 +418,7 @@ it("does not recover a deterministic ID with a different recorded owner", async 
   await rememberRun(
     id!,
     "",
-    { agentId: "ada", spaceId: "alpha", windowLabel: "chat" } as AiInvocationRequest,
+    { agentId: "ada", spaceId: "alpha" } as AiInvocationRequest,
     { account: "other", parentRunId: "p", engineId: "claude" },
   );
   expect(await call("request-show", { requestId: "fence" })).toMatchObject({

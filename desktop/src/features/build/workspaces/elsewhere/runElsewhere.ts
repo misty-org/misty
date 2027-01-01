@@ -143,7 +143,8 @@ async function begin(run: ElsewhereRun, signal: AbortSignal): Promise<boolean> {
 }
 
 type Said =
-  { event: "run"; seq: number; output: EngineOutput } | { event: "run.over"; state: string };
+  | { event: "run"; seq: number; output: EngineOutput }
+  | { event: "run.over"; state: string };
 
 type Followed = "ended" | "interrupted" | "closed";
 

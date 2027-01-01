@@ -1,37 +1,35 @@
 // Misty binds to the local conversation instead of an Electron pane.
 import { itemsOfEvents } from "@misty/agent-kit/turns/runItems";
 import { turnView } from "@misty/agent-kit/turns/turnView";
-import { invoke } from "@api/native/invoke";
+import { resolveModelSelectionGuide } from "@api/native/modelSelectionGuide";
+import { readTeamModelGuide } from "@features/spaces/team-environment";
+import { readDeviceSetting } from "@shared/lib/deviceSetting";
 import { localDocuments } from "@features/agents/conversations/state/localChats";
 import { assertDelegationScope } from "@features/agents/runs/local-run/delegationTarget";
 import { readRunFollow } from "@features/agents/runs/invocations/invocationSubscription";
-import { loadRunEntry, recordedRuns, type RunEntry } from "@features/agents/tools/runContexts";
-import { LocalToolRejected, type LocalToolRequest } from "@features/agents/tools/host";
-import { childrenOf, clip, type Child } from "@features/agents/tools/delegationTools";
-import { launchDelegation, stopWorker } from "@features/agents/tools/delegationRuns";
-import { archiveMessages, archiveBudget, pageMessages } from "./workerOutput";
-import { assignment, callFor, matchesPlacement, recoverChild } from "./dispatchRecovery";
+import { loadRunEntry,recordedRuns,type RunEntry } from "@features/agents/tools/runContexts";
+import { LocalToolRejected,type LocalToolRequest } from "@features/agents/tools/host";
+import { childrenOf,clip,type Child } from "@features/agents/tools/delegationTools";
+import { launchDelegation,stopWorker } from "@features/agents/tools/delegationRuns";
+import { archiveMessages,archiveBudget,pageMessages } from "./workerOutput";
+import { assignment,callFor,matchesPlacement,recoverChild } from "./dispatchRecovery";
+import { sameWorkerSelection,selectedWorkerRef } from "./workerSelection";
+import { commands,reads,workerActions,type Command } from "./contract";
 import {
-  modelSelectionGuideForRun,
-  sameWorkerSelection,
-  selectedWorkerRef,
-} from "./workerSelection";
-import { commands, reads, workerActions, type Command } from "./contract";
-import {
-  active,
-  unsettled,
-  applyCommand,
-  deny,
-  empty,
-  requested,
-  settle,
-  workerInfo,
-  workerForRead,
-  type Caller,
-  type Ledger,
-  type Receipt,
-  type Run,
-  type Dispatch,
+active,
+unsettled,
+applyCommand,
+deny,
+empty,
+requested,
+settle,
+workerInfo,
+workerForRead,
+type Caller,
+type Ledger,
+type Receipt,
+type Run,
+type Dispatch,
 } from "./state";
 
 async function digest(value: unknown) {
@@ -319,50 +317,25 @@ function waitForMail(ms: number, signal: AbortSignal) {
 }
 
 async function resolveGuideForParent(parent: RunEntry): Promise<string | undefined> {
-  try {
-    const folder = await resolveFolderForParent(parent);
-    const guide = await modelSelectionGuideForRun({
-      account: parent.account,
-      folder,
-      refresh: true,
-    });
-    return guide.promptBlock;
-  } catch {
-    return undefined;
-  }
+  const [folder, team] = await Promise.all([
+    folderOfThread(parent.conversationId),
+    readTeamModelGuide(),
+  ]);
+  return resolveModelSelectionGuide(folder, team).catch(() => undefined);
 }
 
-async function resolveFolderForParent(parent: RunEntry): Promise<string | undefined> {
-  if (!parent.conversationId) return undefined;
-  try {
-    const stored = await invoke<{ state?: unknown }>("settings_session_state", {
-      scope: "shell.build-threads.v1",
-    });
-    const unwrapped =
-      stored?.state &&
-      typeof stored.state === "object" &&
-      (stored.state as { deviceSetting?: number }).deviceSetting === 1
-        ? (stored.state as { value?: unknown }).value
-        : stored?.state;
-    if (!unwrapped || typeof unwrapped !== "object" || Array.isArray(unwrapped)) return undefined;
-    for (const entry of Object.values(unwrapped as Record<string, unknown>)) {
-      if (!entry || typeof entry !== "object") continue;
-      const threads = (entry as { threads?: unknown }).threads;
-      if (!Array.isArray(threads)) continue;
-      for (const item of threads) {
-        if (!item || typeof item !== "object") continue;
-        const thread = item as { id?: unknown; checkoutPath?: unknown; folderPath?: unknown };
-        if (thread.id !== parent.conversationId) continue;
-        if (typeof thread.checkoutPath === "string" && thread.checkoutPath.trim()) {
-          return thread.checkoutPath.trim();
-        }
-        if (typeof thread.folderPath === "string" && thread.folderPath.trim()) {
-          return thread.folderPath.trim();
-        }
-      }
-    }
-  } catch {
-    // Ignore outside desktop shell.
+async function folderOfThread(id: string | undefined): Promise<string | undefined> {
+  if (!id) return undefined;
+  type Thread = { id?: unknown; checkoutPath?: unknown; folderPath?: unknown } | null;
+  const saved = (await readDeviceSetting("shell.build-threads.v1")) as Record<
+    string,
+    { threads?: Thread[] } | null
+  > | null;
+  for (const entry of Object.values(saved ?? {})) {
+    const thread = Array.isArray(entry?.threads) && entry.threads.find((item) => item?.id === id);
+    if (!thread) continue;
+    for (const path of [thread.checkoutPath, thread.folderPath])
+      if (typeof path === "string" && path.trim()) return path.trim();
   }
   return undefined;
 }

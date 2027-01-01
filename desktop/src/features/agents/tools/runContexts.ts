@@ -15,12 +15,9 @@ const entryLifetimeMs = 24 * 3_600_000;
 export interface RunEntry {
   runId: string;
   agentId: string;
-  taskId: string;
-  windowLabel: string;
   toolsWindowLabel?: string;
   conversationId: string;
   spaceId: string;
-  executionMode: string;
   /** Effective local engine after profile and composer selection. */
   engineId?: string;
   workerWorktree?: WorkerPlacement;
@@ -79,8 +76,7 @@ export async function rememberRun(
   const now = Date.now();
   // Space tools belong to the originating Space window. This is never a screen grant.
   const toolsWindowLabel =
-    request.windowLabel ||
-    (request.spaceId && hasTauriInternals() ? getCurrentWebview().label : "");
+    request.spaceId && hasTauriInternals() ? getCurrentWebview().label : "";
   await change((runs) => {
     const earlier = runs[runId];
     const target = request.delegationTarget;
@@ -94,12 +90,9 @@ export async function rememberRun(
     runs[runId] = {
       runId,
       agentId: request.agentId ?? "",
-      taskId: request.taskId ?? "",
-      windowLabel: request.windowLabel ?? "",
       toolsWindowLabel,
       conversationId: conversationId ?? request.conversationId ?? "",
       spaceId: request.spaceId ?? "",
-      executionMode: request.executionMode ?? "",
       permissionMode: request.permissionMode || "ask",
       collaborationMode: request.collaborationMode ?? "",
       ...(target?.worktree

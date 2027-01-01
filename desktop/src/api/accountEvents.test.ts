@@ -6,7 +6,6 @@ vi.mock("./deployment/api", () => ({
   resolveAPIBase: async () => "https://events.example/api",
 }));
 vi.mock("./client/session", () => ({
-  apiRequestCredentials: () => "include",
   notifyAPISessionInvalid: mocks.invalid,
   readAPIAuthToken: async () => "",
   readAPISessionGeneration: () => mocks.generation,

@@ -21,22 +21,18 @@ type TeamEnvTab = "policy" | "extensions" | "guide";
 
 export function TeamEnvironmentSection({
   space,
-  initialTab = "policy",
 }: {
   space: Space;
-  initialTab?: TeamEnvTab;
 }) {
-  const [tab, setTab] = useState<TeamEnvTab>(initialTab);
+  const [tab, setTab] = useState<TeamEnvTab>("policy");
   const entry = useTeamEnvStore((state) => state.bySpace[space.id]);
   const spaceName = spaceNavigationName(space);
 
   const reload = useCallback(async () => {
-    useTeamEnvStore.getState().setActiveSpaceId(space.id);
     await useTeamEnvStore.getState().loadEnvironment(space.id, { force: true });
   }, [space.id]);
 
   useEffect(() => {
-    useTeamEnvStore.getState().setActiveSpaceId(space.id);
     void useTeamEnvStore.getState().loadEnvironment(space.id);
   }, [space.id]);
 

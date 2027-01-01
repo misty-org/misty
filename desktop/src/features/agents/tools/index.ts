@@ -18,8 +18,3 @@ export function startLocalRunWork(): () => void {
         .catch(() => undefined);
   });
 }
-export {
-  DEFAULT_MODEL_SELECTION_GUIDE,
-  mergeModelSelectionGuidesWithTeam,
-  useModelSelectionGuideState,
-} from "./orchestration/workerSelection";

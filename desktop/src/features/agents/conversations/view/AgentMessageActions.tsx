@@ -107,17 +107,13 @@ export type AgentMessageToolProps = {
   onRetry: (prompt: string) => void;
   /** Puts a message back in the message box, to change it and send it again. */
   onEdit?: (text: string) => void;
-  /** Starts in-place message editing (CHAT-20) when backed by turn truncation. */
+  /** Starts in-place message editing when backed by turn truncation. */
   onStartInlineEdit?: () => void;
   onReply?: (quote: string, mine: boolean) => void;
   /** Starts another thread about a message. */
   onNewThread?: (quote: string) => void;
   /** Forks the conversation into a new thread starting from this finished reply. */
   onFork?: (message: GlobalAiMessage) => void;
-  /** Deletes this message and every turn after it (CHAT-21). */
-  onDelete?: (message: GlobalAiMessage) => void;
-  /** Opens a side question seeded up to this message (CHAT-23). */
-  onAskSideQuestion?: (message: GlobalAiMessage) => void;
 };
 
 function deleteSummaryLine(impact: TurnTruncatePreview | null): string {
@@ -174,10 +170,6 @@ export function AgentMessageFrame({
   }, [props.conversationId, props.working]);
 
   const requestDelete = () => {
-    if (props.onDelete) {
-      props.onDelete(message);
-      return;
-    }
     if (!turnActions?.onDeleteTurn) return;
     setDeleteImpact(null);
     setRevertFiles(false);
@@ -195,8 +187,7 @@ export function AgentMessageFrame({
     return render(undefined, false);
   }
 
-  const canDelete = !props.someoneElse && Boolean(props.onDelete || turnActions?.onDeleteTurn);
-  const askSide = props.onAskSideQuestion ?? turnActions?.onAskSideQuestion;
+  const canDelete = !props.someoneElse && Boolean(turnActions?.onDeleteTurn);
 
   const tools = agentMessageTools({
     ...props,
@@ -204,7 +195,7 @@ export function AgentMessageFrame({
     readingThis,
     canDelete,
     onRequestDelete: requestDelete,
-    onAskSideQuestion: askSide,
+    onAskSideQuestion: turnActions?.onAskSideQuestion,
   });
 
   if (!tools.length) return render(undefined, false);
@@ -278,6 +269,8 @@ function agentMessageTools(
     readingThis: boolean;
     canDelete: boolean;
     onRequestDelete: () => void;
+    /** Opens a side question seeded up to this message. */
+    onAskSideQuestion: MessageTurnActions["onAskSideQuestion"];
   },
 ): MessageTool[] {
   const { message, text } = props;

@@ -61,17 +61,15 @@ export function openPathInEditor(account: string, path: string, target: string) 
 }
 
 export function OpenInEditorSubmenu({
-  account,
   path,
   disabled,
 }: {
-  account?: string;
   path: string;
   disabled?: boolean;
 }) {
   const editors = useInstalledEditors();
-  const effectiveAccount = account || agentAccountId();
-  if (!hasTauriInternals() || !effectiveAccount || !path) return null;
+  const account = agentAccountId();
+  if (!hasTauriInternals() || !account || !path) return null;
   return (
     <MenuSubmenu icon={SquareArrowOutUpRight} label="Open in editor">
       {editors.length === 0 ? (
@@ -83,7 +81,7 @@ export function OpenInEditorSubmenu({
             label={editor.label}
             disabled={disabled}
             onSelect={() => {
-              void openPathInEditor(effectiveAccount, path, editor.value).catch((cause) =>
+              void openPathInEditor(account, path, editor.value).catch((cause) =>
                 notify({
                   tone: "error",
                   message:

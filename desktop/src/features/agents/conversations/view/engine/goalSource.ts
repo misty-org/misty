@@ -20,7 +20,14 @@ import {
 } from "@misty/agent-kit/build/chats";
 
 export type GoalStatus =
-  "active" | "waiting" | "paused" | "blocked" | "usage" | "budget" | "complete" | "unknown";
+  | "active"
+  | "waiting"
+  | "paused"
+  | "blocked"
+  | "usage"
+  | "budget"
+  | "complete"
+  | "unknown";
 
 /** A chat's goal, whether its agent keeps goals itself or Misty does. */
 export interface GoalView {

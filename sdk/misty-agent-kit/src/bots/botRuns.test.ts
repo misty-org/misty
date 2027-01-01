@@ -46,13 +46,10 @@ describe("agents a Bot starts", () => {
 
     const [entry] = thread.runs;
     const { turnItems } = buildStructuredTranscript({
-      sessionId: "thread",
-      title: "Developer",
+      conversationId: "thread",
       viewerUserId: "me",
-      promptAuthor: { id: "me", name: "You", role: "human" },
       run: entry.run,
       events: entry.events,
-      defaultAssistant: { id: "bot", name: "Developer", role: "bot", engine: "claude" },
     });
     const helpers = helpersOf(turnItems);
     expect(helpers).toHaveLength(1);

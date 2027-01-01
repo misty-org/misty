@@ -54,12 +54,10 @@ const nextUp = (tasks: readonly SpaceTask[], me: string) =>
 export function HomePage({
   s,
   a,
-  lead,
   menu,
 }: {
   s: TasksPageState;
   a: TaskPageActions;
-  lead?: ReactNode;
   menu(task: SpaceTask): ReactNode;
 }) {
   const { team, work, me } = s;
@@ -89,7 +87,6 @@ export function HomePage({
         <TasksHeader
           key="header"
           s={s}
-          lead={lead}
           menu={team ? <TeamMenuItems s={s} team={team} /> : undefined}
         >
           {team && !team.role ? (

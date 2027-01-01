@@ -4,7 +4,11 @@ import {
   pause,
   type RunListener,
 } from "@misty/core/project/runFollower";
-import { createProjectAccess, onHostBack, resolveProjectTarget } from "@features/agents/remote-projects";
+import {
+  createProjectAccess,
+  onHostBack,
+  resolveProjectTarget,
+} from "@features/agents/remote-projects";
 import { agentAccountId } from "@features/agents/runEvents";
 import { hostOf } from "@misty/core/project/remoteFolder";
 

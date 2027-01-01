@@ -1,8 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
-  const { fakeInvoke } =
-    await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
+  const { fakeInvoke } = await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
   return { invoke: fakeInvoke };
 });
 vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));

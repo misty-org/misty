@@ -6,7 +6,6 @@ import {
   errorResponse,
   jsonResponse,
   type NoteApiContext,
-  type NoteApiRoute,
 } from "./noteApi";
 
 const SERVER_ORIGIN = "canvas-server";
@@ -155,7 +154,11 @@ async function exportBoard(
   }
 }
 
-export const handleImport: NoteApiRoute = (url, init, ctx) => {
+function route(
+  url: URL,
+  init: RequestInit | undefined,
+  ctx: NoteApiContext,
+): Promise<Response> | null {
   const method = (init?.method ?? "GET").toUpperCase();
   const path = url.pathname;
   if (path === "/v1/import" && method === "POST") return importFile(url, init, ctx);
@@ -166,4 +169,18 @@ export const handleImport: NoteApiRoute = (url, init, ctx) => {
   if (board && method === "GET")
     return exportBoard(decodeURIComponent(board[1]!), board[2] as "drawio" | "mmd", url, ctx);
   return null;
-};
+}
+
+/** What the note editor asks of Misty itself. It gets null for a request that isn't Misty's. */
+export const noteApi = (ctx: NoteApiContext) => (url: URL, init: RequestInit | undefined) =>
+  route(url, init, ctx)?.catch((cause: unknown) =>
+    errorResponse(
+      500,
+      "LOCAL_FAILED",
+      cause instanceof Error
+        ? cause.message
+        : typeof cause === "string"
+          ? cause
+          : "Something went wrong. Try again.",
+    ),
+  ) ?? null;

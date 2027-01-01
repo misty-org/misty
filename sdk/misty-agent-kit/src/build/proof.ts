@@ -1,3 +1,4 @@
+import { fromBase64 } from "@misty/core/text/base64";
 import { askBuild } from "./buildRequests";
 
 type CheckKind = "test" | "typecheck" | "lint" | "build" | "other";
@@ -90,10 +91,7 @@ export async function wholeProofPicture(
       { ...chat, offset },
       host,
     );
-    const text = atob(part.data);
-    const bytes = new Uint8Array(new ArrayBuffer(text.length));
-    for (let at = 0; at < text.length; at += 1) bytes[at] = text.charCodeAt(at);
-    parts.push(bytes);
+    parts.push(fromBase64(part.data));
     type = part.type;
     offset = part.next;
   }

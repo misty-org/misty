@@ -16,7 +16,7 @@ import {
   type ExtensionBinding,
 } from "@features/settings/extensions/githubRepos";
 import { useBotsStore } from "@features/agents/sessions";
-import { desktopBotsPersistence } from "@features/agents/sessions/desktopPersistence";
+import { botsPersistence } from "@features/agents/sessions/persistence";
 import { openExternalLink } from "@shared/platform/openExternalLink";
 import { changeBot } from "@features/bots/botCards";
 import {
@@ -71,10 +71,11 @@ function useBots(): {
       void useBotsStore.getState().hydrate(account);
     }
     let active = true;
-    void desktopBotsPersistence
+    void botsPersistence
       .list(account)
       .then((list) => {
-        if (active) setFallbackBots(list.map((bot) => ({ id: bot.botId, name: bot.name })));
+        if (active)
+          setFallbackBots(list.map(({ record }) => ({ id: record.botId, name: record.name })));
       })
       .catch(() => {
         // Graceful fallback when bots table is unavailable.
@@ -166,7 +167,7 @@ export function useExtensionHub(): ExtensionHub {
   const selfNotifyingRef = useRef(false);
   const { bots, botAllowedMcpByBot } = useBots();
   const { localSkills, projectSkills, reloadSkills } = useLocalAndProjectSkills();
-  const { inventory, reload: reloadInventory } = useMcpInventory(null);
+  const { inventory, reload: reloadInventory } = useMcpInventory();
   const { connections, reload: reloadConnections } = useDirectConnections();
 
   const notifyPeers = useCallback(() => {

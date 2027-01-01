@@ -73,7 +73,7 @@ vi.mock("@features/account/sessions/useUserStore", () => ({
   useUserStore: (selector: (s: { me: { id: string }; accountId: string }) => unknown) =>
     selector({ me: { id: "user-1" }, accountId: "user-1" }),
 }));
-vi.mock("@shared/lib/agentControlPort", () => mocks.native);
+vi.mock("@api/native/agentControl", () => mocks.native);
 
 import { AccountRecoverySection } from "./AccountRecoverySection";
 import { DeviceTrustSection } from "./DeviceTrustSection";

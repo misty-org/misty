@@ -5,11 +5,7 @@ import {
   type EditorMove,
 } from "./editorPathMove";
 import { notify } from "@misty-ui/desktop";
-import {
-  prepareEditorRecovery,
-  restoreEditorRecovery,
-  saveEditorRecovery,
-} from "./editorRecovery";
+import { prepareEditorRecovery, restoreEditorRecovery, saveEditorRecovery } from "./editorRecovery";
 import { useEffect, useState } from "react";
 import { createEditorMemory, isDataset, type EditorSnapshot, type EditorTabs } from "./editorTabs";
 import { documentKey, type EditorOwner } from "./workspaceDrafts";

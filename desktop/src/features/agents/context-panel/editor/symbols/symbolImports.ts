@@ -63,6 +63,12 @@ export function normalizePosixUnderRoot(rawPath: string): string | null {
   return stack.join("/") || null;
 }
 
+/** The files a path without (or with) an extension may mean, most likely first. */
+function withSuffixes(base: string, suffixes: readonly string[]): string[] {
+  const named = base.slice(base.lastIndexOf("/") + 1).includes(".");
+  return [...new Set(named ? ["", ...suffixes] : suffixes)].map((suffix) => `${base}${suffix}`);
+}
+
 /** Expands a normalized worktree-relative base path into ordered TS/JS candidate file paths. */
 export function buildEcmascriptCandidatesForBase(resolvedBase: string): string[] {
   const suffixMatch = /\.(mjs|cjs|jsx|js)$/i.exec(resolvedBase);
@@ -80,19 +86,7 @@ export function buildEcmascriptCandidatesForBase(resolvedBase: string): string[]
     return result;
   }
 
-  const lastSegment = resolvedBase.slice(resolvedBase.lastIndexOf("/") + 1);
-  const hasExplicitExtension = lastSegment.includes(".");
-  const orderedSuffixes = hasExplicitExtension ? ["", ...ECMASCRIPT_SUFFIXES] : ECMASCRIPT_SUFFIXES;
-  const result: string[] = [];
-  const seen = new Set<string>();
-  for (const suffix of orderedSuffixes) {
-    const candidate = `${resolvedBase}${suffix}`;
-    if (!seen.has(candidate)) {
-      seen.add(candidate);
-      result.push(candidate);
-    }
-  }
-  return result;
+  return withSuffixes(resolvedBase, ECMASCRIPT_SUFFIXES);
 }
 
 /** Resolves a relative specifier to candidate worktree-relative POSIX paths (rejecting escapes above root). */
@@ -117,21 +111,7 @@ export function buildRelativeImportCandidates(
     return buildEcmascriptCandidatesForBase(resolvedBase);
   }
 
-  const lastSegment = resolvedBase.slice(resolvedBase.lastIndexOf("/") + 1);
-  const hasExplicitExtension = lastSegment.includes(".");
-  const extensions = EXTENSION_CANDIDATES_BY_FAMILY[family] ?? [""];
-  const orderedSuffixes = hasExplicitExtension ? ["", ...extensions] : extensions;
-
-  const result: string[] = [];
-  const seen = new Set<string>();
-  for (const suffix of orderedSuffixes) {
-    const candidate = `${resolvedBase}${suffix}`;
-    if (!seen.has(candidate)) {
-      seen.add(candidate);
-      result.push(candidate);
-    }
-  }
-  return result;
+  return withSuffixes(resolvedBase, EXTENSION_CANDIDATES_BY_FAMILY[family] ?? [""]);
 }
 
 function resolvePosixRelativeSpecifier(baseDirParts: string[], specifier: string): string | null {

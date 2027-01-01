@@ -58,7 +58,6 @@ import { RoomFrame, roomTitle, useRoomPanel, type RoomSide } from "@features/spa
 import { useRoomPresence } from "@features/spaces/rooms/roomPresence";
 import { useJsonRoom } from "@features/spaces/rooms/useJsonRoom";
 import { personColor } from "@shared/lib/personTone";
-import { noteExportPort } from "./noteApi";
 import { noteCodec, noteMeta } from "./noteCodec";
 import type { NoteExportFormat } from "./noteExport";
 import { noteHistory } from "./noteHistory";
@@ -81,7 +80,7 @@ interface NoteViewProps {
 }
 
 export function NoteView({ artifact, onRename }: NoteViewProps) {
-  const opened = useJsonRoom(artifact, "page", noteCodec);
+  const opened = useJsonRoom(artifact, noteCodec);
   if (opened.state === "loading") return <PaneLoading label="Opening the note" what="the note" />;
   if (opened.state === "failed")
     return (
@@ -200,16 +199,15 @@ function OpenNote({
       prompt,
     });
   }, [artifact.id, artifact.space_id, noteTitle, workflowDraft]);
-  const exporter = noteExportPort.maybe();
   const exportAs = (format: NoteExportFormat) => {
     const title = String(noteMeta(doc).get("title") ?? "").trim() || roomTitle(artifact.name);
     const file = (item: string) => {
       const found = shelf.find(item);
       return found ? titleOf(found) : "Note";
     };
-    void exporter?.(format, doc, title, { file }).catch(() =>
-      notify({ message: "The note couldn't be exported.", tone: "error" }),
-    );
+    void import("./noteExport")
+      .then(({ exportNoteAs }) => exportNoteAs(format, doc, title, { file }))
+      .catch(() => notify({ message: "The note couldn't be exported.", tone: "error" }));
   };
 
   const handleNoteCommentMention = useCallback(
@@ -383,13 +381,11 @@ function OpenNote({
           {editable ? (
             <MenuItem icon={FileUp} label="Import" onSelect={() => api && importInto(api)} />
           ) : null}
-          {exporter ? (
-            <MenuSubmenu icon={FileDown} label="Export">
-              {exports.map(([format, label]) => (
-                <MenuItem key={format} label={label} onSelect={() => exportAs(format)} />
-              ))}
-            </MenuSubmenu>
-          ) : null}
+          <MenuSubmenu icon={FileDown} label="Export">
+            {exports.map(([format, label]) => (
+              <MenuItem key={format} label={label} onSelect={() => exportAs(format)} />
+            ))}
+          </MenuSubmenu>
         </>
       )}
     >
@@ -458,7 +454,6 @@ function OpenNote({
       {workflowDraft.dialog}
       {diffRequest ? (
         <ArtifactVersionDiffDialog
-          open
           artifact={artifact}
           versions={diffRequest.versions}
           initialTargetVersion={diffRequest.target}

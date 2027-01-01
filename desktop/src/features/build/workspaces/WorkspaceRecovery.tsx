@@ -1,15 +1,13 @@
 import type { ReactNode } from "react";
 import { Button, NavRow, NavRowLabel, Text } from "@misty-ui/desktop";
 
-/** What went wrong with the workspace's folder and terminals, each with its way back. */
+/** What went wrong with the workspace's folder, each with its way back. */
 export function WorkspaceRecovery({
   preview,
   folderError,
   onRetryFolder,
   unsavedElsewhere,
   onDiscardUnsaved,
-  terminalsError,
-  onRetryTerminals,
 }: {
   preview: ReactNode;
   folderError?: string;
@@ -17,8 +15,6 @@ export function WorkspaceRecovery({
   /** Unsaved edits belong to a folder this workspace no longer reaches. */
   unsavedElsewhere: boolean;
   onDiscardUnsaved(): void;
-  terminalsError: boolean;
-  onRetryTerminals(): void;
 }) {
   return (
     <div className="flex w-full flex-col gap-2" aria-label="Workspace terminals">
@@ -41,11 +37,6 @@ export function WorkspaceRecovery({
             Discard unsaved file edits
           </Button>
         </div>
-      )}
-      {terminalsError && (
-        <NavRow onClick={onRetryTerminals}>
-          <NavRowLabel>Retry loading terminals</NavRowLabel>
-        </NavRow>
       )}
     </div>
   );

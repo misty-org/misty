@@ -1,6 +1,6 @@
-import { cleanup, render, renderHook, screen } from "@testing-library/react";
+import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chatCallItems, chatMoreItem } from "./ChatBarItems";
+import { chatCallItems } from "./ChatBarItems";
 import { useStableCallback } from "./useStableCallback";
 
 afterEach(() => {
@@ -22,7 +22,7 @@ describe("a callback that stays the same while calling the latest one", () => {
   });
 });
 
-describe("a chat bar's call and more buttons", () => {
+describe("a chat bar's call buttons", () => {
   it("offers voice and video calls, video off on its own", () => {
     expect(chatCallItems()).toEqual([]);
     const start = vi.fn();
@@ -32,13 +32,5 @@ describe("a chat bar's call and more buttons", () => {
     voice!.onSelect!();
     video!.onSelect!();
     expect(start.mock.calls).toEqual([[false], [true]]);
-  });
-
-  it("puts the chat's other actions behind More", () => {
-    expect(chatMoreItem()).toEqual([]);
-    const [more] = chatMoreItem(<span>Pin</span>);
-    expect(more).toMatchObject({ id: "more", label: "More" });
-    render(<>{more!.render!({} as never)}</>);
-    expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
   });
 });

@@ -154,7 +154,6 @@ export function SharedWorkspaceTools({
                     paneTabId={paneTabId}
                     checkout={path}
                     folder={folder}
-                    project={undefined}
                     spaceId={workspace.space_id}
                     account={account}
                     stacked={stacked}

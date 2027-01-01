@@ -15,7 +15,7 @@ import {
   saveExtensionRepo,
   type AddedExtensionRepo,
 } from "@features/settings/extensions/githubRepos";
-import { desktopBotsPersistence } from "@features/agents/sessions/desktopPersistence";
+import { botsPersistence } from "@features/agents/sessions/persistence";
 import { extensionItems, type ExtensionItemActions } from "@features/hub/extensionItems";
 import {
   changedBinding,
@@ -70,7 +70,7 @@ const noActions: ExtensionItemActions = {
 async function readHub() {
   const [hub, inventory, connections, localSkills] = await Promise.all([
     loadExtensionHubState(),
-    mcpAPI.inventory(null),
+    mcpAPI.inventory(),
     directAppsAPI.list(),
     readLocalSkills(),
   ]);
@@ -138,11 +138,11 @@ export const extensionAnswers: {
     if (args.updates) updates = await findRepoUpdates((await loadExtensionHubState()).repos);
     const [hub, bots] = await Promise.all([
       readHub(),
-      desktopBotsPersistence.list(account).catch(() => []),
+      botsPersistence.list(account).catch(() => []),
     ]);
     return {
       items: await Promise.all(hub.items.map((item) => listed(hub, item))),
-      bots: bots.map((bot) => ({ id: bot.botId, name: bot.name })),
+      bots: bots.map(({ record }) => ({ id: record.botId, name: record.name })),
       repos: hub.repos.map(listedRepo),
     };
   },
@@ -158,7 +158,7 @@ export const extensionAnswers: {
     if ("config" in change) {
       const server = serverOf(hub, item);
       if (!server?.writable) throw new Refused("This server can only be changed in its own file.");
-      await mcpAPI.setEnabled(server, change.config, null);
+      await mcpAPI.setEnabled(server, change.config);
     } else if ("updated" in change) {
       const repo = Object.values(updates).find((next) =>
         next.extensions.some((extension) => extension.id === item.id),

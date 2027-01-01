@@ -1,9 +1,9 @@
-import { FILE_META, openRoomClient, type BridgeRoom } from "@misty/live";
+import { openRoomClient, type RoomClient } from "@misty/live";
 import type * as Y from "yjs";
 import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
 import { roomTransport } from "@features/spaces/rooms/roomTransport";
-import { followAgentVersions, mergeSaved } from "./agentVersions";
+import { FILE_META, followAgentVersions, mergeSaved } from "./agentVersions";
 
 export interface JsonRoomState {
   editable: boolean;
@@ -13,7 +13,7 @@ export interface JsonRoomState {
 }
 
 export interface JsonRoom {
-  room: BridgeRoom;
+  room: RoomClient;
   ready: Promise<void>;
   state(): JsonRoomState;
   onState(listener: (state: JsonRoomState) => void): () => void;
@@ -37,7 +37,6 @@ const decoder = new TextDecoder();
 export async function openJsonRoom(
   spaceId: string,
   fileId: string,
-  _appId: string,
   codec: JsonCodec,
   options: { signal?: AbortSignal; version: number; notice(message: string): void },
 ): Promise<JsonRoom> {
@@ -78,7 +77,7 @@ export async function openJsonRoom(
 
   // Whoever may only look is told so by the server each time the room opens.
   const readRole = () => {
-    const role = (client.latest ?? client.admitted)?.role;
+    const role = client.latest?.role;
     if (role && state.editable !== (role === "edit")) set({ editable: role === "edit" });
   };
   const stopConn = client.onConnection((connected) => {
@@ -154,30 +153,31 @@ export async function openJsonRoom(
   const merge = (saved: Uint8Array) =>
     mergeSaved(client.doc, saved, state.editable ? AGENT_ORIGIN : client.origin);
 
-  const agents = stateOf || mergeChange
-    ? followAgentVersions({
-        spaceId,
-        fileId,
-        from: options.version,
-        each: !stateOf,
-        take: async (bytes, version) => {
-          await ready;
-          if (closed) return;
-          if (!stateOf) {
-            await takeChange(version - 1, version);
-            if (sending || version < saved) scheduleSave();
-            return;
-          }
-          const more = merge(stateOf(decoder.decode(bytes)));
-          // A save that is newer, or on its way, went out without the agent's words.
-          if (more || sending || version < saved) return scheduleSave();
-          // The file has all of it already, saved by the agent.
-          window.clearTimeout(saveTimer);
-          if (state.unsaved) set({ unsaved: false });
-        },
-        failed: () => options.notice("What an agent just changed here couldn't be loaded."),
-      })
-    : null;
+  const agents =
+    stateOf || mergeChange
+      ? followAgentVersions({
+          spaceId,
+          fileId,
+          from: options.version,
+          each: !stateOf,
+          take: async (bytes, version) => {
+            await ready;
+            if (closed) return;
+            if (!stateOf) {
+              await takeChange(version - 1, version);
+              if (sending || version < saved) scheduleSave();
+              return;
+            }
+            const more = merge(stateOf(decoder.decode(bytes)));
+            // A save that is newer, or on its way, went out without the agent's words.
+            if (more || sending || version < saved) return scheduleSave();
+            // The file has all of it already, saved by the agent.
+            window.clearTimeout(saveTimer);
+            if (state.unsaved) set({ unsaved: false });
+          },
+          failed: () => options.notice("What an agent just changed here couldn't be loaded."),
+        })
+      : null;
 
   const onUpdate = (_update: Uint8Array, origin: unknown) => {
     if (origin === client.origin || origin === "init-load" || origin === AGENT_ORIGIN) return;
@@ -223,18 +223,8 @@ export async function openJsonRoom(
         options.notice(cause instanceof Error ? cause.message : "The room couldn't connect.");
     });
 
-  const room: BridgeRoom = {
-    doc: client.doc,
-    awareness: client.awareness,
-    synced: client.synced,
-    lost: () => client.lost,
-    onLost: (listener) => client.onLost(listener),
-    onConnection: (listener) => client.onConnection(listener),
-    close: () => client.close(),
-  };
-
   return {
-    room,
+    room: client,
     ready,
     state: () => state,
     onState(listener) {

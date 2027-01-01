@@ -15,7 +15,7 @@ const commit = (sha: string) => ({
   subject: `Change ${sha}`,
 });
 const view = (
-  <ProjectCommitsView checkout="/fixture" repoLabel="repo" webUrl={null} branchLabel="main" />
+  <ProjectCommitsView checkout="/fixture" repoLabel="repo" branchLabel="main" />
 );
 beforeEach(() => {
   vi.resetAllMocks();

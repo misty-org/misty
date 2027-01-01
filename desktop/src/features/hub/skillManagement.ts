@@ -1,7 +1,10 @@
 import { invoke } from "@api/native/invoke";
 import { OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
 import { skillsAndProjectAPI, type catalogRows } from "@features/agents/skillLibrary";
-import type { ExtensionHubState, ManagedSkillRecord } from "@features/settings/extensions/githubRepos";
+import type {
+  ExtensionHubState,
+  ManagedSkillRecord,
+} from "@features/settings/extensions/githubRepos";
 
 export type { ManagedSkillRecord };
 

@@ -1,6 +1,10 @@
 import { Refused } from "@misty/agent-kit/host/refused";
 import type { AppRequestOp, AppRequests } from "@misty/agent-kit/host/appRequests";
-import { fastSpeed, withSpeed, type EngineSpeedSettings } from "@misty/agent-kit/engines/engineModels";
+import {
+  fastSpeed,
+  withSpeed,
+  type EngineSpeedSettings,
+} from "@misty/agent-kit/engines/engineModels";
 import { resolveEngineMode } from "@misty/agent-kit/engines/engineModes";
 import { isElsewhere } from "@misty/core/project/remoteFolder";
 import {

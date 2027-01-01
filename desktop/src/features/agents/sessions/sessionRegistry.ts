@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { sessionsPersistencePort } from "./persistencePort";
+import { sessionsPersistence } from "./persistence";
 import { classifySessionStatus, type AgentSession, type UnifiedSessionStatus } from "./types";
 
 interface SessionRegistryState {
@@ -25,11 +25,7 @@ interface SessionRegistryState {
 }
 
 export function createLogicalSessionId(): string {
-  const rand =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
-      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  return `sess_${rand}`;
+  return `sess_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
 }
 
 /** The person's chats with agents. An agent in a terminal without a chat is listed from the terminal. */
@@ -40,13 +36,12 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
 
   async hydrate(account) {
     set({ account });
-    const persistence = sessionsPersistencePort.maybe();
-    if (!persistence || !account) {
+    if (!account) {
       set({ hydrated: true });
       return;
     }
     try {
-      const rows = await persistence.list(account);
+      const rows = await sessionsPersistence.list(account);
       const merged: Record<string, AgentSession> = Object.fromEntries(
         Object.entries(get().sessionsById).filter(([, row]) => row.account === account),
       );
@@ -78,10 +73,7 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     set((state) => ({
       sessionsById: { ...state.sessionsById, [next.sessionId]: next },
     }));
-    const persistence = sessionsPersistencePort.maybe();
-    if (persistence && next.account) {
-      void persistence.upsert(next.account, next).catch(() => {});
-    }
+    void sessionsPersistence.upsert(next.account, next).catch(() => {});
     return next;
   },
 
@@ -100,12 +92,9 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     set((state) => ({
       sessionsById: { ...state.sessionsById, [sessionId]: next },
     }));
-    const persistence = sessionsPersistencePort.maybe();
-    if (persistence && existing.account) {
-      void persistence
-        .updateStatus(existing.account, sessionId, classified, detail)
-        .catch(() => {});
-    }
+    void sessionsPersistence
+      .updateStatus(existing.account, sessionId, classified, detail)
+      .catch(() => {});
   },
 
   switchSessionDevice(sessionId, targetDeviceId, targetDeviceName) {
@@ -123,12 +112,9 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     set((state) => ({
       sessionsById: { ...state.sessionsById, [sessionId]: next },
     }));
-    const persistence = sessionsPersistencePort.maybe();
-    if (persistence && existing.account) {
-      void persistence
-        .switchDevice(existing.account, sessionId, targetDeviceId, existing.ownerLeaseEpoch)
-        .catch(() => {});
-    }
+    void sessionsPersistence
+      .switchDevice(existing.account, sessionId, targetDeviceId, existing.ownerLeaseEpoch)
+      .catch(() => {});
     return true;
   },
 

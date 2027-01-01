@@ -1,7 +1,6 @@
 export { PermissionHistoryDrawer } from "./PermissionHistoryDrawer";
 export {
-  getCachedTeamModelGuide,
-  resolveActiveTeamEnvSpaceId,
+  readTeamModelGuide,
   useTeamEnvStore,
   type SpaceTeamApprovalPolicy,
   type SpaceTeamMcpServer,

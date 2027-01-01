@@ -151,7 +151,7 @@ describe("project_access", () => {
     for (const call of Object.values(calls)) await call().catch(() => {});
     const sent = invokeMock.mock.calls.map((call) => call[1].request);
     await expect(`${JSON.stringify(sent, null, 2)}\n`).toMatchFileSnapshot(
-      "../../../../packages/work/src/project/project_access_requests.json",
+      "../../../../../core/project/project_access_requests.json",
     );
   });
 });

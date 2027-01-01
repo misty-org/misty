@@ -3,7 +3,7 @@ import { EmptyState, ErrorState, PaneLoading } from "@misty-ui/desktop";
 import { useAuth } from "@features/account";
 import { useSpacesStore } from "@features/spaces";
 import { errorText } from "@shared/lib/format";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 import { SharedWorkspaceView } from "./SharedWorkspaceView";
 import type { SharedRoute } from "./sharedRoute";
 import { useSharedWorkspaces } from "./useSharedWorkspaces";
@@ -24,7 +24,7 @@ export function SharedWorkspaceHome({
   const space = useSpacesStore((state) => state.spaces.find((item) => item.id === route.spaceId));
   const { workspaces, loaded, error, reload } = useSharedWorkspaces(space?.id);
   const workspace = workspaces.find((item) => item.id === route.workspaceId);
-  useWorkspaceViewTitleSafe(tabId, workspace?.name ?? "Work");
+  useWorkspaceViewTitle(tabId, workspace?.name ?? "Work");
   if (space && workspace)
     return (
       <SharedWorkspaceView

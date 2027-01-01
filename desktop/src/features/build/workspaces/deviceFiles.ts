@@ -1,3 +1,4 @@
+import { toBase64 } from "@misty/core/text/base64";
 import { Refused } from "@misty/agent-kit/host/refused";
 import type { AppRequests } from "@misty/agent-kit/host/appRequests";
 import { applyEdits, type WorkspaceFileRequests } from "@misty/core/files/workspaceFiles";
@@ -36,13 +37,7 @@ async function rootOf({ account, scope }: Owner, workspace: string): Promise<Edi
 const withEndingsOf = (disk: string, text: string) =>
   disk.includes("\r\n") && !/(^|[^\r])\n/.test(disk) ? text.replace(/\n/g, "\r\n") : text;
 
-async function base64(blob: Blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = "";
-  for (let at = 0; at < bytes.length; at += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  return btoa(binary);
-}
+const base64 = async (blob: Blob) => toBase64(new Uint8Array(await blob.arrayBuffer()));
 
 /** What the owner's other devices can do with the files of a workspace here. */
 export const fileAnswers: {

@@ -200,7 +200,7 @@ describe("terminal path links", () => {
 });
 
 describe("terminal URL links", () => {
-  it("offers bare local development ports only to the local workspace and requires a modifier", async () => {
+  it("offers bare local development ports and requires a modifier", async () => {
     setPlatform("MacIntel");
     const term = fakeTerm(
       ["Serve (localhost:5173/app) 127.0.0.1:8080?check [::1]:80/"],
@@ -208,12 +208,9 @@ describe("terminal URL links", () => {
       90,
     );
     const onActivate = vi.fn();
-    const collect = (localPorts: boolean) =>
-      new Promise<ILink[] | undefined>((resolve) =>
-        createUrlLinkProvider({ term, localPorts, onActivate }).provideLinks(1, resolve),
-      );
-    expect(await collect(false)).toBeUndefined();
-    const links = await collect(true);
+    const links = await new Promise<ILink[] | undefined>((resolve) =>
+      createUrlLinkProvider({ term, onActivate }).provideLinks(1, resolve),
+    );
     expect(links?.map((link) => link.text)).toEqual([
       "localhost:5173/app",
       "127.0.0.1:8080?check",
@@ -237,7 +234,7 @@ describe("terminal URL links", () => {
       [false],
       140,
     );
-    const provider = createUrlLinkProvider({ term, localPorts: true, onActivate: vi.fn() });
+    const provider = createUrlLinkProvider({ term, onActivate: vi.fn() });
     expect(
       await new Promise<ILink[] | undefined>((resolve) => provider.provideLinks(1, resolve)),
     ).toBeUndefined();

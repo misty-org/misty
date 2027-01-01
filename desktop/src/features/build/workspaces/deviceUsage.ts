@@ -9,10 +9,7 @@ import {
   summarizeRunUsage,
   usageLimits,
 } from "@features/agents/engine-config/usage";
-import {
-  usageOwner,
-  usagePreferences,
-} from "@features/agents/usage/usagePreferences";
+import { usageOwner, usagePreferences } from "@features/agents/usage/usagePreferences";
 import type { Owner } from "./openWorkspace";
 
 /** What the owner's other devices can read about the agents' limits here and what the runs used. */

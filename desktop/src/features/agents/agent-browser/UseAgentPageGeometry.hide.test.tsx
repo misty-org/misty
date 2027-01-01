@@ -11,13 +11,9 @@ const browser = vi.hoisted(() => ({
 vi.mock("@features/browser", () => ({
   ...browser,
   visibleBrowserBounds: () => ({ x: 0, y: 0, width: 400, height: 300 }),
-  requestBrowserWebviewLayoutByRuntimeId: vi.fn(),
+  watchHostBounds: () => () => undefined,
 }));
-vi.mock("@app/windows", () => ({
-  browserRuntimeResumeEvent: "misty:test-resume",
-  isBrowserLayoutMoving: () => false,
-  onBrowserSettled: () => () => undefined,
-}));
+vi.mock("@app/windows", () => ({ isBrowserLayoutMoving: () => false }));
 
 function Stage(props: { viewId: string; handoff?: boolean }) {
   const host = useRef<HTMLDivElement>(null);

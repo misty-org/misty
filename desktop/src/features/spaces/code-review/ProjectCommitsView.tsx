@@ -1,36 +1,35 @@
-import { ArrowLeft, ExternalLink, GitBranch, GitGraph, List, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowLeft,GitBranch,GitGraph,List,RefreshCw } from "lucide-react";
+import { useMemo,useState } from "react";
 import {
-  Badge,
-  CommitHistoryMore,
-  GitCommitGraph,
-  GitCommitMenu,
-  type GitCommitActions,
-  GitCommitDetails,
-  EmptyState,
-  ErrorState,
-  FramedBar,
-  IconButton,
-  PaneLoading,
-  Pressable,
-  SearchField,
-  Separator,
-  SplitHandle,
-  SplitPane,
-  SplitPanes,
-  Text,
-  notify,
+Badge,
+CommitHistoryMore,
+GitCommitGraph,
+GitCommitMenu,
+type GitCommitActions,
+GitCommitDetails,
+EmptyState,
+ErrorState,
+FramedBar,
+IconButton,
+PaneLoading,
+Pressable,
+SearchField,
+Separator,
+SplitHandle,
+SplitPane,
+SplitPanes,
+Text,
+notify,
 } from "@misty-ui/desktop";
-import { forgeKindFromUrl, relativeTime } from "@misty/core/git/forgeWords";
+import { relativeTime } from "@misty/core/git/forgeWords";
 import { useUserStore } from "@features/account/core";
 import { useCommitActions } from "./CommitActionsReview";
-import { openExternalLink } from "@shared/platform/openExternalLink";
 import { useCheckoutHistory } from "@shared/lib/useCheckoutHistory";
 import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import { ForgeUserAvatar } from "./ForgeVisuals";
 import { WorkDraftDialog } from "@features/spaces/tasks/WorkDraftDialog";
-import { explainCommitPrompt, openRemoteCommit } from "./commitActions";
-import { commitCompareKey, createCommitCompareReads } from "./gitHistoryCommitCompare";
+import { explainCommitPrompt,openRemoteCommit } from "./commitActions";
+import { commitCompareKey,createCommitCompareReads } from "./gitHistoryCommitCompare";
 import { useDiffDisplay } from "@features/settings/diffDisplay";
 import { RepositoryDiffFiles } from "./RepositoryDiffFiles";
 
@@ -50,7 +49,6 @@ function CheckoutCommits({
   spaceId,
   checkout,
   repoLabel,
-  webUrl,
   branchLabel,
   onBack,
 }: {
@@ -58,7 +56,6 @@ function CheckoutCommits({
   spaceId?: string;
   checkout: string;
   repoLabel: string;
-  webUrl: string | null;
   branchLabel: string;
   onBack?(): void;
 }) {
@@ -159,14 +156,6 @@ function CheckoutCommits({
             {graphVisible ? <List /> : <GitGraph />}
           </IconButton>
         )}
-        {webUrl ? (
-          <IconButton
-            label="Open repository in browser"
-            onClick={() => void openExternalLink(webUrl)}
-          >
-            <ExternalLink />
-          </IconButton>
-        ) : null}
         <IconButton
           label="Refresh"
           onClick={() => {
@@ -239,7 +228,7 @@ function CheckoutCommits({
                           <div className="flex min-w-0 items-center gap-1.5">
                             <ForgeUserAvatar
                               login={commit.author}
-                              forge={forgeKindFromUrl(webUrl)}
+                              forge="github"
                               size="glyph"
                             />
                             <Text full size="meta" tone="muted" className="min-w-0">
@@ -270,7 +259,7 @@ function CheckoutCommits({
                     <div className="flex items-center gap-2">
                       <ForgeUserAvatar
                         login={selectedCommit.author}
-                        forge={forgeKindFromUrl(webUrl)}
+                        forge="github"
                         size="glyph"
                       />
                       <Text size="meta" tone="default">

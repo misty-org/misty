@@ -1,4 +1,3 @@
-import { engineDisplayName } from "@features/agents/engineCatalog";
 import {
   buildStructuredTranscript,
   type StructuredRunDescriptor,
@@ -120,7 +119,6 @@ function viewOf(
   replyQuote?: string,
 ): SharedTurnView {
   const name = viewer.nameOf(turn.user_id);
-  const agentName = engineDisplayName(turn.engine_id);
   const avatarVersion = viewer.avatarOf?.(turn.user_id);
   const key = JSON.stringify([
     viewer.id,
@@ -133,17 +131,10 @@ function viewOf(
   if (known?.key === key) return known.view;
   const record = recordOf(turn, turnNote(turn, name), replyQuote);
   const result = buildStructuredTranscript({
-    sessionId: chat.id,
-    title: chat.title,
+    conversationId: chat.id,
     viewerUserId: viewer.id,
-    promptAuthor: { id: turn.user_id, name, role: "human" },
+    author: { id: turn.user_id, name },
     ...record,
-    defaultAssistant: {
-      id: `engine:${turn.engine_id}`,
-      name: agentName,
-      role: "agent",
-      engine: turn.engine_id,
-    },
   });
   const items = withSharedQuestionAnswers(result.turnItems, turn.question_answers);
   const mine = turn.user_id === viewer.id;
@@ -159,7 +150,7 @@ function viewOf(
           (item.type === "approval_request" && !item.answer && !terminalStatus(item.status)) ||
           (item.type === "input_request" && questionWaiting(item)),
       ),
-    messages: result.conversation.messages.map((message) => ({
+    messages: result.messages.map((message) => ({
       ...message,
       ...(message.author && avatarVersion ? { author: { ...message.author, avatarVersion } } : {}),
       // Nobody sends someone else's message again under their own name.

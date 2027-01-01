@@ -1,3 +1,4 @@
+import { toBase64 } from "@misty/core/text/base64";
 import { listen } from "@tauri-apps/api/event";
 import { notify } from "@misty-ui/desktop";
 import type { BlockForm, BlockLog, RunStatus, RunTrigger, Workflow } from "@misty/agent-kit/workflows";
@@ -180,12 +181,9 @@ export async function addFile(file: File): Promise<void> {
   let name = file.name;
   for (let from = 0; from === 0 || from < file.size; from += part) {
     const bytes = new Uint8Array(await file.slice(from, from + part).arrayBuffer());
-    let binary = "";
-    for (let at = 0; at < bytes.length; at += 32_768)
-      binary += String.fromCharCode(...bytes.subarray(at, at + 32_768));
     const made = await askHost<{ name?: string }>("file.add", {
       name,
-      base64: btoa(binary),
+      base64: toBase64(bytes),
       more: from > 0,
     });
     name = made.name ?? name;

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { create } from "zustand";
-import { useHostsStore, hostTransportPort, relayHostTransport } from "@features/account";
+import { useHostsStore, hostTransport } from "@features/account";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
 import { useBrowserTabs } from "./browserTabs";
 
@@ -76,7 +76,6 @@ export async function refreshRemoteBrowserTabs(
     const hosts = useHostsStore
       .getState()
       .devices.filter((device) => device.id !== currentDeviceId && device.online);
-    const transport = hostTransportPort.maybe() ?? relayHostTransport;
     if (hosts.length === 0) {
       store.setTabs(store.tabs.filter((t) => hosts.some((h) => h.id === t.deviceId)));
       return useRemoteBrowserTabsStore.getState().tabs;
@@ -86,7 +85,7 @@ export async function refreshRemoteBrowserTabs(
     await Promise.all(
       hosts.map(async (host) => {
         try {
-          const response = await transport.request<{
+          const response = await hostTransport().request<{
             tabs?: Array<{ id: string; title?: string; url?: string }>;
           }>(host.id, "host.browsers.list", {});
           for (const item of response?.tabs ?? []) {
@@ -121,9 +120,8 @@ export async function requestRemoteBrowserFrame(
   deviceId: string,
   tabId: string,
 ): Promise<RemoteBrowserFrame | null> {
-  const transport = hostTransportPort.maybe() ?? relayHostTransport;
   try {
-    return await transport.request<RemoteBrowserFrame>(deviceId, "host.browser.snapshot", {
+    return await hostTransport().request<RemoteBrowserFrame>(deviceId, "host.browser.snapshot", {
       tabId,
     });
   } catch {
@@ -137,8 +135,7 @@ export async function sendRemoteBrowserAction(
   action: "back" | "forward" | "reload" | "navigate",
   payload?: { url?: string },
 ): Promise<void> {
-  const transport = hostTransportPort.maybe() ?? relayHostTransport;
-  await transport.request(deviceId, "host.browser.action", { tabId, action, ...payload });
+  await hostTransport().request(deviceId, "host.browser.action", { tabId, action, ...payload });
 }
 
 export function useOtherComputerBrowserTabs() {

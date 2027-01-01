@@ -281,46 +281,35 @@ export function handleInvocationEvent(
       handleEngineOutput(conversationId, runId, event.output, viewerUserId, registrySessionId);
       break;
     }
-    case "invocation.completed": {
-      streamed.flush(runId);
-      runStreamedLength.delete(runId);
-      drafts.delete(runId);
-      store.appendEvent(
-        conversationId,
-        runId,
-        "completed",
-        { model: event.model },
-        { status: "completed", clearActive: true, at: event.endedAtMs },
-      );
-      syncRegistryStatus(registrySessionId, "idle", "");
-      break;
-    }
-    case "invocation.failed": {
-      streamed.flush(runId);
-      runStreamedLength.delete(runId);
-      drafts.delete(runId);
-      store.appendEvent(
-        conversationId,
-        runId,
-        "failed",
-        { error: event.error },
-        { status: "failed", clearActive: true, error: event.error, at: event.endedAtMs },
-      );
-      syncRegistryStatus(registrySessionId, "needs_you", event.error);
-      break;
-    }
+    case "invocation.completed":
+    case "invocation.failed":
     case "invocation.canceled": {
       streamed.flush(runId);
       runStreamedLength.delete(runId);
       drafts.delete(runId);
+      const failed = event.type === "invocation.failed" ? event.error : undefined;
+      const status =
+        event.type === "invocation.completed"
+          ? "completed"
+          : failed === undefined
+            ? "canceled"
+            : "failed";
       store.appendEvent(
         conversationId,
         runId,
-        "canceled",
-        {},
-        { status: "canceled", clearActive: true, at: event.endedAtMs },
+        status,
+        event.type === "invocation.completed"
+          ? { model: event.model }
+          : failed === undefined
+            ? {}
+            : { error: failed },
+        { status, clearActive: true, error: failed, at: event.endedAtMs },
       );
-      syncRegistryStatus(registrySessionId, "idle", "");
+      syncRegistryStatus(
+        registrySessionId,
+        failed === undefined ? "idle" : "needs_you",
+        failed ?? "",
+      );
       break;
     }
     default:

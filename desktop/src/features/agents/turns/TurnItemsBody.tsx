@@ -43,7 +43,6 @@ export function TurnItemsBody(props: {
   working?: boolean;
   startedAt?: number;
   engine?: TurnView;
-  runBy?: string;
   tokens?: number;
   helpers?: ReactNode;
   asks?: ReactNode;
@@ -133,7 +132,7 @@ export function TurnItemsBody(props: {
       ) : null}
       {live && (!status.talking || waiting) ? (
         <LiveStatus
-          phrase={props.runBy ? `${phrase} on ${props.runBy}'s device` : phrase}
+          phrase={phrase}
           kind={waiting ? "question" : status.kind}
           waiting={waiting}
           retrying={Boolean(props.engine?.retry)}

@@ -210,22 +210,6 @@
 .find-and-replace-result-current {
   background: color-mix(in srgb, var(--color-tone-violet) 55%, transparent);
 }
-.collaboration-cursor__caret {
-  position: relative;
-  border-left: 1px solid;
-  margin-left: -1px;
-  pointer-events: none;
-}
-.collaboration-cursor__label {
-  position: absolute;
-  top: -1.4em;
-  left: -1px;
-  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) 0;
-  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 1.25);
-  color: white;
-  font-size: var(--text-micro);
-  white-space: nowrap;
-}
 
 @media (max-width: 836px) {
   .misty-tiptap-canvas {

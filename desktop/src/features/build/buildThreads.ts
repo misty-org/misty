@@ -71,7 +71,8 @@ function emitBuildThreadMutation(event: BuildThreadMutationEvent): void {
   }
 }
 
-export type BuildThreadOrigin = "swarm" | "automation" | "command";
+const ORIGINS = ["swarm", "automation", "command"] as const;
+export type BuildThreadOrigin = (typeof ORIGINS)[number];
 /** From the least to the most telling. */
 export const BUILD_TITLE_SOURCES = ["message", "commit", "pull"] as const;
 export type BuildTitleSource = (typeof BUILD_TITLE_SOURCES)[number];
@@ -159,32 +160,37 @@ export interface BuildThreadsState {
   lastEngine?: TerminalAgentId;
 }
 
+/** What a chat is called until its first message names it. */
+export const newThreadTitle = "New thread";
+
 const emptyState: BuildThreadsState = { threads: [] };
+const MOST_THREADS = 2000;
 const validThreadId = /^[A-Za-z0-9_-]{4,128}$/;
 
-function makeBuildThreadId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `bthr_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-  }
-  return `bthr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+const makeBuildThreadId = () => `bthr_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+
+/** A saved or synced text, trimmed and cut to length; nothing when there is none. */
+const textOf = (value: unknown, most: number): string | undefined =>
+  typeof value === "string" ? value.trim().slice(0, most) || undefined : undefined;
+
+/** The fields that have a value, so a spread of them never clears another's. */
+function given<T extends object>(fields: T): { [K in keyof T]?: NonNullable<T[K]> } {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  ) as never;
 }
+
+const timeOf = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 
 function normalizeStartedBy(raw: unknown, selfId: string): BuildThreadStartedBy | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const item = raw as Partial<BuildThreadStartedBy>;
-  const conversationId =
-    typeof item.conversationId === "string" && item.conversationId.trim()
-      ? item.conversationId.trim().slice(0, 128)
-      : "";
+  const conversationId = textOf(item.conversationId, 128);
   if (!conversationId || conversationId === selfId) return undefined;
   return {
     conversationId,
-    ...(typeof item.runId === "string" && item.runId.trim()
-      ? { runId: item.runId.trim().slice(0, 128) }
-      : {}),
-    ...(typeof item.botId === "string" && item.botId.trim()
-      ? { botId: item.botId.trim().slice(0, 128) }
-      : {}),
+    ...given({ runId: textOf(item.runId, 128), botId: textOf(item.botId, 128) }),
   };
 }
 
@@ -221,85 +227,50 @@ function normalizeThread(raw: unknown): BuildThread | null {
     item.worktreeMode === "worktree" || item.worktreeMode === "existing_worktree"
       ? item.worktreeMode
       : "local";
-  const createdAt =
-    typeof item.createdAt === "number" && Number.isFinite(item.createdAt) && item.createdAt > 0
-      ? item.createdAt
-      : 0;
-  const updatedAt =
-    typeof item.updatedAt === "number" && Number.isFinite(item.updatedAt) && item.updatedAt > 0
-      ? item.updatedAt
-      : createdAt;
+  const createdAt = timeOf(item.createdAt) ?? 0;
   const startedBy = normalizeStartedBy(item.startedBy, item.id);
-  const rawParent =
-    typeof item.parentThreadId === "string" && item.parentThreadId.trim()
-      ? item.parentThreadId.trim().slice(0, 128)
-      : startedBy?.conversationId;
-  const parentThreadId = rawParent && rawParent !== item.id ? rawParent : undefined;
+  const parentThreadId = textOf(item.parentThreadId, 128) ?? startedBy?.conversationId;
   return {
     id: item.id,
     folderId: item.folderId.trim(),
     folderPath: item.folderPath,
     checkoutPath,
     worktreeMode,
-    ...(typeof item.worktreeBranch === "string" && item.worktreeBranch.trim()
-      ? { worktreeBranch: item.worktreeBranch.trim().slice(0, 160) }
-      : {}),
-    ...(typeof item.baseBranch === "string" && item.baseBranch.trim()
-      ? { baseBranch: item.baseBranch.trim().slice(0, 160) }
-      : {}),
-    ...(item.carryUncommitted === true ? { carryUncommitted: true } : {}),
-    ...(normalizeExtraFolders(item.extraFolders)
-      ? { extraFolders: normalizeExtraFolders(item.extraFolders) }
-      : {}),
-    title:
-      typeof item.title === "string" && item.title.trim()
-        ? item.title.trim().slice(0, 120)
-        : "New thread",
-    ...(item.customTitle === true ? { customTitle: true } : {}),
-    ...(typeof item.engine === "string" && item.engine.trim()
-      ? { engine: item.engine.trim() as TerminalAgentId }
-      : {}),
-    ...(normalizeEngines(item.engines) ? { engines: normalizeEngines(item.engines) } : {}),
-    ...(parentThreadId ? { parentThreadId } : {}),
-    ...(startedBy ? { startedBy } : {}),
-    ...(typeof item.deviceId === "string" && item.deviceId.trim()
-      ? { deviceId: item.deviceId.trim().slice(0, 160) }
-      : {}),
-    ...(typeof item.deviceName === "string" && item.deviceName.trim()
-      ? { deviceName: item.deviceName.trim().slice(0, 120) }
-      : {}),
-    ...(typeof item.hostDeviceId === "string" && item.hostDeviceId.trim()
-      ? { hostDeviceId: item.hostDeviceId.trim().slice(0, 160) }
-      : {}),
-    ...(typeof item.hostDeviceName === "string" && item.hostDeviceName.trim()
-      ? { hostDeviceName: item.hostDeviceName.trim().slice(0, 120) }
-      : {}),
-    ...(typeof item.folderName === "string" && item.folderName.trim()
-      ? { folderName: item.folderName.trim().slice(0, 256) }
-      : {}),
-    ...(remoteOnly ? { remoteOnly: true } : {}),
-    ...(item.childrenFolded === true ? { childrenFolded: true } : {}),
-    ...(normalizeThreadLabels(item.labels) ? { labels: normalizeThreadLabels(item.labels) } : {}),
-    ...(item.pinned === true ? { pinned: true } : {}),
-    ...(typeof item.pinOrder === "number" && Number.isFinite(item.pinOrder)
-      ? { pinOrder: item.pinOrder }
-      : {}),
-    ...(typeof item.note === "string" ? { note: item.note.slice(0, MOST_NOTE_CHARACTERS) } : {}),
-    ...(item.archiveOnMerge === true ? { archiveOnMerge: true } : {}),
-    ...(item.origin === "swarm" || item.origin === "automation" || item.origin === "command"
-      ? { origin: item.origin }
-      : {}),
-    ...(BUILD_TITLE_SOURCES.includes(item.titleFrom as BuildTitleSource)
-      ? { titleFrom: item.titleFrom }
-      : {}),
-    ...(typeof item.task?.id === "string" && typeof item.task.teamId === "string"
-      ? { task: { id: item.task.id, teamId: item.task.teamId } }
-      : {}),
-    ...(validTrackerRef(item.trackerRef) ? { trackerRef: item.trackerRef } : {}),
+    title: textOf(item.title, 120) ?? newThreadTitle,
     started: item.started === true,
-    ...(item.archived === true ? { archived: true } : {}),
     createdAt,
-    updatedAt,
+    updatedAt: timeOf(item.updatedAt) ?? createdAt,
+    ...given({
+      worktreeBranch: textOf(item.worktreeBranch, 160),
+      baseBranch: textOf(item.baseBranch, 160),
+      carryUncommitted: item.carryUncommitted === true || undefined,
+      extraFolders: normalizeExtraFolders(item.extraFolders),
+      customTitle: item.customTitle === true || undefined,
+      engine: textOf(item.engine, 1000) as TerminalAgentId | undefined,
+      engines: normalizeEngines(item.engines),
+      parentThreadId: parentThreadId === item.id ? undefined : parentThreadId,
+      startedBy,
+      deviceId: textOf(item.deviceId, 160),
+      deviceName: textOf(item.deviceName, 120),
+      hostDeviceId: textOf(item.hostDeviceId, 160),
+      hostDeviceName: textOf(item.hostDeviceName, 120),
+      folderName: textOf(item.folderName, 256),
+      remoteOnly: remoteOnly || undefined,
+      childrenFolded: item.childrenFolded === true || undefined,
+      labels: normalizeThreadLabels(item.labels),
+      pinned: item.pinned === true || undefined,
+      pinOrder: Number.isFinite(item.pinOrder) ? item.pinOrder : undefined,
+      note: typeof item.note === "string" ? item.note.slice(0, MOST_NOTE_CHARACTERS) : undefined,
+      archiveOnMerge: item.archiveOnMerge === true || undefined,
+      origin: ORIGINS.find((origin) => origin === item.origin),
+      titleFrom: BUILD_TITLE_SOURCES.find((source) => source === item.titleFrom),
+      task:
+        typeof item.task?.id === "string" && typeof item.task.teamId === "string"
+          ? { id: item.task.id, teamId: item.task.teamId }
+          : undefined,
+      trackerRef: validTrackerRef(item.trackerRef) ? item.trackerRef : undefined,
+      archived: item.archived === true || undefined,
+    }),
   };
 }
 
@@ -317,7 +288,7 @@ function normalizeState(raw: unknown): BuildThreadsState | undefined {
     }
   }
   return {
-    threads: threads.slice(0, 2000),
+    threads: threads.slice(0, MOST_THREADS),
     ...(typeof record.lastThreadId === "string" && seen.has(record.lastThreadId)
       ? { lastThreadId: record.lastThreadId }
       : {}),
@@ -353,7 +324,7 @@ export function autoTitleFromPrompt(prompt: string): string {
       .map((line) => line.trim())
       .find(Boolean) ?? "";
   const cleaned = firstLine.replace(/\s+/g, " ").trim();
-  if (!cleaned) return "New thread";
+  if (!cleaned) return newThreadTitle;
   return cleaned.length > 64 ? cleaned.slice(0, 64).trimEnd() : cleaned;
 }
 
@@ -415,59 +386,65 @@ export function defaultBuildEngine(scope: string): TerminalAgentId | undefined {
   return state.threads.find((thread) => thread.engine)?.engine;
 }
 
-/** What a chat is called until its first message names it. */
-export const newThreadTitle = "New thread";
+interface NewBuildThread {
+  folderId: string;
+  folderPath: string;
+  checkoutPath?: string;
+  worktreeMode?: BuildCheckoutMode;
+  worktreeBranch?: string;
+  baseBranch?: string;
+  title?: string;
+  /** Set for a title that was given, so nothing puts another in its place. */
+  customTitle?: boolean;
+  engine?: TerminalAgentId;
+  parentThreadId?: string;
+  startedBy?: BuildThreadStartedBy;
+  deviceId?: string;
+  deviceName?: string;
+}
 
-export function createBuildThread(
-  scope: string,
-  input: {
-    folderId: string;
-    folderPath: string;
-    checkoutPath?: string;
-    worktreeMode?: BuildCheckoutMode;
-    worktreeBranch?: string;
-    baseBranch?: string;
-    title?: string;
-    engine?: TerminalAgentId;
-    parentThreadId?: string;
-    startedBy?: BuildThreadStartedBy;
-    deviceId?: string;
-    deviceName?: string;
-    /** Set for a title that was given, so the first message doesn't replace it. */
-    customTitle?: boolean;
-    task?: BuildThread["task"];
-    trackerRef?: string;
-  },
-): BuildThread {
-  const now = Date.now();
-  const id = makeBuildThreadId();
+/** Who a thread comes from. It never comes from itself. */
+function lineageOf(id: string, input: Pick<NewBuildThread, "parentThreadId" | "startedBy">) {
   const startedBy = normalizeStartedBy(input.startedBy, id);
-  const rawParent = input.parentThreadId?.trim() || startedBy?.conversationId;
-  const parentThreadId = rawParent && rawParent !== id ? rawParent : undefined;
-  const thread: BuildThread = {
+  const parent = input.parentThreadId?.trim() || startedBy?.conversationId;
+  return given({ parentThreadId: parent === id ? undefined : parent, startedBy });
+}
+
+function newThread(id: string, input: NewBuildThread, untitled: string): BuildThread {
+  const now = Date.now();
+  return {
     id,
     folderId: input.folderId,
     folderPath: input.folderPath,
     checkoutPath: input.checkoutPath || input.folderPath,
     worktreeMode: input.worktreeMode ?? "local",
-    ...(input.worktreeBranch ? { worktreeBranch: input.worktreeBranch } : {}),
-    ...(input.baseBranch ? { baseBranch: input.baseBranch } : {}),
-    title: input.title?.trim() || newThreadTitle,
-    ...(input.engine ? { engine: input.engine } : {}),
-    ...(parentThreadId ? { parentThreadId } : {}),
-    ...(startedBy ? { startedBy } : {}),
-    ...(input.deviceId?.trim() ? { deviceId: input.deviceId.trim() } : {}),
-    ...(input.deviceName?.trim() ? { deviceName: input.deviceName.trim() } : {}),
-    ...(input.customTitle ? { customTitle: true } : {}),
-    ...(input.task ? { task: input.task } : {}),
-    ...(input.trackerRef ? { trackerRef: input.trackerRef } : {}),
+    title: input.title?.trim() || untitled,
     started: false,
     createdAt: now,
     updatedAt: now,
+    ...lineageOf(id, input),
+    ...given({
+      worktreeBranch: input.worktreeBranch || undefined,
+      baseBranch: input.baseBranch || undefined,
+      customTitle: input.customTitle || undefined,
+      engine: input.engine || undefined,
+      deviceId: input.deviceId?.trim() || undefined,
+      deviceName: input.deviceName?.trim() || undefined,
+    }),
+  };
+}
+
+export function createBuildThread(
+  scope: string,
+  input: NewBuildThread & Pick<BuildThread, "task" | "trackerRef">,
+): BuildThread {
+  const thread: BuildThread = {
+    ...newThread(makeBuildThreadId(), input, newThreadTitle),
+    ...given({ task: input.task, trackerRef: input.trackerRef || undefined }),
   };
   storage.set(scope, (current = emptyState) => ({
     ...current,
-    threads: [thread, ...current.threads].slice(0, 2000),
+    threads: [thread, ...current.threads].slice(0, MOST_THREADS),
     lastThreadId: thread.id,
     ...(thread.engine ? { lastEngine: thread.engine } : {}),
   }));
@@ -481,73 +458,39 @@ export function createBuildThread(
  */
 export function ensureChildBuildThread(
   scope: string,
-  input: {
+  input: NewBuildThread & {
     id: string;
-    folderId: string;
-    folderPath: string;
-    checkoutPath?: string;
-    worktreeMode?: BuildCheckoutMode;
-    worktreeBranch?: string;
-    title?: string;
-    engine?: TerminalAgentId;
-    parentThreadId?: string;
-    startedBy?: BuildThreadStartedBy;
-    deviceId?: string;
-    deviceName?: string;
-    baseBranch?: string;
-    /** Set for a chat that was given a title, so nothing puts another in its place. */
-    customTitle?: boolean;
     origin?: BuildThreadOrigin;
     /** Nobody opened it, so Build still opens the chat its owner was in last. */
     unopened?: boolean;
   },
 ): BuildThread {
-  const cleanId = input.id.trim();
-  const existing = getBuildThreadsState(scope).threads.find((thread) => thread.id === cleanId);
-  const startedBy = normalizeStartedBy(input.startedBy, cleanId);
-  const rawParent = input.parentThreadId?.trim() || startedBy?.conversationId;
-  const parentThreadId = rawParent && rawParent !== cleanId ? rawParent : undefined;
+  const id = input.id.trim();
+  const existing = getBuildThread(scope, id);
+  const made = newThread(id, input, "Agent");
 
   if (existing) {
-    const patch: Partial<Omit<BuildThread, "id" | "createdAt">> = {};
-    if (existing.archived) patch.archived = false;
-    if (!existing.parentThreadId && parentThreadId) patch.parentThreadId = parentThreadId;
-    if (!existing.startedBy && startedBy) patch.startedBy = startedBy;
-    if (!existing.engine && input.engine) patch.engine = input.engine;
-    if (!existing.deviceId && input.deviceId?.trim()) patch.deviceId = input.deviceId.trim();
-    if (!existing.deviceName && input.deviceName?.trim())
-      patch.deviceName = input.deviceName.trim();
-    if (Object.keys(patch).length > 0) updateBuildThread(scope, existing.id, patch, false);
+    const patch: Partial<Omit<BuildThread, "id" | "createdAt">> = {
+      ...(existing.archived ? { archived: false } : {}),
+      ...given({
+        parentThreadId: existing.parentThreadId ? undefined : made.parentThreadId,
+        startedBy: existing.startedBy ? undefined : made.startedBy,
+        engine: existing.engine ? undefined : made.engine,
+        deviceId: existing.deviceId ? undefined : made.deviceId,
+        deviceName: existing.deviceName ? undefined : made.deviceName,
+      }),
+    };
+    if (Object.keys(patch).length > 0) updateBuildThread(scope, id, patch, false);
     return { ...existing, ...patch };
   }
 
-  const now = Date.now();
-  const thread: BuildThread = {
-    id: cleanId,
-    folderId: input.folderId,
-    folderPath: input.folderPath,
-    checkoutPath: input.checkoutPath || input.folderPath,
-    worktreeMode: input.worktreeMode ?? "local",
-    ...(input.worktreeBranch ? { worktreeBranch: input.worktreeBranch } : {}),
-    ...(input.baseBranch ? { baseBranch: input.baseBranch } : {}),
-    ...(input.customTitle ? { customTitle: true } : {}),
-    ...(input.origin ? { origin: input.origin } : {}),
-    title: input.title?.trim() || "Agent",
-    ...(input.engine ? { engine: input.engine } : {}),
-    ...(parentThreadId ? { parentThreadId } : {}),
-    ...(startedBy ? { startedBy } : {}),
-    ...(input.deviceId?.trim() ? { deviceId: input.deviceId.trim() } : {}),
-    ...(input.deviceName?.trim() ? { deviceName: input.deviceName.trim() } : {}),
-    started: true,
-    createdAt: now,
-    updatedAt: now,
-  };
+  const thread: BuildThread = { ...made, ...given({ origin: input.origin }), started: true };
   storage.set(scope, (current = emptyState) => ({
     ...current,
-    threads: [thread, ...current.threads.filter((item) => item.id !== cleanId)].slice(0, 2000),
-    ...(input.unopened ? {} : { lastThreadId: thread.id }),
+    threads: [thread, ...current.threads.filter((item) => item.id !== id)].slice(0, MOST_THREADS),
+    ...(input.unopened ? {} : { lastThreadId: id }),
   }));
-  emitBuildThreadMutation({ kind: "upsert", scope, threadId: thread.id });
+  emitBuildThreadMutation({ kind: "upsert", scope, threadId: id });
   return thread;
 }
 
@@ -669,13 +612,114 @@ function remoteAddressedPath(hostDeviceId: string, rawPath: string): string {
   return `device:${encodeURIComponent(hostDeviceId)}:/${trimmed.replace(/^\/+/, "")}`;
 }
 
-const syncedNote = ({ note }: SyncedBuildThread) =>
-  note.slice(0, MOST_NOTE_CHARACTERS) || undefined;
+/** What another of the person's computers, or the server's copy, says about a thread. */
+function syncedFields(remote: SyncedBuildThread) {
+  return {
+    title: remote.title?.trim() || undefined,
+    engine: (remote.engine?.trim() || undefined) as TerminalAgentId | undefined,
+    hostDeviceId: remote.host_device_id?.trim() || undefined,
+    hostDeviceName: remote.host_device_name?.trim() || undefined,
+    folderName: textOf(remote.folder_name, 256),
+    worktreeBranch: textOf(remote.worktree_branch, 160),
+  };
+}
 
-/**
- * Merges Build threads synced from `/v1/me/build-threads` into this computer's store.
- * Preserves `hostDeviceId` / `hostDeviceName` metadata and NEVER overwrites local paths.
- */
+/** Both can be taken back elsewhere, so an empty one clears what is here. */
+const syncedState = ({ archived, note }: SyncedBuildThread) => ({
+  archived: archived ? true : undefined,
+  note: note.slice(0, MOST_NOTE_CHARACTERS) || undefined,
+});
+
+/** A thread of this computer. Its folder, checkout and worktree here are NEVER overwritten. */
+function mergeOwnThread(
+  existing: BuildThread,
+  remote: SyncedBuildThread,
+  remoteUpdatedAt: number,
+): BuildThread {
+  const { title, engine, hostDeviceId, hostDeviceName, folderName } = syncedFields(remote);
+  const filled = {
+    ...existing,
+    ...given({
+      hostDeviceId: existing.hostDeviceId || hostDeviceId,
+      hostDeviceName: existing.hostDeviceName || hostDeviceName,
+      folderName: existing.folderName || folderName,
+    }),
+  };
+  if (remoteUpdatedAt > existing.updatedAt)
+    return {
+      ...filled,
+      ...given({ title, engine }),
+      ...syncedState(remote),
+      updatedAt: remoteUpdatedAt,
+    };
+  const same =
+    filled.hostDeviceId === existing.hostDeviceId &&
+    filled.hostDeviceName === existing.hostDeviceName &&
+    filled.folderName === existing.folderName;
+  return same ? existing : filled;
+}
+
+/** A thread of another computer, already here: everything but its paths. */
+function mergeOthersThread(
+  existing: BuildThread,
+  remote: SyncedBuildThread,
+  remoteUpdatedAt: number,
+): BuildThread {
+  if (remoteUpdatedAt < existing.updatedAt) return existing;
+  const fields = syncedFields(remote);
+  return {
+    ...existing,
+    ...given({
+      ...fields,
+      deviceId: fields.hostDeviceId && (existing.deviceId || fields.hostDeviceId),
+      deviceName: fields.hostDeviceName && (existing.deviceName || fields.hostDeviceName),
+    }),
+    ...syncedState(remote),
+    worktreeMode: remoteMode(remote.worktree_mode),
+    updatedAt: remoteUpdatedAt,
+  };
+}
+
+/** A thread this computer doesn't have yet: another computer's, or its own, back from the server. */
+function addedThread(
+  id: string,
+  remote: SyncedBuildThread,
+  remoteUpdatedAt: number,
+  otherComputer: string | undefined,
+): BuildThread | undefined {
+  const fields = syncedFields(remote);
+  const folderPath = remote.folder_path || "";
+  if (!otherComputer && !isAbsoluteFolder(folderPath)) return undefined;
+  const checkoutPath = remote.checkout_path || folderPath;
+  const place = otherComputer
+    ? {
+        folderId:
+          remote.folder_id?.trim() || `remote:${otherComputer}:${fields.folderName ?? "folder"}`,
+        folderPath: remoteAddressedPath(otherComputer, folderPath),
+        checkoutPath: remoteAddressedPath(otherComputer, checkoutPath),
+        deviceId: otherComputer,
+        ...given({ deviceName: fields.hostDeviceName }),
+        remoteOnly: true,
+      }
+    : {
+        folderId: remote.folder_id?.trim() || `repo-${id}`,
+        folderPath,
+        checkoutPath: isAbsoluteFolder(checkoutPath) ? checkoutPath : folderPath,
+      };
+  return {
+    id,
+    ...place,
+    title: "Thread",
+    ...given(fields),
+    ...given(syncedState(remote)),
+    worktreeMode: remoteMode(remote.worktree_mode),
+    started: true,
+    createdAt: remoteUpdatedAt,
+    updatedAt: remoteUpdatedAt,
+  };
+}
+
+/** Merges Build threads synced from `/v1/me/build-threads` into this computer's store. */
 export function mergeRemoteBuildThreads(
   scope: string,
   remoteThreads: readonly SyncedBuildThread[],
@@ -690,145 +734,24 @@ export function mergeRemoteBuildThreads(
     for (const remote of remoteThreads) {
       const id = remote.thread_id?.trim();
       if (!id || !validThreadId.test(id)) continue;
-
-      const remoteUpdatedAt = Date.parse(remote.updated_at || "") || Date.now();
-      const hostDeviceId = remote.host_device_id?.trim() || "";
-      const hostDeviceName = remote.host_device_name?.trim() || "";
-      const isFromOtherComputer = Boolean(
-        hostDeviceId && (!currentDeviceId || hostDeviceId !== currentDeviceId),
-      );
+      const updatedAt = Date.parse(remote.updated_at || "") || Date.now();
+      const host = remote.host_device_id?.trim() || undefined;
+      const otherComputer = host && host !== currentDeviceId ? host : undefined;
       const existing = byId.get(id);
-
-      if (existing) {
-        const ownedLocally = !existing.remoteOnly && !isFromOtherComputer;
-        if (ownedLocally) {
-          // NEVER overwrite local folderPath, checkoutPath, folderId, or worktree settings.
-          const nextHostId = existing.hostDeviceId || hostDeviceId || undefined;
-          const nextHostName = existing.hostDeviceName || hostDeviceName || undefined;
-          const nextFolderName = existing.folderName || remote.folder_name?.trim() || undefined;
-          if (remoteUpdatedAt > existing.updatedAt) {
-            byId.set(id, {
-              ...existing,
-              title: remote.title?.trim() || existing.title,
-              ...(remote.engine?.trim() ? { engine: remote.engine.trim() as TerminalAgentId } : {}),
-              archived: remote.archived ? true : undefined,
-              note: syncedNote(remote),
-              ...(nextHostId ? { hostDeviceId: nextHostId } : {}),
-              ...(nextHostName ? { hostDeviceName: nextHostName } : {}),
-              ...(nextFolderName ? { folderName: nextFolderName } : {}),
-              updatedAt: remoteUpdatedAt,
-            });
-            changed = true;
-          } else if (
-            nextHostId !== existing.hostDeviceId ||
-            nextHostName !== existing.hostDeviceName ||
-            nextFolderName !== existing.folderName
-          ) {
-            byId.set(id, {
-              ...existing,
-              ...(nextHostId ? { hostDeviceId: nextHostId } : {}),
-              ...(nextHostName ? { hostDeviceName: nextHostName } : {}),
-              ...(nextFolderName ? { folderName: nextFolderName } : {}),
-            });
-            changed = true;
-          }
-          continue;
-        }
-
-        // Existing remote-only thread: merge newer metadata without touching any local paths.
-        if (remoteUpdatedAt >= existing.updatedAt) {
-          const nextMode: BuildCheckoutMode = remoteMode(remote.worktree_mode);
-          byId.set(id, {
-            ...existing,
-            title: remote.title?.trim() || existing.title,
-            ...(remote.engine?.trim() ? { engine: remote.engine.trim() as TerminalAgentId } : {}),
-            worktreeMode: nextMode,
-            ...(remote.worktree_branch?.trim()
-              ? { worktreeBranch: remote.worktree_branch.trim().slice(0, 160) }
-              : {}),
-            ...(hostDeviceId ? { hostDeviceId, deviceId: existing.deviceId || hostDeviceId } : {}),
-            ...(hostDeviceName
-              ? { hostDeviceName, deviceName: existing.deviceName || hostDeviceName }
-              : {}),
-            ...(remote.folder_name?.trim()
-              ? { folderName: remote.folder_name.trim().slice(0, 256) }
-              : {}),
-            ...(remote.archived ? { archived: true } : { archived: undefined }),
-            note: syncedNote(remote),
-            updatedAt: remoteUpdatedAt,
-          });
-          changed = true;
-        }
-        continue;
-      }
-
-      if (isFromOtherComputer) {
-        const safeFolderPath = remoteAddressedPath(hostDeviceId, remote.folder_path || "");
-        const safeCheckoutPath = remoteAddressedPath(
-          hostDeviceId,
-          remote.checkout_path || remote.folder_path || "",
-        );
-        const folderId =
-          remote.folder_id?.trim() ||
-          `remote:${hostDeviceId}:${remote.folder_name?.trim() || "folder"}`;
-        byId.set(id, {
-          id,
-          folderId,
-          folderName: remote.folder_name?.trim() || undefined,
-          folderPath: safeFolderPath,
-          checkoutPath: safeCheckoutPath,
-          worktreeMode: remoteMode(remote.worktree_mode),
-          ...(remote.worktree_branch?.trim()
-            ? { worktreeBranch: remote.worktree_branch.trim().slice(0, 160) }
-            : {}),
-          title: remote.title?.trim() || "Thread",
-          ...(remote.engine?.trim() ? { engine: remote.engine.trim() as TerminalAgentId } : {}),
-          deviceId: hostDeviceId,
-          deviceName: hostDeviceName || undefined,
-          hostDeviceId,
-          hostDeviceName: hostDeviceName || undefined,
-          remoteOnly: true,
-          started: true,
-          ...(remote.archived ? { archived: true } : {}),
-          note: syncedNote(remote),
-          createdAt: remoteUpdatedAt,
-          updatedAt: remoteUpdatedAt,
-        });
-        changed = true;
-      } else if (remote.folder_path && isAbsoluteFolder(remote.folder_path)) {
-        // Thread belonging to this same computer recovered from server index.
-        const checkoutPath =
-          remote.checkout_path && isAbsoluteFolder(remote.checkout_path)
-            ? remote.checkout_path
-            : remote.folder_path;
-        byId.set(id, {
-          id,
-          folderId: remote.folder_id?.trim() || `repo-${id}`,
-          folderName: remote.folder_name?.trim() || undefined,
-          folderPath: remote.folder_path,
-          checkoutPath,
-          worktreeMode: remoteMode(remote.worktree_mode),
-          ...(remote.worktree_branch?.trim()
-            ? { worktreeBranch: remote.worktree_branch.trim().slice(0, 160) }
-            : {}),
-          title: remote.title?.trim() || "Thread",
-          ...(remote.engine?.trim() ? { engine: remote.engine.trim() as TerminalAgentId } : {}),
-          ...(hostDeviceId ? { hostDeviceId } : {}),
-          ...(hostDeviceName ? { hostDeviceName } : {}),
-          started: true,
-          ...(remote.archived ? { archived: true } : {}),
-          note: syncedNote(remote),
-          createdAt: remoteUpdatedAt,
-          updatedAt: remoteUpdatedAt,
-        });
-        changed = true;
-      }
+      const next = !existing
+        ? addedThread(id, remote, updatedAt, otherComputer)
+        : existing.remoteOnly || otherComputer
+          ? mergeOthersThread(existing, remote, updatedAt)
+          : mergeOwnThread(existing, remote, updatedAt);
+      if (!next || next === existing) continue;
+      byId.set(id, next);
+      changed = true;
     }
 
     if (!changed) return current;
     const merged = [...byId.values()]
       .sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt)
-      .slice(0, 2000);
+      .slice(0, MOST_THREADS);
     return { ...current, threads: merged };
   });
 }

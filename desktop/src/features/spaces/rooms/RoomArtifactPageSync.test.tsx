@@ -8,8 +8,8 @@ vi.mock("@app/windows", async (original) => ({
   useWorkspaceViewTitle: () => undefined,
 }));
 
-vi.mock("@shared/lib/workspaceTitlePort", () => ({
-  useWorkspaceViewTitleSafe: () => undefined,
+vi.mock("@app/windows", () => ({
+  useWorkspaceViewTitle: () => undefined,
 }));
 
 vi.mock("@features/spaces/api/artifacts", () => ({

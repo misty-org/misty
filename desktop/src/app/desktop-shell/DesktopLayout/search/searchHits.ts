@@ -17,7 +17,7 @@ import { showTab, type useBrowserTabs } from "@features/browser";
 import { fieldScore } from "@shared/search";
 import { spaceNavigationName, type useSpacesStore } from "@features/spaces";
 import { browserAvailable } from "@shared/platform/os";
-import { shellSwitchSpace } from "@app/shell/shellNavigationPort";
+import { switchSpaceWindow } from "@app/windows";
 import {
   archiveBuildThread,
   buildThreadPath,
@@ -98,7 +98,7 @@ export function switchSpace({
             icon: icon(Galaxy),
             match: score,
             open: () => {
-              if (candidate.id !== space?.id) shellSwitchSpace(candidate.id);
+              if (candidate.id !== space?.id) switchSpaceWindow(candidate.id);
             },
           })),
     },

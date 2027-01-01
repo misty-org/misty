@@ -27,7 +27,7 @@ vi.mock("@features/spaces", async (original) => ({
     select({ spaces: owner.space ? [{ id: owner.space }] : [] }),
   spaceCan: () => true,
 }));
-vi.mock("@shared/lib/workspaceTitlePort", () => ({ useWorkspaceViewTitleSafe: () => {} }));
+vi.mock("@app/windows", () => ({ useWorkspaceViewTitle: () => {} }));
 vi.mock("@app/shell/shellModes", () => ({
   globalPagePath: (page: string) =>
     page === "workbench" ? "/build" : page === "agent-tasks" ? "/tasks" : `/${page}`,

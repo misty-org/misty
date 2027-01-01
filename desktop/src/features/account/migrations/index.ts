@@ -9,7 +9,6 @@ export {
   recordMigrationBatch,
   registerMigrationUndoHandler,
   restoreAllMigrationCards,
-  restoreMigrationCard,
   runMigrationBatchUndo,
   useMigrationCardsStore,
   useMigrationHistoryStore,

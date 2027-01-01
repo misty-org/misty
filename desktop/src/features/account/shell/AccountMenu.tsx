@@ -129,7 +129,7 @@ function AccountMenuItems(props: AccountMenuProps) {
         faceEditLabel="Edit picture"
         face={
           <PresenceFace presence={presence} face="xl">
-            <AccountAvatar size="xl" shape="circle" />
+            <AccountAvatar size="xl" />
           </PresenceFace>
         }
       />

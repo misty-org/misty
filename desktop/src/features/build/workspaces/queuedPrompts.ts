@@ -107,7 +107,7 @@ function normalizePersistedQueues(stored: unknown): PersistedQueueMap {
   return prunePersistedQueues(result);
 }
 
-export function toPersistedItem(item: PersonalQueuedPrompt): PersistedQueuedPrompt {
+function toPersistedItem(item: PersonalQueuedPrompt): PersistedQueuedPrompt {
   // Never persist transient OpenPage reference text across reloads.
   const files = item.files?.length
     ? item.files.map((file) => ({
@@ -131,7 +131,7 @@ export function toPersistedItem(item: PersonalQueuedPrompt): PersistedQueuedProm
   };
 }
 
-export function prunePersistedQueues(map: PersistedQueueMap): PersistedQueueMap {
+function prunePersistedQueues(map: PersistedQueueMap): PersistedQueueMap {
   const ranked = Object.entries(map)
     .filter(([, items]) => items.length > 0)
     .map(([convId, items]) => ({

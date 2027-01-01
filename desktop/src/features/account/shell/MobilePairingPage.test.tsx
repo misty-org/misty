@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   pairApprove: vi.fn(),
   pairRefuse: vi.fn(),
   signDeviceRecordWithBiometrics: vi.fn(),
-  hasAgentControl: true,
   load: vi.fn(),
   loadHosts: vi.fn(),
   signOut: vi.fn(),
@@ -29,13 +28,7 @@ const mocks = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock("@shared/lib/agentControlPort", () => ({
-  agentControlPort: {
-    maybe: () =>
-      mocks.hasAgentControl
-        ? { signDeviceRecordWithBiometrics: mocks.signDeviceRecordWithBiometrics }
-        : null,
-  },
+vi.mock("@api/native/agentControl", () => ({
   signDeviceRecordWithBiometrics: mocks.signDeviceRecordWithBiometrics,
 }));
 
@@ -78,7 +71,6 @@ vi.mock("@features/account", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.hasAgentControl = true;
   mocks.load.mockResolvedValue(mocks.sessions);
   mocks.loadHosts.mockResolvedValue(undefined);
   mocks.signOut.mockResolvedValue(undefined);

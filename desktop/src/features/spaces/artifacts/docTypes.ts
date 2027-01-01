@@ -1,13 +1,11 @@
 import {
-  BookOpen,
-  ClipboardCheck,
-  FileCode2,
-  FileText,
-  Footprints,
-  Lightbulb,
-  Map,
-  Ticket,
-  type LucideIcon,
+BookOpen,
+ClipboardCheck,
+FileCode2,Footprints,
+Lightbulb,
+Map,
+Ticket,
+type LucideIcon
 } from "lucide-react";
 import type { ArtifactDocType } from "./artifactTypes";
 
@@ -92,5 +90,3 @@ export function docTypeMeta(docType: string | undefined): DocTypeMeta | null {
   if (!docType) return null;
   return DOC_TYPE_MAP[docType.toLowerCase()] ?? null;
 }
-
-export const defaultDocIcon: LucideIcon = FileText;

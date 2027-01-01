@@ -121,13 +121,10 @@ function starOf(s: TasksPageState): { kind: FavoriteKind; id: string } | undefin
 /** Where the page is, what can be done with it, and the one thing people come here to do. */
 export function TasksHeader({
   s,
-  lead,
   menu,
   children,
 }: {
   s: TasksPageState;
-  /** What stands before the page's place, such as the Space it is in while the sidebar is away. */
-  lead?: ReactNode;
   menu?: ReactNode;
   children?: ReactNode;
 }) {
@@ -156,11 +153,9 @@ export function TasksHeader({
       <FramedBar
         start={
           <div className="flex min-w-0 items-center gap-0.5">
-            {lead}
             <PathLine
               label="Where you are"
               segments={trail}
-              className={lead ? "pl-1" : undefined}
             />
             {star ? (
               <IconButton

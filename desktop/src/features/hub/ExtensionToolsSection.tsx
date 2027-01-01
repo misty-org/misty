@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { SettingsSection } from "@misty-ui/desktop";
 import { OFFERED_ENGINES } from "@features/agents/engine-config/channels";
-import { McpServerToolsPanel } from "@features/agents/engine-config/mcp";
+import { mcpAPI, McpServerToolsPanel } from "@features/agents/engine-config/mcp";
 import type { McpToolsListResult } from "@features/agents/engine-config/mcp";
 import { useMcpInventory } from "@features/agents/engine-config/mcpInventory";
 import { errorText } from "@shared/lib/format";
@@ -12,8 +12,8 @@ export function ExtensionToolsSection({ item }: { item: UnifiedExtensionItem }) 
   const [mcpToolsResult, setMcpToolsResult] = useState<McpToolsListResult | null>(null);
   const [probingMcpTools, setProbingMcpTools] = useState(false);
   const [resolvedMcpKey, setResolvedMcpKey] = useState<string | null>(null);
-  const { managedServers, disabledToolsByServer, saveServer, probeTools, setToolEnabled } =
-    useMcpInventory(null);
+  const { managedServers, disabledToolsByServer, saveServer, setToolEnabled } =
+    useMcpInventory();
 
   const normalizedItemUrl = item.url?.trim().replace(/\/+$/, "").toLowerCase() ?? "";
   const matchedManagedServer = normalizedItemUrl
@@ -80,7 +80,7 @@ export function ExtensionToolsSection({ item }: { item: UnifiedExtensionItem }) 
         });
         return;
       }
-      const result = await probeTools(key);
+      const result = await mcpAPI.toolsList(key);
       setMcpToolsResult(result);
     } catch (cause) {
       setMcpToolsResult({

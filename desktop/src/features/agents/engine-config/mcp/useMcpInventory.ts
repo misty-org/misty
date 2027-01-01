@@ -1,19 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { useCachedResource } from "@api/cache/cachedResource";
-import { mcpAPI, McpHubError } from "./api";
+import { mcpAPI,McpHubError } from "./api";
 import type {
-  McpConfigEntry,
-  McpDeleteRequest,
-  McpInventory,
-  McpManagedListResponse,
-  McpManagedServer,
-  McpSaveRequest,
-  McpSetToolEnabledRequest,
-  McpToolsListResult,
+McpConfigEntry,
+McpDeleteRequest,
+McpInventory,
+McpManagedListResponse,
+McpManagedServer,
+McpSaveRequest,
+McpSetToolEnabledRequest
 } from "./types";
 
-export const mcpInventoryKey = (workspacePath: string | null) =>
-  `engine-config/mcp:${workspacePath ?? ""}`;
+const mcpInventoryKey = "engine-config/mcp";
 
 export const mcpManagedKey = "engine-config/mcp-managed";
 
@@ -28,7 +26,6 @@ interface McpInventoryStore {
   setManagedEnabled: (server: McpManagedServer, enabled: boolean) => Promise<void>;
   saveServer: (request: McpSaveRequest) => Promise<McpManagedServer | null>;
   deleteServer: (request: McpDeleteRequest) => Promise<void>;
-  probeTools: (entryId: string, planFingerprint?: string) => Promise<McpToolsListResult>;
   setToolEnabled: (request: McpSetToolEnabledRequest) => Promise<string[]>;
   pendingId: string | null;
 }
@@ -41,9 +38,9 @@ const emptyManaged: McpManagedListResponse = {
   disabledToolsByServer: {},
 };
 
-export function useMcpInventory(workspacePath: string | null): McpInventoryStore {
-  const resource = useCachedResource<McpInventory | null>(mcpInventoryKey(workspacePath), () =>
-    mcpAPI.inventory(workspacePath),
+export function useMcpInventory(): McpInventoryStore {
+  const resource = useCachedResource<McpInventory | null>(mcpInventoryKey, () =>
+    mcpAPI.inventory(),
   );
   const managedResource = useCachedResource<McpManagedListResponse>(mcpManagedKey, () =>
     mcpAPI.managedList().catch(() => emptyManaged),
@@ -86,10 +83,10 @@ export function useMcpInventory(workspacePath: string | null): McpInventoryStore
 
   const setEnabled = useCallback(
     (entry: McpConfigEntry, enabled: boolean) =>
-      runPending(entry.id, () => mcpAPI.setEnabled(entry, enabled, workspacePath)).then(
+      runPending(entry.id, () => mcpAPI.setEnabled(entry, enabled)).then(
         () => undefined,
       ),
-    [runPending, workspacePath],
+    [runPending],
   );
 
   const setManagedEnabled = useCallback(
@@ -109,13 +106,6 @@ export function useMcpInventory(workspacePath: string | null): McpInventoryStore
     (request: McpDeleteRequest) =>
       runPending(request.entryId, () => mcpAPI.deleteServer(request)).then(() => undefined),
     [runPending],
-  );
-
-  const probeTools = useCallback(
-    async (entryId: string, planFingerprint?: string): Promise<McpToolsListResult> => {
-      return mcpAPI.toolsList(entryId, workspacePath, planFingerprint);
-    },
-    [workspacePath],
   );
 
   const setToolEnabled = useCallback(
@@ -140,7 +130,6 @@ export function useMcpInventory(workspacePath: string | null): McpInventoryStore
     setManagedEnabled,
     saveServer,
     deleteServer,
-    probeTools,
     setToolEnabled,
     pendingId,
   };

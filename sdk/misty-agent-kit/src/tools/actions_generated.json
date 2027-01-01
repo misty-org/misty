@@ -6172,49 +6172,6 @@
       "undo": "earlier_version"
     },
     {
-      "action": "conversation_title",
-      "allowed_fields": [
-        "title"
-      ],
-      "ask_read_only": false,
-      "audience": "owner_only",
-      "callers": "bot_only",
-      "card_covered": true,
-      "domain": "bots",
-      "execution": "host_local",
-      "fixed_limit": "none",
-      "home": "host",
-      "id": "BotsConversationTitle",
-      "idempotent": true,
-      "input_schema": {
-        "additionalProperties": false,
-        "properties": {
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "title"
-        ],
-        "type": "object"
-      },
-      "output_schema": {
-        "additionalProperties": true,
-        "type": "object"
-      },
-      "permission": null,
-      "private_rule": false,
-      "read_sensitivity": "public",
-      "required_fields": [
-        "title"
-      ],
-      "safety": "write",
-      "starts_more": false,
-      "summary": "Name this conversation after its subject, in a few words",
-      "title": "Set conversation title",
-      "undo": "reverse_action"
-    },
-    {
       "action": "checklist",
       "allowed_fields": [
         "items"
@@ -7356,7 +7313,7 @@
       ],
       "safety": "read",
       "starts_more": false,
-      "summary": "Get past run history and results for a workflow in Automations",
+      "summary": "Get past runs of a workflow in Automations and how they ended, with the ID of each job it gave a Bot. Read what the Bot said with bots.job_history",
       "title": "Read automation run history",
       "undo": "none"
     },

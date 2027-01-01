@@ -1,3 +1,4 @@
+import { fromBase64 } from "@misty/core/text/base64";
 import { useRef, useState } from "react";
 import { Download, File as FileIcon, Pencil, Trash2, Upload } from "lucide-react";
 import {
@@ -86,8 +87,7 @@ export function FilesPage() {
                 void attempt(async () => {
                   const read = await askHost<Read>("file.get", { id: file.id });
                   const bytes =
-                    read.content ??
-                    Uint8Array.from(atob(read.base64 ?? ""), (char) => char.charCodeAt(0));
+                    read.content ?? fromBase64(read.base64 ?? "");
                   // The background program shortens an answer that is too long for a window.
                   if (new Blob([bytes]).size < file.size)
                     throw new Error("This file is too large to download from here.");

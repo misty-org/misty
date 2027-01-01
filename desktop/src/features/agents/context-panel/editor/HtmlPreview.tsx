@@ -5,7 +5,9 @@ import { filesAPI } from "@features/agents/context-panel/files/filesApi";
 const SANDBOX = "allow-forms allow-modals";
 
 type PreviewState =
-  { status: "loading" } | { status: "ready"; html: string } | { status: "error"; message: string };
+  | { status: "loading" }
+  | { status: "ready"; html: string }
+  | { status: "error"; message: string };
 
 export function HtmlPreview({
   path,

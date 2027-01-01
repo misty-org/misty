@@ -93,14 +93,7 @@ function OpenDraftsDialog({ setOpen }: { setOpen: (open: boolean) => void }) {
 
   const presented = useMemo<PresentedDraft[]>(() => {
     return drafts.map((entry) => {
-      const liveMeta = resolveDraftMetadata({
-        accountId,
-        scope: entry.scope,
-        workspaceId: entry.workspaceId,
-        target: entry.target,
-        targetKind: entry.targetKind,
-        targetId: entry.targetId,
-      });
+      const liveMeta = resolveDraftMetadata(entry);
       const title =
         liveMeta.title && liveMeta.title !== "Thread" && liveMeta.title !== "Workspace"
           ? liveMeta.title
@@ -123,7 +116,7 @@ function OpenDraftsDialog({ setOpen }: { setOpen: (open: boolean) => void }) {
         deviceLabel,
       };
     });
-  }, [accountId, currentDeviceId, drafts]);
+  }, [currentDeviceId, drafts]);
 
   const filtered = useMemo(() => {
     const trimmed = query.trim();

@@ -9,7 +9,6 @@ import {
 } from "@misty-ui/desktop";
 import { repositoryForgeAPI, type GitRepoStatus } from "@features/agents/projectRepository";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 import { publishable } from "./publishable";
 
 // The personal publication surface is loaded only for a known local repository
@@ -21,10 +20,8 @@ const PublishToolbar = lazy(() =>
 type Props = Omit<WorkingTreeToolbarProps, "onPublish" | "branch" | "ahead" | "behind"> & {
   checkout: string;
   account?: string;
-  team?: SpaceTeam;
   spaceId?: string;
   status?: GitRepoStatus;
-  workspaceReview?: boolean;
   loading: boolean;
   defaultBranch: string;
   onSwitch(change: GitBranchChange): void;
@@ -33,10 +30,8 @@ type Props = Omit<WorkingTreeToolbarProps, "onPublish" | "branch" | "ahead" | "b
 export function CheckoutToolbar({
   checkout,
   account,
-  team,
   spaceId,
   status,
-  workspaceReview,
   loading,
   defaultBranch,
   onSwitch,
@@ -47,7 +42,7 @@ export function CheckoutToolbar({
     [account, checkout],
   );
   const branch =
-    account && workspaceReview ? (
+    account ? (
       <GitBranchPicker
         branch={status?.branch || "HEAD"}
         disabled={!status || controls.busy || loading}
@@ -68,28 +63,20 @@ export function CheckoutToolbar({
     !account ||
     !spaceId ||
     !checkout ||
-    (!workspaceReview && !team) ||
-    controls.onWeb ||
     controls.busy ||
     loading ||
     !publishable(status) ||
-    (team &&
-      (team.space_id !== spaceId ||
-        team.owner_user_id !== account ||
-        team.archived_at ||
-        team.repository_url)) ||
     !hasTauriInternals()
   )
     return standard;
   return (
     <Suspense fallback={standard}>
       <PublishToolbar
-        key={JSON.stringify([account, spaceId, checkout, status.branch, team?.id, team?.revision])}
+        key={JSON.stringify([account, spaceId, checkout, status.branch])}
         account={account}
         spaceId={spaceId}
         folder={checkout}
         branch={status.branch}
-        team={team}
         toolbar={toolbar}
       />
     </Suspense>

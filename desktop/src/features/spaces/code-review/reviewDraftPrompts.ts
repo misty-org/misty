@@ -55,11 +55,10 @@ function safeLineText(raw: string | null | undefined, max = 160): string {
   return clampText(raw.replace(/[\r\n]+/g, " "), max);
 }
 
-function prRefLabel(pr: {
-  number: number;
-  headSha?: string | null;
-  ciHeadSha?: string | null;
-}): string {
+type PullRequestRef = Pick<ForgePullRequest, "number"> &
+  Partial<Pick<ForgePullRequest, "headSha" | "ciHeadSha">>;
+
+function prRefLabel(pr: PullRequestRef): string {
   const sha = pr.headSha ?? pr.ciHeadSha;
   return sha && /^[a-f0-9]{7,40}$/i.test(sha)
     ? `pull request #${pr.number} (${sha.slice(0, 12)})`
@@ -101,7 +100,7 @@ export function formatPullRequestDescriptionDraft(
 }
 
 export function formatPullRequestCommentDraft(
-  pr: Pick<ForgePullRequest, "number" | "headSha" | "ciHeadSha">,
+  pr: PullRequestRef,
   comment: ForgePrReviewComment,
   mode: ReviewDraftMode,
 ): string {
@@ -153,7 +152,7 @@ function serializeThread(thread: PullRequestThread): string {
 }
 
 export function formatPullRequestThreadDraft(
-  pr: { number: number; headSha?: string | null; ciHeadSha?: string | null },
+  pr: PullRequestRef,
   thread: PullRequestThread,
   mode: ReviewDraftMode,
 ): string {
@@ -177,7 +176,7 @@ export function formatPullRequestThreadDraft(
 }
 
 export function formatPullRequestThreadsDraft(
-  pr: { number: number; headSha?: string | null; ciHeadSha?: string | null },
+  pr: PullRequestRef,
   threads: readonly PullRequestThread[],
   mode: ReviewDraftMode,
 ): string {
@@ -206,7 +205,7 @@ export function formatPullRequestThreadsDraft(
 type DiffFileEntry = GitPatchDiff["files"][number];
 
 export function formatPullRequestFileDraft(
-  pr: { number: number; headSha?: string | null; ciHeadSha?: string | null },
+  pr: PullRequestRef,
   file: DiffFileEntry,
   mode: ReviewDraftMode,
 ): string {
@@ -233,7 +232,7 @@ export function formatPullRequestFileDraft(
 }
 
 export function formatPullRequestFilesSummaryDraft(
-  pr: { number: number; headSha?: string | null; ciHeadSha?: string | null },
+  pr: PullRequestRef,
   files: readonly DiffFileEntry[],
   mode: ReviewDraftMode,
 ): string {

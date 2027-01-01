@@ -11,11 +11,10 @@ export function WorkspaceTabPanels(props: {
   renderTree(tab: WorkspaceTab, active: boolean): ReactNode;
   gridColumn?: number;
   sidebarSide?: "left" | "right";
-  railOnly?: boolean;
 }) {
   const { layout } = props;
   const sidebarCollapsed = useSidebarCollapsedStore((state) => state.collapsed);
-  const showSidebar = !sidebarCollapsed && !props.railOnly;
+  const showSidebar = !sidebarCollapsed;
 
   const shown = layoutTabs(layout).map((tab) => ({ tab, elsewhere: false }));
   const running = (props.away ?? []).flatMap((aside) =>

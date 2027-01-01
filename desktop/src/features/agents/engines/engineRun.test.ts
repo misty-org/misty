@@ -76,7 +76,6 @@ describe("sendToEngine", () => {
     expect(host.stopped).toBe(1);
     const request = host.created[0]!;
     expect(request).toMatchObject({
-      mode: "quick",
       prompt: "Summarize",
       engineId: "claude",
       conversationId: "misty_page_read_1",
@@ -98,7 +97,6 @@ describe("sendToEngine", () => {
     host.handlers!.onEvent({ type: "invocation.canceled" });
     await expect(result).resolves.toEqual({ runId: "run-1", text: "", error: "Stopped." });
     expect(host.created[0]).toMatchObject({
-      mode: "quick",
       engineId: "codex",
       agentId: "ada",
       conversationId: "conv-9",

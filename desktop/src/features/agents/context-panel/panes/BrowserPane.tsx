@@ -1,8 +1,5 @@
 import { AgentBrowser } from "@features/agents/agent-browser/AgentBrowser";
-import {
-  isBrowserOpen,
-  useAgentBrowser,
-} from "@features/agents/agent-browser/agentBrowserStore";
+import { isBrowserOpen, useAgentBrowser } from "@features/agents/agent-browser/agentBrowserStore";
 import { useBrowserLog } from "@features/agents/browser-log/browserLogStore";
 import { chatKey } from "@features/agents/conversations/state/draftChat";
 import { PersonBrowser } from "@features/browser/PersonBrowser";

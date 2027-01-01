@@ -17,7 +17,6 @@ import {
   type CollectionItem,
 } from "@misty-ui/desktop";
 import { FileNameIcon } from "@features/files/access";
-import { acceptsFile } from "@features/spaces/artifacts/acceptsFile";
 import {
   artifactKind,
   artifactKindNames,
@@ -30,18 +29,12 @@ import { useSpaceArtifacts } from "./useSpaceArtifacts";
 export function ArtifactPickerDialog({
   spaceId,
   title,
-  action = "Add",
-  accept = [],
-  multiple,
   most,
   onPick,
   onCancel,
 }: {
   spaceId: string;
   title: string;
-  action?: string;
-  accept?: string[];
-  multiple: boolean;
   most?: number;
   onPick(artifacts: Artifact[]): void;
   onCancel(): void;
@@ -55,10 +48,9 @@ export function ArtifactPickerDialog({
     (artifact) =>
       artifact.open === true &&
       !artifact.notebook &&
-      acceptsFile(accept, artifact.mime, artifact.name) &&
       (!needle || artifact.name.toLocaleLowerCase().includes(needle)),
   );
-  const limit = multiple ? (most ?? Number.POSITIVE_INFINITY) : 1;
+  const limit = most ?? Number.POSITIVE_INFINITY;
   const chosen = artifacts.filter((artifact) => picked.includes(artifact.id));
 
   const toggle = (id: string) =>
@@ -147,7 +139,7 @@ export function ArtifactPickerDialog({
             Cancel
           </Button>
           <Button variant="primary" disabled={!chosen.length} onClick={() => onPick(chosen)}>
-            {action}
+            Add
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -97,11 +97,22 @@ describe("the room client", () => {
     client.close();
   });
 
-  it("reads the identity the server puts in presence", async () => {
-    const server = memoryServer();
-    const client = openRoomClient({ transport: server.transport, space: "sp_1", key: "deck" });
-    await client.synced;
-    expect(client.identity(client.doc.clientID)).toEqual({ user_id: "ana", name: "Ana", tone: null });
-    client.close();
+  it("reads who else is there from what the server wrote", async () => {
+    const arriving = ["Ana", "Ben"];
+    const server = memoryServer({
+      opened: () => {
+        const name = arriving.shift()!;
+        return { identity: { kind: "person", id: name.toLowerCase(), name } };
+      },
+    });
+    const ana = openRoomClient({ transport: server.transport, space: "sp_1", key: "deck" });
+    const ben = openRoomClient({ transport: server.transport, space: "sp_1", key: "deck" });
+    await Promise.all([ana.synced, ben.synced]);
+    ana.awareness.setLocalStateField("cursor", 1);
+    await vi.waitFor(() =>
+      expect(ben.identity(ana.doc.clientID)).toEqual({ user_id: "ana", name: "Ana", tone: null }),
+    );
+    ana.close();
+    ben.close();
   });
 });

@@ -36,7 +36,6 @@ interface MessageAttachmentsProps {
   message: SpaceMessage;
   spaceId: string;
   canEditAttachments?: boolean;
-  renderAttachmentActions?: (attachment: MessageAttachment) => ReactNode;
 }
 
 export function MessageAttachments(props: MessageAttachmentsProps) {
@@ -44,19 +43,15 @@ export function MessageAttachments(props: MessageAttachmentsProps) {
   const { attachmentOverrides, editAttachment } = useAttachmentEdits(spaceId);
 
   const renderActions = (attachment: MessageAttachment, overlay?: boolean): ReactNode => {
-    const custom = props.renderAttachmentActions?.(attachment);
-    if (!canEditAttachments) return custom;
+    if (!canEditAttachments) return undefined;
     return (
-      <>
-        {custom}
-        <AttachmentDetailsPopover
-          name={attachment.display_name}
-          altText={attachment.alt_text}
-          spoiler={attachment.spoiler}
-          triggerVariant={overlay ? "overlay" : "quiet"}
-          onChange={(patch) => editAttachment(attachment, patch)}
-        />
-      </>
+      <AttachmentDetailsPopover
+        name={attachment.display_name}
+        altText={attachment.alt_text}
+        spoiler={attachment.spoiler}
+        triggerVariant={overlay ? "overlay" : "quiet"}
+        onChange={(patch) => editAttachment(attachment, patch)}
+      />
     );
   };
 

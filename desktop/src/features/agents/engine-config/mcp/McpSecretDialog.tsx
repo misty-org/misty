@@ -38,16 +38,14 @@ import type { McpInventory } from "./types";
 
 export function McpSecretDialog({
   inventory,
-  scope = "default",
   onClose,
   onAdded,
 }: {
   inventory: McpInventory | null;
-  scope?: string;
   onClose: () => void;
   onAdded: () => void;
 }) {
-  const savedAccount = useOnePasswordAccount(scope);
+  const savedAccount = useOnePasswordAccount();
   const [session] = useState(readAPISessionGeneration);
   const mounted = useRef(false);
   const [fields, setFields] = useState<SecretServer>(() => ({
@@ -217,7 +215,7 @@ export function McpSecretDialog({
                       size="sm"
                       variant="quiet"
                       disabled={busy}
-                      onClick={() => setOnePasswordAccount(scope, account.trim())}
+                      onClick={() => setOnePasswordAccount(account.trim())}
                     >
                       Remember account
                     </Button>

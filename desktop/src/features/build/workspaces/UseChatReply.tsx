@@ -64,8 +64,8 @@ export function useChatReply(
 }
 
 /**
- * Wires real in-place edit+branch (CHAT-20), delete+truncate (CHAT-21), and side-question
- * launching (CHAT-23) for a conversation, ready to pass to `MessageTurnActionsProvider`.
+ * Wires real in-place edit+branch, delete+truncate, and side-question
+ * launching for a conversation, ready to pass to `MessageTurnActionsProvider`.
  */
 export function useTurnMessageActions(params: {
   account: string;

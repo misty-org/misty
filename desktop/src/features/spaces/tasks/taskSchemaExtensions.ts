@@ -14,12 +14,10 @@ import { TaskCodeBlock } from "./taskCodeBlock";
 
 export function taskSchemaExtensions(options: {
   image?: AnyExtension;
-  collaborative?: boolean;
   linkProtocols?: string[];
 }): AnyExtension[] {
   return [
     StarterKit.configure({
-      undoRedo: options.collaborative ? false : undefined,
       codeBlock: false,
       link: {
         openOnClick: false,

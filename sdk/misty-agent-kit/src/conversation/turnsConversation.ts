@@ -1,80 +1,89 @@
 import {
   buildStructuredTranscript,
-  type StructuredApprovalRecord,
+  type StructuredRunDescriptor,
+  type StructuredRunEvent,
   type StructuredTranscriptResult,
 } from "../bots/structuredTranscript";
 import type { GlobalAiConversation } from "./conversationTypes";
-import { turnIsOver, type ConversationTurn } from "./savedTurns";
+import type { ConversationTurn } from "./savedTurns";
 
-interface TurnsConversationInput<T extends ConversationTurn> {
+interface RecordedTurn {
+  run: StructuredRunDescriptor;
+  events: StructuredRunEvent[];
+  status: string;
+}
+
+interface TurnsConversationInput<T extends RecordedTurn> {
   conversationId: string;
   title: string;
   viewer: { id: string; name: string };
-  agent: { id: string; name: string; engine: string };
+  agentId: string;
   turns: readonly T[];
+  /** The run as the person sees it, when that isn't how it was sent. */
+  runOf?(turn: T): StructuredRunDescriptor;
 }
 
-interface TurnsConversation<T extends ConversationTurn> {
-  perTurn: { turn: T; result: StructuredTranscriptResult }[];
-  conversation: GlobalAiConversation | undefined;
-  approvals: StructuredApprovalRecord[];
-  pendingApprovals: StructuredApprovalRecord[];
-}
+const built = new WeakMap<RecordedTurn, { key: string; result: StructuredTranscriptResult }>();
 
-const turnTranscriptCache = new WeakMap<
-  ConversationTurn,
-  { key: string; result: StructuredTranscriptResult }
->();
-
-/** The messages, steps and open questions of a conversation's turns, as every app shows them. */
-export function turnsConversation<T extends ConversationTurn>({
+/** The messages and steps of a conversation's turns. A turn is built again only when it changed. */
+export function turnsConversation<T extends RecordedTurn>({
   conversationId,
   title,
   viewer,
-  agent,
+  agentId,
   turns,
-}: TurnsConversationInput<T>): TurnsConversation<T> {
-  const baseKey = `${conversationId}\0${title}\0${viewer.id}\0${viewer.name}\0${agent.id}\0${agent.name}\0${agent.engine}`;
+  runOf = ({ run }) => run,
+}: TurnsConversationInput<T>): {
+  perTurn: { turn: T; result: StructuredTranscriptResult }[];
+  conversation: GlobalAiConversation | undefined;
+} {
   const perTurn = turns.map((turn) => {
-    const key = `${baseKey}\0${turn.run.id}\0${turn.status}\0${turn.events.length}`;
-    const cached = turnTranscriptCache.get(turn);
-    if (cached && cached.key === key) {
-      return { turn, result: cached.result };
-    }
+    const key = [conversationId, viewer.id, viewer.name].join("\0");
+    const known = built.get(turn);
+    if (known?.key === key) return { turn, result: known.result };
     const result = buildStructuredTranscript({
-      sessionId: conversationId,
-      title,
+      conversationId,
       viewerUserId: viewer.id,
-      promptAuthor: { ...viewer, role: "human" },
-      run: turn.run,
+      author: viewer,
+      run: runOf(turn),
       events: turn.events,
-      defaultAssistant: { ...agent, role: "agent" },
     });
-    turnTranscriptCache.set(turn, { key, result });
+    built.set(turn, { key, result });
     return { turn, result };
   });
-  const messages = perTurn.flatMap(({ result }) => result.conversation.messages);
-  const approvals = perTurn.flatMap(({ result }) => result.approvals);
-  const createdAt = perTurn[0]?.result.conversation.createdAt ?? new Date(0).toISOString();
   return {
     perTurn,
-    conversation: messages.length
+    conversation: perTurn.length
       ? {
           id: conversationId,
-          agentId: agent.id,
+          agentId,
           title,
-          createdAt,
-          updatedAt: perTurn.at(-1)?.result.conversation.updatedAt ?? createdAt,
-          messages,
+          createdAt: perTurn[0]!.result.createdAt,
+          updatedAt: perTurn.at(-1)!.result.updatedAt,
+          messages: perTurn.flatMap(({ result }) => result.messages),
           remote: true,
         }
       : undefined,
-    approvals,
-    pendingApprovals: perTurn.flatMap(({ turn, result }) =>
-      turnIsOver(turn.status) ? [] : result.approvals.filter(({ status }) => status === "pending"),
-    ),
   };
 }
+
+/** What was said in turns that ended well or were stopped, for an agent that continues from them. */
+export const saidInTurns = (turns: readonly ConversationTurn[]) =>
+  turns
+    .filter(({ status }) => status === "completed" || status === "canceled")
+    .map(({ run, events, status }) => {
+      const { messages } = buildStructuredTranscript({
+        conversationId: run.session_id,
+        viewerUserId: run.owner_user_id,
+        run,
+        events,
+      });
+      return {
+        prompt: run.prompt,
+        reply: messages[1].content || (status === "canceled" ? "(Stopped before finishing)" : undefined),
+        at: run.created_at ?? new Date().toISOString(),
+      };
+    });
 
 /** A conversation's title: the name it was given, or its first request when it still has its agent's name. */
 export function conversationTitle(

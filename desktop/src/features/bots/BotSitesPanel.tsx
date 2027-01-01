@@ -11,7 +11,11 @@ import {
 } from "@misty-ui/desktop";
 import type { BotSiteConfig } from "@misty/agent-kit/bots/botCardTypes";
 import type { StoredBotRecord } from "@features/agents/sessions";
-import { clearBotSiteSignIn, listBotSitesLocal, type BotSiteStatus } from "@api/native/agentControl";
+import {
+  clearBotSiteSignIn,
+  listBotSitesLocal,
+  type BotSiteStatus,
+} from "@api/native/agentControl";
 import { errorText } from "@shared/lib/format";
 import { browserAvailable } from "@shared/platform/os";
 import { changeBot } from "./botCards";

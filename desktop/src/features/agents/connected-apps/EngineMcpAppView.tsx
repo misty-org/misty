@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppWindow, RotateCw } from "lucide-react";
 import { Button, CodeBlock, Disclosure, PaneLoading, Surface, Text } from "@misty-ui/desktop";
 import type {
@@ -116,40 +116,9 @@ export interface EngineMcpAppViewProps {
 export function EngineMcpAppView({ item, toolInput, toolResult }: EngineMcpAppViewProps) {
   const inline = useMemo(() => extractInlineHtml(item.state), [item.state]);
   const [reloadCount, setReloadCount] = useState(0);
+  const reload = () => setReloadCount((prev) => prev + 1);
   const [state, setState] = useState<LoadState>(() =>
     inline ? { status: "inline", html: inline.html, meta: inline.meta } : { status: "loading" },
-  );
-
-  const loadFromServer = useCallback(
-    (forceReload: boolean) => {
-      if (inline) {
-        setState({ status: "inline", html: inline.html, meta: inline.meta });
-        return;
-      }
-      if (!hasTauriInternals()) {
-        setState({
-          status: "error",
-          message: "Interactive MCP apps require the Misty desktop host.",
-        });
-        return;
-      }
-      setState({ status: "loading" });
-      void invoke<EngineMcpAppOpened>("engine_mcp_app_open", {
-        request: {
-          server: item.server,
-          appUri: item.appUri,
-          toolName: item.toolName,
-          forceReload,
-        },
-      })
-        .then((opened) => {
-          setState({ status: "ready", opened });
-        })
-        .catch((cause: unknown) => {
-          setState({ status: "error", message: errorMessageOf(cause) });
-        });
-    },
-    [inline, item.appUri, item.server, item.toolName],
   );
 
   useEffect(() => {
@@ -246,12 +215,7 @@ export function EngineMcpAppView({ item, toolInput, toolResult }: EngineMcpAppVi
               {item.toolName}
             </Text>
           </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={RotateCw}
-            onClick={() => loadFromServer(true)}
-          >
+          <Button size="sm" variant="secondary" icon={RotateCw} onClick={reload}>
             Reload
           </Button>
         </div>
@@ -279,7 +243,6 @@ export function EngineMcpAppView({ item, toolInput, toolResult }: EngineMcpAppVi
         tool={inlineTool}
         toolInput={parsedInput}
         toolResult={parsedResult}
-        closeReason="The MCP app view was closed."
       />
     );
   }
@@ -297,8 +260,7 @@ export function EngineMcpAppView({ item, toolInput, toolResult }: EngineMcpAppVi
       tool={opened.tool}
       toolInput={parsedInput}
       toolResult={parsedResult}
-      onReload={() => setReloadCount((prev) => prev + 1)}
-      closeReason="The MCP app view was closed."
+      onReload={reload}
     />
   );
 }

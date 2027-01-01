@@ -18,8 +18,7 @@ import {
   useChatChoices,
 } from "@features/agents/conversations/composer/controls/composerChoices";
 import {
-  cancelLimitWait,
-  consumeLimitWait,
+  takeLimitWait,
   setWaitItOutHere as persistWaitItOutHere,
   useLimitWait,
   useWaitItOutHere,
@@ -51,12 +50,9 @@ import {
 export type { RoutingEngineOption, SwitchTargetInput };
 
 export interface AgentRoutingContextValue {
-  account: string;
-  conversationId: string;
   engine?: TerminalAgentId;
   engineLabel: string;
   model: string;
-  effort: string;
   profileId: string | null;
   hostId: string;
   hostOnline: boolean;
@@ -78,7 +74,7 @@ export interface AgentRoutingContextValue {
     prompt: string;
     reason: string;
     failedRunId?: string;
-  }) => Promise<PersistedLimitWait>;
+  }) => Promise<void>;
   cancelWait: () => void;
   tryWaitNow: () => Promise<void>;
   cancelCountdown: () => void;
@@ -94,7 +90,7 @@ export function useAgentRoutingContext(): AgentRoutingContextValue | null {
   return useContext(AgentRoutingContext);
 }
 
-export interface AgentRoutingProviderProps {
+interface AgentRoutingProviderProps {
   account: string;
   conversationId: string;
   engine?: TerminalAgentId;
@@ -119,8 +115,8 @@ export interface AgentRoutingProviderProps {
 }
 
 /**
- * Coordinates automatic model routing (CHAT-05), persisted up-to-7-day limit waits (CHAT-06),
- * and failed-turn recovery actions (CHAT-07) for a single thread.
+ * Coordinates automatic model routing, persisted up-to-7-day limit waits,
+ * and failed-turn recovery actions for a single thread.
  */
 export function AgentRoutingProvider({
   account,
@@ -209,7 +205,7 @@ export function AgentRoutingProvider({
     async (target: SwitchTargetInput, prompt: string) => {
       useRoutingRuntimeStore.getState().setCountdown(conversationId, null);
       useRoutingRuntimeStore.getState().setExhausted(conversationId, null);
-      cancelLimitWait(conversationId);
+      takeLimitWait(conversationId);
       await applySelection(target);
       await dispatchPromptOnEngine(prompt, target.engine as TerminalAgentId);
     },
@@ -222,9 +218,8 @@ export function AgentRoutingProvider({
       prompt: string;
       reason: string;
       failedRunId?: string;
-    }): Promise<PersistedLimitWait> => {
-      const { wait, noticeMessage } = await createPersistedThreadWait({
-        account,
+    }) => {
+      const noticeMessage = await createPersistedThreadWait({
         conversationId,
         engine: engine ?? "claude",
         engineLabel,
@@ -236,10 +231,8 @@ export function AgentRoutingProvider({
         ...input,
       });
       notify({ message: noticeMessage });
-      return wait;
     },
     [
-      account,
       choices.effort,
       choices.model,
       conversationId,
@@ -252,7 +245,7 @@ export function AgentRoutingProvider({
   );
 
   const cancelWait = useCallback(() => {
-    if (cancelLimitWait(conversationId)) {
+    if (takeLimitWait(conversationId)) {
       notify({ message: "Canceled waiting for the usage limit reset." });
     }
   }, [conversationId]);
@@ -269,7 +262,7 @@ export function AgentRoutingProvider({
         }
         return;
       }
-      const claimed = consumeLimitWait(conversationId, wait.id);
+      const claimed = takeLimitWait(conversationId, wait.id);
       if (!claimed) return;
       await applySelection({
         engine: claimed.engine,
@@ -301,7 +294,7 @@ export function AgentRoutingProvider({
   const executeCountdownNow = useCallback(async () => {
     const active = useRoutingRuntimeStore.getState().countdowns[conversationId];
     if (!active || active.executing) return;
-    useRoutingRuntimeStore.getState().setCountdownExecuting(conversationId, true);
+    useRoutingRuntimeStore.getState().startCountdownAction(conversationId);
     const { action, from, prompt, originalResetAtMs, runId, reason } = active;
     try {
       if (action.kind === "wait") {
@@ -318,7 +311,6 @@ export function AgentRoutingProvider({
       useRoutingRuntimeStore.getState().recordTriedTuple(conversationId, routingTupleKey(target));
       if (config.switchBack !== "stay") {
         useRoutingRuntimeStore.getState().setSwitchBack(conversationId, {
-          conversationId,
           original: from,
           current: target,
           switchedAtMs: Date.now(),
@@ -390,12 +382,9 @@ export function AgentRoutingProvider({
 
   const value = useMemo<AgentRoutingContextValue>(
     () => ({
-      account,
-      conversationId,
       engine,
       engineLabel,
       model: choices.model || "",
-      effort: choices.effort || "",
       profileId,
       hostId,
       hostOnline,
@@ -423,12 +412,9 @@ export function AgentRoutingProvider({
     }),
     [
       acceptSwitchBack,
-      account,
       cancelCountdown,
       cancelWait,
-      choices.effort,
       choices.model,
-      conversationId,
       countdown,
       declineSwitchBack,
       engine,

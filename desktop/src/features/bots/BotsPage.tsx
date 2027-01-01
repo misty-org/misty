@@ -26,7 +26,7 @@ import { useBotsStore, type StoredBotRecord } from "@features/agents/sessions";
 import { finishBotSiteSignIn, openBotSiteSignIn } from "@api/native/agentControl";
 import { errorText } from "@shared/lib/format";
 import { requestOpenRoute } from "@shared/lib/openRoute";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 import { CloseSplit } from "@features/build/CloseSplit";
 import { workflowsPath } from "@features/automations/workflowPaths";
 import { showChatOf } from "./agentChat";
@@ -235,7 +235,7 @@ export function BotsPage({ route, tabId }: { route: string; tabId: string }) {
   const toggle = (side: Side) => state.setSide(state.side === side ? "" : side);
   const [renaming, setRenaming] = useState(false);
   const [workersOpen, setWorkersOpen] = useState(false);
-  useWorkspaceViewTitleSafe(tabId, bot?.name ?? (place.waiting ? "Your agent asks" : "New Bot"));
+  useWorkspaceViewTitle(tabId, bot?.name ?? (place.waiting ? "Your agent asks" : "New Bot"));
 
   // The Bot on screen stays the same one when another moves up in the list. A page behind another one moves nobody.
   useEffect(() => {

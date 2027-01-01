@@ -23,8 +23,8 @@ vi.mock("@features/settings/extensions/githubRepos", () => ({
   saveExtensionInstall: hub.install,
   saveExtensionRepo: hub.save,
 }));
-vi.mock("@features/agents/sessions/desktopPersistence", () => ({
-  desktopBotsPersistence: { list: async () => [{ botId: "b1", name: "Harbor" }] },
+vi.mock("@features/agents/sessions/persistence", () => ({
+  botsPersistence: { list: async () => [{ record: { botId: "b1", name: "Harbor" } }] },
 }));
 vi.mock("@features/hub/hubSources", async (original) => ({
   ...(await original<object>()),
@@ -86,7 +86,7 @@ it("turns a server off in its file, and only one that exists and may be written"
   const change = extensionAnswers["extensions.change"];
   const idOf = async (name: string) => (await list()).items.find((item) => item.name === name)!.id;
   await change(owner, { id: await idOf("files"), change: { config: false } });
-  expect(hub.setEnabled).toHaveBeenCalledWith(server, false, null);
+  expect(hub.setEnabled).toHaveBeenCalledWith(server, false);
   expect(await problem(change(owner, { id: "gone", change: { config: false } }))).toContain(
     "doesn’t have this extension",
   );

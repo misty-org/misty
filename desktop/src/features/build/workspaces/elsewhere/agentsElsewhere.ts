@@ -5,7 +5,11 @@ import { accountResets } from "@features/account";
 import type { TerminalAgentId } from "@features/agents";
 import { askHost, onHostBack, reachHost } from "@features/agents/remote-projects";
 import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
-import { mistyModes, mistyModesOf, type EngineModeOption } from "@misty/agent-kit/engines/engineModes";
+import {
+  mistyModes,
+  mistyModesOf,
+  type EngineModeOption,
+} from "@misty/agent-kit/engines/engineModes";
 import { failureText } from "@features/build/worktrees";
 
 export interface AgentElsewhere {

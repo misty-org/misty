@@ -7,6 +7,8 @@ import {
   formatDollarsCents,
   formatWorkingTime,
   isBypassRisky,
+  everySpace,
+  usesEverySpace,
 } from "@misty/agent-kit/bots/botCardWords";
 import { formatDurationSeconds } from "@misty/agent-kit/bots/botJobWords";
 import {
@@ -221,15 +223,15 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
     .filter((model) => model.id)
     .map((model) => ({ value: model.id, label: model.label }));
 
-  const every = !card.allowed_spaces.length;
+  const every = usesEverySpace(card);
   const mayUse = (id: string) => every || card.allowed_spaces.includes(id);
   const setSpace = (space: { id: string; name: string }, on: boolean) => {
     const now = every ? spaces.map(({ id }) => id) : card.allowed_spaces;
     const next = on ? [...now, space.id] : now.filter((id) => id !== space.id);
-    // A card without Spaces on it means every Space, so the last one can't be taken off.
+    // The last one can't be taken off.
     if (next.length)
       save(
-        { card: { allowed_spaces: spaces.every(({ id }) => next.includes(id)) ? [] : next } },
+        { card: { allowed_spaces: spaces.every(({ id }) => next.includes(id)) ? everySpace : next } },
         on ? `May use ${space.name}` : `Stays out of ${space.name}`,
       );
   };

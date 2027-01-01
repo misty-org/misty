@@ -43,7 +43,6 @@ const view = () => (
     spaceId={api.space}
     checkout={api.folder}
     repoLabel="team"
-    webUrl={null}
     branchLabel="old label"
   />
 );

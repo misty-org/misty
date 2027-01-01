@@ -19,7 +19,7 @@ import { useBotsStore } from "@features/agents/sessions";
 import { FileNameIcon } from "@features/files/access";
 import { useBrowserTabs } from "@features/browser";
 import { isHubSection } from "@shared/lib/hubRoute";
-import { shellSwitchSpace } from "@app/shell/shellNavigationPort";
+import { switchSpaceWindow } from "@app/windows";
 import { itemToneClass } from "@misty-ui/desktop";
 import { excerpt, fieldScore, matchScore } from "@shared/search";
 import { useBuildThreadsState } from "@features/build/buildThreads";
@@ -229,7 +229,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
           icon: icon(Galaxy),
           match,
           open: () => {
-            if (candidate.id !== spaceId) shellSwitchSpace(candidate.id);
+            if (candidate.id !== spaceId) switchSpaceWindow(candidate.id);
           },
         });
       }

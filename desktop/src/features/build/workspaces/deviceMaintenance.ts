@@ -13,10 +13,7 @@ import type {
 import { defaults, preferences } from "@features/build/preferences";
 import { activeLayoutView, useWorkspaceStore } from "@app/windows";
 import { useProjectRepositoryStore } from "@features/spaces";
-import {
-  buildThreadRouteId,
-  getBuildThread,
-} from "@features/build/buildThreads";
+import { buildThreadRouteId, getBuildThread } from "@features/build/buildThreads";
 import { getWorkspaceCatalog } from "./catalog";
 import { useWorkspaceDrafts } from "./files/workspaceDrafts";
 import { handleOf } from "./handles";

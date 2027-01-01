@@ -11,7 +11,7 @@ import { cn, Pressable, Spinner, Surface, Text } from "@misty-ui/desktop";
 import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import { visibleConversationContent } from "@misty/agent-kit/conversation/conversationTurns";
 import { splitReplyQuote } from "@misty/agent-kit/conversation/replyQuote";
-import { firstMarkdownPlainLine } from "@features/agents/tools/orchestration/markdownPlainLine";
+import { firstMarkdownPlainLine } from "@shared/lib/markdownPlainLine";
 
 /** Minimum turns before the subtle left-edge jump strip appears (zero clutter on short chats). */
 export const MINIMAP_MIN_TURNS = 4;

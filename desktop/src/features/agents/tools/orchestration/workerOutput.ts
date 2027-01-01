@@ -3,11 +3,6 @@
 import { LocalToolRejected } from "@features/agents/tools/host";
 import type { Command } from "./contract";
 import type { Dispatch, Ledger } from "./state";
-import {
-  createWorkerOutputSourceIdentity,
-  decodeWorkerOutputCursor,
-  encodeWorkerOutputCursor,
-} from "./workerOutputCursor";
 
 export interface WorkerArchive {
   messages: string[];
@@ -56,6 +51,43 @@ export function archiveBudget(state: Ledger) {
   };
 }
 
+// Where the next page starts: at a message, `offset` characters in. `seen` is a digest of everything
+// before it, so adding an answer keeps a cursor and a change to what was already read does not.
+interface Cursor {
+  dispatch: string;
+  position: number;
+  offset: number;
+  seen: string;
+}
+const cursorPrefix = "owr1_";
+const base64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+const writeCursor = (cursor: Cursor) =>
+  cursorPrefix + base64url(new TextEncoder().encode(JSON.stringify(cursor)));
+
+function readCursor(raw: string | number | undefined, dispatch: string): Cursor | undefined {
+  if (raw === undefined) return undefined;
+  let cursor: Cursor | undefined;
+  if (typeof raw === "string" && raw.startsWith(cursorPrefix))
+    try {
+      const text = atob(raw.slice(cursorPrefix.length).replaceAll("-", "+").replaceAll("_", "/"));
+      cursor = JSON.parse(
+        new TextDecoder().decode(Uint8Array.from(text, (ch) => ch.charCodeAt(0))),
+      ) as Cursor;
+    } catch {
+      // Refused below.
+    }
+  const count = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
+  if (!cursor || !count(cursor.position) || !count(cursor.offset))
+    throw invalid("The worker-read cursor is invalid.");
+  if (cursor.dispatch !== dispatch)
+    throw invalid("The worker-read cursor belongs to a different Dispatch.");
+  return cursor;
+}
+
 export async function pageMessages(
   d: Dispatch,
   input: Extract<Command, { action: "worker-read" }>,
@@ -63,35 +95,28 @@ export async function pageMessages(
   if (input.source === "terminal") throw invalid("This local worker provides a transcript only.");
   const saved = d.transcript ?? archiveMessages([], d.answer);
   const messages = saved?.messages ?? [];
-  const cursor = decodeWorkerOutputCursor(input.cursor, d.id);
-  const start = cursor?.position ?? 0;
-  // Bind only the consumed prefix. Appending an answer preserves cursors.
-  // Changes to previously returned output, including a sliding archive, do not.
-  const identityAt = (position: number, offset: number) =>
-    createWorkerOutputSourceIdentity([
+  const cursor = readCursor(input.cursor, d.id);
+  let { position, offset } = cursor ?? { position: 0, offset: 0 };
+  const seenAt = async () => {
+    const read = [
       "misty-assistant",
       d.id,
       d.workerId ?? "",
       ...messages.slice(0, position),
       ...(offset ? [messages[position]!.slice(0, offset)] : []),
-    ]);
-  const changed = () =>
-    invalid("Worker output changed. Start a fresh worker-read without a cursor.");
-  const partial = cursor?.source === "transcript" ? Number(cursor.boundaryCheckpoint ?? 0) : 0;
+    ];
+    const bytes = new TextEncoder().encode(JSON.stringify(read));
+    return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).slice(0, 32);
+  };
   if (
     cursor &&
-    (cursor.source !== "transcript" ||
-      start > messages.length ||
-      !Number.isSafeInteger(partial) ||
-      partial < 0 ||
-      (partial && partial >= (messages[start]?.length ?? 0)) ||
-      cursor.sourceIdentity !== (await identityAt(start, partial)))
+    (position > messages.length ||
+      (offset && offset >= (messages[position]?.length ?? 0)) ||
+      cursor.seen !== (await seenAt()))
   )
-    throw changed();
+    throw invalid("Worker output changed. Start a fresh worker-read without a cursor.");
 
-  let position = start,
-    offset = partial,
-    left = pageCap;
+  let left = pageCap;
   const page: { role: "assistant"; text: string; continued?: true; more?: true }[] = [];
   while (position < messages.length && page.length < (input.limit ?? 20) && left > 0) {
     const text = messages[position]!;
@@ -112,14 +137,8 @@ export async function pageMessages(
       break;
     }
   }
-  const sourceIdentity = await identityAt(position, offset);
-  const nextCursor = encodeWorkerOutputCursor(
-    d.id,
-    "transcript",
-    sourceIdentity,
-    position,
-    offset ? String(offset) : undefined,
-  );
+  const sourceIdentity = await seenAt();
+  const nextCursor = writeCursor({ dispatch: d.id, position, offset, seen: sourceIdentity });
   const hasMore = position < messages.length;
   return {
     dispatchId: d.id,

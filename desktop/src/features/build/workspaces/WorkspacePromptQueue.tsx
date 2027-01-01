@@ -86,8 +86,6 @@ export function WorkspacePromptQueue({
   onEdit,
   onCancel,
   onSteer,
-  onCancelSteer,
-  onSendQueued,
 }: {
   conversationId: string;
   queue: readonly QueuedPrompt[];
@@ -98,8 +96,6 @@ export function WorkspacePromptQueue({
   onEdit?(itemId: string, text: string): void;
   onCancel(itemId: string): void;
   onSteer(text: string, itemId: string): Promise<boolean>;
-  onCancelSteer?(itemId: string): void;
-  onSendQueued?(itemId: string): Promise<boolean>;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
@@ -182,13 +178,12 @@ export function WorkspacePromptQueue({
   }
 
   function handleCancelSteer(itemId: string) {
-    if (onCancelSteer) onCancelSteer(itemId);
-    else sessionActions?.cancelSteer(itemId);
+    sessionActions?.cancelSteer(itemId);
     setLocalSteeringId((current) => (current === itemId ? null : current));
   }
 
   async function handleSendNow(item: QueuedPrompt) {
-    const sendNow = onSendQueued ?? sessionActions?.sendQueuedItem;
+    const sendNow = sessionActions?.sendQueuedItem;
     if (!sendNow) return;
     setLocalSendingId(item.id);
     try {
@@ -198,7 +193,7 @@ export function WorkspacePromptQueue({
     }
   }
 
-  const canSendIdle = Boolean(onSendQueued ?? sessionActions?.sendQueuedItem);
+  const canSendIdle = Boolean(sessionActions?.sendQueuedItem);
 
   return (
     <>

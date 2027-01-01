@@ -16,6 +16,7 @@ declare var crypto: {
   };
 };
 declare function atob(base64: string): string;
+declare function btoa(binary: string): string;
 declare class TextDecoder {
   decode(bytes: Uint8Array): string;
 }

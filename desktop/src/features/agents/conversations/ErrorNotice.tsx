@@ -1,14 +1,12 @@
-import { useNotice, type NoticeAction } from "@misty-ui/desktop";
+import { useNotice } from "@misty-ui/desktop";
 
 export function ErrorNotice({
   message,
-  action,
   onDismiss,
 }: {
   message: string | null | undefined;
-  action?: NoticeAction;
   onDismiss?: () => void;
 }) {
-  useNotice(Boolean(message), { message: message ?? "", tone: "error", action, onDismiss });
+  useNotice(Boolean(message), { message: message ?? "", tone: "error", onDismiss });
   return null;
 }

@@ -83,8 +83,6 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
       ? input.agent.engine
       : await defaultEngineId();
   return {
-    mode: "quick",
-    surfaceId: "global",
     trigger: "message",
     prompt: input.prompt,
     engineId,
@@ -95,7 +93,6 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
       `misty_${(input.session ?? input.key).replace(/[^A-Za-z0-9_-]/g, "_")}`,
     buddyChat: input.buddyChat,
     workspaceFolder: input.workspaceFolder,
-    executionMode: "user",
     collaborationMode: "act",
     fresh: input.fresh,
     images: input.images,

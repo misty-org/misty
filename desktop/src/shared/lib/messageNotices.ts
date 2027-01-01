@@ -210,20 +210,6 @@ function updateOverride(
   return previous;
 }
 
-export function setMuted(muteId: string, muted: boolean): void {
-  const targetKey = muteId.includes("/") ? `channel:${muteId}` : `space:${muteId}`;
-  updateOverride(
-    targetKey,
-    (current) =>
-      muted
-        ? { ...current, muted_forever: true, muted_until: null }
-        : current?.level
-          ? { level: current.level }
-          : undefined,
-    muteId,
-  );
-}
-
 export function setMutedWithNotice(
   muteId: string,
   muted: boolean,

@@ -201,9 +201,7 @@ const screen = vi.hoisted(() => ({
     vi.fn(async () => undefined),
   ),
 }));
-vi.mock("./screenAudioPort", () => ({
-  screenAudioPort: { maybe: () => screen.shareScreenAudio },
-}));
+vi.mock("./screenAudio", () => screen);
 
 const noise = vi.hoisted(() => ({
   applyNoiseReduction: vi.fn(async () => undefined),
@@ -730,7 +728,7 @@ describe("controls", () => {
     expect(moderators.prepareVoiceModerators).toHaveBeenCalledWith("sp1");
     const made = signals.made.at(-1)!;
     expect(made.mayModerate?.("ana")).toBe(true);
-    expect(moderators.moderatesVoice).toHaveBeenCalledWith("sp1", "ana", "members.remove");
+    expect(moderators.moderatesVoice).toHaveBeenCalledWith("sp1", "ana", "voice.mute");
     act(() => made.events.muted());
     expect(useSavedCallAudio.getState().value.muted).toBe(true);
     expect(ui.notify).toHaveBeenCalledWith({ message: "A moderator muted you." });

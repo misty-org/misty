@@ -3,14 +3,14 @@ import { EmptyState, PaneLoading } from "@misty-ui/desktop";
 import { useWorkspaceViewShown, type WorkspaceView } from "@app/windows";
 import { spaceArtifactsPath, useSpacesStore, useWindowSpace } from "@features/spaces";
 import { DirectMessagesPage as DirectMessages } from "@features/spaces/sidebar";
-import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
+import { useWorkspaceViewTitle } from "@app/windows";
 
 export default function DirectMessagesPage({ tab }: { tab: WorkspaceView }) {
   const space = useWindowSpace();
   const shown = useWorkspaceViewShown();
   const ready = useSpacesStore((s) => s.snapshotReady);
   const library = tab.route.split(/[?#]/)[0] === "/library";
-  useWorkspaceViewTitleSafe(tab.id, library ? "Library" : "Direct Messages");
+  useWorkspaceViewTitle(tab.id, library ? "Library" : "Direct Messages");
   if (!space)
     return ready ? (
       <EmptyState title="Join or create a Space to start" />

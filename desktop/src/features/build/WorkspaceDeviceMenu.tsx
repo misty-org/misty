@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Monitor } from "lucide-react";
+import { Laptop, Monitor } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,7 +7,6 @@ import {
   PathLineButton,
   DropdownMenuTrigger,
   Text,
-  deviceIcons,
   type devicePlatform,
 } from "@misty-ui/desktop";
 import {
@@ -73,14 +72,13 @@ function folderHostRecord(folderHost: FolderHost): TrustedDeviceRecord {
   };
 }
 
-/** The computer a chat runs on, as the first part of the line under its message box. */
+/** The computer a chat runs on, in the line under its message box: "Local" for this one. */
 export function WorkspaceDeviceMenu({
   scope,
   sessionId,
   folderHost,
   folderHere = false,
   localDevice,
-  trustedDevices: providedTrustedDevices,
   requirements,
   disabled,
   onReadinessChange,
@@ -92,7 +90,6 @@ export function WorkspaceDeviceMenu({
   /** Whether the project's folder is linked on this computer. */
   folderHere?: boolean;
   localDevice: { platform: ReturnType<typeof devicePlatform>; label: string };
-  trustedDevices?: readonly TrustedDeviceRecord[];
   requirements?: Omit<DevicePickerRequirements, "currentDesktopDeviceId">;
   disabled: boolean;
   onReadinessChange?: (readiness: DeviceReadiness) => void;
@@ -103,7 +100,6 @@ export function WorkspaceDeviceMenu({
   const [loadedTrusted, setLoadedTrusted] = useState<TrustedDeviceRecord[]>([]);
 
   useEffect(() => {
-    if (providedTrustedDevices) return;
     let active = true;
     void createDeviceTrustApi(apiRequest)
       .listDevices()
@@ -114,12 +110,11 @@ export function WorkspaceDeviceMenu({
     return () => {
       active = false;
     };
-  }, [providedTrustedDevices]);
+  }, []);
 
   const trusted = useMemo<readonly TrustedDeviceRecord[]>(() => {
     // An SSH server is never one of the account's devices.
     if (folderHost && folderServer) return [folderHostRecord(folderHost)];
-    if (providedTrustedDevices) return providedTrustedDevices;
     if (loadedTrusted.length > 0) return loadedTrusted;
     if (folderHost) return [folderHostRecord(folderHost)];
     if (hostRows.length > 0) return hostRows.map(trustedDevice);
@@ -164,7 +159,6 @@ export function WorkspaceDeviceMenu({
     hostRows,
     loadedTrusted,
     localDevice,
-    providedTrustedDevices,
   ]);
 
   const effectiveSessionId = sessionId || `draft:${scope}`;
@@ -238,15 +232,14 @@ export function WorkspaceDeviceMenu({
   const isCurrent =
     resolved.selectedDeviceId !== null &&
     resolved.selectedDeviceId === (currentDeviceId || "local");
-  const DeviceIcon = isCurrent ? deviceIcons[localDevice.platform] : Monitor;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <PathLineButton
           aria-label={`Thread execution device: ${resolved.label}`}
-          icon={DeviceIcon}
-          label={resolved.label}
+          icon={isCurrent ? Laptop : Monitor}
+          label={isCurrent ? "Local" : resolved.label}
           disabled={disabled}
         />
       </DropdownMenuTrigger>

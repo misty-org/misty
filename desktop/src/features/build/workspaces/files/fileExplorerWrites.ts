@@ -14,7 +14,11 @@ import type { EditorTabs } from "./editorTabs";
 import { FileWriteRefusedError } from "./fileExplorerUndo";
 import { useWorkspaceDrafts, type EditorOwner } from "./workspaceDrafts";
 import { useFileTarget } from "./workspaceFileTarget";
-import { listWorkspaceDirectory, validRelative, workspaceAbsolutePath } from "./workspaceFilesHelpers";
+import {
+  listWorkspaceDirectory,
+  validRelative,
+  workspaceAbsolutePath,
+} from "./workspaceFilesHelpers";
 export type Request =
   | { action: "restoreTrash"; relative: string; receipt: string }
   | { action: "redoTrash"; relative: string; receipt: string; expected: string }

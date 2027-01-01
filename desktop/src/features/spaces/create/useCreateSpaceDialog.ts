@@ -1,4 +1,4 @@
-import { shellSwitchSpace } from "@app/shell/shellNavigationPort";
+import { switchSpaceWindow } from "@app/windows";
 import { reportSystemError } from "@shared/platform/systemErrors";
 import { useAppStore } from "@app/shell";
 import { spacesAPI } from "@features/spaces/api/api";
@@ -100,7 +100,7 @@ export function useCreateSpaceDialog(options: {
     setOpen(false);
     restoreDocumentInteractivityAfterModalClose();
     resetDraft();
-    shellSwitchSpace(created.space.id);
+    switchSpaceWindow(created.space.id);
     navigate(`/spaces/${encodeURIComponent(created.space.id)}/chat`);
     const sent = await Promise.allSettled(
       pendingInvites.map((email) => spacesAPI.invite(created.space.id, email)),

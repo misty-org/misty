@@ -53,7 +53,6 @@ function CheckoutPullRequests({
   defaultBranch,
   webUrl,
   onStartWorkspace,
-  canSwitch,
 }: {
   checkout: string;
   spaceId?: string;
@@ -63,7 +62,6 @@ function CheckoutPullRequests({
   repoLabel: string;
   defaultBranch: string;
   webUrl: string | null;
-  canSwitch?(): boolean;
   onStartWorkspace?(pr: ForgePullRequest): void;
 }) {
   const settings = useSourceControl();
@@ -183,7 +181,7 @@ function CheckoutPullRequests({
   };
 
   const checkoutBranch = async () => {
-    if (!activePr || actionBusy || (canSwitch && !canSwitch())) return;
+    if (!activePr || actionBusy) return;
     setActionBusy(true);
     try {
       await repositoryForgeAPI.checkoutPullRequest(checkout, activePr.number);

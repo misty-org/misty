@@ -11,7 +11,6 @@ vi.mock("@misty-ui/desktop", async (original) => ({
 import {
   chatMuteId,
   noticesMuted,
-  setMuted,
   setMutedWithNotice,
   useMessageNotices,
   useMuted,
@@ -32,11 +31,11 @@ describe("which messages notify the person", () => {
   afterEach(cleanup);
 
   it("mutes and unmutes a Space without listing it twice", () => {
-    setMuted("s1", true);
-    setMuted("s1", true);
-    setMuted("s2", true);
+    setMutedWithNotice("s1", true, "#x");
+    setMutedWithNotice("s1", true, "#x");
+    setMutedWithNotice("s2", true, "#x");
     expect(prefs().muted).toEqual(["s1", "s2"]);
-    setMuted("s1", false);
+    setMutedWithNotice("s1", false, "#x");
     expect(prefs().muted).toEqual(["s2"]);
   });
 
@@ -69,9 +68,9 @@ describe("which messages notify the person", () => {
     expect(result.current).toMatchObject({ muted: false, bySpace: false });
     act(() => result.current.toggle());
     expect(result.current.muted).toBe(true);
-    act(() => setMuted("s1", true));
+    act(() => setMutedWithNotice("s1", true, "#x"));
     expect(result.current.bySpace).toBe(true);
-    act(() => setMuted("s1/c1", false));
+    act(() => setMutedWithNotice("s1/c1", false, "#x"));
     expect(result.current.muted).toBe(true);
   });
 

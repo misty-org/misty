@@ -1,9 +1,5 @@
 import { apiSessionInvalidEvent, readAPIAuthToken } from "@api/client/session";
-import {
-  accountScopeFor,
-  isLocalAccountScope,
-  restoreAccountWorkspace,
-} from "@app/windows";
+import { accountScopeFor, isLocalAccountScope, restoreAccountWorkspace } from "@app/windows";
 import { continueWithTemporaryWorkspace } from "@app/windows";
 import { nativeWorkspaceRecoveryEnabled } from "@app/windows";
 import { useEffect, useRef, type MutableRefObject } from "react";

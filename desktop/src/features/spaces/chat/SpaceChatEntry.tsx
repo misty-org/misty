@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Phone } from "lucide-react";
-import { Button, notify, Surface, Text, ToolSuspense } from "@misty-ui/desktop";
+import { Button, notify, Surface, Text, ToolSuspense, lazyTool } from "@misty-ui/desktop";
 import { useSpacesStore } from "@features/spaces/list/useSpacesStore";
 import { useVoicePresence, watchVoicePresence } from "@features/spaces/list/voicePresence";
 import { spacesAPI } from "@features/spaces/api/api";
@@ -9,7 +9,6 @@ import { useSignedInUserId } from "@shared/lib/signedInAccount";
 import { useCallStore } from "@misty/live/calls/callStore";
 import { joinVoiceChannel } from "@misty/live/calls/voiceChannels";
 import { noteOutgoingCallRing } from "@shared/lib/callRingState";
-import { callStageView } from "@features/spaces/callsPort";
 import { useChatBar } from "./components/ChatBarButtons";
 import { ConversationLoadState, ConversationUnavailable } from "./components/ConversationStates";
 import { conversationPath, spaceChatPath } from "./chatRoute";
@@ -22,6 +21,10 @@ import { ForumChannelView } from "./components/ForumChannelView";
 import { useDirectChat } from "./components/DirectChat";
 import { ChatPanelScope } from "./ChatPanelScope";
 import { useScopedChatPanel } from "./chatSidePanelStore";
+
+const CallStage = lazyTool(async () => ({
+  default: (await import("@features/spaces/voice/calls/CallView")).CallStageView,
+}));
 
 type EntryProps = React.ComponentProps<typeof SpaceChat> & { assistantChannel?: string };
 
@@ -172,13 +175,11 @@ function Conversation({ assistantChannel, ...props }: EntryProps & { conversatio
       />
     );
   }
-  const StageComponent = inThisCall ? callStageView.maybe() : undefined;
-  const activeStage =
-    inThisCall && StageComponent ? (
-      <ToolSuspense label="Opening the call" what="the call">
-        <StageComponent />
-      </ToolSuspense>
-    ) : undefined;
+  const activeStage = inThisCall ? (
+    <ToolSuspense label="Opening the call" what="the call">
+      <CallStage />
+    </ToolSuspense>
+  ) : undefined;
   const joinBanner =
     !inThisCall && voiceParticipants.length > 0 && canCall ? (
       <Surface

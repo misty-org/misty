@@ -1,7 +1,5 @@
 export function recordRemoveError(error: unknown): void {
   recordTokenDebugEvent({
-    level: "error",
-    scope: "account-auth-token",
     message: "Could not remove the active Misty session from this device's keystore.",
     detail: errorDetail(error),
   });
@@ -16,15 +14,10 @@ export function errorDetail(error: unknown): string {
     return "";
   }
 }
-export function recordTokenDebugEvent(event: {
-  level: "info" | "warn" | "error";
-  scope: string;
-  message: string;
-  detail?: string;
-}): void {
+export function recordTokenDebugEvent(event: { message: string; detail?: string }): void {
   if (!tokenDebugEnabled()) return;
   void import("@shared/platform/clientDebug").then(({ recordClientDebugEvent }) => {
-    recordClientDebugEvent(event);
+    recordClientDebugEvent({ level: "error", scope: "account-auth-token", ...event });
   });
 }
 function tokenDebugEnabled(): boolean {

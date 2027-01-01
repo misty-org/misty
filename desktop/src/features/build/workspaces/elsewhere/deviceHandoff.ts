@@ -45,7 +45,7 @@ import type { StayedBehindFile } from "./deviceHandoffFiles";
 export type { StayedBehindFile };
 export { useThreadDeviceHandoff } from "./useThreadDeviceHandoff";
 
-export interface DeviceHandoffRecord {
+interface DeviceHandoffRecord {
   sessionId: string;
   fromDeviceId: string;
   fromDeviceName: string;
@@ -70,7 +70,7 @@ export interface TargetComputerResolution {
   currentDeviceId: string | null;
 }
 
-export interface ContinueOnDeviceInput {
+interface ContinueOnDeviceInput {
   scope: string;
   sessionId: string;
   fromDeviceId: string | null | undefined;
@@ -82,7 +82,7 @@ export interface ContinueOnDeviceInput {
   currentDeviceId?: string | null;
 }
 
-export interface CarriedTurnSummary {
+interface CarriedTurnSummary {
   prompt: string;
   reply?: string;
   at?: string;
@@ -118,57 +118,46 @@ function clipText(text: string, maxChars: number): string {
 
 function normalizeStayedBehindFiles(raw: unknown): StayedBehindFile[] {
   if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>();
-  const out: StayedBehindFile[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const entry = item as Partial<StayedBehindFile>;
-    const path = typeof entry.path === "string" ? entry.path.trim() : "";
-    if (!path || seen.has(path)) continue;
-    seen.add(path);
-    const status =
-      typeof entry.status === "string" && entry.status.trim() ? entry.status.trim() : "M";
-    out.push({ path: path.slice(0, 320), status: status.slice(0, 16) });
-    if (out.length >= MAX_STAYED_FILES) break;
+  const byPath = new Map<string, StayedBehindFile>();
+  for (const item of raw as (Partial<StayedBehindFile> | null)[]) {
+    const path = textOf(item?.path);
+    if (!path || byPath.has(path)) continue;
+    byPath.set(path, {
+      path: path.slice(0, 320),
+      status: (textOf(item?.status) || "M").slice(0, 16),
+    });
+    if (byPath.size >= MAX_STAYED_FILES) break;
   }
-  return out;
+  return [...byPath.values()];
 }
+
+const textOf = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const timeOf = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 
 function normalizeHandoff(raw: unknown): DeviceHandoffRecord | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const item = raw as Partial<DeviceHandoffRecord>;
-  const sessionId = typeof item.sessionId === "string" ? item.sessionId.trim() : "";
-  const fromDeviceId = typeof item.fromDeviceId === "string" ? item.fromDeviceId.trim() : "";
-  const toDeviceId = typeof item.toDeviceId === "string" ? item.toDeviceId.trim() : "";
+  const sessionId = textOf(item.sessionId);
+  const fromDeviceId = textOf(item.fromDeviceId);
+  const toDeviceId = textOf(item.toDeviceId);
   if (!sessionId || !fromDeviceId || !toDeviceId) return undefined;
+  const previousFolder = textOf(item.previousFolder).slice(0, 600);
+  const targetFolder = textOf(item.targetFolder).slice(0, 600);
+  const carriedAt = timeOf(item.carriedAt);
   return {
     sessionId,
     fromDeviceId,
-    fromDeviceName:
-      typeof item.fromDeviceName === "string" && item.fromDeviceName.trim()
-        ? item.fromDeviceName.trim().slice(0, 120)
-        : fromDeviceId,
+    fromDeviceName: textOf(item.fromDeviceName).slice(0, 120) || fromDeviceId,
     toDeviceId,
-    toDeviceName:
-      typeof item.toDeviceName === "string" && item.toDeviceName.trim()
-        ? item.toDeviceName.trim().slice(0, 120)
-        : toDeviceId,
-    ...(typeof item.previousFolder === "string" && item.previousFolder.trim()
-      ? { previousFolder: item.previousFolder.trim().slice(0, 600) }
-      : {}),
-    ...(typeof item.targetFolder === "string" && item.targetFolder.trim()
-      ? { targetFolder: item.targetFolder.trim().slice(0, 600) }
-      : {}),
+    toDeviceName: textOf(item.toDeviceName).slice(0, 120) || toDeviceId,
+    ...(previousFolder ? { previousFolder } : {}),
+    ...(targetFolder ? { targetFolder } : {}),
     stayedBehindFiles: normalizeStayedBehindFiles(item.stayedBehindFiles),
     ...(item.previousDeviceOffline === true ? { previousDeviceOffline: true } : {}),
     ...(item.dismissedNotice === true ? { dismissedNotice: true } : {}),
-    ...(typeof item.carriedAt === "number" && Number.isFinite(item.carriedAt) && item.carriedAt > 0
-      ? { carriedAt: item.carriedAt }
-      : {}),
-    movedAt:
-      typeof item.movedAt === "number" && Number.isFinite(item.movedAt) && item.movedAt > 0
-        ? item.movedAt
-        : Date.now(),
+    ...(carriedAt ? { carriedAt } : {}),
+    movedAt: timeOf(item.movedAt) ?? Date.now(),
   };
 }
 
@@ -183,12 +172,7 @@ export const deviceHandoffs = createDeviceSettingMap<DeviceHandoffRecord>({
 
 /** Reads the current desktop computer's account device ID synchronously when loaded. */
 export function currentDesktopDeviceId(): string | null {
-  try {
-    const sessions = useSessionsStore.getState?.()?.sessions;
-    return sessions?.find((row) => row.current)?.device_id ?? null;
-  } catch {
-    return null;
-  }
+  return useSessionsStore.getState().sessions?.find((row) => row.current)?.device_id ?? null;
 }
 
 /** Strips a leading `device:` prefix, leaving plain paired device IDs or `ssh:` addresses intact. */
@@ -219,27 +203,17 @@ export function isLocalDeviceId(
   return toExecutionHostId(id, currentDeviceId) === "local";
 }
 
-export function deviceDisplayName(
-  id: string | null | undefined,
-  currentDeviceId: string | null = currentDesktopDeviceId(),
-  localLabel = "This computer",
-): string {
+/** A paired computer as either list has it. */
+const knownDevice = (id: string) =>
+  useRemoteDevicesStore.getState().devices?.find((device) => device.id === id) ??
+  useHostsStore.getState().devices?.find((device) => device.id === id);
+
+function deviceDisplayName(id: string, currentDeviceId: string | null): string {
   const hostId = toExecutionHostId(id, currentDeviceId);
-  if (hostId === "local") return localLabel;
+  if (hostId === "local") return "This computer";
   const parsed = parseHostId(hostId);
   if (parsed?.kind === "ssh") return parsed.name;
-  const plain = rawDeviceId(hostId);
-  try {
-    const fromHosts = useHostsStore.getState?.()?.devices?.find((d) => d.id === plain)?.name;
-    if (fromHosts?.trim()) return fromHosts.trim();
-    const fromRemote = useRemoteDevicesStore
-      .getState?.()
-      ?.devices?.find((d) => d.id === plain)?.name;
-    if (fromRemote?.trim()) return fromRemote.trim();
-  } catch {
-    // Store unavailable in minimal test environments.
-  }
-  return hostLabel(hostId);
+  return knownDevice(rawDeviceId(hostId))?.name.trim() || hostLabel(hostId);
 }
 
 /**
@@ -265,18 +239,12 @@ export async function inspectStayedBehindFiles(params: {
     }
     try {
       const status = await repositoryForgeAPI.status(cleanFolder);
-      const merged: StayedBehindFile[] = [];
-      const seen = new Set<string>();
-      const push = (path: string, code: string) => {
-        const trimmed = path.trim();
-        if (!trimmed || seen.has(trimmed) || merged.length >= MAX_STAYED_FILES) return;
-        seen.add(trimmed);
-        merged.push({ path: trimmed, status: code });
-      };
-      for (const entry of status.staged ?? []) push(entry.path, entry.status || "M");
-      for (const entry of status.unstaged ?? []) push(entry.path, entry.status || "M");
-      for (const path of status.untracked ?? []) push(path, "??");
-      return { files: merged, offline: false };
+      const files = normalizeStayedBehindFiles([
+        ...(status.staged ?? []),
+        ...(status.unstaged ?? []),
+        ...(status.untracked ?? []).map((path) => ({ path, status: "??" })),
+      ]);
+      return { files, offline: false };
     } catch {
       return { files: [], offline: false };
     }
@@ -285,9 +253,7 @@ export async function inspectStayedBehindFiles(params: {
   const parsed = parseHostId(prevHost);
   if (parsed?.kind === "device") {
     const plain = parsed.name;
-    const knownRemote =
-      useRemoteDevicesStore.getState?.()?.devices?.find((d) => d.id === plain) ??
-      useHostsStore.getState?.()?.devices?.find((d) => d.id === plain);
+    const knownRemote = knownDevice(plain);
     if (knownRemote && (!knownRemote.online || knownRemote.remote_control === false)) {
       return { files: [], offline: true };
     }
@@ -310,26 +276,14 @@ export async function inspectStayedBehindFiles(params: {
   return { files: [], offline: false };
 }
 
-function findSessionFolder(
-  scope: string,
-  sessionId: string,
-  fallback?: string,
-): string | undefined {
-  if (fallback?.trim()) return fallback.trim();
+function findSessionFolder(scope: string, sessionId: string, given?: string): string | undefined {
+  if (given?.trim()) return given.trim();
   if (!scope) return undefined;
-  try {
-    const thread = getBuildThreadsState(scope).threads.find((item) => item.id === sessionId);
-    if (thread?.checkoutPath) return thread.checkoutPath;
-  } catch {
-    // Ignore when build threads are unavailable.
-  }
-  try {
-    const wsFolders = getWorkspaceFolders(scope);
-    if (wsFolders?.[sessionId]) return wsFolders[sessionId];
-  } catch {
-    // Ignore when workspace folders are unavailable.
-  }
-  return undefined;
+  return (
+    getBuildThreadsState(scope).threads.find((item) => item.id === sessionId)?.checkoutPath ||
+    getWorkspaceFolders(scope)?.[sessionId] ||
+    undefined
+  );
 }
 
 /**
@@ -355,70 +309,38 @@ export function continueChatOnDevice(input: ContinueOnDeviceInput): void {
   selectThreadDevice(sessionId, toDeviceId, toDeviceName);
 
   // 2. Persist on BuildThread when this session belongs to Build.
-  if (scope) {
-    try {
-      const existingThread = getBuildThreadsState(scope).threads.find((t) => t.id === sessionId);
-      if (existingThread) {
-        updateBuildThread(
-          scope,
-          sessionId,
-          { deviceId: toDeviceId, deviceName: toDeviceName },
-          false,
-        );
-      }
-    } catch {
-      // Ignore if scope storage is unavailable.
-    }
-  }
+  if (scope && getBuildThreadsState(scope).threads.some((t) => t.id === sessionId))
+    updateBuildThread(scope, sessionId, { deviceId: toDeviceId, deviceName: toDeviceName }, false);
 
   const fromHost = toExecutionHostId(fromDeviceId, currentDeviceId);
   const toHost = toExecutionHostId(toDeviceId, currentDeviceId);
 
   // 3. Best-effort sync of the chosen computer to the server conversation record.
   const serverTargetId = toHost === "local" ? currentDeviceId || "local" : rawDeviceId(toHost);
-  try {
-    const serverRow = useServerConversations.getState?.()?.byId?.[sessionId];
-    if (serverRow && serverTargetId && serverRow.device_id !== serverTargetId) {
-      void changeConversation(apiRequest, sessionId, { device_id: serverTargetId }).catch(
-        () => undefined,
-      );
-    }
-  } catch {
-    // Offline or non-synced conversation.
-  }
+  const serverRow = useServerConversations.getState().byId[sessionId];
+  if (serverRow && serverRow.device_id !== serverTargetId)
+    void changeConversation(apiRequest, sessionId, { device_id: serverTargetId }).catch(
+      () => undefined,
+    );
 
   // 4. If returning immediately to the original computer before running turns on the new one,
   // clear the stayed-behind notice; otherwise inspect files left behind on the computer we're leaving.
   const existingHandoff = deviceHandoffs.get(sessionId);
-  if (fromHost === toHost) {
-    if (
-      existingHandoff &&
-      !existingHandoff.carriedAt &&
-      toExecutionHostId(existingHandoff.fromDeviceId, currentDeviceId) === toHost
-    ) {
-      deviceHandoffs.set(sessionId, undefined);
-    }
-    return;
-  }
-  if (
+  const movedBack =
     existingHandoff &&
     !existingHandoff.carriedAt &&
-    toExecutionHostId(existingHandoff.fromDeviceId, currentDeviceId) === toHost
-  ) {
-    deviceHandoffs.set(sessionId, undefined);
-    return;
-  }
+    toExecutionHostId(existingHandoff.fromDeviceId, currentDeviceId) === toHost;
+  if (movedBack) deviceHandoffs.set(sessionId, undefined);
+  if (movedBack || fromHost === toHost) return;
 
   const resolvedPreviousFolder = findSessionFolder(scope, sessionId, previousFolder);
   const movedAt = Date.now();
   const initialRecord: DeviceHandoffRecord = {
     sessionId,
     fromDeviceId: fromHost,
-    fromDeviceName:
-      fromDeviceName?.trim() || deviceDisplayName(fromHost, currentDeviceId, "This computer"),
+    fromDeviceName: fromDeviceName?.trim() || deviceDisplayName(fromHost, currentDeviceId),
     toDeviceId: toHost,
-    toDeviceName:
-      toDeviceName.trim() || deviceDisplayName(toHost, currentDeviceId, "This computer"),
+    toDeviceName: toDeviceName.trim() || deviceDisplayName(toHost, currentDeviceId),
     ...(resolvedPreviousFolder ? { previousFolder: resolvedPreviousFolder } : {}),
     ...(targetFolder?.trim() ? { targetFolder: targetFolder.trim() } : {}),
     stayedBehindFiles: [],
@@ -474,7 +396,7 @@ export function resolveTargetDeviceChoice(params: {
   const { conversationId, registrySessionId, folder, targetDeviceId, scope } = params;
   const currentDeviceId = currentDesktopDeviceId();
   const chat = registrySessionId
-    ? useSessionRegistry.getState?.()?.sessionsById?.[registrySessionId]
+    ? useSessionRegistry.getState().sessionsById[registrySessionId]
     : undefined;
 
   const sessionOverride =
@@ -483,17 +405,12 @@ export function resolveTargetDeviceChoice(params: {
   const handoffTarget =
     (registrySessionId ? deviceHandoffs.get(registrySessionId)?.toDeviceId : undefined) ??
     deviceHandoffs.get(conversationId)?.toDeviceId;
-  let buildThreadDevice: string | undefined;
-  if (scope) {
-    try {
-      buildThreadDevice = getBuildThreadsState(scope).threads.find(
+  const buildThreadDevice = scope
+    ? getBuildThreadsState(scope).threads.find(
         (item) =>
           item.id === conversationId || (registrySessionId && item.id === registrySessionId),
-      )?.deviceId;
-    } catch {
-      // Ignore unavailable build thread storage.
-    }
-  }
+      )?.deviceId
+    : undefined;
   const persistedSwitch =
     chat && chat.ownerLeaseEpoch > 1 && chat.activeDeviceId?.trim()
       ? chat.activeDeviceId.trim()
@@ -506,16 +423,15 @@ export function resolveTargetDeviceChoice(params: {
     buildThreadDevice ||
     persistedSwitch;
 
-  if (explicitChoice) {
-    const targetHost = toExecutionHostId(explicitChoice, currentDeviceId);
-    const runDeviceId =
-      targetHost === "local" ? currentDeviceId || "local" : rawDeviceId(targetHost);
-    return { targetHost, runDeviceId, explicit: true, currentDeviceId };
-  }
-
-  const targetHost = hostOf(folder);
-  const runDeviceId = targetHost === "local" ? currentDeviceId || "local" : rawDeviceId(targetHost);
-  return { targetHost, runDeviceId, explicit: false, currentDeviceId };
+  const targetHost = explicitChoice
+    ? toExecutionHostId(explicitChoice, currentDeviceId)
+    : hostOf(folder);
+  return {
+    targetHost,
+    runDeviceId: targetHost === "local" ? currentDeviceId || "local" : rawDeviceId(targetHost),
+    explicit: Boolean(explicitChoice),
+    currentDeviceId,
+  };
 }
 
 interface RemoteOpenFolder {
@@ -545,7 +461,8 @@ export async function resolveRemoteFolderOnHost(
   if (!parsedHost || (parsedHost.kind !== "device" && parsedHost.kind !== "ssh")) {
     throw new Error("Choose a reachable computer before sending.");
   }
-  const hostKind: "device" | "ssh" = parsedHost.kind;
+  const { kind, name } = parsedHost;
+  const at = (path: string): RemoteFolder => ({ hostId: targetHost, kind, name, path });
 
   // Re-verify reachability and account ownership (throws RemoteHostOfflineError / removed).
   try {
@@ -580,12 +497,7 @@ export async function resolveRemoteFolderOnHost(
     handoff.targetFolder &&
     !parseRemoteFolder(handoff.targetFolder)
   ) {
-    return {
-      hostId: targetHost,
-      kind: hostKind,
-      name: parsedHost.name,
-      path: handoff.targetFolder,
-    };
+    return at(handoff.targetFolder);
   }
 
   const sourcePath = params.folder ? diskPathOf(params.folder) : "";
@@ -605,24 +517,10 @@ export async function resolveRemoteFolderOnHost(
   const openFolders = response?.folders ?? [];
 
   const exact = openFolders.find((item) => item.path === sourcePath);
-  if (exact) {
-    return {
-      hostId: targetHost,
-      kind: hostKind,
-      name: parsedHost.name,
-      path: exact.path,
-    };
-  }
+  if (exact) return at(exact.path);
 
   const byName = openFolders.filter((item) => (item.name || lastSegment(item.path)) === sourceName);
-  if (byName.length === 1 && byName[0]) {
-    return {
-      hostId: targetHost,
-      kind: hostKind,
-      name: parsedHost.name,
-      path: byName[0].path,
-    };
-  }
+  if (byName.length === 1 && byName[0]) return at(byName[0].path);
 
   if (byName.length > 1) {
     throw new Error(
@@ -668,14 +566,10 @@ export async function resolveLocalFolderForContinueHere(params: {
 
   const candidates: string[] = [];
   if (scope) {
-    try {
-      for (const repo of getLocalRepositories(scope)) {
-        if (repo.executionHostId === "local" && !parseRemoteFolder(repo.path)) {
-          candidates.push(repo.path);
-        }
+    for (const repo of getLocalRepositories(scope)) {
+      if (repo.executionHostId === "local" && !parseRemoteFolder(repo.path)) {
+        candidates.push(repo.path);
       }
-    } catch {
-      // Ignore unavailable registry.
     }
   }
   if (hasTauriInternals() && account) {
@@ -727,7 +621,7 @@ export async function publishConversationForMove(params: {
   const completed = turns.filter((turn) => turnIsOver(turn.status));
   if (completed.length === 0) return false;
   try {
-    const existingRow = useServerConversations.getState?.()?.byId?.[conversationId];
+    const existingRow = useServerConversations.getState().byId[conversationId];
     const saved = await saveConversation(
       apiRequest,
       conversationId,

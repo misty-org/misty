@@ -22,33 +22,20 @@ import {
 import { useSpacesStore } from "@features/spaces/core";
 import { checkoutChanged, useCheckoutUpdates } from "@shared/lib/checkoutUpdates";
 import { openExternalLink } from "@shared/platform/openExternalLink";
-import { useProjectRepositoryStore } from "./projectRepositoryStore";
 import { publicationSource, type PublicationOwner } from "./repositoryPublish";
-import type { SpaceTeam } from "@misty/core/tasks/taskTypes";
 
 type Props = Pick<PublicationOwner, "account" | "spaceId" | "folder"> & {
   branch: string;
-  team?: SpaceTeam;
   /** `publish` is left out while this checkout can't be published from here. */
   children(publish?: () => void): ReactNode;
   onClose?(): void;
 };
 
-/** A team's repository is its Space owner's to publish. A person's own folder only needs a Space they are in. */
-function mayPublish(
-  state: ReturnType<typeof useSpacesStore.getState>,
-  account: string,
-  spaceId: string,
-  team?: SpaceTeam,
-) {
-  const matches = state.spaces.filter((space) => space.id === spaceId);
-  return (
-    state.snapshotReady &&
-    !state.referenceOnly &&
-    matches.length === 1 &&
-    (!team || matches[0].owner_user_id === account)
-  );
-}
+/** Publishing a folder needs a Space the person is in. */
+const mayPublish = (state: ReturnType<typeof useSpacesStore.getState>, spaceId: string) =>
+  state.snapshotReady &&
+  !state.referenceOnly &&
+  state.spaces.filter((space) => space.id === spaceId).length === 1;
 
 export function PublishToolbar({
   toolbar,
@@ -85,18 +72,12 @@ function PublishOnOpen({ publish, onClose }: { publish?: () => void; onClose(): 
 }
 
 function PublishCheckout(props: Props) {
-  const { account, spaceId, folder, team, children } = props;
+  const { account, spaceId, folder, children } = props;
   const profile = useProfileWindowStore((state) => state.profile.id);
   const windowId = useProfileWindowStore((state) => state.windowId);
-  const mine = useSpacesStore((state) => mayPublish(state, account, spaceId, team));
-  const linked = useProjectRepositoryStore(
-    (state) =>
-      !team || (state.owns(account, spaceId, profile) && state.byProjectId[team.id] === folder),
-  );
-  const generation = useProjectRepositoryStore((state) => state.generation);
+  const mine = useSpacesStore((state) => mayPublish(state, spaceId));
   const session = readAPISessionGeneration();
   const current = () => {
-    const links = useProjectRepositoryStore.getState();
     return (
       !!profile &&
       !!windowId &&
@@ -107,18 +88,14 @@ function PublishCheckout(props: Props) {
       !isAPISessionTransitioning() &&
       !isAPISignedOut() &&
       session === readAPISessionGeneration() &&
-      mayPublish(useSpacesStore.getState(), account, spaceId, team) &&
-      (!team ||
-        (links.generation === generation &&
-          links.owns(account, spaceId, profile) &&
-          links.byProjectId[team.id] === folder))
+      mayPublish(useSpacesStore.getState(), spaceId)
     );
   };
-  if (!mine || !linked || !current()) return children();
+  if (!mine || !current()) return children();
   return (
     <PersonalCheckout
       {...props}
-      key={JSON.stringify([session, profile, windowId, generation])}
+      key={JSON.stringify([session, profile, windowId])}
       owner={{ account, spaceId, folder, profile, windowId }}
       current={current}
     />
