@@ -5,6 +5,7 @@
 mod bot_agents;
 pub(in crate::host) mod bot_questions;
 mod elsewhere;
+mod far_results;
 mod jobs;
 mod messages;
 mod native;

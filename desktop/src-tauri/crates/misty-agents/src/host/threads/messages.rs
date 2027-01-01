@@ -22,6 +22,8 @@ use crate::host::remote::remote_control::{random_id, RemoteControl};
 pub(super) const BY_MESSAGE: &str = "message";
 /// How often agents may pass messages on before their person has to write something.
 pub(super) const MOST_HOPS: usize = 24;
+/// A message from another computer later than this after the last one in its chat begins a new conversation.
+const TALKING_MS: i64 = 60 * 60 * 1000;
 
 impl RemoteControl {
     /// The chat an agent means: one of this person's that is open here, by its own name or that of one of its messages
@@ -77,6 +79,17 @@ impl RemoteControl {
         self.add_ticket(next, &[], false)
     }
 
+    /// Refuses one more message when agents have passed on too many without their person.
+    pub(crate) fn may_pass_on(&self, config: &HostMcpRun) -> Result<(), String> {
+        if self.hops_of(config) < MOST_HOPS {
+            return Ok(());
+        }
+        Err(format!(
+            "Agents have passed on {MOST_HOPS} messages here without their person. Finish your reply and say what is \
+still needed."
+        ))
+    }
+
     /// Sends a message to another chat on this computer, and waits for its answer when `wait` says how long.
     pub(crate) async fn message_chat(
         self: &Arc<Self>,
@@ -85,12 +98,7 @@ impl RemoteControl {
         body: &str,
         wait: Option<Duration>,
     ) -> Result<Value, String> {
-        if self.hops_of(config) >= MOST_HOPS {
-            return Err(format!(
-                "Agents have passed on {MOST_HOPS} messages here without their person. Finish your reply and say what is \
-still needed."
-            ));
-        }
+        self.may_pass_on(config)?;
         let (mut shared, mut bot) = (None, None);
         let thread = if let Some(thread) = self.open_chat(named)? {
             thread
@@ -184,11 +192,14 @@ Send it without waiting for the answer."
         let thread = self
             .open_chat(&[message.to_conversation_id.trim()])?
             .ok_or("No open chat on this computer matches the one this message is for.")?;
+        let last = self.newest_in(&thread)?;
+        // How far the other agent is from its person isn't said along, so this chat counts what comes in by itself.
+        let hops = last
+            .as_ref()
+            .filter(|last| chrono::Utc::now().timestamp_millis() - last.created_at < TALKING_MS)
+            .map_or(0, |last| last.work.hops);
         // What the one that wrote it may do isn't known here.
-        if self
-            .newest_in(&thread)?
-            .is_some_and(|last| last.bot_over_it().is_some())
-        {
+        if last.is_some_and(|last| last.bot_over_it().is_some()) {
             return Err(
                 "An agent that a Bot started takes no messages from other computers.".to_owned(),
             );
@@ -197,6 +208,7 @@ Send it without waiting for the answer."
             message.id.clone_into(&mut ticket.id);
             message.from_device_id.clone_into(&mut ticket.device);
             ticket.work.sources = sources_from_far(&Value::Null);
+            ticket.work.hops = hops + 1;
             ticket.written_by.agent = Some(WritingAgent {
                 engine: message.from_label.clone(),
                 name: String::new(),

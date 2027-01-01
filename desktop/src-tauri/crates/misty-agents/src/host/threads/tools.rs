@@ -29,7 +29,7 @@ use crate::tools::CallerKind;
 /// How many agents may be started for one message of the person.
 const PER_JOB: usize = 16;
 const ANSWER_CHARS: usize = 6_000;
-const SUMMARY_CHARS: usize = 2_000;
+pub(super) const SUMMARY_CHARS: usize = 2_000;
 /// Longer than this no tool call waits. The agent can ask again, or finish and be told.
 const HOLD: Duration = Duration::from_secs(60);
 
@@ -48,7 +48,7 @@ part:\n{task}\n\nEnd with one or two plain sentences that say what you did."
 }
 
 /// The word an agent reads.
-fn word(state: State) -> &'static str {
+pub(super) fn word(state: State) -> &'static str {
     match state {
         State::Waiting | State::Checking => "queued",
         State::Sending | State::Running => "working",
@@ -453,7 +453,8 @@ impl RemoteControl {
             return;
         };
         let started_for = ticket.setup.started_for.as_ref();
-        if started_for.is_some_and(StartedFor::is_far) {
+        if let Some(far) = started_for.filter(|started| started.is_far()) {
+            self.send_far_result(ticket, asker, &far.bot, reply);
             return;
         }
         self.show_in_asker(ticket, asker, reply);

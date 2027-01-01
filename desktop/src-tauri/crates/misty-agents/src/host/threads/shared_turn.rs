@@ -340,9 +340,8 @@ fn agent_args(engine: EngineKind) -> Vec<String> {
             let settings = json!({ "permissions": { "ask": ASK_ALWAYS } });
             vec!["--settings".to_owned(), settings.to_string()]
         }
+        // Asking first goes along with the thread and with every turn. Codex doesn't start with it as a setting anymore.
         EngineKind::Codex => vec![
-            "-c".to_owned(),
-            "approval_policy=\"untrusted\"".to_owned(),
             "-c".to_owned(),
             "features.web_search_request=false".to_owned(),
         ],
@@ -1164,9 +1163,7 @@ mod tests {
         );
 
         let codex_args = agent_args(EngineKind::Codex);
-        assert!(codex_args
-            .iter()
-            .any(|a| a.contains("approval_policy=\"untrusted\"")));
+        assert!(!codex_args.iter().any(|a| a.contains("approval_policy")));
         assert!(codex_args
             .iter()
             .any(|a| a.contains("features.web_search_request=false")));

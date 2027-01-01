@@ -88,7 +88,35 @@ export function saveWhiteboard(doc: Y.Doc): string {
   return whiteboardText(elements, files, flows);
 }
 
+function partsOf(text: string) {
+  const file = JSON.parse(text) as {
+    elements?: StoredElement[];
+    files?: Record<string, StoredFile>;
+    flows?: CanvasFlow[];
+  };
+  return {
+    [ELEMENTS_MAP]: file.elements ?? [],
+    [FILES_MAP]: Object.values(file.files ?? {}),
+    [FLOWS_MAP]: file.flows ?? [],
+  };
+}
+
+/** Puts what an agent added, changed or took away on the open board. What it left alone stays as people have it now. */
+export function mergeWhiteboard(doc: Y.Doc, before: string, after: string): void {
+  const [old, now] = [partsOf(before), partsOf(after)];
+  for (const name of [ELEMENTS_MAP, FILES_MAP, FLOWS_MAP] as const) {
+    const open = doc.getMap<{ id: string }>(name);
+    const was = new Map(old[name].map((one) => [one.id, JSON.stringify(one)]));
+    for (const one of now[name]) {
+      if (was.get(one.id) !== JSON.stringify(one)) open.set(one.id, one);
+      was.delete(one.id);
+    }
+    for (const gone of was.keys()) open.delete(gone);
+  }
+}
+
 export const whiteboardCodec: RoomCodec = {
+  merge: mergeWhiteboard,
   load: loadWhiteboard,
   save: saveWhiteboard,
   mime: EXCALIDRAW_MIME,

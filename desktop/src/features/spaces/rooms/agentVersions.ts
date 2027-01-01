@@ -19,26 +19,27 @@ export function followAgentVersions(options: {
   fileId: string;
   /** The version the file was opened at. */
   from: number;
+  /** Set when each version says only what changed since the one before it, so none may be left out. */
+  each?: boolean;
   take(bytes: Uint8Array, version: number): Promise<void> | void;
   failed(cause: unknown): void;
 }): AgentVersions {
-  const { spaceId, fileId, take, failed } = options;
+  const { spaceId, fileId, each, take, failed } = options;
   const known = new Set([options.from]);
-  let wanted = 0;
-  let taken = 0;
+  let wanted: number[] = [];
   let stopped = false;
   let running: Promise<void> | null = null;
 
   const read = async () => {
-    while (!stopped && taken < wanted) {
-      const version = wanted;
+    while (!stopped && wanted.length) {
+      const version = wanted[0]!;
       const bytes = await artifactsAPI.bytes(spaceId, fileId, version).catch((cause: unknown) => {
         // Gone from the history, or put in Trash. Waiting for it would hold up every save after it.
         if (cause instanceof SpaceRequestError && cause.status === 404) return null;
         throw cause;
       });
       if (stopped) return;
-      taken = version;
+      wanted = wanted.filter((one) => one > version);
       if (bytes) await take(bytes, version);
     }
   };
@@ -51,8 +52,8 @@ export function followAgentVersions(options: {
   const off = onVersionSaved(spaceId, fileId, (version, byAgent) => {
     if (known.has(version)) return;
     known.add(version);
-    if (!byAgent || version <= wanted) return;
-    wanted = version;
+    if (!byAgent || version <= (wanted.at(-1) ?? 0)) return;
+    wanted = each ? [...wanted, version] : [version];
     void caughtUp().catch(failed);
   });
 

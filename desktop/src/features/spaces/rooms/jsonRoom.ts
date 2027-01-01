@@ -26,6 +26,8 @@ export interface JsonCodec {
   save(doc: Y.Doc): string;
   /** The document a file holds, for a kind that keeps it whole. Two of those merge. */
   state?: (text: string) => Uint8Array;
+  /** Brings what changed between two saved files into the document, for a kind that doesn't keep it whole. */
+  merge?: (doc: Y.Doc, before: string, after: string) => void;
 }
 
 const SAVE_QUIET_MS = 2500;
@@ -51,6 +53,7 @@ export async function openJsonRoom(
   let saveTimer = 0;
   let edits = 0;
   let saveFailed = false;
+  let saveAgain = false;
   let saved = 0;
   let sending = false;
   /** What was saved while nobody had the file open is read once, as it opens. */
@@ -91,7 +94,14 @@ export async function openJsonRoom(
   });
 
   const reportFailedSave = () => {
-    if (closed || saveFailed) return;
+    if (closed) return;
+    // Two people who draw at the same moment save at the same moment, and only one of them gets through.
+    if (!saveAgain) {
+      saveAgain = true;
+      saveTimer = window.setTimeout(saveNow, SAVE_QUIET_MS * (1 + Math.random()));
+      return;
+    }
+    if (saveFailed) return;
     saveFailed = true;
     options.notice("Your latest changes couldn't be saved. Misty tries again when you edit.");
   };
@@ -101,8 +111,9 @@ export async function openJsonRoom(
     edits += 1;
     if (!state.unsaved) set({ unsaved: true });
     window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => void save().catch(reportFailedSave), SAVE_QUIET_MS);
+    saveTimer = window.setTimeout(saveNow, SAVE_QUIET_MS);
   };
+  const saveNow = () => void save().catch(reportFailedSave);
 
   const save = async () => {
     // Saving before an agent's version is taken in would save over it.
@@ -117,23 +128,46 @@ export async function openJsonRoom(
     });
     saved = made.current_version;
     saveFailed = false;
+    saveAgain = false;
     announceArtifact(made);
+    if (codec.merge) client.doc.transact(() => meta.set("version", saved), AGENT_ORIGIN);
     if (!closed && saving === edits) set({ unsaved: false });
   };
 
-  const { state: stateOf } = codec;
+  const { state: stateOf, merge: mergeChange } = codec;
+  const meta = client.doc.getMap<unknown>(FILE_META);
+  const textAt = async (version: number) =>
+    decoder.decode(await artifactsAPI.bytes(spaceId, fileId, version));
+  /** Takes in what an agent changed from one saved version to another. */
+  const takeChange = async (from: number, to: number) => {
+    const [before, after] = await Promise.all([textAt(from), textAt(to)]);
+    if (closed) return;
+    client.doc.transact(
+      () => {
+        mergeChange?.(client.doc, before, after);
+        meta.set("version", Math.max(to, Number(meta.get("version") ?? 0)));
+      },
+      state.editable ? AGENT_ORIGIN : client.origin,
+    );
+  };
   // Whoever may only look keeps it to themselves: the room takes nothing from them.
   const merge = (saved: Uint8Array) =>
     mergeSaved(client.doc, saved, state.editable ? AGENT_ORIGIN : client.origin);
 
-  const agents = stateOf
+  const agents = stateOf || mergeChange
     ? followAgentVersions({
         spaceId,
         fileId,
         from: options.version,
+        each: !stateOf,
         take: async (bytes, version) => {
           await ready;
           if (closed) return;
+          if (!stateOf) {
+            await takeChange(version - 1, version);
+            if (sending || version < saved) scheduleSave();
+            return;
+          }
           const more = merge(stateOf(decoder.decode(bytes)));
           // A save that is newer, or on its way, went out without the agent's words.
           if (more || sending || version < saved) return scheduleSave();
@@ -146,7 +180,7 @@ export async function openJsonRoom(
     : null;
 
   const onUpdate = (_update: Uint8Array, origin: unknown) => {
-    if (origin === "remote" || origin === "init-load" || origin === AGENT_ORIGIN) return;
+    if (origin === client.origin || origin === "init-load" || origin === AGENT_ORIGIN) return;
     scheduleSave();
   };
   client.doc.on("update", onUpdate);
@@ -155,7 +189,9 @@ export async function openJsonRoom(
     .then(async () => {
       if (closed || options.signal?.aborted) return;
       readRole();
-      const meta = client.doc.getMap<unknown>(FILE_META);
+      const has = Number(meta.get("version") ?? options.version);
+      if (meta.get("loaded") !== undefined && mergeChange && has < options.version)
+        sinceLast = takeChange(has, options.version).catch(() => undefined);
       if (meta.get("loaded") !== undefined && stateOf)
         sinceLast = artifactsAPI
           .bytes(spaceId, fileId)
@@ -171,6 +207,7 @@ export async function openJsonRoom(
             client.doc.transact(() => {
               codec.load(client.doc, decoder.decode(bytes));
               meta.set("loaded", 1);
+              if (mergeChange) meta.set("version", options.version);
             }, "init-load");
           }
         } catch (cause) {

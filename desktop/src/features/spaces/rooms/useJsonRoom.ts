@@ -61,6 +61,7 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
         load: (doc, text) => codecRef.current.load(doc, text),
         save: (doc) => codecRef.current.save(doc),
         state: codecRef.current.state,
+        merge: codecRef.current.merge,
       },
       {
         signal: controller.signal,

@@ -1,7 +1,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use tokio::io::{duplex, DuplexStream};
+use tokio::io::{duplex, AsyncWriteExt, DuplexStream, Lines};
 use tokio::sync::{mpsc, Notify};
 
 use super::*;
@@ -55,17 +55,25 @@ impl Spawner for Pipe {
 }
 
 fn session(mcp: Value) -> (ClaudeSession, mpsc::UnboundedReceiver<Started>) {
+    session_in("/workspace".into(), MistyMode::Supervised, mcp)
+}
+
+fn session_in(
+    folder: PathBuf,
+    mode: MistyMode,
+    mcp: Value,
+) -> (ClaudeSession, mpsc::UnboundedReceiver<Started>) {
     let (sender, started) = mpsc::unbounded_channel();
     let session = ClaudeAdapter::new(Arc::new(Pipe(sender)), Arc::new(Ask)).open(
         OpenSession {
             thread: "thread".into(),
-            folder: "/workspace".into(),
+            folder,
             extra_dirs: Vec::new(),
             binary: "/tools/claude".into(),
             env: Vec::new(),
             resume: None,
             selection: Selection::default(),
-            policy: RuntimePolicy::of(MistyMode::Supervised, false),
+            policy: RuntimePolicy::of(mode, true),
             mcp,
             system: None,
             budget_usd: None,
@@ -133,4 +141,86 @@ async fn a_run_without_servers_gets_no_config() {
     let (mut session, mut started) = session(Value::Null);
     session.start_turn(hello("turn-1")).await.unwrap();
     assert!(config_of(&started.recv().await.unwrap().0).is_none());
+}
+
+/// What Claude Code hears when it shows a step: every line up to the answer.
+async fn heard(
+    reads: &mut Lines<BufReader<DuplexStream>>,
+    writes: &mut DuplexStream,
+    id: &str,
+) -> Vec<Value> {
+    let step = json!({ "type": "control_request", "request_id": id, "request": {
+        "subtype": "hook_callback", "callback_id": "guard", "tool_use_id": id,
+        "input": { "tool_name": "Bash", "tool_input": { "command": "ls" } },
+    } });
+    writes
+        .write_all(format!("{step}\n").as_bytes())
+        .await
+        .unwrap();
+    let mut heard = Vec::new();
+    loop {
+        let line: Value = serde_json::from_str(&reads.next_line().await.unwrap().unwrap()).unwrap();
+        let over = line["type"] == "control_response";
+        heard.push(line);
+        if over {
+            return heard;
+        }
+    }
+}
+
+#[cfg(unix)]
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "makes a throwaway repository"
+)]
+#[tokio::test]
+async fn a_worktree_made_in_the_middle_of_a_turn_is_open_before_the_next_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let (repo, outside) = (root.join("repo"), root.join("outside"));
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let done = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .current_dir(&repo)
+            .status();
+        assert!(done.unwrap().success(), "{args:?}");
+    };
+    git(&["init", "-q"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "Start"]);
+
+    for (mode, told) in [
+        (MistyMode::FullAccess, true),
+        (MistyMode::Supervised, false),
+    ] {
+        let (mut session, mut started) = session_in(repo.clone(), mode, Value::Null);
+        session.start_turn(hello("turn-1")).await.unwrap();
+        let (_, reads, mut writes) = started.recv().await.unwrap();
+        let mut reads = BufReader::new(reads).lines();
+        // The person's message.
+        reads.next_line().await.unwrap();
+        assert_eq!(heard(&mut reads, &mut writes, "before").await.len(), 1);
+
+        git(&["worktree", "add", "-q", ".worktrees/new", "-b", "new"]);
+        git(&["worktree", "add", "-q", outside.to_str().unwrap()]);
+        let first = heard(&mut reads, &mut writes, "first").await;
+        if told {
+            assert_eq!(
+                first[0]["request"],
+                json!({ "subtype": "apply_flag_settings", "settings": {
+                    "permissions": { "additionalDirectories": [repo.join(".worktrees/new")] },
+                } })
+            );
+        }
+        assert_eq!(first.len(), if told { 2 } else { 1 });
+        assert_eq!(heard(&mut reads, &mut writes, "second").await.len(), 1);
+
+        git(&["worktree", "remove", ".worktrees/new"]);
+        git(&["worktree", "remove", outside.to_str().unwrap()]);
+        git(&["branch", "-q", "-D", "new", "outside"]);
+        let gone = heard(&mut reads, &mut writes, "gone").await;
+        assert_eq!(gone.len(), if told { 2 } else { 1 });
+    }
 }

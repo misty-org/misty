@@ -7,6 +7,7 @@ pub(crate) mod results;
 pub mod steps;
 mod tail;
 pub mod translate;
+mod worktrees;
 
 pub use about::Claude;
 
@@ -41,6 +42,7 @@ use misty_core::clock::now_ms;
 
 use args::Resume;
 use translate::{Effect, State, Stop};
+use worktrees::Worktrees;
 
 pub const INTERRUPT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const CONTROL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -284,11 +286,15 @@ async fn read_output(
     generation: u64,
 ) {
     let mut lines = BufReader::new(stdout).lines();
-    let (folder, own) = {
+    let (folder, own, mut worktrees) = {
         let launch = lock(&shared.launch);
         (
             tail::OutputFolder::of(&launch.open.env, &launch.open.folder),
             own_folder(&launch.open, shared.bot_lockdown.as_ref()),
+            // Only with full access does Claude Code run in its own sandbox.
+            (shared.bot_lockdown.is_none()
+                && args::native_mode(&launch.open.policy, &shared.reported).2)
+                .then(|| Worktrees::of(&launch.open.folder)),
         )
     };
     let (printed, mut prints) = mpsc::channel::<tail::Said>(64);
@@ -353,6 +359,13 @@ async fn read_output(
                     shared.state(State::reset_process);
                     break;
                 }
+            }
+        }
+        // Claude Code reads its input in order, so it knows of a new worktree before it hears that the step may begin.
+        if value["request"]["subtype"] == "hook_callback" {
+            if let Some(news) = worktrees.as_mut().and_then(Worktrees::news) {
+                let id = shared.next_request_id();
+                drop(shared.lines.send(answers::control_request(&id, news)));
             }
         }
         let effects = shared.state(|state| state.on_frame(&value, now_ms()));

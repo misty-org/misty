@@ -26,6 +26,9 @@ use crate::host::remote::remote_control::{random_id, RemoteControl};
 use crate::host::runs::run_family::NO_SPACE;
 use crate::host::threads::{sources_from_far, FarTask};
 
+/// How long a start on another computer waits for that computer's yes or no.
+const SPAWN_ANSWER: Duration = Duration::from_secs(15);
+
 /// Result of resolving a requested folder for `agents.start`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ResolvedTargetFolder {
@@ -255,6 +258,17 @@ impl RemoteControl {
             ));
         }
 
+        // That computer says by itself whether it takes the task. Without a word from it, the task waits there.
+        let said = poll_relay_reply(&self.realtime, &spawn_id, SPAWN_ANSWER).await;
+        if let Ok(said) = said.as_ref().map_err(|_| ()) {
+            if matches!(said.status.as_str(), "failed" | "expired") {
+                return Err(format!(
+                    "“{target_device_name}” didn't start “{}”: {}",
+                    task.title,
+                    said.reply_body.as_deref().unwrap_or("it gave no reason")
+                ));
+            }
+        }
         Ok(json!({
             "id": spawn_id,
             "session_id": target_conv,
@@ -264,6 +278,7 @@ impl RemoteControl {
             "target_host_name": target_device_name,
             "relay_message_id": outcome.message.id,
             "state": "queued_on_remote_host",
+            "note": "agents_wait doesn't show this one. Finish your reply; its result comes back to this chat by itself.",
         }))
     }
 
@@ -335,6 +350,7 @@ impl RemoteControl {
         // --- TEAM-34: Cross-computer relay via /v1/me/agent-messages ---
         if is_remote {
             let to_device = target_device.expect("checked is_some");
+            self.may_pass_on(config)?;
             if own_lower.is_empty() {
                 return Err(
                     "This computer has no registered device ID for cross-host relay.".into(),
@@ -766,6 +782,19 @@ impl RemoteControl {
                 if payload["kind"].as_str() == Some("agent_spawn") {
                     self.handle_remote_agent_spawn(&msg, &payload, &own_device)
                         .await;
+                    continue;
+                }
+                if payload["kind"].as_str() == Some("agent_result") {
+                    let taken = self.take_far_result(&msg, &payload).await;
+                    let said = taken.as_ref().err().map_or("taken", String::as_str);
+                    let _ = post_relay_reply(
+                        &self.realtime,
+                        &msg.id,
+                        &own_device,
+                        said,
+                        taken.is_err(),
+                    )
+                    .await;
                     continue;
                 }
             }

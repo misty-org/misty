@@ -342,9 +342,7 @@ pub fn apply_codex_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig) 
     for item in overrides {
         spec.arg("-c").arg(item);
     }
-    if config.is_ask_mode() {
-        spec.arg("-c").arg("approval_policy=\"untrusted\"");
-    }
+    // Asking first goes along with the thread and with every turn. Codex doesn't start with it as a setting anymore.
 }
 
 /// Injects Bot lockdown constraints into Codex `thread/start` config JSON.
@@ -506,7 +504,7 @@ mod tests {
             .collect();
         assert!(args.contains(&"features.shell_tool=false".to_owned()));
         assert!(args.contains(&"features.web_search_request=false".to_owned()));
-        assert!(args.contains(&"approval_policy=\"untrusted\"".to_owned()));
+        assert!(!args.iter().any(|arg| arg.contains("approval_policy")));
         assert!(spec
             .env
             .iter()
