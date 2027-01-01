@@ -6,7 +6,7 @@ import { clock, isSameDay } from "@/features/spaces/chats/time";
 export type StartKind = TriggerKind | "schedule";
 
 /** A workflow of a computer, as its list says it. `live` is nothing for one that is only a draft. */
-export type ListedWorkflow = {
+type ListedWorkflow = {
   id: string;
   name: string;
   description: string;
@@ -16,7 +16,7 @@ export type ListedWorkflow = {
   listens: TriggerKind[];
   trouble: string | null;
 };
-export type WorkflowRun = {
+type WorkflowRun = {
   id: string;
   status: string;
   error: string | null;
@@ -41,7 +41,7 @@ export const kindNames: Record<StartKind, string> = {
 export const kindIcons: Partial<Record<StartKind, LucideIcon>> = { schedule: Clock, github_trigger: FolderGit2, chat_trigger: MessagesSquare };
 
 type EventOf<Kind extends TriggerKind> = (typeof triggerEvents)[Kind][number];
-export const eventNames: { [Kind in TriggerKind]: Record<EventOf<Kind>, string> } = {
+const eventNames: { [Kind in TriggerKind]: Record<EventOf<Kind>, string> } = {
   github_trigger: {
     opened: "A pull request is opened",
     updated: "A pull request gets new commits",

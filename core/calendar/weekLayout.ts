@@ -4,7 +4,7 @@ import type {
   CalendarShortfall,
 } from "./calendarTypes";
 
-export interface CalendarOccurrence {
+interface CalendarOccurrence {
   event: CalendarEventRecord;
   occurrenceKey: string;
   startAt: string;
@@ -15,7 +15,7 @@ export interface CalendarOccurrence {
   isRecurringInstance: boolean;
 }
 
-export interface PositionedCalendarBlock {
+interface PositionedCalendarBlock {
   occurrence: CalendarOccurrence;
   dayKey: string;
   startMinutes: number;
@@ -26,7 +26,7 @@ export interface PositionedCalendarBlock {
   columnCount: number;
 }
 
-export interface WeekDayColumn {
+interface WeekDayColumn {
   dayKey: string;
   weekday: number;
   allDay: CalendarOccurrence[];
@@ -34,14 +34,14 @@ export interface WeekDayColumn {
   blocks: PositionedCalendarBlock[];
 }
 
-export interface WeekGridLayout {
+interface WeekGridLayout {
   weekStart: string;
   weekEnd: string;
   timezone: string;
   days: WeekDayColumn[];
 }
 
-export interface CalendarFreeSlot {
+interface CalendarFreeSlot {
   dayKey: string;
   startAt: string;
   endAt: string;
@@ -403,7 +403,7 @@ export function expandRecurrences(
   return occurrences;
 }
 
-export interface TimedPlacementItem {
+interface TimedPlacementItem {
   occurrence: CalendarOccurrence;
   startMinutes: number;
   endMinutes: number;
@@ -413,7 +413,7 @@ export interface TimedPlacementItem {
  * Assigns overlap columns per connected overlap cluster.
  * Touching intervals (`a.endMinutes === b.startMinutes`) do NOT overlap.
  */
-export function assignOverlapColumns(
+function assignOverlapColumns(
   dayKey: string,
   items: readonly TimedPlacementItem[],
 ): PositionedCalendarBlock[] {

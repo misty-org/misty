@@ -2,22 +2,25 @@ import type * as Y from "yjs";
 import { colorsOf, peersOf, TONE_INK } from "@misty/live/room/identity";
 import type { Room } from "@misty/live/room/room";
 
-export interface ExcalidrawElementLike {
+interface ExcalidrawElementLike {
   id: string;
   version: number;
 }
 
-export interface ExcalidrawFileLike {
+interface ExcalidrawFileLike {
   id: string;
 }
 
-export interface ExcalidrawPointer {
+interface ExcalidrawPointer {
   x: number;
   y: number;
   tool: "pointer" | "laser";
 }
 
-export interface ExcalidrawAPILike<Element extends ExcalidrawElementLike, File extends ExcalidrawFileLike> {
+export interface ExcalidrawAPILike<
+  Element extends ExcalidrawElementLike,
+  File extends ExcalidrawFileLike,
+> {
   getSceneElementsIncludingDeleted(): readonly Element[];
   getAppState(): unknown;
   updateScene(scene: never): void;
@@ -44,7 +47,7 @@ export interface ExcalidrawBinding<
   destroy(): void;
 }
 
-export interface ExcalidrawOptions {
+interface ExcalidrawOptions {
   onRemote?: () => void;
 }
 
@@ -57,13 +60,19 @@ interface PeerState {
 const LOCAL = Symbol("misty-excalidraw");
 const POINTER_MS = 40;
 
-function sameKeys(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
+function sameKeys(
+  a: Record<string, unknown> | undefined,
+  b: Record<string, unknown> | undefined,
+): boolean {
   const left = Object.keys(a ?? {});
   const right = Object.keys(b ?? {});
   return left.length === right.length && left.every((key) => !!b && key in b);
 }
 
-export function bindExcalidraw<Element extends ExcalidrawElementLike, File extends ExcalidrawFileLike>(
+export function bindExcalidraw<
+  Element extends ExcalidrawElementLike,
+  File extends ExcalidrawFileLike,
+>(
   room: Room,
   parts: { api: ExcalidrawAPILike<Element, File>; excalidraw: ExcalidrawLibrary },
   options: ExcalidrawOptions = {},
@@ -80,14 +89,18 @@ export function bindExcalidraw<Element extends ExcalidrawElementLike, File exten
 
   const apply = (remote: Element[]) => {
     if (!remote.length) return;
-    for (const element of remote) versions.set(element.id, Math.max(versions.get(element.id) ?? -1, element.version));
+    for (const element of remote)
+      versions.set(element.id, Math.max(versions.get(element.id) ?? -1, element.version));
     const restored = excalidraw.restoreElements(remote as never, null);
     const merged = excalidraw.reconcileElements(
       api.getSceneElementsIncludingDeleted() as never,
       restored as never,
       api.getAppState() as never,
     );
-    api.updateScene({ elements: merged, captureUpdate: excalidraw.CaptureUpdateAction.NEVER } as never);
+    api.updateScene({
+      elements: merged,
+      captureUpdate: excalidraw.CaptureUpdateAction.NEVER,
+    } as never);
   };
 
   const addFiles = (added: File[]) => {
@@ -96,13 +109,19 @@ export function bindExcalidraw<Element extends ExcalidrawElementLike, File exten
 
   const remoteElements = (event: Y.YMapEvent<Element>, transaction: Y.Transaction) => {
     if (transaction.origin === LOCAL || destroyed) return;
-    apply([...event.keysChanged].map((id) => elements.get(id)).filter((element): element is Element => !!element));
+    apply(
+      [...event.keysChanged]
+        .map((id) => elements.get(id))
+        .filter((element): element is Element => !!element),
+    );
     options.onRemote?.();
   };
 
   const remoteFiles = (event: Y.YMapEvent<File>, transaction: Y.Transaction) => {
     if (transaction.origin === LOCAL || destroyed) return;
-    addFiles([...event.keysChanged].map((id) => files.get(id)).filter((file): file is File => !!file));
+    addFiles(
+      [...event.keysChanged].map((id) => files.get(id)).filter((file): file is File => !!file),
+    );
   };
 
   const peers = (change?: { added: number[]; updated: number[]; removed: number[] }) => {
@@ -157,12 +176,14 @@ export function bindExcalidraw<Element extends ExcalidrawElementLike, File exten
       }
       const selected = appState.selectedElementIds;
       const mine = awareness.getLocalState() as PeerState | null;
-      if (!sameKeys(mine?.selected, selected)) awareness.setLocalStateField("selected", { ...selected });
+      if (!sameKeys(mine?.selected, selected))
+        awareness.setLocalStateField("selected", { ...selected });
     },
     pointer(pointer, button) {
       if (destroyed) return;
       pendingPointer = pointer;
-      if ((awareness.getLocalState() as PeerState | null)?.button !== button) awareness.setLocalStateField("button", button);
+      if ((awareness.getLocalState() as PeerState | null)?.button !== button)
+        awareness.setLocalStateField("button", button);
       if (pointerTimer) return;
       pointerTimer = setTimeout(() => {
         pointerTimer = undefined;

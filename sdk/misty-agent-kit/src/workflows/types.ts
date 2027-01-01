@@ -132,7 +132,7 @@ export interface BlockForm {
 
 export type BlockGroup = "triggers" | "blocks" | "services";
 
-export interface BlockKind {
+interface BlockKind {
   type: string;
   name: string;
   description: string;

@@ -11,7 +11,7 @@ export function lowerQuickOpenText(text: string): string {
   return composeQuickOpenText(text.toLowerCase()).replaceAll("\u03c2", "\u03c3");
 }
 
-export type ComposedSearchQuery = { lower: string; composed: string | null };
+type ComposedSearchQuery = { lower: string; composed: string | null };
 
 // Compose after lowercasing; NFC first can leave J + U+030C split. ASCII
 // queries skip the composed fallback, which only helps non-ASCII queries.
@@ -22,7 +22,7 @@ export function toComposedSearchQuery(query: string): ComposedSearchQuery {
 
 // Plain match first keeps hits like 'cafe' in a decomposed 'Café'; the composed
 // fallback lets typed text find names macOS stored decomposed (NFD).
-export function matchComposedSearchText<T>(
+function matchComposedSearchText<T>(
   lowerText: string,
   query: ComposedSearchQuery,
   match: (text: string, query: string) => T | null,

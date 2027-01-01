@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   cronFromFriendly,
-  cronOf,
   friendlyFromCron,
   nextScheduleRuns,
   normalizeCron,
-  timeOfCron,
   validateCron,
   whenText,
   type FriendlySchedule,
@@ -38,17 +36,6 @@ describe("schedule_times cron <-> friendly conversion and validation", () => {
     expect(whenText("30 */4 * * *")).toBe("Every 4 hours at :30");
     expect(whenText("0 9 * * 1,3,5")).toBe("Mon, Wed, Fri at 9:00 AM");
     expect(whenText("45 7 15 * *")).toBe("Day 15 of every month at 7:45 AM");
-  });
-
-  it("preserves legacy cronOf/timeOfCron compatibility", () => {
-    for (const time of [
-      { every: "hour", hour: 9, minute: 15, day: 1 },
-      { every: "day", hour: 7, minute: 0, day: 1 },
-      { every: "weekdays", hour: 18, minute: 30, day: 1 },
-      { every: "week", hour: 9, minute: 0, day: 5 },
-    ] as const) {
-      expect(timeOfCron(cronOf(time))).toEqual(time);
-    }
   });
 
   it("rejects impossible calendar dates and malformed cron expressions", () => {

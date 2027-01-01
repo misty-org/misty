@@ -387,7 +387,7 @@ function wholeName(name: string, args: unknown): string {
   return `${own}.${action}`;
 }
 
-export interface ToolWords {
+interface ToolWords {
   verb: string;
   subject: string;
   /** The subject is a file's path. */

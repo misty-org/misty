@@ -13,7 +13,7 @@ export const before = (bot: SignedBotRecord, { name, avatar, card }: BotChange):
 const failed = (id: string) => (reason: unknown) => say({ id, tone: "error", message: reasonOf(reason) });
 
 /** Says what was done, with the way back. */
-export const sayDone = (id: string, message: string, undo: () => Promise<unknown>) =>
+const sayDone = (id: string, message: string, undo: () => Promise<unknown>) =>
   say({ id, message, action: { label: "Undo", onPress: () => void undo().catch(failed(id)) } });
 
 /** Saves a change to a Bot at once. */

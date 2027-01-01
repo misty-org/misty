@@ -1,5 +1,5 @@
 /** What decides whether a message stands under the one before it. Times are in milliseconds. */
-export type GroupedMessage = { author: string; at: number; reply?: boolean };
+type GroupedMessage = { author: string; at: number; reply?: boolean };
 
 const together = 7 * 60_000;
 

@@ -35,7 +35,7 @@ const mostSteps = 20;
 const mostToolText = 40_000;
 
 /** Finds the JSON in an answer that may have words or a fence around it. */
-export function findJson(text: string): unknown {
+function findJson(text: string): unknown {
   const tries = [
     text,
     ...[...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((match) => match[1]!),

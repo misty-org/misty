@@ -65,7 +65,7 @@ export interface ReactionUser {
   avatar_version?: number;
 }
 
-export interface SpacePollOption {
+interface SpacePollOption {
   id: string;
   position: number;
   label: string;
@@ -108,12 +108,12 @@ export interface SpaceCalendarEvent {
   my_status?: "going" | "maybe" | "declined" | "";
 }
 
-export interface SpaceAnalyticsDaily {
+interface SpaceAnalyticsDaily {
   date: string;
   count: number;
 }
 
-export interface SpaceAnalyticsChannel {
+interface SpaceAnalyticsChannel {
   conversation_id: string;
   title: string;
   message_count: number;
@@ -169,13 +169,13 @@ export interface SpaceMessage {
   created_at: string;
 }
 
-export interface SpaceMessageReaction {
+interface SpaceMessageReaction {
   emoji: string;
   count: number;
   reacted_by_me?: boolean;
 }
 
-export type SpaceThreadState = "open" | "closed" | "locked";
+type SpaceThreadState = "open" | "closed" | "locked";
 
 export interface SpaceThread {
   root: SpaceMessage;

@@ -13,7 +13,7 @@ export interface SyncedDraft {
   device_id: string;
 }
 
-export interface SaveDraftInput {
+interface SaveDraftInput {
   draft_key: string;
   target_kind: DraftTargetKind;
   target_id?: string;
@@ -25,7 +25,7 @@ export interface SaveDraftInput {
 }
 
 export const draftsTopic = "drafts";
-export const MAX_SYNCED_DRAFT_BODY_BYTES = 65_536;
+const MAX_SYNCED_DRAFT_BODY_BYTES = 65_536;
 
 const draftsPath = "/me/drafts";
 
@@ -57,7 +57,7 @@ const SECRET_PATTERNS: readonly RegExp[] = [
  * Masks obvious credentials, API keys, and tokens before syncing a draft to the server.
  * Callers keep the unredacted text intact on local disk.
  */
-export function redactDraftSecrets(text: string): string {
+function redactDraftSecrets(text: string): string {
   let out = text.replace(/\0/g, "");
   for (const pattern of SECRET_PATTERNS) {
     out = out.replace(pattern, "***");
@@ -68,7 +68,7 @@ export function redactDraftSecrets(text: string): string {
 /**
  * Truncates a string to at most `maxBytes` UTF-8 bytes without splitting surrogate pairs.
  */
-export function clampUtf8Bytes(text: string, maxBytes: number): string {
+function clampUtf8Bytes(text: string, maxBytes: number): string {
   const encoder = new TextEncoder();
   if (encoder.encode(text).byteLength <= maxBytes) return text;
   let lo = 0;

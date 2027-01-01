@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, loadConfigFromFile } from "vite";
 
-const misty = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const misty = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /** `from` is the folder with the page's index.html, and `to` is where it goes in the phone app's assets. */
 export async function pack(from, to, plugins = []) {

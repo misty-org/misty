@@ -25,7 +25,7 @@ export type NoticeSaid = { title: string; body: string; shown?: boolean };
 
 /** What the phone lets Misty's notifications do. It is changed in the phone's own settings. */
 export type NoticeAllowances = { count: boolean; sound: boolean };
-export type MayNotify = "unasked" | "granted" | "denied";
+type MayNotify = "unasked" | "granted" | "denied";
 
 /** Missing in an app that was built before notifications were added to it. */
 const native = nativeModule<Native>("MistyNotices");

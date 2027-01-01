@@ -26,7 +26,7 @@ export const useTagsOf = (labelIds: readonly string[]) => {
 };
 
 /** What a view leaves out of each task. */
-export type LeftOut = {
+type LeftOut = {
   hidden?: readonly TaskShown[];
   hiddenFields?: readonly string[];
   /** The list is only the person's own, so whose it is goes without saying. */

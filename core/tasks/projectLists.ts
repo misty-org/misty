@@ -12,7 +12,14 @@ import type { SpaceTeam } from "./taskTypes";
 export type ProjectLayout = "list" | "board" | "timeline";
 export type ProjectGrouping = "none" | "status" | "health" | "lead" | "priority" | "team";
 export type ProjectSortField =
-  "manual" | "name" | "status" | "priority" | "target" | "progress" | "created" | "updated";
+  | "manual"
+  | "name"
+  | "status"
+  | "priority"
+  | "target"
+  | "progress"
+  | "created"
+  | "updated";
 export type ProjectShown =
   | "priority"
   | "milestone"
@@ -130,7 +137,7 @@ export function readProjectLook(stored: unknown): Partial<ProjectLook> {
 }
 
 /** What each subject of a project is. A project can be several teams' at once. */
-export function projectValues(project: SpaceProject, subject: ProjectSubject): string[] {
+function projectValues(project: SpaceProject, subject: ProjectSubject): string[] {
   switch (subject) {
     case "status":
       return [project.status];

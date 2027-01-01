@@ -6,12 +6,12 @@ import { keptOnPhone } from "@/state/kept";
 import { playInCall } from "../../../../modules/calls";
 
 const files: Record<CallSound, number> = {
-  join: require("../../assets/sounds/join.mp3"),
-  leave: require("../../assets/sounds/leave.mp3"),
-  mute: require("../../assets/sounds/mute.mp3"),
-  unmute: require("../../assets/sounds/unmute.mp3"),
-  personJoined: require("../../assets/sounds/person_joined.mp3"),
-  personLeft: require("../../assets/sounds/person_left.mp3"),
+  join: require("../../../../assets/sounds/join.mp3"),
+  leave: require("../../../../assets/sounds/leave.mp3"),
+  mute: require("../../../../assets/sounds/mute.mp3"),
+  unmute: require("../../../../assets/sounds/unmute.mp3"),
+  personJoined: require("../../../../assets/sounds/person_joined.mp3"),
+  personLeft: require("../../../../assets/sounds/person_left.mp3"),
 };
 
 export const callSoundNames: Record<CallSound, string> = {

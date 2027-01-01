@@ -7,7 +7,7 @@ const late = 500;
  * Sorts the keys of one field that goes from cell to cell. The next key can come before the field
  * shows the next cell, and then it arrives behind the words of the last one.
  */
-export function sortKeys() {
+function sortKeys() {
   /** What the field can still hold of the cell it left: what it showed, or what it held when a key last came early. */
   let from: string[] = [];
   let to = "";

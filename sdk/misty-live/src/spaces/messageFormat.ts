@@ -661,50 +661,6 @@ export function parseMessageBlocks(spans: readonly MessageSpan[]): MessageBlock[
   return parseLinesToBlocks(normalized.split("\n"), placeholders);
 }
 
-/** Replaces `||spoiler||` text outside code spans/blocks and escapes with `[spoiler]`. */
-export function redactSpoilers(text: string): string {
-  let out = "";
-  let i = 0;
-  let inFence = false;
-  while (i < text.length) {
-    if (text.startsWith("```", i)) {
-      inFence = !inFence;
-      out += "```";
-      i += 3;
-      continue;
-    }
-    if (inFence) {
-      out += text[i];
-      i += 1;
-      continue;
-    }
-    if (text[i] === "\\" && i + 1 < text.length) {
-      out += text.slice(i, i + 2);
-      i += 2;
-      continue;
-    }
-    if (text[i] === "`") {
-      const end = findClosingBackticks(text, i);
-      if (end !== -1) {
-        out += text.slice(i, end);
-        i = end;
-        continue;
-      }
-    }
-    if (text.startsWith("||", i)) {
-      const close = findUnescaped(text, "||", i + 2);
-      if (close > i + 2) {
-        out += "[spoiler]";
-        i = close + 2;
-        continue;
-      }
-    }
-    out += text[i];
-    i += 1;
-  }
-  return out;
-}
-
 function inlinesToPreview(nodes: readonly MessageInline[], hideSpoilers: boolean): string {
   let out = "";
   for (const node of nodes) {
@@ -813,7 +769,7 @@ export function messagePreviewLinkText(spans: readonly MessageSpan[]): string {
   return urls.join(" ");
 }
 
-export interface ParsedMessageLink {
+interface ParsedMessageLink {
   spaceId: string;
   conversationId: string;
   messageId: string;

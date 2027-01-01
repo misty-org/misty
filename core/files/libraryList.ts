@@ -1,7 +1,7 @@
 import { extensionOf, fileKind, fileKindNames, fileTitle } from "./fileKinds";
 
 /** What a Library's list needs to know about a file. */
-export interface LibraryListed {
+interface LibraryListed {
   name: string;
   mime: string;
   size: number;
@@ -9,7 +9,15 @@ export interface LibraryListed {
 }
 
 export type ArtifactKind =
-  "image" | "video" | "audio" | "pdf" | "text" | "data" | "sheet" | "archive" | "other";
+  | "image"
+  | "video"
+  | "audio"
+  | "pdf"
+  | "text"
+  | "data"
+  | "sheet"
+  | "archive"
+  | "other";
 
 const byExtension: Record<string, ArtifactKind> = {
   html: "text",
@@ -63,7 +71,7 @@ export function artifactTypeLabel(artifact: Pick<LibraryListed, "mime" | "name">
 }
 
 export type ArtifactSortOrder = "updated" | "name" | "type" | "size";
-export type ArtifactSortDirection = "asc" | "desc";
+type ArtifactSortDirection = "asc" | "desc";
 
 export function sortArtifacts<Item extends LibraryListed>(
   artifacts: readonly Item[],

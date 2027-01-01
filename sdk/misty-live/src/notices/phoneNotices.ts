@@ -52,7 +52,7 @@ export const noticeKindOf = (severity: NotificationSeverity): NoticeKind =>
 
 const severitiesOf = (kind: NoticeKind) => noticeKinds.find(({ id }) => id === kind)!.severities;
 
-/** A kind is on while any of its severities is, so choices made before there were kinds still count. */
+/** A kind is on while any of its severities is. */
 export const noticeKindOn = (map: SeverityToggleMap, kind: NoticeKind): boolean =>
   severitiesOf(kind).some((severity) => map[severity]);
 
@@ -79,38 +79,24 @@ export function normalizeSeverityMap(raw: unknown, defaults: SeverityToggleMap):
   return next;
 }
 
-/** Which news of the owner's agents reaches a phone (legacy 3-way filter kept for backwards compat). */
+/** Which news of the owner's agents reaches a phone, in the words of the server's push filter. */
 export type AgentNotices = "all" | "needs_you" | "off";
 
-/** Maps fine-grained severity toggles onto the legacy 3-way session filter value. */
+/** What the push filter is told for these severities. */
 export function agentNoticesFromSeverities(map: SeverityToggleMap): AgentNotices {
   if (!map.needs_action && !map.failure && !map.done && !map.info) return "off";
   if (map.done || map.info) return "all";
   return "needs_you";
 }
 
-/** Migrates a legacy 3-way phone setting to individual severity toggles. */
-export function severitiesFromAgentNotices(
-  agents: AgentNotices,
-  base: SeverityToggleMap = DEFAULT_PHONE_SEVERITIES,
-): SeverityToggleMap {
-  if (agents === "off") {
-    return { needs_action: false, failure: false, done: false, info: false };
-  }
-  if (agents === "needs_you") {
-    return { needs_action: true, failure: true, done: false, info: false };
-  }
-  return { ...base };
-}
-
 /** One persisted per-host severity preference row from the server (`host_device_id === ""` is default). */
-export interface HostNotificationPreference {
+interface HostNotificationPreference {
   host_device_id: string;
   severities: SeverityToggleMap;
   updated_at?: string;
 }
 
-export interface NotificationPreferencesResponse {
+interface NotificationPreferencesResponse {
   default: SeverityToggleMap;
   hosts: Record<string, SeverityToggleMap>;
   preferences: HostNotificationPreference[];
@@ -212,7 +198,7 @@ export const sawNotices = (request: ServerRequest) =>
   request<void>("/me/sessions/current/push/seen", { method: "PUT" });
 
 /** Where a notice leads. */
-export type NoticePlace =
+type NoticePlace =
   | { kind: "chat"; spaceId: string; conversationId: string }
   | { kind: "conversation"; id: string }
   | { kind: "work" }

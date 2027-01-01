@@ -13,7 +13,7 @@ const fullFormat = new Intl.DateTimeFormat(undefined, {
   year: "numeric",
 });
 
-export function today() {
+function today() {
   return dayString(new Date());
 }
 
@@ -44,7 +44,7 @@ export function dueWords(due: string, closed = false) {
   return plainDay(due);
 }
 
-export type DueState = "overdue" | "soon" | "later";
+type DueState = "overdue" | "soon" | "later";
 
 export function dueState(due: string | undefined, closed: boolean): DueState | undefined {
   if (!due || closed) return undefined;

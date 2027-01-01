@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 /** Something that happened, for the person to know wherever they are in the app. */
-export type Passing = {
+type Passing = {
   /** The same thing said again takes the place of the first. */
   id: string;
   message: string;

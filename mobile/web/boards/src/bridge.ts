@@ -1,5 +1,5 @@
-import type { FileKind } from "@misty/work/files/fileKinds";
-import type { RoomPerson } from "@misty/work/realtime/roomPeople";
+import type { FileKind } from "@misty/core/files/fileKinds";
+import type { RoomPerson } from "@misty/live/realtime/roomPeople";
 
 /** What can be made from inside a page. */
 export type NewKind = "page" | "docs" | "sheets" | "slides" | "whiteboard";
@@ -37,13 +37,13 @@ export interface Listed {
   onlyYou?: boolean;
 }
 
-export interface Person {
+interface Person {
   id: string;
   name: string;
   color: string;
 }
 
-export interface Saved {
+interface Saved {
   id: string;
   name: string;
 }

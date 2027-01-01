@@ -5,12 +5,12 @@ export const choices = ["yes", "ask", "no"] as const;
 export type Choice = (typeof choices)[number];
 
 export type SpacePage = "social" | "tasks" | "library" | "work";
-export type OwnPage = "my_work" | "bots" | "calendar" | "memory" | "hub" | "settings";
+type OwnPage = "my_work" | "bots" | "calendar" | "memory" | "hub" | "settings";
 export type RulePage = SpacePage | OwnPage;
 
-export const spacePages: readonly SpacePage[] = ["social", "tasks", "library", "work"];
+const spacePages: readonly SpacePage[] = ["social", "tasks", "library", "work"];
 /** The parts of a rule one channel, team, page or shared workspace can make stricter. */
-export interface PlaceRules {
+interface PlaceRules {
   read?: Choice;
   change?: Choice;
   share_outside?: Choice;

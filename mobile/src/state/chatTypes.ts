@@ -34,7 +34,7 @@ export type Chat = {
   muted?: boolean;
 };
 
-export type Reaction = { emoji: string; count: number; mine: boolean };
+type Reaction = { emoji: string; count: number; mine: boolean };
 
 /** A file that went with a message. */
 export type MessageFile = {
@@ -48,7 +48,7 @@ export type MessageFile = {
 };
 
 /** A file of the Space's Library that a message points to. */
-export type MessageLibraryFile = { id: string; name: string; size: number };
+type MessageLibraryFile = { id: string; name: string; size: number };
 
 export type Message = {
   id: string;
@@ -66,8 +66,8 @@ export type Message = {
   /** When it was sent, in milliseconds. */
   at: number;
   text: string;
-  /** Who and which roles it names. */
-  mentions: { id: string; name: string }[];
+  /** Who and which roles it names. Words for a whole channel, such as "everyone", have no ID. */
+  mentions: { id?: string; name: string }[];
   replyTo?: string;
   /** The message whose thread this is in. It shows there and not in the channel. */
   threadOf?: string;

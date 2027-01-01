@@ -6,7 +6,6 @@ import { Linking, View } from "react-native";
 import { useAttempt } from "@/features/account/useAttempt";
 import { client, useAccount } from "@/state/accountStore";
 import type { Pages } from "@/app/shell/pages";
-import { phoneWord } from "@/app/shell/thisPhone";
 import { QrScannerError, scanQrCode } from "../../../modules/qr_scanner";
 import {
   claimPairingCode,

@@ -2,9 +2,9 @@ import type { ServerRequest } from "../conversation/conversationsApi";
 import { wireList, wireOf, wireText } from "@misty/core/wireFields";
 import type { SharedAccessScope, SharedWorkspace } from "./sharedWorkspaces";
 
-export type SharedInviteKind = "email" | "username" | "github_handle";
+type SharedInviteKind = "email" | "username" | "github_handle";
 
-export interface SharedAccessMember {
+interface SharedAccessMember {
   user_id: string;
   username: string;
   added_by?: string;
@@ -12,7 +12,7 @@ export interface SharedAccessMember {
   is_owner?: boolean;
 }
 
-export interface SharedAccessTeam {
+interface SharedAccessTeam {
   team_id: string;
   name: string;
   key: string;
@@ -56,7 +56,7 @@ export interface SharedInviteTarget {
   identifier_kind?: SharedInviteKind;
 }
 
-export interface SharedBatchInviteItem {
+interface SharedBatchInviteItem {
   identifier: string;
   identifier_kind: string;
   outcome: "added" | "invited" | "already_member" | "already_invited" | "error";
@@ -70,7 +70,7 @@ export interface SharedBatchInviteResult {
   results: SharedBatchInviteItem[];
 }
 
-export type SharedTransferStatus = "pending" | "accepted" | "declined" | "canceled" | "expired";
+type SharedTransferStatus = "pending" | "accepted" | "declined" | "canceled" | "expired";
 
 export interface SharedWorkspaceTransfer {
   id: string;
@@ -120,7 +120,7 @@ const validGithubHandle = (value: string) =>
   githubHandlePattern.test(value) && !value.includes("--");
 
 /** Parses one email, Misty username, or GitHub handle (`@handle` or `github:handle`). */
-export function parseInviteIdentifier(
+function parseInviteIdentifier(
   raw: string,
   options?: { allowGitHub?: boolean },
 ): { target: QueuedInviteTarget } | { error: string } {
@@ -415,5 +415,3 @@ export function createSharedWorkspaceAccessApi(request: ServerRequest) {
       transferOf(await request(`${spaceTransfers(space)}/${id(transferId)}/cancel`, send("POST"))),
   };
 }
-
-export type SharedWorkspaceAccessApi = ReturnType<typeof createSharedWorkspaceAccessApi>;

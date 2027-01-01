@@ -1,5 +1,11 @@
 export type TaskStatus =
-  "triage" | "backlog" | "todo" | "in_progress" | "in_review" | "done" | "canceled";
+  | "triage"
+  | "backlog"
+  | "todo"
+  | "in_progress"
+  | "in_review"
+  | "done"
+  | "canceled";
 export type TaskPriority = "none" | "low" | "medium" | "high" | "urgent";
 
 /** The most letters a label, a field or a template can be called by. */
@@ -105,7 +111,7 @@ export interface TaskComment {
   reactions?: TaskReaction[];
 }
 
-export interface TaskReaction {
+interface TaskReaction {
   emoji: string;
   user_ids: string[];
 }

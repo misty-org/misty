@@ -20,7 +20,7 @@ import {
 } from "./references.ts";
 import type { Block, BlockLog, FolderRule } from "./types.ts";
 
-export interface Work {
+interface Work {
   run: Run;
   block: Block;
   /** As they are written, with defaults and with their references still in them. */
@@ -61,7 +61,7 @@ function json(work: Work, id: string): Record<string, unknown> {
 }
 
 /** Reads what was typed for an input as the kind of value it should be. */
-export function readInput(field: InputField, given: unknown): unknown {
+function readInput(field: InputField, given: unknown): unknown {
   const value = given === undefined || given === "" ? field.value : given;
   if (value === undefined || value === "")
     return field.type === "string" || field.type === "text" ? "" : null;
@@ -336,7 +336,8 @@ export const handlers: Record<string, (work: Work) => Promise<unknown>> = {
   async evaluator(work) {
     const metrics = (
       (work.values.metrics as
-        { name?: string; description?: string; min?: number; max?: number }[] | undefined) ?? []
+        | { name?: string; description?: string; min?: number; max?: number }[]
+        | undefined) ?? []
     ).filter((metric) => metric.name?.trim());
     if (!metrics.length) throw new Error("It needs something to measure.");
     const content = text(work, "content");

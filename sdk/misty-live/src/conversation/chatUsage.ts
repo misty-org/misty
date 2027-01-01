@@ -73,7 +73,7 @@ export function formatCost(dollars: number): string {
   return `$${dollars.toFixed(2)}`;
 }
 
-export interface TurnStats {
+interface TurnStats {
   finished: number;
   stopped: number;
   lastMs?: number;

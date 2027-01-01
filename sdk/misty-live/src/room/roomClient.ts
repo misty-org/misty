@@ -1,6 +1,11 @@
 import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
-import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from "y-protocols/awareness";
+import {
+  Awareness,
+  applyAwarenessUpdate,
+  encodeAwarenessUpdate,
+  removeAwarenessStates,
+} from "y-protocols/awareness";
 import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
 import type { Unsubscribe } from "./types.js";
@@ -16,26 +21,34 @@ import {
 } from "./transport.js";
 import type { AvatarTone, Identity } from "./types.js";
 
-export const MESSAGE_SYNC = 0;
-export const MESSAGE_AWARENESS = 1;
-export const MESSAGE_QUERY_AWARENESS = 3;
+const MESSAGE_SYNC = 0;
+const MESSAGE_AWARENESS = 1;
+const MESSAGE_QUERY_AWARENESS = 3;
 
-export const IDENTITY_FIELD = "misty";
+const IDENTITY_FIELD = "misty";
 
 const STEADY_MS = 10_000;
 const FULL_BASE_MS = 15_000;
 const FULL_CAP_MS = 300_000;
 
-const TONES: ReadonlySet<string> = new Set(["red", "orange", "yellow", "green", "blue", "purple", "gray"]);
+const TONES: ReadonlySet<string> = new Set([
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "gray",
+]);
 
-export type RoomStatus = "connected" | "disconnected";
+type RoomStatus = "connected" | "disconnected";
 
-export interface SyncTap {
+interface SyncTap {
   incoming(message: Uint8Array): boolean;
   outgoing(update: Uint8Array, origin: unknown): boolean;
 }
 
-export interface RoomClientOptions {
+interface RoomClientOptions {
   transport: Transport;
   space: string;
   key: string;
@@ -44,7 +57,7 @@ export interface RoomClientOptions {
   doc?: Y.Doc;
 }
 
-export interface RoomClient {
+interface RoomClient {
   readonly key: string;
   readonly space: string;
   readonly doc: Y.Doc;
@@ -77,7 +90,8 @@ export function identityOf(state: unknown): Identity | null {
   const found = (state as Record<string, unknown>)[IDENTITY_FIELD];
   if (typeof found !== "object" || found === null) return null;
   const { user_id: userId, id, name, tone, agent } = found as Record<string, unknown>;
-  const who = typeof userId === "string" && userId ? userId : typeof id === "string" && id ? id : null;
+  const who =
+    typeof userId === "string" && userId ? userId : typeof id === "string" && id ? id : null;
   if (!who) return null;
   const identity: Identity = {
     user_id: who,
@@ -87,7 +101,10 @@ export function identityOf(state: unknown): Identity | null {
   if (typeof agent === "object" && agent !== null) {
     const { id: agentId, name: agentName } = agent as Record<string, unknown>;
     if (typeof agentId === "string" && agentId) {
-      identity.agent = { id: agentId, name: typeof agentName === "string" && agentName ? agentName : "Agent" };
+      identity.agent = {
+        id: agentId,
+        name: typeof agentName === "string" && agentName ? agentName : "Agent",
+      };
       identity.name = identity.agent.name;
     }
   }
@@ -95,7 +112,9 @@ export function identityOf(state: unknown): Identity | null {
 }
 
 export function stopOutdatedCheck(awareness: Awareness): void {
-  clearInterval((awareness as unknown as { _checkInterval?: ReturnType<typeof setInterval> })._checkInterval);
+  clearInterval(
+    (awareness as unknown as { _checkInterval?: ReturnType<typeof setInterval> })._checkInterval,
+  );
 }
 
 const frameOf = (write: (encoder: encoding.Encoder) => void): Uint8Array => {
@@ -106,11 +125,18 @@ const frameOf = (write: (encoder: encoding.Encoder) => void): Uint8Array => {
 
 const problemFor = (code: unknown, message: unknown): MistyError => {
   const said = typeof message === "string" && message ? message : "";
-  if (code === "read_only") return new MistyError("read_only", said || "You can see this room but not change it.");
+  if (code === "read_only")
+    return new MistyError("read_only", said || "You can see this room but not change it.");
   if (code === "too_large")
-    return new MistyError("too_large", said || "This room is bigger than the server takes, so changes here aren't being saved.");
+    return new MistyError(
+      "too_large",
+      said || "This room is bigger than the server takes, so changes here aren't being saved.",
+    );
   if (code === "too_large_warning")
-    return new MistyError("too_large_warning", said || "This room is close to the server's size limit.");
+    return new MistyError(
+      "too_large_warning",
+      said || "This room is close to the server's size limit.",
+    );
   return new MistyError("internal", said || "The room's server reported a problem.");
 };
 
@@ -250,7 +276,12 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
       if (message.status === "saved") size = "saved";
       else if (message.status === "blocked") {
         if (size !== "blocked")
-          problem(problemFor("too_large", "This room reached the server's size limit, so the latest changes weren't saved."));
+          problem(
+            problemFor(
+              "too_large",
+              "This room reached the server's size limit, so the latest changes weren't saved.",
+            ),
+          );
         size = "blocked";
       } else if (message.status === "warning") {
         if (size === "saved") problem(problemFor("too_large_warning", ""));
@@ -337,7 +368,9 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
     }
     if (code === CLOSE_CODES.full) {
       fulls += 1;
-      problem(new MistyError("stalled", "This room is full right now. Misty keeps trying to join it."));
+      problem(
+        new MistyError("stalled", "This room is full right now. Misty keeps trying to join it."),
+      );
       later(retryDelay(fulls, FULL_BASE_MS, FULL_CAP_MS));
       return;
     }
@@ -353,7 +386,13 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
     movedTo = undefined;
     reauth = false;
     conn = transport.open(
-      { space, key, options: wire, ...(url === undefined ? {} : { url }), ...(fresh ? { fresh } : {}) },
+      {
+        space,
+        key,
+        options: wire,
+        ...(url === undefined ? {} : { url }),
+        ...(fresh ? { fresh } : {}),
+      },
       {
         opened(said) {
           if (mine !== generation || destroyed) return;
@@ -435,7 +474,11 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
       const said = identityOf(awareness.getStates().get(clientId));
       if (said || clientId !== doc.clientID) return said;
       if (latest?.identity.id)
-        return { user_id: latest.identity.id, name: latest.identity.name, tone: options.identity?.tone ?? null };
+        return {
+          user_id: latest.identity.id,
+          name: latest.identity.name,
+          tone: options.identity?.tone ?? null,
+        };
       return options.identity ?? null;
     },
     onLost(listener) {
@@ -499,7 +542,8 @@ export function openRoomClient(options: RoomClientOptions): RoomClient {
     },
     close() {
       if (destroyed) return;
-      if (admitted && awareness.getLocalState() !== null) removeAwarenessStates(awareness, [doc.clientID], "local");
+      if (admitted && awareness.getLocalState() !== null)
+        removeAwarenessStates(awareness, [doc.clientID], "local");
       destroyed = true;
       clearTimeout(timer);
       timer = undefined;

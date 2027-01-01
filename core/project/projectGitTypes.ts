@@ -1,6 +1,6 @@
 // What Git on a project's computer says, in the words of the native side.
 
-export interface ProjectGitStatusEntry {
+interface ProjectGitStatusEntry {
   path: string;
   status: string;
   staged: boolean;
@@ -10,7 +10,7 @@ export interface ProjectGitStatusEntry {
 }
 
 /** The action Git is in the middle of. */
-export type ProjectGitUnfinished = "merge" | "rebase" | "cherry-pick" | "revert";
+type ProjectGitUnfinished = "merge" | "rebase" | "cherry-pick" | "revert";
 
 export interface ProjectGitStatusSnapshot {
   branch: string;
@@ -36,7 +36,7 @@ export interface ProjectGitCommitSummary {
   body: string;
 }
 
-export interface ProjectGitBranchInfo {
+interface ProjectGitBranchInfo {
   name: string;
   localName: string;
   remote: boolean;

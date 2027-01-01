@@ -4,9 +4,9 @@ import { useAgents } from "@/state/agentStore";
 import { useLive } from "@/state/live";
 import { useStore } from "@/state/store";
 
-export type MobileSyncState = "synced" | "syncing" | "offline_waiting" | "error";
+type MobileSyncState = "synced" | "syncing" | "offline_waiting" | "error";
 
-export interface MobileSyncSummary {
+interface MobileSyncSummary {
   state: MobileSyncState;
   label: string;
   pendingCount: number;
@@ -17,7 +17,7 @@ export interface MobileSyncSummary {
  * Computes worst-problem-first sync state from the phone's live connection, cached conversations,
  * pending message queue, and unsent local drafts.
  */
-export function useMobileSyncSummary(conversationId?: string): MobileSyncSummary {
+function useMobileSyncSummary(conversationId?: string): MobileSyncSummary {
   const liveState = useLive((s) => s.state);
   const conversations = useStore((s) => s.conversations);
   const storeProblem = useStore((s) => s.problem);

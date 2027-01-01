@@ -1,5 +1,5 @@
 /** What the background program puts into the JavaScript runtime before anything else. */
-export interface Native {
+interface Native {
   send(kind: string, id: number, body: string): void;
   /** The parts of an address as JSON, or nothing for one that can't be read. */
   urlParse(href: string, base?: string): string | undefined;

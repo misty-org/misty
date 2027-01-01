@@ -54,14 +54,14 @@ interface Run {
 }
 
 /** An open file. It reads the disk itself, together with what isn't saved yet. */
-export interface OpenFile {
+interface OpenFile {
   refresh(): Promise<unknown>;
   /** What the editor shows now. */
   text(): string | null | undefined;
 }
 
 /** What an app has open and can read. */
-export interface AgentEditsPort {
+interface AgentEditsPort {
   /** What files were before a run, from the computer it is on. `null` without a copy of them. */
   versions(run: AgentRun, paths: string[], ended: boolean): Promise<RunFiles | null>;
   /** What is in a file now, or nothing when that can't be told. */

@@ -1,5 +1,5 @@
 /** What a Misty link leads to. */
-export type MistyLink =
+type MistyLink =
   | { kind: "task"; spaceId: string; id: string }
   | { kind: "file"; spaceId: string; id: string }
   | {

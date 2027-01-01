@@ -23,7 +23,7 @@ export interface DomainSpec<TCtx = unknown> {
   actions: readonly DomainAction<TCtx>[];
 }
 
-export interface DomainToolDefinition {
+interface DomainToolDefinition {
   name: string;
   description: string;
   inputSchema: JsonSchema;
@@ -31,7 +31,7 @@ export interface DomainToolDefinition {
   actionSafety?: Record<string, ActionSafety>;
 }
 
-export interface ToolsListOptions {
+interface ToolsListOptions {
   readOnlyOnly?: boolean;
 }
 
@@ -59,7 +59,7 @@ export function jsonResult(value: unknown): ToolResult {
   return textResult(JSON.stringify(value, null, 2));
 }
 
-export function actionSafetyOf<TCtx>(action: DomainAction<TCtx>): ActionSafety {
+function actionSafetyOf<TCtx>(action: DomainAction<TCtx>): ActionSafety {
   if (action.safety) return action.safety;
   return action.readOnly ? "read" : "write";
 }
@@ -69,7 +69,8 @@ function matchesSchemaType(value: unknown, expected: string | string[]): boolean
   for (const t of types) {
     if (t === "null" && value === null) return true;
     if (t === "array" && Array.isArray(value)) return true;
-    if (t === "object" && typeof value === "object" && value !== null && !Array.isArray(value)) return true;
+    if (t === "object" && typeof value === "object" && value !== null && !Array.isArray(value))
+      return true;
     if (t === "integer" && typeof value === "number" && Number.isInteger(value)) return true;
     if (t === "number" && typeof value === "number" && Number.isFinite(value)) return true;
     if (t === "string" && typeof value === "string") return true;
@@ -162,7 +163,9 @@ export function createDomainRouter<TCtx = BaseToolContext>(
     actionIndex.set(domain.name, map);
   }
 
-  const buildHelpDefinition = (activeDomains: readonly DomainSpec<TCtx>[]): DomainToolDefinition => ({
+  const buildHelpDefinition = (
+    activeDomains: readonly DomainSpec<TCtx>[],
+  ): DomainToolDefinition => ({
     name: "help",
     description:
       "Inspect available Misty domains, their actions, safety tiers, and exact input schemas. Common actions can be called directly using the hints in each domain's description; call help for complex parameters.",
@@ -314,7 +317,10 @@ export function createDomainRouter<TCtx = BaseToolContext>(
       }
       const actionName = typeof input.action === "string" ? input.action.trim() : "";
       if (actionName && isPermanentlyDisallowed(name, actionName)) {
-        return textResult(`Action "${name}.${actionName}" is permanently disallowed by Misty.`, true);
+        return textResult(
+          `Action "${name}.${actionName}" is permanently disallowed by Misty.`,
+          true,
+        );
       }
       const action = actions.get(actionName);
       if (!action) {

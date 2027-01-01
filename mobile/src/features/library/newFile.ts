@@ -1,4 +1,4 @@
-import type { NewKind } from "../../web/boards/src/bridge";
+import type { NewKind } from "../../../web/boards/src/bridge";
 import { whiteboardText } from "@misty/core/files/whiteboardFile";
 import { useLibrary } from "@/state/libraryStore";
 import type { LibraryPlace } from "@/state/libraryTypes";

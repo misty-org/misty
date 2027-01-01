@@ -4,7 +4,7 @@ import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/** The sign-in engine in `packages/session`, through `engine/jni.c`. */
+/** The sign-in engine in `modules/session/engine/crate`, through `engine/jni.c`. */
 internal object Engine {
   private val waiting = ConcurrentHashMap<Long, (String) -> Unit>()
   private val last = AtomicLong()

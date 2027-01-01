@@ -9,7 +9,7 @@ export interface PlanStep {
 }
 
 /** A plan split where its steps are, so they can change while the rest stays as the agent wrote it. */
-export interface PlanSteps {
+interface PlanSteps {
   before: string;
   steps: PlanStep[];
   after: string;

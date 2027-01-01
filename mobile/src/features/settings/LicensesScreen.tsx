@@ -32,7 +32,7 @@ let read: Licenses | undefined;
 async function readLicenses() {
   if (read) return read;
   const { localUri } = await Asset.fromModule(
-    require("../../assets/licenses.json.txt"),
+    require("../../../assets/licenses.json.txt"),
   ).downloadAsync();
   if (!localUri) throw new Error("Could not read the bundled notices.");
   return (read = JSON.parse(await new File(localUri).text()) as Licenses);

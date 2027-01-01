@@ -8,7 +8,7 @@ export interface EngineModeOption {
   experimental?: boolean;
 }
 
-export type MistyModeId = "supervised" | "accept-edits" | "auto_judge" | "plan" | "full-access";
+type MistyModeId = "supervised" | "accept-edits" | "auto_judge" | "plan" | "full-access";
 
 const mistyMode: Record<
   EngineModeKind,

@@ -13,7 +13,7 @@ import { View } from "react-native";
 import { shortTime } from "./time";
 
 /** Something that was said, as it is searched. */
-export type FindEntry = { key: string; id: string; name: string; text: string; at?: number };
+type FindEntry = { key: string; id: string; name: string; text: string; at?: number };
 
 const around = 40;
 const most = 200;

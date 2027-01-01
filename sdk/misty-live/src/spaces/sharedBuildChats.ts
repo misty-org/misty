@@ -13,7 +13,7 @@ export const sharedBuildChatHereTopic = "shared_build_chat_here";
 /** How often someone who looks at a shared chat says that they still do. The server forgets them after 45 seconds. */
 export const sharedHereEveryMs = 20_000;
 
-export interface SharedBuildChatViewer {
+interface SharedBuildChatViewer {
   user_id: string;
   name: string;
   username: string;
@@ -58,7 +58,7 @@ export interface SharedBuildChatTurn {
   updated_at: string;
 }
 
-export interface SharedBuildChatTurnPage {
+interface SharedBuildChatTurnPage {
   chat: SharedBuildChatSummary;
   turns: SharedBuildChatTurn[];
   hasMore: boolean;

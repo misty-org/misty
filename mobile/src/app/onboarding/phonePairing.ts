@@ -9,10 +9,10 @@ import * as engine from "../../../modules/session";
 const PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PAIRING_CODE_LENGTH = 8;
 
-export type PairingErrorKind =
+type PairingErrorKind =
   "invalid_code" | "revoked" | "mismatch" | "refused" | "expired" | "network" | "other";
 
-export class PairingError extends Error {
+class PairingError extends Error {
   constructor(
     readonly kind: PairingErrorKind,
     message: string,

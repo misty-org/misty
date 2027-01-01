@@ -16,7 +16,7 @@ export function shareableRemote(raw: string): boolean {
   return !!path && !path.startsWith("-");
 }
 
-export function normalizeGithubRepo(raw: string): { url: string; suggestedName: string } | null {
+function normalizeGithubRepo(raw: string): { url: string; suggestedName: string } | null {
   const cleaned = raw
     .trim()
     .replace(/^https?:\/\/github\.com\//i, "")

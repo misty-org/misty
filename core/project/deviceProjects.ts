@@ -65,7 +65,7 @@ export interface OpenFolder {
   whole: boolean;
 }
 
-export interface DeviceProjectsPort {
+interface DeviceProjectsPort {
   request: HostTransport["request"];
   /** The computer's name, when this device knows it. */
   name: (deviceId: string) => string | undefined;

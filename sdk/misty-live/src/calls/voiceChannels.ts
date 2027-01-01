@@ -4,7 +4,7 @@ import { checkCallRoom } from "./callRoom";
 
 const JOIN_WAIT_MS = 5_000;
 
-export interface VoiceChannel {
+interface VoiceChannel {
   spaceId: string;
   channelId: string;
   name: string;

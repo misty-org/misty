@@ -4,7 +4,7 @@ import { wireList, wireOf } from "@misty/core/wireFields";
 /** The account event that says one of the owner's runs started, ended or was stopped. */
 export const runsTopic = "runs";
 
-export type OwnerRunState = "running" | "done" | "failed" | "stopped";
+type OwnerRunState = "running" | "done" | "failed" | "stopped";
 
 /** One agent turn or Bot job. A run another one started shares its limits and its Stop. */
 export interface OwnerRun {

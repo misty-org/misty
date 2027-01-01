@@ -3,10 +3,8 @@ import { GroupRow, RowGroup } from "@misty-ui/mobile";
 import { ShieldCheck } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { usePermissions } from "@/state/permissionStore";
-import { findPlaceRule, placeRuleSummary, type MatchedPlaceRule } from "./placeRules";
+import { findPlaceRule, placeRuleSummary } from "./placeRules";
 import { PlaceRuleSheet } from "./RuleRows";
-
-export { findPlaceRule, placeRuleSummary, type MatchedPlaceRule };
 
 /**
  * Inline row inside channel, team, or Library settings that opens place-level agent permissions.

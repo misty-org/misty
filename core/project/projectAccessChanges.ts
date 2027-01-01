@@ -18,21 +18,23 @@ export type ProjectItemChange =
 
 /** A receipt, or one for each moved item. */
 export type ProjectItemReceipt =
-  string | null | { revisions: (string | null)[]; error: string | null };
+  | string
+  | null
+  | { revisions: (string | null)[]; error: string | null };
 
-export interface ProjectFoundItem {
+interface ProjectFoundItem {
   path: string;
   relative: string;
   isDir: boolean;
 }
 
-export interface ProjectCopiedItem {
+interface ProjectCopiedItem {
   path: string;
   isDir: boolean;
 }
 
 /** What a repository's setup did in a new worktree. */
-export interface ProjectWorktreeSetUp {
+interface ProjectWorktreeSetUp {
   copiedFiles: string[];
   symlinkedFiles: string[];
   setupOutput: string | null;

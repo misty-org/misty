@@ -23,13 +23,13 @@ export interface WorkspaceContents {
 }
 
 /** One change to a text. Every place is in the text before any of the changes. */
-export interface TextEdit {
+interface TextEdit {
   at: number;
   remove: number;
   insert: string;
 }
 
-export interface FoundText {
+interface FoundText {
   path: string;
   line: number;
   column: number;

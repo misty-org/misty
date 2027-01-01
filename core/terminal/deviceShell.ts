@@ -5,14 +5,18 @@ import {
   hostTerminalResize,
   hostTransport,
 } from "@misty/agent-kit/host/hostRequests";
-import type { HostStreamHandle, HostTerminalInfo, TerminalStreamEvent } from "@misty/agent-kit/host/hostTypes";
+import type {
+  HostStreamHandle,
+  HostTerminalInfo,
+  TerminalStreamEvent,
+} from "@misty/agent-kit/host/hostTypes";
 
 /** A shell that runs on one of the owner's computers. This device only shows it and types into it. */
 export type DeviceShell = { computerId: string; id: string; folder: string };
 type Inventory = { scope: string; folders: string[]; terminals: HostTerminalInfo[] };
 
 /** Throws when this device may no longer use the computer. It is asked before and after every request. */
-export type ShellCheck = () => void;
+type ShellCheck = () => void;
 
 const validId = /^paired-[a-f0-9]{32}-[a-f0-9]{32}$/;
 export const shellEnded = "The shell ended on that computer.";
@@ -135,7 +139,7 @@ export async function closeShell({ computerId, id }: DeviceShell, check: ShellCh
 
 // Each data message is separately signed and the relay allows at most 6 KiB
 // of JSON per request. Keep Unicode code points intact, including on paste.
-export function* inputChunks(text: string) {
+function* inputChunks(text: string) {
   let bytes = 0;
   let chunk = "";
   const encoder = new TextEncoder();

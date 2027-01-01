@@ -8,7 +8,7 @@ export interface QuestionChoice {
 }
 
 /** By question text, which is how the agents know a question. */
-export type QuestionChoices = ReadonlyMap<string, QuestionChoice>;
+type QuestionChoices = ReadonlyMap<string, QuestionChoice>;
 
 export type EngineAnswers = Record<string, string | string[]>;
 

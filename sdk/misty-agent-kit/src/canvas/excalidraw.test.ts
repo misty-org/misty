@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from "y-protocols/awareness";
 import * as Y from "yjs";
-import type { Room } from "../room.js";
-import type { Identity } from "../types.js";
+import type { Room } from "@misty/live/room/room";
+import type { Identity } from "@misty/live/room/types";
 import { bindExcalidraw } from "./index.js";
 import type { ExcalidrawAPILike, ExcalidrawLibrary } from "./excalidraw.js";
 
@@ -34,7 +34,11 @@ class FakeAPI implements ExcalidrawAPILike<Shape, Image> {
   }
 
   updateScene(scene: never) {
-    const given = scene as { elements?: Shape[]; captureUpdate?: unknown; collaborators?: Map<string, Record<string, unknown>> };
+    const given = scene as {
+      elements?: Shape[];
+      captureUpdate?: unknown;
+      collaborators?: Map<string, Record<string, unknown>>;
+    };
     this.updates += 1;
     if (given.elements) {
       expect(given.captureUpdate).toBe(NEVER);
@@ -62,14 +66,21 @@ const library: ExcalidrawLibrary = {
 };
 
 const quiet = (awareness: Awareness) =>
-  clearInterval((awareness as unknown as { _checkInterval: ReturnType<typeof setInterval> })._checkInterval);
+  clearInterval(
+    (awareness as unknown as { _checkInterval: ReturnType<typeof setInterval> })._checkInterval,
+  );
 
 function board() {
   const people = new Map<number, Identity>();
   const doc = new Y.Doc();
   const awareness = new Awareness(doc);
   quiet(awareness);
-  const room = { id: "rm", doc, awareness, identity: (clientId: number) => people.get(clientId) ?? null } as unknown as Room;
+  const room = {
+    id: "rm",
+    doc,
+    awareness,
+    identity: (clientId: number) => people.get(clientId) ?? null,
+  } as unknown as Room;
   const otherDoc = new Y.Doc();
   const otherAwareness = new Awareness(otherDoc);
   quiet(otherAwareness);
@@ -77,11 +88,21 @@ function board() {
   doc.on("update", (update: Uint8Array, origin: unknown) => {
     if (origin !== "remote") Y.applyUpdate(otherDoc, update, "remote");
   });
-  const share = () => applyAwarenessUpdate(awareness, encodeAwarenessUpdate(otherAwareness, [otherDoc.clientID]), "remote");
+  const share = () =>
+    applyAwarenessUpdate(
+      awareness,
+      encodeAwarenessUpdate(otherAwareness, [otherDoc.clientID]),
+      "remote",
+    );
   return {
     room,
     people,
-    other: { doc: otherDoc, awareness: otherAwareness, elements: otherDoc.getMap<Shape>("elements"), files: otherDoc.getMap<Image>("files") },
+    other: {
+      doc: otherDoc,
+      awareness: otherAwareness,
+      elements: otherDoc.getMap<Shape>("elements"),
+      files: otherDoc.getMap<Image>("files"),
+    },
     share,
   };
 }
@@ -117,12 +138,16 @@ describe("bindExcalidraw", () => {
     const { room, other } = board();
     const api = new FakeAPI();
     const binding = bindExcalidraw(room, { api, excalidraw: library });
-    binding.local([{ id: "a", version: 1, x: 0 }], nothingSelected, { img: { id: "img", dataURL: "data:1" } });
+    binding.local([{ id: "a", version: 1, x: 0 }], nothingSelected, {
+      img: { id: "img", dataURL: "data:1" },
+    });
     expect(other.elements.get("a")).toEqual({ id: "a", version: 1, x: 0 });
     expect(other.files.get("img")).toEqual({ id: "img", dataURL: "data:1" });
     const updates: Uint8Array[] = [];
     room.doc.on("update", (update: Uint8Array) => updates.push(update));
-    binding.local([{ id: "a", version: 1, x: 0 }], nothingSelected, { img: { id: "img", dataURL: "data:1" } });
+    binding.local([{ id: "a", version: 1, x: 0 }], nothingSelected, {
+      img: { id: "img", dataURL: "data:1" },
+    });
     expect(updates).toEqual([]);
     binding.local([{ id: "a", version: 2, x: 5 }], nothingSelected, {});
     expect(other.elements.get("a")).toEqual({ id: "a", version: 2, x: 5 });
@@ -151,7 +176,12 @@ describe("bindExcalidraw", () => {
     other.elements.set("b", { id: "b", version: 1 });
     other.elements.set("a", { id: "a", version: 3, x: 7 });
     other.files.set("img", { id: "img", dataURL: "data:" });
-    expect(api.scene).toEqual(expect.arrayContaining([{ id: "b", version: 1 }, { id: "a", version: 3, x: 7 }]));
+    expect(api.scene).toEqual(
+      expect.arrayContaining([
+        { id: "b", version: 1 },
+        { id: "a", version: 3, x: 7 },
+      ]),
+    );
     expect(api.files).toEqual([{ id: "img", dataURL: "data:" }]);
     expect(onRemote).toHaveBeenCalledTimes(2);
     binding.local([{ id: "a", version: 3, x: 7 }], nothingSelected, {});
@@ -166,7 +196,11 @@ describe("bindExcalidraw", () => {
     people.set(other.doc.clientID, { user_id: "bo", name: "Bo", tone: "red" });
     const api = new FakeAPI();
     const binding = bindExcalidraw(room, { api, excalidraw: library });
-    other.awareness.setLocalState({ pointer: { x: 1, y: 2, tool: "pointer" }, button: "down", selected: { a: true } });
+    other.awareness.setLocalState({
+      pointer: { x: 1, y: 2, tool: "pointer" },
+      button: "down",
+      selected: { a: true },
+    });
     share();
     expect(api.collaborators!.get(String(other.doc.clientID))).toEqual({
       id: "bo",
@@ -178,7 +212,9 @@ describe("bindExcalidraw", () => {
     });
     other.awareness.setLocalState({ presence: { pointer: { x: 3, y: 4, tool: "laser" } } });
     share();
-    expect(api.collaborators!.get(String(other.doc.clientID))).toMatchObject({ pointer: { x: 3, y: 4, tool: "laser" } });
+    expect(api.collaborators!.get(String(other.doc.clientID))).toMatchObject({
+      pointer: { x: 3, y: 4, tool: "laser" },
+    });
     binding.destroy();
   });
 
@@ -204,11 +240,15 @@ describe("bindExcalidraw", () => {
     const changes: unknown[] = [];
     room.awareness.on("change", () => changes.push(1));
     binding.local([], { selectedElementIds: { a: true } }, {});
-    expect((room.awareness.getLocalState() as Record<string, unknown>).selected).toEqual({ a: true });
+    expect((room.awareness.getLocalState() as Record<string, unknown>).selected).toEqual({
+      a: true,
+    });
     binding.local([], { selectedElementIds: { a: true } }, {});
     expect(changes).toHaveLength(1);
     binding.local([], { selectedElementIds: { b: true } }, {});
-    expect((room.awareness.getLocalState() as Record<string, unknown>).selected).toEqual({ b: true });
+    expect((room.awareness.getLocalState() as Record<string, unknown>).selected).toEqual({
+      b: true,
+    });
     expect(api.updates).toBe(drawn);
     binding.destroy();
   });

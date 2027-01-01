@@ -18,7 +18,7 @@ import { LinkCards } from "./LinkCards";
 import { MessageFiles } from "./MessageFiles";
 import { clock } from "./time";
 
-export type MessageRowProps = {
+type MessageRowProps = {
   message: Message;
   grouped: boolean;
   /** Being answered or edited, or just jumped to. */
@@ -66,7 +66,7 @@ export const MessageRow = memo(function MessageRow({
     [bots, message.mentions],
   );
   const mentioned =
-    message.authorId !== me && message.mentions.some(({ id }) => id === me || myRoles.includes(id));
+    message.authorId !== me && message.mentions.some(({ id }) => id && (id === me || myRoles.includes(id)));
   const { reactions, sending } = message;
   const replies = inThread ? 0 : message.replies;
   const key = listOf(message);

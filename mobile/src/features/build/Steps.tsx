@@ -15,7 +15,7 @@ import * as Clipboard from "expo-clipboard";
 import { Copy } from "lucide-react-native";
 import { View } from "react-native";
 
-export type Thinking = { text: string; answering: boolean };
+type Thinking = { text: string; answering: boolean };
 
 /** What the agent thought, in one quiet line that opens to all of it. */
 export function ThinkingRow({ text, answering }: Thinking) {

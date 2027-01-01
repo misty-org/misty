@@ -60,7 +60,7 @@ export function failureLine(step: ProgressStep): string {
   return lines[lines.length - 1] ?? (step.stopped ? stoppedLines[step.stopped] : stepNotFinished);
 }
 
-export interface StepView {
+interface StepView {
   kind: ToolKind;
   /** What it did, such as "Edited", or didn't: "Failed editing". */
   verb: string;

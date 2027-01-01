@@ -4,6 +4,7 @@ import {
   toggledRole,
   type RoleAccess,
 } from "@misty/live/spaces/channelRoleAccess";
+import type { ChannelKind } from "@misty/live/spaces/conversationTypes";
 import {
   allowedModes,
   channelNameLimit,
@@ -95,7 +96,7 @@ function ChannelForm({
   id?: string;
   categoryId?: string;
   onCancel: () => void;
-  onSaved: (id: string, kind: "text" | "voice") => void;
+  onSaved: (id: string, kind: ChannelKind) => void;
 }) {
   const { space, roles, members, conversations, categories } = record;
   const channel = conversations.find((item) => item.id === id);

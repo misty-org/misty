@@ -13,7 +13,7 @@ export interface LiveSocket {
 
 export type LiveState = "off" | "connecting" | "connected" | "waiting";
 
-export interface LivePort {
+interface LivePort {
   /** The address of the server's API, such as `https://api.example.com/v1`. */
   base: () => string;
   /** Asks for a ticket that opens one connection, and says from which event on it should tell. */
@@ -25,7 +25,7 @@ export interface LivePort {
   waitAfter?: (reason: unknown) => number;
 }
 
-export interface LiveListeners {
+interface LiveListeners {
   onState?: (state: LiveState) => void;
   /** `replayed` is true for what happened while nobody listened. */
   onEvent: (event: SpaceEvent, replayed: boolean) => void;
@@ -37,7 +37,7 @@ export interface LiveListeners {
   onLost: () => void;
 }
 
-export interface LiveConnection {
+interface LiveConnection {
   start: () => void;
   stop: () => void;
   send: (message: Record<string, unknown>) => boolean;

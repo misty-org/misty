@@ -16,7 +16,7 @@ export function onAccountEvent(listener: (event: AccountEvent) => void): () => v
 /** Anything may have changed: the phone was away, or more happened than the server could tell. */
 export const isReset = (event: AccountEvent) => event.topic === "reset";
 
-export const tellAccountEvent = (event: AccountEvent) => listeners.forEach((listener) => listener(event));
+const tellAccountEvent = (event: AccountEvent) => listeners.forEach((listener) => listener(event));
 
 const WAIT_SECONDS = 25;
 const LONGEST_WAIT_MS = 15_000;

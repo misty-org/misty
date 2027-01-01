@@ -30,7 +30,7 @@ function writeNow(cacheKey: string) {
   }
 }
 
-export function flushKeptOnPhone() {
+function flushKeptOnPhone() {
   for (const cacheKey of [...pendingWrites.keys()]) writeNow(cacheKey);
 }
 

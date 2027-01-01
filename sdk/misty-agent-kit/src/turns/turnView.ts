@@ -11,7 +11,7 @@ import {
   type TurnItems,
 } from "./turnItems";
 
-export interface TurnRetry {
+interface TurnRetry {
   attempt: number;
   max?: number;
   message: string;

@@ -3,11 +3,9 @@ import {
   agentNoticesFromSeverities,
   deleteHostNotificationPreferences,
   fetchNotificationPreferences,
-  normalizeSeverityMap,
   resolveHostSeverities,
   saveNoticeFilter,
   saveNotificationPreferences,
-  severitiesFromAgentNotices,
   type AgentNotices,
   type DueReminder,
   withNoticeKind,
@@ -37,7 +35,7 @@ type NoticeState = {
   mutedSpaces: string[];
   /** Why the server doesn't know the latest of these. */
   problem?: string;
-  choose: (next: Partial<Pick<NoticeState, "spaces" | "agents" | "tasks" | "due">>) => void;
+  choose: (next: Partial<Pick<NoticeState, "spaces" | "tasks" | "due">>) => void;
   setKind: (kind: NoticeKind, on: boolean, hostDeviceId?: string) => void;
   clearHostOverride: (hostDeviceId: string) => void;
   loadPreferences: () => Promise<void>;
@@ -64,13 +62,7 @@ export const useNotices = create<NoticeState>()(
       due: "day_before",
       mutedSpaces: [],
       choose: (next) => {
-        if (next.agents !== undefined) {
-          const severities = severitiesFromAgentNotices(next.agents, get().severities);
-          set({ ...next, severities });
-          void saveNotificationPreferences(server, "", severities).catch(() => undefined);
-        } else {
-          set(next);
-        }
+        set(next);
         void get().save();
       },
       setKind: (kind, on, hostDeviceId) => {
@@ -144,27 +136,6 @@ export const useNotices = create<NoticeState>()(
         due,
         mutedSpaces,
       }),
-      merge: (persisted, current) => {
-        const raw = (persisted && typeof persisted === "object" ? persisted : {}) as Partial<NoticeState>;
-        const severities = raw.severities
-          ? normalizeSeverityMap(raw.severities, DEFAULT_PHONE_SEVERITIES)
-          : raw.agents
-            ? severitiesFromAgentNotices(raw.agents, DEFAULT_PHONE_SEVERITIES)
-            : { ...DEFAULT_PHONE_SEVERITIES };
-        const hostSeverities: Record<string, SeverityToggleMap> = {};
-        if (raw.hostSeverities && typeof raw.hostSeverities === "object") {
-          for (const [hostId, map] of Object.entries(raw.hostSeverities)) {
-            if (hostId) hostSeverities[hostId] = normalizeSeverityMap(map, severities);
-          }
-        }
-        return {
-          ...current,
-          ...raw,
-          severities,
-          hostSeverities,
-          agents: agentNoticesFromSeverities(severities),
-        };
-      },
     },
   ),
 );

@@ -37,10 +37,10 @@ useAccount.subscribe((state) => {
 export const currentUserId = () => useAccount.getState().account?.id ?? me;
 
 const request: SpaceRequest = (path, init) => server(path, init);
-export const chatApi = { ...createSpaceChatAPI(request), ...createSpaceConversationsAPI(request), ...createSpacePinsAPI(request) };
+const chatApi = { ...createSpaceChatAPI(request), ...createSpaceConversationsAPI(request), ...createSpacePinsAPI(request) };
 
 /** What goes with the words of a new message. */
-export type Sent = {
+type Sent = {
   replyTo?: string;
   threadOf?: string;
   attachments?: MessageAttachment[];
@@ -50,7 +50,7 @@ export type Sent = {
 };
 
 /** Who can be named in a chat, besides the people in it. */
-export type Roles = readonly { id: string; name: string }[];
+type Roles = readonly { id: string; name: string }[];
 
 type Store = {
   spaces: Space[];

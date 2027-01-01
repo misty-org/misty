@@ -8,7 +8,7 @@ import { useChats } from "@/state/chatStore";
 import { useTasks } from "@/state/taskStore";
 import type { PagesNavigation } from "@/app/shell/pages";
 
-export type Go = (navigation: PagesNavigation) => void;
+type Go = (navigation: PagesNavigation) => void;
 
 /** Something the phone's search found. */
 export type PhoneHit = FoundHit & {

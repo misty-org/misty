@@ -2,8 +2,8 @@ import type { Held } from "@misty/core/keys/heldKeys";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useColorScheme, useWindowDimensions } from "react-native";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/app/shell/PackedPage";
-import page from "../../assets/terminal/terminal.html";
-import type { TerminalPage, TerminalTold } from "../../web/terminal/src/bridge";
+import page from "../../../../assets/terminal/terminal.html";
+import type { TerminalPage, TerminalTold } from "../../../../web/terminal/src/bridge";
 
 export type TerminalViewHandle = Omit<TerminalPage, "open" | "look" | "write"> & { write(bytes: Uint8Array, reset: boolean): void };
 

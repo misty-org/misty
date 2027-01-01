@@ -48,7 +48,7 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
 const basePath = "/me/pages";
 const pagePath = (pageId: string) => `${basePath}/${encodeURIComponent(pageId)}`;
 
-export function ownerPageOf(value: unknown): OwnerPageRecord {
+function ownerPageOf(value: unknown): OwnerPageRecord {
   const raw = wireOf(value);
   return {
     ...(raw as OwnerPageRecord),

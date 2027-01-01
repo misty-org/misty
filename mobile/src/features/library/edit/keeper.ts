@@ -5,7 +5,7 @@ import { latest, useLibrary } from "@/state/libraryStore";
 import { keptFile } from "../contents";
 
 /** Writes the contents to an address, and says how large they are. */
-export type Write = (uri: string) => Promise<number>;
+type Write = (uri: string) => Promise<number>;
 
 export type Keeper = {
   /** Saves soon. Many changes in a row are saved once. */

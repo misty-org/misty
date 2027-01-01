@@ -8,19 +8,19 @@ import type {
   TrustedDeviceRecord,
 } from "./deviceTrustTypes";
 
-export interface DeviceRevocationRecord {
+interface DeviceRevocationRecord {
   device_id: string;
   revoked_by_device_id: string;
   signed_note: string;
   revoked_at: string;
 }
 
-export interface ConfirmDeviceInput {
+interface ConfirmDeviceInput {
   short_code?: string;
   signed_note: string;
 }
 
-export interface StartRecoveryInput {
+interface StartRecoveryInput {
   backup_code: string;
   device_id: string;
   name: string;
@@ -37,7 +37,7 @@ export interface RemoveDeviceInput {
   signed_note?: string;
 }
 
-export interface UpdateBotControlsInput {
+interface UpdateBotControlsInput {
   bot_to_bot_enabled?: boolean;
   global_daily_minutes_limit?: number;
 }

@@ -1,6 +1,6 @@
 import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
 
-export interface OwnerWorkspaceThread {
+interface OwnerWorkspaceThread {
   id: string;
   server_id: string;
   owner_user_id: string;

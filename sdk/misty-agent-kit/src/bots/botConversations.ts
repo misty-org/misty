@@ -5,7 +5,7 @@ import { makeBotId } from "./botRecords";
 /** The account event that says one of the owner's conversations with a Bot changed. */
 export const botConversationTopic = "bot_conversations";
 
-export type BotConversationState = "idle" | "working" | "waiting" | "failed";
+type BotConversationState = "idle" | "working" | "waiting" | "failed";
 
 /**
  * What the owner and a Bot talk about. A Bot has one chat, the thread its record names, and one more for each group it is

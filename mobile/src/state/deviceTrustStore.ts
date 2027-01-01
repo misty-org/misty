@@ -28,7 +28,7 @@ import { currentApiBase, server, ServerError } from "./server";
 
 export const deviceTrustApi = createDeviceTrustApi(server);
 
-export type CurrentDeviceConfirmationState = {
+type CurrentDeviceConfirmationState = {
   confirmed: boolean;
   confirmation: DeviceConfirmationRequest | null;
   shortCode: string | null;

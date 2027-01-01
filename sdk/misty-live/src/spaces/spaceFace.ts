@@ -1,5 +1,5 @@
 const tones = ["blue", "teal", "violet", "orange", "pink", "green", "amber", "red"] as const;
-export type SpaceTone = (typeof tones)[number];
+type SpaceTone = (typeof tones)[number];
 
 /** The color a Space without a picture always has. */
 export function spaceTone(id: string): SpaceTone {

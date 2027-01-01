@@ -1,5 +1,5 @@
 /** The scripts of a project's `misty.json`, with the version of the file they were read from. */
-export interface RepoScriptSummary {
+interface RepoScriptSummary {
   sourceFile?: string | null;
   sha256?: string | null;
   scripts?: { setup?: string | null; dev?: string | null; settle?: string | null };

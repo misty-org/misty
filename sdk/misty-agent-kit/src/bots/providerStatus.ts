@@ -13,14 +13,14 @@ export const BOT_PROVIDERS = [
 export const providerName = (id: string): string =>
   BOT_PROVIDERS.find((provider) => provider.id === id)?.name ?? engineName(id);
 
-export interface ProviderState {
+interface ProviderState {
   label: string;
   tone?: "green" | "amber" | "red";
   /** The agent can't start until its owner does something on that computer. */
   blocked: boolean;
 }
 
-export function providerState(status: HostProviderStatus): ProviderState {
+function providerState(status: HostProviderStatus): ProviderState {
   if (!status.installed) return { label: "Not installed", tone: "red", blocked: true };
   switch (status.authState) {
     case "signed_in":

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { callAPI, type CallConfig } from "./callApi";
 
-export type CallPlace = {
+type CallPlace = {
   kind: "voice";
   spaceId: string;
   channelId: string;
@@ -9,7 +9,7 @@ export type CallPlace = {
   chatPath?: string;
 };
 
-export type CallPrefetch = { token: string; url: string; max_video_height?: number };
+type CallPrefetch = { token: string; url: string; max_video_height?: number };
 
 export interface ActiveCall {
   place: CallPlace;

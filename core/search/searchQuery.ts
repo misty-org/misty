@@ -5,7 +5,7 @@ export interface SearchQuery {
   kind?: SearchKind;
 }
 
-export const prefixes: Record<string, SearchKind> = {
+const prefixes: Record<string, SearchKind> = {
   "/": "commands",
   ">": "commands",
   "#": "space",
@@ -13,7 +13,7 @@ export const prefixes: Record<string, SearchKind> = {
   "~": "files",
 };
 
-export const jumpPrefix = "w:";
+const jumpPrefix = "w:";
 export function readQuery(raw: string, workbench = false): SearchQuery {
   const typed = raw.trimStart();
   if (workbench && typed.startsWith(jumpPrefix))
@@ -21,6 +21,7 @@ export function readQuery(raw: string, workbench = false): SearchQuery {
   const first = typed[0];
   const narrowed = first ? prefixes[first] : undefined;
   if (narrowed) return { text: typed.slice(1).trim(), kind: narrowed };
-  if (first === "@") return { text: typed.slice(1).trim(), kind: workbench ? "workspaces" : "chats" };
+  if (first === "@")
+    return { text: typed.slice(1).trim(), kind: workbench ? "workspaces" : "chats" };
   return { text: typed.trim() };
 }

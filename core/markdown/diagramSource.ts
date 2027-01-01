@@ -22,7 +22,7 @@ const fetches = [
   fetchingAttribute,
 ];
 
-export interface DiagramSource {
+interface DiagramSource {
   /** What to draw, without the settings it brought. Undefined when it would load something. */
   code?: string;
   title?: string;

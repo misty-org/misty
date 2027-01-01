@@ -8,14 +8,14 @@ import { me, useChats } from "@/state/chatStore";
 import { useLibrary } from "@/state/libraryStore";
 import { joinRoom, type RoomLink } from "@/state/roomSocket";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/app/shell/PackedPage";
-import page from "../../assets/boards/boards.html";
+import page from "../../../assets/boards/boards.html";
 import type {
   Listed,
   NewKind,
   Opening,
   RoomHeard,
   Told,
-} from "../../web/boards/src/bridge";
+} from "../../../web/boards/src/bridge";
 import { useEditFrame } from "./edit/frame";
 import type { Keeper } from "./edit/keeper";
 

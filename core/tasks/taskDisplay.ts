@@ -135,7 +135,7 @@ export const sortFields: { value: TaskSortField; label: string }[] = [
 ];
 
 /** What a list is sorted by, inside a sentence. */
-export const sortWords: Record<Exclude<TaskSortField, "manual">, string> = {
+const sortWords: Record<Exclude<TaskSortField, "manual">, string> = {
   status: "status",
   priority: "priority",
   assignee: "assignee",
@@ -181,7 +181,7 @@ export const weekStarts: { value: WeekStart; label: string }[] = [
   { value: 6, label: "Saturday" },
 ];
 
-export interface TeamView {
+interface TeamView {
   id: string;
   name: string;
   layout: TaskLayout;
@@ -192,7 +192,7 @@ export interface TeamViews {
   activeId: string;
 }
 
-export type BuiltInViewId = "mine" | "created" | "active" | "backlog" | "all";
+type BuiltInViewId = "mine" | "created" | "active" | "backlog" | "all";
 
 /** The views every list of tasks starts with. They can be laid out, but not renamed or deleted. */
 export const builtInViews: readonly (TeamView & { id: BuiltInViewId })[] = [

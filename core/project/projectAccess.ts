@@ -25,7 +25,7 @@ export type ProjectTarget =
   | { kind: "device"; account: string; deviceId: string; root: string }
   | { kind: "ssh"; account: string; remote: string; root: string };
 
-export interface ProjectDirEntry {
+interface ProjectDirEntry {
   name: string;
   isDir: boolean;
   size: number;
@@ -34,7 +34,7 @@ export interface ProjectDirEntry {
   mutationRevision?: string;
 }
 
-export interface ProjectFileContent {
+interface ProjectFileContent {
   kind: "text" | "image" | "binary";
   text?: string | null;
   size: number;
@@ -43,7 +43,7 @@ export interface ProjectFileContent {
   revision?: string;
 }
 
-export interface ProjectIndexEntry {
+interface ProjectIndexEntry {
   rel: string;
   name: string;
   isDir: boolean;
@@ -57,7 +57,7 @@ export interface ProjectSearchOptions {
   exclude?: string;
 }
 
-export interface ProjectSearchHit {
+interface ProjectSearchHit {
   path: string;
   line: number;
   text: string;
@@ -65,7 +65,7 @@ export interface ProjectSearchHit {
   highlight?: [number, number];
 }
 
-export interface ProjectBytes {
+interface ProjectBytes {
   base64: string;
   size: number;
   /** Changes when the file does. */
@@ -184,10 +184,7 @@ function expectKind<K extends ProjectResponse["kind"]>(
 }
 
 /** Does one request on the computer that has the project. */
-export type ProjectCall = (
-  target: ProjectTarget,
-  request: ProjectRequest,
-) => Promise<ProjectResponse>;
+type ProjectCall = (target: ProjectTarget, request: ProjectRequest) => Promise<ProjectResponse>;
 
 /** Every request about one project, through whatever reaches its computer. */
 export function createProjectClient(target: ProjectTarget, call: ProjectCall) {

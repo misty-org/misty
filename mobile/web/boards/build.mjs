@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { pack } from "./pack.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const fonts = path.resolve(here, "../../node_modules/@excalidraw/excalidraw/dist/prod");
+const fonts = path.resolve(here, "../../../node_modules/@excalidraw/excalidraw/dist/prod");
 
 /** Excalidraw asks for its fonts by address. Here they are part of the page. Its Chinese one is 12 MB, so the phone's own is used. */
 const packedFonts = {

@@ -2,7 +2,7 @@ import { openRoomMessage, roomAddressIn, roomCloses, roomSocketUrl, type RoomOpt
 import { currentApiBase, server, ServerError } from "./server";
 
 /** What a file's live room says. It is over after `closed`. */
-export type RoomEvents = {
+type RoomEvents = {
   /** The room let this phone in, and says as what. */
   opened: (message: Record<string, unknown>) => void;
   text: (message: Record<string, unknown>) => void;

@@ -21,7 +21,7 @@ type Read<T> = { value?: T; loading?: boolean; problem?: string; at?: number };
 type Choice = { model?: string; effort?: string; mode?: string };
 type Offered = Omit<AgentOptions, "chosen">;
 
-export type PhoneDraftMeta = {
+type PhoneDraftMeta = {
   draftKey: string;
   targetKind: DraftTargetKind;
   targetId: string;

@@ -24,7 +24,3 @@ export function parseBotWorkspaceId(id?: string | null): string | null {
   const botId = id.slice(4).trim();
   return botId.length > 0 ? botId : null;
 }
-
-/** Why a Bot can't work in the folder that was typed, or undefined when it can. */
-export const folderProblem = (folder: string) =>
-  folder.trim().split(/[\\/]/).includes("..") ? 'The folder must not contain "..".' : undefined;

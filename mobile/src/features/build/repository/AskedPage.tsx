@@ -17,7 +17,7 @@ export function useWorkspace(id: string) {
   };
 }
 
-export type AskedPageProps<Answer> = {
+type AskedPageProps<Answer> = {
   title: string;
   line?: string;
   onBack: () => void;

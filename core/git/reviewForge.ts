@@ -31,11 +31,11 @@ export interface ViewedPage {
   files: Record<string, boolean>;
   next: string | null;
 }
-export type TrackerListState = "open" | "closed" | "merged" | "all";
-export type GitLabThread = PullRequestThread & { revision: string };
+type TrackerListState = "open" | "closed" | "merged" | "all";
+type GitLabThread = PullRequestThread & { revision: string };
 
 /** Runs one of the project commands on the computer that has the project. */
-export type RunForge = <Answer>(command: string, args: Record<string, unknown>) => Promise<Answer>;
+type RunForge = <Answer>(command: string, args: Record<string, unknown>) => Promise<Answer>;
 
 /** What a review asks. The desktop asks itself, and the phone asks the computer that has the project. */
 export const reviewForge = (run: RunForge) => ({

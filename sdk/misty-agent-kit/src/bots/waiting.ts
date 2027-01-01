@@ -6,7 +6,7 @@ import { botQuestionOf } from "./botWire";
 /** The account event that says something new waits for the owner, or no longer does. */
 export const waitingTopic = "waiting";
 
-export type WaitingKind = "question" | "sign_in" | "finished" | "failed";
+type WaitingKind = "question" | "sign_in" | "finished" | "failed";
 
 /** One thing across all Bots and agents that the owner should look at. */
 export interface WaitingItem {

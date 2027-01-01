@@ -1,15 +1,4 @@
-/** Legacy picker frequency used by compact schedule sheets. */
-export type ScheduleEvery = "hour" | "day" | "weekdays" | "week";
-
-export interface ScheduleTime {
-  every: ScheduleEvery;
-  hour: number;
-  minute: number;
-  /** For `week`: 0 is Sunday. */
-  day: number;
-}
-
-/** Full M9 friendly UI schedule representation supporting every N min/hr, daily, weekdays, day of month, or raw cron. */
+/** A schedule as the app shows it: every few minutes or hours, daily, on weekdays, on a day of the month, or raw cron. */
 export type FriendlySchedule =
   | { kind: "every_minutes"; interval: number }
   | { kind: "every_hours"; interval: number; minute: number }
@@ -18,7 +7,7 @@ export type FriendlySchedule =
   | { kind: "month_day"; dayOfMonth: number; hour: number; minute: number }
   | { kind: "raw"; cron: string };
 
-export interface ParsedCron {
+interface ParsedCron {
   normalized: string;
   minutes: number[];
   hours: number[];
@@ -29,8 +18,9 @@ export interface ParsedCron {
   dowRestricted: boolean;
 }
 
-export type CronValidationResult =
-  { valid: true; normalized: string; parsed: ParsedCron } | { valid: false; error: string };
+type CronValidationResult =
+  | { valid: true; normalized: string; parsed: ParsedCron }
+  | { valid: false; error: string };
 
 export const WEEK_DAYS = [
   "Sunday",
@@ -335,31 +325,6 @@ export function friendlyFromCron(expr: string): FriendlySchedule {
   }
 
   return { kind: "raw", cron: normalized };
-}
-
-export function cronOf({ every, hour, minute, day }: ScheduleTime): string {
-  if (every === "hour") return `${minute} * * * *`;
-  const days = every === "weekdays" ? "1-5" : every === "week" ? String(day) : "*";
-  return `${minute} ${hour} * * ${days}`;
-}
-
-const numberIn = (text: string | undefined, most: number) => {
-  const value = Number(text);
-  return text && /^\d{1,2}$/.test(text) && value <= most ? value : undefined;
-};
-
-/** Legacy helper reading simple picker presets, or null for richer schedules. */
-export function timeOfCron(cron: string): ScheduleTime | null {
-  const [minutes, hours, monthDay, month, weekDay, ...rest] = normalizeCron(cron).split(" ");
-  const minute = numberIn(minutes, 59);
-  if (minute === undefined || monthDay !== "*" || month !== "*" || rest.length) return null;
-  if (hours === "*") return weekDay === "*" ? { every: "hour", hour: 9, minute, day: 1 } : null;
-  const hour = numberIn(hours, 23);
-  if (hour === undefined) return null;
-  if (weekDay === "*") return { every: "day", hour, minute, day: 1 };
-  if (weekDay === "1-5") return { every: "weekdays", hour, minute, day: 1 };
-  const day = numberIn(weekDay, 7);
-  return day === undefined ? null : { every: "week", hour, minute, day: day % 7 };
 }
 
 const clock = (hour: number, minute: number) =>

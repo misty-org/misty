@@ -1,7 +1,7 @@
 export type At = "before" | "after";
 
 /** Several changes to one name, done from top to bottom. The computer's Files takes them as they are. */
-export interface Steps {
+interface Steps {
   find: string;
   replace: string;
   /** Tells capitals from small letters. */

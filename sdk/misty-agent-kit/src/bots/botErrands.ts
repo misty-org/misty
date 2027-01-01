@@ -16,11 +16,7 @@ function computerOf(bot: Bot): string {
   throw new Error(`${bot.name} has no computer. Choose one in its settings.`);
 }
 
-export const errandPrompt = (
-  kind: BotExchangeKind,
-  to: { id: string; name: string },
-  text: string,
-) =>
+const errandPrompt = (kind: BotExchangeKind, to: { id: string; name: string }, text: string) =>
   [
     kind === "ask"
       ? `Ask my Bot "${to.name}" (Bot ID ${to.id}) the question below with bots_ask, and tell me what it says.`

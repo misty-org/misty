@@ -30,13 +30,13 @@ const sharedAccessApi = createSharedWorkspaceAccessApi(ownerServer);
 export const sharedTurnSession = (turnId: string) => `shared-turn-${turnId}`;
 
 /** How long a teammate's typing indicator stays visible without a new heartbeat. */
-export const SHARED_TYPING_TTL_MS = 6_000;
+const SHARED_TYPING_TTL_MS = 6_000;
 
 export const sharedTypingKey = (workspaceId: string, chatId: string) => `${workspaceId}:${chatId}`;
 
 type Change = Parameters<typeof sharedApi.change>[2];
 
-export type SharedAskOptions = {
+type SharedAskOptions = {
   attachmentIds?: string[];
   replyToTurnId?: string;
 };

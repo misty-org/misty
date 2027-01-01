@@ -10,7 +10,7 @@ type GlobalAiCitationKind =
   | "agent"
   | "action";
 
-export interface GlobalAiCitation {
+interface GlobalAiCitation {
   id: string;
   title: string;
   href: string;
@@ -53,7 +53,7 @@ export interface MessageAuthor {
   avatarVersion?: number;
 }
 
-export interface FolderGrant {
+interface FolderGrant {
   id: string;
   path?: string;
   message: string;

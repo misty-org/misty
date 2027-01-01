@@ -16,16 +16,16 @@ import {
 } from "./quickOpenResultHeap";
 
 export const QUICK_OPEN_RESULT_LIMIT = 50;
-export const QUICK_OPEN_QUERY_MAX_BYTES = 2 * 1024;
+const QUICK_OPEN_QUERY_MAX_BYTES = 2 * 1024;
 
-export type QuickOpenIndexedFile = {
+type QuickOpenIndexedFile = {
   path: string;
   lowerPath: string;
   lowerFilename: string;
   inputIndex: number;
 };
 
-export function prepareQuickOpenFiles(files: readonly string[]): QuickOpenIndexedFile[] {
+function prepareQuickOpenFiles(files: readonly string[]): QuickOpenIndexedFile[] {
   return files.map((path, inputIndex) => prepareQuickOpenFile(path, inputIndex));
 }
 
@@ -67,7 +67,7 @@ export function rankQuickOpenFiles(
   return rankQuickOpenFilesWithTotalCount(query, files, limit).results;
 }
 
-export function rankQuickOpenFilesWithTotalCount(
+function rankQuickOpenFilesWithTotalCount(
   query: string,
   files: readonly QuickOpenIndexedFile[],
   limit = QUICK_OPEN_RESULT_LIMIT,
@@ -106,7 +106,11 @@ function narrowsQuickOpenQuery(
 
 type QuickOpenQueryTerm = { text: string; withoutSeparators: string | undefined };
 
-import { NON_ASCII, composeQuickOpenText, lowerQuickOpenText } from "@misty/core/text/composedPathSearch";
+import {
+  NON_ASCII,
+  composeQuickOpenText,
+  lowerQuickOpenText,
+} from "@misty/core/text/composedPathSearch";
 export * from "@misty/core/text/composedPathSearch";
 
 function normalizeQuickOpenQuery(query: string): readonly QuickOpenQueryTerm[] {

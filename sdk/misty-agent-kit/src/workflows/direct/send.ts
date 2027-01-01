@@ -3,7 +3,7 @@ import type { Host } from "../host.ts";
 export type Params = Record<string, unknown>;
 type Json = Record<string, unknown>;
 
-export interface Sent {
+interface Sent {
   method?: string;
   token?: string;
   headers?: Record<string, string>;
@@ -14,7 +14,7 @@ export interface Sent {
   text?: string;
 }
 
-export interface Answer {
+interface Answer {
   status: number;
   headers: Record<string, string>;
   bytes: Uint8Array;
@@ -27,7 +27,7 @@ export interface FileValue {
   bytes: Uint8Array;
 }
 
-export const fromBase64 = (text: string) =>
+const fromBase64 = (text: string) =>
   Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "")), (char) =>
     char.charCodeAt(0),
   );

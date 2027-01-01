@@ -54,7 +54,7 @@ export function useStableOrder(people: CallPerson[], focused: boolean): CallPers
 }
 
 /** What fills the stage: someone picked, a screen being watched, or the offer to watch one. */
-export interface StageFocus {
+interface StageFocus {
   kind: "person" | "screen" | "offer";
   person: CallPerson;
 }

@@ -34,7 +34,7 @@ const markers = {
   check: /^(\s*)[-*+] \[[ xX]\] /,
   quote: /^()> ?/,
 };
-export type LineMark = keyof typeof markers;
+type LineMark = keyof typeof markers;
 const anyMark = /^(\s*)(?:[-*+] \[[ xX]\] |[-*+] |\d+[.)] |> ?|#{1,6} )/;
 
 function onLines({ text, start, end }: Written, change: (line: string, index: number, lines: readonly string[]) => string): Written {

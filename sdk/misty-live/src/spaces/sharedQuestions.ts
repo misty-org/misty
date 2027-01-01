@@ -63,7 +63,7 @@ export function isPlainSharedQuestion(item: Item): item is ItemOf<"input_request
 }
 
 /** Finds a recorded question answer for `requestId` on a shared turn. */
-export function questionAnswerOf(
+function questionAnswerOf(
   turn: SharedTurn | undefined,
   requestId: string,
 ): SharedQuestionAnswer | undefined {

@@ -6,7 +6,7 @@ import {
 import type { GlobalAiConversation } from "./conversationTypes";
 import { turnIsOver, type ConversationTurn } from "./savedTurns";
 
-export interface TurnsConversationInput<T extends ConversationTurn> {
+interface TurnsConversationInput<T extends ConversationTurn> {
   conversationId: string;
   title: string;
   viewer: { id: string; name: string };
@@ -14,7 +14,7 @@ export interface TurnsConversationInput<T extends ConversationTurn> {
   turns: readonly T[];
 }
 
-export interface TurnsConversation<T extends ConversationTurn> {
+interface TurnsConversation<T extends ConversationTurn> {
   perTurn: { turn: T; result: StructuredTranscriptResult }[];
   conversation: GlobalAiConversation | undefined;
   approvals: StructuredApprovalRecord[];

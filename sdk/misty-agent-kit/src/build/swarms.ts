@@ -5,7 +5,7 @@ import { askBuild } from "./buildRequests";
 /** The chat that plans has this name wherever one of a swarm's chats is named. */
 export const COORDINATOR = "coordinator";
 
-export type SwarmState = "running" | "paused" | "stopped" | "finished" | "apart";
+type SwarmState = "running" | "paused" | "stopped" | "finished" | "apart";
 
 export type SwarmPartState =
   /** Waits for the parts it depends on. */
@@ -65,7 +65,7 @@ export type SwarmBrief = {
 };
 
 /** A chat of a swarm: its conversation, its part and how that stands. */
-export type SwarmChat = [conversation: string, part: string, state: SwarmPartState];
+type SwarmChat = [conversation: string, part: string, state: SwarmPartState];
 
 export type ListedSwarm = SwarmBrief & { chats: SwarmChat[] };
 
@@ -118,14 +118,14 @@ export type SwarmDetails = SwarmBrief & {
   plan: SwarmPart[];
 };
 
-export type SwarmReport = {
+type SwarmReport = {
   outcome: "done" | "blocked";
   summary: string;
   not_checked: string;
   at: number;
 };
 
-export type SwarmPartDetails = SwarmPart & {
+type SwarmPartDetails = SwarmPart & {
   work: string;
   /** One on each line: the files only it changes, and the ones it changed that aren't its own. */
   files: string;

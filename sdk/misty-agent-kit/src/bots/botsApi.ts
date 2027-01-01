@@ -14,7 +14,7 @@ export const botTopic = "bot";
 
 export type ServerBot = SignedBotRecord;
 
-export interface SignedBotCardPayload {
+interface SignedBotCardPayload {
   usual_space_id?: string | null;
   permission_mode?: BotPermissionMode;
   daily_minutes_limit?: number;
@@ -52,7 +52,7 @@ const put = (body: unknown) => ({ method: "PUT", body: JSON.stringify(body) });
 const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
 /** Gives each Bot that has no face one of its own, the oldest first, so it is the same on every device. */
-export function withOwnFaces(bots: readonly ServerBot[]): ServerBot[] {
+function withOwnFaces(bots: readonly ServerBot[]): ServerBot[] {
   const taken = bots.filter((bot) => !bot.archived_at && bot.avatar).map((bot) => bot.avatar);
   const faces = new Map<string, string>();
   const oldest = (a: ServerBot, b: ServerBot) =>
@@ -209,7 +209,7 @@ export const recordOfServerBot = (
   };
 };
 
-export type OwnerBotMentionStatus = "pending" | "draft_ready" | "published" | "dismissed";
+type OwnerBotMentionStatus = "pending" | "draft_ready" | "published" | "dismissed";
 
 /** Someone's message in a Space that named the owner's Bot. Its reply is private until the owner publishes it. */
 export interface OwnerBotMention {

@@ -1,6 +1,11 @@
 import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
-import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from "y-protocols/awareness";
+import {
+  Awareness,
+  applyAwarenessUpdate,
+  encodeAwarenessUpdate,
+  removeAwarenessStates,
+} from "y-protocols/awareness";
 import * as Y from "yjs";
 import type { Unsubscribe } from "./types.js";
 import { MistyError, safely } from "./errors.js";
@@ -12,17 +17,17 @@ const MSG_AWARENESS = 1;
 const MSG_AWARENESS_QUERY = 3;
 const COMPACT_EVERY = 50;
 
-export interface OtEnvelope<TOp> {
+interface OtEnvelope<TOp> {
   baseRev: number;
   participant: string;
   op: TOp;
 }
 
-export interface OtTransform<TOp> {
+interface OtTransform<TOp> {
   transform(incoming: TOp, against: TOp): TOp;
 }
 
-export interface OtRoomOptions<TOp> {
+interface OtRoomOptions<TOp> {
   transport: Transport;
   space: string;
   fileId: string;
@@ -268,7 +273,12 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
         isWriter = msg.writer === true;
         break;
       case "error":
-        emitError(new MistyError(msg.code === "read_only" ? "read_only" : "internal", String(msg.message ?? "Room error")));
+        emitError(
+          new MistyError(
+            msg.code === "read_only" ? "read_only" : "internal",
+            String(msg.message ?? "Room error"),
+          ),
+        );
         if (inflight) {
           const failed = inflight;
           inflight = null;
@@ -347,7 +357,12 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
       }
       awareness.setLocalState({
         presence,
-        ...(options.agent ? { agent: options.agent.id, agent_identity: { id: options.agent.id, name: options.agent.name } } : {}),
+        ...(options.agent
+          ? {
+              agent: options.agent.id,
+              agent_identity: { id: options.agent.id, name: options.agent.name },
+            }
+          : {}),
       });
     },
     peers() {

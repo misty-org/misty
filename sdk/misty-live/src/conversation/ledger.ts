@@ -1,6 +1,6 @@
 type LedgerState = "pending" | "done" | "failed" | "blocked" | "skipped";
 
-export interface LedgerRow {
+interface LedgerRow {
   id: string;
   requirement: string;
   state: LedgerState;

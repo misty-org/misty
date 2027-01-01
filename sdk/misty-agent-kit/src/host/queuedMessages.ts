@@ -25,7 +25,7 @@ export interface MessageRequest {
 }
 
 /** A message to a Bot. Its engine, model and instructions come from its signed card, never from the message. */
-export interface BotMessageRequest {
+interface BotMessageRequest {
   /** The conversation. */
   session: string;
   bot_id: string;

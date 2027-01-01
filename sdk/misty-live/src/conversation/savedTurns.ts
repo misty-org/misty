@@ -1,4 +1,7 @@
-import type { StructuredRunDescriptor, StructuredRunEvent } from "@misty/agent-kit/bots/structuredTranscript";
+import type {
+  StructuredRunDescriptor,
+  StructuredRunEvent,
+} from "@misty/agent-kit/bots/structuredTranscript";
 import { itemEvent, usageEvent } from "@misty/agent-kit/turns/recordedItems";
 
 export type TurnStatus = "running" | "needs_you" | "completed" | "failed" | "canceled";
@@ -33,7 +36,7 @@ const stepOf = ({ kind, payload }: StructuredRunEvent) =>
         : undefined;
 
 /** Joins streamed text and keeps only the last report of each step, so a long turn stays small. */
-export function compactEvents(events: readonly StructuredRunEvent[]): StructuredRunEvent[] {
+function compactEvents(events: readonly StructuredRunEvent[]): StructuredRunEvent[] {
   const kept: StructuredRunEvent[] = [];
   const steps = new Map<unknown, number>();
   for (const event of events) {
@@ -105,7 +108,7 @@ export function withSavedTurns<T extends ConversationTurn>(
 }
 
 /** What a turn's last event says when its computer stopped before the agent finished. */
-export const interruptedReason = "interrupted";
+const interruptedReason = "interrupted";
 
 /** Ends a turn whose computer stopped before the agent finished. */
 export function interruptedTurn(turn: ConversationTurn, at: string): ConversationTurn {

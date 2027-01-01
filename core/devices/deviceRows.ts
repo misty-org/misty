@@ -64,15 +64,14 @@ const LOCKS = {
   windows: "windows_trial",
 } as const;
 
-export function devicePlatform(platform: string | undefined): DevicePlatform {
+function devicePlatform(platform: string | undefined): DevicePlatform {
   const lower = (platform ?? "").trim().toLowerCase();
   return PLATFORMS[lower] ?? (lower === "mobile" || lower === "phone" ? "ios" : "linux");
 }
 
 function capabilitiesOf(row: DeviceCapabilitiesRow, platform: DevicePlatform): DeviceCapabilities {
   const fallbackLock = platform === "ios" || platform === "android" ? "none" : LOCKS[platform];
-  const commandLock =
-    row.command_lock ?? (row.command_lock_support ? fallbackLock : "none");
+  const commandLock = row.command_lock ?? (row.command_lock_support ? fallbackLock : "none");
   return {
     ...(typeof row.schema_version === "number" ? { schema_version: row.schema_version } : {}),
     ...(typeof row.updated_at_ms === "number" ? { updated_at_ms: row.updated_at_ms } : {}),

@@ -1,6 +1,6 @@
 import type { Block, Condition, Field } from "./types.ts";
 
-export function meets(condition: Condition | undefined, values: Record<string, unknown>): boolean {
+function meets(condition: Condition | undefined, values: Record<string, unknown>): boolean {
   if (!condition) return true;
   const have = values[condition.field] ?? null;
   const wanted = condition.value;
@@ -25,7 +25,7 @@ export function isRequired(field: Field, values: Record<string, unknown>): boole
     : Boolean(field.required);
 }
 
-export function isEmpty(value: unknown): boolean {
+function isEmpty(value: unknown): boolean {
   if (value === undefined || value === null) return true;
   if (typeof value === "string") return !value.trim();
   return Array.isArray(value) && value.length === 0;

@@ -1,4 +1,4 @@
-export type Modifier = "meta" | "ctrl" | "alt" | "shift";
+type Modifier = "meta" | "ctrl" | "alt" | "shift";
 
 /** The modifier keys held down on a phone's key bar. `once` lasts for one key, and `kept` until it is tapped again. */
 export type Held = Partial<Record<Modifier, "once" | "kept">>;

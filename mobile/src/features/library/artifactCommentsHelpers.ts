@@ -2,10 +2,10 @@ import type { Person } from "@/state/chatTypes";
 import type { LibraryFile } from "@/state/libraryTypes";
 import { shownWith } from "./kinds";
 
-export type CommentStatus = "open" | "resolved";
+type CommentStatus = "open" | "resolved";
 export type CommentFilter = "open" | "resolved" | "all";
 
-export interface ArtifactCommentAnchor {
+interface ArtifactCommentAnchor {
   kind?: string;
   quote?: string;
   sheet?: string;

@@ -31,7 +31,7 @@ export interface CalendarRangeResponse {
   assigned_tasks: CalendarAssignedTask[];
 }
 
-export interface CalendarAvailabilitySlot {
+interface CalendarAvailabilitySlot {
   start_at: string;
   end_at: string;
   minutes: number;
@@ -87,13 +87,13 @@ export interface UpdateCalendarEventInput {
   revision: number;
 }
 
-export interface CalendarEventWriteResult {
+interface CalendarEventWriteResult {
   event: CalendarEventRecord;
   applied: boolean;
   suggested_change?: CalendarChangeRecord | null;
 }
 
-export function calendarEventOf(value: unknown): CalendarEventRecord {
+function calendarEventOf(value: unknown): CalendarEventRecord {
   const raw = wireOf(value);
   return {
     ...(raw as CalendarEventRecord),
@@ -125,7 +125,7 @@ export function calendarEventOf(value: unknown): CalendarEventRecord {
   };
 }
 
-export function calendarChangeOf(value: unknown): CalendarChangeRecord {
+function calendarChangeOf(value: unknown): CalendarChangeRecord {
   const raw = wireOf(value);
   return {
     ...(raw as CalendarChangeRecord),

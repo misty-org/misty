@@ -9,7 +9,7 @@ export type ErrorCode =
   | "internal"
   | RoomProblemCode;
 
-export type RoomProblemCode =
+type RoomProblemCode =
   | "too_large"
   | "too_large_warning"
   | "stalled"
@@ -24,7 +24,7 @@ export interface RoomWireOptions {
   mode?: "yjs" | "oplog";
 }
 
-export interface RoomPerson {
+interface RoomPerson {
   kind: "person" | "integration";
   id: string;
   name: string;

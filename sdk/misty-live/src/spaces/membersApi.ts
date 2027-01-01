@@ -2,7 +2,7 @@ import type { SpaceMember } from "./memberTypes";
 import type { SpaceRequest } from "./spaceRequest";
 import type { SpaceInvitation } from "./spaceTypes";
 
-export interface SpaceMembersList {
+interface SpaceMembersList {
   members: SpaceMember[];
 }
 

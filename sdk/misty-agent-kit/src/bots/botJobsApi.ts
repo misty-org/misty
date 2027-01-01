@@ -24,7 +24,7 @@ export interface BotAuditLogEntry {
   created_at: string;
 }
 
-export interface CreateBotJobInput {
+interface CreateBotJobInput {
   id?: string;
   session_id: string;
   device_id: string;
@@ -38,7 +38,7 @@ export interface CreateBotJobInput {
   origin_bot_id?: string;
 }
 
-export interface UpdateBotJobInput {
+interface UpdateBotJobInput {
   state?: BotJobState;
   title?: string;
   plan?: string[];
@@ -54,14 +54,14 @@ export interface UpdateBotJobInput {
   stop_reason?: string;
 }
 
-export interface AnswerBotQuestionInput {
+interface AnswerBotQuestionInput {
   decision: Exclude<BotQuestionState, "pending">;
   device_id?: string;
   answer_signature?: string;
   signed_payload?: Record<string, unknown>;
 }
 
-export interface MoveQueueEntryInput {
+interface MoveQueueEntryInput {
   target_device_id: string;
   args: string;
   proof: string;
@@ -212,5 +212,3 @@ export function createBotJobsApi(request: ServerRequest) {
       ),
   };
 }
-
-export type BotJobsApi = ReturnType<typeof createBotJobsApi>;

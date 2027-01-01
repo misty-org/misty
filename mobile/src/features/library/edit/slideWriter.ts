@@ -19,7 +19,7 @@ type Chosen = { at?: number; node?: number; range?: { start: number; end: number
 
 // The engine counts whole characters, and a TextInput counts an emoji as two or more.
 const wide = /[\uD800-\uDBFF]/;
-export const toUnits = (text: string, count: number) => (wide.test(text) ? [...text].slice(0, count).join("").length : count);
+const toUnits = (text: string, count: number) => (wide.test(text) ? [...text].slice(0, count).join("").length : count);
 export const toCount = (text: string, units: number) => (wide.test(text) ? [...text.slice(0, units)].length : units);
 
 /** A line break inside a paragraph, as the engine and as the keyboard's field have it. */

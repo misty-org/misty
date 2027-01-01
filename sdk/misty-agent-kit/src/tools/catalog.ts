@@ -4,26 +4,26 @@ import { WINDOW_ACTIONS, type WindowAction } from "./windowActionsGenerated.js";
 
 export { WINDOW_ACTIONS, type WindowAction };
 
-export type ReadSensitivity = "public" | "private" | "outside";
-export type ActionHome = "host" | "window" | "browser";
-export type ActionCallers = "both" | "chat_only" | "bot_only";
-export type ActionExecution =
+type ReadSensitivity = "public" | "private" | "outside";
+type ActionHome = "host" | "window" | "browser";
+type ActionCallers = "both" | "chat_only" | "bot_only";
+type ActionExecution =
   | "host_server"
   | "host_local"
   | "host_browser"
   | "window"
   | "desktop_app"
   | "disallowed";
-export type UndoKind = "none" | "reverse_action" | "earlier_version" | "trash";
-export type ResultAudience = "owner_only" | "space_members" | "external";
-export type FixedLimit = "none" | "always_ask" | "never_for_bots" | "never";
+type UndoKind = "none" | "reverse_action" | "earlier_version" | "trash";
+type ResultAudience = "owner_only" | "space_members" | "external";
+type FixedLimit = "none" | "always_ask" | "never_for_bots" | "never";
 
-export interface CatalogPermissionSpec {
+interface CatalogPermissionSpec {
   page: string;
   rule: string;
 }
 
-export interface CatalogActionSpec {
+interface CatalogActionSpec {
   id: string;
   domain: string;
   action: string;
@@ -49,7 +49,7 @@ export interface CatalogActionSpec {
   output_schema: Record<string, unknown>;
 }
 
-export interface ActionCatalogDocument {
+interface ActionCatalogDocument {
   version: number;
   valid_desktop_pages: readonly string[];
   writable_setting_allowlist: readonly string[];
@@ -96,7 +96,7 @@ export const PERMANENTLY_DISALLOWED_ACTIONS: ReadonlySet<string> = new Set([
     .map((spec) => `${spec.domain}.${spec.action}`),
 ]);
 
-export function getCatalogAction(domain: string, action: string): CatalogActionSpec | undefined {
+function getCatalogAction(domain: string, action: string): CatalogActionSpec | undefined {
   return byKey.get(`${domain}.${action}`);
 }
 
@@ -111,7 +111,7 @@ export function requireCatalogAction(domain: string, action: string): CatalogAct
   return spec;
 }
 
-export function getCatalogDomainActions(domain: string): readonly CatalogActionSpec[] {
+function getCatalogDomainActions(domain: string): readonly CatalogActionSpec[] {
   return (byDomain.get(domain) ?? []).filter((spec) => spec.fixed_limit !== "never");
 }
 
@@ -152,14 +152,18 @@ export function validateDomainsAgainstCatalog<TCtx>(domains: readonly DomainSpec
 
       const safety = action.safety ?? (action.readOnly ? "read" : "write");
       if (safety !== spec.safety) {
-        errors.push(`Action "${fullName}" safety "${safety}" does not match catalog "${spec.safety}".`);
+        errors.push(
+          `Action "${fullName}" safety "${safety}" does not match catalog "${spec.safety}".`,
+        );
       }
 
       if (action.inputSchema.additionalProperties !== false) {
         errors.push(`Action "${fullName}" must set additionalProperties: false.`);
       }
 
-      const propKeys = Object.keys((action.inputSchema.properties ?? {}) as Record<string, unknown>).sort();
+      const propKeys = Object.keys(
+        (action.inputSchema.properties ?? {}) as Record<string, unknown>,
+      ).sort();
       const allowedKeys = [...spec.allowed_fields].sort();
       if (propKeys.join(",") !== allowedKeys.join(",")) {
         errors.push(

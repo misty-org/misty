@@ -1,6 +1,6 @@
 import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
 
-export type ServerHealthPart = "database" | "storage" | "tunnel" | "calls" | "email";
+type ServerHealthPart = "database" | "storage" | "tunnel" | "calls" | "email";
 
 export interface ServerStatus {
   version: string;

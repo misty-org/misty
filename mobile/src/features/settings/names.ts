@@ -1,7 +1,7 @@
 import type { SpaceNotices } from "@misty/live/spaces/messageNotices";
 import type { Theme } from "@/state/accountStore";
 import type { StartTab } from "@/app/shell/homeTab";
-import { expo } from "../../app.json";
+import { expo } from "../../../app.json";
 
 export const appVersion = expo.version;
 export const notifyForNames: Record<SpaceNotices, string> = { mentions: "Mentions", all: "All", off: "Off" };

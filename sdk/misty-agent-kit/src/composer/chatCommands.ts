@@ -11,7 +11,7 @@ export type ChatCommand =
   /** The agent is told this instead of what was typed. */
   | { name: "tell"; text: string };
 
-export type CommandScreen = "swarm" | "role" | "autobuild" | "debate" | "call";
+type CommandScreen = "swarm" | "role" | "autobuild" | "debate" | "call";
 
 export type GoalCommand =
   | { kind: "open" }

@@ -6,8 +6,8 @@ import { asText, fillJson, fillText, bindCode, referenceName, type Lookup } from
 import { runService } from "./services.ts";
 import type { Block, BlockLog, Edge, RunRequest, RunResult, Workflow } from "./types.ts";
 
-export const mostDepth = 10;
-export const mostTurns = 1000;
+const mostDepth = 10;
+const mostTurns = 1000;
 
 /** Which turn of a loop or branch of a parallel a block runs in. */
 export interface Turn {
@@ -20,7 +20,7 @@ export interface Turn {
 
 /** Ends the run early with an answer. */
 class Finished extends Error {}
-export class Cancelled extends Error {}
+class Cancelled extends Error {}
 
 const sleepBetweenTries = (attempt: number, first: number) => first * 2 ** (attempt - 1);
 

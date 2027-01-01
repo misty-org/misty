@@ -9,13 +9,13 @@ export type SignedRecordResult = {
   issuedAt: number;
 };
 
-export type DeviceIdentityResult = {
+type DeviceIdentityResult = {
   deviceId: string;
   jkt: string;
   jwk: Record<string, unknown>;
 };
 
-export type DeviceKeysResult = {
+type DeviceKeysResult = {
   deviceId: string;
   userPresentJkt: string;
   userPresentJwk: Record<string, unknown>;

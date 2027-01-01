@@ -1,4 +1,4 @@
-export type AttachmentKind = "gif" | "image" | "video" | "audio" | "pdf" | "text" | "file";
+type AttachmentKind = "gif" | "image" | "video" | "audio" | "pdf" | "text" | "file";
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "avif", "bmp", "ico", "heic", "heif"]);
 const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "m4v", "ogv"]);

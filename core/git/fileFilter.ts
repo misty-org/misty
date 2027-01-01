@@ -1,17 +1,20 @@
-import { includesComposedSearchText, toComposedSearchQuery } from "@misty/core/text/composedPathSearch";
+import {
+  includesComposedSearchText,
+  toComposedSearchQuery,
+} from "@misty/core/text/composedPathSearch";
 
-export const SOURCE_CONTROL_FILE_FILTER_QUERY_MAX_BYTES = 2 * 1024;
+const SOURCE_CONTROL_FILE_FILTER_QUERY_MAX_BYTES = 2 * 1024;
 
-export type SourceControlFileFilterState = {
+type SourceControlFileFilterState = {
   normalizedFilter: string;
   tooLarge: boolean;
 };
 
-export type SourceControlPathEntry = {
+type SourceControlPathEntry = {
   path: string;
 };
 
-export function isSourceControlFileFilterQueryTooLarge(
+function isSourceControlFileFilterQueryTooLarge(
   query: string,
   maxBytes = SOURCE_CONTROL_FILE_FILTER_QUERY_MAX_BYTES,
 ): boolean {

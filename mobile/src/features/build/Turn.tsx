@@ -88,7 +88,7 @@ function Bubble({ text, quote, files }: AskedProps) {
   );
 }
 
-export type TurnProps = {
+type TurnProps = {
   turn: ConversationTurn;
   /** Why the agent can't go on now, such as a computer that is asleep. */
   paused?: string;

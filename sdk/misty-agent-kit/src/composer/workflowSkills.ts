@@ -1,6 +1,6 @@
 import type { BuiltInSlashCommand } from "./slashCommands";
 
-export type WorkflowSkillId =
+type WorkflowSkillId =
   | "brief"
   | "flows"
   | "tech-plan"
@@ -12,7 +12,7 @@ export type WorkflowSkillId =
   | "debate"
   | "tidy-worktrees";
 
-export interface WorkflowSkillSpec {
+interface WorkflowSkillSpec {
   id: WorkflowSkillId;
   name: string;
   description: string;
@@ -20,7 +20,7 @@ export interface WorkflowSkillSpec {
   buildPrompt(args: string, ctx: WorkflowSkillContext): string;
 }
 
-export interface WorkflowSkillContext {
+interface WorkflowSkillContext {
   spaceId?: string | null;
   folderPath?: string | null;
   branch?: string | null;
@@ -34,7 +34,7 @@ function spaceHint(ctx: WorkflowSkillContext): string {
     : "If no Space ID is given, list Spaces via spaces_list or save locally.";
 }
 
-export const WORKFLOW_SKILLS: readonly WorkflowSkillSpec[] = [
+const WORKFLOW_SKILLS: readonly WorkflowSkillSpec[] = [
   {
     id: "brief",
     name: "brief",
@@ -218,7 +218,7 @@ export const WORKFLOW_BUILT_IN_SLASH_COMMANDS: readonly BuiltInSlashCommand[] = 
   }),
 );
 
-export function parseWorkflowSkillCommand(
+function parseWorkflowSkillCommand(
   text: string,
 ): { skill: WorkflowSkillSpec; args: string } | null {
   const match = /^\s*[/$]([a-z0-9-]+)(?:\s+([\s\S]*))?$/i.exec(text);

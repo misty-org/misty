@@ -44,7 +44,7 @@ export interface SignalsView {
   reactions: ReadonlyMap<string, CallReaction>;
 }
 
-export interface SignalEvents {
+interface SignalEvents {
   changed(): void;
   lowered(): void;
   muted(): void;

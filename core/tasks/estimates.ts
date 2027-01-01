@@ -22,7 +22,7 @@ export const estimateScales: { value: EstimateScale; label: string }[] = [
   { value: "sizes", label: "T-shirt sizes" },
 ];
 
-export const estimateWord = (value: number, scale: EstimateScale | undefined) =>
+const estimateWord = (value: number, scale: EstimateScale | undefined) =>
   (scale === "sizes" ? sizes.find((size) => size.value === value)?.label : undefined) ??
   String(value);
 

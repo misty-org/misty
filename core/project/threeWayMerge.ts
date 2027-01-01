@@ -8,14 +8,14 @@
  * caller opens the conflict view and nothing is lost quietly.
  */
 
-export interface MergeConflictRange {
+interface MergeConflictRange {
   baseStart: number;
   baseEnd: number;
   localLines: string[];
   incomingLines: string[];
 }
 
-export type ThreeWayMergeResult =
+type ThreeWayMergeResult =
   | {
       kind: "clean";
       merged: string;

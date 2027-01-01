@@ -1,7 +1,7 @@
 // Hoisting avoids per-comparison ICU construction (~14x cost); numeric collation costs ~5x bare
 // localeCompare. Numeric order matches Finder/Explorer (99 before 100); pin en so local/remote
 // processes agree regardless of LANG.
-export const fileNameCollator = new Intl.Collator("en", { numeric: true });
+const fileNameCollator = new Intl.Collator("en", { numeric: true });
 
 export function compareFileNames(a: string, b: string): number {
   const primary = fileNameCollator.compare(a, b);

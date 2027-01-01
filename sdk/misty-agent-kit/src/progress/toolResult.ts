@@ -1,6 +1,6 @@
 import { indentedJson } from "@misty/core/markdown/readableJson";
 
-export interface StepCommand {
+interface StepCommand {
   command: string;
   description?: string;
 }

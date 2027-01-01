@@ -298,7 +298,7 @@ export function setChoice(
   return setSubject(filter, { ...item, values: on ? [...rest, value] : rest });
 }
 
-export type FilterOperator = "is" | "any" | "all" | "not";
+type FilterOperator = "is" | "any" | "all" | "not";
 
 const takesSeveral = (subject: FilterSubject, fields: readonly TeamField[]) =>
   subject === "labels" || fieldOf(subject, fields)?.kind === "multiselect";

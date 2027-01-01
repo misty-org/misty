@@ -119,7 +119,7 @@ const scopeOf = (place: ReviewPlace): GitLabReviewScope => ({
 });
 
 /** Reads a review from its start. What was kept on the phone stays while it is the same review. */
-export async function readReview(place: ReviewPlace) {
+async function readReview(place: ReviewPlace) {
   latest.set(keyOf(place), Symbol());
   const { active } = owned(place);
   const forge = forgeAt(place.folder);

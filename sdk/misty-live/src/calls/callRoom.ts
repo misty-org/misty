@@ -2,7 +2,7 @@ import { callAPI } from "./callApi";
 
 const ROOM_CHECK_MS = 5_000;
 
-export interface CallRoomCheck {
+interface CallRoomCheck {
   full: boolean;
   token?: string;
   url?: string;

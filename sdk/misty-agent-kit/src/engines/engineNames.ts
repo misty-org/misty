@@ -3,11 +3,11 @@ export type EngineId = (typeof ENGINE_IDS)[number];
 
 export const OFFERED_ENGINES: readonly EngineId[] = ["claude", "codex", "agy", "grok", "gemini"];
 
-export const PROFILE_CAPABLE_ENGINES = ["claude", "codex", "grok", "agy"] as const;
+const PROFILE_CAPABLE_ENGINES = ["claude", "codex", "grok", "agy"] as const;
 export type ProfileCapableEngineId = (typeof PROFILE_CAPABLE_ENGINES)[number];
 
 /** What Misty knows of an agent's program. Its name, sign-in hint and docs are written only here. */
-export interface AgentSpec {
+interface AgentSpec {
   name: string;
   /** Set when Misty can install the program itself. */
   npmPackage?: string;

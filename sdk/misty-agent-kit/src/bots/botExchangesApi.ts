@@ -8,12 +8,12 @@ import type {
 } from "./botExchangeTypes";
 import { botExchangeOf, botGroupMessageOf, botGroupOf } from "./botWire";
 
-export interface CreateBotGroupInput {
+interface CreateBotGroupInput {
   name: string;
   bot_ids: string[];
 }
 
-export interface UpdateBotGroupInput {
+interface UpdateBotGroupInput {
   name?: string;
   bot_ids?: string[];
   expected_revision: number;
@@ -107,5 +107,3 @@ export function createBotExchangesApi(request: ServerRequest) {
       ),
   };
 }
-
-export type BotExchangesApi = ReturnType<typeof createBotExchangesApi>;

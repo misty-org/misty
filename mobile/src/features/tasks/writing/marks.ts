@@ -56,7 +56,7 @@ export function setLanguage(now: Written, line: number, language: string): Writt
 }
 
 const picture = /!\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)(?:\s+"((?:\\.|[^"\\])*)")?\)/g;
-export type Picture = { start: number; end: number; alt: string; url: string; width: number | null; caption: string };
+type Picture = { start: number; end: number; alt: string; url: string; width: number | null; caption: string };
 
 /** The picture the caret is in. */
 export function pictureAt({ text, start }: Written): Picture | undefined {

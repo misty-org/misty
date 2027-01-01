@@ -1,6 +1,6 @@
 import { askBuild } from "./buildRequests";
 
-export type PullState = "open" | "draft" | "merged" | "closed";
+type PullState = "open" | "draft" | "merged" | "closed";
 /** Checks that couldn't be read are `unreadable`. They never count as passing. */
 export type ChecksState = "passing" | "failing" | "pending" | "unreadable" | "none";
 export type MergeMethod = "merge" | "squash" | "rebase";
@@ -21,8 +21,8 @@ export type PullRequestState = {
   why: string;
 };
 
-export type FixStage = "off" | "watching" | "working" | "stopped" | "finished";
-export type MergeStage = "off" | "waiting" | "queued" | "stopped" | "merged";
+type FixStage = "off" | "watching" | "working" | "stopped" | "finished";
+type MergeStage = "off" | "waiting" | "queued" | "stopped" | "merged";
 
 /** All of a chat's linked pull request, for its own controls. */
 export type ChatPullRequest = PullRequestState & {

@@ -9,7 +9,7 @@ export interface SpaceEvent {
   created_at: string;
 }
 
-export interface LiveViewer {
+interface LiveViewer {
   user_id: string;
   active: boolean;
   place?: string;

@@ -1,8 +1,8 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useColorScheme, useWindowDimensions } from "react-native";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/app/shell/PackedPage";
-import page from "../../assets/code/code.html";
-import type { CodePage, CodeTold } from "../../web/code/src/bridge";
+import page from "../../../../assets/code/code.html";
+import type { CodePage, CodeTold } from "../../../../web/code/src/bridge";
 
 export type CodeEditorHandle = Pick<CodePage, "undo" | "redo" | "indent" | "type" | "find" | "step"> & {
   /** What the file says now, with everything typed. */

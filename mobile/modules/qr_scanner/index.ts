@@ -7,7 +7,7 @@ type Native = {
 
 const native = nativeModule<Native>("MistyQrScanner");
 
-export type QrScannerErrorCode = "unavailable" | "permission_denied" | "failed";
+type QrScannerErrorCode = "unavailable" | "permission_denied" | "failed";
 
 export class QrScannerError extends Error {
   constructor(

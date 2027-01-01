@@ -6,8 +6,6 @@ import { accountFolder } from "./accountFolder";
 import { sha256HexSync } from "./cryptoHash";
 import { keptOnPhone } from "./kept";
 
-export type { LinkPreview };
-
 type Setting = { on: boolean; setOn: (on: boolean) => void };
 
 /** Whether this phone asks the pages behind links about themselves. */

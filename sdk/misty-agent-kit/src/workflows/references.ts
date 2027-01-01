@@ -8,15 +8,15 @@ const secret = /\{\{\s*([A-Za-z_]\w*)\s*\}\}/g;
 export const referenceName = (name: string): string =>
   name.toLowerCase().replace(/[^a-z0-9_-]/g, "");
 
-export type Path = readonly (string | number)[];
+type Path = readonly (string | number)[];
 
-export function parsePath(text: string): Path {
+function parsePath(text: string): Path {
   return [...text.matchAll(/\.([\w$-]+)|\[(\d+)\]/g)].map((part) =>
     part[2] !== undefined ? Number(part[2]) : part[1]!,
   );
 }
 
-export function readPath(value: unknown, path: Path): unknown {
+function readPath(value: unknown, path: Path): unknown {
   let at = value;
   for (const step of path) {
     if (at === null || at === undefined) return undefined;

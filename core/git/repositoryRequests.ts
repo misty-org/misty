@@ -60,7 +60,7 @@ export type DiffSource =
   | { kind: "pull"; number: number };
 
 export type PullRequestFilter = "open" | "closed" | "merged" | "all";
-export type PullRequestChange = "close" | "reopen" | "draft" | "ready" | "disable-auto";
+type PullRequestChange = "close" | "reopen" | "draft" | "ready" | "disable-auto";
 export type PullRequestReview = "approve" | "request-changes" | "comment";
 
 type In<Args = object> = { workspace: string } & Args;

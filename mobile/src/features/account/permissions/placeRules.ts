@@ -1,7 +1,7 @@
 import type { MemoryPlaceKind } from "@misty/agent-kit/memory/memoryTypes";
 import { placeKey, type PermitPlace, type Permit } from "@misty/live/permissions/pageRules";
 
-export type MatchedPlaceRule = {
+type MatchedPlaceRule = {
   permit: Permit;
   place: PermitPlace;
   inherited: boolean;

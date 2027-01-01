@@ -1,8 +1,11 @@
-import { turnIsOver, type ConversationTurn, type TurnStatus } from "@misty/live/conversation/savedTurns";
+import {
+  turnIsOver,
+  type ConversationTurn,
+  type TurnStatus,
+} from "@misty/live/conversation/savedTurns";
 import type { StructuredRunDescriptor, StructuredRunEvent } from "./structuredTranscript";
 
-export type BotRunStatus =
-  "accepted" | "streaming" | "needs_input" | "completed" | "failed" | "canceled";
+type BotRunStatus = "accepted" | "streaming" | "needs_input" | "completed" | "failed" | "canceled";
 
 export interface BotThreadRun {
   run: StructuredRunDescriptor;

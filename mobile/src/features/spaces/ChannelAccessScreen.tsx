@@ -189,7 +189,7 @@ function AccessForm({
             />
           ) : null}
         </View>
-        {channelPermissionGroups(channel.kind).map((group) => (
+        {channelPermissionGroups(channel.kind === "voice" ? "voice" : "text").map((group) => (
           <View key={group.title}>
             <SectionHeading title={group.title} />
             <RowGroup>

@@ -110,7 +110,7 @@ export function hostAnswerApproval(
   );
 }
 
-export interface HostEnvironmentApplyResponse {
+interface HostEnvironmentApplyResponse {
   accepted: boolean;
   summary: HostEnvironmentSummary;
   pendingLocalApprovals: string[];
@@ -135,12 +135,12 @@ export function hostEnvironmentApply(
   return hostTransport().request(hostId, "environment.apply", { toml });
 }
 
-export type LegacyRequestAnswer = {
+type LegacyRequestAnswer = {
   kind: "allow" | "deny";
   note?: string;
 };
 
-export type RemoteTurnAnswerInput = RequestAnswer | LegacyRequestAnswer;
+type RemoteTurnAnswerInput = RequestAnswer | LegacyRequestAnswer;
 
 export function normalizeRequestAnswer(input: RemoteTurnAnswerInput): RequestAnswer {
   if (input.kind === "allow") {

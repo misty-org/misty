@@ -34,7 +34,7 @@ vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   AppState: { currentState: "active", addEventListener: () => ({ remove: () => undefined }) },
 }));
-vi.mock("../calls/callSounds", () => ({ playCallSound: () => undefined }));
+vi.mock("../features/spaces/calls/callSounds", () => ({ playCallSound: () => undefined }));
 vi.mock("../../modules/session", () => ({
   hasEngine: true,
   NoAnswer: class NoAnswer extends Error {

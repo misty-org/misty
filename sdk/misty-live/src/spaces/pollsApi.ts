@@ -1,7 +1,7 @@
 import type { SpaceMessage, SpacePoll } from "./messageTypes";
 import type { SpaceRequest } from "./spaceRequest";
 
-export interface CreatePollInput {
+interface CreatePollInput {
   conversation_id?: string;
   thread_root_id?: string;
   question: string;

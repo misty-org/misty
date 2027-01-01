@@ -12,7 +12,7 @@ export interface ProjectRunSteps {
   missed: boolean;
 }
 
-export interface ProjectFileBefore {
+interface ProjectFileBefore {
   path: string;
   /** `unknown` when it was there but isn't text, is very large, or git ignores it. */
   state: "text" | "absent" | "unknown";
@@ -38,4 +38,5 @@ export type ProjectRunRequest =
   | { op: "runFiles"; runId: string; paths: string[]; ended: boolean };
 
 export type ProjectRunResponse =
-  { kind: "runSteps"; data: ProjectRunSteps } | { kind: "runFiles"; data: ProjectRunFiles | null };
+  | { kind: "runSteps"; data: ProjectRunSteps }
+  | { kind: "runFiles"; data: ProjectRunFiles | null };

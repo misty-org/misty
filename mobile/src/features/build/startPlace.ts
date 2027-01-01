@@ -43,7 +43,7 @@ export const usePrepared = create<{ prepared?: Prepared }>()(persist((): { prepa
 const whatOf = ({ existing, branch, base }: StartPlace) => JSON.stringify(existing ? ["existing", existing] : ["new", branch, base ?? ""]);
 
 /** A name from what was asked, with a few letters of its own so that it isn't there already. */
-export function branchFrom(text: string, prefix: string) {
+function branchFrom(text: string, prefix: string) {
   const words = slugifyForWorkspaceName(text.split("\n", 1)[0] ?? "").slice(0, 32).replace(/[-._]+$/, "");
   return `${prefix}${words || "work"}-${newId().slice(0, 4)}`;
 }

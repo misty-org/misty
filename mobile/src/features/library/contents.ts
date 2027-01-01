@@ -56,7 +56,7 @@ export async function shownAs(shown: Shown, uri: string): Promise<Shown> {
   }
 }
 
-export type Cover = string | VideoThumbnail;
+type Cover = string | VideoThumbnail;
 const covers = new Map<string, Promise<Cover | undefined>>();
 
 async function drawCover(file: LibraryFile, version: FileVersion): Promise<Cover | undefined> {

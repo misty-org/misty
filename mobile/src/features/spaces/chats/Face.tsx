@@ -6,7 +6,7 @@ import { usePicture } from "@/state/peoplePictures";
 import { PersonAvatar } from "./PersonAvatar";
 
 const widths = { xs: 22.5, sm: 31.5, md: 40.5, lg: 45, xl: 81 } as const;
-export type FaceSize = keyof typeof widths;
+type FaceSize = keyof typeof widths;
 
 /** Someone's face, a Bot's as its own character. `presence` puts how they are on its corner. */
 export function Face({

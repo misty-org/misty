@@ -5,8 +5,8 @@ import {
   NoticeViewport,
 } from "@misty-ui/desktop";
 import { PageEditor, refreshAssets, type PageApi, type PageHost } from "@misty-ui/desktop/page";
-import { emojiName, searchEmoji, type EmojiData } from "@misty/work/emoji/emojiCatalog";
-import { loadEmojiData } from "@misty/work/emoji/loadEmoji";
+import { emojiName, searchEmoji, type EmojiData } from "@misty/core/emoji/emojiCatalog";
+import { loadEmojiData } from "@misty/core/emoji/loadEmoji";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Lock } from "lucide-react";
 import {
@@ -90,7 +90,7 @@ function useEmoji(): PageHost["emoji"] {
         all
           ? searchEmoji(all, query, [])
               .slice(0, mostFound)
-              .map((found) => ({ emoji: found.emoji, name: emojiName(found) }))
+              .map((found) => ({ emoji: found.surrogates, name: emojiName(found) }))
           : [],
     }),
     [all],

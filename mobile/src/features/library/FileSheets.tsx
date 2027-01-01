@@ -21,7 +21,7 @@ import { reasonOf } from "@/state/reason";
 import { latest, useLibrary, versionCount } from "@/state/libraryStore";
 import type { LibraryFile } from "@/state/libraryTypes";
 import { usePermissions } from "@/state/permissionStore";
-import { findPlaceRule, placeRuleSummary } from "@/features/account/permissions/PlaceRuleRow";
+import { findPlaceRule, placeRuleSummary } from "@/features/account/permissions/placeRules";
 import { PlaceRuleSheet } from "@/features/account/permissions/RuleRows";
 import type { PagesNavigation } from "@/app/shell/pages";
 import { useAccount } from "@/state/accountStore";
@@ -135,7 +135,7 @@ export function FileSheets({
                 {
                   label: "Agent permits",
                   icon: ShieldCheck,
-                  detail: placeRuleSummary(placeRule.document, placeRule.place),
+                  detail: placeRuleSummary(placeRule.permit, placeRule.place),
                   onPress: () => next("rules"),
                 },
               ]
@@ -255,10 +255,10 @@ export function FileSheets({
       {placeRule ? (
         <PlaceRuleSheet
           spaceId={file.spaceId}
-          document={placeRule.document}
+          permit={placeRule.permit}
           place={step === "rules" ? placeRule.place : undefined}
           onEdit={(edit) =>
-            void usePermissions.getState().change(file.spaceId, placeRule.document.page, edit)
+            void usePermissions.getState().change(file.spaceId, placeRule.permit.page, edit)
           }
           onClose={close}
         />

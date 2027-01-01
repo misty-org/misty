@@ -1,7 +1,6 @@
 import { Button, Field, Mark, Text } from "@misty-ui/mobile";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { client } from "@/state/accountStore";
 import type { GoogleTurn } from "@/state/accountTypes";
 import { takeGoogleCode } from "@/state/googleSignIn";
 import { NoAnswer } from "../../../modules/session";

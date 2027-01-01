@@ -2,7 +2,7 @@ import "@excalidraw/excalidraw/index.css";
 import { CaptureUpdateAction, Excalidraw, MainMenu, reconcileElements, restoreElements } from "@excalidraw/excalidraw";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
-import { bindExcalidraw, type ExcalidrawBinding } from "@misty/runtime/canvas";
+import { bindExcalidraw, type ExcalidrawBinding } from "@misty/agent-kit/canvas";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import {

@@ -1,6 +1,6 @@
 export type BotPermissionMode = "ask" | "approved_ahead" | "bypass";
 
-export type BotSiteMode = "my_sites" | "open_web";
+type BotSiteMode = "my_sites" | "open_web";
 
 export type BotSiteConfig = {
   origin: string;

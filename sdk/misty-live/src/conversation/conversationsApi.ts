@@ -10,7 +10,7 @@ export type ServerRequest = <T>(
   },
 ) => Promise<T>;
 
-export interface ConversationStartedBy {
+interface ConversationStartedBy {
   bot_id?: string;
   conversation_id: string;
   run_id: string;
@@ -40,7 +40,7 @@ export type ConversationChange = Partial<
   >
 > & { active_run_id?: string | null; archived?: boolean };
 
-export interface ConversationTreeNode<T> {
+interface ConversationTreeNode<T> {
   item: T;
   id: string;
   parentId?: string;
@@ -160,7 +160,7 @@ export function buildConversationTree<T>(
   return roots;
 }
 
-export interface ServerTurn {
+interface ServerTurn {
   id: string;
   state: string;
   document: unknown;

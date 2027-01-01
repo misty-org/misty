@@ -4,7 +4,7 @@ import { sendQueuedMessage } from "../host/queuedMessages";
 import { openBotConversation } from "./botConversations";
 import { createSpaceBotMention, type OwnerBotMention } from "./botsApi";
 
-export interface MentionToAnswer {
+interface MentionToAnswer {
   spaceId: string;
   /** The channel's name, or the people in a direct message. */
   channel: string;

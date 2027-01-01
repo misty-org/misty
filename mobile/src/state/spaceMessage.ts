@@ -8,7 +8,7 @@ const known = new WeakMap<SpaceMessage, Message>();
 function read(row: SpaceMessage): Message {
   const names = row.content.flatMap((span) => {
     if (span.type !== "mention") return [];
-    const id = "user_id" in span ? span.user_id : "role_id" in span ? span.role_id : span.agent_id;
+    const id = "user_id" in span ? span.user_id : "role_id" in span ? span.role_id : "agent_id" in span ? span.agent_id : undefined;
     return [{ id, name: span.label }];
   });
   return {

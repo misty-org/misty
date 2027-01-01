@@ -61,7 +61,7 @@ export interface ParsedTaskImportRow extends TaskChange {
   labelNames?: string[];
 }
 
-export interface TaskImportPreview {
+interface TaskImportPreview {
   format: TaskImportFormat;
   headers: string[];
   mapping?: CsvColumnMapping;
@@ -79,15 +79,37 @@ export function mapTaskStatus(raw: unknown): TaskStatus {
     .replace(/[\s-]+/g, "_");
   if (!text) return "todo";
   if (statuses.includes(text as TaskStatus)) return text as TaskStatus;
-  if (text.includes("cancel") || text.includes("won't") || text.includes("wont") || text === "duplicate")
+  if (
+    text.includes("cancel") ||
+    text.includes("won't") ||
+    text.includes("wont") ||
+    text === "duplicate"
+  )
     return "canceled";
-  if (text.includes("done") || text.includes("complete") || text.includes("closed") || text.includes("resolved") || text === "archived")
+  if (
+    text.includes("done") ||
+    text.includes("complete") ||
+    text.includes("closed") ||
+    text.includes("resolved") ||
+    text === "archived"
+  )
     return "done";
   if (text.includes("review") || text.includes("qa") || text.includes("testing"))
     return "in_review";
-  if (text.includes("progress") || text.includes("doing") || text.includes("started") || text.includes("active"))
+  if (
+    text.includes("progress") ||
+    text.includes("doing") ||
+    text.includes("started") ||
+    text.includes("active")
+  )
     return "in_progress";
-  if (text.includes("backlog") || text.includes("planned") || text.includes("icebox") || text.includes("later") || text.includes("triage"))
+  if (
+    text.includes("backlog") ||
+    text.includes("planned") ||
+    text.includes("icebox") ||
+    text.includes("later") ||
+    text.includes("triage")
+  )
     return "backlog";
   if (text === "to_do" || text === "open" || text === "new") return "todo";
   return "todo";
@@ -99,7 +121,14 @@ export function mapTaskPriority(raw: unknown): TaskPriority {
     .toLowerCase()
     .replace(/[\s_-]+/g, "");
   if (!text || text === "none" || text === "nopriority" || text === "0") return "none";
-  if (text === "urgent" || text === "critical" || text === "highest" || text === "p0" || text === "p1" || text === "1")
+  if (
+    text === "urgent" ||
+    text === "critical" ||
+    text === "highest" ||
+    text === "p0" ||
+    text === "p1" ||
+    text === "1"
+  )
     return "urgent";
   if (text === "high" || text === "p2" || text === "2") return "high";
   if (text === "medium" || text === "normal" || text === "med" || text === "p3" || text === "3")
@@ -165,7 +194,7 @@ export function parseCsvRecords(text: string): string[][] {
   return rows;
 }
 
-export function detectCsvColumnMapping(headers: readonly string[]): CsvColumnMapping {
+function detectCsvColumnMapping(headers: readonly string[]): CsvColumnMapping {
   const pick = (patterns: RegExp[]): string | undefined =>
     headers.find((h) => patterns.some((re) => re.test(h.trim().toLowerCase())));
 
@@ -206,7 +235,10 @@ export function detectTaskImportFormat(text: string): TaskImportFormat {
   if (lower.includes("identifier") && lower.includes("title") && lower.includes("status")) {
     return "linear-csv";
   }
-  if (lower.includes("task id") && (lower.includes("section/column") || lower.includes("completed at"))) {
+  if (
+    lower.includes("task id") &&
+    (lower.includes("section/column") || lower.includes("completed at"))
+  ) {
     return "asana-csv";
   }
   if (lower.includes("name") && (lower.includes("tags") || lower.includes("status"))) {
@@ -228,13 +260,19 @@ function parseTrelloBoard(
   labels: readonly { id: string; name: string }[],
 ): { tasks: ParsedTaskImportRow[]; skipped: number } {
   const listNames = new Map<string, string>();
-  for (const list of (Array.isArray(parsed.lists) ? parsed.lists : []) as Record<string, unknown>[]) {
+  for (const list of (Array.isArray(parsed.lists) ? parsed.lists : []) as Record<
+    string,
+    unknown
+  >[]) {
     if (typeof list.id === "string" && typeof list.name === "string") {
       listNames.set(list.id, list.name);
     }
   }
   const checklistsByCard = new Map<string, string[]>();
-  for (const cl of (Array.isArray(parsed.checklists) ? parsed.checklists : []) as Record<string, unknown>[]) {
+  for (const cl of (Array.isArray(parsed.checklists) ? parsed.checklists : []) as Record<
+    string,
+    unknown
+  >[]) {
     const cardId = typeof cl.idCard === "string" ? cl.idCard : "";
     const items = Array.isArray(cl.checkItems) ? (cl.checkItems as Record<string, unknown>[]) : [];
     if (!cardId || !items.length) continue;
@@ -245,7 +283,10 @@ function parseTrelloBoard(
   }
   const tasks: ParsedTaskImportRow[] = [];
   let skipped = 0;
-  for (const card of (Array.isArray(parsed.cards) ? parsed.cards : []) as Record<string, unknown>[]) {
+  for (const card of (Array.isArray(parsed.cards) ? parsed.cards : []) as Record<
+    string,
+    unknown
+  >[]) {
     if (card.closed === true) {
       skipped++;
       continue;
@@ -258,7 +299,10 @@ function parseTrelloBoard(
     const listName = typeof card.idList === "string" ? listNames.get(card.idList) : undefined;
     const baseDesc = typeof card.desc === "string" ? card.desc.trim() : "";
     const checklist = typeof card.id === "string" ? checklistsByCard.get(card.id) : undefined;
-    const description = [baseDesc, checklist?.length ? `### Checklist\n${checklist.join("\n")}` : ""]
+    const description = [
+      baseDesc,
+      checklist?.length ? `### Checklist\n${checklist.join("\n")}` : "",
+    ]
       .filter(Boolean)
       .join("\n\n");
     const labelNames = Array.isArray(card.labels)
@@ -400,7 +444,7 @@ export function parseTaskImportText(
 }
 
 /** The tasks in an exported Misty JSON file. A row without a title is `undefined`. */
-export function tasksIn(
+function tasksIn(
   text: string,
   labels: { id: string; name: string }[],
 ): ((TaskChange & { title: string }) | undefined)[] {

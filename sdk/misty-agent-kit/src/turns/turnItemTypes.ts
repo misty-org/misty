@@ -1,14 +1,20 @@
 export type ItemStatus =
-  "pending" | "running" | "waiting" | "completed" | "failed" | "cancelled" | "interrupted";
+  | "pending"
+  | "running"
+  | "waiting"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "interrupted";
 
-export type InputIntent = "turn_start" | "queued_turn" | "steer" | "promoted_queued_to_steer";
+type InputIntent = "turn_start" | "queued_turn" | "steer" | "promoted_queued_to_steer";
 
-export interface NativeRef {
+interface NativeRef {
   strength: "strong" | "weak";
   id: string;
 }
 
-export interface Attachment {
+interface Attachment {
   name: string;
   mime?: string | null;
   path?: string | null;
@@ -21,9 +27,9 @@ export type PlanReviewState =
   | { state: "keep_planning"; note?: string | null; byUser?: string | null }
   | { state: "superseded" };
 
-export type TodoStatus = "pending" | "running" | "waiting" | "completed" | "failed";
+type TodoStatus = "pending" | "running" | "waiting" | "completed" | "failed";
 
-export interface TodoStep {
+interface TodoStep {
   id: string;
   text: string;
   status: TodoStatus;
@@ -31,22 +37,22 @@ export interface TodoStep {
   depth: number;
 }
 
-export type FileChangeKind = "add" | "update" | "delete" | "move";
+type FileChangeKind = "add" | "update" | "delete" | "move";
 
-export interface FileChangeDetail {
+interface FileChangeDetail {
   path: string;
   kind: FileChangeKind;
   moveTo?: string | null;
   diff?: string | null;
 }
 
-export interface SearchResult {
+interface SearchResult {
   title?: string | null;
   location: string;
   snippet?: string | null;
 }
 
-export interface QuestionOption {
+interface QuestionOption {
   id?: string | null;
   label: string;
   description?: string | null;
@@ -63,7 +69,11 @@ export interface Question {
 }
 
 export type RequestKind =
-  "command" | "file-read" | "file-change" | "mcp-elicitation" | "permission";
+  | "command"
+  | "file-read"
+  | "file-change"
+  | "mcp-elicitation"
+  | "permission";
 
 export type ApprovalDecision =
   | { decision: "allow_once" }
@@ -78,12 +88,17 @@ export interface ApprovalOption {
   id: string;
   label: string;
   kind:
-    "allow_once" | "allow_only_once" | "allow_always" | "reject_once" | "reject_always" | "other";
+    | "allow_once"
+    | "allow_only_once"
+    | "allow_always"
+    | "reject_once"
+    | "reject_always"
+    | "other";
 }
 
 export type ApprovalAnswer = ApprovalDecision & { byUser: string; atMs: number };
 
-export type FailureClass =
+type FailureClass =
   | "usage_limit"
   | "cap_reached"
   | "provider_error"
@@ -101,13 +116,13 @@ export interface Failure {
   resetAtMs?: number | null;
 }
 
-export interface Retry {
+interface Retry {
   attempt: number;
   maxAttempts?: number | null;
   atMs?: number | null;
 }
 
-export type ItemBody =
+type ItemBody =
   | {
       type: "user_message";
       text: string;
@@ -218,7 +233,7 @@ export type ItemBody =
 
 export type ItemType = ItemBody["type"];
 
-export interface ItemBase {
+interface ItemBase {
   id: string;
   threadId: string;
   turnId: string;
@@ -243,8 +258,14 @@ export interface ItemDelta {
   chunk: string;
 }
 
-export type TurnStatus =
-  "starting" | "running" | "waiting" | "completed" | "interrupted" | "cancelled" | "failed";
+type TurnStatus =
+  | "starting"
+  | "running"
+  | "waiting"
+  | "completed"
+  | "interrupted"
+  | "cancelled"
+  | "failed";
 
 export interface TokenUsage {
   inputUncached: number;
@@ -280,13 +301,13 @@ export interface LimitWindow {
   status?: string | null;
 }
 
-export type TerminalOutcome =
+type TerminalOutcome =
   | { outcome: "completed" }
   | { outcome: "interrupted" }
   | { outcome: "cancelled" }
   | { outcome: "failed"; failure: Failure };
 
-export type TurnTerminal = TerminalOutcome & {
+type TurnTerminal = TerminalOutcome & {
   threadId: string;
   turnId: string;
   disposition: "reusable" | "broken";

@@ -8,7 +8,7 @@ import {
   type TaskPlace,
 } from "./taskTypes";
 
-export interface StatusChoice {
+interface StatusChoice {
   value: string;
   label: string;
   kind: TaskStatus;

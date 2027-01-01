@@ -3,7 +3,7 @@ import type { ListedCommand } from "./chatCommands";
 import type { EngineCatalog, EngineCatalogItem } from "./engineCatalogTypes";
 import { WORKFLOW_BUILT_IN_SLASH_COMMANDS } from "./workflowSkills";
 
-export interface ComposerSlashTrigger {
+interface ComposerSlashTrigger {
   kind: "slash-command" | "skill";
   query: string;
   rangeStart: number;
@@ -73,10 +73,10 @@ export type SlashMenuItem =
       disabledReason?: string;
     };
 
-export const PROMPT_START_ONLY_REASON = "Only allowed at the start of the message";
+const PROMPT_START_ONLY_REASON = "Only allowed at the start of the message";
 
 /** Built-in Misty composer commands offered alongside provider commands and skills. */
-export const MISTY_BUILT_IN_SLASH_COMMANDS: readonly BuiltInSlashCommand[] = [
+const MISTY_BUILT_IN_SLASH_COMMANDS: readonly BuiltInSlashCommand[] = [
   {
     name: "btw",
     description: "Ask a quick side question in a forked conversation without interrupting",

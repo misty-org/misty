@@ -15,7 +15,7 @@ import {
 
 export type WebSocketConstructor = new (url: string) => WebSocket;
 
-export interface WebSocketTransportOptions {
+interface WebSocketTransportOptions {
   url: string;
   token: TokenSource;
   WebSocket?: WebSocketConstructor;
@@ -41,7 +41,10 @@ export function webSocketTransport(options: WebSocketTransportOptions): Transpor
         if (closed) return;
         const Socket = socketConstructor(options.WebSocket);
         if (!Socket) {
-          report(CLOSE_CODES.internal, "This runtime has no WebSocket. Pass one, or use the stream transport.");
+          report(
+            CLOSE_CODES.internal,
+            "This runtime has no WebSocket. Pass one, or use the stream transport.",
+          );
           return;
         }
         let opened: WebSocket;
@@ -74,14 +77,18 @@ export function webSocketTransport(options: WebSocketTransportOptions): Transpor
             return;
           }
           if (data instanceof ArrayBuffer) events.binary(new Uint8Array(data));
-          else if (ArrayBuffer.isView(data)) events.binary(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+          else if (ArrayBuffer.isView(data))
+            events.binary(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
         };
         opened.onclose = (event: CloseEvent) => report(event.code || LOST_LINK, event.reason ?? "");
         opened.onerror = () => undefined;
       };
       options.token(request.fresh ? { fresh: true } : undefined).then(start, (error: unknown) => {
         const problem = asMistyError(error);
-        report(problem.code === "permission_denied" ? CLOSE_CODES.unauthorized : LOST_LINK, problem.message);
+        report(
+          problem.code === "permission_denied" ? CLOSE_CODES.unauthorized : LOST_LINK,
+          problem.message,
+        );
       });
       const open = () => socket !== null && socket.readyState === 1 && admitted && !closed;
       return {

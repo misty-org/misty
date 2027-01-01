@@ -1,5 +1,5 @@
 /** A change of who can see something in the Library, as it is asked before it happens. */
-export interface AccessChange {
+interface AccessChange {
   title: string;
   notebook: boolean;
   /** Others will see it. Otherwise they lose it. */

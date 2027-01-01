@@ -8,7 +8,7 @@ import {
   OFFERED_ENGINES,
 } from "@misty/agent-kit/engines/engineNames";
 
-export type AgentChoiceOption = {
+type AgentChoiceOption = {
   id: string;
   name: string;
 };

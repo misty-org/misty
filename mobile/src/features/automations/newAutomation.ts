@@ -3,7 +3,7 @@ import { cronFromFriendly, validateCron, type FriendlySchedule } from "@misty/ag
 import type { StartKind } from "./automationWords";
 
 /** What is typed for each service, one line for each field of its block. */
-export type StartField = { id: string; label: string; hint?: string; placeholder?: string; many?: boolean; needed?: boolean; only?: string };
+type StartField = { id: string; label: string; hint?: string; placeholder?: string; many?: boolean; needed?: boolean; only?: string };
 
 const people = (hint: string): StartField => ({ id: "people", label: "Who else can start it", many: true, hint: `${hint} Leave it empty and only what you do yourself starts it.` });
 

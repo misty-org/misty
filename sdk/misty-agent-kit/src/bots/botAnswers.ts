@@ -6,7 +6,7 @@ import { approvalReach, type BotApprovalQuestion } from "./botJobTypes";
 export type BotAnswer = "refused" | "allowed_once" | "allowed_run" | "allowed_always";
 
 /** What a question asks to add to the Bot's card, for something the card doesn't have yet. */
-export interface CardAddition {
+interface CardAddition {
   projects: string[];
   sites: BotSiteConfig[];
   spaces: string[];
@@ -112,6 +112,6 @@ export function signInPlace(question: BotApprovalQuestion): { origin: string; si
 }
 
 /** "Only shop and 2 websites" is what a card reaches, for one line of settings. */
-export const folderName = (path: string) => path.split(/[/\\]/).filter(Boolean).pop() ?? path;
+const folderName = (path: string) => path.split(/[/\\]/).filter(Boolean).pop() ?? path;
 export const cardFolderNames = (card: BotCardSpec) =>
   cardFolders(card.allowed_projects).map(folderName);

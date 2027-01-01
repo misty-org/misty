@@ -17,7 +17,7 @@ import { useChats } from "@/state/chatStore";
 import { useStore } from "@/state/store";
 import { removeUnsent, textOfUnsent, useUnsentOf } from "@/state/unsentStore";
 
-export interface MobileDraftTarget {
+interface MobileDraftTarget {
   localKey: string;
   draftKey: string;
   targetKind: string;

@@ -51,7 +51,7 @@ export type ChatLimit = {
   cost_usd: number | null;
 };
 
-export type ChatSpent = {
+type ChatSpent = {
   tokens: number;
   /** Null when this chat's agent doesn't say what it costs. */
   cost_usd: number | null;
@@ -82,7 +82,7 @@ export type ChatWorkMark = {
 };
 
 /** `first_message` is the owner's message that starts it. Send it like any other message. */
-export type StartedWork = ChatWork & { first_message: string | null };
+type StartedWork = ChatWork & { first_message: string | null };
 
 /** A chat the background program started by itself. */
 export type NewBuildChat = {
@@ -102,12 +102,6 @@ export type NewBuildChat = {
   instructions: string;
   space_ids: string[];
 };
-
-/** What `followBuild("chats", …)` says. */
-export type ChatChange =
-  | { type: "state"; conversation: string }
-  | { type: "new_chat"; chat: NewBuildChat }
-  | { type: "handed_over" };
 
 type Host = string | null | undefined;
 const ask = <T>(name: string, fields: Record<string, unknown>, host?: Host) =>
@@ -133,7 +127,7 @@ export const loopState = async (conversation: string, host?: Host) =>
 export const stopLoop = (conversation: string, host?: Host) =>
   ask<ChatWork>("loop_stop", { conversation }, host);
 
-export type GoalSetup = { objective: string; token_budget: number | null };
+type GoalSetup = { objective: string; token_budget: number | null };
 
 export const setGoal = (conversation: string, goal: GoalSetup, host?: Host) =>
   ask<StartedWork>("goal_set", { conversation, ...goal }, host);

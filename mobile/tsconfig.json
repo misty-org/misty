@@ -7,8 +7,14 @@
       "@/*": [
         "./src/*"
       ],
-      "@misty/work/*": [
-        "../packages/work/src/*"
+      "@misty/core/*": [
+        "../core/*"
+      ],
+      "@misty/agent-kit/*": [
+        "../sdk/misty-agent-kit/src/*"
+      ],
+      "@misty/live/*": [
+        "../sdk/misty-live/src/*"
       ],
       "@misty-ui/shared/conversation": [
         "../../misty-ui/shared/src/patterns/channel/conversationContract.ts"
@@ -57,6 +63,9 @@
       ],
       "clsx": [
         "./node_modules/clsx"
+      ],
+      "expo-glass-effect": [
+        "./node_modules/expo-glass-effect"
       ],
       "expo-haptics": [
         "./node_modules/expo-haptics"

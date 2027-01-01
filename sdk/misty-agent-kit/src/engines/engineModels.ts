@@ -33,7 +33,7 @@ export interface EngineModel {
   default: boolean;
 }
 
-export interface EngineEffort {
+interface EngineEffort {
   id: string;
   name?: string;
   description?: string;
@@ -74,7 +74,7 @@ export function effortNote(effort: string, model?: EngineModel): string | undefi
   return model?.efforts?.find((level) => level.id === effort)?.badge ?? undefined;
 }
 
-export function pickEffort(
+function pickEffort(
   levels: readonly string[],
   candidates: ReadonlyArray<string | null | undefined>,
 ): string {

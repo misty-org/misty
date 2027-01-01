@@ -64,7 +64,7 @@ const shownAtOnce = 20;
 const wordsOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 /** How a Bot's chat differs from an agent's: no computer to pick, no workspace, and its own way to send and stop. */
-export type BotLook = {
+type BotLook = {
   name: string;
   header: ReactNode;
   /** What is said before anything was. */

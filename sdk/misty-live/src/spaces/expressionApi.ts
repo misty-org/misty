@@ -34,7 +34,7 @@ export function parseStickerMessage(text: string): { id: string; name: string } 
   return { name: m[1] ?? "Sticker", id: m[2] ?? "" };
 }
 
-export function createSpaceExpressionAPI(request: SpaceRequest) {
+export function createSpaceExpressionAPI(request: SpaceRequest<string | Blob>) {
   return {
     customEmoji: (spaceId: string) =>
       request<{ emoji: SpaceCustomEmoji[] }>(`/spaces/${encodeURIComponent(spaceId)}/emoji`).then(

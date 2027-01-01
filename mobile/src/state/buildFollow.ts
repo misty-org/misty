@@ -51,7 +51,7 @@ onLiveOpen(() => {
 });
 
 /** Hears what changes in Build on a computer until the answer is called. */
-export function followBuild(computerId: string, listener: Listener): () => void {
+function followBuild(computerId: string, listener: Listener): () => void {
   const on = followed.get(computerId) ?? { listeners: new Set<Listener>(), opening: false };
   followed.set(computerId, on);
   on.listeners.add(listener);

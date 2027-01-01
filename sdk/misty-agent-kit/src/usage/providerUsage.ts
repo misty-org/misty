@@ -8,7 +8,7 @@ export interface LimitWindow {
   status?: "allowed" | "allowed_warning" | "rejected";
 }
 
-export interface LimitCredits {
+interface LimitCredits {
   hasCredits: boolean;
   unlimited: boolean;
   balance: string | null;
@@ -24,13 +24,20 @@ export interface ResetCredit {
   description?: string | null;
 }
 
-export interface ResetCredits {
+interface ResetCredits {
   availableCount: number;
   credits?: ResetCredit[] | null;
 }
 
 export type SessionProvider =
-  "claude" | "codex" | "cursor" | "kimi" | "kilo" | "openrouter" | "opencode" | "huggingface";
+  | "claude"
+  | "codex"
+  | "cursor"
+  | "kimi"
+  | "kilo"
+  | "openrouter"
+  | "opencode"
+  | "huggingface";
 export type CheckableProvider = "grok" | "agy";
 export type LimitProviderId = SessionProvider | CheckableProvider;
 
@@ -145,7 +152,7 @@ export function limitProviderForEngine(engine: string | undefined): LimitProvide
   return ENGINE_TO_LIMIT_PROVIDER[engine.trim().toLowerCase()];
 }
 
-export interface LowUsageAlert {
+interface LowUsageAlert {
   providerId: LimitProviderId;
   providerName: string;
   severity: "low" | "limited";

@@ -2,7 +2,7 @@ export type DevicePlatform = "macos" | "windows" | "linux" | "ios" | "android";
 
 export type DeviceProviderAuthState = "signed_in" | "signed_out" | "expired" | "unknown";
 
-export type DeviceProviderCapability = {
+type DeviceProviderCapability = {
   installed: boolean;
   signed_in: boolean;
   auth_state?: DeviceProviderAuthState;

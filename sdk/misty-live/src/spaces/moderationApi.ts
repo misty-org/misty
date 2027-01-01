@@ -2,7 +2,14 @@ import type { MessageSpan, SpaceMessageArtifact } from "./messageTypes";
 import type { SpaceRequest } from "./spaceRequest";
 
 export type ReportReason =
-  "spam" | "harassment" | "hate" | "sexual" | "violence" | "self_harm" | "illegal" | "other";
+  | "spam"
+  | "harassment"
+  | "hate"
+  | "sexual"
+  | "violence"
+  | "self_harm"
+  | "illegal"
+  | "other";
 
 export const reportReasonChoices: ReadonlyArray<{ value: ReportReason; label: string }> = [
   { value: "spam", label: "Spam" },
@@ -15,7 +22,7 @@ export const reportReasonChoices: ReadonlyArray<{ value: ReportReason; label: st
   { value: "other", label: "Other" },
 ];
 
-export interface FiledReport {
+interface FiledReport {
   id: string;
   space_id: string;
   message_id?: string;

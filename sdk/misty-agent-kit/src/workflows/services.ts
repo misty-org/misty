@@ -138,7 +138,7 @@ async function call(host: Host, tool: ServiceTool, params: Params): Promise<Tool
   }
 }
 
-export async function runTool(
+async function runTool(
   host: Host,
   module: ServiceModule,
   id: string,

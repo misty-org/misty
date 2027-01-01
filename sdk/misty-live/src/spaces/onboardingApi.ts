@@ -17,7 +17,7 @@ export interface SpaceInviteLink {
   created_at: string;
 }
 
-export interface SpaceInviteLinkPreview {
+interface SpaceInviteLinkPreview {
   code: string;
   space_id: string;
   space_name: string;

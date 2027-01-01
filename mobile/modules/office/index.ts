@@ -14,7 +14,7 @@ type History = { canUndo: boolean; canRedo: boolean; revision: number };
 
 /** A table wider than the reading column. It is drawn whole, to scroll sideways over its page. */
 export type WideTable = { table: string; topTwip: number; heightTwip: number; scrollWidthTwip: number };
-export type DocPage = { width: number; height: number; wideTables: WideTable[] };
+type DocPage = { width: number; height: number; wideTables: WideTable[] };
 
 /** Sizes are in twips, 1440 to the inch. While reading, a page is a stretch of one long column. */
 export type DocInfo = History & {
@@ -24,10 +24,10 @@ export type DocInfo = History & {
   reading: boolean;
   words: number;
 };
-export type SheetInfo = History & { sheets: { index: number; name: string }[] };
+type SheetInfo = History & { sheets: { index: number; name: string }[] };
 export type SlidesInfo = History & { width: number; height: number; slides: { notes: string; hidden: boolean }[] };
 export type Place = { page: number; x: number; y: number; width: number; height: number };
-export type WritingFormat = { bold: boolean; italic: boolean; underline: boolean; strike: boolean; size: number; align: string; list: string };
+type WritingFormat = { bold: boolean; italic: boolean; underline: boolean; strike: boolean; size: number; align: string; list: string };
 /** Where writing in a doc goes on. Its places are in twips, on pages counted from 1. */
 export type DocWriting = {
   /** The paragraph the caret is in, and its words. */
@@ -76,7 +76,7 @@ export type SlideWords = {
   selected: number[];
   format: WritingFormat & { bullet: string };
 };
-export type OfficeInfo = { docs: DocInfo; sheets: SheetInfo; slides: SlidesInfo };
+type OfficeInfo = { docs: DocInfo; sheets: SheetInfo; slides: SlidesInfo };
 
 /** Where every row and column of a sheet starts, in points, ending with where the last one stops. */
 export type SheetGrid = {
@@ -88,7 +88,7 @@ export type SheetGrid = {
   frozenCols: number;
   filtered: boolean;
 };
-export type CellStyle = {
+type CellStyle = {
   bold: boolean;
   italic: boolean;
   underline: boolean;
@@ -112,7 +112,7 @@ export type SheetCell = {
 };
 
 /** What an edit gives back. A doc also says which pages to draw again, counted from 0, and where writing goes on. */
-export type Acted<Kind extends OfficeKind> = { info: OfficeInfo[Kind]; extra: unknown } & (Kind extends "docs"
+type Acted<Kind extends OfficeKind> = { info: OfficeInfo[Kind]; extra: unknown } & (Kind extends "docs"
   ? { dirtyPages: number[]; writing: DocWriting }
   : unknown);
 

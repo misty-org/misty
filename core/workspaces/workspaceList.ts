@@ -133,7 +133,7 @@ export function leaveSpaces(
   );
 }
 
-export const workspaceFreshness = (entry: LocalWorkspaceEntry) =>
+const workspaceFreshness = (entry: LocalWorkspaceEntry) =>
   Math.max(entry.lastActivityAt || 0, entry.visitedAt || 0);
 
 export function mergeWorkspaces(

@@ -1,4 +1,4 @@
-import type { BotCardSpec, BotPermissionMode, BotSiteConfig } from "./botCardTypes";
+import type { BotCardSpec, BotPermissionMode } from "./botCardTypes";
 
 const MODE_RANK: Record<BotPermissionMode, number> = {
   ask: 0,
@@ -19,38 +19,6 @@ export function formatWorkingTime(minutes: number): string {
 export function formatDollarsCents(cents: number | null | undefined): string | undefined {
   if (cents === null || cents === undefined || cents <= 0) return undefined;
   return `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
-}
-
-export function parseSiteOrigins(raw: string): BotSiteConfig[] {
-  const seen = new Set<string>();
-  const out: BotSiteConfig[] = [];
-  for (const part of raw.split(/[\n,]+/)) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-    try {
-      const parsed = new URL(normalized);
-      const origin = parsed.origin.toLowerCase();
-      if (seen.has(origin)) continue;
-      seen.add(origin);
-      out.push({ origin, label: parsed.host, mode: "my_sites", click_allowed: false });
-    } catch {
-      // Ignore malformed origin strings until valid.
-    }
-  }
-  return out;
-}
-
-export function parseCsvList(raw: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const part of raw.split(/[\n,]+/)) {
-    const trimmed = part.trim();
-    if (!trimmed || seen.has(trimmed)) continue;
-    seen.add(trimmed);
-    out.push(trimmed);
-  }
-  return out;
 }
 
 /** A card's one signed list holds the folders a Bot may code in, and the ids of the teams it is kept to. */

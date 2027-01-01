@@ -1,7 +1,7 @@
 import type { SpaceConversation } from "./conversationTypes";
 import type { ChannelOverwrite, SpacePermission } from "./roleTypes";
 
-export type PermissionChoiceValue = "inherit" | "allow" | "deny";
+type PermissionChoiceValue = "inherit" | "allow" | "deny";
 
 export type Who = { kind: "role"; id: string } | { kind: "person"; id: string };
 
@@ -9,7 +9,7 @@ const read: SpacePermission = "messages.read";
 
 export const whoKey = (who: Who) => `${who.kind}:${who.id}`;
 
-export function whoOf(overwrite: ChannelOverwrite): Who | null {
+function whoOf(overwrite: ChannelOverwrite): Who | null {
   if (overwrite.user_id) return { kind: "person", id: overwrite.user_id };
   if (overwrite.role_id) return { kind: "role", id: overwrite.role_id };
   return null;
@@ -18,7 +18,7 @@ export function whoOf(overwrite: ChannelOverwrite): Who | null {
 const matches = (overwrite: ChannelOverwrite, who: Who) =>
   who.kind === "person" ? overwrite.user_id === who.id : overwrite.role_id === who.id;
 
-export function overwriteFor(overwrites: ChannelOverwrite[] | undefined, who: Who) {
+function overwriteFor(overwrites: ChannelOverwrite[] | undefined, who: Who) {
   return (overwrites ?? []).find((overwrite) => matches(overwrite, who));
 }
 

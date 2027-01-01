@@ -1,7 +1,7 @@
 import type { Room } from "./room.js";
 import type { AvatarTone, Identity } from "./types.js";
 
-export const TONE_COLORS: Record<AvatarTone, string> = {
+const TONE_COLORS: Record<AvatarTone, string> = {
   red: "#eab7ab",
   orange: "#f0c38e",
   yellow: "#f0d58c",
@@ -13,7 +13,7 @@ export const TONE_COLORS: Record<AvatarTone, string> = {
 
 export const TONE_INK = "#3c3836";
 
-export interface Peer extends Identity {
+interface Peer extends Identity {
   clientId: number;
   color: string;
   colorLight: string;
@@ -31,7 +31,12 @@ export function peersOf(room: Room): Peer[] {
     if (clientId === room.doc.clientID) continue;
     const who = room.identity(clientId);
     if (!who) continue;
-    peers.push({ clientId, ...who, ...colorsOf(who.tone), state: (raw ?? {}) as Record<string, unknown> });
+    peers.push({
+      clientId,
+      ...who,
+      ...colorsOf(who.tone),
+      state: (raw ?? {}) as Record<string, unknown>,
+    });
   }
   return peers;
 }

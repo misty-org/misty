@@ -85,13 +85,13 @@ const keepHere = (id: string, uri: string) => here.set(id, uri);
 
 const safe = (name: string) => name.replace(/[/\\:\0]/g, "_").replace(/^\.+/, "") || "file";
 
-export const spaceFileHere = (id: string) => {
+const spaceFileHere = (id: string) => {
   const uri = here.get(id);
   return uri && new File(uri).exists ? uri : undefined;
 };
 
 /** Brings a file that went with a message or a task onto the phone, once. */
-export function fetchSpaceFile(spaceId: string, { id, name }: { id: string; name: string }): Promise<string> {
+function fetchSpaceFile(spaceId: string, { id, name }: { id: string; name: string }): Promise<string> {
   const known = spaceFileHere(id);
   if (known) return Promise.resolve(known);
   const asked = coming.get(id);

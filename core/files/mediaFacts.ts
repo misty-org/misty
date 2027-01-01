@@ -1,5 +1,5 @@
 /** What a picture, video or song says about itself. */
-export interface MediaFacts {
+interface MediaFacts {
   width?: number;
   height?: number;
   takenAt?: number;
@@ -24,13 +24,13 @@ export interface MediaFacts {
   year?: number;
 }
 
-export interface MapPoint {
+interface MapPoint {
   latitude: number;
   longitude: number;
 }
 
 /** One line of a file's facts. `place` when it is somewhere on a map. */
-export interface MediaFact {
+interface MediaFact {
   label: string;
   value: string;
   place?: MapPoint;
@@ -39,7 +39,7 @@ export interface MediaFact {
 export const mapLink = ({ latitude, longitude }: MapPoint) =>
   `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
 
-export function lengthOf(ms: number) {
+function lengthOf(ms: number) {
   const seconds = Math.round(ms / 1000);
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);

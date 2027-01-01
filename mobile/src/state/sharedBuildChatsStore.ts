@@ -16,7 +16,7 @@ import { ServerError } from "./server";
 
 const api = createSharedBuildChatsApi(ownerServer);
 
-export type SharedBuildChatSession = {
+type SharedBuildChatSession = {
   chat: SharedBuildChatSummary;
   turns: SharedBuildChatTurn[];
   change: number;

@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { keptOnPhone } from "./kept";
 
-export type ExtensionsSnapshot = ExtensionRequests["extensions.list"]["answer"] & {
+type ExtensionsSnapshot = ExtensionRequests["extensions.list"]["answer"] & {
   savedAt: number;
 };
 

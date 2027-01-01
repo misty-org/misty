@@ -32,7 +32,7 @@ const saved = <T>(name: string, value: T): SavedSetting<T> =>
   );
 
 const presence = createVoicePresence(sendLive);
-export const { useVoicePresence, watchVoicePresence, resetVoicePresence } = presence;
+export const { useVoicePresence, watchVoicePresence } = presence;
 
 function handleVoiceMessage(message: Record<string, unknown>) {
   if (message.type === "voice.full") {
@@ -49,7 +49,7 @@ onLiveOpen(() => {
 });
 useAccount.subscribe((state, previous) => {
   if (previous.account && !state.account) {
-    resetVoicePresence();
+    presence.resetVoicePresence();
   }
 });
 
@@ -58,7 +58,7 @@ const nobody: string[] = [];
 export const useInVoice = (spaceId: string | undefined, channelId: string | undefined) =>
   useVoicePresence((state) => (spaceId && channelId ? state.bySpace[spaceId]?.[channelId] : undefined) ?? nobody);
 
-export type CallNews = { key: number; message: string; tone?: "error" };
+type CallNews = { key: number; message: string; tone?: "error" };
 
 type PhoneCall = {
   /** What the call shows and takes, once it is there. */

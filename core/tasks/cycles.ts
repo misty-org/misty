@@ -8,7 +8,7 @@ export const cycleName = (cycle: Pick<TeamCycle, "name" | "number">) =>
 export const cycleDays = (cycle: Pick<TeamCycle, "starts_on" | "ends_on">) =>
   `${plainDay(cycle.starts_on)} – ${plainDay(cycle.ends_on)}`;
 
-export type CycleTime = "past" | "current" | "upcoming";
+type CycleTime = "past" | "current" | "upcoming";
 
 export function cycleTime(
   cycle: Pick<TeamCycle, "starts_on" | "ends_on" | "completed_at">,

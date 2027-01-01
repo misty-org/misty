@@ -48,9 +48,9 @@ import { blankConversation, isBotThread, useStore, type Message } from "./store"
 import { liveTurn } from "./turnEvents";
 
 export const botJobsApi = createBotJobsApi(ownerServer);
-export const botExchangesApi = createBotExchangesApi(ownerServer);
+const botExchangesApi = createBotExchangesApi(ownerServer);
 
-export type BotWatchFrame = {
+type BotWatchFrame = {
   bot_id: string;
   tab_id: string;
   url: string;

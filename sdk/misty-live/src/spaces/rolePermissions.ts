@@ -1,12 +1,12 @@
 import type { SpacePermission } from "./roleTypes";
 
-export interface PermissionInfo {
+interface PermissionInfo {
   permission: SpacePermission;
   label: string;
   line?: string;
 }
 
-export interface PermissionGroup {
+interface PermissionGroup {
   title: string;
   channel?: "text" | "voice";
   permissions: PermissionInfo[];

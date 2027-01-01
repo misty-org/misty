@@ -57,9 +57,9 @@ export interface GroupingFrom {
   setup?: TeamSetup;
 }
 
-export const columnKey = (column: TeamColumn) => column.id || `kind:${column.kind}`;
+const columnKey = (column: TeamColumn) => column.id || `kind:${column.kind}`;
 
-export function taskColumnKey(task: SpaceTask, setup: TeamSetup | undefined) {
+function taskColumnKey(task: SpaceTask, setup: TeamSetup | undefined) {
   const column = taskColumn(task, setup);
   return column ? columnKey(column) : `kind:${task.status}`;
 }
@@ -294,7 +294,7 @@ export function changeInto(
 }
 
 /** A list's columns: what is furthest along first, and finished work apart. */
-export const listColumns = <Column extends { kind: TeamColumn["kind"] }>(columns: Column[]) => ({
+const listColumns = <Column extends { kind: TeamColumn["kind"] }>(columns: Column[]) => ({
   open: columns.filter((column) => column.kind !== "done").reverse(),
   finished: columns.filter((column) => column.kind === "done"),
 });

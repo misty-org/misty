@@ -1,7 +1,7 @@
 import type { SpaceAnalytics, SpaceCalendarEvent, SpaceMessage } from "./messageTypes";
 import type { SpaceRequest } from "./spaceRequest";
 
-export interface CreateSpaceEventInput {
+interface CreateSpaceEventInput {
   conversation_id?: string;
   title: string;
   description?: string;

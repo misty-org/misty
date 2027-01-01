@@ -2,7 +2,11 @@ import { askBuild } from "./buildRequests";
 
 /** What a workflow can start on, by the type of its first block. */
 export type TriggerKind =
-  "github_trigger" | "linear_trigger" | "slack_trigger" | "sentry_trigger" | "chat_trigger";
+  | "github_trigger"
+  | "linear_trigger"
+  | "slack_trigger"
+  | "sentry_trigger"
+  | "chat_trigger";
 
 /** What each kind can wait for. */
 export const triggerEvents = {
@@ -23,7 +27,7 @@ export const triggerService: Record<TriggerKind, string | null> = {
 };
 
 /** A block of a live workflow that waits for something to happen. */
-export interface TriggerInfo {
+interface TriggerInfo {
   workflowId: string;
   workflowName: string;
   block: string;
@@ -110,21 +114,22 @@ export interface WaitingRun {
   question: RunQuestion;
 }
 export type RunAnswer =
-  { folder: string } | { approved: boolean; note?: string; values?: Record<string, unknown> };
+  | { folder: string }
+  | { approved: boolean; note?: string; values?: Record<string, unknown> };
 
 export interface OpenFolder {
   path: string;
   name: string;
 }
 
-export interface TriggerAccount {
+interface TriggerAccount {
   id: string;
   service: string;
   name: string;
 }
 
 /** Which folder a chat works in. When none fits, or two do, Misty asks. */
-export interface FolderChoice {
+interface FolderChoice {
   folder: string;
   when: "any" | "channel" | "label" | "project" | "repository";
   /** The names that fit, with commas between them. */

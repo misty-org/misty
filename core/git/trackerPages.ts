@@ -1,7 +1,7 @@
 import type { TrackerPage, TrackerState } from "@misty-ui/shared/review";
 
 /** One item in a list across projects. */
-export type TrackerTarget = {
+type TrackerTarget = {
   projectId: string;
   url: string;
   number: number;

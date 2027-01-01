@@ -16,9 +16,9 @@ import {
   type DomainSpec,
 } from "./router.js";
 
-export const NATIVE_DOMAIN_NAMES = ["build", "preview", "theme"] as const;
+const NATIVE_DOMAIN_NAMES = ["build", "preview", "theme"] as const;
 
-export type NativeDomainName = (typeof NATIVE_DOMAIN_NAMES)[number];
+type NativeDomainName = (typeof NATIVE_DOMAIN_NAMES)[number];
 
 export type NativeDomainHandler = (
   action: string,
@@ -40,11 +40,18 @@ export interface AppControlHost {
   closeTab(tabId: string): Promise<unknown> | unknown;
   splitPane?(paneId: string, direction: "horizontal" | "vertical"): Promise<unknown> | unknown;
   resizeSplit?(splitId: string, ratio: number): Promise<unknown> | unknown;
-  notify(message: string, tone?: "info" | "success" | "warning" | "error"): Promise<unknown> | unknown;
+  notify(
+    message: string,
+    tone?: "info" | "success" | "warning" | "error",
+  ): Promise<unknown> | unknown;
   uiState(): Promise<unknown> | unknown;
   getSettings?(section?: string): Promise<unknown> | unknown;
   updateSettings?(patch: Record<string, unknown>): Promise<unknown> | unknown;
-  setStatus?(status: { text?: string; emoji?: string; presence?: string }): Promise<unknown> | unknown;
+  setStatus?(status: {
+    text?: string;
+    emoji?: string;
+    presence?: string;
+  }): Promise<unknown> | unknown;
 }
 
 export type WindowActionHandler = (
@@ -58,7 +65,8 @@ export interface MistyToolContext extends BaseToolContext {
   windowHandlers?: Record<WindowAction, WindowActionHandler>;
 }
 
-const str = (input: Record<string, unknown>, key: string): string => String(input[key] ?? "").trim();
+const str = (input: Record<string, unknown>, key: string): string =>
+  String(input[key] ?? "").trim();
 const optStr = (input: Record<string, unknown>, key: string): string | undefined =>
   typeof input[key] === "string" && input[key].trim() ? input[key].trim() : undefined;
 

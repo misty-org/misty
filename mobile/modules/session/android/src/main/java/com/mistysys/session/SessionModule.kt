@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
-/** Passes requests to the sign-in engine in `packages/session`, and asks Android for the few things only an app can. */
+/** Passes requests to the sign-in engine in `modules/session/engine/crate`, and asks Android for the few things only an app can. */
 class SessionModule : Module() {
   private val context: Context get() = requireNotNull(appContext.reactContext).applicationContext
   private val presence by lazy { Presence(context) }

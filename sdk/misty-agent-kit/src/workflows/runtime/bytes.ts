@@ -1,7 +1,5 @@
 import { native } from "./native.ts";
 
-export type Bytes = string | ArrayBuffer | ArrayBufferView | number[] | undefined | null;
-
 export function toBytes(value: unknown): Uint8Array {
   if (value === undefined || value === null) return new Uint8Array();
   if (typeof value === "string") return native.utf8Encode(value);

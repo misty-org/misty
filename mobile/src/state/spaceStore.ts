@@ -124,7 +124,8 @@ const chatsOf = ({ space, members, roles, conversations, unread }: SpaceRecord):
     return {
       id: item.id,
       spaceId: space.id,
-      kind: audience === "space" ? item.kind : audience,
+      // The phone has no forum page, so a forum opens as a text channel.
+      kind: audience !== "space" ? audience : item.kind === "voice" ? "voice" : "text",
       // The other person may have left the Space, and then nobody in it has their name.
       name: audience === "direct" ? (item.left_name ?? "") : item.title,
       memberIds: audience === "space" ? channelReaders(item, members, roles).map((member) => member.user_id) : item.participants.flatMap((person) => person.user_id ?? []),

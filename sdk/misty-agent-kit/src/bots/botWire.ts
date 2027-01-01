@@ -24,7 +24,7 @@ const numbers = (raw: Wire, ...names: string[]) =>
 const wantsOwnComputer = (card: unknown) => wireOf(card).own_computer === true;
 
 /** A Bot's card with every field. What the card itself leaves out comes from the Bot. */
-export function botCardOf(value: unknown, bot: Wire = {}): BotCardSpec {
+function botCardOf(value: unknown, bot: Wire = {}): BotCardSpec {
   const card = wireOf(value);
   const {
     allowed_mcp_servers: rawAllowedMcp,

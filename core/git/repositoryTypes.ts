@@ -23,7 +23,7 @@ export interface GitPatchDiff {
   files: GitDiffFile[];
 }
 
-export interface GitStatusEntry {
+interface GitStatusEntry {
   path: string;
   status: string;
 }
@@ -39,7 +39,7 @@ export interface GitRepoStatus {
   untracked: string[];
 }
 
-export interface ForgePrCheck {
+interface ForgePrCheck {
   providerStatus?: string | null;
   name: string;
   status: string;
@@ -81,7 +81,7 @@ export interface ForgePullRequest {
   labelColors?: Record<string, string>;
 }
 
-export interface ForgeIssueComment {
+interface ForgeIssueComment {
   id: string;
   author: string;
   body: string;

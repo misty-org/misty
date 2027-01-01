@@ -4,7 +4,7 @@ import { hostTransport } from "../host/hostRequests";
 export type BuildArea = "proof" | "fixes" | "chats" | "swarms" | "triggers";
 
 /** A question about Build. What each area understands is written beside its own types. */
-export type BuildAsk = { ask: string } & Record<string, unknown>;
+type BuildAsk = { ask: string } & Record<string, unknown>;
 
 type AskHere = (area: BuildArea, ask: BuildAsk) => Promise<unknown>;
 

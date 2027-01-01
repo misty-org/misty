@@ -137,7 +137,7 @@ export interface EngineTodo {
   status?: "pending" | "active" | "complete" | "blocked" | "dropped";
 }
 
-export type EngineTurnEvent =
+type EngineTurnEvent =
   | { type: "engine.items"; output: EngineOutput }
   | { type: "engine.title"; title: string }
   | { type: "engine.mode"; mode: string; engine: string }

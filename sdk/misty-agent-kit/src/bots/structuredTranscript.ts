@@ -6,7 +6,10 @@ import {
 } from "@misty-ui/shared/conversation";
 import { messageUsage } from "@misty/live/conversation/chatUsage";
 import { withFailure } from "@misty/live/conversation/failureSummary";
-import type { GlobalAiConversation, GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type {
+  GlobalAiConversation,
+  GlobalAiMessage,
+} from "@misty/live/conversation/conversationTypes";
 import type { AiProgressItem } from "../runs/invocationTypes";
 import type {
   ApprovalAnswer,
@@ -39,7 +42,7 @@ const RAW_TERMINAL_EVENT_KINDS = new Set([
   "shell_prompt",
 ]);
 
-export function stripAnsiNoise(text: string): string {
+function stripAnsiNoise(text: string): string {
   return text.replace(ANSI_CSI_OSC_RE, "");
 }
 
@@ -82,7 +85,7 @@ export interface StructuredApprovalRecord {
   decidedAt?: string;
 }
 
-export interface StructuredTranscriptInput {
+interface StructuredTranscriptInput {
   sessionId: string;
   title: string;
   viewerUserId: string;
@@ -166,7 +169,7 @@ function requestKindForTool(tool: string): RequestKind {
  * raw terminal / ANSI noise events so Workspace and Bot surfaces share one
  * clean structured event stream.
  */
-export function normalizeStructuredRunEvents(events: readonly StructuredRunEvent[]): {
+function normalizeStructuredRunEvents(events: readonly StructuredRunEvent[]): {
   events: StructuredRunEvent[];
   dedupedCount: number;
 } {

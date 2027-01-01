@@ -1,14 +1,14 @@
 export const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
 export type McpAppDisplayMode = "inline" | "fullscreen" | "pip";
 
-export interface McpAppCsp {
+interface McpAppCsp {
   connectDomains?: string[];
   resourceDomains?: string[];
   frameDomains?: string[];
   baseUriDomains?: string[];
 }
 
-export interface McpAppPermissions {
+interface McpAppPermissions {
   camera?: object;
   microphone?: object;
   geolocation?: object;
@@ -32,7 +32,7 @@ export interface McpAppTool {
   [key: string]: unknown;
 }
 
-export interface McpContent {
+interface McpContent {
   type: string;
   [key: string]: unknown;
 }
@@ -45,7 +45,7 @@ export interface McpCallToolResult {
   [key: string]: unknown;
 }
 
-export interface McpResourceContents {
+interface McpResourceContents {
   uri: string;
   mimeType?: string;
   text?: string;
@@ -59,7 +59,10 @@ export interface McpReadResourceResult {
 }
 
 export interface McpAppsServer {
-  callTool(params: { name: string; arguments?: Record<string, unknown> }): Promise<McpCallToolResult>;
+  callTool(params: {
+    name: string;
+    arguments?: Record<string, unknown>;
+  }): Promise<McpCallToolResult>;
   readResource(params: { uri: string }): Promise<McpReadResourceResult>;
 }
 
@@ -69,7 +72,7 @@ export interface McpAppResource {
   meta: McpAppResourceMeta;
 }
 
-export interface McpAppContainerDimensions {
+interface McpAppContainerDimensions {
   height?: number;
   maxHeight?: number;
   width?: number;
@@ -92,17 +95,17 @@ export interface McpAppHostContext {
   [key: string]: unknown;
 }
 
-export interface McpAppMessage {
+interface McpAppMessage {
   role: string;
   content: unknown;
 }
 
-export interface McpAppModelContext {
+interface McpAppModelContext {
   content?: McpContent[];
   structuredContent?: Record<string, unknown>;
 }
 
-export interface McpAppLog {
+interface McpAppLog {
   level?: string;
   logger?: string;
   data?: unknown;
@@ -165,7 +168,9 @@ class McpAppError extends Error {
 }
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
 
 const sourcePattern = /^[a-z][a-z0-9+.-]*:\/\/[a-z0-9*.-]+(?::(?:\d{1,5}|\*))?(?:\/[^\s;,'"]*)?$/i;
 
@@ -215,9 +220,13 @@ export function mcpAppAllow(permissions: McpAppPermissions | undefined): string 
 function withPolicy(html: string, policy: string): string {
   const tag = `<meta http-equiv="Content-Security-Policy" content="${policy.replace(/"/g, "&quot;")}">`;
   const head = /<head(\s[^>]*)?>/i.exec(html);
-  if (head) return html.slice(0, head.index + head[0].length) + tag + html.slice(head.index + head[0].length);
+  if (head)
+    return (
+      html.slice(0, head.index + head[0].length) + tag + html.slice(head.index + head[0].length)
+    );
   const root = /<html(\s[^>]*)?>/i.exec(html);
-  if (root) return `${html.slice(0, root.index + root[0].length)}<head>${tag}</head>${html.slice(root.index + root[0].length)}`;
+  if (root)
+    return `${html.slice(0, root.index + root[0].length)}<head>${tag}</head>${html.slice(root.index + root[0].length)}`;
   return tag + html;
 }
 
@@ -227,7 +236,8 @@ function failureOf(error: unknown): { code: number; message: string } {
   return { code: FAILED, message: typeof message === "string" ? message : String(error) };
 }
 
-const errorOf = (cause: unknown): Error => (cause instanceof Error ? cause : new Error(failureOf(cause).message));
+const errorOf = (cause: unknown): Error =>
+  cause instanceof Error ? cause : new Error(failureOf(cause).message);
 
 const webLink = (value: unknown): value is string => {
   if (typeof value !== "string") return false;
@@ -271,7 +281,10 @@ export function mountMcpApp(options: McpAppOptions): McpAppView {
   let inputSent = false;
   let nextId = 1;
   const queue: Wire[] = [];
-  const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  const pending = new Map<
+    number,
+    { resolve: (value: unknown) => void; reject: (error: Error) => void }
+  >();
   let markReady: () => void = () => undefined;
   const ready = new Promise<void>((resolve) => {
     markReady = resolve;
@@ -342,14 +355,16 @@ export function mountMcpApp(options: McpAppOptions): McpAppView {
         return {};
       case "tools/call": {
         const name = params.name;
-        if (typeof name !== "string" || !name) throw new McpAppError(INVALID, "A tool call needs the tool's name.");
+        if (typeof name !== "string" || !name)
+          throw new McpAppError(INVALID, "A tool call needs the tool's name.");
         if (options.allowTool && !(await options.allowTool(name)))
           throw new McpAppError(FAILED, `This view can't call ${name}.`);
         return server.callTool({ name, arguments: record(params.arguments) ?? {} });
       }
       case "resources/read": {
         const uri = params.uri;
-        if (typeof uri !== "string" || !uri) throw new McpAppError(INVALID, "A read needs the resource's uri.");
+        if (typeof uri !== "string" || !uri)
+          throw new McpAppError(INVALID, "A read needs the resource's uri.");
         return server.readResource({ uri });
       }
       case "ui/open-link": {
@@ -358,14 +373,19 @@ export function mountMcpApp(options: McpAppOptions): McpAppView {
         return optional(options.onOpenLink, url);
       }
       case "ui/message":
-        return optional(options.onMessage, { role: String(params.role ?? "user"), content: params.content });
+        return optional(options.onMessage, {
+          role: String(params.role ?? "user"),
+          content: params.content,
+        });
       case "ui/update-model-context":
         return optional(options.onModelContext, params as McpAppModelContext);
       case "ui/request-display-mode": {
         const asked = params.mode;
         if (asked !== "inline" && asked !== "fullscreen" && asked !== "pip")
           throw new McpAppError(INVALID, "That display mode doesn't exist.");
-        const mode = options.onDisplayMode ? await options.onDisplayMode(asked) : (context.displayMode ?? "inline");
+        const mode = options.onDisplayMode
+          ? await options.onDisplayMode(asked)
+          : (context.displayMode ?? "inline");
         if (mode !== context.displayMode) view.setHostContext({ displayMode: mode });
         return { mode };
       }
@@ -383,10 +403,18 @@ export function mountMcpApp(options: McpAppOptions): McpAppView {
   };
 
   const sized = (params: Record<string, unknown>) => {
-    const height = typeof params.height === "number" && Number.isFinite(params.height) ? params.height : undefined;
-    const width = typeof params.width === "number" && Number.isFinite(params.width) ? params.width : undefined;
-    if (height !== undefined && fixedHeight() === undefined) frame.style.height = `${Math.max(0, Math.ceil(height))}px`;
-    options.onSize?.({ ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) });
+    const height =
+      typeof params.height === "number" && Number.isFinite(params.height)
+        ? params.height
+        : undefined;
+    const width =
+      typeof params.width === "number" && Number.isFinite(params.width) ? params.width : undefined;
+    if (height !== undefined && fixedHeight() === undefined)
+      frame.style.height = `${Math.max(0, Math.ceil(height))}px`;
+    options.onSize?.({
+      ...(width !== undefined ? { width } : {}),
+      ...(height !== undefined ? { height } : {}),
+    });
   };
 
   const heard = (method: string, params: Record<string, unknown>) => {
@@ -434,7 +462,8 @@ export function mountMcpApp(options: McpAppOptions): McpAppView {
         return;
       }
       if (message.method.startsWith("ui/notifications/sandbox-")) return;
-      if (message.id !== undefined && message.id !== null) void answer(message.id, message.method, params);
+      if (message.id !== undefined && message.id !== null)
+        void answer(message.id, message.method, params);
       else {
         try {
           heard(message.method, params);

@@ -3,7 +3,7 @@ import { sanitizeCheckName } from "./checkFixPrompt";
 import type { ForgePrReviewComment, ForgePullRequest } from "./repositoryTypes";
 import { canGuide } from "./sourceDrafts";
 
-export type PullRequestBlockerKind =
+type PullRequestBlockerKind =
   | "check-failure"
   | "merge-conflict"
   | "branch-behind"
@@ -26,7 +26,7 @@ export interface PullRequestBlockerThread {
   }>;
 }
 
-export interface PullRequestBlockerContext {
+interface PullRequestBlockerContext {
   checkName?: string;
   checkStatus?: string;
   reviewer?: string;
@@ -60,7 +60,7 @@ export interface PullRequestBlocker {
   context: PullRequestBlockerContext;
 }
 
-export interface PullRequestBlockerSummary {
+interface PullRequestBlockerSummary {
   isOpen: boolean;
   items: PullRequestBlocker[];
   actionableCount: number;
@@ -140,7 +140,7 @@ function safeHandle(handle?: string | null): string | undefined {
   return trimmed;
 }
 
-export function stripInlineMarkdown(line: string): string {
+function stripInlineMarkdown(line: string): string {
   return line
     .replace(/^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+)/u, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/gu, "$1")

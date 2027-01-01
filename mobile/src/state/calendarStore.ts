@@ -19,8 +19,8 @@ import { keptOnPhone } from "./kept";
 import { requirePresenceStepUp } from "./presenceLock";
 import { ownerServer } from "./ownerServer";
 
-export const calendarApi = createCalendarApi(ownerServer);
-export const pagesApi = createPagesApi(ownerServer);
+const calendarApi = createCalendarApi(ownerServer);
+const pagesApi = createPagesApi(ownerServer);
 
 export type DayKey = `${number}-${string}-${string}`;
 

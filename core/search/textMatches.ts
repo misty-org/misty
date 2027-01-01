@@ -1,4 +1,4 @@
-export interface TextMatchRange {
+interface TextMatchRange {
   start: number;
   end: number;
 }
@@ -31,7 +31,7 @@ function isWholeWord(text: string, start: number, end: number): boolean {
   return !WORD_CHAR.test(codePointBefore(text, start)) && !WORD_CHAR.test(codePointAt(text, end));
 }
 
-export interface TextMatcher {
+interface TextMatcher {
   exec(text: string): TextMatchRange[];
 }
 

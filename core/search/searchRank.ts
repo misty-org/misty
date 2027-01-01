@@ -66,7 +66,7 @@ function humpStarts(text: string): number[] {
   return starts;
 }
 
-export function initials(text: string): string {
+function initials(text: string): string {
   return fold(
     humpStarts(text)
       .map((at) => text[at])
@@ -198,7 +198,7 @@ export function excerpt(text: string, query: string, size = 120): Part[] {
   return markParts(cut, query);
 }
 
-export interface Use {
+interface Use {
   count: number;
   last: number;
   typed?: string[];
@@ -225,13 +225,13 @@ export function noteUse(uses: Uses, id: string, typed = "", now = Date.now()): U
   return Object.fromEntries(all.sort(([, a], [, b]) => b.last - a.last).slice(0, keptUses));
 }
 
-export function frecency(use: Use | undefined, now = Date.now()): number {
+function frecency(use: Use | undefined, now = Date.now()): number {
   if (!use) return 0;
   const days = Math.max(0, (now - use.last) / 86_400_000);
   return Math.log2(1 + use.count) * 2 * (0.4 + 0.6 / (1 + days / 7));
 }
 
-export function learned(use: Use | undefined, query: string): number {
+function learned(use: Use | undefined, query: string): number {
   const typed = fold(query.trim());
   if (!use?.typed?.length || !typed) return 0;
   if (use.typed.includes(typed)) return 8;

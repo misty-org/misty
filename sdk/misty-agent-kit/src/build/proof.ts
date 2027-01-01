@@ -1,6 +1,6 @@
 import { askBuild } from "./buildRequests";
 
-export type CheckKind = "test" | "typecheck" | "lint" | "build" | "other";
+type CheckKind = "test" | "typecheck" | "lint" | "build" | "other";
 export type ProofState = "running" | "passed" | "failed" | "timed_out" | "stopped";
 
 /** A command that really ran, and what the folder held when it did. */

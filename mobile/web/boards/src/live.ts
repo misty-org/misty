@@ -1,5 +1,5 @@
-import { FILE_META, openRoomClient, type Transport, type TransportEvents } from "@misty/runtime";
-import { roomPeople, sameRoomPeople, type RoomPerson } from "@misty/work/realtime/roomPeople";
+import { FILE_META, openRoomClient, type Transport, type TransportEvents } from "@misty/live";
+import { roomPeople, sameRoomPeople, type RoomPerson } from "@misty/live/realtime/roomPeople";
 import type * as Y from "yjs";
 import { loadPage } from "@/features/spaces/page/pageCodec";
 import { loadWhiteboard } from "@/features/spaces/whiteboard/whiteboardCodec";

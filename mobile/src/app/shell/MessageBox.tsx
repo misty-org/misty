@@ -6,7 +6,7 @@ import { usePhoneCall } from "@/state/callStore";
 import { canDictate, dictate, type Dictation } from "../../../modules/dictation";
 
 /** Puts what was said where the caret is, with a space where words would run together. */
-export function insertSaid(text: string, at: number, said: string) {
+function insertSaid(text: string, at: number, said: string) {
   const [left, right] = [text.slice(0, at), text.slice(at)];
   return (
     left +

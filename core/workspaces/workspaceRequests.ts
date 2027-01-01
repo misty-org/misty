@@ -35,7 +35,7 @@ export interface ListedRepository {
   /** Why its checkouts couldn't be read. */
   problem?: string;
 }
-export interface ListedWorkspace {
+interface ListedWorkspace {
   id: string;
   name: string;
   /** False when that computer has no folder for it. */
@@ -99,7 +99,7 @@ export interface CleanedUp {
   reason?: string;
 }
 
-export type WorkspaceChange =
+type WorkspaceChange =
   /** For several at once, so it names no workspace of its own. */
   | { cleanUp: CleanupItem[] }
   | { name: string }

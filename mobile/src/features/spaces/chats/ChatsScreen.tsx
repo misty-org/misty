@@ -47,7 +47,7 @@ import { messageOf } from "@/state/spaceMessage";
 import { spaceApi, useSpace, useSpaces } from "@/state/spaceStore";
 import { usePermissions } from "@/state/permissionStore";
 import { AgentRulesButton } from "@/features/account/permissions/AgentRulesButton";
-import { findPlaceRule, placeRuleSummary } from "@/features/account/permissions/PlaceRuleRow";
+import { findPlaceRule, placeRuleSummary } from "@/features/account/permissions/placeRules";
 import { PlaceRuleSheet } from "@/features/account/permissions/RuleRows";
 import { NameSheet } from "@/app/shell/NameSheet";
 import { useOpened } from "@/app/shell/opened";
@@ -385,7 +385,7 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
                       {
                         label: "Agent permits",
                         icon: ShieldCheck,
-                        detail: placeRuleSummary(channelPlace.document, channelPlace.place),
+                        detail: placeRuleSummary(channelPlace.permit, channelPlace.place),
                         onPress: () => next("channelRules"),
                       },
                     ]
@@ -494,10 +494,10 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
       {channelPlace ? (
         <PlaceRuleSheet
           spaceId={spaceId}
-          document={channelPlace.document}
+          permit={channelPlace.permit}
           place={sheet === "channelRules" ? channelPlace.place : undefined}
           onEdit={(edit) =>
-            void usePermissions.getState().change(spaceId, channelPlace.document.page, edit)
+            void usePermissions.getState().change(spaceId, channelPlace.permit.page, edit)
           }
           onClose={close}
         />

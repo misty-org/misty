@@ -1,5 +1,5 @@
 /** Part of a value that was too large for one message. */
-export interface HostPiece {
+interface HostPiece {
   piece: number;
   pieces: number;
   data: string;

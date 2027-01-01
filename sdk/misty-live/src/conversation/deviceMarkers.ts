@@ -1,6 +1,6 @@
 import type { ConversationTurn } from "./savedTurns";
 
-export interface DeviceSwitchNoticeInfo {
+interface DeviceSwitchNoticeInfo {
   markerText?: string;
   offlineBranchDevice?: string;
 }

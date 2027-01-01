@@ -1,6 +1,6 @@
 import type { BlockLog, Workflow } from "./types.ts";
 
-export interface HttpRequest {
+interface HttpRequest {
   url: string;
   method: string;
   headers: Record<string, string>;

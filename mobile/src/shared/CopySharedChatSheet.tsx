@@ -126,7 +126,7 @@ function snapshotSharedTurns(params: {
   });
 }
 
-export interface CopySharedChatSheetProps {
+interface CopySharedChatSheetProps {
   open: boolean;
   workspace: SharedWorkspace;
   chat: SharedChat | undefined;

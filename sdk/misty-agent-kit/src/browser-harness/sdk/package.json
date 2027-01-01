@@ -4,8 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "gen": "bun gen.ts",
-    "repl": "bun repl.ts"
+    "gen": "bun gen.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",

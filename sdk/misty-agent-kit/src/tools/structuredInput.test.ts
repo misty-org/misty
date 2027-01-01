@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { JsonSchema } from "../standard.js";
+import type { JsonSchema } from "@misty/live/room/standard";
 import { createMistyDomains } from "./domains.js";
 import { createDomainRouter, textResult, type DomainSpec } from "./router.js";
 import { decodeToolInput } from "./structuredInput.js";
@@ -32,10 +32,8 @@ describe("structured inputs for every window domain action", () => {
           { ...domain, actions: domain.actions.map((a) => (a === action ? { ...a, execute } : a)) },
         ]);
         const fields = action.inputSchema.properties as Record<string, JsonSchema>;
-        const advertised = router.tools().find((tool) => tool.name === domain.name)!.inputSchema.properties as Record<
-          string,
-          JsonSchema
-        >;
+        const advertised = router.tools().find((tool) => tool.name === domain.name)!.inputSchema
+          .properties as Record<string, JsonSchema>;
         const native: Record<string, unknown> = { action: action.name };
         const encoded: Record<string, unknown> = { action: action.name };
         for (const [key, schema] of Object.entries(fields ?? {})) {
@@ -107,7 +105,11 @@ describe("structured array decoding through createDomainRouter", () => {
       const router = createDomainRouter([
         { ...editSpec, actions: [{ ...editSpec.actions[0]!, execute: spy }] },
       ]);
-      const result = await router.call("structured_fixture", { action: "edit", artifactId: "art_1", ops }, ctx);
+      const result = await router.call(
+        "structured_fixture",
+        { action: "edit", artifactId: "art_1", ops },
+        ctx,
+      );
       expect(result.isError).toBe(true);
       expect(spy).not.toHaveBeenCalled();
     },
@@ -115,12 +117,20 @@ describe("structured array decoding through createDomainRouter", () => {
 });
 
 it("preserves literal, ambiguous and undeclared fields and decodes only declared nested structures", () => {
-  const input = { literal: "[]", ambiguous: "[]", unknown: "{}", rows: [{ patch: '{"value":"[]"}' }] };
+  const input = {
+    literal: "[]",
+    ambiguous: "[]",
+    unknown: "{}",
+    rows: [{ patch: '{"value":"[]"}' }],
+  };
   const schema = {
     properties: {
       literal: { type: "string" },
       ambiguous: { type: ["string", "array"] },
-      rows: { type: "array", items: { type: "object", properties: { patch: { type: ["object", "null"] } } } },
+      rows: {
+        type: "array",
+        items: { type: "object", properties: { patch: { type: ["object", "null"] } } },
+      },
     },
   };
   expect(decodeToolInput(input, schema)).toEqual({ ...input, rows: [{ patch: { value: "[]" } }] });

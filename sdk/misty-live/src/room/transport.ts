@@ -64,7 +64,10 @@ export function closeError(code: number): MistyError {
     case CLOSE_CODES.bad_open:
       return new MistyError("invalid", "The server refused how this room was opened.");
     case CLOSE_CODES.unauthorized:
-      return new MistyError("permission_denied", "The server didn't accept this sign-in for the room.");
+      return new MistyError(
+        "permission_denied",
+        "The server didn't accept this sign-in for the room.",
+      );
     case CLOSE_CODES.forbidden:
       return new MistyError("permission_denied", "You don't have access to this room.");
     case CLOSE_CODES.not_found:
@@ -76,7 +79,10 @@ export function closeError(code: number): MistyError {
     case CLOSE_CODES.access_changed:
       return new MistyError("permission_denied", "You no longer have access to this room.");
     case CLOSE_CODES.signed_out:
-      return new MistyError("permission_denied", "This sign-in was signed out, so the room closed.");
+      return new MistyError(
+        "permission_denied",
+        "This sign-in was signed out, so the room closed.",
+      );
     default:
       return new MistyError("internal", "The room's connection closed.");
   }
@@ -84,7 +90,7 @@ export function closeError(code: number): MistyError {
 
 const trimmed = (url: string) => url.trim().replace(/\/+$/, "");
 
-export function roomOrigin(url: string): string {
+function roomOrigin(url: string): string {
   const parsed = new URL(trimmed(url));
   const path = parsed.pathname.replace(/\/+$/, "").replace(/\/v1(\/collab.*)?$/, "");
   return `${parsed.protocol}//${parsed.host}${path}`;
