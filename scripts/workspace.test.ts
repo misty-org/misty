@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, realpathSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { test } from "node:test";
@@ -19,10 +18,11 @@ test("features share the host React runtime", () => {
 });
 
 test("owned tooling is TypeScript", () => {
+  // cef-builds is copied into the repository that builds Chromium, which has no TypeScript.
   const inspect = (directory: string) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (
-        ["node_modules", "target", "dist", ".build"].includes(entry.name) ||
+        ["node_modules", "target", "dist", ".build", "cef-builds"].includes(entry.name) ||
         entry.isSymbolicLink()
       )
         continue;
@@ -31,7 +31,7 @@ test("owned tooling is TypeScript", () => {
       else assert.equal(entry.name.endsWith(".mjs"), false, path);
     }
   };
-  inspect(resolve(root, "tasks"));
+  inspect(resolve(root, "scripts"));
 });
 
 test("the app needs none of the JIT rights a bundled Node did", () => {
@@ -42,29 +42,10 @@ test("the app needs none of the JIT rights a bundled Node did", () => {
   assert.doesNotMatch(entitlements, /allow-jit|allow-unsigned-executable-memory/);
 });
 
-test("the app resolves every @misty/runtime entry point to its source", () => {
-  const runtime = resolve(root, "packages/runtime/agent");
-  const manifest = json("packages/runtime/agent/package.json");
-  const paths = Object.keys(manifest.exports);
-  const names = paths.map((path) => path.replace(/^\./, "@misty/runtime"));
-  const resolved = execFileSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "--eval",
-      'import { fileURLToPath } from "node:url"; console.log(JSON.stringify(process.argv.slice(1).map(name => fileURLToPath(import.meta.resolve(name)))))',
-      ...names,
-    ],
-    { cwd: root, encoding: "utf8" },
-  );
-  const files = JSON.parse(resolved) as string[];
-  for (const [i, path] of paths.entries()) {
-    const entry = manifest.exports[path];
-    const source = typeof entry === "string" ? entry : entry.default;
-    if (typeof entry !== "string") {
-      assert.match(source, /^\.\/src\/.+\.ts$/);
-      assert.equal(entry.types, source);
-    }
-    assert.equal(realpathSync(files[i]!), realpathSync(resolve(runtime, source)), names[i]);
+test("every local package the app depends on is in the repository", () => {
+  const { dependencies } = json("package.json");
+  for (const [name, source] of Object.entries(dependencies as Record<string, string>)) {
+    if (!source.startsWith("file:") || source.startsWith("file:../")) continue;
+    assert.equal(json(`${source.slice("file:".length)}/package.json`).name, name);
   }
 });

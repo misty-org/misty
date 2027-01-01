@@ -40,7 +40,6 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@misty-ui/desktop": "file:../misty-ui/desktop",
     "@misty-ui/shared": "file:../misty-ui/shared",
-    "@misty/runtime": "file:packages/runtime",
     
     "@sapphi-red/web-noise-suppressor": "^0.4.2",
     "@tailwindcss/vite": "^4.3.1",

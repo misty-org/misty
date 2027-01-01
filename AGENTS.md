@@ -27,7 +27,7 @@ Desktop and phone apps only (no web app). See [CONTRIBUTING.md](CONTRIBUTING.md)
 ## Product rules
 
 - **One Space at a time.** Bottom-rail switcher sets Space for Tasks, Social, and Library. Build, Bots, Automations, Browser, Files, and Calendar are personal across Spaces. No personal Space.
-- **One owner per run.** Nobody approves, stops, or steers another person's agent (exception: shared workspaces, where anyone may cancel).
+- **One owner per run.** Nobody approves, stops, or steers another person's agent (exceptions: shared workspaces where anyone may cancel, and owner-shared VM Build chats).
 - **One queue per computer.** Every thread turn enters the host computer's queue (`tickets` in `misty.db`). Don't add another way to start a turn. Switching agents continues each CLI's own session with only what it missed.
 - **No silent fallback.** Offline computer = work waits there (Bot is read-only). Never move work automatically.
 - **Local agents only.** Server runs no agents and stores no model keys; phones never run CLIs; sign-ins never sync.
