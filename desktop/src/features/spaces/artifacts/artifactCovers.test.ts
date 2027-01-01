@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { roomKinds } from "@features/spaces/rooms/roomKinds";
-import { newPage } from "@misty-ui/desktop/page/engine";
-import { savePage } from "@features/spaces/page/pageCodec";
+import { newNote } from "@features/spaces/note/noteEngine";
+import { saveNote } from "@features/spaces/note/noteCodec";
 import { coverKind, drawCover } from "./artifactCovers";
 
 afterEach(() => vi.restoreAllMocks());
@@ -40,16 +40,16 @@ describe("Library covers", () => {
     );
     expect(ctx.fillRect).toHaveBeenCalled();
   });
-  it("uses the filename for an empty page and its words for a written one", async () => {
+  it("uses the filename for an empty note and its words for a written one", async () => {
     const ctx = drawing();
     const file = { name: "Project.page" };
     await drawCover("page", file, new Blob([roomKinds.page.starter]));
     expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["Project"]);
     ctx.fillText.mockClear();
-    const doc = newPage("Roadmap", [
+    const doc = newNote("Roadmap", [
       { type: "row", content: [{ type: "line", content: [{ type: "text", text: "Next steps" }] }] },
     ]);
-    await drawCover("page", file, new Blob([savePage(doc)]));
+    await drawCover("page", file, new Blob([saveNote(doc)]));
     doc.destroy();
     expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["Roadmap", "Next steps"]);
   });

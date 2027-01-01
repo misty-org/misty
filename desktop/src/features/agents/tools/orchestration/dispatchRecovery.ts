@@ -4,11 +4,7 @@
 import { runIdFor } from "@features/agents/runs/local-run/runIdentity";
 import { readRunFollow } from "@features/agents/runs/invocations/invocationSubscription";
 import { recordedRuns, type RunEntry } from "@features/agents/tools/runContexts";
-import {
-  delegationHash,
-  delegationKey,
-  saveChildren,
-} from "@features/agents/tools/delegationTools";
+import { delegationHash, delegationKey, saveChild } from "@features/agents/tools/delegationTools";
 import type { Dispatch } from "./state";
 import {
   workerSelection,
@@ -48,7 +44,7 @@ export async function recoverChild(
   )
     return;
   const callId = callFor(row);
-  const key = delegationKey(parent.runId, callId, 0);
+  const key = delegationKey(parent.runId, callId);
   const runId = await runIdFor(parent.account, key);
   if (requestingWorker && runId !== requestingWorker) return;
   const member = (await recordedRuns([runId])).get(runId);
@@ -72,33 +68,22 @@ export async function recoverChild(
     !["queued", "running", "waiting", "completed", "failed", "canceled"].includes(follow.state)
   )
     return;
-  const batchHash = await delegationHash(parent.spaceId, false, [task]);
+  const taskHash = await delegationHash(parent.spaceId, task);
   verify();
-  const roster = await saveChildren(parent.account, parent.runId, [
-    {
-      runId,
-      callId,
-      taskIndex: 0,
-      goal: spec,
-      coordinated: true,
-      batchHash,
-      engine: member.engineId,
-      model: member.modelId,
-      effort: task.effort,
-      // saveChildren only accepts terminal outcomes from the normal follow reader.
-      state: "running",
-      answer: "",
-      error: "",
-    },
-  ]);
+  const roster = await saveChild(parent.account, parent.runId, {
+    runId,
+    callId,
+    taskHash,
+    goal: spec,
+    engine: member.engineId,
+    model: member.modelId,
+    effort: task.effort,
+    // saveChild only accepts terminal outcomes from the normal follow reader.
+    state: "running",
+    answer: "",
+    error: "",
+  });
   verify();
-  const child = roster.find(
-    (c) =>
-      c.runId === runId &&
-      c.callId === callId &&
-      c.taskIndex === 0 &&
-      c.coordinated &&
-      c.batchHash === batchHash,
-  );
+  const child = roster.find((c) => c.runId === runId && c.callId === callId);
   if (child) return { child, follow };
 }

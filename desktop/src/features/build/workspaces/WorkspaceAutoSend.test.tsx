@@ -21,10 +21,6 @@ vi.mock("@misty-ui/desktop", async (original) => ({
   notify: mocks.notify,
 }));
 
-vi.mock("@features/build/WorkspaceDeviceMenu", () => ({
-  WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
-}));
-
 vi.mock("@features/agents/workScreens", () => import("@features/agents"));
 vi.mock("@features/agents", async () => {
   const { useTerminalLive: realUseTerminalLive } =
@@ -34,18 +30,7 @@ vi.mock("@features/agents", async () => {
     useActionQuestions: { setState: () => undefined },
     OwnerQuestion: () => null,
     AgentAvatar: () => null,
-    AgentWorkspaceFrame: ({
-      header,
-      children,
-    }: {
-      header?: React.ReactNode;
-      children: React.ReactNode;
-    }) => (
-      <div>
-        {header}
-        {children}
-      </div>
-    ),
+    AgentWorkspaceFrame: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     DraftDictation: () => null,
     MistyComposer: ({
       value,
@@ -75,17 +60,8 @@ vi.mock("@features/agents", async () => {
       </form>
     ),
     aiSurfaceAPI: { cancelInvocation: mocks.cancelInvocation },
-    chatToolInfo: { activity: { name: "Overview", icon: () => null } },
     engineRunId: async (key: string) => key,
     sendToEngine: mocks.sendToEngine,
-    sidePanelShown: () => false,
-    useSidePanel: Object.assign(
-      (selector: (s: { panes: string[]; activity: boolean }) => unknown) =>
-        selector({ panes: [], activity: false }),
-      {
-        getState: () => ({ toggleActivity: vi.fn(), togglePanel: vi.fn() }),
-      },
-    ),
     useTerminalLive: realUseTerminalLive,
     watchTurnItems: vi.fn(),
   };
@@ -94,8 +70,7 @@ vi.mock("@features/agents", async () => {
 vi.mock("@features/agents/sessions", async (original) => ({
   ...(await original<object>()),
   useSessionRegistry: Object.assign(
-    (selector: (s: { findByRuntimeId: () => undefined; sessionsById: object }) => unknown) =>
-      selector({ findByRuntimeId: () => undefined, sessionsById: {} }),
+    (selector: (s: { sessionsById: object }) => unknown) => selector({ sessionsById: {} }),
     {
       getState: () => ({ updateStatus: vi.fn() }),
     },
@@ -103,6 +78,8 @@ vi.mock("@features/agents/sessions", async (original) => ({
 }));
 
 const sessionId = "mode-terminal-agent-11111111-1111-4111-8111-111111111111";
+
+const page = { note: null, read: async () => undefined };
 
 /** Ends the turn the way the host says it. */
 const answer = (text: string) =>
@@ -125,12 +102,12 @@ const answer = (text: string) =>
 function renderSession() {
   return render(
     <WorkspaceSessionView
-      tabs={<div>Tabs</div>}
       scope="scope"
       account="me"
       workspaceId="ws-1"
       name="misty-org"
       session={{ title: "Claude Code", target: sessionId }}
+      page={page}
     />,
   );
 }

@@ -37,7 +37,7 @@ export function dispatchArtifactEvent(event: SpaceEvent) {
 function changeOf(event: SpaceEvent): ArtifactChange | null {
   if (event.type === "artifact.changed") {
     const artifact = event.payload.artifact as Artifact | undefined;
-    // What is inside a page is news to nobody but that page.
+    // What is inside a note is news to nobody but that note.
     if (!artifact?.id || artifact.page_id) return null;
     return artifact.trashed_at
       ? { kind: "deleted", spaceId: event.space_id, id: artifact.id, trashed: artifact }

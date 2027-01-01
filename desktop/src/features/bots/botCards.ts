@@ -6,7 +6,6 @@ import {
   getServerBot,
   listServerBots,
   saveSignedBot,
-  type SaveSignedBotInput,
 } from "@misty/agent-kit/bots/botsApi";
 import { makeConversationId } from "@misty/agent-kit/bots/botConversations";
 import type { TrustedDeviceRecord } from "@misty/core/devices/deviceTrustTypes";
@@ -14,7 +13,10 @@ import { DOMAIN_BOT_CARD, botCardSignPayload } from "@misty/core/devices/signedR
 import { notify, pickFreeBotFace } from "@misty-ui/desktop";
 import { apiRequest } from "@api/client/request";
 import { createBotId, useBotsStore, type StoredBotRecord } from "@features/agents/sessions";
-import { checkBiometricAvailability, signDeviceRecordWithBiometrics } from "@api/native/agentControl";
+import {
+  checkBiometricAvailability,
+  signDeviceRecordWithBiometrics,
+} from "@api/native/agentControl";
 import { errorText } from "@shared/lib/format";
 
 /** Signs a card. One that lets the Bot do more needs the owner's finger, everything else is signed quietly. */
@@ -127,32 +129,6 @@ export async function saveBotChange(
   } catch (error) {
     tellFailure(error);
   }
-}
-
-/** Pauses or resumes a Bot on the server by toggling `disabled` on its signed record. */
-export async function setBotDisabled(
-  bot: StoredBotRecord,
-  disabled: boolean,
-): Promise<StoredBotRecord> {
-  const signed = await signCard({
-    account: bot.account,
-    botId: bot.botId,
-    version: (bot.cardVersion || 0) + 1,
-    card: bot.card,
-    raising: false,
-    reason: disabled ? `Pause ${bot.name}` : `Resume ${bot.name}`,
-  });
-  const saved = await saveSignedBot(apiRequest, {
-    id: bot.botId,
-    thread_id: bot.sessionId,
-    name: bot.name,
-    avatar: bot.avatar ?? "",
-    ...topLevel(bot.card),
-    ...signed,
-    disabled,
-    expected_revision: bot.revision,
-  } as SaveSignedBotInput);
-  return useBotsStore.getState().applySignedBot(saved);
 }
 
 /** Archives or unarchives a Bot with Undo support. */

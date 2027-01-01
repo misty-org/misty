@@ -1,5 +1,8 @@
 import "./featureSeamsShared";
-import { botsPersistencePort, sessionsPersistencePort } from "@features/agents/sessions/persistencePort";
+import {
+  botsPersistencePort,
+  sessionsPersistencePort,
+} from "@features/agents/sessions/persistencePort";
 import { loadScreenAudio, loadTrackerInbox } from "@features/spaces/lazyParts";
 import {
   desktopBotsPersistence,
@@ -19,7 +22,7 @@ import { MistyMarkdown } from "@features/agents";
 import { repositoryForgeAPI, skillsAndProjectAPI } from "@features/agents/projectRepository";
 import { signOutSheetPort } from "@features/account/accountSeams";
 import { lazyTool } from "@misty-ui/desktop";
-import { pageExportPort, pageNativeRoutesPort } from "@features/spaces/pageSetup";
+import { noteExportPort, noteNativeRoutesPort } from "@features/spaces/noteSetup";
 import { engineConfigHost } from "@features/agents/engine-config/host";
 import {
   dockLeaves,
@@ -37,17 +40,11 @@ import { shellNavigationPort } from "@app/shell/shellNavigationPort";
 import { requestOpenRoute } from "@shared/lib/openRoute";
 import { elsewherePort } from "@shared/platform/nativeInvoke";
 import { liveAgentsPort } from "@shared/lib/liveAgentsPort";
-import {
-  listLiveAgents,
-  liveAgentRoute,
-} from "@features/build/workspaces/liveAgents";
+import { listLiveAgents, liveAgentRoute } from "@features/build/workspaces/liveAgents";
 import { workDraftPort } from "@shared/lib/workDraftPort";
 import { commentDraftPort } from "@shared/lib/commentDraftPort";
 import { threadFoldersPort } from "@shared/lib/threadFoldersPort";
-import {
-  getBuildThread,
-  getBuildThreadsState,
-} from "@features/build/buildThreads";
+import { getBuildThread, getBuildThreadsState } from "@features/build/buildThreads";
 import { requestBuildFoldersEdit } from "@features/build/worktreePrefs";
 import { useBotsStore } from "@features/agents/sessions";
 import { appendSessionDraft } from "@features/build/workspaces/useSessionDraft";
@@ -77,9 +74,7 @@ liveAgentsPort.provide({ list: listLiveAgents, route: liveAgentRoute });
 provideBuildHere();
 botSchedulePort.provide({
   create: async (input) =>
-    (
-      await import("@features/automations/workflowFiles")
-    ).createScheduledBotWorkflow(input),
+    (await import("@features/automations/workflowFiles")).createScheduledBotWorkflow(input),
 });
 threadFoldersPort.provide({
   getPrimaryFolder(conversationId) {
@@ -213,11 +208,11 @@ screenAudioPort.provide(async (room, onStopped) => {
   const { shareScreenAudio } = await loadScreenAudio();
   return shareScreenAudio(room, onStopped);
 });
-pageNativeRoutesPort.provide(async () => [
-  (await import("@features/spaces/page/pageApiImport")).handleImport,
+noteNativeRoutesPort.provide(async () => [
+  (await import("@features/spaces/note/noteApiImport")).handleImport,
 ]);
-pageExportPort.provide(async (...args) =>
-  (await import("@features/spaces/page/pageExport")).exportPageAs(...args),
+noteExportPort.provide(async (...args) =>
+  (await import("@features/spaces/note/noteExport")).exportNoteAs(...args),
 );
 blankOfficeFilesPort.provide({
   createBlankDocxBytes: () =>

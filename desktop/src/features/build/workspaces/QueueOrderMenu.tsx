@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpToLine, MoreHorizontal, Play } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpToLine, MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, MenuItem, MenuTrigger } from "@misty-ui/desktop";
 import { canMoveQueued, queuedDeadline } from "./queuedDeadline";
 import type { OpenedQueueEntry } from "./queuedDeadline";
@@ -8,13 +8,11 @@ export function QueueOrderMenu({
   index,
   disabled,
   onMove,
-  onRun,
 }: {
   entries: readonly OpenedQueueEntry[];
   index: number;
   disabled: boolean;
   onMove?: (destination: OpenedQueueEntry) => void;
-  onRun?: () => void;
 }) {
   const current = entries[index];
   if (!current || current.failed || queuedDeadline(current) !== undefined) return null;
@@ -24,7 +22,7 @@ export function QueueOrderMenu({
   const up = available(index - 1);
   const down = available(index + 1);
   const front = index > 1 && up ? available(0) : undefined;
-  if (!up && !down && !onRun) return null;
+  if (!up && !down) return null;
   return (
     <DropdownMenu>
       <MenuTrigger
@@ -34,9 +32,6 @@ export function QueueOrderMenu({
         disabled={disabled}
       />
       <DropdownMenuContent side="top" align="end" data-misty-layer-portal="">
-        {onRun ? (
-          <MenuItem disabled={disabled} icon={Play} label="Run it here" onSelect={onRun} />
-        ) : null}
         {front ? (
           <MenuItem
             disabled={disabled}

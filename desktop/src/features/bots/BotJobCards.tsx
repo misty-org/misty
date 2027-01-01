@@ -95,7 +95,7 @@ function StartedAgents({
               <ListRow
                 leading={
                   <AgentAvatar
-                    face
+                    size="xs"
                     agent={
                       {
                         id: agent.run_id,

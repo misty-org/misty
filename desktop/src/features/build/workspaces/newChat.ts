@@ -40,7 +40,6 @@ export function registerNewChat(input: {
     statusDetail: "",
     linkedSpaceId: input.spaceId || null,
     linkedTaskKey: null,
-    bindings: [],
   });
   return sessionId;
 }

@@ -91,17 +91,16 @@ export function useMentionRepo(folder: string, isOpen: boolean): RepoData {
   return repo;
 }
 
-/** The Library artifacts of a Space: the ones given, or its own, read while the menu is open. */
+/** The Library artifacts of a Space: read while the menu is open. */
 export function useMentionArtifacts(
   spaceId: string,
   isOpen: boolean,
-  providedArtifacts: readonly AtMentionArtifact[] | undefined,
 ): readonly AtMentionArtifact[] {
   const [loadedArtifacts, setLoadedArtifacts] =
     useState<readonly AtMentionArtifact[]>(NO_ARTIFACTS);
   useEffect(() => setLoadedArtifacts(NO_ARTIFACTS), [spaceId]);
   useEffect(() => {
-    if (!isOpen || !spaceId || providedArtifacts) return;
+    if (!isOpen || !spaceId) return;
     let cancelled = false;
     void invoke<LibraryArtifactRow[]>("project_artifacts_list", { spaceId })
       .then((rows) => {
@@ -121,6 +120,6 @@ export function useMentionArtifacts(
     return () => {
       cancelled = true;
     };
-  }, [isOpen, providedArtifacts, spaceId]);
-  return spaceId ? (providedArtifacts ?? loadedArtifacts) : NO_ARTIFACTS;
+  }, [isOpen, spaceId]);
+  return spaceId ? loadedArtifacts : NO_ARTIFACTS;
 }

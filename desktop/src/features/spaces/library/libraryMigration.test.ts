@@ -1,10 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import {
-  parseNotionZipExport,
-  rewriteObsidianLinks,
-  stripNotionUuid,
-} from "./libraryMigration";
+import { parseNotionZipExport, rewriteObsidianLinks, stripNotionUuid } from "./libraryMigration";
 
 describe("library_migration", () => {
   it("strips Notion 32-hex UUID suffixes from files and folders", () => {
@@ -44,11 +40,11 @@ describe("library_migration", () => {
     const bytes = await zip.generateAsync({ type: "uint8array" });
     const nodes = await parseNotionZipExport(bytes);
     expect(nodes).toHaveLength(2);
-    const page = nodes.find((n) => n.kind === "page");
+    const note = nodes.find((n) => n.kind === "note");
     const sheet = nodes.find((n) => n.kind === "sheet");
-    expect(page?.title).toBe("Specs");
-    expect(page?.folderParts).toEqual(["Engineering"]);
-    expect(page?.markdown).toContain("**Runbook**");
+    expect(note?.title).toBe("Specs");
+    expect(note?.folderParts).toEqual(["Engineering"]);
+    expect(note?.markdown).toContain("**Runbook**");
     expect(sheet?.title).toBe("Roadmap");
     expect(sheet?.csvText).toContain("Launch,Done");
   });

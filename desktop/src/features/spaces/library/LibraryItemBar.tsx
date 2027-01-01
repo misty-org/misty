@@ -18,7 +18,7 @@ import { AccessRows, ItemIcon, ItemMenu } from "./LibraryMenus";
 import { isShared, titleOf } from "./libraryShelf";
 
 /** The open page's own rows, asked for as the menu opens. */
-const PageRows = ({ chrome }: { chrome: LibraryChrome }) => chrome.menu.current?.() ?? null;
+const OpenItemRows = ({ chrome }: { chrome: LibraryChrome }) => chrome.menu.current?.() ?? null;
 
 /** Where the open page is, who can see it, and what one can do with it. */
 export function LibraryItemBar(props: {
@@ -87,7 +87,7 @@ export function LibraryItemBar(props: {
               item={item}
               more={
                 roomOf(item) === "page" ? (
-                  <PageRows chrome={chrome} />
+                  <OpenItemRows chrome={chrome} />
                 ) : (
                   <MenuItem
                     icon={Info}

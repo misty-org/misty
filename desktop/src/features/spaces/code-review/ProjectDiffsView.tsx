@@ -56,7 +56,6 @@ function CheckoutChanges({
   readConflictFile,
   hasPendingEdits,
   stacked = false,
-  listOnly = false,
   onOpenFileDiff,
   onOpenHistory,
   conversationId,
@@ -74,7 +73,6 @@ function CheckoutChanges({
   /** The changes over their files, for a narrow panel. */
   stacked?: boolean;
   /** Show only the file list and commit box (Editor opens diffs in center tabs). */
-  listOnly?: boolean;
   onOpenFileDiff?(path: string, staged: boolean): void;
   onOpenHistory?(): void;
   /** The chat that made these changes, which review comments are sent to. */
@@ -278,18 +276,16 @@ function CheckoutChanges({
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {!listOnly && (
-              <Pressable
-                wash="row"
-                selected={selection === null}
-                onClick={() => select(null)}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5"
-              >
-                <Text size="control" weight="medium">
-                  {scope === "base" ? "All files" : "All changes"} ({count})
-                </Text>
-              </Pressable>
-            )}
+            <Pressable
+              wash="row"
+              selected={selection === null}
+              onClick={() => select(null)}
+              className="flex items-center gap-2 rounded-lg px-2.5 py-1.5"
+            >
+              <Text size="control" weight="medium">
+                {scope === "base" ? "All files" : "All changes"} ({count})
+              </Text>
+            </Pressable>
             {unstaged.length > 0 && untracked.length > 0 && scope !== "base" && (
               <Button
                 variant="quiet"
@@ -370,48 +366,44 @@ function CheckoutChanges({
       aria-label="Diffs"
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
-      {listOnly ? (
-        fileColumn
-      ) : (
-        <SplitPanes
-          direction={stacked ? "vertical" : "horizontal"}
-          className="min-h-0 flex-1 overflow-hidden"
+      <SplitPanes
+        direction={stacked ? "vertical" : "horizontal"}
+        className="min-h-0 flex-1 overflow-hidden"
+      >
+        <SplitPane
+          defaultSize={stacked ? 45 : 30}
+          minSize={22}
+          maxSize={stacked ? 78 : 48}
+          className="flex min-h-0 flex-col overflow-hidden"
         >
-          <SplitPane
-            defaultSize={stacked ? 45 : 30}
-            minSize={22}
-            maxSize={stacked ? 78 : 48}
-            className="flex min-h-0 flex-col overflow-hidden"
-          >
-            {fileColumn}
-          </SplitPane>
+          {fileColumn}
+        </SplitPane>
 
-          <SplitHandle
-            direction={stacked ? "vertical" : "horizontal"}
-            seam
-            label="Resize file list"
-          />
+        <SplitHandle
+          direction={stacked ? "vertical" : "horizontal"}
+          seam
+          label="Resize file list"
+        />
 
-          <SplitPane className="flex min-h-0 flex-col overflow-hidden">
-            {selection?.area === "conflicts" && diff ? (
-              <WorkingTreeConflict
-                key={selection.path}
-                snapshot={diff}
-                path={selection.path}
-                checkout={effectiveCheckout}
-                account={workspaceAccount}
-                onResolve={workspaceAccount ? setResolving : undefined}
-                readFile={workspaceReview ? readConflictFile : undefined}
-                unstaged={scope === "unstaged"}
-              >
-                {patches}
-              </WorkingTreeConflict>
-            ) : (
-              patches
-            )}
-          </SplitPane>
-        </SplitPanes>
-      )}
+        <SplitPane className="flex min-h-0 flex-col overflow-hidden">
+          {selection?.area === "conflicts" && diff ? (
+            <WorkingTreeConflict
+              key={selection.path}
+              snapshot={diff}
+              path={selection.path}
+              checkout={effectiveCheckout}
+              account={workspaceAccount}
+              onResolve={workspaceAccount ? setResolving : undefined}
+              readFile={workspaceReview ? readConflictFile : undefined}
+              unstaged={scope === "unstaged"}
+            >
+              {patches}
+            </WorkingTreeConflict>
+          ) : (
+            patches
+          )}
+        </SplitPane>
+      </SplitPanes>
       {dialog}
       {resolving && workspaceAccount && (
         <ResolveWorkspaceConflict

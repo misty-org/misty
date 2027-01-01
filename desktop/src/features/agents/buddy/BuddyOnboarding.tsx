@@ -27,6 +27,7 @@ import {
   ScreenRecordingStep,
   WhisperStep,
 } from "./BuddyOnboardingSteps";
+import { formatRejection } from "./formatRejection";
 
 export type BuddyOnboardingStep = BuddyPermissionKind | "whisper";
 
@@ -36,12 +37,6 @@ const STEPS: { id: BuddyOnboardingStep; label: string }[] = [
   { id: "microphone", label: "Mic" },
   { id: "whisper", label: "Whisper" },
 ];
-
-function formatError(err: unknown, fallback: string): string {
-  if (typeof err === "string" && err.trim()) return err;
-  if (err instanceof Error && err.message.trim()) return err.message;
-  return fallback;
-}
 
 export function isPermissionGranted(
   permissions: BuddyPermissions | null,
@@ -139,7 +134,7 @@ export function BuddyOnboarding({
     try {
       await work();
     } catch (err) {
-      setError(formatError(err, fallbackError));
+      setError(formatRejection(err, fallbackError));
     } finally {
       setBusy(false);
     }
@@ -160,7 +155,7 @@ export function BuddyOnboarding({
     setError("");
     void buddyPermissionsAPI.startAppDrag().catch((err) => {
       setError(
-        formatError(
+        formatRejection(
           err,
           `Couldn't start drag automatically — click Reveal in Finder and drag ${appName} into System Settings.`,
         ),

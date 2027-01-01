@@ -112,7 +112,7 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
           label: "Library",
           detail: spaceName || undefined,
           icon: spaceIcons.artifacts,
-          keywords: ["docs", "notebooks", "sheets", "slides", "whiteboards"],
+          keywords: ["notes", "docs", "notebooks", "sheets", "slides", "whiteboards"],
           open: () => go(spaceArtifactsPath(spaceId)),
         },
       );

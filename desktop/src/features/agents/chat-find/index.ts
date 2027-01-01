@@ -7,4 +7,4 @@ export {
   useChatFindStore,
   workspaceSessionFindKey,
 } from "./findStore";
-export { findStringMatches, highlightSupported, type TextSearchOptions } from "./domTextSearch";
+export { highlightSupported } from "./domTextSearch";

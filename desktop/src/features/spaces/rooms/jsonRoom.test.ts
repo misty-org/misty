@@ -220,7 +220,7 @@ it("doesn't save over an agent's version that it couldn't read", async () => {
   room.close();
 });
 
-it("takes in what an agent saved while nobody had the page open", async () => {
+it("takes in what an agent saved while nobody had the note open", async () => {
   doc.getText("body").insert(0, "Hello.");
   bytes.mockResolvedValue(agentWrites(fileOf(doc), " Agent."));
   const room = await openJsonRoom("space", "file", "page", whole, { version: 2, notice: vi.fn() });

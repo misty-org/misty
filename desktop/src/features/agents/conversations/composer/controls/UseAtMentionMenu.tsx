@@ -18,12 +18,7 @@ import {
   type TerminalTab,
 } from "@features/agents/context-panel/terminal/terminalStore";
 import { matchingOptions, mentionOptions, type MentionOption } from "./AtMentionOptions";
-import {
-  appendMentionContext,
-  type AtMentionArtifact,
-  type AtMentionChat,
-  type AtMentionReference,
-} from "./atMentionReferences";
+import { appendMentionContext, type AtMentionReference } from "./atMentionReferences";
 import { useMentionArtifacts, useMentionRepo } from "./useMentionSources";
 
 export interface UseAtMentionMenuInput {
@@ -33,8 +28,6 @@ export interface UseAtMentionMenuInput {
   folder?: string;
   conversationId?: string;
   spaceId?: string;
-  threads?: readonly AtMentionChat[];
-  artifacts?: readonly AtMentionArtifact[];
   disabled?: boolean;
 }
 export interface ComposerPopupMenu {
@@ -75,8 +68,6 @@ export function useAtMentionMenu({
   folder = "",
   conversationId = "",
   spaceId = "",
-  threads,
-  artifacts: providedArtifacts,
   disabled = false,
 }: UseAtMentionMenuInput): UseAtMentionMenuResult {
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
@@ -106,7 +97,7 @@ export function useAtMentionMenu({
   const browserTabs = useBrowserTabs((state) => (isOpen ? state.tabs : NO_BROWSER_TABS));
 
   const repo = useMentionRepo(folder, isOpen);
-  const artifacts = useMentionArtifacts(spaceId, isOpen, providedArtifacts);
+  const artifacts = useMentionArtifacts(spaceId, isOpen);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -128,7 +119,6 @@ export function useAtMentionMenu({
         ? mentionOptions({
             folder,
             repo,
-            threads,
             conversationId,
             sessions: Object.values(sessionsById),
             terminalTabs,
@@ -136,17 +126,7 @@ export function useAtMentionMenu({
             artifacts,
           })
         : [],
-    [
-      artifacts,
-      browserTabs,
-      conversationId,
-      folder,
-      isOpen,
-      repo,
-      sessionsById,
-      terminalTabs,
-      threads,
-    ],
+    [artifacts, browserTabs, conversationId, folder, isOpen, repo, sessionsById, terminalTabs],
   );
 
   const items = useMemo<MentionOption[]>(

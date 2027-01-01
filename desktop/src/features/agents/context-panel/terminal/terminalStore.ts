@@ -29,7 +29,6 @@ interface TerminalState {
   newTab: (chat: string, folder: string, title?: string) => string;
   selectTab: (chat: string, id: string) => void;
   closeTab: (chat: string, id: string) => void;
-  renameTab: (chat: string, id: string, title: string) => void;
   reopenTab: (chat: string, id: string, folder: string) => void;
   splitTab: (chat: string, tabId: string, direction: "horizontal" | "vertical") => string | null;
   closePane: (chat: string, tabId: string, paneId: string) => void;
@@ -114,16 +113,6 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
       activeByChat: { ...s.activeByChat, [chat]: id },
     }));
   },
-
-  renameTab: (chat, id, title) =>
-    set((s) => ({
-      tabsByChat: {
-        ...s.tabsByChat,
-        [chat]: (s.tabsByChat[chat] ?? []).map((tab) =>
-          tab.id === id ? { ...tab, title: title.trim() || undefined } : tab,
-        ),
-      },
-    })),
 
   splitTab: (chat, tabId, direction) => {
     const existing = (get().tabsByChat[chat] ?? []).find((tab) => tab.id === tabId);

@@ -29,7 +29,6 @@ import {
   safeRelativePath,
   type AtMentionArtifact,
   type AtMentionCategory,
-  type AtMentionChat,
   type AtMentionReference,
 } from "./atMentionReferences";
 import type { RepoData } from "./useMentionSources";
@@ -98,7 +97,6 @@ type BrowserTab = ReturnType<typeof useBrowserTabs.getState>["tabs"][number];
 export function mentionOptions({
   folder,
   repo,
-  threads,
   conversationId,
   sessions,
   terminalTabs,
@@ -107,7 +105,6 @@ export function mentionOptions({
 }: {
   folder: string;
   repo: RepoData;
-  threads: readonly AtMentionChat[] | undefined;
   conversationId: string;
   sessions: readonly SessionRow[];
   terminalTabs: readonly TerminalTab[];
@@ -207,31 +204,21 @@ export function mentionOptions({
     }
   }
 
-  const chatMap = new Map<string, AtMentionChat>();
-  for (const thread of threads ?? [])
-    if (thread.id && thread.id !== conversationId) chatMap.set(thread.id, thread);
   for (const session of sessions
     .filter((row) => !row.archived && row.sessionId !== conversationId)
     .sort((a, b) => b.lastActivityAt - a.lastActivityAt)) {
-    if (!chatMap.has(session.sessionId)) {
-      chatMap.set(session.sessionId, {
-        id: session.sessionId,
-        title: session.agentName || session.workspaceName || "Chat",
-        detail: session.workspaceName ? `Chat, ${session.workspaceName}` : "Chat",
-      });
-    }
-  }
-  for (const chat of chatMap.values()) {
+    const title = session.agentName || session.workspaceName || "Chat";
+    const detail = session.workspaceName ? `Chat, ${session.workspaceName}` : "Chat";
     push(
-      `chat:${chat.id}`,
+      `chat:${session.sessionId}`,
       "chat",
       "chat",
-      formatMentionToken("chat", chat.title),
-      chat.title,
-      chat.detail || "Chat",
-      `${chat.title} ${chat.detail ?? ""} chat agent thread`,
+      formatMentionToken("chat", title),
+      title,
+      detail,
+      `${title} ${detail} chat agent thread`,
       MessageSquare,
-      `Chat: ${chat.title} (id: ${chat.id})`,
+      `Chat: ${title} (id: ${session.sessionId})`,
     );
   }
 

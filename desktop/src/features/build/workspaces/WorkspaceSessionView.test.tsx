@@ -30,10 +30,6 @@ vi.mock("@api/native/invoke", () => ({
   invoke: mocks.invoke,
 }));
 
-vi.mock("@features/build/WorkspaceDeviceMenu", () => ({
-  WorkspaceDeviceMenu: () => <button type="button">Mac</button>,
-}));
-
 vi.mock("@features/agents/workScreens", () => import("@features/agents"));
 vi.mock("@features/agents", async () => {
   const { useTerminalLive: realUseTerminalLive } =
@@ -43,34 +39,14 @@ vi.mock("@features/agents", async () => {
     useActionQuestions: { setState: () => undefined },
     OwnerQuestion: () => null,
     AgentAvatar: () => null,
-    AgentWorkspaceFrame: ({
-      header,
-      children,
-    }: {
-      header?: React.ReactNode;
-      children: React.ReactNode;
-    }) => (
-      <div>
-        {header}
-        {children}
-      </div>
-    ),
+    AgentWorkspaceFrame: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     DraftDictation: () => null,
     MistyComposer: (await import("@features/agents/conversations/composer/MistyComposer"))
       .MistyComposer,
     TerminalView: () => <div data-testid="terminal-view" />,
     aiSurfaceAPI: { cancelInvocation: mocks.cancelInvocation },
-    chatToolInfo: { activity: { name: "Overview", icon: () => null } },
     engineRunId: async (key: string) => key,
     sendToEngine: mocks.sendToEngine,
-    sidePanelShown: () => false,
-    useSidePanel: Object.assign(
-      (selector: (s: { panes: string[]; activity: boolean }) => unknown) =>
-        selector({ panes: [], activity: false }),
-      {
-        getState: () => ({ toggleActivity: vi.fn(), togglePanel: vi.fn() }),
-      },
-    ),
     useTerminalLive: realUseTerminalLive,
     watchTurnItems: vi.fn(),
   };
@@ -79,8 +55,7 @@ vi.mock("@features/agents", async () => {
 vi.mock("@features/agents/sessions", async (original) => ({
   ...(await original<object>()),
   useSessionRegistry: Object.assign(
-    (selector: (s: { findByRuntimeId: () => undefined; sessionsById: object }) => unknown) =>
-      selector({ findByRuntimeId: () => undefined, sessionsById: {} }),
+    (selector: (s: { sessionsById: object }) => unknown) => selector({ sessionsById: {} }),
     {
       getState: () => ({ updateStatus: vi.fn() }),
     },
@@ -88,6 +63,8 @@ vi.mock("@features/agents/sessions", async (original) => ({
 }));
 
 const sessionId = "mode-terminal-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+const page = { note: null, read: async () => undefined };
 
 /** Ends the turn the way the host says it. */
 const answer = (text: string) =>
@@ -110,7 +87,6 @@ const answer = (text: string) =>
 function renderSession(provider = "claude") {
   return render(
     <WorkspaceSessionView
-      tabs={<div>Tabs</div>}
       scope="scope"
       account="usr_alex"
       workspaceId="ws-1"
@@ -120,6 +96,7 @@ function renderSession(provider = "claude") {
         target: sessionId,
         provider,
       }}
+      page={page}
     />,
   );
 }
@@ -149,7 +126,7 @@ afterEach(() => {
 });
 
 describe("WorkspaceSessionView structured sessions", () => {
-  it("keeps the transcript in the main pane and offers only the Toolkit", async () => {
+  it("shows the message and its answer, and sends once", async () => {
     renderSession();
 
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hello agent" } });
@@ -161,9 +138,6 @@ describe("WorkspaceSessionView structured sessions", () => {
     expect(await screen.findByText("Persisted answer")).toBeTruthy();
     expect(mocks.sendToEngine).toHaveBeenCalledTimes(1);
 
-    expect(screen.queryByRole("button", { name: "Terminal view" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Open terminal" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Toolkit" })).toBeTruthy();
     expect(screen.getByText("Hello agent")).toBeTruthy();
     expect(mocks.sendToEngine).toHaveBeenCalledTimes(1);
   });
@@ -261,20 +235,19 @@ describe("WorkspaceSessionView structured sessions", () => {
     expect(screen.queryByLabelText("Message")).toBeNull();
   });
 
-  it("forwards the verified workspace checkout folder and preserves transcript across legacy-colon to registered session adoption", async () => {
+  it("keeps the transcript when a chat is registered under another ID", async () => {
     render(
       <WorkspaceSessionView
-        tabs={<div>Tabs</div>}
         scope="scope"
         account="usr_alex"
         workspaceId="ws-orbit-a"
         name="Orbit"
-        folder="/tmp/lab/orbit-a"
         session={{
           title: "Claude Code",
           target: "legacy:runtime:with:colons",
           provider: "claude",
         }}
+        page={page}
       />,
     );
 
@@ -286,24 +259,22 @@ describe("WorkspaceSessionView structured sessions", () => {
     });
     await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledTimes(1));
     expect(mocks.sendToEngine.mock.calls[0]![0]).toMatchObject({
-      workspaceFolder: "/tmp/lab/orbit-a",
       agent: { engine: "claude" },
     });
     expect(mocks.sendToEngine.mock.calls[0]![0].conversationId).toMatch(/^[A-Za-z0-9_-]{1,128}$/);
     answer("Marker is ORBIT-A.");
     expect(await screen.findByText("Marker is ORBIT-A.")).toBeTruthy();
 
-    // Adopting legacy colon conversation into a registered session ID preserves runs without loss.
-    const legacyKey = "workspace:ws-orbit-a:legacy:runtime:with:colons";
+    const firstKey = "workspace:ws-orbit-a:legacy:runtime:with:colons";
     act(() => {
       useWorkspaceStructuredSessionStore
         .getState()
-        .adoptConversation(legacyKey, "sess_registered_1");
+        .adoptConversation(firstKey, "sess_registered_1");
     });
     const adopted = useWorkspaceStructuredSessionStore.getState().sessions["sess_registered_1"];
     expect(adopted?.runs).toHaveLength(1);
     expect(adopted?.runs[0]?.run.prompt).toBe("Read HOST.txt");
-    expect(useWorkspaceStructuredSessionStore.getState().sessions[legacyKey]).toBeUndefined();
+    expect(useWorkspaceStructuredSessionStore.getState().sessions[firstKey]).toBeUndefined();
   });
 
   describe("a conversation another computer runs", () => {
@@ -325,7 +296,6 @@ describe("WorkspaceSessionView structured sessions", () => {
     const open = () =>
       render(
         <WorkspaceSessionView
-          tabs={null}
           scope="scope"
           account="usr_alex"
           workspaceId="ws-1"
@@ -335,6 +305,7 @@ describe("WorkspaceSessionView structured sessions", () => {
             target: other,
             provider: "claude",
           }}
+          page={page}
         />,
       );
     beforeEach(() => {

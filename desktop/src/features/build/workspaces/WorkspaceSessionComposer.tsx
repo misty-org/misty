@@ -11,8 +11,6 @@ export function WorkspaceSessionComposer({
   target,
   conversationId,
   engine,
-  folder,
-  slashDisabled,
   hasFiles,
   submitDraft,
   textareaRef,
@@ -23,8 +21,6 @@ export function WorkspaceSessionComposer({
   target: string;
   conversationId: string;
   engine?: string;
-  folder?: string;
-  slashDisabled: boolean;
   hasFiles: boolean;
   submitDraft: (draft: string) => void;
 } & Omit<
@@ -37,9 +33,7 @@ export function WorkspaceSessionComposer({
     onChange: setDraft,
     textareaRef,
     engine,
-    folder: folder ?? "",
-    // The commands listed here are this computer's own.
-    disabled: slashDisabled,
+    folder: "",
   });
 
   const submitWithSideQuestion = () => {

@@ -1,10 +1,16 @@
 import { Check, Circle, CircleAlert, CircleMinus, CircleX } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn, StateMark, Surface, Text, type TextTone } from "@misty-ui/desktop";
-import { remCss } from "@misty-ui/desktop";
 
 export type StatusState =
-  "done" | "running" | "next" | "failed" | "waiting" | "stopped" | "skipped" | "plain";
+  | "done"
+  | "running"
+  | "next"
+  | "failed"
+  | "waiting"
+  | "stopped"
+  | "skipped"
+  | "plain";
 
 const icons = {
   done: Check,
@@ -58,28 +64,17 @@ const verbTone: Partial<Record<StatusState, TextTone>> = {
   stopped: "waiting",
 };
 
-const metaTone: Partial<Record<StatusState, TextTone>> = {
-  failed: "failed",
-  waiting: "waiting",
-};
-
 const mutedTarget = new Set<StatusState>(["done", "next", "skipped", "failed"]);
 
 export function StatusRow({
   state,
   verb,
   sub,
-  meta,
-  actions,
-  depth = 0,
   children,
 }: {
   state: StatusState;
   verb?: ReactNode;
   sub?: ReactNode;
-  meta?: ReactNode;
-  actions?: ReactNode;
-  depth?: number;
   children: ReactNode;
 }) {
   const Icon = state === "plain" ? undefined : icons[state];
@@ -91,7 +86,6 @@ export function StatusRow({
       tone="muted"
       className="flex items-baseline gap-2 px-3.5 py-2"
       data-state={state}
-      style={depth ? { paddingLeft: remCss(14 + depth * 18) } : undefined}
     >
       {Icon ? (
         <Text
@@ -123,17 +117,6 @@ export function StatusRow({
           </Text>
         ) : null}
       </Text>
-      {meta ? (
-        <Text
-          bare
-          size="meta"
-          tone={metaTone[state] ?? "muted"}
-          className="ml-auto pl-3 text-right tabular-nums"
-        >
-          {meta}
-        </Text>
-      ) : null}
-      {actions ? <span className="inline-flex shrink-0 gap-1.5 self-center">{actions}</span> : null}
     </Text>
   );
 }

@@ -3,11 +3,7 @@ import { invoke } from "@api/native/invoke";
 import { useCheckoutUpdates } from "@shared/lib/checkoutUpdates";
 import { rememberBuildThreadVisit, type BuildThread } from "./buildThreads";
 import type { WorktreeInfo } from "./worktrees";
-import {
-  updateLocalRepository,
-  usePlacedFolder,
-  useRepositoryRegistry,
-} from "./repositoryRegistry";
+import { updateLocalRepository, useRepositoryRegistry } from "./repositoryRegistry";
 import { useWatchedCheckout } from "./workspaces/files/watchCheckout";
 import { useVerifiedFolder } from "./workspaces/workspaceFolder";
 
@@ -18,7 +14,7 @@ export function useThreadCheckout(account: string, scope: string, thread: BuildT
   const folderName =
     folderEntry?.name ?? thread.folderPath.split(/[\\/]/).filter(Boolean).pop() ?? "Folder";
 
-  const checkout = usePlacedFolder(scope, thread.checkoutPath);
+  const checkout = thread.checkoutPath;
   const verified = useVerifiedFolder(account, checkout);
   const refreshFolder = verified.refresh;
   useCheckoutUpdates(checkout ?? "", refreshFolder);

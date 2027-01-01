@@ -8,7 +8,7 @@ export interface NativeEditorProps {
 }
 
 export interface NativeEditorsBundle {
-  Page: ComponentType<NativeEditorProps>;
+  Note: ComponentType<NativeEditorProps>;
   Docs: ComponentType<NativeEditorProps>;
   Slides: ComponentType<NativeEditorProps>;
   Sheets: ComponentType<NativeEditorProps>;

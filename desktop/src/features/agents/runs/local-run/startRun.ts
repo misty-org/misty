@@ -30,11 +30,9 @@ export async function startLocalRun(input: AiInvocationRequest): Promise<AiInvoc
   await rememberRun(runId, conversationId, remembered, {
     account,
     parentRunId: input.parentRunId,
-    notebookKey: input.notebookKey,
     ...(built.engineId
       ? {
           engineId: built.engineId,
-          nestedWorkerMaxDepth: built.nestedWorkerMaxDepth,
           modelId: built.modelId,
         }
       : {}),

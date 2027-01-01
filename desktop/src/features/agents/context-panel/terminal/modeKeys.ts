@@ -44,6 +44,3 @@ export function chatTerminalKey(event: KeyboardEvent) {
   if (key === "d") return event.shiftKey ? "vertical" : "horizontal";
   if (key === "n" && !event.shiftKey) return "new";
 }
-
-export const cycle = (ids: string[], current: string, backward: boolean) =>
-  ids[(ids.indexOf(current) + (backward ? -1 : 1) + ids.length) % ids.length]!;

@@ -44,7 +44,7 @@ function follow(spaceId: string, entry: Entry) {
     if (change.kind === "deleted") {
       set(spaceId, {
         ...current,
-        // Its pages went with it.
+        // Its notes went with it.
         artifacts: current.artifacts.filter(
           (artifact) => artifact.id !== change.id && artifact.notebook_id !== change.id,
         ),
@@ -57,7 +57,7 @@ function follow(spaceId: string, entry: Entry) {
       !current.artifacts.some((artifact) => artifact.id === change.artifact.id);
     const others = current.artifacts.filter((artifact) => artifact.id !== change.artifact.id);
     set(spaceId, { ...current, artifacts: [change.artifact, ...others].sort(newestFirst) });
-    // Out of Trash, or shared just now: its pages came with it.
+    // Out of Trash, or shared just now: its notes came with it.
     if (isBack && change.artifact.created_at !== change.artifact.updated_at)
       void loadSpaceArtifacts(spaceId, true);
   });

@@ -35,18 +35,8 @@ export function useThreadDeviceHandoff(params: {
   folder?: string;
   runs: readonly ConversationTurn[];
   localDeviceLabel?: string;
-  previousDeviceId?: string | null;
-  previousDeviceName?: string;
 }) {
-  const {
-    sessionId,
-    scope,
-    folder,
-    runs,
-    localDeviceLabel = "This computer",
-    previousDeviceId: explicitPreviousDeviceId,
-    previousDeviceName: explicitPreviousDeviceName,
-  } = params;
+  const { sessionId, scope, folder, runs, localDeviceLabel = "This computer" } = params;
   const handoff = deviceHandoffs.useEntry(sessionId);
   const currentDeviceId = useCurrentDeviceId();
   const hosts = useHostsStore((state) => state.devices);
@@ -81,30 +71,21 @@ export function useThreadDeviceHandoff(params: {
     currentDeviceId &&
     !isLocalDeviceId(serverDeviceId, currentDeviceId),
   );
-  const explicitFromAnother = Boolean(
-    explicitPreviousDeviceId && !isLocalDeviceId(explicitPreviousDeviceId, currentDeviceId),
-  );
 
   const priorHost = handoff
     ? toExecutionHostId(handoff.fromDeviceId, currentDeviceId)
-    : explicitFromAnother && explicitPreviousDeviceId
-      ? toExecutionHostId(explicitPreviousDeviceId, currentDeviceId)
-      : serverFromAnother && serverDeviceId
-        ? toExecutionHostId(serverDeviceId, currentDeviceId)
-        : (inferredFromRuns?.hostId ?? null);
+    : serverFromAnother && serverDeviceId
+      ? toExecutionHostId(serverDeviceId, currentDeviceId)
+      : (inferredFromRuns?.hostId ?? null);
 
-  const priorDeviceName = priorHost
-    ? handoff?.fromDeviceName || explicitPreviousDeviceName?.trim() || nameOf(priorHost)
-    : undefined;
+  const priorDeviceName = priorHost ? handoff?.fromDeviceName || nameOf(priorHost) : undefined;
 
   const targetDeviceName = handoff?.toDeviceName || localDeviceLabel;
 
   const inspectableSourceId = !handoff
-    ? explicitFromAnother && explicitPreviousDeviceId
-      ? explicitPreviousDeviceId
-      : serverFromAnother && serverDeviceId
-        ? serverDeviceId
-        : (inferredFromRuns?.hostId ?? null)
+    ? serverFromAnother && serverDeviceId
+      ? serverDeviceId
+      : (inferredFromRuns?.hostId ?? null)
     : null;
 
   useEffect(() => {
@@ -117,7 +98,7 @@ export function useThreadDeviceHandoff(params: {
     }).then(({ files, offline }) => {
       if (!active || deviceHandoffs.get(sessionId)) return;
       if (files.length === 0 && !offline) return;
-      const prevName = explicitPreviousDeviceName?.trim() || nameOf(inspectableSourceId);
+      const prevName = nameOf(inspectableSourceId);
       deviceHandoffs.set(sessionId, {
         sessionId,
         fromDeviceId: toExecutionHostId(inspectableSourceId, currentDeviceId),
@@ -133,15 +114,7 @@ export function useThreadDeviceHandoff(params: {
     return () => {
       active = false;
     };
-  }, [
-    currentDeviceId,
-    explicitPreviousDeviceName,
-    folder,
-    inspectableSourceId,
-    localDeviceLabel,
-    nameOf,
-    sessionId,
-  ]);
+  }, [currentDeviceId, folder, inspectableSourceId, localDeviceLabel, nameOf, sessionId]);
 
   const previousDeviceOnline = useMemo(
     () =>

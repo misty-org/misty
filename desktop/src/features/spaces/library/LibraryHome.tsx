@@ -35,24 +35,24 @@ function useCards(items: Artifact[]) {
   const { shelf, nameOf, open } = useLibrary();
   const thumbs = useArtifactThumbs(items.filter((item) => !item.notebook));
   return (item: Artifact): CollectionItem => {
-    const pages = item.notebook ? shelf.pagesIn(item.id) : [];
+    const notes = item.notebook ? shelf.childrenOf(item.id) : [];
     const title = titleOf(item);
     return {
       id: item.id,
       title,
       icon: <ItemIcon item={item} />,
       category: item.notebook
-        ? `${pages.length} page${pages.length === 1 ? "" : "s"}`
+        ? `${notes.length} note${notes.length === 1 ? "" : "s"}`
         : kindName(item),
       updated: formatArtifactRelativeDate(item.updated_at),
       updatedAt: item.updated_at,
       creator: nameOf(item.created_by),
       preview: item.notebook ? (
         <LibraryNotebookPreview
-          pages={pages.map((page) => ({
-            id: page.id,
-            title: titleOf(page),
-            icon: <ItemIcon item={page} />,
+          pages={notes.map((note) => ({
+            id: note.id,
+            title: titleOf(note),
+            icon: <ItemIcon item={note} />,
           }))}
         />
       ) : (
@@ -254,7 +254,7 @@ export function LibraryHome({ home }: { home: HomeView }) {
             explain={showCreate}
             line={
               showCreate
-                ? "Start with a page, document, or notebook above, or bring in existing notes."
+                ? "Start with a note, document, or notebook above, or bring in existing notes."
                 : undefined
             }
             action={

@@ -24,13 +24,9 @@ import {
   useBuddyName,
   useBuddyState,
 } from "@features/agents/buddy";
-import { useSessionRegistry, type AgentSession } from "@features/agents/sessions";
 import type { Space } from "@features/spaces";
 import { WorkspaceSessionView } from "@features/build/workspaces/WorkspaceSessionView";
-import {
-  buildThreadRouteId,
-  useBuildThreads,
-} from "@features/build/buildThreads";
+import { buildThreadRouteId, useBuildThreads } from "@features/build/buildThreads";
 import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import type { RailSection } from "@app/shell/pageDestinations";
 import { readAnyPageContext, type PageContextInput } from "./anyPageContext";
@@ -43,19 +39,9 @@ import {
 } from "./buddyPanelStore";
 import { NewBuddyChat } from "./NewBuddyChat";
 import { buddyWorkspaceId } from "./pageWorkspace";
+import { usePageChats } from "./usePageChats";
 
 const MOST_LISTED = 30;
-
-function useBuddyChats(workspaceId: string): AgentSession[] {
-  const sessions = useSessionRegistry((state) => state.sessionsById);
-  return useMemo(
-    () =>
-      Object.values(sessions)
-        .filter((chat) => chat.workspaceId === workspaceId && !chat.archived)
-        .sort((a, b) => b.lastActivityAt - a.lastActivityAt),
-    [sessions, workspaceId],
-  );
-}
 
 /**
  * Buddy's home, one press away on every page. It floats in a frame of its own beside the page's
@@ -88,7 +74,7 @@ export function BuddyPanel({
   const [dragging, setDragging] = useState(false);
 
   const workspaceId = buddyWorkspaceId(account);
-  const chats = useBuddyChats(workspaceId);
+  const chats = usePageChats(workspaceId);
   // The chat Buddy is in on screen too.
   const { chat: current } = useBuddyState().state;
   const chat = chats.find(({ sessionId }) => sessionId === current.id);
@@ -272,7 +258,6 @@ export function BuddyPanel({
           {chat ? (
             <WorkspaceSessionView
               key={chat.sessionId}
-              tabs={null}
               scope={scope}
               account={account}
               spaceId={space?.id}

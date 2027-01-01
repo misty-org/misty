@@ -14,7 +14,7 @@ export interface ArtifactPassage {
 }
 
 /**
- * Provides Send-to-agent and Quote actions for Space Library pages and review artifacts.
+ * Provides Send-to-agent and Quote actions for Notes and review artifacts.
  * Preserves the user's editor/preview selection on toolbar click and never auto-sends.
  */
 export function useArtifactReviewDraft({

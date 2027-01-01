@@ -25,10 +25,8 @@ export function useSessionPrompts({
   target,
   enabled,
   elsewhere,
-  remote = false,
   runs,
   send,
-  draft = "",
   setDraft,
   files,
   setFiles,
@@ -37,15 +35,14 @@ export function useSessionPrompts({
 }: {
   target: string;
   enabled: boolean;
+  /** It runs on another computer, which takes other files than this one. */
   elsewhere: boolean;
-  remote?: boolean;
   runs: readonly WorkspaceStructuredRun[];
   send(
     text: string,
     files?: EngineRunFile[],
     override?: { onRestoreDraft?: () => void },
   ): Promise<{ ok: boolean; error?: string }>;
-  draft?: string;
   setDraft(value: SetStateAction<string>): void;
   files: ChatFile[];
   setFiles(files: ChatFile[]): void;
@@ -67,7 +64,7 @@ export function useSessionPrompts({
       automatic: boolean,
       fromComposer?: { draft: string; files: ChatFile[] },
     ) => {
-      if (!enabled || elsewhere) return;
+      if (!enabled) return;
       if (automatic) setSendingPending(true);
       if (fromComposer) {
         setDraft("");
@@ -102,7 +99,7 @@ export function useSessionPrompts({
         refreshPrompt((n) => n + 1);
       }
     },
-    [elsewhere, setDraft, setFiles, send, enabled, target],
+    [setDraft, setFiles, send, enabled, target],
   );
 
   // One-shot dispatch of a staged prompt through the native structured engine runner.
@@ -120,12 +117,10 @@ export function useSessionPrompts({
   }
 
   const submitDraft = useCallback(
-    (draftText: string = draft) => {
+    (draftText: string) => {
       const currentFiles = filesRef.current;
-      const words = wordsFor(draftText, currentFiles, "text", {
-        elsewhere: Boolean(remote || elsewhere),
-      });
-      if (!words || !enabled || elsewhere) return;
+      const words = wordsFor(draftText, currentFiles, "text", { elsewhere });
+      if (!words || !enabled) return;
       const message = reply.takeReply(words);
       // A message that couldn't be sent comes back with the words it answered.
       void deliverPrompt(message, false, {
@@ -133,7 +128,7 @@ export function useSessionPrompts({
         files: currentFiles,
       });
     },
-    [deliverPrompt, draft, elsewhere, enabled, remote, reply],
+    [deliverPrompt, elsewhere, enabled, reply],
   );
 
   /** A turn only remembers the names of its files, so one that had some goes back to the message box. */

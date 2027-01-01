@@ -35,8 +35,6 @@ import {
   type Task,
 } from "./tasksPaneFormat";
 
-export { backgroundWorkErrorText, type Task } from "./tasksPaneFormat";
-
 export function TaskBody({ helper }: { helper: TurnHelper }) {
   const summary = helper.summary?.trim();
   if (!helper.steps.length && !summary)

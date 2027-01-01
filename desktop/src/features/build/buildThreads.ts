@@ -33,8 +33,7 @@ export interface SyncedBuildThread {
   title: string;
   engine?: string;
   archived: boolean;
-  /** Left out by a server that doesn't keep notes yet. */
-  note?: string;
+  note: string;
   updated_at: string;
 }
 
@@ -670,9 +669,8 @@ function remoteAddressedPath(hostDeviceId: string, rawPath: string): string {
   return `device:${encodeURIComponent(hostDeviceId)}:/${trimmed.replace(/^\/+/, "")}`;
 }
 
-/** An older server says nothing about notes, and then the one here stays. */
-const syncedNote = ({ note }: SyncedBuildThread): Pick<BuildThread, "note"> =>
-  note === undefined ? {} : { note: note.slice(0, MOST_NOTE_CHARACTERS) || undefined };
+const syncedNote = ({ note }: SyncedBuildThread) =>
+  note.slice(0, MOST_NOTE_CHARACTERS) || undefined;
 
 /**
  * Merges Build threads synced from `/v1/me/build-threads` into this computer's store.
@@ -714,7 +712,7 @@ export function mergeRemoteBuildThreads(
               title: remote.title?.trim() || existing.title,
               ...(remote.engine?.trim() ? { engine: remote.engine.trim() as TerminalAgentId } : {}),
               archived: remote.archived ? true : undefined,
-              ...syncedNote(remote),
+              note: syncedNote(remote),
               ...(nextHostId ? { hostDeviceId: nextHostId } : {}),
               ...(nextHostName ? { hostDeviceName: nextHostName } : {}),
               ...(nextFolderName ? { folderName: nextFolderName } : {}),
@@ -756,7 +754,7 @@ export function mergeRemoteBuildThreads(
               ? { folderName: remote.folder_name.trim().slice(0, 256) }
               : {}),
             ...(remote.archived ? { archived: true } : { archived: undefined }),
-            ...syncedNote(remote),
+            note: syncedNote(remote),
             updatedAt: remoteUpdatedAt,
           });
           changed = true;
@@ -792,7 +790,7 @@ export function mergeRemoteBuildThreads(
           remoteOnly: true,
           started: true,
           ...(remote.archived ? { archived: true } : {}),
-          ...syncedNote(remote),
+          note: syncedNote(remote),
           createdAt: remoteUpdatedAt,
           updatedAt: remoteUpdatedAt,
         });
@@ -819,7 +817,7 @@ export function mergeRemoteBuildThreads(
           ...(hostDeviceName ? { hostDeviceName } : {}),
           started: true,
           ...(remote.archived ? { archived: true } : {}),
-          ...syncedNote(remote),
+          note: syncedNote(remote),
           createdAt: remoteUpdatedAt,
           updatedAt: remoteUpdatedAt,
         });

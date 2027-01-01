@@ -14,9 +14,7 @@ export function useWorkspaceConversation(
   viewerUserId: string,
 ) {
   const currentDeviceId = useCurrentDeviceId();
-  const registrySession = useSessionRegistry((s) =>
-    target ? s.findByRuntimeId(target) : undefined,
-  );
+  const registrySession = useSessionRegistry((s) => (target ? s.sessionsById[target] : undefined));
   const serverRow = useServerConversations((s) =>
     target && s.account === viewerUserId ? s.byId[target] : undefined,
   );

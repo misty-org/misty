@@ -49,8 +49,7 @@ export {
 } from "./conversations/view/AgentMessageActions";
 export { cloneTurnsForFork, sliceTurnsUpToMessage } from "./conversations/view/forkTurns";
 export type { ChatAgent } from "./runs/threads/threads";
-export { chatKey } from "./conversations/state/draftChat";
 export { EngineQuestionCard } from "./conversations/view/engine/EngineQuestionCard";
 export { TurnApprovalCard } from "./turns/TurnApprovalCard";
-export { useTurnItemsStore, restoreTurnItems, useTurnItems } from "./turns/turnItemsStore";
+export { useTurnItemsStore } from "./turns/turnItemsStore";
 export { recordTurnUndone, refreshTurnUndoStatus } from "./turns/turnUndoStore";

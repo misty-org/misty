@@ -36,9 +36,5 @@ describe("workspace path deduplication", () => {
       "local-2",
       "local-3",
     ]);
-    expect(dedupeWorkspacesByPath(items, cards, "local-1").map((item) => item.id)).toEqual([
-      "local-1",
-      "local-3",
-    ]);
   });
 });

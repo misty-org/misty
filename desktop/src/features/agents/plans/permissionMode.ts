@@ -42,7 +42,6 @@ export async function setPermissionMode(conversationId: string | undefined, mode
     await collaborationAPI.setPermissionMode(conversationId, mode);
   } catch {
     patch(previous);
-    store.setState({ error: "Misty couldn't change this chat's mode. Try again." });
   }
 }
 

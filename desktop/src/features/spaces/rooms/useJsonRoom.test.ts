@@ -11,7 +11,7 @@ vi.mock("@features/spaces/rooms/roomTransport", () => ({
 }));
 
 import { spaceArtifactEvent } from "@features/spaces/artifacts/artifactEvents";
-import { pageCodec, savePage } from "@features/spaces/page/pageCodec";
+import { noteCodec, saveNote } from "@features/spaces/note/noteCodec";
 import { useJsonRoom } from "./useJsonRoom";
 
 const artifact = {
@@ -40,22 +40,22 @@ beforeEach(() => {
   for (const call of Object.values(api)) call.mockReset();
 });
 
-it("merges an agent's version into a page that isn't live, with what is typed there", async () => {
+it("merges an agent's version into a note that isn't live, with what is typed there", async () => {
   const first = new Y.Doc();
   first.getText("body").insert(0, "Hello.");
-  api.content.mockResolvedValue(new Blob([savePage(first)]));
+  api.content.mockResolvedValue(new Blob([saveNote(first)]));
   api.saveVersion.mockResolvedValue({ ...artifact, current_version: 3 });
 
-  const view = renderHook(() => useJsonRoom(artifact, "page", pageCodec));
+  const view = renderHook(() => useJsonRoom(artifact, "page", noteCodec));
   await waitFor(() => expect(view.result.current.state).toBe("ready"));
   const opened = view.result.current;
-  if (opened.state !== "ready") throw new Error("The page didn't open.");
+  if (opened.state !== "ready") throw new Error("The note didn't open.");
   expect(opened.live).toBe(false);
 
   const agents = new Y.Doc();
-  pageCodec.load(agents, savePage(opened.doc));
+  noteCodec.load(agents, saveNote(opened.doc));
   agents.getText("body").insert(6, " Agent.");
-  api.bytes.mockResolvedValue(new TextEncoder().encode(savePage(agents)));
+  api.bytes.mockResolvedValue(new TextEncoder().encode(saveNote(agents)));
 
   act(() => opened.doc.getText("body").insert(0, "Me: "));
   act(() => agentSaved(2));
@@ -66,6 +66,6 @@ it("merges an agent's version into a page that isn't live, with what is typed th
   view.unmount();
   await waitFor(() => expect(api.saveVersion).toHaveBeenCalledTimes(1));
   const file = new Y.Doc();
-  pageCodec.load(file, await (api.saveVersion.mock.calls[0]![2] as Blob).text());
+  noteCodec.load(file, await (api.saveVersion.mock.calls[0]![2] as Blob).text());
   expect(written(file)).toBe("Me: Hello. Agent.");
 });

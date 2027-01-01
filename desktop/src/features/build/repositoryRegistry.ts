@@ -1,7 +1,6 @@
-import { useMemo } from "react";
 import { accountGlobalKey, createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 import { spaceWindow } from "@app/windows";
-import { folderOn, hostOf, parseRemoteFolder } from "@misty/core/project/remoteFolder";
+import { hostOf } from "@misty/core/project/remoteFolder";
 
 export interface LocalRepositoryEntry {
   id: string;
@@ -17,7 +16,7 @@ export interface LocalRepositoryEntry {
   /** New chats in it get a worktree of their own, unless another place is asked for. */
   chatsInWorktree?: boolean;
   addedAt: number;
-  /** The Spaces whose Work lists it. One from before that has none, and shows in each. */
+  /** The Spaces whose Work lists it. One without any shows in each. */
   spaceIds?: string[];
   /** Explicit Space Project link overrides per Space (`""` means explicitly unlinked). */
   linkedSpaceProjects?: Record<string, string>;
@@ -61,10 +60,7 @@ export function normalizeRepositoryList(raw: unknown): LocalRepositoryEntry[] | 
       name,
       path,
       isGit: entry.isGit !== false,
-      executionHostId:
-        typeof entry.executionHostId === "string" && entry.executionHostId.trim()
-          ? entry.executionHostId.trim().slice(0, 320)
-          : "local",
+      executionHostId: hostOf(path),
       ...(entry.pinned === true ? { pinned: true } : {}),
       ...(entry.hidden === true ? { hidden: true } : {}),
       ...(entry.folded === true ? { folded: true } : {}),
@@ -97,47 +93,14 @@ const storage = createDeviceSettingMap<LocalRepositoryEntry[]>({
   keyOf: accountGlobalKey,
 });
 
-/**
- * An older version kept a repository on another computer as a path here and a host. It is that
- * path on that host, never a folder here.
- */
-const placed = (entry: LocalRepositoryEntry): LocalRepositoryEntry => {
-  const path = parseRemoteFolder(entry.path)
-    ? entry.path
-    : folderOn(entry.executionHostId, entry.path);
-  return { ...entry, path, executionHostId: hostOf(path) };
-};
-
 export function useRepositoryRegistry(scope: string | undefined): LocalRepositoryEntry[] {
-  const kept = storage.useEntry(scope);
-  return useMemo(() => kept?.map(placed) ?? empty, [kept]);
+  return storage.useEntry(scope) ?? empty;
 }
 
 export const getLocalRepositories = (scope: string): LocalRepositoryEntry[] =>
-  storage.get(scope)?.map(placed) ?? empty;
+  storage.get(scope) ?? empty;
 
 export const subscribeLocalRepositories = (listener: () => void) => storage.subscribe(listener);
-
-/** Where a folder is when an older version kept it as a path here in a repository on another computer. */
-function placeIn(kept: readonly LocalRepositoryEntry[] | undefined, folder: string): string {
-  if (!kept || parseRemoteFolder(folder)) return folder;
-  const path = normalizeRepositoryPath(folder);
-  const [repository] = kept
-    .filter((entry) => path === entry.path || path.startsWith(`${entry.path}/`))
-    .sort((a, b) => b.path.length - a.path.length);
-  return repository ? folderOn(repository.executionHostId, folder) : folder;
-}
-
-export const placeFolder = (scope: string, folder: string): string =>
-  placeIn(storage.get(scope), folder);
-
-export function usePlacedFolder<T extends string | undefined>(
-  scope: string | undefined,
-  folder: T,
-): T {
-  const kept = storage.useEntry(scope);
-  return (folder ? placeIn(kept, folder) : folder) as T;
-}
 
 export function addLocalRepository(
   scope: string,
@@ -154,7 +117,7 @@ export function addLocalRepository(
   if (!path) return undefined;
   let result: LocalRepositoryEntry | undefined;
   storage.set(scope, (prev = empty) => {
-    const existing = prev.find((item) => placed(item).path === path);
+    const existing = prev.find((item) => item.path === path);
     if (existing) {
       result = {
         ...existing,

@@ -10,10 +10,6 @@ import {
 } from "@features/agents/remote-projects";
 import { pickRemoteFolder } from "./remoteFolderPick";
 import { failureText } from "@features/build/worktrees";
-import {
-  placeFolder,
-  useRepositoryRegistry,
-} from "@features/build/repositoryRegistry";
 
 // A path is only a local preference. It is never included in routes, Space
 // projects, the catalog, or a new grant without a person's explicit action.
@@ -30,22 +26,8 @@ const folders = createDeviceSettingMap<Record<string, string>>({
     );
   },
 });
-export function useWorkspaceFolders(scope: string | undefined) {
-  const kept = folders.useEntry(scope);
-  const repositories = useRepositoryRegistry(scope);
-  return useMemo(
-    () => (kept && scope ? getWorkspaceFolders(scope) : undefined),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- both are what it reads
-    [kept, repositories, scope],
-  );
-}
-export function getWorkspaceFolders(scope: string) {
-  const kept = folders.get(scope);
-  return (
-    kept &&
-    Object.fromEntries(Object.entries(kept).map(([id, path]) => [id, placeFolder(scope, path)]))
-  );
-}
+export const useWorkspaceFolders = (scope: string | undefined) => folders.useEntry(scope);
+export const getWorkspaceFolders = (scope: string) => folders.get(scope);
 export const subscribeWorkspaceFolders = (listener: () => void) => folders.subscribe(listener);
 export function bindWorkspaceFolder(scope: string, id: string, path: string | undefined) {
   if (path && !isAbsoluteFolder(path)) throw new Error("Choose an absolute folder path.");

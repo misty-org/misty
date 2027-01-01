@@ -53,7 +53,7 @@ export function titleOf(text: string) {
 }
 
 /** Puts the steps of each turn where the transcript reads them, only when the turn changed. */
-function useTurnSteps(views: readonly SharedTurnView[]) {
+export function useTurnSteps(views: readonly SharedTurnView[]) {
   const placed = useRef(new Map<string, SharedTurn>());
   useEffect(() => {
     for (const { runId, items, live, turn } of views) {

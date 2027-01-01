@@ -30,7 +30,7 @@ export function SpaceSetupCards({
             Your Space is ready
           </Text>
           <Text as="p" size="meta" tone="muted" wrap className="mb-0 mt-1">
-            Invite someone to chat, write docs, draw and share files here, with their agents.
+            Invite someone to chat, write notes, draw and share files here, with their agents.
           </Text>
         </div>
         {dismissible ? (

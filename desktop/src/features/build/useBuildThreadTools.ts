@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { hostOf } from "@misty/core/project/remoteFolder";
 import { notify, type WorkspaceEntry } from "@misty-ui/desktop";
 import {
   modeTerminalFolder,
@@ -29,7 +30,6 @@ import {
   isSshBridgeTarget,
   openExecutionHostTerminal,
   parsePairedTarget,
-  useExecutionHostId,
 } from "./workspaces/executionHostTerminal";
 import { readWorkspaceFolder, type useVerifiedFolder } from "./workspaces/workspaceFolder";
 import {
@@ -138,7 +138,7 @@ export function useBuildThreadTools({
   );
   const shells = useWorkspaceShells(scope, thread.id);
   const [killingShellId, setKillingShellId] = useState<string | null>(null);
-  const executionHost = useExecutionHostId(scope, verified.folder?.path ?? checkout);
+  const executionHost = hostOf(verified.folder?.path ?? checkout);
 
   // Restore host-kept terminals for this checkout after a full app restart.
   useEffect(() => {

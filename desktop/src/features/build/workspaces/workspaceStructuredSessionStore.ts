@@ -84,7 +84,6 @@ export function sessionNeedsApproval(live: WorkspaceStructuredSessionState): boo
 
 interface WorkspaceStructuredSessionStore {
   sessions: Record<string, WorkspaceStructuredSessionState>;
-  ensureSession(conversationId: string): WorkspaceStructuredSessionState;
   startRun(
     conversationId: string,
     run: StructuredRunDescriptor,
@@ -105,7 +104,6 @@ interface WorkspaceStructuredSessionStore {
       at?: number | null;
     },
   ): void;
-  recordStructuredEvent(conversationId: string, event: StructuredRunEvent): void;
   enqueuePrompt(
     conversationId: string,
     text: string,
@@ -214,20 +212,6 @@ function emptySession(conversationId: string): WorkspaceStructuredSessionState {
 export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSessionStore>(
   (set, get) => ({
     sessions: hydrateInitialSessions(),
-
-    ensureSession(conversationId) {
-      const existing = get().sessions[conversationId];
-      if (existing) return existing;
-      const persisted = savedQueues.getState().value[conversationId];
-      const created: WorkspaceStructuredSessionState = {
-        ...emptySession(conversationId),
-        ...(persisted?.length ? { queue: [...persisted] } : {}),
-      };
-      set((state) => ({
-        sessions: { ...state.sessions, [conversationId]: created },
-      }));
-      return created;
-    },
 
     startRun(conversationId, run, turnSettings) {
       const nowIso = run.created_at ?? new Date().toISOString();
@@ -381,65 +365,6 @@ export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSess
               activeTurnSettings: clearingActive ? null : current.activeTurnSettings,
               pendingApprovals: nextPendingApprovals,
               error: opts?.error !== undefined ? opts.error : current.error,
-            },
-          },
-        };
-      });
-    },
-
-    recordStructuredEvent(conversationId, event) {
-      set((state) => {
-        const current = state.sessions[conversationId];
-        if (!current) return state;
-        let matched = false;
-        const nextStatus: WorkspaceRunStatus | undefined =
-          event.kind === "approval_request"
-            ? "needs_you"
-            : event.kind === "approval_decision" ||
-                event.kind === "running" ||
-                event.kind === "text_delta"
-              ? "running"
-              : event.kind === "completed"
-                ? "completed"
-                : event.kind === "failed"
-                  ? "failed"
-                  : event.kind === "canceled"
-                    ? "canceled"
-                    : undefined;
-        const isTerminal =
-          event.kind === "completed" || event.kind === "failed" || event.kind === "canceled";
-        const runs = current.runs.map((entry) => {
-          if (entry.run.id !== event.run_id) return entry;
-          matched = true;
-          return {
-            ...entry,
-            events: [...entry.events, event],
-            nextSeq: Math.max(entry.nextSeq, event.seq + 1),
-            status: nextStatus ?? entry.status,
-          };
-        });
-        if (!matched) return state;
-        const clearingActive = isTerminal && current.activeRunId === event.run_id;
-        const approvalDelta =
-          current.activeRunId === event.run_id
-            ? event.kind === "approval_request"
-              ? 1
-              : event.kind === "approval_decision"
-                ? -1
-                : 0
-            : 0;
-        const nextPendingApprovals = clearingActive
-          ? 0
-          : Math.max(0, (current.pendingApprovals ?? 0) + approvalDelta);
-        return {
-          sessions: {
-            ...state.sessions,
-            [conversationId]: {
-              ...current,
-              runs,
-              activeRunId: clearingActive ? null : current.activeRunId,
-              activeTurnSettings: clearingActive ? null : current.activeTurnSettings,
-              pendingApprovals: nextPendingApprovals,
             },
           },
         };

@@ -23,7 +23,6 @@ export interface RunEntry {
   executionMode: string;
   /** Effective local engine after profile and composer selection. */
   engineId?: string;
-  nestedWorkerMaxDepth?: number;
   workerWorktree?: WorkerPlacement;
   workerRepo?: string;
   workerBaseBranch?: string;
@@ -32,7 +31,6 @@ export interface RunEntry {
   collaborationMode: string;
   account: string;
   parentRunId?: string;
-  notebookKey?: string;
   updatedAt: number;
 }
 
@@ -70,10 +68,7 @@ async function change(update: (runs: Record<string, RunEntry>) => void) {
   }
 }
 
-type RunOwnership = Pick<
-  RunEntry,
-  "account" | "parentRunId" | "notebookKey" | "engineId" | "nestedWorkerMaxDepth" | "modelId"
->;
+type RunOwnership = Pick<RunEntry, "account" | "parentRunId" | "engineId" | "modelId">;
 
 export async function rememberRun(
   runId: string,
@@ -118,13 +113,6 @@ export async function rememberRun(
       ...ownership,
     };
   });
-}
-
-export interface RunContextOfChat {
-  account: string;
-  conversationId: string;
-  parentRunId?: string;
-  notebookKey?: string;
 }
 
 // History and worker rosters read already-recorded contexts in one snapshot.

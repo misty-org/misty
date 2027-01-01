@@ -70,7 +70,15 @@ export interface RepoWorktreeInspection {
 }
 
 export type WorktreeStatusKind =
-  "landed" | "at-base" | "clean" | "dirty" | "unpushed" | "review" | "in-use" | "stale" | "unknown";
+  | "landed"
+  | "at-base"
+  | "clean"
+  | "dirty"
+  | "unpushed"
+  | "review"
+  | "in-use"
+  | "stale"
+  | "unknown";
 
 export interface WorktreePrChip {
   number: number;
@@ -304,20 +312,17 @@ export async function inspectWorktreeInventory(params: {
   buildThreads: readonly BuildThread[];
   workspaces: readonly LocalWorkspaceEntry[];
   workspaceFolders: Record<string, string> | undefined;
-  repoPathFilter?: string;
 }): Promise<RepoWorktreeGroup[]> {
-  const { account, scope, buildThreads, workspaces, workspaceFolders, repoPathFilter } = params;
+  const { account, scope, buildThreads, workspaces, workspaceFolders } = params;
   if (!account) return [];
-  const filterNorm = repoPathFilter ? normalizePath(repoPathFilter) : null;
   const targets: LocalRepositoryEntry[] = params.repos.filter((repo) => {
     if (repo.hidden || !repo.isGit) return false;
     if (parseRemoteFolder(repo.path)) return false;
-    if (filterNorm && normalizePath(repo.path) !== filterNorm) return false;
     return true;
   });
 
-  // Also include repositories referenced only by legacy workspaces when not filtering to one repo.
-  if (!filterNorm && workspaceFolders) {
+  // Also include repositories only a workspace refers to.
+  if (workspaceFolders) {
     const knownNorm = new Set(targets.map((repo) => normalizePath(repo.path)));
     const extraFolders = new Set<string>();
     for (const ws of workspaces) {
@@ -338,7 +343,7 @@ export async function inspectWorktreeInventory(params: {
         if (knownNorm.has(rootNorm)) continue;
         knownNorm.add(rootNorm);
         targets.push({
-          id: `legacy-${rootNorm}`,
+          id: `workspace-${rootNorm}`,
           name:
             info.repo_name || info.repo_root.split(/[\\/]/).filter(Boolean).pop() || "Repository",
           path: info.repo_root,

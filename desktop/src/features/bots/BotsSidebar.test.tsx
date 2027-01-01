@@ -20,7 +20,8 @@ vi.mock("@app/windows", async (original) => ({
 }));
 vi.mock("./botCards", () => ({ removeBot: vi.fn(), saveBotChange: vi.fn() }));
 
-const { BotsSidebar } = await import("./BotsSidebar");
+const { useBotsSidebarSection } = await import("./BotsSidebar");
+const { WorkSidebarList } = await import("@features/agents/work/WorkSidebarList");
 const { useBotChats } = await import("./botChats");
 
 const chat = (id: string, bot_id: string, more: Partial<BotConversation> = {}) =>
@@ -38,11 +39,21 @@ const chat = (id: string, bot_id: string, more: Partial<BotConversation> = {}) =
     ...more,
   }) as BotConversation;
 
+function BotsSidebar() {
+  const { section, dialogs } = useBotsSidebarSection({ account: "me", onOpen: vi.fn() });
+  return (
+    <>
+      {dialogs}
+      <WorkSidebarList bots={section} />
+    </>
+  );
+}
+
 const show = (route?: string) => {
   mocks.route = route;
   return render(
     <TooltipProvider>
-      <BotsSidebar account="me" onOpen={vi.fn()} />
+      <BotsSidebar />
     </TooltipProvider>,
   );
 };

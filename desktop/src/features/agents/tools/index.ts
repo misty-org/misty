@@ -1,5 +1,4 @@
 import { watchAllRunEvents } from "@features/agents/runs/local-run/localRunEvents";
-import { cancelSubAgentsOf } from "./delegationRuns";
 import { registerLocalTools } from "./host";
 
 const ended = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
@@ -10,13 +9,14 @@ export function startLocalRunWork(): () => void {
     "agent.orchestration": async (request) =>
       (await import("./orchestration/host")).coordinate(request),
   });
-  const stop = watchAllRunEvents((runId, event) => {
+  return watchAllRunEvents((runId, event) => {
     if (ended.has(event.type))
-      void cancelSubAgentsOf(runId, undefined, event.type === "invocation.completed").catch(
-        () => undefined,
-      );
+      void import("./delegationRuns")
+        .then(({ cancelSubAgentsOf }) =>
+          cancelSubAgentsOf(runId, event.type === "invocation.completed"),
+        )
+        .catch(() => undefined);
   });
-  return stop;
 }
 export {
   DEFAULT_MODEL_SELECTION_GUIDE,

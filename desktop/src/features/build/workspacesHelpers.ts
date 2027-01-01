@@ -20,7 +20,6 @@ export function canonicalWorkspacePath(path: string | undefined): string {
 export function dedupeWorkspacesByPath(
   items: readonly LocalWorkspaceEntry[],
   cards: WorkspacePaths,
-  activeId?: string,
 ): LocalWorkspaceEntry[] {
   const activeItems = items.filter((item) => !item.archived);
   const byPath = new Map<string, LocalWorkspaceEntry>();
@@ -36,11 +35,7 @@ export function dedupeWorkspacesByPath(
       byPath.set(key, item);
       continue;
     }
-    if (item.id === activeId) {
-      byPath.set(key, item);
-    } else if (existing.id !== activeId && item.lastActivityAt > existing.lastActivityAt) {
-      byPath.set(key, item);
-    }
+    if (item.lastActivityAt > existing.lastActivityAt) byPath.set(key, item);
   }
   const winners = new Set([...byPath.values()].map((item) => item.id));
   const pathlessIds = new Set(pathless.map((item) => item.id));
@@ -56,15 +51,13 @@ export function arrangeWorkspaces({
   trees,
   items,
   cards,
-  activeId,
 }: {
   repos: readonly LocalRepositoryEntry[];
   trees: readonly { id: string; worktrees: WorktreeInfo[] }[];
   items: readonly LocalWorkspaceEntry[];
   cards: WorkspacePaths;
-  activeId?: string;
 }) {
-  const workspaces = dedupeWorkspacesByPath(items, cards, activeId);
+  const workspaces = dedupeWorkspacesByPath(items, cards);
   const byPath = new Map<string, LocalWorkspaceEntry>();
   for (const entry of workspaces) {
     const key = canonicalWorkspacePath(cards.get(entry.id)?.path);
@@ -96,16 +89,6 @@ export function arrangeWorkspaces({
       })),
     }));
   return { repositories, others: workspaces.filter((entry) => !placed.has(entry.id)) };
-}
-
-/** Build is personal across all Spaces, so every added folder stays visible regardless of Space. */
-export function repositoriesIn(
-  repos: readonly LocalRepositoryEntry[],
-  _items: readonly LocalWorkspaceEntry[],
-  _folders: Readonly<Record<string, string>> | undefined,
-  _spaceId: string | null,
-): LocalRepositoryEntry[] {
-  return [...repos];
 }
 
 /** The workspace that opens a folder already, or the archived one that did. */

@@ -37,7 +37,6 @@ import { currentWorkScope } from "./workspaces/workDraft";
 import { workspaceThread } from "./workspaces/workspaceThread";
 import {
   appendSessionDraft,
-  closeDraftsDialog,
   deleteDraftByKey,
   flushNativeDraftsPersist,
   getAccountDraftBag,
@@ -56,7 +55,7 @@ import {
   type StoredDraftEntry,
 } from "./workspaces/useSessionDraft";
 
-export { closeDraftsDialog, openDraftsDialog, useDraftsDialogStore };
+export { openDraftsDialog, useDraftsDialogStore };
 
 const PUSH_DEBOUNCE_MS = 1_200;
 const DELETE_DEBOUNCE_MS = 300;

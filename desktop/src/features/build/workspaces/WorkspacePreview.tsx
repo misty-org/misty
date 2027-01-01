@@ -21,7 +21,7 @@ import { useLocalPageGeometry, localPageKey } from "@features/agents";
 import { BrowserNavigationButtons, usePresentedPageHost } from "@features/browser";
 import { useBrowserWait } from "@features/browser/useBrowserWait";
 import { usePreviewPage } from "./usePreviewPage";
-import { usePreviewTarget } from "./previewTarget";
+import { usePreviewTarget } from "@features/agents/work/previewTarget";
 import { usePreviewCommands } from "./usePreviewCommands";
 
 import {

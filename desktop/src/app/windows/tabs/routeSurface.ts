@@ -98,8 +98,7 @@ export function desktopPageFromRoute(route: string): DesktopPage | null {
   return TOP_LEVEL_DESKTOP_PAGES[path] ?? null;
 }
 
-/** The Library and what opens in it: one page of Misty, whatever is open. `canvas` is a page by its
- *  old name, for the links people kept. */
+/** The Library and what opens in it: one page of Misty, whatever is open. `page` is a Note. */
 export const librarySections: ReadonlySet<string> = new Set([
   "artifacts",
   "page",
@@ -108,7 +107,6 @@ export const librarySections: ReadonlySet<string> = new Set([
   "sheets",
   "whiteboard",
   "file",
-  "canvas",
 ]);
 
 export const isLibraryPath = (path: string) => {

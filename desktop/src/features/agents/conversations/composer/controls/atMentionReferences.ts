@@ -1,12 +1,13 @@
 import type { FileTrigger } from "@misty/agent-kit/composer/fileReferences";
 
 export type AtMentionCategory =
-  "file" | "git" | "forge" | "chat" | "terminal" | "browser" | "artifact";
-export interface AtMentionChat {
-  id: string;
-  title: string;
-  detail?: string;
-}
+  | "file"
+  | "git"
+  | "forge"
+  | "chat"
+  | "terminal"
+  | "browser"
+  | "artifact";
 export interface AtMentionArtifact {
   id: string;
   name: string;

@@ -75,10 +75,10 @@ export const pageWords: Record<RulePage, PageWords> = {
   },
   library: {
     name: "Library",
-    read: "Read notebooks and pages.",
+    read: "Read notebooks and notes.",
     groups: {
-      create: { label: "Create", line: "New pages, sheets, slides and files." },
-      edit: { label: "Change", line: "What a page or file says." },
+      create: { label: "Create", line: "New notes, sheets, slides and files." },
+      edit: { label: "Change", line: "What a note or file says." },
       organize: { label: "Organize", line: "Move, rename and go back to an earlier version." },
     },
   },

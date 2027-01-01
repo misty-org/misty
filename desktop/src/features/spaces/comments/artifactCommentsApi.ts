@@ -9,7 +9,13 @@ import { spaceArtifactEvent } from "@features/spaces/artifacts/artifactEvents";
 import { spaceArtifactsPath } from "@features/spaces/artifacts/artifactsRoute";
 
 export type ArtifactCommentKind =
-  "page" | "doc" | "sheet" | "slide" | "whiteboard" | "html" | "file";
+  | "page"
+  | "doc"
+  | "sheet"
+  | "slide"
+  | "whiteboard"
+  | "html"
+  | "file";
 
 export type ArtifactCommentStatus = "open" | "resolved";
 export type ArtifactCommentFilter = "all" | "open" | "resolved";
@@ -69,7 +75,7 @@ export interface ReplyArtifactCommentInput {
   mentions?: string[];
 }
 
-export interface PageCommentMentionInput {
+export interface NoteCommentMentionInput {
   thread_id: string;
   reply_id?: string;
   body: string;
@@ -151,13 +157,13 @@ export const artifactCommentsAPI = {
       method: "DELETE",
     }),
 
-  notifyPageMentions: (
+  notifyNoteMentions: (
     spaceId: string,
-    pageId: string,
-    input: PageCommentMentionInput,
+    noteId: string,
+    input: NoteCommentMentionInput,
   ): Promise<{ notified: number }> =>
     spaceRequest<{ notified: number }>(
-      `/spaces/${encodeURIComponent(spaceId)}/pages/${encodeURIComponent(pageId)}/comment-mentions`,
+      `/spaces/${encodeURIComponent(spaceId)}/pages/${encodeURIComponent(noteId)}/comment-mentions`,
       {
         method: "POST",
         body: JSON.stringify(input),

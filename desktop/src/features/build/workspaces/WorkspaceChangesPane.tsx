@@ -3,10 +3,7 @@ import { FileDiff, FolderGit2, GitBranchPlus } from "lucide-react";
 import { EmptyState, OptionSelect, Text } from "@misty-ui/desktop";
 import { ProjectDiffsView } from "@features/spaces/spaceScreens";
 import { threadFoldersPort } from "@shared/lib/threadFoldersPort";
-import {
-  canInitializeGit,
-  initializeGit,
-} from "@features/build/gitSetup";
+import { canInitializeGit, initializeGit } from "@features/build/gitSetup";
 import { hasPendingEditsIn } from "./files/pendingEdits";
 import { readWorkspaceVersion } from "./files/workspaceFilesHelpers";
 import { lastSegment, type useVerifiedFolder } from "./workspaceFolder";
@@ -21,7 +18,6 @@ export function WorkspaceChangesPane({
   spaceId,
   account,
   stacked,
-  listOnly = false,
   onOpenFileDiff,
   onOpenHistory,
   conversationId,
@@ -33,7 +29,6 @@ export function WorkspaceChangesPane({
   spaceId?: string;
   account: string;
   stacked: boolean;
-  listOnly?: boolean;
   onOpenFileDiff?(path: string, staged: boolean): void;
   onOpenHistory?(): void;
   /** The chat these changes belong to. Its pull request and proof stand over them. */
@@ -119,7 +114,6 @@ export function WorkspaceChangesPane({
             key={`${activeCheckout}::${paneTabId ?? "changes"}`}
             workspaceReview
             stacked={stacked}
-            listOnly={listOnly}
             onOpenFileDiff={onOpenFileDiff}
             onOpenHistory={onOpenHistory}
             trackerProject={activeOption.isPrimary ? project : undefined}

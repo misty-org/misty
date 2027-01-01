@@ -244,10 +244,6 @@ export function useWorktreeCleanupHistory(
   return cleanupHistoryStorage.useEntry(scope) ?? emptyHistory;
 }
 
-export function getWorktreeCleanupHistory(scope: string): readonly WorktreeCleanupRunRecord[] {
-  return cleanupHistoryStorage.get(scope) ?? emptyHistory;
-}
-
 export function appendWorktreeCleanupRun(scope: string, record: WorktreeCleanupRunRecord): void {
   const cutoff = Date.now() - HISTORY_RETENTION_MS;
   cleanupHistoryStorage.set(scope, (current = []) => {
@@ -272,6 +268,3 @@ export const requestWorktreeBranchEdit = createHooks<[threadId: string]>();
 
 /** Opens the Build thread multi-folder manager dialog. */
 export const requestBuildFoldersEdit = createHooks<[threadId: string]>();
-
-/** Opens the Sweep worktrees dialog for a scope and optional single repository path. */
-export const requestWorktreeSweep = createHooks<[scope: string, repoPath?: string]>();

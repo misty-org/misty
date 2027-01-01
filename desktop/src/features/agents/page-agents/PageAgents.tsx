@@ -12,26 +12,15 @@ import {
   OverflowFadeText,
 } from "@misty-ui/desktop";
 import { useAgentAccountId } from "@features/agents";
-import { useSessionRegistry, type AgentSession } from "@features/agents/sessions";
 import { WorkspaceSessionView } from "@features/build/workspaces/WorkspaceSessionView";
 import { NewPageChat } from "./NewPageChat";
 import { PageNote } from "./PageNote";
 import { usePageAgents } from "./pageAgentsStore";
 import { readPage } from "./pageContext";
 import { agentsPageName, pageWorkspaceId, type AgentsPage } from "./pageWorkspace";
+import { usePageChats } from "./usePageChats";
 
 const mostListed = 30;
-
-function usePageChats(workspaceId: string): AgentSession[] {
-  const sessions = useSessionRegistry((state) => state.sessionsById);
-  return useMemo(
-    () =>
-      Object.values(sessions)
-        .filter((chat) => chat.workspaceId === workspaceId && !chat.archived)
-        .sort((a, b) => b.lastActivityAt - a.lastActivityAt),
-    [sessions, workspaceId],
-  );
-}
 
 /** A page of Misty with its agents beside it. They are told what the page shows with every message. */
 export function PageAgents({
@@ -102,7 +91,6 @@ export function PageAgents({
               content: chat ? (
                 <WorkspaceSessionView
                   key={chat.sessionId}
-                  tabs={null}
                   scope={scope}
                   account={account}
                   spaceId={spaceId}

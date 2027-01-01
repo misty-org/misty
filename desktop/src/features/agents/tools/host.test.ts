@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerFor, LocalToolRejected, LocalToolUncertain, registerLocalTools } from "./host";
+import { answerFor, LocalToolRejected, registerLocalTools } from "./host";
 
 const ask = (name: string, input: unknown = { a: 1 }) =>
   answerFor({ runId: "run", callId: "call", name, input }, new AbortController().signal);
@@ -13,22 +13,6 @@ describe("answerFor", () => {
       state: "done",
       result: { run: "run", input: { a: 1 } },
     });
-  });
-
-  it("takes the nested parent only from the host envelope", async () => {
-    registerLocalTools({
-      "test.envelope": async (request) => ({ parent: request.nestedParent ?? "none" }),
-    });
-    const input = { nested_parent: "forged", nestedParent: "forged" };
-    await expect(ask("test.envelope", input)).resolves.toMatchObject({
-      result: { parent: "none" },
-    });
-    await expect(
-      answerFor(
-        { runId: "run", callId: "call", name: "test.envelope", input, nestedParent: "verified" },
-        new AbortController().signal,
-      ),
-    ).resolves.toMatchObject({ result: { parent: "verified" } });
   });
 
   it("refuses a tool this computer doesn't have", async () => {
@@ -53,16 +37,9 @@ describe("answerFor", () => {
 
   it("treats any other failure as uncertain, never as nothing having happened", async () => {
     registerLocalTools({
-      "test.uncertain": async () => {
-        throw new LocalToolUncertain("The tab went away mid-click.");
-      },
       "test.throws": async () => {
         throw new Error("boom");
       },
-    });
-    await expect(ask("test.uncertain")).resolves.toEqual({
-      state: "uncertain",
-      message: "The tab went away mid-click.",
     });
     await expect(ask("test.throws")).resolves.toEqual({ state: "uncertain", message: "boom" });
   });

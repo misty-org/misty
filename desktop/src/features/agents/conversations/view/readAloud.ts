@@ -55,10 +55,6 @@ export function getReadAloudPrefs(): ReadAloudPrefs {
   return savedReadAloudPrefs.getState().value;
 }
 
-export function setReadAloudPrefs(patch: Partial<ReadAloudPrefs>): void {
-  savedReadAloudPrefs.getState().set((current) => normalizePrefs({ ...current, ...patch }));
-}
-
 export const useReadAloudStore = create<ReadAloudState>(() => ({
   probed: false,
   nativeAvailable: false,

@@ -27,7 +27,6 @@ import {
 import { botSummary, type BotConversation } from "@misty/agent-kit/bots/botConversations";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@app/windows";
 import { useBotsStore, type StoredBotRecord } from "@features/agents/sessions";
-import { WorkSidebarList } from "@features/agents/work/WorkSidebarList";
 import {
   openWorkPage,
   openWorkspaceRouteIn,
@@ -210,23 +209,4 @@ export function useBotsSidebarSection({
   );
 
   return { section, dialogs };
-}
-
-/** Standalone Bots sidebar wrapper (used when rendering Bots by itself). */
-export function BotsSidebar({
-  account,
-  onOpen,
-}: {
-  account: string;
-  onOpen(view: WorkspaceView): void;
-}) {
-  const { section, dialogs } = useBotsSidebarSection({ account, onOpen });
-  return (
-    <div data-slot="bots-sidebar" className="flex min-h-0 flex-1 flex-col">
-      {dialogs}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <WorkSidebarList bots={section} />
-      </div>
-    </div>
-  );
 }

@@ -81,7 +81,7 @@ describe("build_threads", () => {
   });
 
   it("generates safe git branch names from prompts", () => {
-    const branch = branchNameFromPrompt("Fix OAuth callback / token refresh!");
-    expect(branch).toMatch(/^build\/fix-oauth-callback-token-refresh-[a-z0-9]{4}$/);
+    const branch = branchNameFromPrompt("Fix OAuth callback / token refresh!", { prefix: "me" });
+    expect(branch).toBe("me/fix-oauth-callback-token-refresh");
   });
 });

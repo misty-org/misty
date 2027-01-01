@@ -49,7 +49,7 @@ function pickKind(artifact: Pick<Artifact, "mime" | "name">): CoverKind | null {
   const kind = artifactVisualKind(artifact);
   if (extensionOf(artifact.name) === "pdf" || artifact.mime.toLowerCase() === "application/pdf")
     return "pdf";
-  // A notebook's card shows the pages in it.
+  // A notebook's card shows the notes in it.
   if (kind === "notebook") return null;
   if (kind !== "file") return kind;
   const fileKind = artifactKind(artifact);
@@ -314,7 +314,7 @@ export interface Block {
   text: string;
 }
 
-function notePage(name: string, text: string): { title: string; blocks: Block[] } {
+function textFileWords(name: string, text: string): { title: string; blocks: Block[] } {
   const blocks = text
     .slice(0, 16000)
     .split(/\r?\n/)
@@ -406,9 +406,9 @@ export async function drawCover(
       return whiteboardCover(blob);
     case "page":
       return textCover(
-        (await import("./pageCoverText")).pageCover(artifact.name, await blob.text()),
+        (await import("./noteCoverText")).noteCover(artifact.name, await blob.text()),
       );
     case "note":
-      return textCover(notePage(artifact.name, await blob.text()));
+      return textCover(textFileWords(artifact.name, await blob.text()));
   }
 }

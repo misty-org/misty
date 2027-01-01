@@ -22,15 +22,15 @@ import {
   Surface,
   Text,
 } from "@misty-ui/desktop";
-import { pageFromState } from "@misty-ui/desktop/page";
+import { noteFragment, noteFromState } from "@features/spaces/note/noteEngine";
 import { artifactsAPI } from "@features/spaces/api/artifacts";
-import { readPageFile } from "@features/spaces/page/pageCodec";
+import { readNoteFile } from "@features/spaces/note/noteCodec";
 import { roomOf } from "@features/spaces/rooms/roomKinds";
 import type { Artifact, ArtifactVersion } from "./artifactTypes";
 
 function extractYjsPlainText(doc: Y.Doc): string {
   const title = String(doc.getMap<unknown>("meta").get("title") ?? "").trim();
-  const frag = doc.getXmlFragment("page");
+  const frag = noteFragment(doc);
   const blocks: string[] = [];
   if (title) blocks.push(`# ${title}`);
   const walk = (node: Y.XmlElement | Y.XmlFragment | Y.XmlText, out: string[]) => {
@@ -60,8 +60,8 @@ async function loadVersionText(artifact: Artifact, version: number): Promise<str
   const blob = await artifactsAPI.content(artifact.space_id, artifact.id, version);
   const raw = await blob.text();
   if (roomOf(artifact) === "page") {
-    const state = readPageFile(raw);
-    const doc = pageFromState(state);
+    const state = readNoteFile(raw);
+    const doc = noteFromState(state);
     try {
       return extractYjsPlainText(doc);
     } finally {

@@ -4,11 +4,12 @@ import {
   conversationStateExists,
   readConversationState,
 } from "@features/agents/tools/run-state/conversationState";
-import { RunStateError, runStateAccount } from "@features/agents/tools/run-state/documents";
+import { agentAccountId } from "@features/agents/personal/agentAccount";
+import { RunStateError } from "@features/agents/tools/run-state/documents";
 import type { ConversationMode, PermissionMode } from "@misty/agent-kit/plans/planTypes";
 
 function account(): string {
-  const current = runStateAccount();
+  const current = agentAccountId();
   if (!current) throw new RunStateError("not_found");
   return current;
 }

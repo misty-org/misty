@@ -3,7 +3,8 @@ import { resolveNestedWorkerMaxDepth } from "./workerLimits";
 
 export function workerLimit() {
   const agent = useSettingsStore.getState().settings?.document.agent as
-    Record<string, unknown> | undefined;
+    | Record<string, unknown>
+    | undefined;
   return resolveNestedWorkerMaxDepth(agent?.nested_worker_max_depth);
 }
 
@@ -18,7 +19,8 @@ const positive = (value: unknown) =>
 
 export function turnLimits(engine: string): TurnLimits {
   const document = useSettingsStore.getState().settings?.document as
-    Record<string, Record<string, unknown> | undefined> | undefined;
+    | Record<string, Record<string, unknown> | undefined>
+    | undefined;
   const agent = document?.agent ?? {};
   const counts = engine === "claude" || engine === "codex";
   const tokens = counts ? positive(agent.turn_token_cap) : undefined;

@@ -39,7 +39,6 @@ export const serverSession = (account: string, row: ServerConversation): AgentSe
   archived: Boolean(row.archived_at),
   createdAt: time(row.created_at),
   lastActivityAt: time(row.updated_at),
-  bindings: [],
 });
 
 /** Keeps the list up to date until it is stopped. `onList` hears every list, and what was known before it. */

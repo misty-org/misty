@@ -24,8 +24,7 @@ const fixture = vi.hoisted(() => ({
   session: 1,
 }));
 vi.mock("@tauri-apps/api/core", async () => {
-  const { fakeInvoke } =
-    await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
+  const { fakeInvoke } = await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
   return {
     invoke: async (command: string, args: Record<string, string | null>) => {
       if (command === "agent_run_start") {
@@ -46,7 +45,9 @@ vi.mock("@tauri-apps/api/core", async () => {
     },
   };
 });
-vi.mock("@api/native/invoke", async () => ({ invoke: (await import("@tauri-apps/api/core")).invoke }));
+vi.mock("@api/native/invoke", async () => ({
+  invoke: (await import("@tauri-apps/api/core")).invoke,
+}));
 vi.mock("@shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "window-1" }) }));
 vi.mock("@api/client/session", async (actual) => ({
@@ -85,12 +86,13 @@ vi.mock("@features/agents/engines/enginesApi", () => ({
     { id: engine === "claude" ? "sonnet" : "gpt-5", efforts: [{ id: "high" }] },
   ],
 }));
-vi.mock("@features/agents/engine-config/channels", () => ({ OFFERED_ENGINES: ["claude", "codex"] }));
+vi.mock("@features/agents/engine-config/channels", () => ({
+  OFFERED_ENGINES: ["claude", "codex"],
+}));
 vi.mock("@features/agents/runs/invocations/invocationSubscription", () => ({
   readRunFollow: async () => ({ state: fixture.followState, events: [] }),
 }));
 vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
-  publishLocalRunEvent: vi.fn(),
   watchAllRunEvents: () => vi.fn(),
 }));
 vi.mock("@features/agents/conversations/composer/controls/engineOptions", () => ({

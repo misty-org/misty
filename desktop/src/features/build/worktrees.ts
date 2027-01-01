@@ -8,7 +8,7 @@ import { repositoryForgeAPI } from "@features/agents/projectRepository";
 import { invoke } from "@api/native/invoke";
 import { pathOf } from "@misty/core/project/remoteFolder";
 
-export { allowedWorkspaceRef, worktreeFolderName } from "@misty/core/workspaces/worktreeNames";
+export { allowedWorkspaceRef } from "@misty/core/workspaces/worktreeNames";
 
 export interface WorktreeInfo {
   path: string;
@@ -151,17 +151,8 @@ function randomIndex(length: number): number {
   return Math.floor(Math.random() * length);
 }
 
-/** Generates a readable branch slug from an optional prompt, or a clean two-word default. */
-export function generateWorktreeSlug(prompt?: string): string {
-  if (prompt) {
-    const words = prompt
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40)
-      .replace(/-+$/g, "");
-    if (words) return words;
-  }
+/** A branch name of two plain words. */
+export function generateWorktreeSlug(): string {
   return `${ADJECTIVES[randomIndex(ADJECTIVES.length)]}-${NOUNS[randomIndex(NOUNS.length)]}`;
 }
 
@@ -213,13 +204,12 @@ export function composeWorktreeBranch(prefix: string | null | undefined, slug: s
 }
 
 /**
- * Builds a clean git branch name from the first prompt of a worktree thread.
- * When `options` is omitted, preserves the legacy `build/<slug>-<suffix>` format;
- * pass `{ prefix }` to use the resolved personal or per-repository branch prefix.
+ * Builds a clean git branch name from the first prompt of a worktree thread,
+ * under the personal or per-repository branch prefix.
  */
 export function branchNameFromPrompt(
   prompt: string,
-  options?: { prefix?: string | null; includeRandomSuffix?: boolean },
+  { prefix }: { prefix?: string | null },
 ): string {
   const words = prompt
     .toLowerCase()
@@ -227,22 +217,7 @@ export function branchNameFromPrompt(
     .replace(/^-+|-+$/g, "")
     .slice(0, 36)
     .replace(/-+$/g, "");
-  const slug = words || "thread";
-  if (options === undefined) {
-    const suffix =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID().slice(0, 4)
-        : Math.random().toString(36).slice(2, 6);
-    return `build/${slug}-${suffix}`;
-  }
-  const base = options.includeRandomSuffix
-    ? `${slug}-${
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID().slice(0, 4)
-          : Math.random().toString(36).slice(2, 6)
-      }`
-    : words || generateWorktreeSlug();
-  return composeWorktreeBranch(options.prefix, base);
+  return composeWorktreeBranch(prefix, words || generateWorktreeSlug());
 }
 
 /** Resolves a branch name against existing branches and worktree folders, appending `-2`, `-3`, ... on collision. */

@@ -60,27 +60,17 @@ export function assertDelegationScope({
     throw invalid("The parent run's Space is no longer available.");
 }
 
-export async function resolveDelegationTargets(
+export async function resolveDelegationTarget(
   entry: Parent,
-  tasks: readonly (WorkerSelection & {
+  task: WorkerSelection & {
     engine?: string;
     model?: string;
     effort?: string;
     worktree?: WorkerPlacement;
-  })[],
-): Promise<(DelegationTarget | undefined)[]> {
-  const explicit = (task: (typeof tasks)[number]) =>
-    task.engine !== undefined ||
-    task.model !== undefined ||
-    task.effort !== undefined ||
-    selectedWorkerRef(task);
-  if (
-    tasks.some(
-      (task) => selectedWorkerRef(task) && (!validWorkerSelection(task) || !!entry.parentRunId),
-    )
-  )
+  },
+): Promise<DelegationTarget> {
+  if (selectedWorkerRef(task) && (!validWorkerSelection(task) || !!entry.parentRunId))
     throw invalid("Select a valid local branch and detached worktree in the original workspace.");
-  if (!tasks.some(explicit)) return tasks.map(() => undefined);
   const scope = { owner: entry.account ?? "", parentRunId: entry.runId, spaceId: entry.spaceId };
   assertDelegationScope(scope);
   if (!entry.engineId || !offered(entry.engineId))
@@ -103,88 +93,68 @@ export async function resolveDelegationTargets(
     throw invalid("The available local CLIs could not be verified.");
   });
   assertDelegationScope(scope);
-  const checks = new Map<string, { model: string; effort?: string }[]>();
-  const targets = tasks.map((task) => {
-    if (!explicit(task)) return undefined;
-    const engine = task.engine === undefined ? entry.engineId : task.engine;
-    const cli = engines.find((item) => item.id === engine);
-    if (
-      !engine ||
-      !offered(engine) ||
-      cli?.installed !== true ||
-      cli.supportsMcp !== true ||
-      !channels.some((channel) => channel.engine === engine && channel.enabled === true)
-    )
-      throw invalid("Choose an installed and enabled local CLI that supports Misty's MCP tools.");
-    if (engine === "gemini") {
-      if (!supportedGemini(cli.version)) throw invalid(geminiRequirement);
-      if (!officialGemini(channels))
-        throw invalid("Choose Gemini CLI’s own sign-in in Hub › Agents.");
-      if (task.model !== undefined || task.effort !== undefined)
-        throw invalid("Gemini CLI uses its session’s default model and effort.");
-      if (task.worktree || kind !== "asks")
-        throw invalid("Gemini CLI supports supervised sessions without a worker worktree.");
-    }
-    // No default fallback here. It could silently turn planning into an editing run.
-    const mode = mistyModesOf(cli.modes ?? []).find((candidate) => candidate.kind === kind);
-    if (!mode?.native?.trim() || (engine === "gemini" && mode.native !== "default"))
-      throw invalid("The selected CLI cannot preserve the parent run's permission mode.");
-    if (
-      task.worktree &&
-      ((task.worktree !== "new-child" && task.worktree !== "new-top-level") ||
-        (task.worktree === "new-top-level" && cli.supportsTopLevelWorkerWorktrees !== true) ||
-        cli.supportsWorkerWorktrees !== true ||
-        mode.kind !== "asks")
-    )
-      throw invalid("Choose a supervised CLI and a desktop host that supports worker worktrees.");
-    if (
-      selectedWorkerRef(task) &&
-      ((engine !== "claude" && engine !== "codex") ||
-        cli.supportsWorkerRepositorySelection !== true)
-    )
-      throw invalid(
-        "Choose Claude Code or Codex and update the desktop host to select a repository or base branch.",
-      );
-    const inherited =
-      engine !== "gemini" && engine === entry.engineId ? entry.modelId || undefined : undefined;
-    const model = task.model === undefined ? inherited : task.model;
-    // Match the native plain_choice check even for custom models listed in Settings.
-    if (
-      model !== undefined &&
-      (typeof model !== "string" || !/^[a-z0-9][a-z0-9._:/@+[\]~-]{0,199}$/i.test(model))
-    )
-      throw invalid("Choose a valid local model ID.");
-    const { effort } = task;
-    if (effort !== undefined && (!model || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(effort)))
-      throw invalid("Choose a model and one of its listed effort levels.");
-    if (model && (task.model !== undefined || effort !== undefined)) {
-      const wanted = checks.get(engine) ?? [];
-      wanted.push({ model, effort });
-      checks.set(engine, wanted);
-    }
-    return {
-      ...scope,
-      engine,
-      ...(model ? { model } : {}),
-      ...(effort ? { effort } : {}),
-      mode,
-      ...(task.worktree ? { worktree: task.worktree } : {}),
-      ...workerSelection(task),
-    };
-  });
-  await Promise.all(
-    Array.from(checks, async ([engine, wanted]) => {
-      const models = await listEngineModels(engine).catch(() => {
-        throw invalid("The selected CLI's models could not be verified.");
-      });
-      for (const { model, effort } of wanted) {
-        const selected = models.find((candidate) => candidate.id === model);
-        if (!selected) throw invalid("Choose a model listed for the selected CLI.");
-        if (effort && !selected.efforts?.some((level) => level.id === effort))
-          throw invalid("Choose an effort level listed for the selected CLI and model.");
-      }
-    }),
-  );
-  assertDelegationScope(scope);
-  return targets;
+  const engine = task.engine ?? entry.engineId;
+  const cli = engines.find((item) => item.id === engine);
+  if (
+    !offered(engine) ||
+    cli?.installed !== true ||
+    cli.supportsMcp !== true ||
+    !channels.some((channel) => channel.engine === engine && channel.enabled === true)
+  )
+    throw invalid("Choose an installed and enabled local CLI that supports Misty's MCP tools.");
+  if (engine === "gemini") {
+    if (!supportedGemini(cli.version)) throw invalid(geminiRequirement);
+    if (!officialGemini(channels))
+      throw invalid("Choose Gemini CLI’s own sign-in in Hub › Agents.");
+    if (task.model !== undefined || task.effort !== undefined)
+      throw invalid("Gemini CLI uses its session’s default model and effort.");
+    if (task.worktree || kind !== "asks")
+      throw invalid("Gemini CLI supports supervised sessions without a worker worktree.");
+  }
+  // No default fallback here. It could silently turn planning into an editing run.
+  const mode = mistyModesOf(cli.modes ?? []).find((candidate) => candidate.kind === kind);
+  if (!mode?.native?.trim() || (engine === "gemini" && mode.native !== "default"))
+    throw invalid("The selected CLI cannot preserve the parent run's permission mode.");
+  if (
+    task.worktree &&
+    ((task.worktree === "new-top-level" && cli.supportsTopLevelWorkerWorktrees !== true) ||
+      cli.supportsWorkerWorktrees !== true ||
+      mode.kind !== "asks")
+  )
+    throw invalid("Choose a supervised CLI and a desktop host that supports worker worktrees.");
+  if (
+    selectedWorkerRef(task) &&
+    ((engine !== "claude" && engine !== "codex") || cli.supportsWorkerRepositorySelection !== true)
+  )
+    throw invalid(
+      "Choose Claude Code or Codex and update the desktop host to select a repository or base branch.",
+    );
+  const inherited =
+    engine !== "gemini" && engine === entry.engineId ? entry.modelId || undefined : undefined;
+  const model = task.model ?? inherited;
+  // Match the native plain_choice check even for custom models listed in Settings.
+  if (model !== undefined && !/^[a-z0-9][a-z0-9._:/@+[\]~-]{0,199}$/i.test(model))
+    throw invalid("Choose a valid local model ID.");
+  const { effort } = task;
+  if (effort !== undefined && (!model || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(effort)))
+    throw invalid("Choose a model and one of its listed effort levels.");
+  if (model && (task.model !== undefined || effort !== undefined)) {
+    const models = await listEngineModels(engine).catch(() => {
+      throw invalid("The selected CLI's models could not be verified.");
+    });
+    const selected = models.find((candidate) => candidate.id === model);
+    if (!selected) throw invalid("Choose a model listed for the selected CLI.");
+    if (effort && !selected.efforts?.some((level) => level.id === effort))
+      throw invalid("Choose an effort level listed for the selected CLI and model.");
+    assertDelegationScope(scope);
+  }
+  return {
+    ...scope,
+    engine,
+    ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
+    mode,
+    ...(task.worktree ? { worktree: task.worktree } : {}),
+    ...workerSelection(task),
+  };
 }

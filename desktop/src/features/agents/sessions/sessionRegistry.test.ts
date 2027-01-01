@@ -17,25 +17,6 @@ describe("SessionRegistry", () => {
     expect(classifySessionStatus(undefined)).toBe("idle");
   });
 
-  it("finds the chat an older Misty kept a terminal behind", () => {
-    useSessionRegistry.getState().upsertSession({
-      account: "acc_1",
-      workspaceId: "local-1",
-      workspaceName: "misty",
-      checkoutId: "main",
-      activeDeviceId: "local",
-      agentName: "Refactoring",
-      provider: "claude",
-      model: "",
-      status: "idle",
-      statusDetail: "",
-      sessionId: "sess_pty_mode-terminal-agent-1",
-    });
-    const { findByRuntimeId } = useSessionRegistry.getState();
-    expect(findByRuntimeId("mode-terminal-agent-1")).toMatchObject({ agentName: "Refactoring" });
-    expect(findByRuntimeId("mode-terminal-agent-2")).toBeUndefined();
-  });
-
   it("preserves logical sessionId and bumps ownerLeaseEpoch when switching devices", () => {
     const reg = useSessionRegistry.getState();
     const created = reg.upsertSession({

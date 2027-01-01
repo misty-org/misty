@@ -5,6 +5,5 @@ export {
   findFiles,
   listEngines,
   readChatCommand,
-  useEnginesList,
 } from "./engines/enginesApi";
 export { engineDisplayName } from "./personal/engineDisplayName";

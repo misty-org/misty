@@ -3,9 +3,6 @@ import { createDeviceSetting } from "@shared/lib/deviceSetting";
 export const MINUTE_MS = 60 * 1000;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
-
-/** Shortest manual wait schedule (1 minute). */
-export const MIN_LIMIT_WAIT_MS = MINUTE_MS;
 /** Shortest configurable automatic wait cap in Settings (1 hour). */
 export const MIN_AUTO_WAIT_CAP_MS = HOUR_MS;
 /** Default maximum wait for automatic recovery (6 hours). */
@@ -173,23 +170,10 @@ export function useLimitWait(conversationId: string | undefined): PersistedLimit
   );
 }
 
-export function useAllLimitWaits(): PersistedLimitWait[] {
-  const waits = useLimitWaitSetting((state) => state.value.waits);
-  return Object.values(waits).sort((a, b) => a.resetAtMs - b.resetAtMs);
-}
-
 export function useWaitItOutHere(conversationId: string | undefined): boolean {
   return useLimitWaitSetting((state) =>
     conversationId ? state.value.waitHere[conversationId] === true : false,
   );
-}
-
-export function getLimitWait(conversationId: string): PersistedLimitWait | undefined {
-  return useLimitWaitSetting.getState().value.waits[conversationId];
-}
-
-export function isWaitItOutHere(conversationId: string): boolean {
-  return useLimitWaitSetting.getState().value.waitHere[conversationId] === true;
 }
 
 export function setWaitItOutHere(conversationId: string, enabled: boolean): void {

@@ -61,7 +61,7 @@ export async function preloadSpaceSection(section: string) {
 
 /** The editor each address of the Library opens in. */
 const editorNames: Record<string, Exclude<keyof NativeEditorsBundle, "preload"> | undefined> = {
-  page: "Page",
+  page: "Note",
   docs: "Docs",
   slides: "Slides",
   sheets: "Sheets",

@@ -34,7 +34,7 @@ import { warmLibraryAll } from "./libraryWarmup";
 
 interface LibraryPageProps {
   spaceId: string;
-  /** The open notebook, page or file; without one, the Library's home. */
+  /** The open notebook, note or file; without one, the Library's home. */
   itemId?: string;
   /** The editor for it, given the id it was opened under. */
   editor?(id: string): ReactNode;

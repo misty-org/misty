@@ -2,6 +2,7 @@ import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns"
 import { itemEvent, readRecordedItem } from "@misty/agent-kit/turns/recordedItems";
 import { parseHostId } from "@misty/core/project/remoteFolder";
 import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
+import { toExecutionHostId } from "./deviceHandoff";
 
 export interface StayedBehindFile {
   path: string;
@@ -129,16 +130,6 @@ function extractPathsFromList(value: unknown, out: StayedBehindFile[], seen: Set
   }
 }
 
-function normalizeHost(id: string | null | undefined, currentDeviceId: string | null): string {
-  const trimmed = id?.trim() ?? "";
-  if (!trimmed || trimmed === "local") return "local";
-  const parsed = parseHostId(trimmed);
-  if (parsed?.kind === "ssh") return trimmed;
-  const plain = parsed?.kind === "device" ? parsed.name : trimmed;
-  if (currentDeviceId && plain === currentDeviceId) return "local";
-  return `device:${plain}`;
-}
-
 /**
  * Scans turns from newest to oldest to find the most recent turn that ran on a different
  * computer than `currentTargetHost`.
@@ -152,7 +143,7 @@ export function inferPriorDeviceFromRuns(
     const turn = runs[i]!;
     const rawDev = turn.run.device_id?.trim();
     if (!rawDev) continue;
-    const turnHost = normalizeHost(rawDev, currentDeviceId);
+    const turnHost = toExecutionHostId(rawDev, currentDeviceId);
     if (turnHost !== currentTargetHost) {
       return { hostId: turnHost, lastRunId: turn.run.id };
     }
@@ -172,7 +163,7 @@ export function extractPriorDeviceFiles(
   movedAt?: number,
 ): StayedBehindFile[] {
   if (!runs.length || !previousDeviceHost) return [];
-  const targetPrevHost = normalizeHost(previousDeviceHost, currentDeviceId);
+  const targetPrevHost = toExecutionHostId(previousDeviceHost, currentDeviceId);
   const out: StayedBehindFile[] = [];
   const seen = new Set<string>();
 
@@ -182,7 +173,7 @@ export function extractPriorDeviceFiles(
     const turn = runs[i]!;
     const rawDev = turn.run.device_id?.trim();
     if (hasExplicitDeviceIds) {
-      if (!rawDev || normalizeHost(rawDev, currentDeviceId) !== targetPrevHost) continue;
+      if (!rawDev || toExecutionHostId(rawDev, currentDeviceId) !== targetPrevHost) continue;
     } else if (movedAt) {
       const startedMs = Date.parse(turn.run.created_at ?? "") || 0;
       if (startedMs > movedAt) continue;
@@ -267,7 +258,7 @@ export function isDeviceHostOnline(
   remoteDevices: readonly OnlineDeviceCandidate[],
 ): boolean {
   if (!hostId) return false;
-  const normalized = normalizeHost(hostId, currentDeviceId);
+  const normalized = toExecutionHostId(hostId, currentDeviceId);
   if (normalized === "local") return true;
   const parsed = parseHostId(normalized);
   if (!parsed || parsed.kind !== "device") return false;

@@ -64,8 +64,7 @@ export function TaskDocumentsSection({
     requestOpenRoute(libraryItemPath(placeholder));
     making.catch((cause: unknown) =>
       notify({
-        message:
-          cause instanceof Error && cause.message ? cause.message : "Could not create document.",
+        message: cause instanceof Error && cause.message ? cause.message : "Could not create note.",
         tone: "error",
       }),
     );
@@ -121,7 +120,7 @@ export function TaskDocumentsSection({
               </DropdownMenu>
             ) : null}
             <DropdownMenu>
-              <MenuTrigger icon={Plus} label="New task document" value="Add doc" />
+              <MenuTrigger icon={Plus} label="New task note" value="Add note" />
               <DropdownMenuContent align="end">
                 {DOC_TYPE_LIST.map((entry) => (
                   <MenuItem

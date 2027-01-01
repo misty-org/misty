@@ -1,6 +1,5 @@
 // The immutable tree uses Misty's PTY ids. The renderer supplies pane rectangles in pixels.
 export type Direction = "horizontal" | "vertical";
-export type Navigation = "left" | "right" | "up" | "down";
 export type Tile =
   | { id: string }
   | {

@@ -32,8 +32,8 @@ function questionOf({ item, opens, to }: Asking, inside: Artifact[], me: string,
     notebook: item.notebook === true,
     opens,
     to: to ? titleOf(to) : to === null && item.notebook_id ? null : undefined,
-    kept: inside.filter((page) => !page.shared && page.created_by === me).length,
-    theirs: inside.filter((page) => page.created_by !== me).length,
+    kept: inside.filter((item) => !item.shared && item.created_by === me).length,
+    theirs: inside.filter((item) => item.created_by !== me).length,
     space,
   });
 }
@@ -50,7 +50,7 @@ export function LibraryDialogs(props: {
     asking &&
     questionOf(
       asking,
-      asking.item.notebook ? shelf.pagesIn(asking.item.id) : [],
+      asking.item.notebook ? shelf.childrenOf(asking.item.id) : [],
       shelf.me,
       spaceName,
     );

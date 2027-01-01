@@ -40,7 +40,6 @@ export async function buildRunBody(
 ): Promise<{
   body: Record<string, unknown>;
   engineId?: string;
-  nestedWorkerMaxDepth?: number;
   modelId: string;
   permissionMode: string;
   collaborationMode: AiInvocationRequest["collaborationMode"];
@@ -117,7 +116,6 @@ export async function buildRunBody(
   const permissionMode = mode?.id ?? saved;
   const collaborationMode: AiInvocationRequest["collaborationMode"] =
     mode?.kind === "plans" ? "plan" : "act";
-  const nestedWorkerMaxDepth = engineId && onEngine ? workerLimit() : undefined;
   const effectiveCapabilities = await resolveRunCapabilities(engineId);
   const body: Record<string, unknown> = {
     ...server,
@@ -164,7 +162,7 @@ export async function buildRunBody(
                     chosen: choices.effort,
                   }),
             space: input.spaceId || undefined,
-            ...(input.parentRunId ? { nested_worker_max_depth: nestedWorkerMaxDepth } : {}),
+            ...(input.parentRunId ? { nested_worker_max_depth: workerLimit() } : {}),
             caps: turnLimits(engineId).caps,
             resume_after_limit: turnLimits(engineId).resumeAfterLimit || undefined,
             max_resume_wait_ms: turnLimits(engineId).maxResumeWaitMs,
@@ -190,7 +188,6 @@ export async function buildRunBody(
     collaborationMode,
     engineId,
     modelId,
-    nestedWorkerMaxDepth,
   };
 }
 

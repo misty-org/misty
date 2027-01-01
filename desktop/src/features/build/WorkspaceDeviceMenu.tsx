@@ -77,8 +77,6 @@ function folderHostRecord(folderHost: FolderHost): TrustedDeviceRecord {
 export function WorkspaceDeviceMenu({
   scope,
   sessionId,
-  workspaceDefaultHostId,
-  folder,
   folderHost,
   folderHere = false,
   localDevice,
@@ -89,9 +87,6 @@ export function WorkspaceDeviceMenu({
 }: {
   scope: string;
   sessionId?: string;
-  workspaceDefaultHostId?: string | null;
-  /** Optional current folder path used to inspect stayed-behind local files on move. */
-  folder?: string;
   /** The other computer the folder is on. SSH servers stay pinned; paired computers can move. */
   folderHost?: FolderHost;
   /** Whether the project's folder is linked on this computer. */
@@ -209,11 +204,7 @@ export function WorkspaceDeviceMenu({
       resolveReachableThreadDevice({
         // An SSH server is not an account device and stays pinned; paired computers allow moving.
         sessionId: folderServer ? undefined : effectiveSessionId,
-        defaultDeviceId:
-          buildThread?.deviceId ??
-          folderHost?.id ??
-          workspaceDefaultHostId ??
-          (currentDeviceId || "local"),
+        defaultDeviceId: buildThread?.deviceId ?? folderHost?.id ?? (currentDeviceId || "local"),
         currentDesktopDeviceId: currentDeviceId || "local",
         reachable,
       }),
@@ -223,7 +214,6 @@ export function WorkspaceDeviceMenu({
       folderServer,
       buildThread?.deviceId,
       folderHost?.id,
-      workspaceDefaultHostId,
       currentDeviceId,
       reachable,
       chosenEntry,
@@ -307,7 +297,7 @@ export function WorkspaceDeviceMenu({
                         : buildThread?.deviceName || folderHost?.label || localDevice.label,
                     toDeviceId: dev.device_id,
                     toDeviceName: dev.name || dev.device_id,
-                    previousFolder: folder ?? buildThread?.checkoutPath,
+                    previousFolder: buildThread?.checkoutPath,
                     currentDeviceId,
                   });
                 }}

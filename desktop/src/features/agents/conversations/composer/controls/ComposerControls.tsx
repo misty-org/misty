@@ -44,11 +44,9 @@ import {
 } from "./composerChoices";
 import { chatEffort } from "./engineOptions";
 export {
-  ProfilePickerControl,
   profilePickerItem,
   useChatAccountProfile,
   useEngineAccountProfiles,
-  type ProfilePickerProps,
 } from "./ProfilePickerControl";
 
 type Picker = {

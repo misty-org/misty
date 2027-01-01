@@ -49,17 +49,9 @@ function threadHostDeviceName(
   return hostDeviceId;
 }
 
-/** An older server refuses a field it doesn't know, so a note goes there only once it has shown that it keeps them. */
-let keepsNotes = false;
-const seen = (threads: readonly SyncedBuildThread[]) => {
-  if (threads.some((thread) => typeof thread?.note === "string")) keepsNotes = true;
-};
-
 export async function fetchRemoteBuildThreads(): Promise<SyncedBuildThread[]> {
   const response = await apiRequest<{ threads?: SyncedBuildThread[] }>(buildThreadsPath);
-  const threads = Array.isArray(response?.threads) ? response.threads : [];
-  seen(threads);
-  return threads;
+  return Array.isArray(response?.threads) ? response.threads : [];
 }
 
 export async function pushBuildThread(
@@ -70,7 +62,7 @@ export async function pushBuildThread(
 ): Promise<SyncedBuildThread> {
   const hostDeviceId = threadHostDeviceId(thread, currentDeviceId);
   const hostDeviceName = threadHostDeviceName(thread, hostDeviceId, currentDeviceId, localLabel);
-  const saved = await apiRequest<SyncedBuildThread>(buildThreadsPath, {
+  return apiRequest<SyncedBuildThread>(buildThreadsPath, {
     method: "PUT",
     body: JSON.stringify({
       thread_id: thread.id,
@@ -86,16 +78,10 @@ export async function pushBuildThread(
       title: thread.title,
       engine: thread.engine ?? "",
       archived: Boolean(thread.archived),
-      ...(keepsNotes ? { note: thread.note?.trim() ?? "" } : {}),
+      note: thread.note?.trim() ?? "",
       updated_at: new Date(thread.updatedAt || Date.now()).toISOString(),
     }),
   });
-  const knewNotes = keepsNotes;
-  seen([saved]);
-  // The first answer of a newer server says that the note can go along too.
-  return !knewNotes && keepsNotes && thread.note?.trim()
-    ? pushBuildThread(scope, thread, currentDeviceId, localLabel)
-    : saved;
 }
 
 export async function deleteRemoteBuildThread(threadId: string): Promise<void> {

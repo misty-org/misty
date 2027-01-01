@@ -4,7 +4,13 @@ import type { AiSurfaceId } from "@misty/agent-kit/runs/invocationTypes";
 
 type AiInvocationMode = "quick" | "drawer";
 type AiTrigger =
-  "message" | "selection" | "object" | "event" | "handoff" | "continuation" | "delegated";
+  | "message"
+  | "selection"
+  | "object"
+  | "event"
+  | "handoff"
+  | "continuation"
+  | "delegated";
 export interface AiInvocationRequest {
   engineId?: string;
   images?: { mimeType: string; dataUrl: string }[];
@@ -30,7 +36,6 @@ export interface AiInvocationRequest {
   workspaceFolder?: string;
   collaborationMode?: "act" | "plan";
   parentRunId?: string;
-  notebookKey?: string;
   delegatedFrom?: string;
   /** Forces a fresh engine session even if a cached local session exists (e.g. computer handoff). */
   fresh?: boolean;

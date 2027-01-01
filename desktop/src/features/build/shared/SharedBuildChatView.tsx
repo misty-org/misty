@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Eye, GitFork } from "lucide-react";
 import {
   Badge,
@@ -14,8 +14,6 @@ import { engineDisplayName } from "@features/agents/engineCatalog";
 import {
   AgentConversationTranscript,
   TurnAnswersContext,
-  baseTurnItems,
-  seedTurnItems,
   type TurnAnswers,
 } from "@features/agents/transcript";
 import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
@@ -23,7 +21,7 @@ import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
 } from "@misty/together/sharedBuildChats";
-import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/together/sharedWorkspaces";
+import type { SharedChat, SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { CloseSplit } from "@features/build/CloseSplit";
 import { useTranscriptScroll } from "@features/build/workspaces/useTranscriptScroll";
 import { workspaceAgentProfile } from "@features/build/workspaces/workspaceAgentProfile";
@@ -31,6 +29,7 @@ import { SharedChatCopyDialog } from "./SharedChatCopyDialog";
 import { useOpenSharedBuildChat } from "./sharedBuildChatStore";
 import { SharedBuildFaces } from "./SharedBuildFaces";
 import { sharedConversation, type SharedTurnView } from "./sharedTranscript";
+import { useTurnSteps } from "./useSharedChat";
 
 const readOnlyAnswers: TurnAnswers = {
   mayAnswer: () => false,
@@ -41,18 +40,6 @@ const readOnlyAnswers: TurnAnswers = {
   answerQuestion: () => Promise.reject(new Error("This shared chat is view only.")),
   decidePlan: () => Promise.reject(new Error("This shared chat is view only.")),
 };
-
-function useSeedViewerItems(views: readonly SharedTurnView[]) {
-  const placed = useRef(new Map<string, SharedTurn>());
-  useEffect(() => {
-    for (const { runId, items, live, turn } of views) {
-      if (!items.length || placed.current.get(runId) === turn) continue;
-      placed.current.set(runId, turn);
-      if (live) baseTurnItems(runId, items);
-      else seedTurnItems(runId, items);
-    }
-  }, [views]);
-}
 
 function syntheticWorkspaceForCopy(chat: SharedBuildChatSummary): SharedWorkspace {
   return {
@@ -129,7 +116,7 @@ export function SharedBuildChatView({
         : { views: [] as SharedTurnView[], conversation: undefined },
     [sharedTurns, syntheticChat, viewer],
   );
-  useSeedViewerItems(views);
+  useTurnSteps(views);
 
   const working = views.some((v) => v.live);
   const agentName = engineDisplayName(chat?.engine_id || "claude");

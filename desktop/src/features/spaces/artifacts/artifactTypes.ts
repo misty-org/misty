@@ -1,5 +1,13 @@
 export type ArtifactDocType =
-  "spec" | "ticket" | "story" | "review" | "walkthrough" | "brief" | "plan" | "canvas" | "html";
+  | "spec"
+  | "ticket"
+  | "story"
+  | "review"
+  | "walkthrough"
+  | "brief"
+  | "plan"
+  | "canvas"
+  | "html";
 
 export type ArtifactVersionActorKind = "you" | "agent" | "agents" | "external";
 
@@ -17,7 +25,7 @@ export interface Artifact {
   updated_by: string;
   created_at: string;
   updated_at: string;
-  /** Holds pages. */
+  /** Holds notes. */
   notebook?: boolean;
   /** The notebook it is in. */
   notebook_id?: string;
@@ -29,7 +37,7 @@ export interface Artifact {
   task_id?: string;
   /** Build or workspace thread this document belongs to. */
   thread_id?: string;
-  /** The page it was put inside. It is in no list, and as private as that page. */
+  /** The note it was put inside. It is in no list, and as private as that note. */
   page_id?: string;
   /** An emoji. */
   icon?: string;

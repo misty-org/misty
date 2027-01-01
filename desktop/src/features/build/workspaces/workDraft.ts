@@ -75,10 +75,6 @@ function writeBuildThreadDraft(
   return `${THREAD_TARGET_PREFIX}${thread.id}`;
 }
 
-export function isNewBuildThreadTarget(id: string): boolean {
-  return id.startsWith(NEW_THREAD_REPO_PREFIX) || id.startsWith(NEW_THREAD_PATH_PREFIX);
-}
-
 export function workDraftRoute(id: string): string | undefined {
   const scope = currentWorkScope();
   const buildState = getBuildThreadsState(scope);

@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { act, cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { normalizePreviewHistory } from "./previewHistory";
-import { usePreviewTarget } from "./previewTarget";
+import { usePreviewTarget } from "@features/agents/work/previewTarget";
 import { useWorkspacePreview } from "./WorkspacePreview";
 import { dispatchShortcutEvent } from "@features/settings/shortcuts";
 

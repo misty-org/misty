@@ -15,7 +15,7 @@ const conversation = (
 
 beforeEach(() => {
   mocks.setPermissionMode.mockReset();
-  useCollaborationStore.setState({ byConversation: {}, draftPermissionMode: "", error: "" });
+  useCollaborationStore.setState({ byConversation: {}, draftPermissionMode: "" });
 });
 
 it("follows the chat, then its draft, then the Accept edits default", () => {
@@ -40,5 +40,4 @@ it("saves a chat's choice and rolls back when the server refuses", async () => {
   mocks.setPermissionMode.mockRejectedValueOnce(new Error("nope"));
   await setPermissionMode("c1", "auto");
   expect(useCollaborationStore.getState().byConversation.c1?.permissionMode).toBe("ask");
-  expect(useCollaborationStore.getState().error).toMatch(/couldn't change this chat's mode/);
 });

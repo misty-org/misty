@@ -24,10 +24,7 @@ import { mistyEngine, modelNamed, usablePick } from "@misty/agent-kit/engines/en
 import { resolveProjectTarget, useRemoteTargetHealth } from "@features/agents/remote-projects";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import { useAgentsOn } from "./elsewhere/agentsElsewhere";
-import {
-  WorkspaceDeviceMenu,
-  type DeviceReadiness,
-} from "@features/build/WorkspaceDeviceMenu";
+import { WorkspaceDeviceMenu, type DeviceReadiness } from "@features/build/WorkspaceDeviceMenu";
 
 export interface WorkLocalDevice {
   platform: ReturnType<typeof devicePlatform>;
@@ -50,10 +47,6 @@ export function useWorkComposerControls(input: {
   /** Where the agent works. On another computer, that one says what its agent offers. */
   folder?: string;
   workspaceId?: string;
-  defaultDeviceId?: string | null;
-  needsBrowser?: boolean;
-  needsCommandLock?: boolean;
-  requiredSiteOrigins?: readonly string[];
   disabled?: boolean;
   /** Render the single-engine Model picker in this hook. Set false when a caller provides a multi-provider picker. */
   includeModel?: boolean;
@@ -72,17 +65,13 @@ export function useWorkComposerControls(input: {
     localDevice,
     folder,
     workspaceId,
-    defaultDeviceId,
-    needsBrowser,
-    needsCommandLock,
-    requiredSiteOrigins,
     disabled = false,
     includeModel = true,
     showModeLabel = false,
   } = input;
   const [deviceReadiness, setDeviceReadiness] = useState<DeviceReadiness>({
     canSend: true,
-    selectedDeviceId: defaultDeviceId ?? null,
+    selectedDeviceId: null,
     label: localDevice.label,
   });
   const target = useMemo(
@@ -194,22 +183,12 @@ export function useWorkComposerControls(input: {
     [hostId, hostName, online],
   );
   const folderHere = Boolean(folder) && !hostId;
-  const requirements = useMemo(
-    () => ({
-      provider: engine,
-      workspaceId,
-      needsBrowser,
-      needsCommandLock,
-      requiredSiteOrigins,
-    }),
-    [engine, needsBrowser, needsCommandLock, requiredSiteOrigins, workspaceId],
-  );
+  const requirements = useMemo(() => ({ provider: engine, workspaceId }), [engine, workspaceId]);
   const control = useMemo(
     () => (
       <WorkspaceDeviceMenu
         scope={scope}
         sessionId={conversationId}
-        workspaceDefaultHostId={defaultDeviceId}
         folderHost={folderHost}
         folderHere={folderHere}
         localDevice={localDevice}
@@ -218,16 +197,7 @@ export function useWorkComposerControls(input: {
         onReadinessChange={setDeviceReadiness}
       />
     ),
-    [
-      conversationId,
-      defaultDeviceId,
-      disabled,
-      folderHere,
-      folderHost,
-      localDevice,
-      requirements,
-      scope,
-    ],
+    [conversationId, disabled, folderHere, folderHost, localDevice, requirements, scope],
   );
 
   const device = { id: "device", label: deviceReadiness.label, control };

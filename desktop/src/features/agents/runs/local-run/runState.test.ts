@@ -13,14 +13,11 @@ it("rebuilds a reply's timeline from what its run kept", () => {
     { id: "1", type: "tool.started", toolCallId: "c1", toolName: "web.fetch" },
     { id: "2", type: "tool.completed", toolCallId: "c1", toolName: "web.fetch" },
     { id: "3", type: "tool.started", toolCallId: "c2", toolName: "shell.run" },
-    { id: "4", type: "delegation.updated", delegation: { children: [] } },
   ] as unknown as AiInvocationEvent[];
-  const progress = progressOf(events);
-  expect(progress.items.map((item) => item.type === "tool" && [item.id, item.state])).toEqual([
+  expect(progressOf(events).map((item) => item.type === "tool" && [item.id, item.state])).toEqual([
     ["c1", "completed"],
     ["c2", expect.not.stringMatching("running")],
   ]);
-  expect(progress.subagents).toEqual([]);
 });
 
 it("rebuilds an engine run's timeline from its items, not the tool events beside them", () => {
@@ -49,9 +46,7 @@ it("rebuilds an engine run's timeline from its items, not the tool events beside
       output: { type: "item_upserted", data: item("toolu_2", "running") },
     },
   ] as unknown as AiInvocationEvent[];
-  expect(
-    progressOf(events).items.map((step) => step.type === "tool" && [step.id, step.state]),
-  ).toEqual([
+  expect(progressOf(events).map((step) => step.type === "tool" && [step.id, step.state])).toEqual([
     ["toolu_1", "completed"],
     ["toolu_2", "failed"],
   ]);

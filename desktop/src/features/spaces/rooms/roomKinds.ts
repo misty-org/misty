@@ -1,6 +1,8 @@
 import { File, FileText, PenTool, Presentation, Sheet, type LucideIcon } from "lucide-react";
 import { whiteboardText } from "@misty/core/files/whiteboardFile";
 
+/** What Misty edits. A Note is `page` here: saved addresses, file endings, the server and Misty UI
+ *  all know it by that word, so this is the one place it gets its name. */
 export type RoomKind = "page" | "docs" | "slides" | "sheets" | "whiteboard";
 
 export interface RoomKindInfo {
@@ -23,8 +25,8 @@ export const roomKinds: Record<RoomKind, RoomKindInfo> = {
     mime: "application/json",
     icon: File,
     starter: `${JSON.stringify({ format: "misty-page", version: 1, state: "" }, null, 2)}\n`,
-    // A canvas or page from before opens as a note, and a notebook holds notes.
-    opens: (name) => /\.(note|page|notebook|canvas)$/i.test(name),
+    // A notebook is a note that holds others.
+    opens: (name) => /\.(page|notebook)$/i.test(name),
   },
   docs: {
     kind: "docs",

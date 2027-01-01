@@ -1,10 +1,10 @@
-import { markdownToRows, newPage } from "@misty-ui/desktop/page";
+import { markdownToRows, newNote } from "@features/spaces/note/noteEditor";
 import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
 import { registerPendingArtifact } from "@features/spaces/artifacts/artifactHandoff";
 import type { Artifact, ArtifactDocType } from "@features/spaces/artifacts/artifactTypes";
 import { docTypeMeta } from "@features/spaces/artifacts/docTypes";
-import { savePage } from "@features/spaces/page/pageCodec";
+import { saveNote } from "@features/spaces/note/noteCodec";
 import { roomKinds, type RoomKind } from "@features/spaces/rooms/roomKinds";
 import { getBlankDocxBytes, getBlankPptxBytes, getBlankXlsxBytes } from "./libraryWarmup";
 
@@ -39,9 +39,9 @@ async function starter(kind: RoomKind, title?: string, starterMarkdown?: string)
   const blank = blankOffice[kind];
   if (!blank) {
     if (kind === "page" && starterMarkdown) {
-      const doc = newPage(title ?? "", await markdownToRows(starterMarkdown));
+      const doc = newNote(title ?? "", await markdownToRows(starterMarkdown));
       try {
-        return new Blob([savePage(doc)], { type: info.mime });
+        return new Blob([saveNote(doc)], { type: info.mime });
       } finally {
         doc.destroy();
       }

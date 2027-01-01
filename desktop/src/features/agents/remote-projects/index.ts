@@ -1,4 +1,4 @@
-export { createProjectAccess, resolveProjectTarget, type ProjectTarget } from "./projectAccess";
+export { createProjectAccess, resolveProjectTarget } from "./projectAccess";
 export { needsSshSetup, SshSetup } from "./SshSetup";
 export {
   allowSshFolder,

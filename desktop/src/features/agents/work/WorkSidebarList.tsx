@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   FoldChevron,
   NavBranch,
@@ -140,12 +140,10 @@ const useFoldedSections = createDeviceSetting<string[]>({
 
 function WorkSidebarSection({
   section,
-  checklist,
   open,
   onToggle,
 }: {
   section: WorkbenchSection;
-  checklist?: ReactNode;
   open: boolean;
   onToggle(): void;
 }) {
@@ -191,7 +189,6 @@ function WorkSidebarSection({
         ) : null}
       </div>
       <div hidden={!open}>
-        {checklist}
         {section.notice}
         {groups.length ? (
           <NavList>
@@ -236,35 +233,15 @@ function toggleSection(collapsed: readonly string[], id: string): string[] {
   return collapsed.includes(id) ? collapsed.filter((value) => value !== id) : [...collapsed, id];
 }
 
-type WorkSidebarSectionId = "workspaces" | "activity" | "bots";
-
-const DEFAULT_WORK_SIDEBAR_ORDER: readonly WorkSidebarSectionId[] = [
-  "workspaces",
-  "activity",
-  "bots",
-];
-
+/** Build's sidebar: the folders and their threads, then the Bots. Each section folds away. */
 export function WorkSidebarList({
   workspaces,
-  activity,
   bots,
-  checklist,
 }: {
   workspaces?: WorkbenchSection;
-  activity?: WorkbenchSection;
   bots?: WorkbenchSection;
-  checklist?: ReactNode;
 }) {
-  const visibleIds = DEFAULT_WORK_SIDEBAR_ORDER.filter((id) => {
-    if (id === "activity") return Boolean(activity);
-    if (id === "bots") return Boolean(bots);
-    return Boolean(workspaces);
-  });
-  const sectionMap: Record<WorkSidebarSectionId, WorkbenchSection> = {
-    workspaces: workspaces ?? { id: "workspaces", title: "Workspaces", rows: [] },
-    activity: activity ?? { id: "activity", title: "Activity", rows: [] },
-    bots: bots ?? { id: "bots", title: "Bots", rows: [] },
-  };
+  const sections = [workspaces, bots].filter((section) => section !== undefined);
   const folded = useFoldedSections((state) => state.value);
   const setFolded = useFoldedSections((state) => state.set);
 
@@ -274,13 +251,12 @@ export function WorkSidebarList({
       data-slot="work-sidebar-list"
       className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pt-(--ui-bar-inset) pb-2"
     >
-      {visibleIds.map((id) => (
+      {sections.map((section) => (
         <WorkSidebarSection
-          key={id}
-          section={sectionMap[id]}
-          checklist={id === "workspaces" ? checklist : undefined}
-          open={!folded.includes(id)}
-          onToggle={() => setFolded((ids) => toggleSection(ids, id))}
+          key={section.id}
+          section={section}
+          open={!folded.includes(section.id)}
+          onToggle={() => setFolded((ids) => toggleSection(ids, section.id))}
         />
       ))}
     </div>

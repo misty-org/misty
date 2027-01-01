@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Folder } from "lucide-react";
 import {
-  ChannelHeader,
   ChannelWelcome,
   ComposerDock,
   composerScrollClass,
@@ -16,7 +14,6 @@ import { engineDisplayName } from "@features/agents/engineCatalog";
 import {
   AgentConversationTranscript,
   ChatEndedNote,
-  ProjectFolder,
   ReviewDraftProvider,
   TurnAnswersContext,
   useChatEnded,
@@ -25,13 +22,10 @@ import {
   MessageTurnActionsProvider,
   SideQuestionPanel,
 } from "@features/agents/transcript";
-import { useFavoriteEditor } from "@features/agents/projectRepository";
-import { spaceWindow, useWorkspaceViewFocused } from "@app/windows";
 import type { OpenPage } from "@misty/agent-kit/runs/openPage";
-import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
+import { hasChat } from "@misty/agent-kit/engines/engineNames";
 import { useSetSessionDraft } from "./useSessionDraft";
 import { useWorkspaceConversation } from "./useWorkspaceConversation";
-import { parsePairedTarget } from "./executionHostTerminal";
 import { moveSavedConversation } from "./sessionSaving";
 import { selectThreadDevice } from "@features/agents/composerControls";
 import { useChatFiles } from "./chatFiles";
@@ -48,34 +42,28 @@ import { useHostSession } from "./useHostSession";
 import { useTranscriptScroll } from "./useTranscriptScroll";
 import { useWorkspaceStructuredSession } from "./useWorkspaceStructuredSession";
 import { useWorkspaceStructuredSessionStore } from "./workspaceStructuredSessionStore";
-import { localPlatformInfo, supportsStructuredSession } from "./workspaceSessionSupport";
+import { localPlatformInfo } from "./workspaceSessionSupport";
 import { WorkspacePromptQueue } from "./WorkspacePromptQueue";
 import type { WorkspaceSession } from "./workspaceSessionViewHelpers";
 import { WorkspaceSessionComposer } from "./WorkspaceSessionComposer";
-import { useSessionHeaderActions } from "./useSessionHeaderActions";
 
-/** One chat with an agent, with Misty's composer and tools. */
+/** One chat with an agent beside a page of Misty. It has no toolkit, folder or header of its own. */
 export function WorkspaceSessionView({
-  tabs,
   scope,
   account,
   spaceId,
   workspaceId,
   name,
-  folder,
   session,
   page,
 }: {
-  tabs: ReactNode;
   scope: string;
   account?: string;
   spaceId?: string;
   workspaceId: string;
   name: string;
-  folder?: string;
   session: WorkspaceSession;
-  /** The page of Misty this chat stands beside. It has no toolkit or workspace of its own there. */
-  page?: {
+  page: {
     note: ReactNode;
     read(): Promise<OpenPage | undefined>;
     placeholder?: string;
@@ -92,12 +80,9 @@ export function WorkspaceSessionView({
     fallbackConversationId,
     effectiveConversationId,
   } = useWorkspaceConversation(workspaceId, target, viewerUserId);
-  const paired = parsePairedTarget(target);
-  const remoteFolder = parseRemoteFolder(folder);
-  const remote = Boolean(remoteFolder);
-  const structuredSupported = supportsStructuredSession(session, registrySession, paired);
 
   const engine = registrySession?.provider || session.provider || undefined;
+  const structuredSupported = !engine || hasChat(engine);
   const given = registrySession?.agentName || session.title || "Agent";
   const agentLabel = engineDisplayName(engine || given);
 
@@ -124,7 +109,6 @@ export function WorkspaceSessionView({
     conversationId: effectiveConversationId,
     workspaceId,
     title: name,
-    folder,
     spaceId: registrySession?.linkedSpaceId || spaceId || undefined,
     scope,
     viewerUserId,
@@ -135,7 +119,7 @@ export function WorkspaceSessionView({
     registrySessionId: registrySession?.sessionId,
     conversationName: given,
     savedIn: fromAnotherDevice ? "server" : structuredSupported ? "here" : "nowhere",
-    readPage: page?.read,
+    readPage: page.read,
   });
 
   const hostSession = useHostSession(viewerUserId, workspaceId, effectiveConversationId);
@@ -160,11 +144,9 @@ export function WorkspaceSessionView({
   });
 
   const targetElsewhere =
-    remote ||
     resolveTargetDeviceChoice({
       conversationId: effectiveConversationId,
       registrySessionId: registrySession?.sessionId,
-      folder,
       scope,
     }).targetHost !== "local";
 
@@ -179,8 +161,7 @@ export function WorkspaceSessionView({
   } = useSessionPrompts({
     target,
     enabled: structuredSupported,
-    elsewhere: false,
-    remote: targetElsewhere,
+    elsewhere: targetElsewhere,
     runs: structured.runs,
     send: structured.sendPrompt,
     setDraft,
@@ -194,11 +175,9 @@ export function WorkspaceSessionView({
     account: viewerUserId,
     conversationId: effectiveConversationId,
     workspaceId,
-    folder,
     runs: structured.runs,
     sendPrompt: (text) => deliverPrompt(text, false),
     disabled: !structuredSupported,
-    truncateDisabled: remote,
   });
 
   const answerApproval = structured.answerApproval;
@@ -212,69 +191,32 @@ export function WorkspaceSessionView({
     }),
     [answerApproval, structuredQuestions],
   );
-  const reviewOwner = useMemo(
-    () => (spaceId && account ? { account, spaceId, personal: false } : undefined),
-    [account, spaceId],
-  );
 
-  // Only the workspace on screen may open its folder, so a hidden tab never answers the shortcut.
-  const viewFocused = useWorkspaceViewFocused();
-  const editorFolder = !paired && !remote && viewFocused ? folder : undefined;
-  const editor = useFavoriteEditor({
-    account: account ?? "",
-    space: spaceWindow().spaceId,
-    scope: editorFolder ? JSON.stringify([scope, workspaceId, editorFolder]) : "",
-    focused: () => !!editorFolder,
-    current: () => !!editorFolder,
-    resolve: async () => editorFolder ?? "",
-  });
-  const headerActions = useSessionHeaderActions(editorFolder ? editor.begin : undefined);
   const localDevice = useMemo(() => localPlatformInfo(), []);
   const deviceSwitch = useChatDeviceSwitchState({
     fromAnotherDevice,
     previousDeviceId,
     previousDeviceName,
     localDeviceLabel: localDevice.label,
-    folder,
     runs: structured.runs,
   });
-  const {
-    items: composerItems,
-    device,
-    deviceReadiness,
-  } = useWorkComposerControls({
+  const { items: composerItems } = useWorkComposerControls({
     account: account ?? "",
     scope,
     conversationId: effectiveConversationId,
     engine: session.provider || profile.engine || undefined,
     localDevice,
-    folder,
     workspaceId,
     disabled: sendingPending,
   });
-
-  const header = page ? undefined : (
-    <ChannelHeader
-      name={name}
-      navigation={tabs}
-      actionsLabel="Workspace tools"
-      actions={headerActions}
-    />
-  );
 
   return (
     <AgentWorkspaceFrame
       agent={profile}
       messages={structured.conversation?.messages}
       conversationId={effectiveConversationId}
-      channelId={effectiveConversationId}
-      channelName={registrySession?.agentName || name}
-      workingFolder={folder}
-      tools={!page}
-      reviewOwner={reviewOwner}
-      header={header}
+      tools={false}
     >
-      {editor.dialog}
       <div
         ref={chatRootRef}
         className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-pane text-[var(--workbench-foreground)]"
@@ -284,7 +226,7 @@ export function WorkspaceSessionView({
             <ChatFind
               findKey={workspaceSessionFindKey(workspaceId, effectiveConversationId)}
               rootRef={chatRootRef}
-              active={viewFocused && !page}
+              active={false}
               hasOlder={structured.hasOlder}
               loadOlder={structured.loadOlder}
             />
@@ -295,47 +237,45 @@ export function WorkspaceSessionView({
               className={`misty-scrollbar-stable flex min-h-0 min-w-0 flex-1 select-text flex-col overflow-y-auto pt-3 ${composerScrollClass}`}
             >
               <div className="flex min-h-full w-full shrink-0 flex-col gap-4">
-                <ProjectFolder value={remoteFolder?.path ?? folder}>
-                  <TurnAnswersContext.Provider value={turnAnswers}>
-                    <MessageTurnActionsProvider value={turnMessageActions}>
-                      <ReviewDraftProvider setDraft={setDraft} onDraftAdded={focusComposer}>
-                        <AgentConversationTranscript
-                          showCreate={false}
-                          onCreate={() => {}}
-                          emptyContent={
-                            structured.loading ? (
-                              <PaneLoading label="Loading conversation" />
-                            ) : structured.problem ? (
-                              <ErrorState
-                                title="Couldn’t load this conversation"
-                                line="Check your connection, then try again."
-                                action={{ label: "Try again", onClick: structured.reload }}
+                <TurnAnswersContext.Provider value={turnAnswers}>
+                  <MessageTurnActionsProvider value={turnMessageActions}>
+                    <ReviewDraftProvider setDraft={setDraft} onDraftAdded={focusComposer}>
+                      <AgentConversationTranscript
+                        showCreate={false}
+                        onCreate={() => {}}
+                        emptyContent={
+                          structured.loading ? (
+                            <PaneLoading label="Loading conversation" />
+                          ) : structured.problem ? (
+                            <ErrorState
+                              title="Couldn’t load this conversation"
+                              line="Check your connection, then try again."
+                              action={{ label: "Try again", onClick: structured.reload }}
+                            />
+                          ) : !pendingPrompt ? (
+                            <div className="px-4">
+                              <ChannelWelcome
+                                mark={<AgentAvatar agent={profile} size="lg" />}
+                                title={agentLabel}
+                                line="This is the start of the conversation."
                               />
-                            ) : !pendingPrompt ? (
-                              <div className="px-4">
-                                <ChannelWelcome
-                                  mark={<AgentAvatar agent={profile} size="lg" />}
-                                  title={agentLabel}
-                                  line="This is the start of the conversation."
-                                />
-                              </div>
-                            ) : null
-                          }
-                          view={{
-                            personal: true,
-                            conversation: structured.conversation,
-                            agent: profile,
-                            working: structured.working,
-                            onRetry: retry,
-                            onReply: reply.onReply,
-                            onEdit: reply.onEdit,
-                            waitingAgents,
-                          }}
-                        />
-                      </ReviewDraftProvider>
-                    </MessageTurnActionsProvider>
-                  </TurnAnswersContext.Provider>
-                </ProjectFolder>
+                            </div>
+                          ) : null
+                        }
+                        view={{
+                          personal: true,
+                          conversation: structured.conversation,
+                          agent: profile,
+                          working: structured.working,
+                          onRetry: retry,
+                          onReply: reply.onReply,
+                          onEdit: reply.onEdit,
+                          waitingAgents,
+                        }}
+                      />
+                    </ReviewDraftProvider>
+                  </MessageTurnActionsProvider>
+                </TurnAnswersContext.Provider>
               </div>
             </div>
             <ComposerDock column>
@@ -363,7 +303,6 @@ export function WorkspaceSessionView({
                 workspaceId={workspaceId}
                 account={viewerUserId}
                 title={name}
-                folder={folder}
                 spaceId={registrySession?.linkedSpaceId || spaceId || undefined}
                 engine={engine}
                 agentId={profile.id}
@@ -371,7 +310,7 @@ export function WorkspaceSessionView({
                 mainWorking={structured.working}
                 runRemote={runRemoteSideQuestion}
               />
-              {structuredSupported && pendingPrompt ? (
+              {pendingPrompt ? (
                 <PendingPromptBar
                   prompt={pendingPrompt}
                   sending={sendingPending}
@@ -388,32 +327,24 @@ export function WorkspaceSessionView({
                 onCancel={structured.cancelQueuedPrompt}
                 onSteer={structured.steer}
               />
-              {page?.note}
+              {page.note}
               <WorkspaceSessionComposer
                 scope={scope}
                 workspaceId={workspaceId}
                 target={target}
                 conversationId={effectiveConversationId}
                 engine={engine}
-                folder={folder}
-                slashDisabled={!structuredSupported || remote}
                 hasFiles={files.length > 0}
                 submitDraft={submitDraft}
                 {...fileProps}
                 textareaRef={textareaRef}
                 working={structured.working}
                 onStop={() => void structured.stop()}
-                usage={{
-                  conversationId: effectiveConversationId,
-                  engine,
-                  hostId: remoteFolder?.hostId,
-                }}
+                usage={{ conversationId: effectiveConversationId, engine }}
                 busy={sendingPending && !structured.working}
-                sendBlocked={!page && !deviceReadiness.canSend}
                 items={composerItems}
-                path={page ? undefined : [device, { id: "place", icon: Folder, label: name }]}
                 attachedChips={reply.chip}
-                placeholder={page ? (page.placeholder ?? "Ask about this page…") : "Ask anything…"}
+                placeholder={page.placeholder ?? "Ask about this page…"}
               />
             </ComposerDock>
           </>

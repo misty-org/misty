@@ -64,10 +64,6 @@ describe("terminal tabs", () => {
     expect(terminalTabTitle({ title: "Server" }, 1)).toBe("Server");
     expect(terminalTabTitle({}, 1, "vim notes.md")).toBe("vim notes.md");
     expect(terminalTabTitle({ title: "Server" }, 1, "vim notes.md")).toBe("Server");
-    const store = useTerminalStore.getState();
-    const id = store.newTab(CHAT, FOLDER);
-    store.renameTab(CHAT, id, "  ");
-    expect(useTerminalStore.getState().tabsByChat[CHAT][0].title).toBeUndefined();
   });
 
   it("reopens a terminal no tab shows, once", () => {

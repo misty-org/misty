@@ -109,16 +109,16 @@ async function place(
   shown: Partial<Artifact>,
 ): Promise<void> {
   const next = { ...item, ...shown };
-  const pages = item.notebook && next.open !== item.open ? shelf.pagesIn(item.id) : [];
+  const inside = item.notebook && next.open !== item.open ? shelf.childrenOf(item.id) : [];
   announceArtifact(next);
-  for (const page of pages)
-    announceArtifact({ ...page, open: page.shared === true && next.open === true });
+  for (const note of inside)
+    announceArtifact({ ...note, open: note.shared === true && next.open === true });
   try {
     announceArtifact(await artifactsAPI.place(item.space_id, item.id, patch));
-    if (pages.length) void loadSpaceArtifacts(item.space_id, true);
+    if (inside.length) void loadSpaceArtifacts(item.space_id, true);
   } catch (cause) {
     announceArtifact(item);
-    for (const page of pages) announceArtifact(page);
+    for (const note of inside) announceArtifact(note);
     failure(cause, `${titleOf(item)} couldn't be changed.`);
   }
 }
@@ -234,11 +234,11 @@ export function LibraryProvider({ spaceId, children }: { spaceId: string; childr
   };
 
   const discard = async (item: Artifact) => {
-    const pages = item.notebook ? shelf.pagesIn(item.id).length : 0;
+    const inside = item.notebook ? shelf.childrenOf(item.id).length : 0;
     try {
       announceArtifact(await artifactsAPI.setTrashed(spaceId, item.id, true));
       notify({
-        message: `${titleOf(item)} moved to Trash${pages ? ` with ${plural(pages, "note")}` : ""}.`,
+        message: `${titleOf(item)} moved to Trash${inside ? ` with ${plural(inside, "note")}` : ""}.`,
         action: { label: "Undo", onSelect: () => void restore(item) },
       });
     } catch (cause) {
@@ -249,7 +249,7 @@ export function LibraryProvider({ spaceId, children }: { spaceId: string; childr
   const remove = async (item: Artifact) => {
     const done = await confirm({
       title: `Delete "${titleOf(item)}" for good?`,
-      what: `It ${item.notebook ? "and the pages in it are" : "is"} deleted for everyone, with every version. This can't be undone.`,
+      what: `It ${item.notebook ? "and the notes in it are" : "is"} deleted for everyone, with every version. This can't be undone.`,
       onConfirm: () => artifactsAPI.remove(spaceId, item.id),
     });
     if (done) announceArtifactDeleted(spaceId, item.id);

@@ -14,10 +14,7 @@ vi.mock("@features/account", async (original) => ({
 
 import { useRemoteDevicesStore } from "@features/account";
 import { useSshHealthStore } from "@features/agents/remote-projects";
-import {
-  addLocalRepository,
-  getLocalRepositories,
-} from "@features/build/repositoryRegistry";
+import { addLocalRepository, getLocalRepositories } from "@features/build/repositoryRegistry";
 import { RemoteFolderDialog } from "./RemoteFolderDialog";
 import { pickRemoteFolder } from "./remoteFolderPick";
 import { bindWorkspaceFolder, getWorkspaceFolders } from "./workspaceFolder";
@@ -41,17 +38,7 @@ const probe = {
   installSummary: "~/.misty/program",
 };
 
-// Kept by a version that gave a path here a computer to run on.
 const scope = "place-test";
-localStorage.setItem(
-  "misty.device:shell.local-repositories.v1",
-  JSON.stringify({
-    [scope]: [
-      { id: "repo-here", path: "/srv/here", executionHostId: "local" },
-      { id: "repo-older", path: "/srv/site", executionHostId: "ssh:box" },
-    ],
-  }),
-);
 
 beforeEach(() => {
   native.mockReset();
@@ -131,17 +118,14 @@ it("offers only the folders that a paired computer's owner opened there", async 
   expect(native).not.toHaveBeenCalledWith("host_git_info", expect.anything());
 });
 
-it("keeps a repository an older version set to run elsewhere on that computer", () => {
-  const id = "local-00000000-0000-4000-8000-000000000001";
-  bindWorkspaceFolder(scope, id, "/srv/site/app");
-  expect(getWorkspaceFolders(scope)?.[id]).toBe("ssh:box:/srv/site/app");
+it("keeps a folder on a server apart from the same path here", () => {
+  addLocalRepository(scope, { path: "/srv/here" });
   addLocalRepository(scope, { path: "ssh:box:/srv/here" });
   expect(getLocalRepositories(scope).map((repo) => [repo.path, repo.executionHostId])).toEqual([
     ["/srv/here", "local"],
-    ["ssh:box:/srv/site", "ssh:box"],
     ["ssh:box:/srv/here", "ssh:box"],
   ]);
-  // One added there doesn't move a folder with the same path here.
+  const id = "local-00000000-0000-4000-8000-000000000001";
   bindWorkspaceFolder(scope, id, "/srv/here");
   expect(getWorkspaceFolders(scope)?.[id]).toBe("/srv/here");
 });

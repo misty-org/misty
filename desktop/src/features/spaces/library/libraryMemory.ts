@@ -21,13 +21,13 @@ export const useFavorites = (me: string, spaceId: string) =>
 export const toggleFavorite = (me: string, spaceId: string, id: string) =>
   favorites.set(favoriteKey(me, spaceId), (list) => flip(list ?? none, id));
 
-/** The pages someone reads across the whole window. */
+/** The notes someone reads across the whole window. */
 const wide = createDeviceSettingMap<boolean>({
   scope: "library.wide-pages.v1",
   normalize: (stored) => (stored === true ? true : undefined),
 });
-export const useWidePage = (id: string) => wide.useEntry(id) === true;
-export const toggleWidePage = (id: string) => wide.set(id, (now) => !now);
+export const useWideNote = (id: string) => wide.useEntry(id) === true;
+export const toggleWideNote = (id: string) => wide.set(id, (now) => !now);
 
 const opened = createUiMemory<string[]>({ scope: "library-open-notebooks", normalize: ids });
 const folded = createUiMemory<string[]>({ scope: "library-folded-sections", normalize: ids });

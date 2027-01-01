@@ -194,16 +194,12 @@ export function ThreadDeviceNotices({
   folder,
   runs,
   localDeviceLabel,
-  previousDeviceId,
-  previousDeviceName,
 }: {
   sessionId: string;
   scope: string;
   folder?: string;
   runs: readonly ConversationTurn[];
   localDeviceLabel?: string;
-  previousDeviceId?: string | null;
-  previousDeviceName?: string;
 }) {
   const handoff = useThreadDeviceHandoff({
     sessionId,
@@ -211,8 +207,6 @@ export function ThreadDeviceNotices({
     folder,
     runs,
     localDeviceLabel,
-    previousDeviceId,
-    previousDeviceName,
   });
 
   return (

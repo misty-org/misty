@@ -53,14 +53,7 @@ function persistRuns(runs: Record<string, AutobuildRun>) {
 interface AutobuildState {
   runsByConversation: Record<string, AutobuildRun>;
   saveRun(run: AutobuildRun): void;
-  setCriterionStatus(
-    conversationId: string,
-    criterionId: string,
-    status: CriterionStatus,
-    note?: string,
-  ): void;
   recordIteration(conversationId: string, summary: string): void;
-  removeRun(conversationId: string): void;
 }
 
 export const useAutobuildStore = create<AutobuildState>((set) => ({
@@ -71,21 +64,6 @@ export const useAutobuildStore = create<AutobuildState>((set) => ({
         ...state.runsByConversation,
         [run.conversationId]: { ...run, updatedAt: new Date().toISOString() },
       };
-      persistRuns(next);
-      return { runsByConversation: next };
-    }),
-  setCriterionStatus: (conversationId, criterionId, status, note) =>
-    set((state) => {
-      const existing = state.runsByConversation[conversationId];
-      if (!existing) return state;
-      const updated: AutobuildRun = {
-        ...existing,
-        criteria: existing.criteria.map((c) =>
-          c.id === criterionId ? { ...c, status, ...(note !== undefined ? { note } : {}) } : c,
-        ),
-        updatedAt: new Date().toISOString(),
-      };
-      const next = { ...state.runsByConversation, [conversationId]: updated };
       persistRuns(next);
       return { runsByConversation: next };
     }),
@@ -110,13 +88,6 @@ export const useAutobuildStore = create<AutobuildState>((set) => ({
         updatedAt: new Date().toISOString(),
       };
       const next = { ...state.runsByConversation, [conversationId]: updated };
-      persistRuns(next);
-      return { runsByConversation: next };
-    }),
-  removeRun: (conversationId) =>
-    set((state) => {
-      const next = { ...state.runsByConversation };
-      delete next[conversationId];
       persistRuns(next);
       return { runsByConversation: next };
     }),

@@ -11,7 +11,12 @@ import {
   type CodeDiffLineKind,
 } from "@misty-ui/desktop";
 import { argsText, commandOf, resultText } from "@misty/agent-kit/progress/toolResult";
-import { isEngineTool, toolKind, toolParts, type ToolKind } from "@misty/agent-kit/progress/toolWords";
+import {
+  isEngineTool,
+  toolKind,
+  toolParts,
+  type ToolKind,
+} from "@misty/agent-kit/progress/toolWords";
 import {
   computeDiffLines,
   isEditToolName,

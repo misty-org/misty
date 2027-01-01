@@ -1,11 +1,6 @@
 import { create } from "zustand";
 import { sessionsPersistencePort } from "./persistencePort";
-import {
-  classifySessionStatus,
-  type AgentSession,
-  type RuntimeBinding,
-  type UnifiedSessionStatus,
-} from "./types";
+import { classifySessionStatus, type AgentSession, type UnifiedSessionStatus } from "./types";
 
 interface SessionRegistryState {
   account: string;
@@ -13,11 +8,7 @@ interface SessionRegistryState {
   hydrated: boolean;
   hydrate: (account: string) => Promise<void>;
   upsertSession: (
-    session: Omit<
-      AgentSession,
-      "bindings" | "ownerLeaseEpoch" | "archived" | "createdAt" | "lastActivityAt"
-    > & {
-      bindings?: RuntimeBinding[];
+    session: Omit<AgentSession, "ownerLeaseEpoch" | "archived" | "createdAt" | "lastActivityAt"> & {
       ownerLeaseEpoch?: number;
       archived?: boolean;
       createdAt?: number;
@@ -31,7 +22,6 @@ interface SessionRegistryState {
     targetDeviceName?: string,
   ) => boolean;
   archiveSession: (sessionId: string) => void;
-  findByRuntimeId: (runtimeId: string) => AgentSession | undefined;
 }
 
 export function createLogicalSessionId(): string {
@@ -41,9 +31,6 @@ export function createLogicalSessionId(): string {
       : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
   return `sess_${rand}`;
 }
-
-/** The chat an older Misty held with the agent in a terminal it started. */
-const chatBehind = (terminal: string) => `sess_pty_${terminal}`;
 
 /** The person's chats with agents. An agent in a terminal without a chat is listed from the terminal. */
 export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
@@ -68,7 +55,6 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
         merged[row.sessionId] = {
           ...row,
           status: classifySessionStatus(row.status),
-          bindings: Array.isArray(row.bindings) ? row.bindings : [],
         };
       }
       set({ sessionsById: merged, hydrated: true });
@@ -88,7 +74,6 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
       archived: input.archived ?? existing?.archived ?? false,
       createdAt: input.createdAt ?? existing?.createdAt ?? now,
       lastActivityAt: input.lastActivityAt ?? now,
-      bindings: input.bindings ?? existing?.bindings ?? [],
     };
     set((state) => ({
       sessionsById: { ...state.sessionsById, [next.sessionId]: next },
@@ -156,17 +141,5 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
         [sessionId]: { ...existing, archived: true, lastActivityAt: Date.now() },
       },
     }));
-  },
-
-  findByRuntimeId(runtimeId) {
-    return Object.values(get().sessionsById).find(
-      (s) =>
-        s.sessionId === runtimeId ||
-        s.sessionId === chatBehind(runtimeId) ||
-        s.bindings.some(
-          (b) =>
-            b.bindingId === runtimeId || b.ptyId === runtimeId || b.nativeSessionId === runtimeId,
-        ),
-    );
   },
 }));

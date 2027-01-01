@@ -1,9 +1,5 @@
 import { invoke } from "@api/native/invoke";
-import type {
-  AgentSubagent,
-  AiInvocationCreated,
-  AiProgressItem,
-} from "@misty/agent-kit/runs/invocationTypes";
+import type { AiInvocationCreated, AiProgressItem } from "@misty/agent-kit/runs/invocationTypes";
 import type { AiInvocationRequest } from "./invocationRequest";
 
 export * from "./aiSettingsTypes";
@@ -23,15 +19,11 @@ export const aiSurfaceAPI = {
     changeAgentSettings({ keep_awake_for_agents: keepAwake }),
   createInvocation: (input: AiInvocationRequest): Promise<AiInvocationCreated> =>
     startLocalRun(input),
-  invocationProgress: (
-    invocationId: string,
-  ): Promise<{
-    items: AiProgressItem[];
-    subagents?: AgentSubagent[];
-  }> => localRunProgress(invocationId),
+  invocationProgress: (invocationId: string): Promise<AiProgressItem[]> =>
+    localRunProgress(invocationId),
   cancelInvocation: async (invocationId: string) => {
     await invoke("agent_run_cancel", { runId: invocationId });
-    const { cancelSubAgentsOf } = await import("@features/agents/tools/delegationTools");
+    const { cancelSubAgentsOf } = await import("@features/agents/tools/delegationRuns");
     await cancelSubAgentsOf(invocationId).catch(() => undefined);
     return { state: "canceled" };
   },

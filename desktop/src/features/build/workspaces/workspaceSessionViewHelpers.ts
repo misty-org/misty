@@ -1,6 +1,5 @@
 import type { EngineRunFile } from "@features/agents";
 import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
-import { isOwnTerminal } from "@features/agents/sessions/types";
 
 /** The chat a workspace shows in place of its own page. */
 export interface WorkspaceSession {
@@ -13,11 +12,8 @@ type SessionByWorkspace = Record<string, WorkspaceSession>;
 
 /** A saved session as it was written, or nothing when it is not one. */
 export function readSavedSession(value: unknown): WorkspaceSession | undefined {
-  const session = value as (Partial<WorkspaceSession> & { mode?: string }) | null;
+  const session = value as Partial<WorkspaceSession> | null;
   if (!session || typeof session.target !== "string" || !session.target) return undefined;
-  // Older versions could also save a terminal, or an agent in the person's own terminal as a chat that
-  // was always empty.
-  if (session.mode === "terminal" || isOwnTerminal(session.target)) return undefined;
   return {
     title: typeof session.title === "string" ? session.title.slice(0, 120) : "",
     ...(typeof session.provider === "string" ? { provider: session.provider } : {}),

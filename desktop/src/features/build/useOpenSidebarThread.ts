@@ -91,7 +91,7 @@ export function useOpenSidebarThread({
           materializeServerChild(matchingServer);
           return;
         }
-        const registryMatch = useSessionRegistry.getState().findByRuntimeId(node.liveAgent.id);
+        const registryMatch = useSessionRegistry.getState().sessionsById[node.liveAgent.id];
         if (registryMatch) {
           const materialized = ensureChildBuildThread(scope, {
             id: registryMatch.sessionId,

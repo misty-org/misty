@@ -30,7 +30,7 @@ import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import { docTypeMeta } from "@features/spaces/artifacts/docTypes";
 import { prefetchLibraryArtifact } from "./libraryWarmup";
 import { useLibrary } from "./LibraryProvider";
-import { ItemIcon, ItemMenu, NewAnything, NewPages } from "./LibraryMenus";
+import { ItemIcon, ItemMenu, NewAnything, NewItems } from "./LibraryMenus";
 import {
   toggleNotebook,
   toggleSection,
@@ -141,10 +141,10 @@ function Row(props: {
               <MenuTrigger
                 iconOnly
                 icon={Plus}
-                label={item.notebook ? "New page in this notebook" : "New nested document"}
+                label={item.notebook ? "New note in this notebook" : "New nested document"}
               />
               <DropdownMenuContent align="start">
-                <NewPages
+                <NewItems
                   place={item.notebook ? { notebookId: item.id } : { parentArtifactId: item.id }}
                 />
               </DropdownMenuContent>

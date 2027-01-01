@@ -1,22 +1,9 @@
 export {
   DEFAULT_MODEL_SELECTION_GUIDE,
-  MODEL_SELECTION_GUIDE_SCOPE,
-  findWorkspaceGuideForFolder,
-  getModelSelectionGuideState,
-  loadModelSelectionGuideState,
   mergeModelSelectionGuides,
-  normalizeGuideFolderPath,
-  normalizeModelSelectionGuideState,
-  readRepoModelGuideFile,
-  removeWorkspaceModelSelectionGuide,
   resolveEffectiveModelSelectionGuide,
-  setGlobalModelSelectionGuide,
-  setWorkspaceModelSelectionGuide,
-  syncModelSelectionGuideSnapshot,
   useModelSelectionGuideState,
   type EffectiveModelSelectionGuide,
-  type ModelGuideMirrorPayload,
-  type ModelSelectionGuideState,
 } from "@api/native/modelSelectionGuide";
 
 /**

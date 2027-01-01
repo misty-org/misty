@@ -29,18 +29,16 @@ const DEFAULT_PARTICIPANTS: DebateParticipant[] = [
 
 export function DebateDialog({
   open,
-  initialQuestion = "",
   spaceId,
   onStart,
   onClose,
 }: {
   open: boolean;
-  initialQuestion?: string;
   spaceId?: string | null;
   onStart(prompt: string): void;
   onClose(): void;
 }) {
-  const [question, setQuestion] = useState(initialQuestion);
+  const [question, setQuestion] = useState("");
   const [rounds, setRounds] = useState(2);
   const [participants, setParticipants] = useState<DebateParticipant[]>(DEFAULT_PARTICIPANTS);
   const [saveArtifact, setSaveArtifact] = useState(true);

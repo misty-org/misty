@@ -8,7 +8,7 @@ import { readRunFollow } from "@features/agents/runs/invocations/invocationSubsc
 import { loadRunEntry, recordedRuns, type RunEntry } from "@features/agents/tools/runContexts";
 import { LocalToolRejected, type LocalToolRequest } from "@features/agents/tools/host";
 import { childrenOf, clip, type Child } from "@features/agents/tools/delegationTools";
-import { delegatedWorker, launchDelegation } from "@features/agents/tools/delegationRuns";
+import { launchDelegation, stopWorker } from "@features/agents/tools/delegationRuns";
 import { archiveMessages, archiveBudget, pageMessages } from "./workerOutput";
 import { assignment, callFor, matchesPlacement, recoverChild } from "./dispatchRecovery";
 import {
@@ -144,9 +144,7 @@ async function refresh(store: Store, owner: Owner, requestingWorker?: string) {
   );
   const records = await recordedRuns([
     ...parents,
-    ...Array.from(rosters.values()).flatMap((children) =>
-      children.filter((c) => c.coordinated).map((c) => c.runId),
-    ),
+    ...Array.from(rosters.values()).flatMap((children) => children.map((c) => c.runId)),
   ]);
   const sameScope = (entry?: RunEntry) =>
     entry &&
@@ -163,9 +161,7 @@ async function refresh(store: Store, owner: Owner, requestingWorker?: string) {
         parent.conversationId !== owner.conversationId
       )
         return;
-      let child = rosters
-        .get(row.parentId)
-        ?.find((c) => c.callId === callFor(row) && c.taskIndex === 0);
+      let child = rosters.get(row.parentId)?.find((c) => c.callId === callFor(row));
       let follow: Awaited<ReturnType<typeof readRunFollow>> | undefined;
       if (!child && spec) {
         const recovered = await recoverChild(parent, row, spec, store.verify, requestingWorker);
@@ -173,7 +169,7 @@ async function refresh(store: Store, owner: Owner, requestingWorker?: string) {
         ({ child, follow } = recovered);
       } else {
         if (
-          !child?.coordinated ||
+          !child ||
           (row.workerId && row.workerId !== child.runId) ||
           (requestingWorker && child.runId !== requestingWorker)
         )
@@ -272,7 +268,7 @@ async function callerFor(request: LocalToolRequest, command: Command) {
   const current = async () => {
     const rows = await childrenOf(parent.account, parent.runId);
     const row = rows.find((c) => c.runId === entry.runId);
-    if (!row?.coordinated || row.taskIndex !== 0) return;
+    if (!row) return;
     return store.access(
       (state) =>
         state.runs
@@ -460,10 +456,7 @@ async function execute(
       return complete(record, { run: run.id, ...change(run, dispatch) });
     });
   if (command.action === "worker-stop") {
-    const outcome = await delegatedWorker(parent.runId, command.workerId, {
-      stop: true,
-      signal: request.signal,
-    });
+    const outcome = await stopWorker(parent.runId, command.workerId, request.signal);
     return finish((run, row) => {
       // Without a saved transcript, worker-read already pages the bounded
       // final answer. Keep that fallback out of the archive byte budget.
@@ -478,17 +471,7 @@ async function execute(
   try {
     store.verify();
     if (!parent.engineId) throw deny("Choose an installed local CLI for the coordinator first.");
-    await launchDelegation(
-      {
-        ...request,
-        callId,
-        input: {
-          browser: false,
-          tasks: [assignment(d, reserve.spec, parent)],
-        },
-      },
-      true,
-    );
+    await launchDelegation({ ...request, callId }, assignment(d, reserve.spec, parent));
   } catch (error) {
     // Only a definitive rejection before creation can settle the reservation.
     // An ambiguous response must preserve the same native idempotency key.
@@ -511,7 +494,7 @@ async function execute(
     }
   }
   const worker = (await childrenOf(parent.account, parent.runId)).find(
-    (child) => child.callId === callId && child.taskIndex === 0,
+    (child) => child.callId === callId,
   );
   if (!worker) throw deny("No launch receipt yet. Check request-show with the original ID.");
   return finish((run, row) => {

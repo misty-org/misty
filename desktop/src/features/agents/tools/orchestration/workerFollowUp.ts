@@ -1,42 +1,41 @@
 // Local worker ownership is a dispatch reference. A follow-up uses a fresh run under the current
 // parent's grants.
 import type { Command } from "./contract";
-import type { Run, Dispatch } from "./state";
+import { active, type Run, type Dispatch } from "./state";
 import { clip, invalid } from "@features/agents/tools/delegationTools";
-import { resolveWorkerLineageFacts, selectWorkerFollowUpPlan } from "./workerFollowUpPlan";
 
 type Send = Extract<Command, { action: "send" }>;
 
+const followUpTypes: Send["type"][] = ["status", "dispatch", "handoff"];
+
+/**
+ * Where a message to a dispatch that has ended goes: to the follow-up that took over from it, or
+ * to a new one. Nothing when the dispatch still works.
+ */
 export function followUpPlan(run: Run, input: Send) {
-  const rows = run.dispatches.map((row) => ({
-    ...row,
-    follow_up_of_dispatch_id: row.followUpOf ?? null,
-  }));
-  const dispatch = (id: string) => rows.find((d) => d.id === id);
-  const followUp = (id: string) => rows.find((d) => d.followUpOf === id);
-  const ownedResource = (id: string) =>
-    dispatch(id)?.workerId ? { owner_dispatch_id: id, origin_dispatch_id: id } : undefined;
-  const plan = selectWorkerFollowUpPlan(
-    dispatch(input.to),
-    () =>
-      resolveWorkerLineageFacts(
-        { dispatch, followUp, ownedResource, formerResource: () => undefined },
-        input.to,
-      ),
-    input.type ?? "status",
-    () => false,
-    (id) => !!dispatch(id)?.workerId,
-  );
-  if (!plan) return;
-  if (plan.kind === "steer") return { to: plan.dispatchId };
-  const prior = dispatch(plan.resource?.origin_dispatch_id ?? plan.latest.id);
-  if (!prior || !prior.engine || prior.abandoned || plan.latest.abandoned)
+  const dispatch = (id: string | undefined) => run.dispatches.find((d) => d.id === id);
+  const addressed = dispatch(input.to);
+  if (!addressed || active(addressed)) return;
+  // A follow-up that never got a worker continues the nearest one before it that did.
+  let prior: Dispatch | undefined = addressed;
+  while (prior && !prior.workerId) prior = dispatch(prior.followUpOf);
+  let latest = addressed;
+  for (;;) {
+    const next = run.dispatches.find((d) => d.followUpOf === latest.id);
+    if (!next) break;
+    latest = next;
+    if (next.workerId) prior = next;
+  }
+  if (active(latest)) return { to: latest.id };
+  if (!prior || !followUpTypes.includes(input.type ?? "status"))
+    return latest === addressed ? undefined : { to: latest.id };
+  if (!prior.engine || prior.abandoned || latest.abandoned)
     throw invalid("This dispatch no longer accepts messages.");
   if (!input.followUp)
     throw invalid(
       "This dispatch no longer accepts messages. Set followUp to true to request a new local task.",
     );
-  return { prior, latest: plan.latest };
+  return { prior, latest };
 }
 
 export function quotedPreviousAnswer(prior: Dispatch) {

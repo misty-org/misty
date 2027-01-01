@@ -33,14 +33,12 @@ export function WorktreeSweepDialog({
   open,
   account,
   scope,
-  repoPath,
   onClose,
   onCompleted,
 }: {
   open: boolean;
   account: string;
   scope: string;
-  repoPath?: string;
   onClose(): void;
   onCompleted?(): void;
 }) {
@@ -69,7 +67,6 @@ export function WorktreeSweepDialog({
         buildThreads,
         workspaces,
         workspaceFolders,
-        repoPathFilter: repoPath,
       });
       setGroups(result);
       const safe = new Set<string>();
@@ -82,7 +79,7 @@ export function WorktreeSweepDialog({
     } finally {
       setLoading(false);
     }
-  }, [account, buildThreads, open, repoPath, repos, scope, workspaceFolders, workspaces]);
+  }, [account, buildThreads, open, repos, scope, workspaceFolders, workspaces]);
 
   useEffect(() => {
     if (!open) return;
@@ -203,9 +200,6 @@ export function WorktreeSweepDialog({
     (r) => r.status !== "queued" && r.status !== "working",
   ).length;
   const settleFailures = runRows.filter((r) => r.status === "settle-failed");
-  const singleRepoName = repoPath
-    ? (repos.find((r) => r.path === repoPath)?.name ?? "repository")
-    : undefined;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !running && onClose()}>
@@ -216,9 +210,7 @@ export function WorktreeSweepDialog({
               ? "Review sweep"
               : step === "running"
                 ? "Sweep results"
-                : singleRepoName
-                  ? `Sweep worktrees in ${singleRepoName}`
-                  : "Sweep worktrees"}
+                : "Sweep worktrees"}
           </DialogTitle>
         </DialogHeader>
         <DialogBody>

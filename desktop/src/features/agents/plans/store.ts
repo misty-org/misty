@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { setRunStateAccount } from "@features/agents/tools/run-state/documents";
 import { collaborationAPI } from "./api";
 import type {
   ConversationCollaboration,
@@ -13,66 +12,41 @@ const empty = (): ConversationCollaboration => ({
 });
 
 interface CollaborationStore {
-  accountId: string;
   byConversation: Record<string, ConversationCollaboration>;
   draftMode: ConversationMode;
   draftPermissionMode: PermissionMode | "";
-  error: string;
-  setAccount(accountId: string): void;
   load(conversationId: string): Promise<ConversationCollaboration | undefined>;
   modeFor(conversationId?: string): ConversationMode;
   setMode(conversationId: string | undefined, mode: ConversationMode): Promise<void>;
-  adoptDraftMode(conversationId: string): void;
 }
 
 const loading = new Map<string, Promise<ConversationCollaboration | undefined>>();
 
+/** Each chat's mode and permission mode, and the ones a chat that doesn't exist yet starts with. */
 export const useCollaborationStore = create<CollaborationStore>((set, get) => {
-  const patch = (
-    conversationId: string,
-    update: (current: ConversationCollaboration) => Partial<ConversationCollaboration>,
-  ) =>
-    set((state) => {
-      const current = state.byConversation[conversationId] ?? empty();
-      return {
-        byConversation: {
-          ...state.byConversation,
-          [conversationId]: { ...current, ...update(current) },
+  const patch = (conversationId: string, change: Partial<ConversationCollaboration>) =>
+    set((state) => ({
+      byConversation: {
+        ...state.byConversation,
+        [conversationId]: {
+          ...(state.byConversation[conversationId] ?? empty()),
+          ...change,
         },
-      };
-    });
-  const sameAccount = (accountId: string) => get().accountId === accountId;
+      },
+    }));
   return {
-    accountId: "",
     byConversation: {},
     draftMode: "act",
     draftPermissionMode: "",
-    error: "",
-    setAccount(accountId) {
-      if (accountId === get().accountId) return;
-      setRunStateAccount(accountId);
-      loading.clear();
-      set({
-        accountId,
-        byConversation: {},
-        draftMode: "act",
-        draftPermissionMode: "",
-        error: "",
-      });
-    },
     async load(conversationId) {
       if (!conversationId) return undefined;
-      const accountId = get().accountId;
       const pending = loading.get(conversationId);
       if (pending) return pending;
       const request = collaborationAPI
         .get(conversationId)
         .then((value) => {
-          if (!sameAccount(accountId)) return undefined;
           const normalized: ConversationCollaboration = { ...empty(), ...value };
-          set((state) => ({
-            byConversation: { ...state.byConversation, [conversationId]: normalized },
-          }));
+          patch(conversationId, normalized);
           return normalized;
         })
         .catch(() => undefined)
@@ -90,21 +64,12 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
         return;
       }
       const previous = get().modeFor(conversationId);
-      patch(conversationId, () => ({ mode }));
+      patch(conversationId, { mode });
       try {
         await collaborationAPI.setMode(conversationId, mode);
-      } catch (error) {
-        patch(conversationId, () => ({ mode: previous }));
-        set({ error: error instanceof Error ? error.message : "Misty couldn't change the mode." });
+      } catch {
+        patch(conversationId, { mode: previous });
       }
-    },
-    adoptDraftMode(conversationId) {
-      if (!conversationId || get().byConversation[conversationId]) return;
-      patch(conversationId, () => ({
-        mode: get().draftMode,
-        permissionMode: get().draftPermissionMode,
-      }));
-      set({ draftMode: "act", draftPermissionMode: "" });
     },
   };
 });

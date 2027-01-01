@@ -39,7 +39,7 @@ export interface RuleSide {
 const placesTitle: Partial<Record<RulePage, string>> = {
   social: "Channels",
   tasks: "Teams",
-  library: "Notebooks and pages",
+  library: "Notebooks and notes",
   work: "Shared workspaces",
 };
 

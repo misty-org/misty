@@ -7,8 +7,6 @@ export interface LocalToolRequest {
   callId: string;
   name: string;
   input: Record<string, unknown>;
-  policyCall?: string;
-  nestedParent?: string;
   signal: AbortSignal;
 }
 
@@ -20,8 +18,6 @@ export class LocalToolRejected extends Error {
     super(message);
   }
 }
-
-export class LocalToolUncertain extends Error {}
 
 export type LocalToolHandler = (request: LocalToolRequest) => Promise<unknown>;
 
@@ -37,7 +33,6 @@ export function registerLocalTools(tools: Record<string, LocalToolHandler>) {
 }
 
 interface Asked {
-  nestedParent?: string;
   id: string;
   runId: string;
   callId: string;
@@ -52,7 +47,7 @@ function asRecord(input: unknown): Record<string, unknown> {
 }
 
 export async function answerFor(
-  asked: Pick<Asked, "runId" | "callId" | "name" | "input" | "nestedParent"> & { id?: string },
+  asked: Pick<Asked, "runId" | "callId" | "name" | "input">,
   signal: AbortSignal,
 ): Promise<Answer> {
   const handler = handlers.get(asked.name);
@@ -69,8 +64,6 @@ export async function answerFor(
       callId: asked.callId,
       name: asked.name,
       input: asRecord(asked.input),
-      policyCall: asked.id,
-      ...(asked.nestedParent ? { nestedParent: asked.nestedParent } : {}),
       signal,
     });
     return { state: "done", result: result ?? {} };

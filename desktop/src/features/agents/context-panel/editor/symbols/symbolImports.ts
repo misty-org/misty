@@ -38,10 +38,7 @@ export function isRelativeSpecifier(specifier: string): boolean {
 }
 
 /** Normalizes a POSIX relative path under the worktree root, rejecting null bytes, absolute/UNC/drive paths, and escapes above root. */
-export function normalizePosixUnderRoot(
-  rawPath: string,
-  options?: { allowRoot?: boolean },
-): string | null {
+export function normalizePosixUnderRoot(rawPath: string): string | null {
   if (!rawPath || rawPath.includes("\0")) {
     return null;
   }
@@ -63,10 +60,7 @@ export function normalizePosixUnderRoot(
     }
     stack.push(part);
   }
-  if (stack.length > 0) {
-    return stack.join("/");
-  }
-  return options?.allowRoot ? "" : null;
+  return stack.join("/") || null;
 }
 
 /** Expands a normalized worktree-relative base path into ordered TS/JS candidate file paths. */

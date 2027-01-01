@@ -11,8 +11,7 @@ import {
   type TerminalOutputChunk,
 } from "@features/agents";
 import { invoke } from "@api/native/invoke";
-import { hostOf, pathOf } from "@misty/core/project/remoteFolder";
-import { usePlacedFolder } from "@features/build/repositoryRegistry";
+import { pathOf } from "@misty/core/project/remoteFolder";
 
 export interface RemoteAttachResult {
   id: string;
@@ -73,11 +72,6 @@ function formatSshBridgeError(error: unknown, hostLabel?: string): Error {
     );
   }
   return error instanceof Error ? error : new Error(raw || "SSH bridge connection failed.");
-}
-
-/** The computer a workspace's folder is on. Everything of the workspace runs there. */
-export function useExecutionHostId(scope: string | undefined, folder?: string): string {
-  return hostOf(usePlacedFolder(scope, folder));
 }
 
 export function isSshBridgeTarget(target?: string): boolean {

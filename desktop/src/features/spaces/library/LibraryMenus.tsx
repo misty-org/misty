@@ -42,8 +42,8 @@ export const ItemIcon = ({ item }: { item: Artifact }) => {
   return <LibraryItemIcon kind={kindOf(item)} icon={item.icon} />;
 };
 
-/** The kinds of page something new can be. */
-export function NewPages({ place }: { place: NewPlace }) {
+/** The kinds something new can be. */
+export function NewItems({ place }: { place: NewPlace }) {
   const { start, upload, uploading } = useLibrary();
   return (
     <>
@@ -56,7 +56,7 @@ export function NewPages({ place }: { place: NewPlace }) {
         />
       ))}
       <MenuSeparator />
-      <MenuSubmenu icon={Tag} label="Typed document">
+      <MenuSubmenu icon={Tag} label="Typed note">
         {DOC_TYPE_LIST.map((entry) => (
           <MenuItem
             key={entry.type}
@@ -87,12 +87,12 @@ export function NewAnything({ shared }: { shared: boolean }) {
         onSelect={() => start("notebook", { shared })}
       />
       <MenuSeparator />
-      <NewPages place={{ shared }} />
+      <NewItems place={{ shared }} />
     </>
   );
 }
 
-/** Who can see it: the same two choices everywhere. In a notebook, a page follows it or stays private. */
+/** Who can see it: the same two choices everywhere. In a notebook, a note follows it or stays private. */
 export function AccessRows({ item }: { item: Artifact }) {
   const { shelf, spaceName, nameOf, change } = useLibrary();
   const mine = item.created_by === shelf.me;
@@ -176,7 +176,7 @@ function MoveTo({ item }: { item: Artifact }) {
   );
 }
 
-/** Everything one can do with a notebook or a page, wherever it is listed. */
+/** Everything one can do with a notebook or a note, wherever it is listed. */
 export function ItemMenu({ item, more }: { item: Artifact; more?: ReactNode }) {
   const {
     shelf,
@@ -192,7 +192,7 @@ export function ItemMenu({ item, more }: { item: Artifact; more?: ReactNode }) {
     openDiskMirror,
   } = useLibrary();
   const starred = favorites.includes(item.id);
-  const page = roomOf(item) === "page";
+  const note = roomOf(item) === "page";
   return (
     <>
       <MenuItem
@@ -204,7 +204,7 @@ export function ItemMenu({ item, more }: { item: Artifact; more?: ReactNode }) {
         <>
           <MenuItem icon={PencilLine} label="Rename" onSelect={() => rename(item)} />
           <MenuSubmenu icon={Plus} label="New nested document">
-            <NewPages place={{ parentArtifactId: item.id }} />
+            <NewItems place={{ parentArtifactId: item.id }} />
           </MenuSubmenu>
           <MenuSubmenu icon={Tag} label="Document type">
             <MenuCheckItem
@@ -238,7 +238,7 @@ export function ItemMenu({ item, more }: { item: Artifact; more?: ReactNode }) {
         label="Mirror to workspace folder"
         onSelect={() => openDiskMirror([item.id])}
       />
-      {page ? null : (
+      {note ? null : (
         <>
           <MenuSeparator />
           <MenuItem icon={Download} label="Download" onSelect={() => download(item)} />

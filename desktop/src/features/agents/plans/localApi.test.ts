@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
-  const { fakeInvoke } =
-    await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
+  const { fakeInvoke } = await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
   return { invoke: fakeInvoke };
 });
 vi.mock("@shared/platform/tauri", () => import("@/tests/mocks/tauriHost"));
-import { setRunStateAccount } from "@features/agents/tools/run-state/documents";
+const signedIn = vi.hoisted(() => ({ account: "" }));
+vi.mock("@features/agents/personal/agentAccount", () => ({
+  agentAccountId: () => signedIn.account,
+}));
 import { rows } from "@features/agents/tools/run-state/fakeMistyDb.testSupport";
 import { localCollaborationAPI as api } from "./localApi";
 
 beforeEach(() => {
   rows.clear();
-  setRunStateAccount("me");
+  signedIn.account = "me";
 });
 
 describe("opening a chat", () => {
@@ -25,7 +27,7 @@ describe("opening a chat", () => {
     await api.setPermissionMode("chat", "auto");
     expect(await api.get("chat")).toEqual({ mode: "plan", permissionMode: "auto" });
     await expect(api.setMode("chat", "bad" as never)).rejects.toThrow();
-    setRunStateAccount("");
+    signedIn.account = "";
     await expect(api.get("chat")).rejects.toThrow();
   });
 

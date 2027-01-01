@@ -17,7 +17,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@api/native/invoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@api/client/request", () => ({ apiRequest: vi.fn(), apiResponse: vi.fn() }));
 vi.mock("@api/accountEvents", () => ({ subscribeAccountEvents: mocks.events }));
-vi.mock("@misty/agent-kit/host/queuedMessages", () => ({
+vi.mock("@misty/agent-kit/host/queuedMessages", async (original) => ({
+  ...(await original<object>()),
   queuedMessageTopic: "queued_message",
   listQueuedMessages: mocks.list,
 }));

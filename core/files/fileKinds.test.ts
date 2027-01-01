@@ -4,7 +4,6 @@ import { agoText, extensionOf, fileKind, fileTitle, formatBytes, typeOfName } fr
 describe("fileKind", () => {
   it.each([
     ["Plan.DOCX", undefined, "docs"],
-    ["Launch.canvas", undefined, "page"],
     ["Launch.page", undefined, "page"],
     ["Launch.notebook", undefined, "notebook"],
     ["Architecture.excalidraw", undefined, "whiteboard"],

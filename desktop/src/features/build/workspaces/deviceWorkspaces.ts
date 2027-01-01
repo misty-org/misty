@@ -32,7 +32,7 @@ import {
   listWorktrees,
   type WorktreeInfo,
 } from "@features/build/worktrees";
-import { arrangeWorkspaces, repositoriesIn, workspaceAt } from "@features/build/workspacesHelpers";
+import { arrangeWorkspaces, workspaceAt } from "@features/build/workspacesHelpers";
 import {
   createLocalWorkspace,
   getWorkspaceCatalog,
@@ -94,8 +94,8 @@ async function arranged({ account, scope }: Owner, space?: string) {
       { path: folders?.[id] ?? (projectId ? projects[projectId] : undefined) },
     ]),
   );
-  const kept = getLocalRepositories(scope).filter((repo) => !isElsewhere(repo.path));
-  const repos = space ? repositoriesIn(kept, catalog, folders, space) : kept;
+  // Build is personal, so the folders are the same in every Space.
+  const repos = getLocalRepositories(scope).filter((repo) => !isElsewhere(repo.path));
   const trees = await Promise.all(
     repos.map(async ({ id, path, isGit, hidden }) => {
       if (!isGit || hidden) return { id, worktrees: [] as WorktreeInfo[] };

@@ -122,7 +122,6 @@ export const sessions = threads.map((thread) => ({
   archived: false,
   createdAt: day,
   lastActivityAt: day,
-  bindings: [],
 }));
 
 export const bot = {

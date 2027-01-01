@@ -20,7 +20,6 @@ import { openExternalLink } from "@shared/platform/openExternalLink";
 interface SharePayload {
   title: string;
   excerpt: string;
-  engineLabel?: string;
 }
 
 const useShareOnXStore = create<{
@@ -46,7 +45,7 @@ function redactSensitive(text: string): string {
     .replace(/(?:\/Users\/|\/home\/|C:\\Users\\)[^/\s\\]+/g, "~/…");
 }
 
-function drawCard(canvas: HTMLCanvasElement, title: string, excerpt: string, engineLabel: string) {
+function drawCard(canvas: HTMLCanvasElement, title: string, excerpt: string) {
   const width = 1200;
   const height = 675;
   canvas.width = width;
@@ -78,16 +77,10 @@ function drawCard(canvas: HTMLCanvasElement, title: string, excerpt: string, eng
   ctx.fill();
   ctx.stroke();
 
-  // Header brand + engine pill
+  // Header brand
   ctx.fillStyle = isLight ? "#18181b" : "#f4f4f5";
   ctx.font = "700 28px system-ui, -apple-system, sans-serif";
   ctx.fillText("Misty", pad + 40, pad + 64);
-
-  if (engineLabel) {
-    ctx.fillStyle = isLight ? "#52525b" : "#a1a1aa";
-    ctx.font = "500 22px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`Built with ${engineLabel}`, pad + 136, pad + 63);
-  }
 
   // Title
   ctx.fillStyle = isLight ? "#09090b" : "#ffffff";
@@ -148,8 +141,8 @@ export function ShareOnXDialog() {
 
   useEffect(() => {
     if (!open || !canvasRef.current) return;
-    drawCard(canvasRef.current, shownTitle, shownExcerpt, payload?.engineLabel ?? "");
-  }, [open, payload?.engineLabel, shownExcerpt, shownTitle]);
+    drawCard(canvasRef.current, shownTitle, shownExcerpt);
+  }, [open, shownExcerpt, shownTitle]);
 
   const copyImage = async () => {
     const canvas = canvasRef.current;

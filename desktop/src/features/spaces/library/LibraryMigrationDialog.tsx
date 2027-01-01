@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Upload } from "lucide-react";
-import { csvToRows, markdownToRows, newPage } from "@misty-ui/desktop/page";
+import { csvToRows, markdownToRows, newNote } from "@features/spaces/note/noteEditor";
 import {
   Badge,
   Button,
@@ -26,7 +26,7 @@ import {
 import { spaceNavigationName, useWindowSpace } from "@features/spaces";
 import { artifactsAPI } from "@features/spaces/api/artifacts";
 import { announceArtifact } from "@features/spaces/artifacts/artifactEvents";
-import { savePage } from "@features/spaces/page/pageCodec";
+import { saveNote } from "@features/spaces/note/noteCodec";
 import { roomKinds } from "@features/spaces/rooms/roomKinds";
 import { errorText } from "@shared/lib/format";
 import {
@@ -47,7 +47,7 @@ const LIBRARY_SOURCES: readonly MigrationSourceItem[] = [
   {
     id: "notion",
     title: "Notion export (.zip)",
-    subtitle: "Strip UUID suffixes, convert pages and CSV tables into Misty Library items",
+    subtitle: "Strip UUID suffixes, convert notes and CSV tables into Misty Library items",
     mark: "notion",
   },
   {
@@ -80,7 +80,9 @@ export function LibraryMigrationDialog() {
   useEffect(() => {
     return registerMigrationUndoHandler("library", async (batch) => {
       const targetSpace = batch.spaceId || space?.id;
-      const ids = Array.isArray(batch.meta?.artifactIds) ? (batch.meta.artifactIds as string[]) : [];
+      const ids = Array.isArray(batch.meta?.artifactIds)
+        ? (batch.meta.artifactIds as string[])
+        : [];
       if (!targetSpace) return;
       for (const id of ids.reverse()) {
         await artifactsAPI.remove(targetSpace, id).catch(() => {});
@@ -133,7 +135,8 @@ export function LibraryMigrationDialog() {
     try {
       const entries = Array.from(fileList).map((file) => ({
         file,
-        relativePath: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
+        relativePath:
+          (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
       }));
       const prepared = await prepareLocalLibraryFiles(entries, isObsidian);
       applyNodes(prepared);
@@ -163,8 +166,8 @@ export function LibraryMigrationDialog() {
           parentId = cached;
           continue;
         }
-        const doc = newPage(seg, []);
-        const blob = new Blob([savePage(doc)], { type: roomKinds.page.mime });
+        const doc = newNote(seg, []);
+        const blob = new Blob([saveNote(doc)], { type: roomKinds.page.mime });
         doc.destroy();
         const folderArt = await artifactsAPI.create(space.id, `${seg}.notebook`, blob, {
           mime: roomKinds.page.mime,
@@ -185,10 +188,10 @@ export function LibraryMigrationDialog() {
         const parentId = await ensureFolder(node.folderParts);
         const place = parentId ? { parent_artifact_id: parentId } : { shared };
 
-        if (node.kind === "page" && node.markdown !== undefined) {
+        if (node.kind === "note" && node.markdown !== undefined) {
           const rows = await markdownToRows(node.markdown);
-          const doc = newPage(node.title, rows);
-          const blob = new Blob([savePage(doc)], { type: roomKinds.page.mime });
+          const doc = newNote(node.title, rows);
+          const blob = new Blob([saveNote(doc)], { type: roomKinds.page.mime });
           doc.destroy();
           const createdArt = await artifactsAPI.create(
             space.id,
@@ -200,8 +203,8 @@ export function LibraryMigrationDialog() {
           announceArtifact(createdArt);
         } else if (node.kind === "sheet" && node.csvText !== undefined) {
           const rows = csvToRows(node.csvText);
-          const doc = newPage(node.title, rows);
-          const blob = new Blob([savePage(doc)], { type: roomKinds.page.mime });
+          const doc = newNote(node.title, rows);
+          const blob = new Blob([saveNote(doc)], { type: roomKinds.page.mime });
           doc.destroy();
           const createdArt = await artifactsAPI.create(
             space.id,
@@ -234,7 +237,9 @@ export function LibraryMigrationDialog() {
         spaceId: space.id,
         meta: { artifactIds: created },
       });
-      notify({ message: `Imported ${created.length} item${created.length === 1 ? "" : "s"} into Library.` });
+      notify({
+        message: `Imported ${created.length} item${created.length === 1 ? "" : "s"} into Library.`,
+      });
     } catch (reason) {
       const msg = errorText(reason);
       setError(msg);
@@ -287,7 +292,11 @@ export function LibraryMigrationDialog() {
     >
       <div className="grid gap-3">
         {space ? (
-          <Surface tone="faint" radius="md" className="flex items-center justify-between gap-2 p-2.5">
+          <Surface
+            tone="faint"
+            radius="md"
+            className="flex items-center justify-between gap-2 p-2.5"
+          >
             <Text size="meta" tone="muted">
               Target Space: {spaceNavigationName(space)}
             </Text>

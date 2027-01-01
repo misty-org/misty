@@ -110,7 +110,8 @@ const baseComponents: Components = {
   ),
   blockquote: ({ node, children }) => {
     const kind = (node as unknown as HastNode | undefined)?.properties?.dataCallout as
-      CalloutKind | undefined;
+      | CalloutKind
+      | undefined;
     if (!kind) return <blockquote>{children}</blockquote>;
     const { label, Icon } = callouts[kind];
     return (

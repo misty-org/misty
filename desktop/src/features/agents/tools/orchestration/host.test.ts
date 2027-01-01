@@ -13,8 +13,7 @@ const fixture = vi.hoisted(() => ({
   verify: vi.fn(),
 }));
 vi.mock("@tauri-apps/api/core", async () => {
-  const { fakeInvoke } =
-    await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
+  const { fakeInvoke } = await import("@features/agents/tools/run-state/fakeMistyDb.testSupport");
   return {
     invoke: (command: string, args: Record<string, string | null>) =>
       command === "agent_run_cancel" ? fixture.cancel(args.runId) : fakeInvoke(command, args),
@@ -27,11 +26,8 @@ vi.mock("@features/agents/runs/invocations/api", () => ({
 vi.mock("@features/agents/runs/invocations/invocationSubscription", () => ({
   readRunFollow: fixture.follow,
 }));
-vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
-  publishLocalRunEvent: vi.fn(),
-}));
 vi.mock("@features/agents/runs/local-run/delegationTarget", () => ({
-  resolveDelegationTargets: fixture.resolve,
+  resolveDelegationTarget: fixture.resolve,
   assertDelegationScope: fixture.verify,
 }));
 const act = (
@@ -87,16 +83,14 @@ beforeEach(async () => {
     await remember(invocationId, { parent: "parent", chat: "child-chat" });
     return { invocationId };
   });
-  fixture.resolve.mockImplementation(async (entry, tasks) =>
-    tasks.map((choice: { engine: string; model: string }) => ({
-      owner: entry.account,
-      spaceId: entry.spaceId,
-      parentRunId: entry.runId,
-      engine: choice.engine,
-      model: choice.model,
-      mode: { kind: "edits" },
-    })),
-  );
+  fixture.resolve.mockImplementation(async (entry, task) => ({
+    owner: entry.account,
+    spaceId: entry.spaceId,
+    parentRunId: entry.runId,
+    engine: task.engine,
+    model: task.model,
+    mode: { kind: "edits" },
+  }));
 });
 it("remembers named runs and bindings between invocations, but isolates account, agent, Space and thread", async () => {
   const first = await startRun();

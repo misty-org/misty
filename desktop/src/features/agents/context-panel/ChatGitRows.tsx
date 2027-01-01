@@ -114,9 +114,7 @@ export function ChatGitRows({
   conversationId: string;
   workingFolder?: string;
 }) {
-  const task = useSessionRegistry(
-    (s) => (s.sessionsById[conversationId] ?? s.findByRuntimeId(conversationId))?.linkedTaskKey,
-  );
+  const task = useSessionRegistry((s) => s.sessionsById[conversationId]?.linkedTaskKey);
   return (
     <>
       {task ? <ActivityRow icon={Link2} label="Task" value={task} /> : null}

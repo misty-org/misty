@@ -3,9 +3,7 @@ import type { AiProgressItem } from "@misty/agent-kit/runs/invocationTypes";
 import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import { useEffect, useState } from "react";
 
-type StoredHistory = Awaited<ReturnType<typeof aiSurfaceAPI.invocationProgress>>;
-
-const finished = new Map<string, Promise<StoredHistory>>();
+const finished = new Map<string, Promise<AiProgressItem[]>>();
 
 function settled(message: GlobalAiMessage) {
   return (
@@ -24,12 +22,12 @@ export function useMessageProgress(message: GlobalAiMessage): AiProgressItem[] |
     if (!request) {
       request = aiSurfaceAPI.invocationProgress(invocationId).catch(() => {
         finished.delete(invocationId);
-        return { items: [] };
+        return [];
       });
       finished.set(invocationId, request);
     }
-    void request.then((stored) => {
-      if (current) setLoaded({ id: invocationId, items: stored.items ?? [] });
+    void request.then((items) => {
+      if (current) setLoaded({ id: invocationId, items });
     });
     return () => {
       current = false;

@@ -2,7 +2,7 @@ import { notify } from "@misty-ui/desktop";
 import type { Workflow } from "@misty/agent-kit/workflows";
 import { editorFor } from "./workflowEditor";
 import { createWorkflow } from "./workflowFiles";
-import { asWorkflow, emptyWorkflow } from "./workflowGraph";
+import { asWorkflow } from "./workflowGraph";
 import { askHost, attempt, readWorkflow, startRun } from "./workflowHost";
 import { useListStore } from "./workflowLists";
 import { openPlace } from "./workflowPaths";
@@ -73,17 +73,6 @@ export async function renameWorkflow(id: string, name: string): Promise<void> {
   editor.store.setState((state) => ({
     workflow: state.workflow && { ...state.workflow, updatedAt: saved.updatedAt },
   }));
-}
-
-/** Makes workflows from files that were exported. */
-export async function importWorkflows(files: readonly File[]): Promise<void> {
-  for (const file of files)
-    await attempt(async () => {
-      const read = JSON.parse(await file.text()) as Partial<Workflow>;
-      const name = String(read.name || file.name.replace(/\.json$/i, ""));
-      asWorkflow(read, emptyWorkflow(name));
-      await newWorkflow({ ...read, name });
-    });
 }
 
 export async function moveWorkflow(id: string, folder: string | null): Promise<void> {

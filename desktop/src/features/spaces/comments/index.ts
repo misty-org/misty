@@ -16,7 +16,7 @@ export {
   type ArtifactCommentThread,
   type CreateArtifactCommentInput,
   type HtmlElementCandidate,
-  type PageCommentMentionInput,
+  type NoteCommentMentionInput,
   type ReplyArtifactCommentInput,
 } from "./artifactCommentsApi";
 export { ArtifactCommentsDrawer, type ArtifactCommentsDrawerProps } from "./ArtifactCommentsDrawer";

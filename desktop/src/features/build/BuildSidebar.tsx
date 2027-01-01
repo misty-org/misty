@@ -35,7 +35,7 @@ import {
   useSharedRows,
 } from "./shared";
 import { SwarmList } from "./swarm/SwarmList";
-import { WorkSidebarList } from "./WorkSidebarList";
+import { WorkSidebarList } from "@features/agents/work/WorkSidebarList";
 import { toExecutionHostId } from "./workspaces/elsewhere/deviceHandoff";
 import { pickWorkspaceDirectory } from "./workspacesHelpers";
 import { useSidebarThreads } from "./useSidebarThreads";

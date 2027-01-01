@@ -19,12 +19,10 @@ import {
 } from "@misty-ui/desktop";
 import {
   clearRequestTraces,
-  requestTraceLimit,
   requestTraceSnapshot,
   subscribeToRequestTraces,
   type RequestTrace,
 } from "@api/client/requestTraces";
-import { DesktopSettingsSection as Section } from "@features/settings";
 import { describeOutcome, failure, traceDiagnostics } from "./traceDiagnostics";
 
 const views = [
@@ -155,7 +153,7 @@ function TraceTable({ rows }: { rows: readonly RequestTrace[] }) {
   );
 }
 
-export function RequestTraces({ embedded = false }: { embedded?: boolean } = {}) {
+export function RequestTraces() {
   const rows = useSyncExternalStore(subscribeToRequestTraces, requestTraceSnapshot);
   const [view, setView] = useState("recent");
   const [query, setQuery] = useState("");
@@ -181,24 +179,24 @@ export function RequestTraces({ embedded = false }: { embedded?: boolean } = {})
     setQuery(value);
     setLimit(20);
   }
-  const content = (
-    <div className="@container/traces flex min-w-0 flex-col gap-3 py-2">
-      <div className="grid min-w-0 items-center gap-2 @md/traces:grid-cols-[minmax(0,1fr)_auto_auto]">
-        <SearchField
-          aria-label="Filter requests"
-          placeholder="Filter by span, status or ID"
-          containerClassName="min-w-0 flex-auto"
-          value={query}
-          onChange={(event) => filter(event.currentTarget.value)}
-          onClear={() => filter("")}
-        />
-        <OptionSelect
-          aria-label="Trace view"
-          value={view}
-          options={views}
-          onValueChange={setView}
-        />
-        {embedded ? (
+  return (
+    <Surface tone="faint" edge="hairline" radius="lg" className="p-3">
+      <div className="@container/traces flex min-w-0 flex-col gap-3 py-2">
+        <div className="grid min-w-0 items-center gap-2 @md/traces:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <SearchField
+            aria-label="Filter requests"
+            placeholder="Filter by span, status or ID"
+            containerClassName="min-w-0 flex-auto"
+            value={query}
+            onChange={(event) => filter(event.currentTarget.value)}
+            onClear={() => filter("")}
+          />
+          <OptionSelect
+            aria-label="Trace view"
+            value={view}
+            options={views}
+            onValueChange={setView}
+          />
           <IconButton
             label="Clear traces"
             disabled={!rows.length}
@@ -209,75 +207,49 @@ export function RequestTraces({ embedded = false }: { embedded?: boolean } = {})
           >
             <Trash2 />
           </IconButton>
-        ) : null}
+        </div>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2">
+          {[
+            ["Spans", filtered.length],
+            ["Failures", summary.failureCount],
+            ["Slow spans", summary.slowSpanCount],
+            ["Canceled", summary.interruptionCount],
+            ["Parse errors", summary.parseErrorCount],
+          ].map(([label, count]) => (
+            <div className="flex flex-col" key={label}>
+              <Text size="caption" tone="muted">
+                {label}
+              </Text>
+              <Text size="page" weight="semibold" className="tabular-nums">
+                {count}
+              </Text>
+            </div>
+          ))}
+        </div>
+        {!(groups ?? visible).length ? (
+          <Text tone="muted">
+            {rows.length
+              ? "No requests match this view."
+              : "No requests recorded in this window yet."}
+          </Text>
+        ) : groups ? (
+          <RowGroups
+            rows={groups}
+            top={view === "top"}
+            onInspect={(name) => {
+              setView("recent");
+              filter(name);
+            }}
+          />
+        ) : (
+          <TraceTable rows={visible} />
+        )}
+        {view === "recent" && filtered.length > limit && (
+          <Button variant="quiet" className="self-center" onClick={() => setLimit(limit + 20)}>
+            Show older requests
+          </Button>
+        )}
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2">
-        {[
-          ["Spans", filtered.length],
-          ["Failures", summary.failureCount],
-          ["Slow spans", summary.slowSpanCount],
-          ["Canceled", summary.interruptionCount],
-          ["Parse errors", summary.parseErrorCount],
-        ].map(([label, count]) => (
-          <div className="flex flex-col" key={label}>
-            <Text size="caption" tone="muted">
-              {label}
-            </Text>
-            <Text size="page" weight="semibold" className="tabular-nums">
-              {count}
-            </Text>
-          </div>
-        ))}
-      </div>
-      {!(groups ?? visible).length ? (
-        <Text tone="muted">
-          {rows.length
-            ? "No requests match this view."
-            : "No requests recorded in this window yet."}
-        </Text>
-      ) : groups ? (
-        <RowGroups
-          rows={groups}
-          top={view === "top"}
-          onInspect={(name) => {
-            setView("recent");
-            filter(name);
-          }}
-        />
-      ) : (
-        <TraceTable rows={visible} />
-      )}
-      {view === "recent" && filtered.length > limit && (
-        <Button variant="quiet" className="self-center" onClick={() => setLimit(limit + 20)}>
-          Show older requests
-        </Button>
-      )}
-    </div>
-  );
-
-  if (embedded) {
-    return (
-      <Surface tone="faint" edge="hairline" radius="lg" className="p-3">
-        {content}
-      </Surface>
-    );
-  }
-
-  return (
-    <Section
-      title="Request traces"
-      description={`The last ${requestTraceLimit} Misty API requests for this window stay in memory. Copy a trace ID to match a request with server logs. Slow requests take at least one second.`}
-      action={{
-        label: "Clear traces",
-        icon: Trash2,
-        disabled: !rows.length,
-        onSelect: () => {
-          filter("");
-          clearRequestTraces();
-        },
-      }}
-    >
-      {content}
-    </Section>
+    </Surface>
   );
 }

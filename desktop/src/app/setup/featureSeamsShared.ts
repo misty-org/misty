@@ -14,16 +14,14 @@ import {
   resetSpacesAccountState,
   nativeEditorsPort,
 } from "@features/spaces";
-import { loadPageRoutes } from "@features/spaces/pageSetup";
+import { loadNoteRoutes } from "@features/spaces/noteSetup";
 import { loadCallView, loadVoiceChannelPage } from "@features/spaces/lazyParts";
 import { lazyPart } from "@shared/lib/LazyPart";
 
 const VoiceChannelPage = lazyPart(() =>
   loadVoiceChannelPage().then((module) => module.VoiceChannelPage),
 );
-const CallStageView = lazyPart(() =>
-  loadCallView().then((module) => module.CallStageView),
-);
+const CallStageView = lazyPart(() => loadCallView().then((module) => module.CallStageView));
 
 {
   const loadDocs = () =>
@@ -32,12 +30,9 @@ const CallStageView = lazyPart(() =>
     import("@features/spaces/slides/SlidesRoute").then((m) => ({ default: m.SlidesRoute }));
   const loadSheets = () =>
     import("@features/spaces/sheets/SheetsRoute").then((m) => ({ default: m.SheetsRoute }));
-  const loadPage = async () => {
-    const [page] = await Promise.all([
-      import("@features/spaces/page/PageRoute"),
-      loadPageRoutes(),
-    ]);
-    return { default: page.PageRoute };
+  const loadNote = async () => {
+    const [note] = await Promise.all([import("@features/spaces/note/NoteRoute"), loadNoteRoutes()]);
+    return { default: note.NoteRoute };
   };
   const loadFile = () =>
     import("@features/spaces/file/FilePage").then((m) => ({ default: m.FilePage }));
@@ -49,14 +44,14 @@ const CallStageView = lazyPart(() =>
     Docs: lazyTool(loadDocs),
     Slides: lazyTool(loadSlides),
     Sheets: lazyTool(loadSheets),
-    Page: lazyTool(loadPage),
+    Note: lazyTool(loadNote),
     File: lazyTool(loadFile),
     Whiteboard: lazyTool(loadWhiteboard),
     async preload(section: string) {
       if (section === "docs") await loadDocs();
       else if (section === "slides") await loadSlides();
       else if (section === "sheets") await loadSheets();
-      else if (section === "page") await loadPage();
+      else if (section === "page") await loadNote();
       else if (section === "file") await loadFile();
       else if (section === "whiteboard") await loadWhiteboard();
     },

@@ -32,6 +32,7 @@ const models = [
   { id: "opus", label: "Opus", default: false, fast: { label: "Fast", tier: "fast" } },
 ];
 vi.mock("@features/agents/engineCatalog", () => ({
+  chatCommandList: async () => [],
   engineCatalog: mocks.catalog,
   engineModels: async () => models,
   findFiles: mocks.find,

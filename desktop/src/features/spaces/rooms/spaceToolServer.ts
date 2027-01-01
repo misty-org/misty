@@ -46,7 +46,6 @@ export async function answerToolCall(asked: Asked, signal: AbortSignal): Promise
       callId: asked.call_id,
       name: asked.name,
       input: inputOf(asked.input),
-      policyCall: asked.id,
       signal,
     });
     return { state: "done", result: result ?? {} };

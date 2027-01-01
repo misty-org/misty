@@ -94,10 +94,6 @@ export function openDraftsDialog(): void {
   useDraftsDialogStore.getState().setOpen(true);
 }
 
-export function closeDraftsDialog(): void {
-  useDraftsDialogStore.getState().setOpen(false);
-}
-
 let metadataResolver: DraftMetadataResolver | null = null;
 let currentDeviceId = "";
 let fallbackAccountIdResolver: (() => string) | null = null;

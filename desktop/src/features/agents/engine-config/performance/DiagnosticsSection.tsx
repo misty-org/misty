@@ -155,7 +155,7 @@ export function DiagnosticsSection() {
 
       <Disclosure title="Request traces">
         <div className="pt-2">
-          <RequestTraces key={"traces" + key} embedded />
+          <RequestTraces key={"traces" + key} />
         </div>
       </Disclosure>
     </>

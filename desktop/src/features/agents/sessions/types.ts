@@ -1,18 +1,5 @@
 export type UnifiedSessionStatus = "needs_you" | "working" | "idle";
 
-export type RuntimeBindingKind = "agent_engine" | "terminal_pty";
-
-export interface RuntimeBinding {
-  bindingId: string;
-  sessionId: string;
-  deviceId: string;
-  kind: RuntimeBindingKind;
-  nativeSessionId?: string | null;
-  ptyId?: string | null;
-  alive: boolean;
-  updatedAt: number;
-}
-
 export interface AgentSession {
   sessionId: string;
   account: string;
@@ -32,15 +19,7 @@ export interface AgentSession {
   archived: boolean;
   createdAt: number;
   lastActivityAt: number;
-  bindings: RuntimeBinding[];
 }
-
-/**
- * A terminal the person opened, so an agent in it is one they started there and never has a chat. An
- * older Misty kept a terminal behind a chat, with `agent-` in its ID, and that one can still have one.
- */
-export const isOwnTerminal = (id: string) =>
-  id.startsWith("mode-terminal-") && !id.startsWith("mode-terminal-agent-");
 
 /**
  * Single authoritative 3-bucket status classifier shared by:

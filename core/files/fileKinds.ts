@@ -1,4 +1,5 @@
-/** What a file is drawn as wherever Misty lists files. */
+/** What a file is drawn as wherever Misty lists files, by Misty UI's names: `page` is a Note, and
+ *  `note` a text file. */
 export type FileKind =
   | "notebook"
   | "page"
@@ -28,9 +29,7 @@ const written: Record<string, FileKind> = {
   odt: "docs",
   rtf: "docs",
   notebook: "notebook",
-  note: "page",
   page: "page",
-  canvas: "page",
   excalidraw: "whiteboard",
   board: "whiteboard",
   whiteboard: "whiteboard",
@@ -98,9 +97,9 @@ export const fileKindNames: Record<FileKind, string> = {
 };
 
 const titled =
-  /\.(docx|doc|odt|rtf|notebook|note|page|canvas|excalidraw|board|whiteboard|xlsx|xlsm|ods|pptx|ppsx|potx|md|markdown)$/i;
+  /\.(docx|doc|odt|rtf|notebook|page|excalidraw|board|whiteboard|xlsx|xlsm|ods|pptx|ppsx|potx|md|markdown)$/i;
 
-/** Text that can be read as a page. */
+/** Text that can be read as a Note. */
 export const isMarkdownFile = (name: string) => /\.(?:md|markdown|mdx)$/i.test(name);
 
 /** Whether people read this file's name without its extension. */

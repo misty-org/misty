@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { startTellingNativeTheAccount } from "@features/agents/personal/agentAccount";
 import { hasTauriInternals } from "@shared/platform/tauri";
@@ -10,15 +9,12 @@ type Listener = (event: AiInvocationEvent) => void;
 type AnyListener = (runId: string, event: AiInvocationEvent) => void;
 interface Published {
   runId: string;
-  from: string;
   event: AiInvocationEvent;
 }
 
 const followers = new Map<string, Set<Listener>>();
 const watchers = new Set<AnyListener>();
 let listening = false;
-
-const windowLabel = () => (hasTauriInternals() ? getCurrentWebview().label : "");
 
 function deliver(runId: string, event: AiInvocationEvent) {
   for (const listener of followers.get(runId) ?? []) listener(event);
@@ -30,14 +26,8 @@ function listenOnce() {
   listening = true;
   startTellingNativeTheAccount();
   void getCurrentWebview().listen<Published>(eventName, ({ payload }) => {
-    if (payload.from !== windowLabel()) deliver(payload.runId, payload.event);
+    deliver(payload.runId, payload.event);
   });
-}
-
-export function publishLocalRunEvent(runId: string, event: AiInvocationEvent): void {
-  deliver(runId, event);
-  if (!hasTauriInternals()) return;
-  void invoke("agent_run_publish", { runId, event }).catch(() => undefined);
 }
 
 export function followLocalRunEvents(runId: string, listener: Listener): () => void {

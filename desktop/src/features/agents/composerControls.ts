@@ -17,7 +17,6 @@ export { ComposerUsage } from "./conversations/composer/controls/ComposerUsage";
 export {
   choicesForTurn,
   rememberedEffort,
-  rememberedModel,
   seedEngineChoices,
   useChatChoices,
   useComposerChoices,

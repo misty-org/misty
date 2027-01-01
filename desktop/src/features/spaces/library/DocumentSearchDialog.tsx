@@ -16,13 +16,13 @@ import {
   SearchField,
   Text,
 } from "@misty-ui/desktop";
-import { pageFromState } from "@misty-ui/desktop/page";
+import { noteFragment, noteFromState } from "@features/spaces/note/noteEngine";
 import { requestOpenRoute } from "@shared/lib/openRoute";
 import { artifactsAPI } from "@features/spaces/api/artifacts";
 import type { Artifact } from "@features/spaces/artifacts/artifactTypes";
 import { artifactKind } from "@features/spaces/artifacts/artifactKinds";
 import { useSpaceArtifacts } from "@features/spaces/artifacts/useSpaceArtifacts";
-import { readPageFile } from "@features/spaces/page/pageCodec";
+import { readNoteFile } from "@features/spaces/note/noteCodec";
 import { libraryItemPath, roomOf } from "@features/spaces/rooms/roomKinds";
 import { titleOf } from "./libraryShelf";
 
@@ -59,7 +59,7 @@ function extractYjsText(doc: Y.Doc): string {
   const lines: string[] = [];
   const title = String(doc.getMap<unknown>("meta").get("title") ?? "").trim();
   if (title) lines.push(title);
-  const frag = doc.getXmlFragment("page");
+  const frag = noteFragment(doc);
   const walk = (node: Y.XmlFragment | Y.XmlElement | Y.XmlText) => {
     if (node instanceof Y.XmlText) {
       const s = node.toString().trim();
@@ -95,8 +95,8 @@ async function readArtifactSearchText(artifact: Artifact): Promise<string> {
   let text = raw;
   if (roomOf(artifact) === "page") {
     try {
-      const state = readPageFile(raw);
-      const doc = pageFromState(state);
+      const state = readNoteFile(raw);
+      const doc = noteFromState(state);
       try {
         text = extractYjsText(doc);
       } finally {
@@ -218,7 +218,7 @@ export function DocumentSearchDialog() {
               wide
               autoFocus
               aria-label="Search text inside Space documents"
-              placeholder="Search inside pages, specs, markdown, and HTML…"
+              placeholder="Search inside notes, specs, markdown, and HTML…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onClear={() => setQuery("")}
@@ -258,7 +258,7 @@ export function DocumentSearchDialog() {
               <EmptyState
                 inline
                 title="Full-text search across Space documents"
-                line="Supports match case, whole word, and regular expressions across Library pages and text artifacts."
+                line="Supports match case, whole word, and regular expressions across notes and text artifacts."
               />
             ) : results.length === 0 ? (
               <EmptyState

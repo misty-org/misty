@@ -1,23 +1,20 @@
 import { useMemo } from "react";
 import { History, Layers } from "lucide-react";
 import { MigrationDialog, Surface, Text, type MigrationSourceItem } from "@misty-ui/desktop";
-import { closeMigrationModal, openMigrationModal } from "@features/account/migrations";
+import { closeMigrationModal } from "@features/account/migrations";
 import { cliSessionKey } from "@api/native/sessionImport";
-import { EarlierImports, ImportSetupConfirm, ImportSetupList, ImportSetupResults } from "./list/ImportSetup";
+import {
+  EarlierImports,
+  ImportSetupConfirm,
+  ImportSetupList,
+  ImportSetupResults,
+} from "./list/ImportSetup";
 import { normalizeRepositoryPath } from "./repositoryRegistry";
 import { AgentProjectsImportPanel } from "./AgentProjectsImportPanel";
 import { SessionImportConfirmStep } from "./SessionImportConfirmStep";
 import { SessionImportResultStep } from "./SessionImportResultStep";
 import { SessionImportSelectStep, type ImportView } from "./SessionImportSelectStep";
 import { useAgentMigration, type AgentMigrationSource } from "./useAgentMigration";
-
-export function openSessionImportDialog(source?: AgentMigrationSource): void {
-  openMigrationModal("agents", source ?? null);
-}
-
-export function closeSessionImportDialog(): void {
-  closeMigrationModal();
-}
 
 export function SessionImportDialog() {
   const m = useAgentMigration();
@@ -27,14 +24,16 @@ export function SessionImportDialog() {
       {
         id: "projects",
         title: "Local projects",
-        subtitle: "Cursor, VS Code, Windsurf, Zed, JetBrains, Claude Code, Codex, OpenCode, Gemini CLI",
+        subtitle:
+          "Cursor, VS Code, Windsurf, Zed, JetBrains, Claude Code, Codex, OpenCode, Gemini CLI",
         mark: "cursor",
         badge: m.unlinkedProjectCount > 0 ? `${m.unlinkedProjectCount} found` : undefined,
       },
       {
         id: "sessions",
         title: "Agent sessions & transcripts",
-        subtitle: "Resumable Claude Code & Codex chats, plus Gemini CLI, OpenCode, Cursor, and Cline",
+        subtitle:
+          "Resumable Claude Code & Codex chats, plus Gemini CLI, OpenCode, Cursor, and Cline",
         mark: "claude-color",
         badge:
           m.sessions.filter((s) => !s.alreadyImported).length > 0
@@ -293,7 +292,11 @@ export function SessionImportDialog() {
               No imports recorded yet.
             </Text>
           ) : (
-            <EarlierImports imports={m.imports} undoing={m.undoing} onUndo={(id) => void m.undo(id)} />
+            <EarlierImports
+              imports={m.imports}
+              undoing={m.undoing}
+              onUndo={(id) => void m.undo(id)}
+            />
           )}
         </Surface>
       )}

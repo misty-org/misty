@@ -8,7 +8,10 @@ import {
 } from "./limitWaitStore";
 
 export type RoutingStepId =
-  "another_account" | "next_tier_model" | "wait_for_reset" | "notify_and_stop";
+  | "another_account"
+  | "next_tier_model"
+  | "wait_for_reset"
+  | "notify_and_stop";
 
 export interface RoutingStepConfig {
   id: RoutingStepId;
@@ -330,10 +333,6 @@ export function useModelRoutingConfig(): { config: ModelRoutingConfig; loaded: b
   return { config: value, loaded };
 }
 
-export function getModelRoutingConfig(): ModelRoutingConfig {
-  return useModelRoutingSetting.getState().value;
-}
-
 export function setModelRoutingEnabled(enabled: boolean): void {
   useModelRoutingSetting.getState().set((current) => ({ ...current, enabled }));
 }
@@ -363,24 +362,6 @@ export function toggleRoutingStep(stepId: RoutingStepId, enabled: boolean): void
     ...current,
     steps: current.steps.map((step) => (step.id === stepId ? { ...step, enabled } : step)),
   }));
-}
-
-export function moveRoutingStep(stepId: RoutingStepId, direction: "up" | "down"): void {
-  if (stepId === "notify_and_stop") return;
-  useModelRoutingSetting.getState().set((current) => {
-    const movable = current.steps.filter((step) => step.id !== "notify_and_stop");
-    const index = movable.findIndex((step) => step.id === stepId);
-    if (index < 0) return current;
-    const nextIndex = direction === "up" ? index - 1 : index + 1;
-    if (nextIndex < 0 || nextIndex >= movable.length) return current;
-    const reordered = [...movable];
-    const [picked] = reordered.splice(index, 1);
-    reordered.splice(nextIndex, 0, picked!);
-    return {
-      ...current,
-      steps: [...reordered, { id: "notify_and_stop", enabled: true }],
-    };
-  });
 }
 
 export function reorderRoutingSteps(order: readonly RoutingStepId[]): void {
@@ -490,26 +471,6 @@ export function addTierEntry(
   return created;
 }
 
-export function updateTierEntry(
-  tierId: string,
-  entryId: string,
-  patch: Partial<Omit<RoutingTierEntry, "id">>,
-): void {
-  useModelRoutingSetting.getState().set((current) => ({
-    ...current,
-    tiers: current.tiers.map((tier) =>
-      tier.id === tierId
-        ? {
-            ...tier,
-            entries: tier.entries.map((entry) =>
-              entry.id === entryId ? { ...entry, ...patch } : entry,
-            ),
-          }
-        : tier,
-    ),
-  }));
-}
-
 export function removeTierEntry(
   tierId: string,
   entryId: string,
@@ -541,23 +502,6 @@ export function restoreTierEntry(tierId: string, entry: RoutingTierEntry, index:
       const next = [...tier.entries];
       const at = Math.max(0, Math.min(index, next.length));
       next.splice(at, 0, entry);
-      return { ...tier, entries: next };
-    }),
-  }));
-}
-
-export function moveTierEntry(tierId: string, entryId: string, direction: "up" | "down"): void {
-  useModelRoutingSetting.getState().set((current) => ({
-    ...current,
-    tiers: current.tiers.map((tier) => {
-      if (tier.id !== tierId) return tier;
-      const index = tier.entries.findIndex((entry) => entry.id === entryId);
-      if (index < 0) return tier;
-      const nextIndex = direction === "up" ? index - 1 : index + 1;
-      if (nextIndex < 0 || nextIndex >= tier.entries.length) return tier;
-      const next = [...tier.entries];
-      const [picked] = next.splice(index, 1);
-      next.splice(nextIndex, 0, picked!);
       return { ...tier, entries: next };
     }),
   }));

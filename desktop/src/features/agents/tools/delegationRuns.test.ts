@@ -5,11 +5,9 @@ const run = vi.hoisted(() => ({
   created: [] as Record<string, unknown>[],
   follow: vi.fn(),
   canceled: [] as string[],
-  followers: new Map<string, (event: { type: string }) => void>(),
   begin: vi.fn(),
   resolve: vi.fn(),
   verify: vi.fn(),
-  publish: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/api/core", async () => {
@@ -37,31 +35,44 @@ vi.mock("@features/agents/runs/invocations/api", () => ({
 vi.mock("@features/agents/runs/invocations/invocationSubscription", () => ({
   readRunFollow: run.follow,
 }));
-vi.mock("@features/agents/runs/local-run/localRunEvents", () => ({
-  followLocalRunEvents: (runId: string, listener: (event: { type: string }) => void) => {
-    run.followers.set(runId, listener);
-    return () => run.followers.delete(runId);
-  },
-  publishLocalRunEvent: run.publish,
-}));
 vi.mock("@features/agents/runs/local-run/delegationTarget", () => ({
-  resolveDelegationTargets: run.resolve,
+  resolveDelegationTarget: run.resolve,
   assertDelegationScope: run.verify,
 }));
 
-import { cancelSubAgentsOf, delegatedWorker, launchDelegation } from "./delegationRuns";
+import { cancelSubAgentsOf, launchDelegation, stopWorker } from "./delegationRuns";
 import { localDocuments } from "@features/agents/conversations/state/localChats";
-import { childrenOf, delegationHash, saveChildren } from "./delegationTools";
+import { childrenOf, delegationHash, saveChild, type Child, type Task } from "./delegationTools";
+import { LocalToolRejected } from "./host";
 import { rememberRun } from "./runContexts";
 import type { AiInvocationRequest } from "@features/agents/runs/invocations/invocationRequest";
 
-const start = (
-  input: Record<string, unknown>,
-  { callId = "call", runId = "parent", signal = new AbortController().signal } = {},
-) => launchDelegation({ runId, callId, name: "agent.orchestration", input, signal });
+const start = (task: Task, { callId = "call", runId = "parent" } = {}) =>
+  launchDelegation({ runId, callId, signal: new AbortController().signal }, task);
 
-const stop = (taskId: string) =>
-  delegatedWorker("parent", taskId, { stop: true, signal: new AbortController().signal });
+const stop = (taskId: string, parentId = "parent") =>
+  stopWorker(parentId, taskId, new AbortController().signal);
+
+const target = {
+  owner: "me",
+  spaceId: "team",
+  parentRunId: "parent",
+  mode: { kind: "asks", native: "on-request" },
+  engine: "codex",
+  model: "gpt-5",
+};
+const review = { goal: "Review", engine: "codex", model: "gpt-5", context: "private note" };
+
+const child = (runId: string, extra: Partial<Child> = {}): Child => ({
+  callId: runId,
+  taskHash: "hash",
+  goal: "test",
+  runId,
+  state: "running",
+  answer: "",
+  error: "",
+  ...extra,
+});
 
 beforeEach(async () => {
   const { rows, settings } = await import("./run-state/fakeMistyDb.testSupport");
@@ -69,27 +80,10 @@ beforeEach(async () => {
   settings.clear();
   run.created.length = 0;
   run.canceled.length = 0;
-  run.followers.clear();
   run.follow.mockReset();
   run.begin.mockReset();
   run.verify.mockReset();
-  run.resolve.mockReset();
-  run.publish.mockReset();
-  await rememberRun("parent", "chat", { agentId: "agent" } as AiInvocationRequest, {
-    account: "me",
-  });
-});
-
-const target = {
-  owner: "me",
-  spaceId: "team",
-  parentRunId: "parent",
-  mode: { kind: "ask", native: "on-request" },
-  engine: "codex",
-  model: "gpt-5",
-};
-
-it("verifies the whole batch, starts local targets under the same parent, and reports task IDs", async () => {
+  run.resolve.mockReset().mockResolvedValue(target);
   await rememberRun(
     "parent",
     "chat",
@@ -101,195 +95,115 @@ it("verifies the whole batch, starts local targets under the same parent, and re
     } as AiInvocationRequest,
     { account: "me", engineId: "claude" },
   );
-  const tasks = [
-    { goal: "Review", engine: "codex", model: "gpt-5" },
-    { goal: "Compare", model: "sonnet" },
-    { goal: "Verify" },
-  ];
-  const second = { ...target, engine: "claude", model: "sonnet" };
-  run.resolve.mockResolvedValue([target, second, undefined]);
-  run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await start({ tasks });
+});
+
+it("starts a local helper under its parent, and a retried call doesn't start it again", async () => {
+  await start(review);
   expect(run.resolve).toHaveBeenCalledWith(
-    expect.objectContaining({
-      spaceId: "team",
-      agentId: "agent",
-      engineId: "claude",
-    }),
-    tasks,
+    expect.objectContaining({ spaceId: "team", agentId: "agent", engineId: "claude" }),
+    review,
   );
-  expect(run.created[0]).toMatchObject({
-    agentId: "agent",
-    spaceId: "team",
-    permissionMode: "ask",
-    parentRunId: "parent",
-    delegationTarget: { ...target, verify: expect.any(Function) },
-  });
-  expect(run.created[1]).toMatchObject({ spaceId: "team", delegationTarget: second });
-  expect(run.created[2]?.delegationTarget).toBeUndefined();
-  expect(run.created[2]?.spaceId).toBe("team");
+  expect(run.created).toMatchObject([
+    {
+      trigger: "delegated",
+      agentId: "agent",
+      spaceId: "team",
+      permissionMode: "ask",
+      parentRunId: "parent",
+      delegatedFrom: "parent",
+      idempotencyKey: "delegate:parent:call",
+      delegationTarget: { ...target, verify: expect.any(Function) },
+    },
+  ]);
+  const prompt = String(run.created[0]!.prompt);
+  expect(prompt).toContain("Goal: Review");
+  expect(prompt).toContain("Context:\nprivate note");
   (
     run.created[0]!.delegationTarget as NonNullable<AiInvocationRequest["delegationTarget"]>
   ).verify();
   expect(run.verify).toHaveBeenLastCalledWith(target);
-  const children = [
-    { taskId: "child-1", engine: "codex", model: "gpt-5" },
-    { taskId: "child-2", engine: "claude", model: "sonnet" },
-    { taskId: "child-3" },
-  ];
-  expect(await childrenOf("me", "parent")).toMatchObject(
-    children.map(({ taskId, ...child }) => ({ ...child, runId: taskId })),
-  );
-  expect(run.publish).toHaveBeenLastCalledWith(
-    "parent",
-    expect.objectContaining({
-      delegation: { children: children.map((child) => expect.objectContaining(child)) },
-    }),
-  );
-  expect(JSON.stringify(await childrenOf("me", "parent"))).not.toMatch(/on-request|team-window/);
-  await start({ tasks });
-  expect(run.resolve).toHaveBeenCalledTimes(1);
-  expect(run.created).toHaveLength(3);
+  const saved = await childrenOf("me", "parent");
+  expect(saved).toMatchObject([{ runId: "child-1", engine: "codex", model: "gpt-5" }]);
+  expect(JSON.stringify(saved)).not.toMatch(/on-request|team-window|private note/);
+  await start(review);
+  expect(run.resolve).toHaveBeenCalledOnce();
+  expect(run.created).toHaveLength(1);
+  await expect(start({ ...review, goal: "altered" })).rejects.toThrow("call changed");
 });
 
-it("never starts the first task when a later CLI is unavailable or unresolved", async () => {
-  const tasks = [{ goal: "legacy" }, { goal: "needs CLI", engine: "codex" }];
+it("starts one helper for concurrent retries while separate calls stay independent", async () => {
+  await Promise.all([start(review), start(review), start(review, { callId: "other" })]);
+  expect(run.created.map((row) => row.idempotencyKey).sort()).toEqual([
+    "delegate:parent:call",
+    "delegate:parent:other",
+  ]);
+  expect(await childrenOf("me", "parent")).toHaveLength(2);
+});
+
+it("starts nothing when the CLI is unavailable, or another one is resolved", async () => {
   run.resolve
     .mockRejectedValueOnce(new Error("disabled CLI"))
-    .mockResolvedValueOnce([undefined, undefined]);
-  await expect(start({ tasks })).rejects.toThrow("disabled CLI");
-  await expect(start({ tasks })).rejects.toThrow("target is unavailable");
+    .mockResolvedValueOnce({ ...target, engine: "claude" });
+  await expect(start(review)).rejects.toThrow("disabled CLI");
+  await expect(start(review)).rejects.toThrow("target is unavailable");
   expect(run.created).toEqual([]);
   expect(await childrenOf("me", "parent")).toEqual([]);
 });
 
 it("rechecks target scope before launching", async () => {
-  run.resolve.mockResolvedValue([{ ...target, spaceId: "" }]);
   run.verify.mockImplementation(() => {
     throw new Error("account changed");
   });
-  await expect(start({ tasks: [{ goal: "work", engine: "codex" }] })).rejects.toThrow(
-    "account changed",
-  );
+  await expect(start(review)).rejects.toThrow("account changed");
   expect(run.created).toHaveLength(0);
 });
 
-it("refuses an unknown run and a call with no id", async () => {
-  await expect(start({ tasks: [{ goal: "a" }] }, { runId: "ghost" })).rejects.toThrow(
+it("refuses an unknown run, a call with no id, and a helper that asks for its own", async () => {
+  await expect(start(review, { runId: "ghost" })).rejects.toThrow(
     "no record of what this run may use",
   );
-  await expect(start({ tasks: [{ goal: "a" }], browser: false }, { callId: "  " })).rejects.toThrow(
-    "The tool arguments are invalid.",
-  );
-});
-
-it("stops a run's unfinished sub-agents, and nothing for a run it doesn't know", async () => {
-  await saveChildren("me", "parent", [
-    { callId: "c", taskIndex: 0, goal: "a", runId: "r1", state: "running", answer: "", error: "" },
-    {
-      callId: "c",
-      taskIndex: 1,
-      goal: "b",
-      runId: "r2",
-      state: "completed",
-      answer: "",
-      error: "",
-    },
-  ]);
-  await cancelSubAgentsOf("parent");
-  expect(run.canceled).toEqual(["r1"]);
-  await cancelSubAgentsOf("ghost");
-  expect(run.canceled).toEqual(["r1"]);
-  expect(await childrenOf("me", "parent")).toHaveLength(2);
-});
-
-it("reads the state and the answer of this parent's own child only", async () => {
-  await workerFixture();
-  await saveChildren("me", "different-parent", [
-    {
-      callId: "work",
-      goal: "test",
-      state: "running",
-      answer: "",
-      error: "",
-      runId: "foreign",
-      taskIndex: 0,
-    },
-  ]);
-  const status = (taskId: string) => delegatedWorker("parent", taskId, { conversationId: "chat" });
-  for (const taskId of ["foreign", "parent", "missing", ""])
-    await expect(status(taskId)).rejects.toThrow("no longer available");
-  expect(run.follow).not.toHaveBeenCalled();
-  run.follow.mockResolvedValueOnce({ state: "running", events: [] }).mockResolvedValueOnce({
-    state: "failed",
-    events: [
-      { type: "assistant.message", text: "Half done" },
-      { type: "invocation.failed", error: "Blocked" },
-    ],
+  await expect(start(review, { callId: "  " })).rejects.toThrow("The tool arguments are invalid.");
+  await rememberRun("worker", "", { agentId: "agent" } as AiInvocationRequest, {
+    account: "me",
+    engineId: "claude",
+    parentRunId: "parent",
   });
-  await expect(status("worker")).resolves.toMatchObject({ state: "running", outcome: "running" });
-  const ended = { state: "failed", answer: "Half done", error: "Blocked", outcome: "settled" };
-  await expect(status("worker")).resolves.toMatchObject(ended);
-  await expect(status("worker")).resolves.toMatchObject(ended);
-  expect(run.follow.mock.calls).toEqual([["worker"], ["worker"]]);
-  expect((await childrenOf("me", "parent")).map((row) => row.state)).toEqual(["failed", "running"]);
+  await expect(start(review, { runId: "worker" })).rejects.toThrow("can't start helpers");
+  expect(run.resolve).not.toHaveBeenCalled();
 });
 
-it("records each launch before the next, then replays just the missing slots after partial failure", async () => {
-  const batch = {
-    tasks: [{ goal: "first", context: "private note" }, { goal: "second" }, { goal: "third" }],
-  };
-  run.begin.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => {
-    expect(await childrenOf("me", "parent")).toMatchObject([{ taskIndex: 0, runId: "child-1" }]);
-    throw new Error("could not launch");
-  });
-  await expect(start(batch)).rejects.toThrow("could not launch");
-  expect(run.publish).toHaveBeenCalledWith(
-    "parent",
-    expect.objectContaining({
-      delegation: {
-        children: [expect.objectContaining({ invocationId: "child-1", state: "running" })],
-      },
-    }),
-  );
-  expect(JSON.stringify(await childrenOf("me", "parent"))).not.toContain("private note");
-  await expect(
-    start({ tasks: [batch.tasks[0], { goal: "altered" }, batch.tasks[2]] }),
-  ).rejects.toThrow("call changed");
-  run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await start(batch);
-  expect(run.created.map((row) => row.idempotencyKey)).toEqual([
-    "delegate:parent:call:0",
-    "delegate:parent:call:1",
-    "delegate:parent:call:2",
-  ]);
-  expect(await childrenOf("me", "parent")).toHaveLength(3);
-  expect(run.canceled).toEqual([]);
+it.each([
+  { goal: " " },
+  { goal: "x".repeat(4001) },
+  { goal: "a", engine: "codex --flag" },
+  { goal: "a", model: "--unsafe" },
+  { goal: "a", model: "x".repeat(201) },
+  { goal: "a", engine: "codex", baseBranch: "main" },
+])("refuses an assignment that can't start", async (task) => {
+  await expect(start(task)).rejects.toBeInstanceOf(LocalToolRejected);
+  expect(run.resolve).not.toHaveBeenCalled();
+  expect(run.created).toHaveLength(0);
 });
 
-it("cancels a launched child if its ledger is unavailable and stops before the next task", async () => {
+it("cancels a launched helper if it can't be saved", async () => {
   const swap = vi.spyOn(localDocuments, "swap").mockResolvedValue(false);
   try {
-    await expect(start({ tasks: [{ goal: "A" }, { goal: "B" }], browser: false })).rejects.toThrow(
-      "Another window",
-    );
+    await expect(start(review)).rejects.toThrow("Another window");
     expect(run.canceled).toEqual(["child-1"]);
-    expect(run.created).toHaveLength(1);
     expect(await childrenOf("me", "parent")).toEqual([]);
   } finally {
     swap.mockRestore();
   }
 });
 
-it("does not cancel a child after losing only the acknowledgement", async () => {
+it("does not cancel a helper after losing only the acknowledgement", async () => {
   const original = localDocuments.swap;
   const swap = vi.spyOn(localDocuments, "swap").mockImplementationOnce(async (...args) => {
     await original(...args);
     throw new Error("response lost");
   });
   try {
-    run.follow.mockResolvedValue({ state: "completed", events: [] });
-    await start({ tasks: [{ goal: "A" }], browser: false });
+    await start(review);
     expect(run.canceled).toEqual([]);
     expect(await childrenOf("me", "parent")).toHaveLength(1);
   } finally {
@@ -297,39 +211,43 @@ it("does not cancel a child after losing only the acknowledgement", async () => 
   }
 });
 
-it("stops a child if its parent ends before launch has returned and never starts the next", async () => {
+it("stops a helper if its parent ends before launch has returned", async () => {
   const launching = deferred<void>();
   run.begin.mockReturnValueOnce(launching.promise);
-  const pending = start({
-    tasks: [{ goal: "first" }, { goal: "next" }],
-    browser: false,
-  });
+  const pending = start(review);
   await vi.waitFor(() => expect(run.begin).toHaveBeenCalledTimes(1));
-  await cancelSubAgentsOf("parent", "me");
+  await cancelSubAgentsOf("parent");
   expect(run.canceled).toEqual([]);
   launching.resolve();
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   expect(run.canceled).toEqual(["child-1"]);
-  expect(run.created).toHaveLength(1);
   expect(await childrenOf("me", "parent")).toMatchObject([{ runId: "child-1" }]);
 });
 
-async function workerFixture(parentRunId = "parent", spaceId = "", account = "me") {
+async function workerFixture(parentRunId = "parent", spaceId = "team", account = "me") {
   await rememberRun(
     "worker",
     "",
     { agentId: "agent", spaceId, windowLabel: "worker-window" } as AiInvocationRequest,
-    {
-      account,
-      parentRunId,
-    },
+    { account, parentRunId },
   );
-  const base = { callId: "delegate", goal: "test", state: "running", answer: "", error: "" };
-  await saveChildren("me", "parent", [
-    { ...base, taskIndex: 0, runId: "worker" },
-    { ...base, taskIndex: 1, runId: "sibling" },
-  ]);
+  await saveChild("me", "parent", child("worker"));
+  await saveChild("me", "parent", child("sibling"));
 }
+
+it("stops a run's unfinished helpers, but none when it completed or belongs to another", async () => {
+  await workerFixture();
+  await saveChild("me", "parent", child("done", { state: "completed" }));
+  await cancelSubAgentsOf("parent", true);
+  await cancelSubAgentsOf("ghost");
+  expect(run.canceled).toEqual([]);
+  await cancelSubAgentsOf("parent");
+  expect(run.canceled).toEqual(["worker", "sibling"]);
+  run.canceled.length = 0;
+  await workerFixture("parent", "elsewhere");
+  await cancelSubAgentsOf("parent");
+  expect(run.canceled).toEqual(["sibling"]);
+});
 
 it("stops only the requested live task, persists the acknowledged terminal state and never reissues it", async () => {
   await workerFixture();
@@ -348,12 +266,12 @@ it("stops only the requested live task, persists the acknowledged terminal state
 });
 
 it.each([
-  ["foreign", "", "me"],
+  ["foreign", "team", "me"],
   ["parent", "other", "me"],
-  ["parent", "", "other"],
+  ["parent", "team", "other"],
 ])("rejects a foreign dispatch %s %s %s", async (parent, space, account) => {
   await workerFixture(parent, space, account);
-  await expect(stop("worker")).rejects.toThrow();
+  await expect(stop("worker")).rejects.toThrow("no longer available");
   expect(run.canceled).toEqual([]);
   expect(run.follow).not.toHaveBeenCalled();
 });
@@ -370,12 +288,11 @@ it("does not stop on an ownership change between confirmation and live status", 
   expect(run.canceled).toEqual([]);
 });
 
-it("refuses a forged parent, stale chat, missing worker and failed status read", async () => {
+it("refuses a forged parent, missing worker and failed status read", async () => {
   await workerFixture();
-  await expect(delegatedWorker("forged", "worker", { stop: true })).rejects.toThrow();
-  await expect(
-    delegatedWorker("parent", "worker", { conversationId: "other", stop: true }),
-  ).rejects.toThrow();
+  for (const taskId of ["foreign", "parent", ""])
+    await expect(stop(taskId)).rejects.toThrow("no longer available");
+  await expect(stop("worker", "forged")).rejects.toThrow("no longer available");
   run.follow
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce({ state: "missing", events: [] });
@@ -391,15 +308,11 @@ it("keeps the complete answer of a worker that ended before it could be stopped"
     state: "completed",
     events: [{ type: "assistant.message", text: answer }],
   });
-  await expect(stop("worker")).resolves.toMatchObject({
-    taskId: "worker",
-    outcome: "settled",
-    state: "completed",
-  });
+  const ended = { taskId: "worker", outcome: "settled", state: "completed", answer };
+  await expect(stop("worker")).resolves.toMatchObject(ended);
+  await expect(stop("worker")).resolves.toMatchObject(ended);
   expect(run.canceled).toEqual([]);
-  await expect(
-    delegatedWorker("parent", "worker", { conversationId: "chat" }),
-  ).resolves.toMatchObject({ answer });
+  expect(run.follow).toHaveBeenCalledOnce();
 });
 
 it("does not cancel after the requesting parent exits during approval", async () => {
@@ -411,177 +324,34 @@ it("does not cancel after the requesting parent exits during approval", async ()
   expect(run.canceled).toEqual([]);
 });
 
-async function lineage(depth: number) {
-  for (let i = 0; i <= depth; ++i) {
-    const parentRunId = i ? "w" + (i - 1) : undefined;
-    const runId = "w" + i;
-    await rememberRun(
-      runId,
-      "chat",
-      {
-        agentId: "agent",
-        spaceId: "team",
-        windowLabel: "here",
-        permissionMode: "ask",
-        collaborationMode: "act",
-      } as AiInvocationRequest,
-      { account: "me", engineId: "claude", parentRunId },
-    );
-    if (parentRunId)
-      await saveChildren("me", parentRunId, [
-        {
-          callId: "edge",
-          taskIndex: 0,
-          runId,
-          goal: "compare",
-          answer: "",
-          error: "",
-          state: "running",
-          batchHash: "valid",
-          engine: "claude",
-        },
-      ]);
-  }
-}
-const nested = (
-  runId: string,
-  nestedParent?: string,
-  input: Record<string, unknown> = { browser: false, tasks: [{ goal: "compare" }] },
-) =>
-  launchDelegation({
-    name: "agent.orchestration",
-    runId,
-    callId: "nested",
-    input,
-    nestedParent,
-    signal: new AbortController().signal,
-  });
-
-it("keeps old batch identities and binds new ones to both placement selectors", async () => {
+it("tells assignments apart by where they run", async () => {
   const task = { goal: "Review", engine: "codex", worktree: "new-top-level" as const };
-  const hash = (baseBranch?: string, repo?: string) =>
-    delegationHash("team", false, [{ ...task, baseBranch, repo }]);
-  const legacy = await delegationHash("team", false, [task]);
-  expect(legacy).toBe("c26df65293ad14360bc07e2178d30ae665425502477aabda863e3ad9c2e737a9");
-  expect(await hash()).toBe(legacy);
-  expect(
-    new Set([
-      legacy,
-      await hash("main"),
-      await hash("release"),
-      await hash("main", "github.com/owner/a"),
-      await hash("main", "github.com/owner/b"),
-    ]).size,
-  ).toBe(5);
-});
-
-it("refuses repository or branch overrides from a plain or nested delegate", async () => {
-  const task = { goal: "Review", engine: "codex", worktree: "new-top-level", baseBranch: "main" };
-  await lineage(1);
-  for (const selectors of [task, { ...task, repo: "github.com/owner/repo" }]) {
-    const input = { browser: false, tasks: [selectors] };
-    await expect(start(input)).rejects.toThrow("detached");
-    await expect(nested("w1", "w0", input)).rejects.toThrow("detached");
-  }
-  await expect(
-    start({ browser: false, tasks: [{ goal: "Review" }], baseBranch: "main" }),
-  ).rejects.toThrow("detached");
-  expect(run.resolve).not.toHaveBeenCalled();
-  expect(run.created).toHaveLength(0);
-});
-
-it("allows an approved fourth level local worker on another engine and no fifth level", async () => {
-  await lineage(4);
-  await expect(nested("w4", "w3")).rejects.toThrow("depth 5");
-  run.resolve.mockResolvedValue([{ ...target, parentRunId: "w3" }]);
-  run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await nested("w3", "w2", { browser: false, tasks: [{ goal: "review", engine: "codex" }] });
-  expect(run.created).toMatchObject([
-    {
-      parentRunId: "w3",
-      delegatedFrom: "w3",
-      delegationTarget: { engine: "codex", parentRunId: "w3" },
-    },
+  const hash = (extra: Partial<Task>) => delegationHash("team", { ...task, ...extra });
+  const hashes = await Promise.all([
+    hash({}),
+    hash({ baseBranch: "main" }),
+    hash({ baseBranch: "release" }),
+    hash({ baseBranch: "main", repo: "github.com/owner/a" }),
+    hash({ baseBranch: "main", repo: "github.com/owner/b" }),
   ]);
-  expect(run.resolve).toHaveBeenCalledOnce();
-  expect(run.created).toHaveLength(1);
+  expect(new Set(hashes).size).toBe(5);
 });
 
-it("requires trusted approval, explicit browser false and no new checkout for nested workers", async () => {
-  await lineage(1);
-  const tasks = [{ goal: "review" }];
-  await expect(
-    nested("w1", undefined, { tasks, browser: false, nestedParent: "w0" }),
-  ).rejects.toThrow("approval");
-  await expect(nested("w1", "other")).rejects.toThrow("approval");
-  await expect(nested("w1", "w0", { tasks })).rejects.toThrow("browser false");
-  await expect(
-    nested("w1", "w0", {
-      browser: false,
-      tasks: [{ goal: "review", engine: "codex", worktree: "new-child" }],
-    }),
-  ).rejects.toThrow("same workspace");
-  expect(run.resolve).not.toHaveBeenCalled();
-  expect(run.created).toHaveLength(0);
-});
-
-it("rechecks every assignment after local CLI resolution even for an inherited target", async () => {
-  await lineage(2);
-  run.resolve.mockImplementation(async () => {
-    const [edge] = await childrenOf("me", "w0");
-    await saveChildren("me", "w0", [{ ...edge!, state: "completed" }]);
-    return [{ ...target, parentRunId: "w2", engine: "claude" }];
-  });
-  await expect(nested("w2", "w1")).rejects.toThrow("verified local assignment");
-  expect(run.resolve).toHaveBeenCalledWith(expect.objectContaining({ runId: "w2" }), [
-    { goal: "compare", engine: "claude" },
-  ]);
-  expect(run.created).toHaveLength(0);
-});
-
-it("refuses cyclic and cross-Space ancestry and never cancels foreign descendants", async () => {
-  await lineage(2);
-  await rememberRun(
-    "w1",
-    "chat",
-    { agentId: "agent", spaceId: "team", windowLabel: "here" } as AiInvocationRequest,
-    { account: "me", engineId: "claude", parentRunId: "w2" },
+it("merges concurrent saves without losing siblings, and keeps settled results", async () => {
+  const { rows, beforeSwap } = await import("./run-state/fakeMistyDb.testSupport");
+  const first = child("one");
+  const second = child("two");
+  beforeSwap.hook = () => {
+    rows.set("me/run/delegation:parent", JSON.stringify({ children: [second] }));
+  };
+  expect(await saveChild("me", "parent", first)).toEqual([second, first]);
+  const settled = { ...first, state: "completed", answer: "done" };
+  const failed = { ...second, state: "failed", error: "bad" };
+  await Promise.all([saveChild("me", "parent", settled), saveChild("me", "parent", failed)]);
+  await saveChild("me", "parent", second);
+  await saveChild("me", "parent", first);
+  expect(await childrenOf("me", "parent")).toEqual([failed, settled]);
+  await expect(saveChild("me", "parent", { ...first, runId: "other" })).rejects.toThrow(
+    "already started",
   );
-  await expect(nested("w2", "w1")).rejects.toThrow("verified local assignment");
-  await lineage(2);
-  await rememberRun(
-    "w2",
-    "chat",
-    { agentId: "agent", spaceId: "elsewhere", windowLabel: "here" } as AiInvocationRequest,
-    { account: "me", engineId: "claude", parentRunId: "w1" },
-  );
-  await expect(nested("w2", "w1")).rejects.toThrow("verified local assignment");
-  await cancelSubAgentsOf("w0");
-  expect(run.canceled).toEqual(["w1"]);
-  expect(run.resolve).not.toHaveBeenCalled();
-});
-
-it("never raises the root's limit when a descendant has a higher setting", async () => {
-  await lineage(2);
-  await rememberRun(
-    "w0",
-    "chat",
-    {
-      agentId: "agent",
-      spaceId: "team",
-      windowLabel: "here",
-      permissionMode: "ask",
-      collaborationMode: "act",
-    } as AiInvocationRequest,
-    { account: "me", engineId: "claude", nestedWorkerMaxDepth: 2 },
-  );
-  await expect(nested("w2", "w1")).rejects.toThrow("at most 2 levels");
-  expect(run.resolve).not.toHaveBeenCalled();
-  expect(run.created).toHaveLength(0);
-});
-
-it("stops all verified descendants across four levels", async () => {
-  await lineage(4);
-  await cancelSubAgentsOf("w0");
-  expect(run.canceled).toEqual(["w1", "w2", "w3", "w4"]);
 });

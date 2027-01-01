@@ -44,7 +44,6 @@ export interface Shelf {
   childrenOf(id: string): Artifact[];
   /** True when `candidateId` is inside `ancestorId`'s subtree (cycle guard). */
   isDescendant(candidateId: string, ancestorId: string): boolean;
-  pagesIn(id: string): Artifact[];
 }
 
 export function shelfOf(items: Artifact[], me: string): Shelf {
@@ -72,7 +71,7 @@ export function shelfOf(items: Artifact[], me: string): Shelf {
     else inside.set(parent.id, [...(inside.get(parent.id) ?? []), item]);
   }
   top.sort(inOrder);
-  for (const pages of inside.values()) pages.sort(inOrder);
+  for (const children of inside.values()) children.sort(inOrder);
 
   const ancestorsOf = (item: Artifact): Artifact[] => {
     const chain: Artifact[] = [];
@@ -103,7 +102,6 @@ export function shelfOf(items: Artifact[], me: string): Shelf {
     ancestorsOf,
     childrenOf: (id) => inside.get(id) ?? [],
     isDescendant,
-    pagesIn: (id) => inside.get(id) ?? [],
   };
 }
 
@@ -114,7 +112,7 @@ export function useShelf(spaceId: string) {
   return { shelf, loaded, error, retry };
 }
 
-/** Where a page goes to land right before another one of the same list. */
+/** Where something goes to land right before another one of the same list. */
 export function placeBefore(list: Artifact[], target: Artifact, moved: string): number {
   const rest = list.filter((item) => item.id !== moved);
   const at = rest.findIndex((item) => item.id === target.id);

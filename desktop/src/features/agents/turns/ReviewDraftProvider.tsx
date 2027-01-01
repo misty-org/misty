@@ -8,12 +8,10 @@ import { appendFormattedDraft, ReviewDraftContext } from "./turnReviewContext";
  */
 export function ReviewDraftProvider({
   setDraft,
-  disabled = false,
   onDraftAdded,
   children,
 }: {
   setDraft: Dispatch<SetStateAction<string>>;
-  disabled?: boolean;
   onDraftAdded?(): void;
   children: ReactNode;
 }) {
@@ -36,9 +34,5 @@ export function ReviewDraftProvider({
     },
     [setDraft, onDraftAdded],
   );
-  return (
-    <ReviewDraftContext.Provider value={disabled ? undefined : handleDraft}>
-      {children}
-    </ReviewDraftContext.Provider>
-  );
+  return <ReviewDraftContext.Provider value={handleDraft}>{children}</ReviewDraftContext.Provider>;
 }

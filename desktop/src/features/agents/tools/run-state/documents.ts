@@ -1,4 +1,3 @@
-import { agentAccountId } from "@features/agents/personal/agentAccount";
 import { localDocuments } from "@features/agents/conversations/state/localChats";
 
 export class RunStateError extends Error {
@@ -53,14 +52,4 @@ export async function changeDocument<T, R>(
     if (await localDocuments.swap(account, kind, id, raw, JSON.stringify(next))) return result;
   }
   throw new Error("Misty couldn't save this: another window kept changing it.");
-}
-
-let currentAccount = "";
-
-export function setRunStateAccount(account: string) {
-  currentAccount = account;
-}
-
-export function runStateAccount(): string {
-  return currentAccount || agentAccountId();
 }
