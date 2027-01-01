@@ -8,7 +8,7 @@ use crate::engine::items::{ItemBody, ItemStatus};
 use crate::engine::output::EngineOutput;
 
 /// Inspect a completed item in `store` and emit any derived rich `ItemBody`
-/// variants (`HtmlRender`, `McpApp`, `SecretCard`, `Citation`, `Handoff`).
+/// variants (`HtmlRender`, `McpApp`, `SecretCard`).
 ///
 /// Each derived item is attached to `source_id` via `parent_id` and assigned a
 /// deterministic `NativeRef::Weak` key so repeated calls for the same source item
@@ -17,12 +17,9 @@ pub fn emit_rich_items(
     store: &mut ItemStore,
     source_id: &ItemId,
     now_ms: i64,
-    engine_name: &str,
 ) -> Vec<EngineOutput> {
     let derived = match store.get(source_id).map(|item| &item.body) {
-        Some(ItemBody::AssistantMessage { text, .. }) => {
-            extract_from_assistant_text(text, engine_name)
-        }
+        Some(ItemBody::AssistantMessage { text, .. }) => extract_from_assistant_text(text),
         Some(ItemBody::Tool {
             name,
             server,
@@ -53,14 +50,11 @@ pub fn emit_rich_items(
     out
 }
 
-/// Extract rich items (`HtmlRender`, `SecretCard`, `Citation`, `Handoff`) from
-/// assistant message text.
-pub fn extract_from_assistant_text(text: &str, engine_name: &str) -> Vec<ItemBody> {
+/// Extract rich items (`HtmlRender`, `SecretCard`) from assistant message text.
+pub fn extract_from_assistant_text(text: &str) -> Vec<ItemBody> {
     let mut items = Vec::new();
     items.extend(extract_html_renders(text));
     items.extend(extract_secret_cards(text));
-    items.extend(extract_citations(text));
-    items.extend(extract_handoffs(text, engine_name));
     items
 }
 
@@ -293,134 +287,6 @@ fn extract_secret_cards(text: &str) -> Vec<ItemBody> {
     }
 
     cards
-}
-
-fn extract_citations(text: &str) -> Vec<ItemBody> {
-    let mut citations = Vec::new();
-
-    // Form 1: <cite source="id" location="loc">quote</cite>
-    let mut search_from = 0;
-    while let Some(rel) = text[search_from..].find("<cite ") {
-        let start = search_from + rel;
-        let rest = &text[start..];
-        let Some(tag_end) = rest.find('>') else {
-            break;
-        };
-        let header = &rest[..tag_end];
-        let after_tag = &rest[tag_end + 1..];
-        let Some(close_pos) = after_tag.find("</cite>") else {
-            break;
-        };
-        let quote = after_tag[..close_pos].trim();
-        if let Some(source_id) = extract_attr(header, "source") {
-            if !quote.is_empty() {
-                citations.push(ItemBody::Citation {
-                    source_id,
-                    quote: quote.to_owned(),
-                    location: extract_attr(header, "location"),
-                });
-            }
-        }
-        search_from = start + tag_end + 1 + close_pos + "</cite>".len();
-    }
-
-    // Form 2: [cite:source_id] "quote" (optional location)
-    for line in text.lines() {
-        let trimmed = line.trim();
-        let Some(after_prefix) = trimmed.strip_prefix("[cite:") else {
-            continue;
-        };
-        let Some(close_bracket) = after_prefix.find(']') else {
-            continue;
-        };
-        let source_id = after_prefix[..close_bracket].trim();
-        if source_id.is_empty() {
-            continue;
-        }
-        let remainder = after_prefix[close_bracket + 1..].trim();
-        let (quote, location) = if let Some(after_open) = remainder.strip_prefix('"') {
-            if let Some(close_quote) = after_open.find('"') {
-                let q = after_open[..close_quote].trim();
-                let tail = after_open[close_quote + 1..].trim();
-                let loc = tail
-                    .strip_prefix('(')
-                    .and_then(|s| s.strip_suffix(')'))
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_owned);
-                (q, loc)
-            } else {
-                (remainder, None)
-            }
-        } else {
-            (remainder, None)
-        };
-        if !quote.is_empty() {
-            citations.push(ItemBody::Citation {
-                source_id: source_id.to_owned(),
-                quote: quote.to_owned(),
-                location,
-            });
-        }
-    }
-
-    citations
-}
-
-fn extract_handoffs(text: &str, default_from_engine: &str) -> Vec<ItemBody> {
-    let mut handoffs = Vec::new();
-
-    for line in text.lines() {
-        let trimmed = line.trim();
-
-        // Form 1: <!-- handoff: claude -> codex (tokens=1200) --> summary
-        if let Some(after_open) = trimmed.strip_prefix("<!-- handoff:") {
-            if let Some(close_pos) = after_open.find("-->") {
-                let header = after_open[..close_pos].trim();
-                let summary = after_open[close_pos + 3..].trim();
-                if let Some((from_raw, to_rest)) = header.split_once("->") {
-                    let from_engine = from_raw.trim();
-                    let (to_raw, tokens) = if let Some((t, meta)) = to_rest.split_once('(') {
-                        let tok = extract_attr(meta, "tokens").and_then(|v| v.parse::<u64>().ok());
-                        (t.trim(), tok)
-                    } else {
-                        (to_rest.trim(), None)
-                    };
-                    if !from_engine.is_empty() && !to_raw.is_empty() {
-                        handoffs.push(ItemBody::Handoff {
-                            from_engine: from_engine.to_owned(),
-                            to_engine: to_raw.to_owned(),
-                            summary: summary.to_owned(),
-                            context_tokens: tokens,
-                        });
-                    }
-                }
-            }
-            continue;
-        }
-
-        // Form 2: [handoff from=claude to=codex tokens=1200] summary
-        if let Some(after_open) = trimmed.strip_prefix("[handoff ") {
-            if let Some(close_pos) = after_open.find(']') {
-                let header = &after_open[..close_pos];
-                let summary = after_open[close_pos + 1..].trim();
-                if let Some(to_engine) = extract_attr(header, "to") {
-                    let from_engine = extract_attr(header, "from")
-                        .unwrap_or_else(|| default_from_engine.to_owned());
-                    let context_tokens =
-                        extract_attr(header, "tokens").and_then(|v| v.parse::<u64>().ok());
-                    handoffs.push(ItemBody::Handoff {
-                        from_engine,
-                        to_engine,
-                        summary: summary.to_owned(),
-                        context_tokens,
-                    });
-                }
-            }
-        }
-    }
-
-    handoffs
 }
 
 #[cfg(test)]

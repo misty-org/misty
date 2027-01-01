@@ -2,7 +2,6 @@
 
 use serde_json::Value;
 
-use crate::engine::capabilities::{named_acp, with_helpers, Capabilities};
 use crate::engine::providers::acp;
 use crate::engine::providers::acp::agent::{set, Agent, Env};
 use crate::engine::providers::acp::calls::Call;
@@ -70,9 +69,6 @@ impl Agent for Droid {
     }
     fn tidy(&self, update: &mut Value) {
         tidy(update);
-    }
-    fn capabilities(&self) -> Capabilities {
-        with_helpers(named_acp(false, false))
     }
     fn helper(&self, _native: &str, call: &Call) -> Option<Helper> {
         helper(call)

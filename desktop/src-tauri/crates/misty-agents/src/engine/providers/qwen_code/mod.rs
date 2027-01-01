@@ -2,14 +2,14 @@
 
 use serde_json::{json, Map, Value};
 
-use crate::engine::items::{Question, QuestionOption};
+use crate::engine::items::Question;
 use crate::engine::providers::acp::agent::{
     answer_question, form_extension, picks, Agent, Extension,
 };
 use crate::engine::providers::acp::calls::Call;
 use crate::engine::providers::acp::consent::Setting;
 use crate::engine::providers::acp::dialect::{command_told, text};
-use crate::engine::providers::acp::forms::distinct;
+use crate::engine::providers::acp::forms::{described, distinct};
 
 fn tidy(update: &mut Value) {
     if let Some(name) = text(&update["_meta"], "toolName").map(str::to_owned) {
@@ -47,19 +47,7 @@ fn questions(params: &Value) -> Option<Extension> {
             id: at.to_string(),
             header: text(question, "header").map(str::to_owned),
             question: words,
-            options: question["options"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|option| {
-                    Some(QuestionOption {
-                        id: None,
-                        label: option["label"].as_str()?.to_owned(),
-                        description: text(option, "description").map(str::to_owned),
-                        preview: None,
-                    })
-                })
-                .collect(),
+            options: described(&question["options"]),
             multiple: question["multiSelect"] == true,
             free_text: true,
         })

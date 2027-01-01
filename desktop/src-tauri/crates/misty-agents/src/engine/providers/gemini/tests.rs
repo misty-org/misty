@@ -156,9 +156,7 @@ async fn terminal(mut outputs: mpsc::UnboundedReceiver<EngineOutput>) -> Termina
 #[test]
 fn gemini_only_allows_supervised_local_sessions() {
     let mut input = options();
-    let mut caps = Capabilities::for_engine(EngineKind::GEMINI);
-    caps.planning.emits_proposed_plan = true;
-    let modes = crate::engine::modes::support(EngineKind::GEMINI, &caps, true, &["auto".into()]);
+    let modes = crate::engine::modes::support(EngineKind::GEMINI, true, &["auto".into()]);
     assert_eq!(modes.offered, [MistyMode::Supervised]);
     assert_eq!(modes.default, MistyMode::Supervised);
     for mode in MistyMode::ALL {
@@ -189,7 +187,7 @@ fn gemini_only_allows_supervised_local_sessions() {
 async fn gemini_launches_a_listed_model_and_limits_approvals_to_its_live_session() {
     let mut open = options();
     open.selection.model = Some("gemini-flash".into());
-    let (result, mut wire, outputs, mut session) = exchange(open, async |wire| {
+    let (result, mut wire, outputs, _session) = exchange(open, async |wire| {
         assert_eq!(initialize(wire).await["method"], "session/new");
         send(
             wire,
@@ -214,12 +212,6 @@ async fn gemini_launches_a_listed_model_and_limits_approvals_to_its_live_session
         "Private instructions\n\n"
     );
     assert_eq!(prompt["params"]["prompt"][1]["text"], "hello");
-    assert!(session.live_capabilities().tools.accepts_images);
-    assert!(session.live_capabilities().tools.supports_mcp_tools);
-    assert!(session
-        .set_mode(RuntimePolicy::of(MistyMode::FullAccess, true))
-        .await
-        .is_err());
     for (session, kind) in [("other", "allow_once"), ("s1", "unknown")] {
         send(&mut wire,json!({"id":"p1","method":"session/request_permission","params":{
             "sessionId":session,"toolCall":{"kind":"execute"},"options":[{"kind":kind,"optionId":"1"}]

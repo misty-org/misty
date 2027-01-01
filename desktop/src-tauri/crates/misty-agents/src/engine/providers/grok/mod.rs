@@ -7,22 +7,21 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
-use crate::engine::capabilities::{with_helpers, Capabilities, Enforcement, ACP};
+use crate::engine::capabilities::Capabilities;
 use crate::engine::harness::{AdapterError, OpenSession, Trust};
-use crate::engine::items::{Question, QuestionOption};
+use crate::engine::items::Question;
 use crate::engine::modes::{MistyMode, NativeMode};
 use crate::engine::output::Failure;
 use crate::engine::providers::acp::agent::{
     answer_question, form_extension, picks, Agent, Chosen, Extension, Opened,
 };
 use crate::engine::providers::acp::calls::Call;
+use crate::engine::providers::acp::choices_of;
 use crate::engine::providers::acp::dialect::{text, Dialect, Helper};
 use crate::engine::providers::acp::rpc::RpcError;
-use crate::engine::providers::acp::{choices_of, lock, switch_session_mode, Shared};
 use crate::engine::providers::acp::{failures, forms};
 use crate::engine::transport::CommandSpec;
 use futures_util::future::BoxFuture;
-use std::sync::Arc;
 
 pub const ASK_METHOD: &str = "x.ai/ask_user_question";
 /// Another server's question to the person, which Grok passes on.
@@ -109,19 +108,7 @@ pub fn questions(params: &Value) -> Vec<Question> {
                 id: format!("{at}"),
                 header: Some(header),
                 question: question["question"].as_str().unwrap_or("").to_owned(),
-                options: question["options"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|option| {
-                        Some(QuestionOption {
-                            id: None,
-                            label: option["label"].as_str()?.to_owned(),
-                            description: option["description"].as_str().map(str::to_owned),
-                            preview: None,
-                        })
-                    })
-                    .collect(),
+                options: forms::described(&question["options"]),
                 multiple: question["multiSelect"].as_bool().unwrap_or(false),
                 free_text: true,
             }
@@ -268,10 +255,10 @@ impl Agent for Grok {
         "Grok Build"
     }
     fn capabilities(&self) -> Capabilities {
-        let mut caps = with_helpers(ACP);
-        caps.planning.emits_proposed_plan = true;
-        caps.runtime_policy.enforcement = Enforcement::Native;
-        caps
+        Capabilities {
+            emits_proposed_plan: true,
+            ..Default::default()
+        }
     }
     fn usual_context(&self) -> u64 {
         256_000
@@ -335,42 +322,12 @@ impl Agent for Grok {
             } = opened;
             let on = loaded && home(&open.env).is_some_and(|home| saved_plan_on(&home, session));
             let plan = matches!(native, Some(NativeMode::Grok { plan: true, .. }));
-            lock(&shared.plan_on).insert(session.to_owned(), on);
             if plan != on {
-                toggle_plan(shared, session, plan).await?;
+                let params = json!({ "sessionId": session });
+                let toggled = shared.notify(TOGGLE_PLAN_METHOD, params).await;
+                toggled.map_err(AdapterError::Transport)?;
             }
             Ok(choices_of(result))
-        })
-    }
-    fn switch_mode<'a>(
-        &'a self,
-        shared: &'a Arc<Shared>,
-        session: &'a str,
-        before: Option<&'a NativeMode>,
-        after: Option<&'a NativeMode>,
-    ) -> BoxFuture<'a, Result<bool, AdapterError>> {
-        Box::pin(async move {
-            let (
-                Some(NativeMode::Grok {
-                    always_approve: was,
-                    ..
-                }),
-                Some(NativeMode::Grok {
-                    always_approve: now,
-                    plan,
-                }),
-            ) = (before, after)
-            else {
-                return switch_session_mode(shared, session, before, after).await;
-            };
-            if was != now {
-                return Ok(false);
-            }
-            let on = lock(&shared.plan_on).get(session).copied();
-            if on != Some(*plan) {
-                toggle_plan(shared, session, *plan).await?;
-            }
-            Ok(true)
         })
     }
     fn extension(&self, method: &str, params: &Value) -> Extension {
@@ -471,15 +428,6 @@ impl Agent for Grok {
     fn guesses_children(&self) -> bool {
         true
     }
-}
-
-async fn toggle_plan(shared: &Shared, session: &str, on: bool) -> Result<(), AdapterError> {
-    shared
-        .notify(TOGGLE_PLAN_METHOD, json!({ "sessionId": session }))
-        .await
-        .map_err(AdapterError::Transport)?;
-    lock(&shared.plan_on).insert(session.to_owned(), on);
-    Ok(())
 }
 
 #[cfg(test)]

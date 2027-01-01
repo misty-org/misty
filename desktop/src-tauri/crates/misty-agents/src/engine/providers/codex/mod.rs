@@ -9,6 +9,7 @@ mod words;
 pub use about::Codex;
 
 use std::collections::{HashMap, HashSet};
+use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,23 +18,21 @@ use futures_util::future::BoxFuture;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{oneshot, Notify};
 
 use crate::engine::approvals::may_steer_or_stop;
 use crate::engine::bot_lockdown::BotLockdownConfig;
-use crate::engine::capabilities::Capabilities;
-use crate::engine::engine::EngineKind;
 use crate::engine::gate::SharedGate;
 use crate::engine::harness::{
-    is_agent_command, AdapterError, Applied, EngineAdapter, EngineSession, ForkInput,
-    InterruptError, NativeSession, OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy,
-    Selection, Snapshot, SteerError, SteerInput, TurnInput,
+    is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
+    OpenSession, RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
 };
 use crate::engine::ids::{RequestId, TurnId};
-use crate::engine::modes::{self, ModeSupport};
+use crate::engine::line_writer::LineWriter;
+use crate::engine::lock;
 use crate::engine::output::{EngineOutput, OutputSink};
-use crate::engine::transport::{ProcessControl, Spawner, Stdin};
+use crate::engine::transport::{ProcessControl, Spawner};
 use misty_core::clock::now_ms;
 
 use lifecycle::{ask_again, ensure_process, send_turn, shut, snapshot_of};
@@ -160,57 +159,27 @@ impl CodexAdapter {
             state: Mutex::new(state),
             launch: Mutex::new(Launch {
                 open: input,
-                relaunch: false,
-                opened_sandbox: None,
                 pending_fork,
                 pending_rollback_before_turn: self.pending_rollback_before_turn.clone(),
             }),
             proc: tokio::sync::Mutex::new(None),
+            lines: LineWriter::new("Codex"),
             waiters: Mutex::new(HashMap::new()),
             next_id: AtomicU64::new(0),
             generation: AtomicU64::new(0),
             progress: Notify::new(),
         });
-        CodexSession {
-            shared,
-            caps: Capabilities::for_engine(EngineKind::Codex),
-        }
-    }
-}
-
-impl EngineAdapter for CodexAdapter {
-    fn engine(&self) -> EngineKind {
-        EngineKind::Codex
-    }
-
-    fn static_capabilities(&self) -> Capabilities {
-        Capabilities::for_engine(EngineKind::Codex)
-    }
-
-    fn modes(&self, caps: &Capabilities, sandboxed: bool) -> ModeSupport {
-        modes::support(EngineKind::Codex, caps, sandboxed, &[])
-    }
-
-    fn open_session<'a>(
-        &'a self,
-        input: OpenSession,
-        out: OutputSink,
-    ) -> BoxFuture<'a, Result<Box<dyn EngineSession>, AdapterError>> {
-        let session = self.open(input, out);
-        Box::pin(async move { Ok(Box::new(session) as Box<dyn EngineSession>) })
+        CodexSession { shared }
     }
 }
 
 pub(super) struct Launch {
     pub(super) open: OpenSession,
-    pub(super) relaunch: bool,
-    pub(super) opened_sandbox: Option<String>,
     pub(super) pending_fork: Option<NativeSession>,
     pub(super) pending_rollback_before_turn: Option<String>,
 }
 
 pub(super) struct Proc {
-    pub(super) stdin: Option<Stdin>,
     pub(super) control: Arc<dyn ProcessControl>,
     pub(super) generation: u64,
     pub(super) reader: tokio::task::JoinHandle<()>,
@@ -231,16 +200,11 @@ pub(super) struct Shared {
     state: Mutex<State>,
     pub(super) launch: Mutex<Launch>,
     pub(super) proc: tokio::sync::Mutex<Option<Proc>>,
+    pub(super) lines: LineWriter,
     waiters: Mutex<HashMap<u64, Waiter>>,
     pub(super) next_id: AtomicU64,
     pub(super) generation: AtomicU64,
     progress: Notify,
-}
-
-pub(super) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 pub(super) fn to_value<T: Serialize>(value: &T) -> Value {
@@ -263,51 +227,51 @@ impl Shared {
         change(&mut lock(&self.state))
     }
 
-    async fn write(&self, frame: &Value) -> Result<(), String> {
-        let mut proc = self.proc.lock().await;
-        let stdin = proc
-            .as_mut()
-            .and_then(|proc| proc.stdin.as_mut())
-            .ok_or_else(|| "Codex is not running.".to_owned())?;
-        let mut line = frame.to_string();
-        line.push('\n');
-        stdin
-            .write_all(line.as_bytes())
-            .await
-            .map_err(|error| error.to_string())?;
-        stdin.flush().await.map_err(|error| error.to_string())
-    }
-
-    pub(super) async fn call(
-        &self,
+    /// Sends a request now. What comes back waits for its answer.
+    fn ask(
+        self: &Arc<Self>,
         method: &str,
         params: Value,
         wait: Option<Duration>,
-    ) -> Result<Value, CallError> {
+    ) -> impl Future<Output = Result<Value, CallError>> + Send + 'static {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
         let (send, receive) = oneshot::channel();
         lock(&self.waiters).insert(id, send);
         let frame = json!({ "id": id, "method": method, "params": params });
-        if let Err(error) = self.write(&frame).await {
-            lock(&self.waiters).remove(&id);
-            return Err(CallError::Stopped(error));
+        let written = self.lines.send(frame);
+        let shared = Arc::clone(self);
+        async move {
+            if let Err(error) = written.await {
+                lock(&shared.waiters).remove(&id);
+                return Err(CallError::Stopped(error));
+            }
+            let answered = match wait {
+                Some(wait) => match tokio::time::timeout(wait, receive).await {
+                    Ok(answered) => answered,
+                    Err(_) => {
+                        lock(&shared.waiters).remove(&id);
+                        return Err(CallError::Timeout);
+                    }
+                },
+                None => receive.await,
+            };
+            answered.unwrap_or_else(|_| {
+                Err(CallError::Stopped(translate::STOPPED_BEFORE_ANSWER.into()))
+            })
         }
-        let answered = match wait {
-            Some(wait) => match tokio::time::timeout(wait, receive).await {
-                Ok(answered) => answered,
-                Err(_) => {
-                    lock(&self.waiters).remove(&id);
-                    return Err(CallError::Timeout);
-                }
-            },
-            None => receive.await,
-        };
-        answered
-            .unwrap_or_else(|_| Err(CallError::Stopped(translate::STOPPED_BEFORE_ANSWER.into())))
+    }
+
+    pub(super) async fn call(
+        self: &Arc<Self>,
+        method: &str,
+        params: Value,
+        wait: Option<Duration>,
+    ) -> Result<Value, CallError> {
+        self.ask(method, params, wait).await
     }
 
     pub(super) async fn notify(&self, method: &str) -> Result<(), String> {
-        self.write(&json!({ "method": method })).await
+        self.lines.send(json!({ "method": method })).await
     }
 }
 
@@ -317,21 +281,13 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
         match effect {
             Effect::Out(output) => outputs.push(output),
             Effect::Reply { id, result } => {
-                let shared = Arc::clone(shared);
-                tokio::spawn(async move {
-                    let _ = shared.write(&json!({ "id": id, "result": result })).await;
-                });
+                drop(shared.lines.send(json!({ "id": id, "result": result })));
             }
             Effect::ReplyError { id, message } => {
-                let shared = Arc::clone(shared);
-                tokio::spawn(async move {
-                    let _ = shared
-                        .write(&json!({
-                            "id": id,
-                            "error": { "code": translate::UNSUPPORTED_REQUEST, "message": message }
-                        }))
-                        .await;
-                });
+                drop(shared.lines.send(json!({
+                    "id": id,
+                    "error": { "code": translate::UNSUPPORTED_REQUEST, "message": message }
+                })));
             }
             Effect::Gate { native, ask } => {
                 let shared = Arc::clone(shared);
@@ -343,12 +299,7 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
                 });
             }
             Effect::Granted(grant) => shared.gate.granted(grant),
-            Effect::Steer { text } => {
-                let shared = Arc::clone(shared);
-                tokio::spawn(async move {
-                    let _ = steer_text(&shared, &text).await;
-                });
-            }
+            Effect::Steer { text } => steer_text(shared, &text),
             Effect::PlanTurn { text, plan } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
@@ -400,7 +351,7 @@ fn terminal_process(terminal: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-async fn background_terminals(shared: &Shared) -> Result<Vec<Value>, CallError> {
+async fn background_terminals(shared: &Arc<Shared>) -> Result<Vec<Value>, CallError> {
     let Some(thread_id) = shared.state(|state| state.native_thread().map(str::to_owned)) else {
         return Ok(Vec::new());
     };
@@ -434,7 +385,11 @@ async fn background_terminals(shared: &Shared) -> Result<Vec<Value>, CallError> 
     Ok(terminals)
 }
 
-async fn stop_helper(shared: &Shared, thread_id: String, turn_id: String) -> Result<(), CallError> {
+async fn stop_helper(
+    shared: &Arc<Shared>,
+    thread_id: String,
+    turn_id: String,
+) -> Result<(), CallError> {
     shared
         .call(
             wire::client_request::TURN_INTERRUPT,
@@ -445,7 +400,7 @@ async fn stop_helper(shared: &Shared, thread_id: String, turn_id: String) -> Res
         .map(|_| ())
 }
 
-async fn steer_text(shared: &Arc<Shared>, text: &str) -> Result<(), CallError> {
+fn steer_text(shared: &Arc<Shared>, text: &str) {
     let (thread, turn) = shared.state(|state| {
         (
             state.native_thread().map(str::to_owned),
@@ -453,23 +408,19 @@ async fn steer_text(shared: &Arc<Shared>, text: &str) -> Result<(), CallError> {
         )
     });
     let (Some(thread), Some(turn)) = (thread, turn) else {
-        return Err(CallError::Stopped("No turn is running.".into()));
+        return;
     };
     let params = wire::TurnSteerParams {
         client_user_message_id: None,
         expected_turn_id: turn,
         input: args::user_input(text, &[], &[]),
         thread_id: thread,
-        ..Default::default()
     };
-    shared
-        .call(
-            wire::client_request::TURN_STEER,
-            to_value(&params),
-            Some(CALL_TIMEOUT),
-        )
-        .await
-        .map(|_| ())
+    tokio::spawn(shared.ask(
+        wire::client_request::TURN_STEER,
+        to_value(&params),
+        Some(CALL_TIMEOUT),
+    ));
 }
 
 async fn continue_after_plan(shared: &Arc<Shared>, text: String, plan: bool) {
@@ -535,6 +486,7 @@ pub(super) async fn read_output(
         match proc.as_ref() {
             Some(kept) if kept.generation == generation => {
                 *proc = None;
+                shared.lines.close();
                 true
             }
             Some(_) => false,
@@ -556,7 +508,6 @@ pub(super) async fn read_output(
 #[derive(Clone)]
 pub struct CodexSession {
     shared: Arc<Shared>,
-    caps: Capabilities,
 }
 
 impl CodexSession {
@@ -572,10 +523,6 @@ impl CodexSession {
     pub fn native_turn(&self) -> Option<String> {
         self.shared
             .state(|state| state.native_turn().map(str::to_owned))
-    }
-
-    pub fn has_request(&self, request: &RequestId) -> bool {
-        self.shared.state(|state| state.has_request(request))
     }
 
     pub async fn running(&self) -> bool {
@@ -784,12 +731,13 @@ impl CodexSession {
             .map_err(|error| error.to_string())
     }
 
-    pub async fn clean_background_terminals(&self) -> Result<(), String> {
+    /// Ends every command in the background at once. `false` when there was nothing to ask, or Codex is too old for it.
+    pub async fn clean_background_terminals(&self) -> Result<bool, String> {
         let Some(thread_id) = self.native_session() else {
-            return Ok(());
+            return Ok(false);
         };
         if !self.running().await {
-            return Ok(());
+            return Ok(false);
         }
         let params = wire::ThreadBackgroundTerminalsCleanParams { thread_id };
         match self
@@ -801,37 +749,10 @@ impl CodexSession {
             )
             .await
         {
-            Ok(_) | Err(CallError::Refused { code: -32601, .. }) => Ok(()),
+            Ok(_) => Ok(true),
+            Err(CallError::Refused { code: -32601, .. }) => Ok(false),
             Err(error) => Err(error.to_string()),
         }
-    }
-
-    pub async fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: &str,
-    ) -> Result<(), AdapterError> {
-        let effects = self
-            .shared
-            .state(|state| state.answer(&request, answer, by, now_ms()))
-            .map_err(|_| AdapterError::UnknownRequest(request))?;
-        let mut replies = Vec::new();
-        let mut rest = Vec::new();
-        for effect in effects {
-            match effect {
-                Effect::Reply { id, result } => replies.push(json!({ "id": id, "result": result })),
-                other => rest.push(other),
-            }
-        }
-        for frame in replies {
-            self.shared
-                .write(&frame)
-                .await
-                .map_err(AdapterError::Transport)?;
-        }
-        run_effects(&self.shared, rest);
-        Ok(())
     }
 
     async fn wait_for<F: Fn(&State) -> bool>(&self, done: F, wait: Duration) -> bool {
@@ -849,10 +770,6 @@ impl CodexSession {
 }
 
 impl EngineSession for CodexSession {
-    fn capabilities(&self) -> &Capabilities {
-        &self.caps
-    }
-
     fn start_turn(&mut self, input: TurnInput) -> BoxFuture<'_, Result<(), AdapterError>> {
         Box::pin(async move {
             if self.open_turn().is_some() {
@@ -921,7 +838,6 @@ impl EngineSession for CodexSession {
                 expected_turn_id: native,
                 input: args::user_input(&input.text, &input.attachments, &[]),
                 thread_id: thread,
-                ..Default::default()
             };
             match self
                 .shared
@@ -936,6 +852,7 @@ impl EngineSession for CodexSession {
                     let outputs = self.shared.state(|state| {
                         state.steered(
                             &input.text,
+                            &input.attachments,
                             &input.sender,
                             &input.client_message_id,
                             now_ms(),
@@ -1023,33 +940,47 @@ impl EngineSession for CodexSession {
     fn force_stop(&mut self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
             self.shared.state(|state| state.set_stop(Stop::Force));
-            let control = self
-                .shared
-                .proc
-                .lock()
-                .await
-                .as_ref()
-                .map(|proc| Arc::clone(&proc.control));
+            let control = {
+                let proc = self.shared.proc.lock().await;
+                self.shared.lines.abandon();
+                proc.as_ref().map(|proc| Arc::clone(&proc.control))
+            };
             if let Some(control) = control {
                 control.kill().await;
             }
         })
     }
 
-    fn answer(
-        &mut self,
+    fn answer_by<'a>(
+        &'a self,
         request: RequestId,
         answer: RequestAnswer,
-    ) -> BoxFuture<'_, Result<(), AdapterError>> {
+        by: &'a str,
+    ) -> BoxFuture<'a, Result<(), AdapterError>> {
         Box::pin(async move {
-            let by = self.shared.state(|state| {
-                state
-                    .turn_sender()
-                    .or_else(|| state.last_sender())
-                    .unwrap_or("")
-                    .to_owned()
-            });
-            self.answer_by(request, answer, &by).await
+            let effects = self
+                .shared
+                .state(|state| state.answer(&request, answer, by, now_ms()))
+                .map_err(|_| AdapterError::UnknownRequest(request))?;
+            let mut replies = Vec::new();
+            let mut rest = Vec::new();
+            for effect in effects {
+                match effect {
+                    Effect::Reply { id, result } => {
+                        replies.push(json!({ "id": id, "result": result }))
+                    }
+                    other => rest.push(other),
+                }
+            }
+            for frame in replies {
+                self.shared
+                    .lines
+                    .send(&frame)
+                    .await
+                    .map_err(AdapterError::Transport)?;
+            }
+            run_effects(&self.shared, rest);
+            Ok(())
         })
     }
 
@@ -1141,59 +1072,6 @@ impl EngineSession for CodexSession {
                 last_message: None,
                 fork: false,
             })
-        })
-    }
-
-    fn read_snapshot(&mut self) -> BoxFuture<'_, Result<Snapshot, AdapterError>> {
-        Box::pin(async move {
-            let Some(thread) = self.native_session() else {
-                return Err(AdapterError::Unsupported(
-                    "read a thread with no engine session",
-                ));
-            };
-            ensure_process(&self.shared)
-                .await
-                .map_err(AdapterError::Transport)?;
-            let params = wire::ThreadReadParams {
-                include_turns: Some(true),
-                thread_id: thread.clone(),
-            };
-            let read = self
-                .shared
-                .call(
-                    wire::client_request::THREAD_READ,
-                    to_value(&params),
-                    Some(CALL_TIMEOUT),
-                )
-                .await
-                .map_err(|error| AdapterError::Protocol(error.to_string()))?;
-            Ok(snapshot_of(&thread, &read))
-        })
-    }
-
-    fn set_mode(&mut self, policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            let after = args::native_mode(&policy);
-            let mut launch = lock(&self.shared.launch);
-            launch.open.policy = policy;
-            let sandbox_changed = launch
-                .opened_sandbox
-                .as_deref()
-                .is_some_and(|opened| opened != after.sandbox);
-            if sandbox_changed {
-                launch.relaunch = true;
-            }
-            Ok(Applied::NextTurn)
-        })
-    }
-
-    fn set_selection(
-        &mut self,
-        selection: Selection,
-    ) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            lock(&self.shared.launch).open.selection = selection;
-            Ok(Applied::NextTurn)
         })
     }
 

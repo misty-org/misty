@@ -28,15 +28,7 @@ pub fn ordered_rules(agent: &str) -> Value {
 
 /// Adds to the config OpenCode is given for this run.
 pub fn add(env: &mut Env, added: Value) {
-    let name = "OPENCODE_CONFIG_CONTENT";
-    let mut config = env
-        .iter()
-        .find(|(key, _)| key.to_str() == Some(name))
-        .and_then(|(_, kept)| serde_json::from_str::<Value>(kept.to_str()?).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| json!({}));
-    merge(&mut config, added);
-    set(env, name, &config.to_string());
+    add_to(env, "OPENCODE_CONFIG_CONTENT", added);
 }
 
 /// Makes it ask, whatever its own settings say.
@@ -46,15 +38,18 @@ pub fn ask(env: &mut Env, prefix: &str, ask: Value, asks: bool) {
     }
     // This one is read after the config and would win over it.
     unset(env, &format!("{prefix}_PERMISSION"));
-    let name = format!("{prefix}_CONFIG_CONTENT");
+    add_to(env, &format!("{prefix}_CONFIG_CONTENT"), ask);
+}
+
+fn add_to(env: &mut Env, name: &str, added: Value) {
     let mut config = env
         .iter()
-        .find(|(key, _)| key.to_str() == Some(name.as_str()))
+        .find(|(key, _)| key.to_str() == Some(name))
         .and_then(|(_, kept)| serde_json::from_str::<Value>(kept.to_str()?).ok())
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({}));
-    merge(&mut config, ask);
-    set(env, &name, &config.to_string());
+    merge(&mut config, added);
+    set(env, name, &config.to_string());
 }
 
 fn merge(kept: &mut Value, added: Value) {

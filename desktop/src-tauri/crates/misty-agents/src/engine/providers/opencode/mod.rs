@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use serde_json::{json, Value};
 
-use crate::engine::capabilities::{named_acp, with_helpers, Capabilities};
+use crate::engine::capabilities::Capabilities;
 use crate::engine::harness::Trust;
 use crate::engine::items::ItemStatus;
 use crate::engine::modes::{self, MistyMode, NativeMode};
@@ -193,10 +193,12 @@ pub fn stopped(call: &Call) -> bool {
 }
 
 /// It and the agents built on it say what a turn cost.
-pub fn abilities(resumes: bool, plans: bool) -> Capabilities {
-    let mut caps = with_helpers(named_acp(resumes, plans));
-    caps.caps.reports_cost = true;
-    caps
+pub fn abilities(plans: bool) -> Capabilities {
+    Capabilities {
+        emits_proposed_plan: plans,
+        reports_cost: true,
+        ..Default::default()
+    }
 }
 
 /// Whether a command goes on although its call is over, which only the second version does.
@@ -306,7 +308,7 @@ impl Dialect for Sessions {
 macro_rules! ways {
     () => {
         fn capabilities(&self) -> crate::engine::capabilities::Capabilities {
-            crate::engine::providers::opencode::abilities(false, false)
+            crate::engine::providers::opencode::abilities(false)
         }
         $crate::engine::providers::opencode::helpers!();
     };
@@ -352,7 +354,7 @@ impl Agent for OpenCode {
         "OpenCode"
     }
     fn capabilities(&self) -> Capabilities {
-        abilities(true, true)
+        abilities(true)
     }
     helpers!();
     fn trust(&self, _listed: &[String]) -> Trust {

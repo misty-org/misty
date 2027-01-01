@@ -2,6 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::engine::engine::AcpFlavor;
+use crate::engine::harness::{AdapterError, InterruptError, Snapshot, SteerError, SteerInput};
 use crate::engine::modes::MistyMode;
 
 #[test]
@@ -96,7 +97,7 @@ fn skills_are_the_dollar_words_of_the_text() {
 
 #[test]
 fn calls_and_outcomes_travel_as_json() {
-    let call = Call::StopTask { task: "t1".into() };
+    let call = Call::CancelScheduledJob { id: "t1".into() };
     let back: Call = serde_json::from_value(serde_json::to_value(&call).unwrap()).unwrap();
     assert_eq!(back, call);
     let queued = SendOutcome::Queue(crate::engine::turn_runner::QueueReason::Declined(
@@ -107,52 +108,6 @@ fn calls_and_outcomes_travel_as_json() {
     let back: StopOutcome =
         serde_json::from_value(serde_json::to_value(StopOutcome::Unresponsive).unwrap()).unwrap();
     assert_eq!(back, StopOutcome::Unresponsive);
-}
-
-#[test]
-fn resolves_jsonl_wire_protocol_from_args_or_thread_config() {
-    let mut spec = HostedSpec {
-        engine: EngineKind::CURSOR,
-        thread: ThreadId::from("t-cursor"),
-        folder: PathBuf::from("/tmp"),
-        extra_dirs: Vec::new(),
-        binary: PathBuf::from("cursor-agent"),
-        env: Vec::new(),
-        resume: None,
-        selection: Selection::default(),
-        policy: RuntimePolicy::of(MistyMode::AcceptEdits, false),
-        mcp: Value::Null,
-        system: None,
-        budget_usd: None,
-        args: Vec::new(),
-        reported_modes: Vec::new(),
-        thread_config: Value::Null,
-        writable: Vec::new(),
-        observe: Vec::new(),
-        caps: Caps::default(),
-        interrupt_timeout_ms: None,
-    };
-    assert_eq!(spec.resolved_jsonl_protocol(), None);
-
-    spec.args = vec!["--output-format".into(), "stream-json".into()];
-    assert_eq!(
-        spec.resolved_jsonl_protocol(),
-        Some(JsonlProtocol::StreamJson)
-    );
-
-    spec.args = vec!["--mode".into(), "rpc".into()];
-    assert_eq!(spec.resolved_jsonl_protocol(), Some(JsonlProtocol::PiRpc));
-
-    spec.args = Vec::new();
-    spec.thread_config = json!({ "protocol": "generic_jsonl" });
-    assert_eq!(
-        spec.resolved_jsonl_protocol(),
-        Some(JsonlProtocol::GenericJsonl)
-    );
-
-    spec.thread_config = json!({ "protocol": "acp" });
-    spec.args = vec!["--output-format".into(), "stream-json".into()];
-    assert_eq!(spec.resolved_jsonl_protocol(), None);
 }
 
 #[test]
@@ -186,4 +141,124 @@ fn a_wakeup_shows_the_time_claude_code_really_set() {
     let jobs = tracked.snapshot().scheduled_jobs;
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].next_run_at_ms, Some(4_102_444_800_000));
+}
+
+/// An engine that stops only the work it is told it can.
+#[derive(Clone)]
+struct Stops {
+    can_stop: &'static [&'static str],
+    clears_commands: bool,
+    runs: bool,
+}
+
+impl EngineSession for Stops {
+    fn start_turn(&mut self, _: TurnInput) -> BoxFuture<'_, Result<(), AdapterError>> {
+        unimplemented!()
+    }
+    fn steer(&mut self, _: SteerInput) -> BoxFuture<'_, Result<(), SteerError>> {
+        unimplemented!()
+    }
+    fn interrupt(&mut self, _: TurnId) -> BoxFuture<'_, Result<(), InterruptError>> {
+        unimplemented!()
+    }
+    fn force_stop(&mut self) -> BoxFuture<'_, ()> {
+        unimplemented!()
+    }
+    fn answer_by<'a>(
+        &'a self,
+        _: RequestId,
+        _: RequestAnswer,
+        _: &'a str,
+    ) -> BoxFuture<'a, Result<(), AdapterError>> {
+        unimplemented!()
+    }
+    fn rollback(&mut self, _: RollbackTarget) -> BoxFuture<'_, Result<Snapshot, AdapterError>> {
+        unimplemented!()
+    }
+    fn fork(&mut self, _: ForkInput) -> BoxFuture<'_, Result<NativeSession, AdapterError>> {
+        unimplemented!()
+    }
+    fn background_pending(&self) -> u32 {
+        0
+    }
+    fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
+        Box::pin(async {})
+    }
+}
+
+impl Session for Stops {
+    fn open_turn(&self) -> Option<TurnId> {
+        None
+    }
+    fn native_session(&self) -> Option<String> {
+        None
+    }
+    fn running(&self) -> BoxFuture<'static, bool> {
+        let runs = self.runs;
+        Box::pin(async move { runs })
+    }
+    fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
+        let told = match call {
+            Call::StopAllBackground => Ok(Value::Bool(self.clears_commands)),
+            Call::StopBackground { id, .. } if !self.can_stop.contains(&id.as_str()) => {
+                Err("It wouldn't stop.".to_owned())
+            }
+            _ => Ok(Value::Null),
+        };
+        Box::pin(async move { told })
+    }
+}
+
+fn working() -> Mutex<TrackedBackground> {
+    let task = |id: &str, kind: &str| TrackedBackgroundTask {
+        id: id.into(),
+        kind: kind.into(),
+        status: "running".into(),
+        ..Default::default()
+    };
+    Mutex::new(TrackedBackground {
+        tasks: vec![task("server", "command"), task("helper", "subagent")],
+        ..Default::default()
+    })
+}
+
+fn still_running(tracker: &Mutex<TrackedBackground>) -> Vec<String> {
+    let running = lock(tracker).running();
+    running.into_iter().map(|(id, _)| id).collect()
+}
+
+#[tokio::test]
+async fn work_that_would_not_stop_is_still_shown_as_running() {
+    let engine = Stops {
+        can_stop: &["helper"],
+        clears_commands: false,
+        runs: true,
+    };
+    let tracker = working();
+    let refused = stop_background(&engine, &tracker, "server", None).await;
+    assert_eq!(refused, Err("It wouldn't stop.".into()));
+    assert_eq!(still_running(&tracker), ["server", "helper"]);
+    assert_eq!(stop_all_background(&engine, &tracker).await, (1, 1));
+    assert_eq!(still_running(&tracker), ["server"]);
+}
+
+#[tokio::test]
+async fn commands_cleared_at_once_and_work_of_a_closed_program_count_as_stopped() {
+    let clears = Stops {
+        can_stop: &[],
+        clears_commands: true,
+        runs: true,
+    };
+    let tracker = working();
+    assert_eq!(stop_all_background(&clears, &tracker).await, (1, 1));
+    assert_eq!(still_running(&tracker), ["helper"]);
+
+    let closed = Stops {
+        clears_commands: false,
+        runs: false,
+        ..clears
+    };
+    let tracker = working();
+    assert_eq!(stop_all_background(&closed, &tracker).await, (2, 0));
+    assert!(still_running(&tracker).is_empty());
 }

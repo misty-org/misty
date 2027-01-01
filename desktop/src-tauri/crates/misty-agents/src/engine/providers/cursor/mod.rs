@@ -2,17 +2,16 @@
 
 use serde_json::{json, Value};
 
-use crate::engine::capabilities::named_acp;
 use crate::engine::capabilities::Capabilities;
 use crate::engine::harness::Trust;
-use crate::engine::items::{Question, QuestionOption};
+use crate::engine::items::Question;
 use crate::engine::modes::{self, MistyMode, NativeMode};
 use crate::engine::output::{Failure, FailureClass};
 use crate::engine::providers::acp::agent::{
     answer_question, choice, form_extension, picks, Agent, Extension,
 };
 use crate::engine::providers::acp::dialect::{parts_mut, shown, text, Dialect, Refusals};
-use crate::engine::providers::acp::forms::distinct;
+use crate::engine::providers::acp::forms::{distinct, labelled};
 
 const NO_PLAN: &str = "The agent finished planning without writing a plan.";
 /// The option of an ask for permission that is really a question.
@@ -63,15 +62,7 @@ fn questions(params: &Value) -> Extension {
             id: text(question, "id").unwrap_or_default().to_owned(),
             header: text(params, "title").map(str::to_owned),
             question: words,
-            options: labels
-                .into_iter()
-                .map(|label| QuestionOption {
-                    id: None,
-                    label,
-                    description: None,
-                    preview: None,
-                })
-                .collect(),
+            options: labelled(labels),
             multiple: question["allowMultiple"] == true,
             free_text: false,
         });
@@ -146,7 +137,10 @@ impl Agent for Cursor {
         "cursor-agent"
     }
     fn capabilities(&self) -> Capabilities {
-        named_acp(true, true)
+        Capabilities {
+            emits_proposed_plan: true,
+            ..Default::default()
+        }
     }
     fn misty_decides(&self) -> bool {
         false

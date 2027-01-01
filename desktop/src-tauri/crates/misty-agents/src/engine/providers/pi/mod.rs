@@ -12,7 +12,7 @@ use crate::engine::approvals::{
     declined_message, ApprovalAnswer, ApprovalDecision, ApprovalOption, AskContext, Grant,
     GrantScope, OptionKind, RequestKind,
 };
-use crate::engine::capabilities::{named_acp, with_helpers, Capabilities};
+use crate::engine::capabilities::Capabilities;
 use crate::engine::gate::{GateAsk, GateVerdict};
 use crate::engine::harness::RequestAnswer;
 use crate::engine::harness::{Provider, Trust};
@@ -206,11 +206,8 @@ impl State {
         AskContext {
             engine: self.kind,
             thread: self.thread.clone(),
-            channel: String::new(),
-            member: String::new(),
             kind: held.kind,
             rule: held.rule.clone(),
-            misty_tool: false,
         }
     }
 
@@ -393,6 +390,7 @@ impl State {
         &mut self,
         native: &str,
         answer: RequestAnswer,
+        by: &str,
         now_ms: i64,
     ) -> Option<Vec<Effect>> {
         let answers = match answer {
@@ -402,7 +400,6 @@ impl State {
         };
         let asked = self.asked.remove(native)?;
         let turn = self.turn.as_mut()?;
-        let sender = turn.sender.clone();
         let item = turn.approvals.get_mut(native)?;
         let said = answers
             .as_ref()
@@ -422,7 +419,7 @@ impl State {
         ) = (&said, &mut item.body)
         {
             *kept = answers;
-            *by_user = Some(sender);
+            *by_user = Some(by.to_owned());
         }
         let status = if said.is_some() {
             ItemStatus::Completed
@@ -466,6 +463,7 @@ impl State {
         &mut self,
         request: &RequestId,
         answer: RequestAnswer,
+        by: &str,
         now_ms: i64,
     ) -> Option<Vec<Effect>> {
         let question = self.turn.as_ref().and_then(|turn| {
@@ -479,13 +477,12 @@ impl State {
                 .map(|(native, _)| native.clone())
         });
         if let Some(native) = question {
-            return self.answer_question(&native, answer, now_ms);
+            return self.answer_question(&native, answer, by, now_ms);
         }
         let RequestAnswer::Approval(decision) = answer else {
             return None;
         };
         let turn = self.turn.as_mut()?;
-        let by_user = turn.sender.clone();
         let (native, item) = turn.approvals.iter_mut().find(|(_, item)| {
             item.status == ItemStatus::Waiting && item.body.request_id() == Some(request)
         })?;
@@ -493,7 +490,7 @@ impl State {
         if let ItemBody::ApprovalRequest { answer, .. } = &mut item.body {
             *answer = Some(ApprovalAnswer {
                 decision: decision.clone(),
-                by_user,
+                by_user: by.to_owned(),
                 at_ms: now_ms,
             });
         }
@@ -547,16 +544,10 @@ impl Provider for Pi {
         true
     }
     fn capabilities(&self) -> Capabilities {
-        let mut caps = with_helpers(named_acp(true, false));
-        caps.turns.supports_active_steering = true;
-        caps.turns.active_steering_interrupts_tools = false;
-        caps.turns.active_steering_accepts_attachments = true;
-        caps.planning.emits_todo_list = false;
-        caps.planning.supports_structured_questions = true;
-        caps.tools.supports_mcp_tools = false;
-        caps.tools.accepts_images = true;
-        caps.caps.reports_cost = true;
-        caps
+        Capabilities {
+            reports_cost: true,
+            ..Default::default()
+        }
     }
     fn trust(&self, _listed: &[String]) -> Trust {
         Trust {

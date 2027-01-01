@@ -29,13 +29,8 @@ pub struct Steps {
     head: Option<String>,
 }
 
-fn text_of(value: &Value, key: &str) -> Option<String> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned)
+pub(super) fn text_of(value: &Value, key: &str) -> Option<String> {
+    crate::engine::text(value, key).map(str::to_owned)
 }
 
 fn status_of(value: &Value) -> Option<TodoStatus> {

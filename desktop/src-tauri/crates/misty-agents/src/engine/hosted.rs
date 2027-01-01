@@ -16,13 +16,14 @@ use crate::engine::harness::{
     RuntimePolicy, Selection, TurnInput,
 };
 use crate::engine::ids::{RequestId, ThreadId, TurnId};
+use crate::engine::lock;
 use crate::engine::output::OutputSink;
 use crate::engine::providers::acp::{AcpAdapter, AcpSession};
 use crate::engine::providers::claude::results::noted;
 use crate::engine::providers::claude::{ClaudeAdapter, ClaudeSession};
 use crate::engine::providers::codex::protocol::CodexGoalStatus;
 use crate::engine::providers::codex::{CodexAdapter, CodexSession};
-use crate::engine::providers::jsonl::{JsonlAdapter, JsonlProtocol, JsonlSession};
+use crate::engine::providers::jsonl::{JsonlAdapter, JsonlSession};
 use crate::engine::providers::muse::{MuseAdapter, MuseSession};
 use crate::engine::redact::{keep_tail, redact_secrets};
 use crate::engine::transport::Spawner;
@@ -32,17 +33,6 @@ use crate::engine::turn_runner::{
 use misty_core::clock::now_ms;
 
 const OUTPUT_TAIL_CAP: usize = 8 * 1024;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WireProtocol {
-    #[default]
-    Auto,
-    Acp,
-    StreamJson,
-    PiRpc,
-    GenericJsonl,
-}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -115,57 +105,6 @@ impl HostedSpec {
     fn interrupt_timeout(&self) -> Option<Duration> {
         self.interrupt_timeout_ms.map(Duration::from_millis)
     }
-
-    pub fn wire_protocol(&self) -> WireProtocol {
-        // Never bypass Gemini's supervised ACP handshake via a thread protocol hint.
-        if self.engine == EngineKind::GEMINI {
-            return WireProtocol::Acp;
-        }
-        // Pi speaks only its own protocol.
-        if self.engine == EngineKind::PI {
-            return WireProtocol::PiRpc;
-        }
-        if self.engine == EngineKind::AMP {
-            return WireProtocol::StreamJson;
-        }
-        match self.thread_config["protocol"].as_str() {
-            Some("acp") => WireProtocol::Acp,
-            Some("stream_json") | Some("stream-json") => WireProtocol::StreamJson,
-            Some("pi_rpc") | Some("pi-rpc") => WireProtocol::PiRpc,
-            Some("generic_jsonl") | Some("generic-jsonl") | Some("jsonl") => {
-                WireProtocol::GenericJsonl
-            }
-            _ => WireProtocol::Auto,
-        }
-    }
-
-    pub fn resolved_jsonl_protocol(&self) -> Option<JsonlProtocol> {
-        match self.wire_protocol() {
-            WireProtocol::StreamJson => Some(JsonlProtocol::StreamJson),
-            WireProtocol::PiRpc => Some(JsonlProtocol::PiRpc),
-            WireProtocol::GenericJsonl => Some(JsonlProtocol::GenericJsonl),
-            WireProtocol::Acp => None,
-            WireProtocol::Auto => {
-                let has_stream_json = self
-                    .args
-                    .windows(2)
-                    .any(|w| w[0] == "--output-format" && w[1] == "stream-json")
-                    || self.args.iter().any(|a| a == "--output-format=stream-json");
-                if has_stream_json {
-                    return Some(JsonlProtocol::StreamJson);
-                }
-                let has_pi_rpc = self
-                    .args
-                    .windows(2)
-                    .any(|w| w[0] == "--mode" && w[1] == "rpc")
-                    || self.args.iter().any(|a| a == "--mode=rpc");
-                if has_pi_rpc {
-                    return Some(JsonlProtocol::PiRpc);
-                }
-                None
-            }
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -176,11 +115,6 @@ impl HostedSpec {
 )]
 pub enum Call {
     ContextUsage,
-    StopTask {
-        task: String,
-    },
-    Running,
-    Background,
     Rollback {
         target: RollbackTarget,
     },
@@ -335,317 +269,161 @@ pub trait Driver: Send + Sync {
 trait Session: EngineSession + Clone + Sync + 'static {
     fn open_turn(&self) -> Option<TurnId>;
     fn native_session(&self) -> Option<String>;
-    fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: String,
-    ) -> BoxFuture<'static, Result<(), String>>;
-    fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>>;
+    fn running(&self) -> BoxFuture<'static, bool>;
+    /// What only some engines can do.
+    fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
+        Box::pin(async move { ordinary_call(call) })
+    }
+}
+
+macro_rules! session_facts {
+    ($session:ty) => {
+        fn open_turn(&self) -> Option<TurnId> {
+            <$session>::open_turn(self)
+        }
+
+        fn native_session(&self) -> Option<String> {
+            <$session>::native_session(self)
+        }
+
+        fn running(&self) -> BoxFuture<'static, bool> {
+            let session = self.clone();
+            Box::pin(async move { <$session>::running(&session).await })
+        }
+    };
+}
+
+impl Session for AcpSession {
+    session_facts!(AcpSession);
+}
+
+impl Session for MuseSession {
+    session_facts!(MuseSession);
+}
+
+impl Session for JsonlSession {
+    session_facts!(JsonlSession);
 }
 
 impl Session for ClaudeSession {
-    fn open_turn(&self) -> Option<TurnId> {
-        ClaudeSession::open_turn(self)
-    }
-
-    fn native_session(&self) -> Option<String> {
-        ClaudeSession::native_session(self)
-    }
-
-    fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: String,
-    ) -> BoxFuture<'static, Result<(), String>> {
-        let session = self.clone();
-        Box::pin(async move {
-            session
-                .answer_by(request, answer, &by)
-                .await
-                .map_err(|error| error.to_string())
-        })
-    }
+    session_facts!(ClaudeSession);
 
     fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
-        let mut session = self.clone();
+        let session = self.clone();
         Box::pin(async move {
             match call {
                 Call::ContextUsage => Ok(session.context_usage().await.unwrap_or(Value::Null)),
-                Call::StopTask { task } => session.stop_task(&task).await.map(|()| Value::Null),
-                Call::Running => Ok(Value::Bool(session.running().await)),
-                Call::Background => Ok(Value::from(session.background_pending())),
-                Call::Rollback { target } => {
-                    let snapshot = session
-                        .rollback(target)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(snapshot).map_err(|error| error.to_string())
-                }
-                Call::Fork { input } => {
-                    let native = session
-                        .fork(input)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(native).map_err(|error| error.to_string())
-                }
-                Call::StopBackground { id, .. } => {
+                Call::StopBackground { id, .. } | Call::CancelScheduledJob { id } => {
                     session.stop_task(&id).await.map(|()| Value::Null)
                 }
-                Call::BackgroundSnapshot => Ok(Value::Null),
-                Call::StopAllBackground => Ok(Value::Null),
-                Call::CancelScheduledJob { id } => {
-                    let _ = session.stop_task(&id).await;
-                    Ok(json!({ "cancelled": true }))
-                }
-                Call::CodexGoalGet { .. }
-                | Call::CodexGoalSet { .. }
-                | Call::CodexGoalPause
-                | Call::CodexGoalResume
-                | Call::CodexGoalClear => Err("Goals are only supported in Codex chats.".into()),
+                other => ordinary_call(other),
             }
         })
     }
 }
 
 impl Session for CodexSession {
-    fn open_turn(&self) -> Option<TurnId> {
-        CodexSession::open_turn(self)
-    }
-
-    fn native_session(&self) -> Option<String> {
-        CodexSession::native_session(self)
-    }
-
-    fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: String,
-    ) -> BoxFuture<'static, Result<(), String>> {
-        let session = self.clone();
-        Box::pin(async move {
-            session
-                .answer_by(request, answer, &by)
-                .await
-                .map_err(|error| error.to_string())
-        })
-    }
+    session_facts!(CodexSession);
 
     fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
-        let mut session = self.clone();
+        let session = self.clone();
         Box::pin(async move {
-            match call {
-                Call::Rollback { target } => {
-                    let snapshot = session
-                        .rollback(target)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(snapshot).map_err(|error| error.to_string())
-                }
-                Call::Fork { input } => {
-                    let native = session
-                        .fork(input)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(native).map_err(|error| error.to_string())
-                }
-                Call::CodexGoalGet { refresh } => {
-                    let goal = session.goal_get(refresh).await?;
-                    serde_json::to_value(goal).map_err(|error| error.to_string())
-                }
+            let goal = match call {
+                Call::CodexGoalGet { refresh } => session.goal_get(refresh).await?,
                 Call::CodexGoalSet {
                     objective,
                     token_budget,
                     status,
                 } => {
-                    let parsed_status = status.as_deref().and_then(CodexGoalStatus::from_wire);
-                    let goal = session
-                        .goal_set(objective, token_budget, parsed_status)
-                        .await?;
-                    serde_json::to_value(goal).map_err(|error| error.to_string())
+                    let status = status.as_deref().and_then(CodexGoalStatus::from_wire);
+                    Some(session.goal_set(objective, token_budget, status).await?)
                 }
-                Call::CodexGoalPause => {
-                    let goal = session.goal_pause().await?;
-                    serde_json::to_value(goal).map_err(|error| error.to_string())
-                }
-                Call::CodexGoalResume => {
-                    let goal = session.goal_resume().await?;
-                    serde_json::to_value(goal).map_err(|error| error.to_string())
-                }
+                Call::CodexGoalPause => Some(session.goal_pause().await?),
+                Call::CodexGoalResume => Some(session.goal_resume().await?),
                 Call::CodexGoalClear => {
                     session.goal_clear().await?;
-                    Ok(Value::Null)
+                    return Ok(Value::Null);
                 }
                 Call::BackgroundSnapshot => {
                     let terminals = session.list_background_terminals().await;
-                    Ok(json!({ "terminals": terminals }))
+                    return Ok(json!({ "terminals": terminals }));
                 }
                 Call::StopBackground { id, .. } => {
                     session.terminate_background_terminal(&id).await?;
-                    Ok(Value::Null)
+                    return Ok(Value::Null);
                 }
                 Call::StopAllBackground => {
-                    session.clean_background_terminals().await?;
-                    Ok(Value::Null)
+                    let cleared = session.clean_background_terminals().await?;
+                    return Ok(Value::Bool(cleared));
                 }
-                other => generic_call(other, session.running().await, session.background_pending()),
-            }
+                other => return ordinary_call(other),
+            };
+            serde_json::to_value(goal).map_err(|error| error.to_string())
         })
     }
 }
 
-impl Session for AcpSession {
-    fn open_turn(&self) -> Option<TurnId> {
-        AcpSession::open_turn(self)
-    }
-
-    fn native_session(&self) -> Option<String> {
-        AcpSession::native_session(self)
-    }
-
-    fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: String,
-    ) -> BoxFuture<'static, Result<(), String>> {
-        let session = self.clone();
-        Box::pin(async move {
-            session
-                .answer_by(request, answer, &by)
-                .await
-                .map_err(|error| error.to_string())
-        })
-    }
-
-    fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
-        let mut session = self.clone();
-        Box::pin(async move {
-            match call {
-                Call::Rollback { target } => {
-                    let snapshot = session
-                        .rollback(target)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(snapshot).map_err(|error| error.to_string())
-                }
-                Call::Fork { input } => {
-                    let native = session
-                        .fork(input)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(native).map_err(|error| error.to_string())
-                }
-                other => generic_call(other, session.running().await, session.background_pending()),
-            }
-        })
-    }
-}
-
-impl Session for MuseSession {
-    fn open_turn(&self) -> Option<TurnId> {
-        MuseSession::open_turn(self)
-    }
-
-    fn native_session(&self) -> Option<String> {
-        MuseSession::native_session(self)
-    }
-
-    fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: String,
-    ) -> BoxFuture<'static, Result<(), String>> {
-        let session = self.clone();
-        Box::pin(async move {
-            session
-                .answer_by(request, answer, &by)
-                .await
-                .map_err(|error| error.to_string())
-        })
-    }
-
-    fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
-        let mut session = self.clone();
-        Box::pin(async move {
-            match call {
-                Call::Rollback { target } => {
-                    let snapshot = session
-                        .rollback(target)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(snapshot).map_err(|error| error.to_string())
-                }
-                other => generic_call(other, session.running().await, session.background_pending()),
-            }
-        })
-    }
-}
-
-impl Session for JsonlSession {
-    fn open_turn(&self) -> Option<TurnId> {
-        JsonlSession::open_turn(self)
-    }
-
-    fn native_session(&self) -> Option<String> {
-        JsonlSession::native_session(self)
-    }
-
-    fn answer_by(
-        &self,
-        request: RequestId,
-        _answer: RequestAnswer,
-        _by: String,
-    ) -> BoxFuture<'static, Result<(), String>> {
-        Box::pin(async move { Err(format!("Nothing is waiting for an answer as {request}.")) })
-    }
-
-    fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
-        let mut session = self.clone();
-        Box::pin(async move {
-            match call {
-                Call::Rollback { target } => {
-                    let snapshot = session
-                        .rollback(target)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(snapshot).map_err(|error| error.to_string())
-                }
-                Call::Fork { input } => {
-                    let native = session
-                        .fork(input)
-                        .await
-                        .map_err(|error| error.to_string())?;
-                    serde_json::to_value(native).map_err(|error| error.to_string())
-                }
-                other => generic_call(other, session.running().await, session.background_pending()),
-            }
-        })
-    }
-}
-
-fn generic_call(call: Call, running: bool, background: u32) -> Result<Value, String> {
+/// The answer of an engine that has nothing of its own for a call.
+fn ordinary_call(call: Call) -> Result<Value, String> {
     match call {
-        Call::ContextUsage => Ok(Value::Null),
-        Call::StopTask { .. } | Call::StopBackground { .. } => {
-            Err("This engine can't stop a background task.".into())
-        }
-        Call::Running => Ok(Value::Bool(running)),
-        Call::Background => Ok(Value::from(background)),
-        Call::Rollback { .. } => Err("This engine can't set its conversation back.".into()),
-        Call::Fork { .. } => Err("This engine can't fork a thread.".into()),
+        Call::StopBackground { .. } => Err("This engine can't stop a background task.".into()),
         Call::CodexGoalGet { .. }
         | Call::CodexGoalSet { .. }
         | Call::CodexGoalPause
         | Call::CodexGoalResume
         | Call::CodexGoalClear => Err("Goals are only supported in Codex chats.".into()),
-        Call::BackgroundSnapshot | Call::StopAllBackground | Call::CancelScheduledJob { .. } => {
-            Ok(Value::Null)
+        _ => Ok(Value::Null),
+    }
+}
+
+/// Stops one piece of background work. A program that is no longer running took its work with it.
+async fn stop_one(session: &impl Session, call: Call) -> Result<(), String> {
+    match session.call(call).await {
+        Err(error) if session.running().await => Err(error),
+        _ => Ok(()),
+    }
+}
+
+async fn stop_background(
+    session: &impl Session,
+    tracker: &Mutex<TrackedBackground>,
+    id: &str,
+    kind: Option<String>,
+) -> Result<(), String> {
+    let resolved = lock(tracker).resolve_task_id(id);
+    let call = Call::StopBackground {
+        id: resolved.clone(),
+        kind,
+    };
+    stop_one(session, call).await?;
+    let mut tracker = lock(tracker);
+    tracker.mark_stopped(id);
+    tracker.mark_stopped(&resolved);
+    Ok(())
+}
+
+/// Stops what runs in the background and says how much of it really stopped.
+async fn stop_all_background(
+    session: &impl Session,
+    tracker: &Mutex<TrackedBackground>,
+) -> (usize, usize) {
+    let running = lock(tracker).running();
+    let cleared = session.call(Call::StopAllBackground).await == Ok(Value::Bool(true));
+    let (mut stopped, mut failed) = (0, 0);
+    for (id, kind) in running {
+        if cleared && kind == "command" {
+            lock(tracker).mark_stopped(&id);
+            stopped += 1;
+        } else if stop_background(session, tracker, &id, Some(kind))
+            .await
+            .is_ok()
+        {
+            stopped += 1;
+        } else {
+            failed += 1;
         }
     }
+    (stopped, failed)
 }
 
 #[derive(Default)]
@@ -661,17 +439,8 @@ struct TrackedBackground {
 }
 
 fn str_field(value: &Value, keys: &[&str]) -> Option<String> {
-    for key in keys {
-        if let Some(text) = value
-            .get(*key)
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-        {
-            return Some(text.to_owned());
-        }
-    }
-    None
+    let found = keys.iter().find_map(|key| crate::engine::text(value, key));
+    found.map(str::to_owned)
 }
 
 fn append_tail(buf: &mut String, chunk: &str) {
@@ -785,101 +554,9 @@ fn compute_next_cron_ms(cron: &str, timezone: Option<&str>, after_ms: i64) -> Op
     crate::host::bots::cron::next_time(cron, tz, after).and_then(|next| i64::try_from(next).ok())
 }
 
+/// Only the host runs engines, so nothing asks here without it.
 #[cfg(not(feature = "daemon"))]
-fn compute_next_cron_ms(cron: &str, _timezone: Option<&str>, after_ms: i64) -> Option<i64> {
-    use chrono::{Datelike, Duration as ChronoDuration, TimeZone, Timelike, Utc};
-    let expanded = match cron.trim() {
-        "@hourly" => "0 * * * *",
-        "@daily" | "@midnight" => "0 0 * * *",
-        "@weekly" => "0 0 * * 0",
-        "@monthly" => "0 0 1 * *",
-        other => other,
-    };
-    let fields: Vec<&str> = expanded.split_whitespace().collect();
-    if fields.len() != 5 {
-        return None;
-    }
-    let parse_set = |field: &str, min: u32, max: u32| -> Option<Vec<bool>> {
-        let mut allowed = vec![false; (max + 1) as usize];
-        for part in field.split(',') {
-            let part = part.trim();
-            let (range, step) = match part.split_once('/') {
-                Some((r, s)) => {
-                    let step = s.parse::<u32>().ok()?;
-                    if step == 0 {
-                        return None;
-                    }
-                    (r.trim(), step)
-                }
-                None => (part, 1),
-            };
-            let (start, end) = if range == "*" {
-                (min, max)
-            } else if let Some((a, b)) = range.split_once('-') {
-                let a = a.parse::<u32>().ok()?;
-                let b = b.parse::<u32>().ok()?;
-                if a < min || b > max || a > b {
-                    return None;
-                }
-                (a, b)
-            } else {
-                let v = range.parse::<u32>().ok()?;
-                if v < min || v > max {
-                    return None;
-                }
-                (v, if step > 1 { max } else { v })
-            };
-            let mut cur = start;
-            while cur <= end {
-                allowed[cur as usize] = true;
-                cur = cur.checked_add(step)?;
-            }
-        }
-        Some(allowed)
-    };
-    let minutes = parse_set(fields[0], 0, 59)?;
-    let hours = parse_set(fields[1], 0, 23)?;
-    let days = parse_set(fields[2], 1, 31)?;
-    let months = parse_set(fields[3], 1, 12)?;
-    let weekdays_raw = parse_set(fields[4], 0, 7)?;
-    let mut weekdays = [false; 7];
-    for (idx, &flag) in weekdays_raw.iter().enumerate() {
-        if flag {
-            weekdays[if idx == 7 { 0 } else { idx }] = true;
-        }
-    }
-    let dom_wild = fields[2].trim() == "*";
-    let dow_wild = fields[4].trim() == "*";
-
-    let start_secs = (after_ms / 1000) - ((after_ms / 1000).rem_euclid(60)) + 60;
-    let mut dt = Utc.timestamp_opt(start_secs, 0).single()?;
-    // Scan up to 366 days of minutes (527,040 steps max, fast-forwarding days that don't match).
-    for _ in 0..366 * 24 * 60 {
-        let mo = dt.month() as usize;
-        let dom = dt.day() as usize;
-        let dow = dt.weekday().num_days_from_sunday() as usize;
-        let date_ok = months[mo]
-            && if !dom_wild && !dow_wild {
-                days[dom] || weekdays[dow]
-            } else {
-                days[dom] && weekdays[dow]
-            };
-        if !date_ok {
-            let next_day = (dt.date_naive() + ChronoDuration::days(1)).and_hms_opt(0, 0, 0)?;
-            dt = Utc.from_utc_datetime(&next_day);
-            continue;
-        }
-        let hr = dt.hour() as usize;
-        if !hours[hr] {
-            dt += ChronoDuration::minutes(60 - i64::from(dt.minute()));
-            continue;
-        }
-        let min = dt.minute() as usize;
-        if minutes[min] {
-            return Some(dt.timestamp_millis());
-        }
-        dt += ChronoDuration::minutes(1);
-    }
+fn compute_next_cron_ms(_cron: &str, _timezone: Option<&str>, _after_ms: i64) -> Option<i64> {
     None
 }
 
@@ -1526,17 +1203,12 @@ impl TrackedBackground {
         }
     }
 
-    fn mark_all_stopped(&mut self) -> Vec<String> {
-        let now = now_ms();
-        let mut running = Vec::new();
-        for task in &mut self.tasks {
-            if task.status == "running" {
-                running.push(task.id.clone());
-                task.status = "stopped".into();
-                task.ended_at_ms.get_or_insert(now);
-            }
-        }
-        running
+    fn running(&self) -> Vec<(String, String)> {
+        self.tasks
+            .iter()
+            .filter(|task| task.status == "running")
+            .map(|task| (task.id.clone(), task.kind.clone()))
+            .collect()
     }
 
     fn cancel_job(&mut self, id: &str) -> bool {
@@ -1555,12 +1227,6 @@ struct Hosted<S> {
     runner: TurnRunner<S>,
     skills: Arc<Mutex<Vec<(String, String)>>>,
     tracker: Arc<Mutex<TrackedBackground>>,
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl<S: Session> Driver for Hosted<S> {
@@ -1594,11 +1260,17 @@ impl<S: Session> Driver for Hosted<S> {
         answer: RequestAnswer,
         by: String,
     ) -> BoxFuture<'static, Result<(), String>> {
-        self.runner.session().answer_by(request, answer, by)
+        let session = self.runner.session().clone();
+        Box::pin(async move {
+            session
+                .answer_by(request, answer, &by)
+                .await
+                .map_err(|error| error.to_string())
+        })
     }
 
     fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
-        let session = self.runner.session().clone();
+        let mut session = self.runner.session().clone();
         let tracker = Arc::clone(&self.tracker);
         Box::pin(async move {
             match call {
@@ -1618,41 +1290,27 @@ impl<S: Session> Driver for Hosted<S> {
                     serde_json::to_value(snapshot).map_err(|error| error.to_string())
                 }
                 Call::StopBackground { id, kind } => {
-                    let resolved = lock(&tracker).resolve_task_id(&id);
-                    let result = session
-                        .call(Call::StopBackground {
-                            id: resolved.clone(),
-                            kind,
-                        })
-                        .await;
-                    lock(&tracker).mark_stopped(&id);
-                    lock(&tracker).mark_stopped(&resolved);
-                    result
+                    stop_background(&session, &tracker, &id, kind).await?;
+                    Ok(Value::Null)
                 }
                 Call::StopAllBackground => {
-                    let running_ids = lock(&tracker).mark_all_stopped();
-                    let mut stopped = 0usize;
-                    let _ = session.call(Call::StopAllBackground).await;
-                    for id in &running_ids {
-                        if session
-                            .call(Call::StopBackground {
-                                id: id.clone(),
-                                kind: None,
-                            })
-                            .await
-                            .is_ok()
-                        {
-                            stopped += 1;
-                        }
-                    }
-                    Ok(json!({ "stopped": stopped.max(running_ids.len()) }))
+                    let (stopped, failed) = stop_all_background(&session, &tracker).await;
+                    Ok(json!({ "stopped": stopped, "failed": failed }))
                 }
                 Call::CancelScheduledJob { id } => {
-                    let _ = session
-                        .call(Call::CancelScheduledJob { id: id.clone() })
-                        .await;
+                    stop_one(&session, Call::CancelScheduledJob { id: id.clone() }).await?;
                     let cancelled = lock(&tracker).cancel_job(&id);
                     Ok(json!({ "cancelled": cancelled }))
+                }
+                Call::Rollback { target } => {
+                    let snapshot = session.rollback(target).await;
+                    let snapshot = snapshot.map_err(|error| error.to_string())?;
+                    serde_json::to_value(snapshot).map_err(|error| error.to_string())
+                }
+                Call::Fork { input } => {
+                    let native = session.fork(input).await;
+                    let native = native.map_err(|error| error.to_string())?;
+                    serde_json::to_value(native).map_err(|error| error.to_string())
                 }
                 other => session.call(other).await,
             }
@@ -1781,23 +1439,23 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
                 tracker,
             })
         }
-        EngineKind::Acp(flavor) => {
-            if let Some(jsonl_protocol) = spec.resolved_jsonl_protocol() {
-                let mut adapter = JsonlAdapter::new(spec.engine, jsonl_protocol, spawner)
-                    .with_gate(gate, spec.writable.clone());
-                if let Some(observer) = observer {
-                    adapter = adapter.with_observer(observer);
-                }
-                if let Some(timeout) = spec.interrupt_timeout() {
-                    adapter = adapter.with_interrupt_timeout(timeout);
-                }
-                let session = adapter.open(open, core.sink());
-                return Arc::new(Hosted {
-                    runner: TurnRunner::new(core, session),
-                    skills,
-                    tracker,
-                });
+        EngineKind::PI | EngineKind::AMP => {
+            let mut adapter =
+                JsonlAdapter::new(spec.engine, spawner).with_gate(gate, spec.writable.clone());
+            if let Some(observer) = observer {
+                adapter = adapter.with_observer(observer);
             }
+            if let Some(timeout) = spec.interrupt_timeout() {
+                adapter = adapter.with_interrupt_timeout(timeout);
+            }
+            let session = adapter.open(open, core.sink());
+            Arc::new(Hosted {
+                runner: TurnRunner::new(core, session),
+                skills,
+                tracker,
+            })
+        }
+        EngineKind::Acp(flavor) => {
             let mut adapter =
                 AcpAdapter::new(flavor, spawner, gate).with_writable(spec.writable.clone());
             if let Some(observer) = observer {

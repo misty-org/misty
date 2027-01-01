@@ -3,11 +3,7 @@ use std::sync::{Arc, Mutex};
 use futures_util::future::BoxFuture;
 
 use super::*;
-use crate::engine::capabilities::Capabilities;
-use crate::engine::harness::{
-    Applied, ForkInput, NativeSession, RequestAnswer, RollbackTarget, RuntimePolicy, Selection,
-    Snapshot,
-};
+use crate::engine::harness::{ForkInput, NativeSession, RequestAnswer, RollbackTarget, Snapshot};
 use crate::engine::ids::RequestId;
 use crate::engine::items::{InputIntent, Item};
 use crate::engine::output::TurnRecord;
@@ -22,14 +18,12 @@ struct Log {
 
 #[derive(Clone)]
 struct Fake {
-    caps: Capabilities,
     log: Arc<Mutex<Log>>,
 }
 
 impl Fake {
-    fn new(engine: EngineKind) -> Self {
+    fn new() -> Self {
         Self {
-            caps: Capabilities::for_engine(engine),
             log: Arc::default(),
         }
     }
@@ -44,9 +38,6 @@ impl Fake {
 }
 
 impl EngineSession for Fake {
-    fn capabilities(&self) -> &Capabilities {
-        &self.caps
-    }
     fn start_turn(&mut self, input: TurnInput) -> BoxFuture<'_, Result<(), AdapterError>> {
         self.note(format!("start {}", input.turn));
         Box::pin(async { Ok(()) })
@@ -65,11 +56,12 @@ impl EngineSession for Fake {
         self.note("force_stop".into());
         Box::pin(async {})
     }
-    fn answer(
-        &mut self,
+    fn answer_by<'a>(
+        &'a self,
         _request: RequestId,
         _answer: RequestAnswer,
-    ) -> BoxFuture<'_, Result<(), AdapterError>> {
+        _by: &'a str,
+    ) -> BoxFuture<'a, Result<(), AdapterError>> {
         Box::pin(async { Ok(()) })
     }
     fn rollback(
@@ -80,18 +72,6 @@ impl EngineSession for Fake {
     }
     fn fork(&mut self, _input: ForkInput) -> BoxFuture<'_, Result<NativeSession, AdapterError>> {
         Box::pin(async { Err(AdapterError::Unsupported("fork")) })
-    }
-    fn read_snapshot(&mut self) -> BoxFuture<'_, Result<Snapshot, AdapterError>> {
-        Box::pin(async { Err(AdapterError::Unsupported("read a snapshot")) })
-    }
-    fn set_mode(&mut self, _policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async { Ok(Applied::NextTurn) })
-    }
-    fn set_selection(
-        &mut self,
-        _selection: Selection,
-    ) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async { Ok(Applied::NextTurn) })
     }
     fn background_pending(&self) -> u32 {
         0
@@ -113,7 +93,7 @@ fn runner(engine: EngineKind, config: impl FnOnce(&mut RunnerConfig)) -> (TurnRu
         settings,
         Arc::new(move |output| kept.lock().unwrap().push(output)),
     );
-    (TurnRunner::new(core, Fake::new(engine)), seen)
+    (TurnRunner::new(core, Fake::new()), seen)
 }
 
 fn input(turn: &str, sender: &str, text: &str) -> TurnInput {
@@ -199,11 +179,8 @@ async fn someone_elses_message_waits_in_the_queue() {
 
 #[tokio::test]
 async fn an_engine_that_cannot_steer_queues_the_senders_message() {
-    let engine = EngineKind::Acp(AcpFlavor::Grok);
-    let mut session = Fake::new(engine);
-    session.caps.turns.supports_active_steering = false;
-    let settings = RunnerConfig::new(ThreadId::from("thread"), engine);
-    let runner = TurnRunner::new(RunnerCore::new(settings, Arc::new(|_| {})), session);
+    let (runner, _) = runner(EngineKind::AMP, |_| {});
+    runner.session().log.lock().unwrap().steer = Some(Err(SteerError::Unsupported));
     runner.send(input("t1", "ana", "hi"), "c1").await.unwrap();
     let queued = runner.send(input("t2", "ana", "more"), "c2").await;
     assert_eq!(queued, Ok(SendOutcome::Queue(QueueReason::NoSteering)));

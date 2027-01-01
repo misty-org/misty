@@ -282,10 +282,6 @@ impl State {
         self.turn.as_ref()?.record.native.turn_id.as_deref()
     }
 
-    pub fn has_request(&self, request: &RequestId) -> bool {
-        self.pending.contains_key(request)
-    }
-
     pub fn background_pending(&self) -> u32 {
         self.outlived.pending()
     }
@@ -750,7 +746,6 @@ impl State {
                     &mut turn.store,
                     &id,
                     now,
-                    "muse",
                 ));
             }
             return out;
@@ -805,7 +800,6 @@ impl State {
                 &mut turn.store,
                 &id,
                 now,
-                "muse",
             ));
             out.extend(self.helper_over(&id, now));
         }
@@ -1293,11 +1287,8 @@ impl State {
         AskContext {
             engine: EngineKind::MUSE,
             thread: self.thread.clone(),
-            channel: String::new(),
-            member: String::new(),
             kind: wanted.kind,
             rule: wanted.rule.clone(),
-            misty_tool: false,
         }
     }
 

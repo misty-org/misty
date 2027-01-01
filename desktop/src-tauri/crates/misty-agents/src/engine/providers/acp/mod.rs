@@ -16,23 +16,24 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{oneshot, watch};
 
 use crate::engine::approvals::may_steer_or_stop;
-use crate::engine::capabilities::{acp_mode_ids, Capabilities};
 use crate::engine::engine::{AcpFlavor, EngineKind};
 use crate::engine::gate::{GateVerdict, SharedGate};
 use crate::engine::harness::{
-    is_agent_command, AdapterError, Applied, EngineAdapter, EngineSession, ForkInput,
-    InterruptError, NativeSession, OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy,
-    Selection, Snapshot, SteerError, SteerInput, TurnInput,
+    is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
+    OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy, Snapshot, SteerError, SteerInput,
+    TurnInput,
 };
 use crate::engine::ids::{RequestId, TurnId};
 use crate::engine::items::Attachment;
+use crate::engine::line_writer::LineWriter;
+pub(crate) use crate::engine::lock;
 use crate::engine::modes::{self, ModeSupport, NativeMode};
 use crate::engine::output::{EngineOutput, McpReport, McpServerStatus, OutputSink};
-use crate::engine::transport::{ProcessControl, Spawner, Stdin};
+use crate::engine::transport::{ProcessControl, Spawner};
 use misty_core::clock::now_ms;
 
 use agent::{Chosen, Diary, Flavor, Opened};
@@ -49,12 +50,6 @@ pub const STEER_RPC_TIMEOUT: Duration = Duration::from_secs(5);
 const LOOK_EVERY: Duration = Duration::from_millis(500);
 
 pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
-
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
 
 #[derive(Clone)]
 pub struct AcpAdapter {
@@ -128,7 +123,6 @@ impl AcpAdapter {
             }
         }
         let (ended, _) = watch::channel(0u64);
-        let caps = Capabilities::for_engine(self.kind);
         let mut state = State::new(self.kind, self.flavor(), input.thread.clone(), native);
         state.set_folder(input.folder.clone());
         state.set_pictures(crate::engine::pictures::folder());
@@ -143,10 +137,8 @@ impl AcpAdapter {
             roots,
             write_roots,
             state: Mutex::new(state),
-            launch: Mutex::new(Launch {
-                open: input,
-                relaunch: false,
-            }),
+            launch: Mutex::new(input),
+            lines: LineWriter::new(self.kind.display_name()),
             proc: tokio::sync::Mutex::new(None),
             waiters: Mutex::new(HashMap::new()),
             prompt: Mutex::new(None),
@@ -160,51 +152,19 @@ impl AcpAdapter {
             steer_advertised: Mutex::new(false),
             next_id: AtomicU64::new(0),
             generation: AtomicU64::new(0),
-            caps: Mutex::new(caps),
             acp_modes: Mutex::new(Vec::new()),
             options: Mutex::new(Value::Null),
-            plan_on: Mutex::new(HashMap::new()),
             ended,
         });
-        AcpSession { shared, caps }
+        AcpSession { shared }
     }
-}
-
-impl EngineAdapter for AcpAdapter {
-    fn engine(&self) -> EngineKind {
-        self.kind
-    }
-
-    fn static_capabilities(&self) -> Capabilities {
-        Capabilities::for_engine(self.kind)
-    }
-
-    fn modes(&self, caps: &Capabilities, sandboxed: bool) -> ModeSupport {
-        modes::support(self.kind, caps, sandboxed, &[])
-    }
-
-    fn open_session<'a>(
-        &'a self,
-        input: OpenSession,
-        out: OutputSink,
-    ) -> BoxFuture<'a, Result<Box<dyn EngineSession>, AdapterError>> {
-        let session = self.open(input, out);
-        Box::pin(async move { Ok(Box::new(session) as Box<dyn EngineSession>) })
-    }
-}
-
-pub(crate) struct Launch {
-    pub(crate) open: OpenSession,
-    pub(crate) relaunch: bool,
 }
 
 pub(crate) struct Proc {
-    stdin: Option<Stdin>,
     control: Arc<dyn ProcessControl>,
     generation: u64,
     reader: tokio::task::JoinHandle<()>,
     session: String,
-    native: Option<NativeMode>,
 }
 
 pub(crate) type Waiter = oneshot::Sender<Result<Value, rpc::RpcError>>;
@@ -225,7 +185,8 @@ pub struct Shared {
     pub(crate) roots: Vec<PathBuf>,
     pub(crate) write_roots: Vec<PathBuf>,
     pub(crate) state: Mutex<State>,
-    pub(crate) launch: Mutex<Launch>,
+    pub(crate) launch: Mutex<OpenSession>,
+    pub(crate) lines: LineWriter,
     pub(crate) proc: tokio::sync::Mutex<Option<Proc>>,
     pub(crate) waiters: Mutex<HashMap<String, Waiter>>,
     pub(crate) prompt: Mutex<Option<String>>,
@@ -242,10 +203,8 @@ pub struct Shared {
     pub(crate) steer_advertised: Mutex<bool>,
     pub(crate) next_id: AtomicU64,
     pub(crate) generation: AtomicU64,
-    pub(crate) caps: Mutex<Capabilities>,
     pub(crate) acp_modes: Mutex<Vec<String>>,
     pub(crate) options: Mutex<Value>,
-    pub(crate) plan_on: Mutex<HashMap<String, bool>>,
     pub(crate) ended: watch::Sender<u64>,
 }
 
@@ -272,23 +231,6 @@ impl Shared {
         change(&mut lock(&self.state))
     }
 
-    pub(crate) async fn write_line(&self, line: String) -> Result<(), String> {
-        let mut proc = self.proc.lock().await;
-        let stdin = proc
-            .as_mut()
-            .and_then(|proc| proc.stdin.as_mut())
-            .ok_or_else(|| "the engine is not running".to_owned())?;
-        stdin
-            .write_all(line.as_bytes())
-            .await
-            .map_err(|error| error.to_string())?;
-        stdin
-            .write_all(b"\n")
-            .await
-            .map_err(|error| error.to_string())?;
-        stdin.flush().await.map_err(|error| error.to_string())
-    }
-
     pub(crate) fn next_id(&self) -> u64 {
         self.next_id.fetch_add(1, Ordering::SeqCst) + 1
     }
@@ -302,7 +244,7 @@ impl Shared {
         let id = self.next_id();
         let (send, receive) = oneshot::channel();
         lock(&self.waiters).insert(id.to_string(), send);
-        if let Err(error) = self.write_line(rpc::request(id, method, params)).await {
+        if let Err(error) = self.lines.send(rpc::request(id, method, params)).await {
             lock(&self.waiters).remove(&id.to_string());
             return Err(AdapterError::Transport(error));
         }
@@ -321,7 +263,7 @@ impl Shared {
     }
 
     pub(crate) async fn notify(&self, method: &str, params: Value) -> Result<(), String> {
-        self.write_line(rpc::notification(method, params)).await
+        self.lines.send(rpc::notification(method, params)).await
     }
 }
 
@@ -330,12 +272,7 @@ pub(crate) fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
     for effect in effects {
         match effect {
             Effect::Out(output) => outputs.push(output),
-            Effect::Write(line) => {
-                let shared = Arc::clone(shared);
-                tokio::spawn(async move {
-                    let _ = shared.write_line(line).await;
-                });
-            }
+            Effect::Write(line) => drop(shared.lines.send(line)),
             Effect::Gate { native, ask } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
@@ -362,10 +299,7 @@ pub(crate) fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
                     Ok(result) => rpc::result(&id, result),
                     Err(message) => rpc::error(&id, rpc::INVALID_PARAMS, &message),
                 };
-                let shared = Arc::clone(shared);
-                tokio::spawn(async move {
-                    let _ = shared.write_line(line).await;
-                });
+                drop(shared.lines.send(line));
             }
         }
     }
@@ -422,8 +356,8 @@ fn by_mode(shared: &Shared, call: &Value, verdict: GateVerdict) -> GateVerdict {
     }
     let (policy, boxed) = {
         let launch = lock(&shared.launch);
-        let boxed = shared.flavor.is_boxed(&launch.open.args);
-        (launch.open.policy.clone(), boxed)
+        let boxed = shared.flavor.is_boxed(&launch.args);
+        (launch.policy.clone(), boxed)
     };
     let mode = if boxed {
         policy.mode()
@@ -440,7 +374,7 @@ fn write_passes(shared: &Shared, params: &Value) -> bool {
     if params["path"].as_str().is_some_and(own_note) {
         return true;
     }
-    let policy = lock(&shared.launch).open.policy.clone();
+    let policy = lock(&shared.launch).policy.clone();
     match support_of(shared, &policy).resolve(Some(policy.mode())) {
         modes::MistyMode::FullAccess => true,
         // `MistyMode::Auto` routes file writes through `MistyGate` so `auto_judge::evaluate`,
@@ -569,6 +503,7 @@ async fn read_output(
         match proc.as_ref() {
             Some(kept) if kept.generation == generation => {
                 *proc = None;
+                shared.lines.close();
                 true
             }
             Some(_) => false,
@@ -587,9 +522,8 @@ async fn read_output(
 }
 
 fn support_of(shared: &Shared, policy: &RuntimePolicy) -> ModeSupport {
-    let caps = *lock(&shared.caps);
     let acp_modes = lock(&shared.acp_modes).clone();
-    modes::support(shared.kind, &caps, policy.sandboxed, &acp_modes)
+    modes::support(shared.kind, policy.sandboxed, &acp_modes)
 }
 
 fn native_mode(shared: &Shared, policy: &RuntimePolicy) -> Option<NativeMode> {
@@ -629,6 +563,15 @@ pub(crate) fn choices_of(result: &Value) -> (Option<String>, Option<String>) {
     (model, effort)
 }
 
+fn acp_mode_ids(session: &Value) -> Vec<String> {
+    session["modes"]["availableModes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|mode| mode["id"].as_str().map(str::to_owned))
+        .collect()
+}
+
 /// Opens the last session again, or a new one when that isn't possible.
 pub(crate) async fn attach_session(
     shared: &Arc<Shared>,
@@ -638,8 +581,7 @@ pub(crate) async fn attach_session(
     known: Option<String>,
 ) -> Result<(String, Value, bool), AdapterError> {
     let cwd = open.folder.to_string_lossy().into_owned();
-    let can_resume = lock(&shared.caps).turns.supports_native_resume;
-    if let Some(session) = known.filter(|_| can_resume) {
+    if let Some(session) = known.filter(|_| can_resume(agent)) {
         let params = json!({ "sessionId": session, "cwd": cwd, "mcpServers": servers.clone() });
         shared.state(|state| state.set_loading(true));
         let loaded = shared
@@ -748,36 +690,24 @@ pub(crate) async fn settle_session(opened: Opened<'_>) -> Result<Chosen, Adapter
     Ok((model, effort))
 }
 
-/// Changes the mode of a running session the ordinary way. `false` when it has to be started again for that.
-pub(crate) async fn switch_session_mode(
-    shared: &Arc<Shared>,
-    session: &str,
-    before: Option<&NativeMode>,
-    after: Option<&NativeMode>,
-) -> Result<bool, AdapterError> {
-    Ok(match (before, after) {
-        (
-            _,
-            Some(NativeMode::Acp {
-                mode_id: Some(mode),
-            }),
-        ) if lock(&shared.acp_modes).iter().any(|id| id == mode) => shared
-            .call(
-                "session/set_mode",
-                json!({ "sessionId": session, "modeId": mode }),
-                CALL_TIMEOUT,
-            )
-            .await
-            .is_ok(),
-        (
-            Some(NativeMode::Asking { asks: was, .. }),
-            Some(NativeMode::Asking {
-                asks: now,
-                value: Some(value),
-            }),
-        ) if was == now => consent::apply(shared, session, value).await.is_ok(),
-        _ => false,
-    })
+/// Agents say what they can do with `true` or with an object of their own.
+fn advertised(value: &Value) -> bool {
+    !value.is_null() && value != &Value::Bool(false)
+}
+
+fn can_resume(agent: &Value) -> bool {
+    let agent = &agent["agentCapabilities"];
+    agent["loadSession"] == true || advertised(&agent["sessionCapabilities"]["resume"])
+}
+
+fn can_steer(agent: &Value) -> bool {
+    let agent = &agent["agentCapabilities"];
+    advertised(&agent["sessionCapabilities"]["steer"])
+        || advertised(&agent["promptCapabilities"]["steer"])
+}
+
+pub(crate) fn takes_images(agent: &Value) -> bool {
+    agent["agentCapabilities"]["promptCapabilities"]["image"] == true
 }
 
 /// How to open an old session, for an agent that would rather resume than load it.
@@ -791,24 +721,10 @@ pub(crate) fn resumes_first(agent: &Value) -> &'static str {
 
 async fn ensure_process(shared: &Arc<Shared>) -> Result<String, AdapterError> {
     let mut proc = shared.proc.lock().await;
-    let relaunch = lock(&shared.launch).relaunch;
-    if let Some(running) = proc.as_ref().filter(|_| !relaunch) {
+    if let Some(running) = proc.as_ref() {
         return Ok(running.session.clone());
     }
-    if let Some(old) = proc.take() {
-        drop(old.stdin);
-        if tokio::time::timeout(CLOSE_TIMEOUT, old.control.wait())
-            .await
-            .is_err()
-        {
-            old.control.kill().await;
-        }
-    }
-    let open = {
-        let mut launch = lock(&shared.launch);
-        launch.relaunch = false;
-        launch.open.clone()
-    };
+    let open = lock(&shared.launch).clone();
     shared.flavor.check(&open)?;
     let native = native_mode(shared, &open.policy);
     let spec = shared.flavor.command(&open, native.as_ref());
@@ -824,6 +740,7 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<String, AdapterError> {
     *lock(&shared.steer_rpc_supported) = None;
     *lock(&shared.steer_advertised) = false;
     shared.cancel_steer_pause();
+    shared.lines.open(spawned.stdin);
     let reader = tokio::spawn(read_output(
         Arc::clone(shared),
         spawned.stdout,
@@ -831,12 +748,10 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<String, AdapterError> {
         generation,
     ));
     *proc = Some(Proc {
-        stdin: Some(spawned.stdin),
         control: Arc::clone(&spawned.control),
         generation,
         reader,
         session: String::new(),
-        native: native.clone(),
     });
     drop(proc);
     let opened = handshake(shared, &open, native.as_ref()).await;
@@ -895,9 +810,8 @@ async fn handshake(
         .call("initialize", shared.flavor.initialize(), INITIALIZE_TIMEOUT)
         .await?;
     let agent = shared.flavor.introduced(&initialized);
-    lock(&shared.caps).apply_acp_initialize(&agent);
     *lock(&shared.agent) = agent.clone();
-    *lock(&shared.steer_advertised) = shared.flavor.advertises_steer(&agent);
+    *lock(&shared.steer_advertised) = can_steer(&agent);
     let mcp_report = mcp_report_for(open, &agent);
     let servers = client_policy::mcp_servers(&open.mcp, &agent);
     let known = shared.state(|state| state.native_session().map(str::to_owned));
@@ -905,17 +819,10 @@ async fn handshake(
         .flavor
         .attach(shared, open, &agent, servers, known)
         .await?;
-    {
-        let mut caps = lock(&shared.caps);
-        if !loaded || !result["modes"].is_null() || !result["configOptions"].is_null() {
-            caps.apply_acp_session(&result);
-        }
-        shared.flavor.restrict(&mut caps, &agent);
-        *lock(&shared.options) = result["configOptions"].clone();
-        let ids = acp_mode_ids(&result);
-        if !ids.is_empty() {
-            *lock(&shared.acp_modes) = ids;
-        }
+    *lock(&shared.options) = result["configOptions"].clone();
+    let ids = acp_mode_ids(&result);
+    if !ids.is_empty() {
+        *lock(&shared.acp_modes) = ids;
     }
     let native = native_mode(shared, &open.policy).or(native.cloned());
     let opened = Opened {
@@ -933,35 +840,28 @@ async fn handshake(
     Ok(session)
 }
 
+/// A picture as part of a message. Nothing for another file, or one that isn't loaded.
+pub(crate) fn image_block(file: &Attachment) -> Option<Value> {
+    let (mime, data) = (file.mime.as_deref()?, file.data.as_deref()?);
+    mime.starts_with("image/")
+        .then(|| json!({ "type": "image", "data": data, "mimeType": mime }))
+}
+
 pub(crate) fn prompt_blocks(text: &str, attachments: &[Attachment]) -> Vec<Value> {
     let mut blocks = vec![json!({ "type": "text", "text": text })];
-    for attachment in attachments {
-        let (Some(mime), Some(data)) = (attachment.mime.as_deref(), attachment.data.as_deref())
-        else {
-            continue;
-        };
-        if mime.starts_with("image/") {
-            blocks.push(json!({ "type": "image", "data": data, "mimeType": mime }));
-        }
-    }
+    blocks.extend(attachments.iter().filter_map(image_block));
     blocks
 }
 
 /// A message for an agent that works, with files it can't take named in the text.
 pub(crate) fn ordinary_steer_blocks(shared: &Shared, input: &SteerInput) -> Vec<Value> {
-    let accepts_images = lock(&shared.caps).tools.accepts_images;
+    let accepts_images = takes_images(&lock(&shared.agent));
     let mut blocks = vec![json!({ "type": "text", "text": input.text })];
     let mut file_notes = Vec::new();
     for attachment in &input.attachments {
-        if accepts_images {
-            if let (Some(mime), Some(data)) =
-                (attachment.mime.as_deref(), attachment.data.as_deref())
-            {
-                if mime.starts_with("image/") {
-                    blocks.push(json!({ "type": "image", "data": data, "mimeType": mime }));
-                    continue;
-                }
-            }
+        if let Some(image) = image_block(attachment).filter(|_| accepts_images) {
+            blocks.push(image);
+            continue;
         }
         let reference = attachment
             .path
@@ -990,7 +890,6 @@ pub(crate) fn ordinary_steer_blocks(shared: &Shared, input: &SteerInput) -> Vec<
 #[derive(Clone)]
 pub struct AcpSession {
     shared: Arc<Shared>,
-    caps: Capabilities,
 }
 
 impl AcpSession {
@@ -1003,51 +902,17 @@ impl AcpSession {
         self.shared.state(|state| state.turn_open().cloned())
     }
 
-    pub fn has_request(&self, request: &RequestId) -> bool {
-        self.shared.state(|state| state.has_request(request))
-    }
-
-    #[cfg(test)]
-    pub(crate) fn live_capabilities(&self) -> Capabilities {
-        *lock(&self.shared.caps)
-    }
-
     pub async fn running(&self) -> bool {
         self.shared.proc.lock().await.is_some()
     }
 
-    pub async fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: &str,
-    ) -> Result<(), AdapterError> {
-        let effects = self
-            .shared
-            .state(|state| state.answer(&request, answer, by, now_ms()))
-            .map_err(|_| AdapterError::UnknownRequest(request))?;
-        let mut writes = Vec::new();
-        let mut rest = Vec::new();
-        for effect in effects {
-            match effect {
-                Effect::Write(line) => writes.push(line),
-                other => rest.push(other),
-            }
-        }
-        for line in writes {
-            self.shared
-                .write_line(line)
-                .await
-                .map_err(AdapterError::Transport)?;
-        }
-        run_effects(&self.shared, rest);
-        Ok(())
-    }
-
     async fn shut(&self) {
-        let proc = self.shared.proc.lock().await.take();
+        let proc = {
+            let mut proc = self.shared.proc.lock().await;
+            self.shared.lines.close();
+            proc.take()
+        };
         if let Some(proc) = proc {
-            drop(proc.stdin);
             let reader = proc.reader;
             tokio::pin!(reader);
             if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)
@@ -1073,7 +938,7 @@ impl AcpSession {
         if agent.takes_message(&self.shared, &session, input) {
             return Ok(());
         }
-        let env = lock(&self.shared.launch).open.env.clone();
+        let env = lock(&self.shared.launch).env.clone();
         *lock(&self.shared.diary) = agent.diary(&env, &session);
         let mut blocks = prompt_blocks(&input.text, &input.attachments);
         agent.prepare_prompt(&self.shared, input, &mut blocks)?;
@@ -1082,7 +947,8 @@ impl AcpSession {
         let params = json!({ "sessionId": session, "prompt": blocks });
         if let Err(error) = self
             .shared
-            .write_line(rpc::request(id, "session/prompt", params))
+            .lines
+            .send(rpc::request(id, "session/prompt", params))
             .await
         {
             lock(&self.shared.prompt).take();
@@ -1093,10 +959,6 @@ impl AcpSession {
 }
 
 impl EngineSession for AcpSession {
-    fn capabilities(&self) -> &Capabilities {
-        &self.caps
-    }
-
     fn start_turn(&mut self, input: TurnInput) -> BoxFuture<'_, Result<(), AdapterError>> {
         Box::pin(async move {
             if self.open_turn().is_some() {
@@ -1185,10 +1047,8 @@ impl EngineSession for AcpSession {
             let try_native = {
                 let advertised = *lock(&self.shared.steer_advertised);
                 let cached = *lock(&self.shared.steer_rpc_supported);
-                let attachments_ok = input.attachments.is_empty()
-                    || lock(&self.shared.caps)
-                        .turns
-                        .active_steering_accepts_attachments;
+                let attachments_ok =
+                    input.attachments.is_empty() || takes_images(&lock(&self.shared.agent));
                 (advertised || self.shared.flavor.prefers_native_steer_rpc())
                     && cached != Some(false)
                     && attachments_ok
@@ -1290,7 +1150,8 @@ impl EngineSession for AcpSession {
             let params = json!({ "sessionId": active_session, "prompt": blocks });
             if let Err(error) = self
                 .shared
-                .write_line(rpc::request(id, "session/prompt", params))
+                .lines
+                .send(rpc::request(id, "session/prompt", params))
                 .await
             {
                 lock(&self.shared.prompt).take();
@@ -1345,29 +1206,45 @@ impl EngineSession for AcpSession {
         Box::pin(async move {
             self.shared.state(|state| state.set_stop(Stop::Force));
             self.shared.cancel_steer_pause();
-            let control = self
-                .shared
-                .proc
-                .lock()
-                .await
-                .as_ref()
-                .map(|proc| Arc::clone(&proc.control));
+            let control = {
+                let proc = self.shared.proc.lock().await;
+                self.shared.lines.abandon();
+                proc.as_ref().map(|proc| Arc::clone(&proc.control))
+            };
             if let Some(control) = control {
                 control.kill().await;
             }
         })
     }
 
-    fn answer(
-        &mut self,
+    fn answer_by<'a>(
+        &'a self,
         request: RequestId,
         answer: RequestAnswer,
-    ) -> BoxFuture<'_, Result<(), AdapterError>> {
+        by: &'a str,
+    ) -> BoxFuture<'a, Result<(), AdapterError>> {
         Box::pin(async move {
-            let by = self
+            let effects = self
                 .shared
-                .state(|state| state.turn_sender().unwrap_or("").to_owned());
-            self.answer_by(request, answer, &by).await
+                .state(|state| state.answer(&request, answer, by, now_ms()))
+                .map_err(|_| AdapterError::UnknownRequest(request))?;
+            let mut writes = Vec::new();
+            let mut rest = Vec::new();
+            for effect in effects {
+                match effect {
+                    Effect::Write(line) => writes.push(line),
+                    other => rest.push(other),
+                }
+            }
+            for line in writes {
+                self.shared
+                    .lines
+                    .send(line)
+                    .await
+                    .map_err(AdapterError::Transport)?;
+            }
+            run_effects(&self.shared, rest);
+            Ok(())
         })
     }
 
@@ -1384,7 +1261,7 @@ impl EngineSession for AcpSession {
                     self.shut().await;
                     let (thread, folder) = {
                         let launch = lock(&self.shared.launch);
-                        (launch.open.thread.clone(), launch.open.folder.clone())
+                        (launch.thread.clone(), launch.folder.clone())
                     };
                     let (kind, flavor) = (self.shared.kind, self.shared.flavor);
                     self.shared.state(|state| {
@@ -1407,65 +1284,6 @@ impl EngineSession for AcpSession {
 
     fn fork(&mut self, _input: ForkInput) -> BoxFuture<'_, Result<NativeSession, AdapterError>> {
         Box::pin(async { Err(AdapterError::Unsupported("fork a thread")) })
-    }
-
-    fn read_snapshot(&mut self) -> BoxFuture<'_, Result<Snapshot, AdapterError>> {
-        Box::pin(async { Err(AdapterError::Unsupported("read its conversation")) })
-    }
-
-    fn set_mode(&mut self, policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            self.shared.flavor.check_mode(&policy)?;
-            let before = {
-                let launch = lock(&self.shared.launch);
-                native_mode(&self.shared, &launch.open.policy)
-            };
-            lock(&self.shared.launch).open.policy = policy.clone();
-            let after = native_mode(&self.shared, &policy);
-            if before == after {
-                return Ok(Applied::Now);
-            }
-            let session = self
-                .shared
-                .proc
-                .lock()
-                .await
-                .as_ref()
-                .map(|proc| proc.session.clone())
-                .filter(|session| !session.is_empty());
-            let Some(session) = session else {
-                return Ok(Applied::NextTurn);
-            };
-            let live = self
-                .shared
-                .flavor
-                .switch_mode(&self.shared, &session, before.as_ref(), after.as_ref())
-                .await?;
-            if live {
-                if let Some(proc) = self.shared.proc.lock().await.as_mut() {
-                    proc.native = after;
-                }
-                Ok(Applied::Now)
-            } else {
-                lock(&self.shared.launch).relaunch = true;
-                Ok(Applied::NextTurn)
-            }
-        })
-    }
-
-    fn set_selection(
-        &mut self,
-        selection: Selection,
-    ) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            self.shared.flavor.check_selection(&selection)?;
-            let mut launch = lock(&self.shared.launch);
-            if launch.open.selection != selection {
-                launch.open.selection = selection;
-                launch.relaunch = true;
-            }
-            Ok(Applied::NextTurn)
-        })
     }
 
     fn background_pending(&self) -> u32 {

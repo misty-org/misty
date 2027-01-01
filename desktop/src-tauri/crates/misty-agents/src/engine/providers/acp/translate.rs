@@ -812,7 +812,6 @@ impl State {
             &mut turn.store,
             &id,
             now,
-            "acp",
         ));
         out
     }
@@ -1159,23 +1158,11 @@ impl State {
     }
 
     fn session_state(&mut self, update: &Value) -> Vec<EngineOutput> {
+        let (model, effort) = super::choices_of(update);
         let mut changed = false;
-        for option in update["configOptions"].as_array().into_iter().flatten() {
-            let Some(value) = option["currentValue"].as_str().filter(|v| !v.is_empty()) else {
-                continue;
-            };
-            let id = option["id"].as_str().unwrap_or("");
-            let category = option["category"].as_str().unwrap_or("");
-            let slot = match (category, id) {
-                ("model", _) | (_, "model") => &mut self.model,
-                ("thought_level", _) | (_, "reasoning_effort" | "effort" | "thought_level") => {
-                    &mut self.effort
-                }
-                _ => continue,
-            };
-            let value = Some(value.to_owned());
-            if *slot != value {
-                *slot = value;
+        for (slot, told) in [(&mut self.model, model), (&mut self.effort, effort)] {
+            if told.is_some() && *slot != told {
+                *slot = told;
                 changed = true;
             }
         }
@@ -1400,11 +1387,8 @@ impl State {
         AskContext {
             engine: self.engine,
             thread: self.thread.clone(),
-            channel: String::new(),
-            member: String::new(),
             kind,
             rule,
-            misty_tool: false,
         }
     }
 

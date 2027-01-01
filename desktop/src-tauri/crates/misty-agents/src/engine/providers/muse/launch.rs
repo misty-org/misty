@@ -7,7 +7,6 @@ use std::sync::{Mutex, PoisonError};
 use misty_core::clock::now_ms;
 use serde_json::{json, Map, Value};
 
-use crate::engine::capabilities::Capabilities;
 use crate::engine::engine::EngineKind;
 use crate::engine::harness::{OpenSession, Provider, RuntimePolicy};
 use crate::engine::items::Attachment;
@@ -42,8 +41,7 @@ pub const UNASKED: Asks = Asks {
 };
 
 pub fn mode_of(policy: &RuntimePolicy) -> MistyMode {
-    let caps = Capabilities::for_engine(EngineKind::MUSE);
-    modes::support(EngineKind::MUSE, &caps, policy.sandboxed, &[]).resolve(Some(policy.mode()))
+    modes::support(EngineKind::MUSE, policy.sandboxed, &[]).resolve(Some(policy.mode()))
 }
 
 pub fn asks(policy: &RuntimePolicy) -> Asks {

@@ -5,7 +5,7 @@ use serde_json::Value;
 use crate::engine::output::{Failure, FailureClass, Retry};
 use crate::engine::providers::acp::agent::Agent;
 use crate::engine::providers::acp::consent::Setting;
-use crate::engine::providers::acp::dialect::{told, Dialect};
+use crate::engine::providers::acp::dialect::{Dialect, Plain};
 use crate::engine::providers::acp::rpc::RpcError;
 
 use crate::engine::providers::acp::dialect::{text, Told};
@@ -58,12 +58,7 @@ impl Dialect for Attempts {
         if method == RETRYING {
             return vec![self.retrying(params)];
         }
-        let read = told(method, params).map(|(session, update)| Told::Update {
-            session,
-            routed: false,
-            update,
-        });
-        read.into_iter().collect()
+        Plain.read(method, params)
     }
 }
 

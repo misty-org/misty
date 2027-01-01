@@ -62,13 +62,7 @@ pub struct Card {
     pub kind: Option<RequestKind>,
 }
 
-/// The text in a field, if there is any.
-pub fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
-    value[key]
-        .as_str()
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-}
+pub(crate) use crate::engine::text;
 
 pub fn has_ended(update: &Value) -> bool {
     matches!(

@@ -1,37 +1,38 @@
-//! Dedicated JSON-line / stream-json wire adapter for CLIs that don't speak ACP natively
-//! (e.g., `cursor-agent --print --output-format stream-json`, `pi --mode rpc`, or custom JSONL tools).
+//! Agents that speak lines of JSON of their own instead of ACP: Pi, which stays open between turns,
+//! and Amp, which starts anew for each one.
 
 pub mod translate;
 
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{oneshot, watch};
 
-use crate::engine::capabilities::Capabilities;
-use crate::engine::engine::{AcpFlavor, EngineKind};
+use crate::engine::engine::EngineKind;
 use crate::engine::gate::{AskEverything, GateVerdict, SharedGate};
 use crate::engine::harness::{
-    AdapterError, Applied, EngineAdapter, EngineSession, ForkInput, InterruptError, NativeSession,
-    OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy, Selection, Snapshot, SteerError,
-    SteerInput, TurnInput,
+    AdapterError, EngineSession, ForkInput, InterruptError, NativeSession, OpenSession,
+    RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
 };
 use crate::engine::ids::{RequestId, TurnId};
 use crate::engine::items::Attachment;
-use crate::engine::modes::{self, ModeSupport};
+use crate::engine::line_writer::LineWriter;
+use crate::engine::lock;
+use crate::engine::modes;
 use crate::engine::output::{EngineOutput, OutputSink};
-use crate::engine::providers::{acp::client_policy, pi};
-use crate::engine::transport::{CommandSpec, ProcessControl, Spawner, Stdin};
+use crate::engine::pictures;
+use crate::engine::providers::acp::{client_policy, image_block};
+use crate::engine::providers::pi;
+use crate::engine::transport::{CommandSpec, ProcessControl, Spawner};
 use misty_core::clock::now_ms;
 
-pub use translate::JsonlProtocol;
 use translate::State;
 
 pub const INTERRUPT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -41,16 +42,9 @@ const CLEAR_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 #[derive(Clone)]
 pub struct JsonlAdapter {
     kind: EngineKind,
-    protocol: JsonlProtocol,
     spawner: Arc<dyn Spawner>,
     observer: Option<Observer>,
     interrupt_timeout: Duration,
@@ -59,10 +53,9 @@ pub struct JsonlAdapter {
 }
 
 impl JsonlAdapter {
-    pub fn new(kind: EngineKind, protocol: JsonlProtocol, spawner: Arc<dyn Spawner>) -> Self {
+    pub fn new(kind: EngineKind, spawner: Arc<dyn Spawner>) -> Self {
         Self {
             kind,
-            protocol,
             spawner,
             observer: None,
             interrupt_timeout: INTERRUPT_TIMEOUT,
@@ -97,12 +90,10 @@ impl JsonlAdapter {
         let mut roots = write_roots.clone();
         roots.extend(input.extra_dirs.iter().map(|dir| input.folder.join(dir)));
         let (ended, _) = watch::channel(0u64);
-        let caps = Capabilities::for_engine(self.kind);
-        let state = State::new(self.kind, self.protocol, input.thread.clone(), native)
-            .with_pictures(pictures_folder());
+        let state =
+            State::new(self.kind, input.thread.clone(), native).with_pictures(pictures::folder());
         let shared = Arc::new(Shared {
             kind: self.kind,
-            protocol: self.protocol,
             out,
             spawner: Arc::clone(&self.spawner),
             observer: self.observer.clone(),
@@ -113,44 +104,16 @@ impl JsonlAdapter {
             roots,
             write_roots,
             waiters: Mutex::new(HashMap::new()),
-            relaunch: AtomicBool::new(false),
+            lines: LineWriter::new(self.kind.display_name()),
             steers: AtomicU64::new(0),
             proc: tokio::sync::Mutex::new(None),
             ended,
         });
-        JsonlSession { shared, caps }
-    }
-}
-
-impl EngineAdapter for JsonlAdapter {
-    fn engine(&self) -> EngineKind {
-        self.kind
-    }
-
-    fn static_capabilities(&self) -> Capabilities {
-        Capabilities::for_engine(self.kind)
-    }
-
-    fn modes(&self, caps: &Capabilities, sandboxed: bool) -> ModeSupport {
-        modes::support(self.kind, caps, sandboxed, &[])
-    }
-
-    fn needs_own_turn(&self, _text: &str) -> bool {
-        false
-    }
-
-    fn open_session<'a>(
-        &'a self,
-        input: OpenSession,
-        out: OutputSink,
-    ) -> BoxFuture<'a, Result<Box<dyn EngineSession>, AdapterError>> {
-        let session = self.open(input, out);
-        Box::pin(async move { Ok(Box::new(session) as Box<dyn EngineSession>) })
+        JsonlSession { shared }
     }
 }
 
 struct Proc {
-    stdin: Option<Stdin>,
     control: Arc<dyn ProcessControl>,
     reader: tokio::task::JoinHandle<()>,
     /// Holds Pi's extension for as long as Pi runs.
@@ -159,7 +122,6 @@ struct Proc {
 
 struct Shared {
     kind: EngineKind,
-    protocol: JsonlProtocol,
     out: OutputSink,
     spawner: Arc<dyn Spawner>,
     observer: Option<Observer>,
@@ -170,7 +132,7 @@ struct Shared {
     roots: Vec<PathBuf>,
     write_roots: Vec<PathBuf>,
     waiters: Mutex<HashMap<String, oneshot::Sender<Value>>>,
-    relaunch: AtomicBool,
+    lines: LineWriter,
     steers: AtomicU64,
     proc: tokio::sync::Mutex<Option<Proc>>,
     ended: watch::Sender<u64>,
@@ -193,21 +155,9 @@ impl Shared {
         change(&mut lock(&self.state))
     }
 
-    async fn write_line(&self, line: &str) -> Result<(), String> {
-        let mut proc = self.proc.lock().await;
-        let stdin = proc
-            .as_mut()
-            .and_then(|proc| proc.stdin.as_mut())
-            .ok_or_else(|| "the engine is not running".to_owned())?;
-        stdin
-            .write_all(line.as_bytes())
-            .await
-            .map_err(|error| error.to_string())?;
-        stdin
-            .write_all(b"\n")
-            .await
-            .map_err(|error| error.to_string())?;
-        stdin.flush().await.map_err(|error| error.to_string())
+    /// Pi stays open between turns and takes commands. Amp gets its prompt and ends.
+    fn stays(&self) -> bool {
+        self.kind == EngineKind::PI
     }
 
     /// Sends Pi a command and waits for its answer.
@@ -221,7 +171,7 @@ impl Shared {
         command["id"] = json!(id);
         let (send, receive) = oneshot::channel();
         lock(&self.waiters).insert(id.clone(), send);
-        if let Err(error) = self.write_line(&command.to_string()).await {
+        if let Err(error) = self.lines.send(&command).await {
             lock(&self.waiters).remove(&id);
             return Err(AdapterError::Transport(error));
         }
@@ -244,8 +194,7 @@ impl Shared {
             return verdict;
         }
         let policy = lock(&self.launch).policy.clone();
-        let caps = Capabilities::for_engine(self.kind);
-        let support = modes::support(self.kind, &caps, policy.sandboxed, &[]);
+        let support = modes::support(self.kind, policy.sandboxed, &[]);
         let mode = support.resolve(Some(policy.mode()));
         match client_policy::verdict(call, &self.roots, false) {
             GateVerdict::Allow => GateVerdict::Allow,
@@ -259,12 +208,7 @@ fn run_pi(shared: &Arc<Shared>, effects: Vec<pi::Effect>) {
     for effect in effects {
         match effect {
             pi::Effect::Out(output) => outputs.push(output),
-            pi::Effect::Write(line) => {
-                let shared = Arc::clone(shared);
-                tokio::spawn(async move {
-                    let _ = shared.write_line(&line).await;
-                });
-            }
+            pi::Effect::Write(line) => drop(shared.lines.send(line)),
             pi::Effect::Gate { native, ask } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
@@ -303,12 +247,12 @@ fn run_pi(shared: &Arc<Shared>, effects: Vec<pi::Effect>) {
 
 async fn clear_pi_queue(shared: &Arc<Shared>) {
     let clear = json!({ "id": "misty-clear_queue", "type": "clear_queue" });
-    let _ = shared.write_line(&clear.to_string()).await;
+    let _ = shared.lines.send(clear).await;
 }
 
 async fn abort_pi(shared: &Arc<Shared>) {
     for line in shared.state(State::pi_let_go) {
-        let _ = shared.write_line(&line).await;
+        let _ = shared.lines.send(line).await;
     }
     // A message Pi hasn't read would start another run after the stop.
     let clear = shared.ask_pi("clear_queue");
@@ -316,9 +260,7 @@ async fn abort_pi(shared: &Arc<Shared>) {
         let outputs = shared.state(|state| state.pi_unread(&left, now_ms()));
         shared.emit(outputs);
     }
-    let _ = shared
-        .write_line(&json!({ "type": "abort" }).to_string())
-        .await;
+    let _ = shared.lines.send(json!({ "type": "abort" })).await;
 }
 
 #[allow(
@@ -333,131 +275,71 @@ fn write_extension() -> std::io::Result<(tempfile::TempDir, PathBuf)> {
 }
 
 fn pi_images(attachments: &[Attachment]) -> Vec<Value> {
-    attachments
-        .iter()
-        .filter_map(|file| Some((file.mime.as_deref()?, file.data.as_deref()?)))
-        .filter(|(mime, _)| mime.starts_with("image/"))
-        .map(|(mime, data)| json!({ "type": "image", "data": data, "mimeType": mime }))
-        .collect()
-}
-
-/// The folder of step pictures Misty's windows may show.
-fn pictures_folder() -> Option<PathBuf> {
-    misty_core::files::paths::misty_shared_dir("engines").map(|home| home.join("step-pictures"))
-}
-
-fn push_if_missing(args: &mut Vec<OsString>, flag: &str) {
-    let os = OsString::from(flag);
-    if !args.contains(&os) {
-        args.push(os);
-    }
+    attachments.iter().filter_map(image_block).collect()
 }
 
 pub fn build_command(
     kind: EngineKind,
-    protocol: JsonlProtocol,
     open: &OpenSession,
     native_session: Option<&str>,
-    prompt: Option<&str>,
 ) -> CommandSpec {
-    let mut args = Vec::new();
-    match protocol {
-        JsonlProtocol::StreamJson => {
-            if kind == EngineKind::Acp(AcpFlavor::Amp) {
-                if let Some(session_id) = native_session.filter(|s| !s.is_empty()) {
-                    args.push(OsString::from("threads"));
-                    args.push(OsString::from("continue"));
-                    args.push(OsString::from(session_id));
-                }
-                args.push(OsString::from("--execute"));
-                args.push(OsString::from("--stream-json"));
-                if open.policy.mode() == modes::MistyMode::FullAccess {
-                    args.push(OsString::from("--dangerously-allow-all"));
-                }
-                if let Some(model) = open
-                    .selection
-                    .model
-                    .as_deref()
-                    .filter(|m| !m.is_empty() && *m != "default")
-                {
-                    args.push(OsString::from("--mode"));
-                    args.push(OsString::from(model));
-                }
-                for extra in &open.args {
-                    push_if_missing(&mut args, &extra.to_string_lossy());
-                }
-                if let Some(text) = prompt {
-                    args.push(OsString::from("--"));
-                    args.push(OsString::from(text));
-                }
-            } else {
-                if kind == EngineKind::Acp(AcpFlavor::Cursor) {
-                    args.push(OsString::from("--print"));
-                    args.push(OsString::from("--output-format"));
-                    args.push(OsString::from("stream-json"));
-                    if open.policy.mode() == modes::MistyMode::FullAccess {
-                        args.push(OsString::from("--force"));
-                    }
-                } else {
-                    args.push(OsString::from("--output-format"));
-                    args.push(OsString::from("stream-json"));
-                }
-                if let Some(model) = open.selection.model.as_deref() {
-                    args.push(OsString::from("--model"));
-                    args.push(OsString::from(model));
-                }
-                if let Some(session_id) = native_session.filter(|s| !s.is_empty()) {
-                    args.push(OsString::from("--resume"));
-                    args.push(OsString::from(session_id));
-                }
-                for extra in &open.args {
-                    push_if_missing(&mut args, &extra.to_string_lossy());
-                }
-                if let Some(text) = prompt {
-                    args.push(OsString::from(text));
-                }
-            }
-        }
-        JsonlProtocol::PiRpc => {
-            args.push(OsString::from("--mode"));
-            args.push(OsString::from("rpc"));
-            let selected = |value: &Option<String>| value.clone().filter(|id| id != "default");
-            let session = native_session
-                .map(str::to_owned)
-                .filter(|id| !id.is_empty());
-            for (flag, value) in [
-                ("--model", selected(&open.selection.model)),
-                ("--thinking", selected(&open.selection.effort)),
-                ("--append-system-prompt", open.system.clone()),
-                ("--session", session),
-            ] {
-                if let Some(value) = value.filter(|value| !value.is_empty()) {
-                    args.push(OsString::from(flag));
-                    args.push(OsString::from(value));
-                }
-            }
-            for extra in &open.args {
-                if !args.contains(extra) {
-                    args.push(extra.clone());
-                }
-            }
-        }
-        JsonlProtocol::GenericJsonl => {
-            args.extend(open.args.iter().cloned());
-            if let Some(model) = open.selection.model.as_deref() {
-                args.push(OsString::from("--model"));
-                args.push(OsString::from(model));
-            }
-            if let Some(text) = prompt {
-                args.push(OsString::from(text));
-            }
-        }
-    }
+    let session = native_session.filter(|id| !id.is_empty());
+    let args = if kind == EngineKind::PI {
+        pi_args(open, session)
+    } else {
+        amp_args(open, session)
+    };
     CommandSpec {
         program: open.binary.clone(),
         args,
         env: open.env.clone(),
         cwd: open.folder.clone(),
+    }
+}
+
+fn amp_args(open: &OpenSession, session: Option<&str>) -> Vec<OsString> {
+    let mut args: Vec<OsString> = Vec::new();
+    if let Some(session) = session {
+        args.extend(["threads", "continue", session].map(OsString::from));
+    }
+    args.extend(["--execute", "--stream-json"].map(OsString::from));
+    if open.policy.mode() == modes::MistyMode::FullAccess {
+        args.push("--dangerously-allow-all".into());
+    }
+    if let Some(model) = chosen(&open.selection.model) {
+        args.extend(["--mode", model].map(OsString::from));
+    }
+    add_missing(&mut args, &open.args);
+    args
+}
+
+fn pi_args(open: &OpenSession, session: Option<&str>) -> Vec<OsString> {
+    let mut args: Vec<OsString> = ["--mode", "rpc"].map(OsString::from).into();
+    for (flag, value) in [
+        ("--model", chosen(&open.selection.model)),
+        ("--thinking", chosen(&open.selection.effort)),
+        ("--append-system-prompt", open.system.as_deref()),
+        ("--session", session),
+    ] {
+        if let Some(value) = value.filter(|value| !value.is_empty()) {
+            args.extend([flag, value].map(OsString::from));
+        }
+    }
+    add_missing(&mut args, &open.args);
+    args
+}
+
+fn chosen(value: &Option<String>) -> Option<&str> {
+    value
+        .as_deref()
+        .filter(|id| !id.is_empty() && *id != "default")
+}
+
+fn add_missing(args: &mut Vec<OsString>, extra: &[OsString]) {
+    for arg in extra {
+        if !args.contains(arg) {
+            args.push(arg.clone());
+        }
     }
 }
 
@@ -473,7 +355,7 @@ async fn read_output(
                 observer(&value);
             }
         }
-        if shared.protocol == JsonlProtocol::PiRpc {
+        if shared.stays() {
             let value = serde_json::from_str::<Value>(line.trim()).unwrap_or_default();
             if value["type"] == "extension_ui_request" {
                 let effects = shared.state(|state| state.pi_asks(&value, now_ms()));
@@ -492,17 +374,18 @@ async fn read_output(
                 continue;
             }
             if let Some(prompt) = shared.state(|state| state.pi_prompt_again(&value)) {
-                let shared = Arc::clone(&shared);
-                tokio::spawn(async move {
-                    let _ = shared.write_line(&prompt).await;
-                });
+                drop(shared.lines.send(prompt));
             }
         }
         let outputs = shared.state(|state| state.on_line(&line, now_ms()));
         shared.emit(outputs);
     }
     let exit_code = control.wait().await;
-    *shared.proc.lock().await = None;
+    {
+        let mut proc = shared.proc.lock().await;
+        shared.lines.close();
+        *proc = None;
+    }
     lock(&shared.waiters).clear();
     shared.state(State::pi_let_go);
     let outputs = shared.state(|state| state.on_process_exit(exit_code, now_ms()));
@@ -512,7 +395,6 @@ async fn read_output(
 #[derive(Clone)]
 pub struct JsonlSession {
     shared: Arc<Shared>,
-    caps: Capabilities,
 }
 
 impl JsonlSession {
@@ -530,9 +412,12 @@ impl JsonlSession {
     }
 
     async fn shut(&self) {
-        let proc = self.shared.proc.lock().await.take();
+        let proc = {
+            let mut proc = self.shared.proc.lock().await;
+            self.shared.lines.close();
+            proc.take()
+        };
         if let Some(proc) = proc {
-            drop(proc.stdin);
             let reader = proc.reader;
             tokio::pin!(reader);
             if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)
@@ -547,9 +432,6 @@ impl JsonlSession {
 
     /// Starts Pi with Misty's extension and checks that it loaded, before anything is asked of it.
     async fn ensure_persistent_process(&self) -> Result<(), AdapterError> {
-        if self.shared.relaunch.swap(false, Ordering::SeqCst) {
-            self.shut().await;
-        }
         if self.running().await {
             return Ok(());
         }
@@ -571,6 +453,7 @@ impl JsonlSession {
     async fn stop_now(&self) {
         let control = {
             let proc = self.shared.proc.lock().await;
+            self.shared.lines.abandon();
             proc.as_ref().map(|proc| Arc::clone(&proc.control))
         };
         if let Some(control) = control {
@@ -610,8 +493,7 @@ impl JsonlSession {
     ) -> Result<(), AdapterError> {
         let mut proc = self.shared.proc.lock().await;
         let open = lock(&self.shared.launch).clone();
-        let (kind, protocol) = (self.shared.kind, self.shared.protocol);
-        let mut spec = build_command(kind, protocol, &open, session, None);
+        let mut spec = build_command(self.shared.kind, &open, session);
         spec.arg("--extension").arg(extension);
         let spawned = self
             .shared
@@ -619,13 +501,13 @@ impl JsonlSession {
             .spawn(spec)
             .await
             .map_err(|error| AdapterError::Transport(error.to_string()))?;
+        self.shared.lines.open(spawned.stdin);
         let reader = tokio::spawn(read_output(
             Arc::clone(&self.shared),
             spawned.stdout,
             Arc::clone(&spawned.control),
         ));
         *proc = Some(Proc {
-            stdin: Some(spawned.stdin),
             control: spawned.control,
             reader,
             _files: Some(files),
@@ -637,50 +519,25 @@ impl JsonlSession {
         self.shut().await;
         let open = lock(&self.shared.launch).clone();
         let native = self.native_session();
-        let send_prompt_via_stdin = self.shared.kind == EngineKind::Acp(AcpFlavor::Amp);
-        let spec = build_command(
-            self.shared.kind,
-            self.shared.protocol,
-            &open,
-            native.as_deref(),
-            (!send_prompt_via_stdin).then_some(input.text.as_str()),
-        );
-        let mut spawned = self
+        let spec = build_command(self.shared.kind, &open, native.as_deref());
+        let spawned = self
             .shared
             .spawner
             .spawn(spec)
             .await
             .map_err(|error| AdapterError::Transport(error.to_string()))?;
-        let stdin = if send_prompt_via_stdin {
-            spawned
-                .stdin
-                .write_all(input.text.as_bytes())
-                .await
-                .map_err(|error| AdapterError::Transport(error.to_string()))?;
-            if !input.text.ends_with('\n') {
-                spawned
-                    .stdin
-                    .write_all(b"\n")
-                    .await
-                    .map_err(|error| AdapterError::Transport(error.to_string()))?;
-            }
-            spawned
-                .stdin
-                .flush()
-                .await
-                .map_err(|error| AdapterError::Transport(error.to_string()))?;
-            let _ = spawned.stdin.shutdown().await;
-            None
-        } else {
-            Some(spawned.stdin)
-        };
+        // It reads its input to the end before it starts.
+        self.shared.lines.open(spawned.stdin);
+        let prompt = input.text.strip_suffix('\n').unwrap_or(&input.text);
+        let written = self.shared.lines.send(prompt).await;
+        self.shared.lines.close();
+        written.map_err(AdapterError::Transport)?;
         let reader = tokio::spawn(read_output(
             Arc::clone(&self.shared),
             spawned.stdout,
             Arc::clone(&spawned.control),
         ));
         *self.shared.proc.lock().await = Some(Proc {
-            stdin,
             control: spawned.control,
             reader,
             _files: None,
@@ -690,10 +547,6 @@ impl JsonlSession {
 }
 
 impl EngineSession for JsonlSession {
-    fn capabilities(&self) -> &Capabilities {
-        &self.caps
-    }
-
     fn start_turn(&mut self, input: TurnInput) -> BoxFuture<'_, Result<(), AdapterError>> {
         Box::pin(async move {
             if self.open_turn().is_some() {
@@ -703,19 +556,20 @@ impl EngineSession for JsonlSession {
                 .shared
                 .state(|state| state.begin_turn(&input, now_ms()));
             self.shared.emit(outputs);
-            let started = if self.shared.protocol.is_persistent_rpc() {
+            let started = if self.shared.stays() {
                 match self.ensure_persistent_process().await {
                     Ok(()) => {
                         // What an earlier turn left open has nobody to answer it now.
                         for line in self.shared.state(State::pi_let_go) {
-                            let _ = self.shared.write_line(&line).await;
+                            let _ = self.shared.lines.send(line).await;
                         }
                         let images = pi_images(&input.attachments);
                         let cmd = self
                             .shared
                             .state(|state| state.pi_prompt(&input.text, images));
                         self.shared
-                            .write_line(&cmd)
+                            .lines
+                            .send(cmd)
                             .await
                             .map_err(AdapterError::Transport)
                     }
@@ -740,7 +594,7 @@ impl EngineSession for JsonlSession {
 
     fn steer(&mut self, input: SteerInput) -> BoxFuture<'_, Result<(), SteerError>> {
         Box::pin(async move {
-            if self.shared.protocol != JsonlProtocol::PiRpc {
+            if !self.shared.stays() {
                 return Err(SteerError::Unsupported);
             }
             self.shared.state(|state| state.pi_steer(&input))?;
@@ -794,7 +648,7 @@ impl EngineSession for JsonlSession {
             ended.borrow_and_update();
             self.shared.state(State::mark_stopped);
             let compacts = self.shared.state(|state| state.pi_compacts());
-            if self.shared.protocol.is_persistent_rpc() && !compacts {
+            if self.shared.stays() && !compacts {
                 abort_pi(&self.shared).await;
             }
             if let Some(control) = self
@@ -805,7 +659,7 @@ impl EngineSession for JsonlSession {
                 .as_ref()
                 .map(|proc| Arc::clone(&proc.control))
             {
-                if compacts || !self.shared.protocol.is_persistent_rpc() {
+                if compacts || !self.shared.stays() {
                     control.kill().await;
                 }
             }
@@ -831,28 +685,27 @@ impl EngineSession for JsonlSession {
     fn force_stop(&mut self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
             self.shared.state(State::mark_stopped);
-            if let Some(control) = self
-                .shared
-                .proc
-                .lock()
-                .await
-                .as_ref()
-                .map(|proc| Arc::clone(&proc.control))
-            {
+            let control = {
+                let proc = self.shared.proc.lock().await;
+                self.shared.lines.abandon();
+                proc.as_ref().map(|proc| Arc::clone(&proc.control))
+            };
+            if let Some(control) = control {
                 control.kill().await;
             }
         })
     }
 
-    fn answer(
-        &mut self,
+    fn answer_by<'a>(
+        &'a self,
         request: RequestId,
         answer: RequestAnswer,
-    ) -> BoxFuture<'_, Result<(), AdapterError>> {
+        by: &'a str,
+    ) -> BoxFuture<'a, Result<(), AdapterError>> {
         Box::pin(async move {
             let effects = self
                 .shared
-                .state(|state| state.pi_answer(&request, answer, now_ms()))
+                .state(|state| state.pi_answer(&request, answer, by, now_ms()))
                 .ok_or(AdapterError::UnknownRequest(request))?;
             run_pi(&self.shared, effects);
             Ok(())
@@ -871,10 +724,9 @@ impl EngineSession for JsonlSession {
                 RollbackTarget::ThreadStart => {
                     self.shut().await;
                     let thread = lock(&self.shared.launch).thread.clone();
-                    let (kind, protocol) = (self.shared.kind, self.shared.protocol);
+                    let kind = self.shared.kind;
                     self.shared.state(|state| {
-                        *state = State::new(kind, protocol, thread, None)
-                            .with_pictures(pictures_folder());
+                        *state = State::new(kind, thread, None).with_pictures(pictures::folder());
                     });
                     Ok(Snapshot {
                         native: None,
@@ -891,35 +743,6 @@ impl EngineSession for JsonlSession {
 
     fn fork(&mut self, _input: ForkInput) -> BoxFuture<'_, Result<NativeSession, AdapterError>> {
         Box::pin(async { Err(AdapterError::Unsupported("fork a thread")) })
-    }
-
-    fn read_snapshot(&mut self) -> BoxFuture<'_, Result<Snapshot, AdapterError>> {
-        Box::pin(async { Err(AdapterError::Unsupported("read its conversation")) })
-    }
-
-    fn set_mode(&mut self, policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            lock(&self.shared.launch).policy = policy;
-            // Misty answers each of Pi's questions itself, so a new mode counts at once.
-            Ok(match self.shared.protocol {
-                JsonlProtocol::PiRpc => Applied::Now,
-                _ => Applied::NextTurn,
-            })
-        })
-    }
-
-    fn set_selection(
-        &mut self,
-        selection: Selection,
-    ) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            let mut launch = lock(&self.shared.launch);
-            if launch.selection != selection {
-                launch.selection = selection;
-                self.shared.relaunch.store(true, Ordering::SeqCst);
-            }
-            Ok(Applied::NextTurn)
-        })
     }
 
     fn background_pending(&self) -> u32 {

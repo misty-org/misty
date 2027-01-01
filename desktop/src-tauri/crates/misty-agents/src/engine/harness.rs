@@ -14,11 +14,9 @@ use serde_json::Value;
 
 use crate::engine::approvals::ApprovalDecision;
 use crate::engine::capabilities::Capabilities;
-use crate::engine::engine::EngineKind;
 use crate::engine::ids::{RequestId, ThreadId, TurnId};
 use crate::engine::items::{Attachment, InputIntent, Item};
-use crate::engine::modes::{InteractionMode, MistyMode, ModeSupport, NativeMode, RuntimeMode};
-use crate::engine::output::OutputSink;
+use crate::engine::modes::{InteractionMode, MistyMode, NativeMode, RuntimeMode};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -166,13 +164,6 @@ pub struct Snapshot {
     pub items: Vec<Item>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Applied {
-    Now,
-    NextTurn,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AdapterError {
     Unsupported(&'static str),
@@ -243,10 +234,8 @@ pub trait Provider: Sync {
     fn binary(&self) -> &'static str;
     /// What its program is always started with.
     fn args(&self) -> &'static [&'static str];
-    fn capabilities(&self) -> Capabilities;
-    /// Why it can't hold a chat in Misty, or `None` when it can. Its terminal still works.
-    fn chat_problem(&self) -> Option<&'static str> {
-        None
+    fn capabilities(&self) -> Capabilities {
+        Capabilities::default()
     }
     /// What it does without asking even in its strictest mode, to follow its name.
     fn does_unasked(&self) -> Option<&'static str> {
@@ -548,41 +537,21 @@ pub fn is_agent_command(text: &str) -> bool {
     text.starts_with('/') && !text.starts_with("//")
 }
 
-pub trait EngineAdapter: Send + Sync {
-    fn engine(&self) -> EngineKind;
-    fn static_capabilities(&self) -> Capabilities;
-    fn modes(&self, caps: &Capabilities, sandboxed: bool) -> ModeSupport;
-    /// Whether this message can only start a turn, and never join one.
-    fn needs_own_turn(&self, text: &str) -> bool {
-        is_agent_command(text)
-    }
-    fn open_session<'a>(
-        &'a self,
-        input: OpenSession,
-        out: OutputSink,
-    ) -> BoxFuture<'a, Result<Box<dyn EngineSession>, AdapterError>>;
-}
-
 pub trait EngineSession: Send {
-    fn capabilities(&self) -> &Capabilities;
     fn start_turn(&mut self, input: TurnInput) -> BoxFuture<'_, Result<(), AdapterError>>;
     fn steer(&mut self, input: SteerInput) -> BoxFuture<'_, Result<(), SteerError>>;
     fn interrupt(&mut self, turn: TurnId) -> BoxFuture<'_, Result<(), InterruptError>>;
     fn force_stop(&mut self) -> BoxFuture<'_, ()>;
-    fn answer(
-        &mut self,
+    /// `by` is the person who answered, kept with the card.
+    fn answer_by<'a>(
+        &'a self,
         request: RequestId,
         answer: RequestAnswer,
-    ) -> BoxFuture<'_, Result<(), AdapterError>>;
+        by: &'a str,
+    ) -> BoxFuture<'a, Result<(), AdapterError>>;
     fn rollback(&mut self, target: RollbackTarget)
         -> BoxFuture<'_, Result<Snapshot, AdapterError>>;
     fn fork(&mut self, input: ForkInput) -> BoxFuture<'_, Result<NativeSession, AdapterError>>;
-    fn read_snapshot(&mut self) -> BoxFuture<'_, Result<Snapshot, AdapterError>>;
-    fn set_mode(&mut self, policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>>;
-    fn set_selection(
-        &mut self,
-        selection: Selection,
-    ) -> BoxFuture<'_, Result<Applied, AdapterError>>;
     fn background_pending(&self) -> u32;
     fn close(self: Box<Self>) -> BoxFuture<'static, ()>;
 }

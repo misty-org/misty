@@ -762,17 +762,36 @@ fn a_steer_waits_until_codex_has_it() {
             "content": [{ "type": "text", "text": "x" }]
         })
     };
-    let sent = state.steered("and this", "ana", "s1", 2);
+    let sent = state.steered("and this", &[], "ana", "s1", 2);
     assert_eq!(status(&sent), Some(SteerStatus::Pending));
     let got = effect_outputs(&step(&mut state, "item/completed", heard("u1", "s1"), 3));
     assert_eq!(status(&got), Some(SteerStatus::Completed));
     step(&mut state, "item/completed", heard("u2", "s2"), 4);
-    let known = state.steered("early", "ana", "s2", 5);
+    let known = state.steered("early", &[], "ana", "s2", 5);
     assert_eq!(status(&known), Some(SteerStatus::Completed));
-    state.steered("late", "ana", "s3", 6);
+    state.steered("late", &[], "ana", "s3", 6);
     state.set_stop(Stop::Interrupt);
     let ended = effect_outputs(&end(&mut state, "interrupted", Value::Null, 7));
     assert_eq!(status(&ended), Some(SteerStatus::Cancelled));
+}
+
+#[test]
+fn a_picture_sent_while_it_works_is_shown_with_the_message() {
+    let mut state = running(false);
+    let picture = Attachment {
+        name: "shot.png".into(),
+        mime: Some("image/png".into()),
+        path: None,
+        data: None,
+    };
+    let sent = state.steered("Like this", &[picture.clone()], "ana", "u1", 1);
+    assert!(sent
+        .iter()
+        .filter_map(EngineOutput::item)
+        .any(|item| matches!(
+            &item.body,
+            ItemBody::UserMessage { attachments, .. } if *attachments == [picture.clone()]
+        )));
 }
 
 #[test]

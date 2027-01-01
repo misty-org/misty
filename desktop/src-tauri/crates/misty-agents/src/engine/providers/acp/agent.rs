@@ -8,13 +8,12 @@ use std::sync::Arc;
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 
-use crate::engine::capabilities::{named_acp, Capabilities};
+use crate::engine::capabilities::Capabilities;
 use crate::engine::engine::{with_extra, AcpFlavor};
 use crate::engine::harness::{
-    AdapterError, OpenSession, Provider, RuntimePolicy, Selection, SteerError, SteerInput, Trust,
-    TurnInput,
+    AdapterError, OpenSession, Provider, SteerError, SteerInput, Trust, TurnInput,
 };
-use crate::engine::items::{ItemBody, Question, QuestionOption};
+use crate::engine::items::{ItemBody, Question};
 use crate::engine::modes::{MistyMode, NativeMode};
 use crate::engine::output::Failure;
 use crate::engine::providers;
@@ -131,15 +130,7 @@ pub fn choice(params: &Value, question: String) -> Extension {
             id: "choice".to_owned(),
             header: Some("Question".to_owned()),
             question,
-            options: labels
-                .into_iter()
-                .map(|label| QuestionOption {
-                    id: None,
-                    label,
-                    description: None,
-                    preview: None,
-                })
-                .collect(),
+            options: forms::labelled(labels),
             multiple: false,
             free_text: false,
         }],
@@ -205,12 +196,8 @@ pub trait Agent: Sync {
     fn args(&self) -> &'static [&'static str] {
         &["acp"]
     }
-    /// What it can do before it says so itself. Whether it can resume is read from its own handshake.
     fn capabilities(&self) -> Capabilities {
-        named_acp(false, false)
-    }
-    fn chat_problem(&self) -> Option<&'static str> {
-        None
+        Capabilities::default()
     }
     fn does_unasked(&self) -> Option<&'static str> {
         None
@@ -264,12 +251,6 @@ pub trait Agent: Sync {
     fn check(&self, _open: &OpenSession) -> Result<(), AdapterError> {
         Ok(())
     }
-    fn check_mode(&self, _policy: &RuntimePolicy) -> Result<(), AdapterError> {
-        Ok(())
-    }
-    fn check_selection(&self, _selection: &Selection) -> Result<(), AdapterError> {
-        Ok(())
-    }
     fn command(&self, open: &OpenSession, native: Option<&NativeMode>) -> CommandSpec {
         let asks = asks_in(native);
         let mut env = open.env.clone();
@@ -302,8 +283,6 @@ pub trait Agent: Sync {
     fn introduced(&self, initialized: &Value) -> Value {
         initialized.clone()
     }
-    /// Takes back what it can't do here, whatever it says.
-    fn restrict(&self, _caps: &mut Capabilities, _agent: &Value) {}
     fn resume_method(&self, agent: &Value) -> &'static str {
         let agent = &agent["agentCapabilities"];
         let resumes = agent["sessionCapabilities"]["resume"].is_object();
@@ -337,16 +316,6 @@ pub trait Agent: Sync {
     /// Why it may not start when it doesn't list the mode it needs.
     fn mode_missing(&self, _mode: &str) -> Option<String> {
         None
-    }
-    /// Puts a running session in another mode. `false` when it has to be started again for that.
-    fn switch_mode<'a>(
-        &'a self,
-        shared: &'a Arc<Shared>,
-        session: &'a str,
-        before: Option<&'a NativeMode>,
-        after: Option<&'a NativeMode>,
-    ) -> BoxFuture<'a, Result<bool, AdapterError>> {
-        Box::pin(super::switch_session_mode(shared, session, before, after))
     }
     /// The model and the effort as they are shown.
     fn served(&self, model: Option<String>, effort: Option<String>) -> Chosen {
@@ -395,12 +364,6 @@ pub trait Agent: Sync {
     }
     fn prefers_native_steer_rpc(&self) -> bool {
         false
-    }
-    fn advertises_steer(&self, agent: &Value) -> bool {
-        let caps = &agent["agentCapabilities"];
-        let advertised = |value: &Value| !value.is_null() && value != &Value::Bool(false);
-        advertised(&caps["sessionCapabilities"]["steer"])
-            || advertised(&caps["promptCapabilities"]["steer"])
     }
     /// Stopping it always stops too much, so a message has to wait for the end of the turn.
     fn waits_to_steer(&self) -> bool {
@@ -568,9 +531,6 @@ impl<A: Agent> Provider for A {
     }
     fn capabilities(&self) -> Capabilities {
         Agent::capabilities(self)
-    }
-    fn chat_problem(&self) -> Option<&'static str> {
-        Agent::chat_problem(self)
     }
     fn does_unasked(&self) -> Option<&'static str> {
         Agent::does_unasked(self)

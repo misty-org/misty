@@ -1,6 +1,5 @@
 //! Any other agent that speaks ACP, about which Misty knows nothing.
 
-use crate::engine::capabilities::{Capabilities, ACP};
 use crate::engine::harness::{OpenSession, Trust};
 use crate::engine::modes::{accept_edits_id, MistyMode, NativeMode};
 use crate::engine::providers::acp::agent::Agent;
@@ -17,9 +16,6 @@ impl Agent for Generic {
     }
     fn args(&self) -> &'static [&'static str] {
         &[]
-    }
-    fn capabilities(&self) -> Capabilities {
-        ACP
     }
     fn misty_decides(&self) -> bool {
         false

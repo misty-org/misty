@@ -3,6 +3,7 @@
 use serde_json::{json, Value};
 
 use crate::engine::items::{Question, QuestionOption};
+use crate::engine::redact::plain;
 
 use super::protocol as wire;
 
@@ -299,42 +300,6 @@ pub(super) fn warning(params: &Value) -> Option<String> {
         Some(details) => format!("{summary}\n{details}"),
         None => summary.to_owned(),
     })
-}
-
-/// Text a program wrote for a terminal, without its colors and cursor moves.
-fn plain(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\u{1b}' {
-            if !c.is_control() || matches!(c, '\n' | '\t') {
-                out.push(c);
-            }
-            continue;
-        }
-        match chars.next() {
-            Some('[') => {
-                for c in chars.by_ref() {
-                    if ('\u{40}'..='\u{7e}').contains(&c) {
-                        break;
-                    }
-                }
-            }
-            Some(']') => {
-                while let Some(c) = chars.next() {
-                    if c == '\u{7}' {
-                        break;
-                    }
-                    if c == '\u{1b}' {
-                        chars.next_if_eq(&'\\');
-                        break;
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    out
 }
 
 /// What a hook had to say: its warnings, and why it stopped the turn.

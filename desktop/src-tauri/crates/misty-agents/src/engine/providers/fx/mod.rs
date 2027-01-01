@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::engine::capabilities::{named_acp, with_helpers, Capabilities};
 use crate::engine::harness::Trust;
 use crate::engine::modes::{MistyMode, NativeMode};
 use crate::engine::providers::acp::agent::Agent;
@@ -31,7 +30,7 @@ pub async fn steer(shared: &Shared, session: &str, blocks: &[Value]) -> bool {
     params["_meta"] = json!({ "fx": { "steer": true } });
     *lock(&shared.steer_prompt) = Some((id.to_string(), plain));
     let line = rpc::request(id, "session/prompt", params);
-    let sent = shared.write_line(line).await.is_ok();
+    let sent = shared.lines.send(line).await.is_ok();
     if !sent {
         *lock(&shared.prompt) = before;
     }
@@ -50,7 +49,8 @@ pub fn sent_again(shared: &Arc<Shared>, key: &str, result: &Result<Value, rpc::R
     let shared = Arc::clone(shared);
     tokio::spawn(async move {
         let _ = shared
-            .write_line(rpc::request(id, "session/prompt", params))
+            .lines
+            .send(rpc::request(id, "session/prompt", params))
             .await;
     });
     true
@@ -150,9 +150,6 @@ impl Agent for Fx {
     }
     fn name(&self) -> &'static str {
         "fx"
-    }
-    fn capabilities(&self) -> Capabilities {
-        with_helpers(named_acp(false, false))
     }
     fn trust(&self, _listed: &[String]) -> Trust {
         Trust::EVERY

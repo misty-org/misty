@@ -61,7 +61,7 @@ impl MistyMode {
 
     pub fn from_id(id: &str) -> Option<Self> {
         match id.trim() {
-            "auto_judge" | "auto-judge" | "judge" => Some(Self::Auto),
+            "auto_judge" => Some(Self::Auto),
             trimmed => Self::ALL.into_iter().find(|mode| mode.id() == trimmed),
         }
     }
@@ -124,14 +124,9 @@ pub fn accept_edits_id(acp_modes: &[String]) -> Option<&str> {
         .find(|id| ACP_ACCEPT_EDITS_IDS.contains(id))
 }
 
-pub fn support(
-    engine: EngineKind,
-    caps: &Capabilities,
-    sandboxed: bool,
-    acp_modes: &[String],
-) -> ModeSupport {
+pub fn support(engine: EngineKind, sandboxed: bool, acp_modes: &[String]) -> ModeSupport {
     let trust = providers::of(engine).trust(acp_modes);
-    let plan = caps.planning.emits_proposed_plan;
+    let plan = Capabilities::for_engine(engine).emits_proposed_plan;
     let full_access = sandboxed && trust.full_access;
     let mut offered = vec![MistyMode::Supervised];
     if trust.accept_edits {

@@ -5,7 +5,6 @@ use serde_json::{json, Value};
 use crate::engine::bot_lockdown::{
     apply_codex_lockdown, apply_codex_thread_config, BotLockdownConfig,
 };
-use crate::engine::capabilities::Capabilities;
 use crate::engine::engine::EngineKind;
 use crate::engine::harness::{OpenSession, RuntimePolicy, Selection};
 use crate::engine::items::Attachment;
@@ -26,12 +25,7 @@ pub struct CodexMode {
 }
 
 pub fn native_mode(policy: &RuntimePolicy) -> CodexMode {
-    let support = modes::support(
-        EngineKind::Codex,
-        &Capabilities::for_engine(EngineKind::Codex),
-        policy.sandboxed,
-        &[],
-    );
+    let support = modes::support(EngineKind::Codex, policy.sandboxed, &[]);
     let wanted = support.resolve(Some(policy.mode()));
     let native = modes::native(EngineKind::Codex, wanted, &support, &[], &[])
         .or_else(|| modes::native(EngineKind::Codex, MistyMode::Supervised, &support, &[], &[]));

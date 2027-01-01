@@ -4,83 +4,61 @@ fn ask(rule: Option<&str>) -> AskContext {
     AskContext {
         engine: EngineKind::Claude,
         thread: ThreadId::from("th1"),
-        channel: "ch1".into(),
-        member: "ana".into(),
         kind: RequestKind::Command,
         rule: rule.map(str::to_owned),
-        misty_tool: false,
     }
 }
 
 #[test]
 fn without_a_grant_everything_asks() {
-    let policy = Policy::default();
-    assert_eq!(policy.disposition(&ask(Some("Bash(ls)"))), Disposition::Ask);
-    assert_eq!(policy.disposition(&ask(None)), Disposition::Ask);
-}
-
-#[test]
-fn misty_tools_go_to_misty_own_policy() {
-    let mut context = ask(Some("Bash(ls)"));
-    context.misty_tool = true;
-    assert_eq!(
-        Policy::default().disposition(&context),
-        Disposition::MistyTool
-    );
+    let grants = Grants::default();
+    assert_eq!(grants.find(&ask(Some("Bash(ls)"))), None);
+    assert_eq!(grants.find(&ask(None)), None);
 }
 
 #[test]
 fn a_thread_grant_answers_the_same_rule_in_the_same_thread_only() {
-    let mut policy = Policy::default();
+    let mut grants = Grants::default();
     let first = ask(Some("Bash(npm test:*)"));
-    let grant = policy
-        .grants
+    let grant = grants
         .record(&first, &ApprovalDecision::AllowThread, 10)
         .unwrap();
     assert_eq!(grant.scope, GrantScope::Thread);
     assert_eq!(grant.thread, Some(ThreadId::from("th1")));
-    assert_eq!(grant.channel, None);
     assert_eq!(
-        policy.disposition(&first),
-        Disposition::Allow(GrantScope::Thread)
+        grants.find(&first).map(|grant| grant.scope),
+        Some(GrantScope::Thread)
     );
     let mut other_thread = first.clone();
     other_thread.thread = ThreadId::from("th2");
-    assert_eq!(policy.disposition(&other_thread), Disposition::Ask);
+    assert_eq!(grants.find(&other_thread), None);
     let mut other_rule = first.clone();
     other_rule.rule = Some("Bash(rm:*)".into());
-    assert_eq!(policy.disposition(&other_rule), Disposition::Ask);
+    assert_eq!(grants.find(&other_rule), None);
     let mut other_kind = first.clone();
     other_kind.kind = RequestKind::FileChange;
-    assert_eq!(policy.disposition(&other_kind), Disposition::Ask);
+    assert_eq!(grants.find(&other_kind), None);
     let mut other_engine = first.clone();
     other_engine.engine = EngineKind::Codex;
-    assert_eq!(policy.disposition(&other_engine), Disposition::Ask);
+    assert_eq!(grants.find(&other_engine), None);
 }
 
 #[test]
-fn an_always_grant_follows_the_channel_and_member() {
-    let mut policy = Policy::default();
+fn an_always_grant_answers_every_thread_until_it_is_removed() {
+    let mut grants = Grants::default();
     let first = ask(Some("Bash(git status)"));
-    policy
-        .grants
+    grants
         .record(&first, &ApprovalDecision::AllowAlways, 10)
         .unwrap();
     let mut new_thread = first.clone();
     new_thread.thread = ThreadId::from("th9");
     assert_eq!(
-        policy.disposition(&new_thread),
-        Disposition::Allow(GrantScope::Always)
+        grants.find(&new_thread).map(|grant| grant.scope),
+        Some(GrantScope::Always)
     );
-    let mut other_member = first.clone();
-    other_member.member = "ben".into();
-    assert_eq!(policy.disposition(&other_member), Disposition::Ask);
-    let mut other_channel = first.clone();
-    other_channel.channel = "ch2".into();
-    assert_eq!(policy.disposition(&other_channel), Disposition::Ask);
-    let grant = policy.grants.all()[0].clone();
-    assert!(policy.grants.remove(&grant));
-    assert_eq!(policy.disposition(&first), Disposition::Ask);
+    let grant = grants.all()[0].clone();
+    assert!(grants.remove(&grant));
+    assert_eq!(grants.find(&first), None);
 }
 
 #[test]

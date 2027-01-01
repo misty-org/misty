@@ -155,16 +155,9 @@ pub(super) fn merge_limits(
         return true;
     };
     *kept = Some(wire::RateLimitSnapshot {
-        credits: update.credits.or(old.credits),
         individual_limit: update.individual_limit.or(old.individual_limit),
         limit_id: update.limit_id.or(old.limit_id),
-        limit_name: update.limit_name.or(old.limit_name),
-        normal_model_slug: update.normal_model_slug.or(old.normal_model_slug),
-        plan_type: update.plan_type.or(old.plan_type),
         primary: update.primary.or(old.primary),
-        rate_limit_reached_type: update
-            .rate_limit_reached_type
-            .or(old.rate_limit_reached_type),
         secondary: update.secondary.or(old.secondary),
         spend_control_reached: update.spend_control_reached.or(old.spend_control_reached),
     });

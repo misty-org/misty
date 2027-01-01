@@ -6,6 +6,7 @@ use tokio::time::timeout;
 
 use super::*;
 use crate::engine::gate::AskEverything;
+use crate::engine::harness::Selection;
 use crate::engine::items::{Attachment, InputIntent, ItemBody};
 use crate::engine::modes::MistyMode;
 use crate::engine::output::{SteerStatus, TerminalOutcome};

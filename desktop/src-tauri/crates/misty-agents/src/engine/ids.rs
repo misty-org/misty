@@ -43,7 +43,6 @@ id_type!(ThreadId);
 id_type!(TurnId);
 id_type!(ItemId);
 id_type!(RequestId);
-id_type!(CheckpointId);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "strength", content = "id", rename_all = "snake_case")]

@@ -3,9 +3,9 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-use super::translate::{JsonlProtocol, State};
+use super::translate::State;
 use super::{build_command, JsonlAdapter};
 use crate::engine::engine::EngineKind;
 use crate::engine::harness::{EngineSession, OpenSession, RuntimePolicy, Selection, TurnInput};
@@ -17,13 +17,8 @@ use crate::engine::providers::pi::Effect;
 use crate::engine::transport::{CommandSpec, ProcessControl, Spawned, Spawner};
 
 #[test]
-fn cursor_stream_json_replay_emits_session_deltas_tools_usage_and_terminal() {
-    let mut state = State::new(
-        EngineKind::CURSOR,
-        JsonlProtocol::StreamJson,
-        ThreadId::from("thr-cursor"),
-        None,
-    );
+fn amp_stream_json_replay_emits_session_deltas_tools_usage_and_terminal() {
+    let mut state = State::new(EngineKind::AMP, ThreadId::from("thr-amp"), None);
     let input = TurnInput {
         turn: TurnId::from("turn-1"),
         text: "Fix bug".into(),
@@ -76,12 +71,7 @@ fn cursor_stream_json_replay_emits_session_deltas_tools_usage_and_terminal() {
 
 #[test]
 fn pi_rpc_replay_translates_message_updates_tools_and_agent_end() {
-    let mut state = State::new(
-        EngineKind::PI,
-        JsonlProtocol::PiRpc,
-        ThreadId::from("thr-pi"),
-        None,
-    );
+    let mut state = State::new(EngineKind::PI, ThreadId::from("thr-pi"), None);
     let input = TurnInput {
         turn: TurnId::from("turn-pi-1"),
         text: "Run tests".into(),
@@ -114,12 +104,7 @@ fn pi_rpc_replay_translates_message_updates_tools_and_agent_end() {
 }
 
 fn pi_state() -> State {
-    let mut state = State::new(
-        EngineKind::PI,
-        JsonlProtocol::PiRpc,
-        ThreadId::from("thr-pi"),
-        None,
-    );
+    let mut state = State::new(EngineKind::PI, ThreadId::from("thr-pi"), None);
     let input = TurnInput {
         turn: TurnId::from("turn-1"),
         text: "Go".into(),
@@ -526,79 +511,46 @@ fn a_pi_command_in_the_background_ends_in_its_own_turn() {
     assert_eq!(state.pi_pending(), 0);
 }
 
-#[test]
-fn generic_jsonl_falls_back_to_plain_text_and_handles_errors() {
-    let mut state = State::new(
-        EngineKind::FX,
-        JsonlProtocol::GenericJsonl,
-        ThreadId::from("thr-fx"),
-        None,
-    );
-    let input = TurnInput {
-        turn: TurnId::from("turn-fx-1"),
-        text: "Hello".into(),
-        attachments: Vec::new(),
-        sender: "user".into(),
-        intent: InputIntent::TurnStart,
-    };
-    let mut all = state.begin_turn(&input, 3000);
-    all.extend(state.on_line("Plain stdout line", 3001));
-    all.extend(state.on_line(r#"{"delta":" + json delta"}"#, 3002));
-    all.extend(state.on_process_exit(Some(0), 3003));
-
-    assert!(all.iter().any(|out| matches!(
-        out,
-        EngineOutput::ItemUpserted(item)
-            if matches!(&item.body, ItemBody::AssistantMessage { text, streaming: false } if text.contains("Plain stdout line") && text.contains("+ json delta"))
-    )));
-    assert!(all.iter().any(|out| matches!(
-        out,
-        EngineOutput::Terminal(term) if term.outcome == TerminalOutcome::Completed
-    )));
-}
-
-#[test]
-fn build_command_constructs_cursor_and_pi_args() {
-    let open = OpenSession {
+fn session_in(folder: &str, mode: MistyMode) -> OpenSession {
+    OpenSession {
         thread: ThreadId::from("t1"),
-        folder: PathBuf::from("/tmp/repo"),
+        folder: PathBuf::from(folder),
         extra_dirs: Vec::new(),
-        binary: PathBuf::from("cursor-agent"),
+        binary: PathBuf::from("agent"),
         env: Vec::new(),
         resume: None,
-        selection: Selection::new(Some("claude-4-sonnet".into()), None, None),
-        policy: RuntimePolicy::of(MistyMode::FullAccess, false),
+        selection: Selection::default(),
+        policy: RuntimePolicy::of(mode, false),
         mcp: json!(null),
         system: None,
         budget_usd: None,
         args: Vec::new(),
-    };
-    let spec = build_command(
-        EngineKind::CURSOR,
-        JsonlProtocol::StreamJson,
-        &open,
-        Some("sess-9"),
-        Some("Explain main.rs"),
-    );
-    let args: Vec<String> = spec
-        .args
-        .iter()
-        .map(|s| s.to_string_lossy().into_owned())
-        .collect();
-    assert!(args.contains(&"--print".to_string()));
-    assert!(args.contains(&"stream-json".to_string()));
-    assert!(args.contains(&"--force".to_string()));
-    assert!(args.windows(2).any(|w| w == ["--resume", "sess-9"]));
-    assert!(args.windows(2).any(|w| w == ["--model", "claude-4-sonnet"]));
-    assert_eq!(args.last().map(String::as_str), Some("Explain main.rs"));
+    }
+}
 
-    let pi_spec = build_command(EngineKind::PI, JsonlProtocol::PiRpc, &open, None, None);
-    let pi_args: Vec<String> = pi_spec
-        .args
-        .iter()
-        .map(|s| s.to_string_lossy().into_owned())
-        .collect();
-    assert!(pi_args.windows(2).any(|w| w == ["--mode", "rpc"]));
+#[test]
+fn amp_and_pi_are_started_their_own_way() {
+    let mut open = session_in("/tmp/repo", MistyMode::FullAccess);
+    open.args = vec!["--execute".into(), "--stream-json".into()];
+    let args = |kind, session| build_command(kind, &open, session).args_text();
+    assert_eq!(
+        args(EngineKind::AMP, Some("T-9")),
+        [
+            "threads",
+            "continue",
+            "T-9",
+            "--execute",
+            "--stream-json",
+            "--dangerously-allow-all"
+        ]
+    );
+    open.args = Vec::new();
+    open.selection = Selection::new(Some("opus".into()), Some("default".into()), None);
+    let args = build_command(EngineKind::PI, &open, Some("s-1")).args_text();
+    assert_eq!(
+        args,
+        ["--mode", "rpc", "--model", "opus", "--session", "s-1"]
+    );
 }
 
 struct MockControl;
@@ -615,15 +567,21 @@ impl ProcessControl for MockControl {
 
 struct ReplaySpawner {
     lines: Vec<String>,
+    heard: Arc<Mutex<String>>,
 }
 
 impl Spawner for ReplaySpawner {
     fn spawn(&self, _spec: CommandSpec) -> BoxFuture<'static, std::io::Result<Spawned>> {
         let payload = format!("{}\n", self.lines.join("\n"));
+        let heard = Arc::clone(&self.heard);
         Box::pin(async move {
-            let (stdin_tx, _stdin_rx) = tokio::io::duplex(4096);
+            let (stdin_tx, mut stdin_rx) = tokio::io::duplex(4096);
             let (mut stdout_tx, stdout_rx) = tokio::io::duplex(4096);
+            // Like Amp, it reads the prompt to its end before it says anything.
             tokio::spawn(async move {
+                let mut prompt = String::new();
+                let _ = stdin_rx.read_to_string(&mut prompt).await;
+                *heard.lock().unwrap() = prompt;
                 let _ = stdout_tx.write_all(payload.as_bytes()).await;
                 let _ = stdout_tx.shutdown().await;
             });
@@ -637,15 +595,17 @@ impl Spawner for ReplaySpawner {
 }
 
 #[tokio::test]
-async fn jsonl_adapter_runs_full_turn_over_mock_spawner() {
+async fn amp_gets_its_prompt_and_runs_a_whole_turn() {
+    let heard = Arc::default();
     let spawner = Arc::new(ReplaySpawner {
+        heard: Arc::clone(&heard),
         lines: vec![
             r#"{"type":"system","subtype":"init","session_id":"s-live"}"#.into(),
             r#"{"type":"content_block_delta","delta":{"text":"Hello from stream-json"}}"#.into(),
             r#"{"type":"result","subtype":"success","session_id":"s-live"}"#.into(),
         ],
     });
-    let adapter = JsonlAdapter::new(EngineKind::CURSOR, JsonlProtocol::StreamJson, spawner);
+    let adapter = JsonlAdapter::new(EngineKind::AMP, spawner);
     let captured = Arc::new(Mutex::new(Vec::new()));
     let sink_captured = Arc::clone(&captured);
     let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -656,20 +616,7 @@ async fn jsonl_adapter_runs_full_turn_over_mock_spawner() {
             let _ = done_tx.send(());
         }
     });
-    let open = OpenSession {
-        thread: ThreadId::from("thr-live"),
-        folder: PathBuf::from("/tmp"),
-        extra_dirs: Vec::new(),
-        binary: PathBuf::from("cursor-agent"),
-        env: Vec::new(),
-        resume: None,
-        selection: Selection::default(),
-        policy: RuntimePolicy::of(MistyMode::AcceptEdits, false),
-        mcp: json!(null),
-        system: None,
-        budget_usd: None,
-        args: Vec::new(),
-    };
+    let open = session_in("/tmp", MistyMode::AcceptEdits);
     let mut session = adapter.open(open, sink);
     session
         .start_turn(TurnInput {
@@ -685,6 +632,7 @@ async fn jsonl_adapter_runs_full_turn_over_mock_spawner() {
         .await
         .unwrap();
     assert_eq!(session.native_session().as_deref(), Some("s-live"));
+    assert_eq!(*heard.lock().unwrap(), "Say hi\n");
     let outputs = captured.lock().unwrap();
     assert!(outputs.iter().any(|out| matches!(
         out,

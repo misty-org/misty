@@ -30,9 +30,6 @@ pub struct SavedTurn {
     pub assistant_reply: String,
     #[serde(default)]
     pub tool_summaries: Vec<String>,
-    /// Reasoning / hidden thinking — NEVER included in seeded history.
-    #[serde(default)]
-    pub hidden_thinking: Option<String>,
     /// Raw verbose tool outputs — clipped aggressively before inclusion.
     #[serde(default)]
     pub raw_outputs: Vec<String>,
@@ -84,7 +81,6 @@ fn render_turn(turn: &SavedTurn) -> String {
     out.push_str("User: ");
     out.push_str(&sanitize_and_clip(&turn.prompt, 4_000));
     out.push('\n');
-    // Intentionally omit `hidden_thinking` so internal reasoning never leaks across devices.
     for summary in &turn.tool_summaries {
         let clean = sanitize_and_clip(summary, 400);
         if !clean.trim().is_empty() {
@@ -237,7 +233,6 @@ mod tests {
             prompt: prompt.into(),
             assistant_reply: reply.into(),
             tool_summaries: vec!["Read Cargo.toml".into()],
-            hidden_thinking: Some("SECRET CHAIN OF THOUGHT".into()),
             raw_outputs: vec!["x".repeat(5_000)],
             taint_private: true,
             taint_outside: false,
@@ -246,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn seeds_newest_turns_redacts_secrets_thinking_and_huge_outputs_and_inherits_taint() {
+    fn seeds_newest_turns_redacts_secrets_and_huge_outputs_and_inherits_taint() {
         let mut t1 = sample_turn(
             "turn_1",
             "",
@@ -266,7 +261,6 @@ mod tests {
         assert_eq!(seed.taint_sources, vec!["https://example.com"]);
         assert_eq!(seed.latest_turn_id.as_deref(), Some("turn_2"));
         assert_eq!(seed.latest_device_id.as_deref(), Some("dev_linux"));
-        assert!(!seed.context_text.contains("SECRET CHAIN OF THOUGHT"));
         assert!(!seed.context_text.contains("sk-secret1234567890"));
         assert!(seed.context_text.contains("[truncated]"));
         assert!(seed.context_text.contains("device: dev_mac"));

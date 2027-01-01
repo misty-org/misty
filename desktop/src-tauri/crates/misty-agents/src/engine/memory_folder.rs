@@ -28,10 +28,8 @@ pub fn root() -> PathBuf {
     if cfg!(test) {
         return std::env::temp_dir().join(format!("misty-memory-{}", std::process::id()));
     }
-    ["MISTY_DATA_ROOT", "HOME", "USERPROFILE"]
-        .into_iter()
-        .find_map(std::env::var_os)
-        .map_or_else(std::env::temp_dir, PathBuf::from)
+    super::private_files::data_root()
+        .unwrap_or_else(std::env::temp_dir)
         .join(".misty")
         .join("memory")
 }

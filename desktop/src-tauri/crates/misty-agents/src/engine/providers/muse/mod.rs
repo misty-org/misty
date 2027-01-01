@@ -18,25 +18,20 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use misty_core::clock::now_ms;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::engine::approvals::may_steer_or_stop;
-use crate::engine::capabilities::Capabilities;
-use crate::engine::engine::EngineKind;
 use crate::engine::gate::SharedGate;
 use crate::engine::harness::{
-    is_agent_command, AdapterError, Applied, EngineAdapter, EngineSession, ForkInput,
-    InterruptError, NativeSession, OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy,
-    Selection, Snapshot, SteerError, SteerInput, TurnInput,
+    is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
+    OpenSession, RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
 };
 use crate::engine::ids::{RequestId, TurnId};
-use crate::engine::modes::{self, ModeSupport};
 use crate::engine::output::OutputSink;
 use crate::engine::transport::Spawner;
 
 use process::{
-    ensure_process, interrupt_native, lock, run_effects, send_turn, shut, tell, CallError, Shared,
-    CALL_TIMEOUT,
+    ensure_process, interrupt_native, run_effects, send_turn, shut, tell, CallError, Shared,
 };
 use translate::{Effect, State, Stop};
 
@@ -107,31 +102,7 @@ impl MuseAdapter {
                 input,
             )),
             interrupt_timeout: self.interrupt_timeout,
-            caps: Capabilities::for_engine(EngineKind::MUSE),
         }
-    }
-}
-
-impl EngineAdapter for MuseAdapter {
-    fn engine(&self) -> EngineKind {
-        EngineKind::MUSE
-    }
-
-    fn static_capabilities(&self) -> Capabilities {
-        Capabilities::for_engine(EngineKind::MUSE)
-    }
-
-    fn modes(&self, caps: &Capabilities, sandboxed: bool) -> ModeSupport {
-        modes::support(EngineKind::MUSE, caps, sandboxed, &[])
-    }
-
-    fn open_session<'a>(
-        &'a self,
-        input: OpenSession,
-        out: OutputSink,
-    ) -> BoxFuture<'a, Result<Box<dyn EngineSession>, AdapterError>> {
-        let session = self.open(input, out);
-        Box::pin(async move { Ok(Box::new(session) as Box<dyn EngineSession>) })
     }
 }
 
@@ -139,7 +110,6 @@ impl EngineAdapter for MuseAdapter {
 pub struct MuseSession {
     shared: Arc<Shared>,
     interrupt_timeout: Duration,
-    caps: Capabilities,
 }
 
 impl MuseSession {
@@ -152,40 +122,8 @@ impl MuseSession {
         self.shared.state(|state| state.turn_open().cloned())
     }
 
-    pub fn has_request(&self, request: &RequestId) -> bool {
-        self.shared.state(|state| state.has_request(request))
-    }
-
     pub async fn running(&self) -> bool {
         self.shared.running().await
-    }
-
-    pub async fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: &str,
-    ) -> Result<(), AdapterError> {
-        let effects = self
-            .shared
-            .state(|state| state.answer(&request, answer, by, now_ms()))
-            .map_err(|why| match why {
-                "unknown" => AdapterError::UnknownRequest(request),
-                why => AdapterError::Protocol(why.to_owned()),
-            })?;
-        let (said, rest): (Vec<Effect>, Vec<Effect>) = effects
-            .into_iter()
-            .partition(|effect| matches!(effect, Effect::Tell { .. }));
-        let mut failed = None;
-        for effect in said {
-            if let Effect::Tell { method, params } = effect {
-                if let Err(CallError::Stopped(why)) = tell(&self.shared, method, params).await {
-                    failed = Some(why);
-                }
-            }
-        }
-        run_effects(&self.shared, rest);
-        failed.map_or(Ok(()), |why| Err(AdapterError::Transport(why)))
     }
 
     async fn wait_for<F: Fn(&State) -> bool>(&self, done: F, wait: Duration) -> bool {
@@ -211,10 +149,6 @@ impl MuseSession {
 }
 
 impl EngineSession for MuseSession {
-    fn capabilities(&self) -> &Capabilities {
-        &self.caps
-    }
-
     fn start_turn(&mut self, input: TurnInput) -> BoxFuture<'_, Result<(), AdapterError>> {
         Box::pin(async move {
             if self.open_turn().is_some() {
@@ -372,20 +306,33 @@ impl EngineSession for MuseSession {
         })
     }
 
-    fn answer(
-        &mut self,
+    fn answer_by<'a>(
+        &'a self,
         request: RequestId,
         answer: RequestAnswer,
-    ) -> BoxFuture<'_, Result<(), AdapterError>> {
+        by: &'a str,
+    ) -> BoxFuture<'a, Result<(), AdapterError>> {
         Box::pin(async move {
-            let by = self.shared.state(|state| {
-                state
-                    .turn_sender()
-                    .or_else(|| state.last_sender())
-                    .unwrap_or("")
-                    .to_owned()
-            });
-            self.answer_by(request, answer, &by).await
+            let effects = self
+                .shared
+                .state(|state| state.answer(&request, answer, by, now_ms()))
+                .map_err(|why| match why {
+                    "unknown" => AdapterError::UnknownRequest(request),
+                    why => AdapterError::Protocol(why.to_owned()),
+                })?;
+            let (said, rest): (Vec<Effect>, Vec<Effect>) = effects
+                .into_iter()
+                .partition(|effect| matches!(effect, Effect::Tell { .. }));
+            let mut failed = None;
+            for effect in said {
+                if let Effect::Tell { method, params } = effect {
+                    if let Err(CallError::Stopped(why)) = tell(&self.shared, method, params).await {
+                        failed = Some(why);
+                    }
+                }
+            }
+            run_effects(&self.shared, rest);
+            failed.map_or(Ok(()), |why| Err(AdapterError::Transport(why)))
         })
     }
 
@@ -416,84 +363,11 @@ impl EngineSession for MuseSession {
         Box::pin(async { Err(AdapterError::Unsupported("fork a thread")) })
     }
 
-    fn read_snapshot(&mut self) -> BoxFuture<'_, Result<Snapshot, AdapterError>> {
-        Box::pin(async move {
-            let Some(session) = self.native_session() else {
-                return Err(AdapterError::Unsupported(
-                    "read a thread with no engine session",
-                ));
-            };
-            ensure_process(&self.shared)
-                .await
-                .map_err(AdapterError::Transport)?;
-            let read = self
-                .shared
-                .call(
-                    "session/read",
-                    json!({ "sessionId": session, "excludeItems": false }),
-                    CALL_TIMEOUT,
-                )
-                .await
-                .map_err(|error| AdapterError::Protocol(error.to_string()))?;
-            Ok(snapshot_of(&session, &read))
-        })
-    }
-
-    fn set_mode(&mut self, policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            let asks = launch::asks(&policy);
-            let mut launch = lock(&self.shared.launch);
-            launch.open.policy = policy;
-            // What Muse may do without asking is only read when its server starts.
-            launch.relaunch = launch.opened.is_some_and(|opened| opened != asks);
-            Ok(Applied::NextTurn)
-        })
-    }
-
-    fn set_selection(
-        &mut self,
-        selection: Selection,
-    ) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            lock(&self.shared.launch).open.selection = selection;
-            Ok(Applied::NextTurn)
-        })
-    }
-
     fn background_pending(&self) -> u32 {
         self.shared.state(|state| state.background_pending())
     }
 
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
         Box::pin(async move { shut(&self.shared).await })
-    }
-}
-
-/// The turns a person started. Helpers and their steps come with the helper's session as their turn.
-fn snapshot_of(session: &str, read: &Value) -> Snapshot {
-    let history = &read["history"];
-    let items = history["items"]
-        .as_array()
-        .or_else(|| history["snapshot"]["state"]["items"].as_array());
-    let mut native_turns: Vec<String> = Vec::new();
-    for item in items.into_iter().flatten() {
-        if item["kind"] != "userMessage" {
-            continue;
-        }
-        if let Some(turn) = item["turnId"].as_str() {
-            if !native_turns.iter().any(|kept| kept == turn) {
-                native_turns.push(turn.to_owned());
-            }
-        }
-    }
-    Snapshot {
-        native: Some(NativeSession {
-            session_id: session.to_owned(),
-            last_turn: native_turns.last().cloned(),
-            last_message: None,
-            fork: false,
-        }),
-        native_turns,
-        items: Vec::new(),
     }
 }

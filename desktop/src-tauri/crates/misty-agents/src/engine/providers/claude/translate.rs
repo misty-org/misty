@@ -16,7 +16,8 @@ use crate::engine::hosted::classify_claude_task_kind;
 use crate::engine::ids::{derive_request_id, ItemId, NativeRef, RequestId, ThreadId, TurnId};
 use crate::engine::item_store::ItemStore;
 use crate::engine::items::{
-    InputIntent, Item, ItemBody, ItemStatus, NoticeLevel, PlanReviewState, Question, QuestionOption,
+    Attachment, InputIntent, Item, ItemBody, ItemStatus, NoticeLevel, PlanReviewState, Question,
+    QuestionOption,
 };
 use crate::engine::outlived::{can_outlive, Outlived};
 use crate::engine::output::{
@@ -25,14 +26,14 @@ use crate::engine::output::{
     TurnTerminal,
 };
 use crate::engine::pictures;
-use crate::engine::redact::clip;
+use crate::engine::redact::{clip, plain};
 use crate::engine::usage::{LimitWindow, TokenUsage};
 
 use super::answers;
 use super::limits::{failed_because, Limits};
 use super::members::Wanted;
 use super::results::{self, noted};
-use super::steps::{self, Steps};
+use super::steps::{self, text_of, Steps};
 use super::tail::Followed;
 
 #[path = "workflow.rs"]
@@ -267,15 +268,6 @@ pub struct State {
     spent: f64,
     /// Where pictures of steps go. Without it none are kept.
     pictures: Option<PathBuf>,
-}
-
-fn text_of(value: &Value, key: &str) -> Option<String> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned)
 }
 
 pub fn claude_kind(tool: &str) -> RequestKind {
@@ -523,47 +515,13 @@ fn thinks_aloud(model: &str) -> bool {
     named && major.is_some_and(|major| (major, minor) >= (5, 1))
 }
 
-/// The text without the codes a terminal would colour it with.
-fn plain(text: &str) -> String {
-    let mut out = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\u{1b}' {
-            match chars.next() {
-                Some('[') => {
-                    for c in chars.by_ref() {
-                        if ('@'..='~').contains(&c) {
-                            break;
-                        }
-                    }
-                }
-                Some(']') => {
-                    while let Some(c) = chars.next() {
-                        if c == '\u{7}' {
-                            break;
-                        }
-                        if c == '\u{1b}' {
-                            chars.next_if_eq(&'\\');
-                            break;
-                        }
-                    }
-                }
-                _ => {}
-            }
-        } else if !c.is_control() || matches!(c, '\n' | '\t') {
-            out.push(c);
-        }
-    }
-    clip(out.trim(), REASON_CAP)
-}
-
 /// Why Claude asks and what for, where it says more than the request itself.
 fn reason_of(request: &Value, prompt: &str) -> Option<String> {
     let said = |names: [&str; 2]| {
         names
             .into_iter()
             .find_map(|name| request[name].as_str())
-            .map(plain)
+            .map(|text| clip(plain(text).trim(), REASON_CAP))
             .filter(|text| !text.is_empty() && text != prompt)
     };
     let mut lines: Vec<String> = Vec::new();
@@ -777,14 +735,21 @@ impl State {
         out
     }
 
-    pub fn steered(&mut self, text: &str, sender: &str, uuid: &str, now: i64) -> Vec<EngineOutput> {
+    pub fn steered(
+        &mut self,
+        text: &str,
+        attachments: &[Attachment],
+        sender: &str,
+        uuid: &str,
+        now: i64,
+    ) -> Vec<EngineOutput> {
         let Some(turn) = self.turn.as_mut() else {
             return Vec::new();
         };
         let (id, upsert) = turn.store.begin(
             ItemBody::UserMessage {
                 text: text.to_owned(),
-                attachments: Vec::new(),
+                attachments: attachments.to_vec(),
                 intent: InputIntent::Steer,
                 sender: Some(sender.to_owned()),
             },
@@ -1381,7 +1346,7 @@ impl State {
 
     fn rich(&mut self, id: &ItemId, now: i64) -> Vec<EngineOutput> {
         self.store_of(id)
-            .map(|store| crate::engine::rich_items::emit_rich_items(store, id, now, "claude"))
+            .map(|store| crate::engine::rich_items::emit_rich_items(store, id, now))
             .unwrap_or_default()
     }
 
@@ -2126,7 +2091,6 @@ impl State {
                             &mut turn.store,
                             &id,
                             now,
-                            "claude",
                         ));
                     }
                 }
@@ -2540,7 +2504,6 @@ impl State {
                     &mut turn.store,
                     &id,
                     now,
-                    "claude",
                 ));
             }
         }
@@ -2982,11 +2945,8 @@ impl State {
         AskContext {
             engine: EngineKind::Claude,
             thread: self.thread.clone(),
-            channel: String::new(),
-            member: String::new(),
             kind,
             rule,
-            misty_tool: false,
         }
     }
 
@@ -3154,10 +3114,6 @@ impl State {
         }
         out.extend(self.resumed());
         out
-    }
-
-    pub fn has_request(&self, request: &RequestId) -> bool {
-        self.pending.contains_key(request)
     }
 
     pub fn request_for_native(&self, native: &str) -> Option<RequestId> {

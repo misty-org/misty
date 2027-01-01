@@ -160,8 +160,6 @@ pub struct Grant {
     pub kind: RequestKind,
     pub rule: String,
     pub thread: Option<ThreadId>,
-    pub channel: Option<String>,
-    pub member: Option<String>,
     pub created_ms: i64,
 }
 
@@ -169,18 +167,8 @@ pub struct Grant {
 pub struct AskContext {
     pub engine: EngineKind,
     pub thread: ThreadId,
-    pub channel: String,
-    pub member: String,
     pub kind: RequestKind,
     pub rule: Option<String>,
-    pub misty_tool: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Disposition {
-    Allow(GrantScope),
-    Ask,
-    MistyTool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -205,10 +193,7 @@ impl Grants {
                 && grant.rule == rule
                 && match grant.scope {
                     GrantScope::Thread => grant.thread.as_ref() == Some(&ask.thread),
-                    GrantScope::Always => {
-                        grant.channel.as_deref() == Some(ask.channel.as_str())
-                            && grant.member.as_deref() == Some(ask.member.as_str())
-                    }
+                    GrantScope::Always => true,
                 }
         })
     }
@@ -227,8 +212,6 @@ impl Grants {
             kind: ask.kind,
             rule,
             thread: (scope == GrantScope::Thread).then(|| ask.thread.clone()),
-            channel: (scope == GrantScope::Always).then(|| ask.channel.clone()),
-            member: (scope == GrantScope::Always).then(|| ask.member.clone()),
             created_ms: now_ms,
         };
         if !self.grants.iter().any(|kept| same_grant(kept, &grant)) {
@@ -250,29 +233,6 @@ fn same_grant(a: &Grant, b: &Grant) -> bool {
         && a.kind == b.kind
         && a.rule == b.rule
         && a.thread == b.thread
-        && a.channel == b.channel
-        && a.member == b.member
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Policy {
-    pub grants: Grants,
-}
-
-impl Policy {
-    pub fn new(grants: Grants) -> Self {
-        Self { grants }
-    }
-
-    pub fn disposition(&self, ask: &AskContext) -> Disposition {
-        if ask.misty_tool {
-            return Disposition::MistyTool;
-        }
-        match self.grants.find(ask) {
-            Some(grant) => Disposition::Allow(grant.scope),
-            None => Disposition::Ask,
-        }
-    }
 }
 
 /// Formats an owner-qualified sender identity so any confirmed device of the same

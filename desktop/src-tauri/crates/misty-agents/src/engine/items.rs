@@ -53,16 +53,16 @@ pub struct Attachment {
 pub enum PlanReviewState {
     Draft,
     Waiting {
-        #[serde(rename = "requestId", alias = "request_id")]
+        #[serde(rename = "requestId")]
         request_id: RequestId,
     },
     Approved {
-        #[serde(rename = "byUser", alias = "by_user")]
+        #[serde(rename = "byUser")]
         by_user: Option<String>,
     },
     KeepPlanning {
         note: Option<String>,
-        #[serde(rename = "byUser", alias = "by_user")]
+        #[serde(rename = "byUser")]
         by_user: Option<String>,
     },
     Superseded,
@@ -142,14 +142,6 @@ pub struct Question {
     pub options: Vec<QuestionOption>,
     pub multiple: bool,
     pub free_text: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckpointFile {
-    pub path: String,
-    pub before: Option<String>,
-    pub after: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -239,10 +231,6 @@ pub enum ItemBody {
         answers: Option<Value>,
         by_user: Option<String>,
     },
-    Checkpoint {
-        checkpoint_id: String,
-        files: Vec<CheckpointFile>,
-    },
     Compaction {
         before_tokens: Option<u64>,
         after_tokens: Option<u64>,
@@ -257,9 +245,6 @@ pub enum ItemBody {
     InterruptRequest {
         by_user: String,
         unresponsive_at_ms: Option<i64>,
-    },
-    InterruptResult {
-        message: String,
     },
     Notice {
         level: NoticeLevel,
@@ -286,11 +271,6 @@ pub enum ItemBody {
         label: String,
         redacted: bool,
     },
-    Citation {
-        source_id: String,
-        quote: String,
-        location: Option<String>,
-    },
     Handoff {
         from_engine: String,
         to_engine: String,
@@ -314,17 +294,14 @@ impl ItemBody {
             Self::Tool { .. } => "tool",
             Self::ApprovalRequest { .. } => "approval_request",
             Self::InputRequest { .. } => "input_request",
-            Self::Checkpoint { .. } => "checkpoint",
             Self::Compaction { .. } => "compaction",
             Self::Subagent { .. } => "subagent",
             Self::InterruptRequest { .. } => "interrupt_request",
-            Self::InterruptResult { .. } => "interrupt_result",
             Self::Notice { .. } => "notice",
             Self::Error { .. } => "error",
             Self::HtmlRender { .. } => "html_render",
             Self::McpApp { .. } => "mcp_app",
             Self::SecretCard { .. } => "secret_card",
-            Self::Citation { .. } => "citation",
             Self::Handoff { .. } => "handoff",
         }
     }

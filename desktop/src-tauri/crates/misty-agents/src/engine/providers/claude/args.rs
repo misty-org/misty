@@ -2,7 +2,6 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use crate::engine::bot_lockdown::{apply_claude_lockdown, BotLockdownConfig};
-use crate::engine::capabilities::Capabilities;
 use crate::engine::engine::EngineKind;
 use crate::engine::harness::{OpenSession, RuntimePolicy};
 use crate::engine::modes::{self, MistyMode, NativeMode};
@@ -28,8 +27,7 @@ pub struct Resume {
 }
 
 pub fn native_mode(policy: &RuntimePolicy, reported: &[String]) -> (MistyMode, String, bool) {
-    let caps = Capabilities::for_engine(EngineKind::Claude);
-    let support = modes::support(EngineKind::Claude, &caps, policy.sandboxed, &[]);
+    let support = modes::support(EngineKind::Claude, policy.sandboxed, &[]);
     let mode = support.resolve(Some(policy.mode()));
     match modes::native(EngineKind::Claude, mode, &support, &[], reported) {
         Some(NativeMode::Claude {

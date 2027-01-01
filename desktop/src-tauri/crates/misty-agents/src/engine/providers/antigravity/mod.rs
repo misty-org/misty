@@ -16,7 +16,6 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::engine::capabilities::{Capabilities, Enforcement, ACP};
 use crate::engine::harness::{AdapterError, OpenSession, Trust, TurnInput};
 use crate::engine::items::ItemBody;
 use crate::engine::modes::{MistyMode, NativeMode};
@@ -27,9 +26,7 @@ use crate::engine::providers::acp::agent::{
 use crate::engine::providers::acp::calls::Call;
 use crate::engine::providers::acp::dialect::{Card, Dialect, Helper};
 use crate::engine::providers::acp::forms::Asks;
-use crate::engine::providers::acp::{
-    choices_of, lock, rpc, switch_session_mode, Shared, CALL_TIMEOUT,
-};
+use crate::engine::providers::acp::{choices_of, lock, rpc, Shared, CALL_TIMEOUT};
 use crate::engine::transport::CommandSpec;
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
@@ -117,19 +114,6 @@ impl Agent for Antigravity {
     fn name(&self) -> &'static str {
         "Antigravity"
     }
-    fn capabilities(&self) -> Capabilities {
-        let mut caps = ACP;
-        caps.sessions.supports_model_switch_in_session = true;
-        caps.sessions.supports_runtime_mode_switch_in_session = true;
-        caps.turns.supports_native_resume = true;
-        caps.turns.supports_active_steering = true;
-        caps.turns.active_steering_interrupts_tools = false;
-        caps.turns.active_steering_accepts_attachments = true;
-        caps.subagents.supports_subagents = true;
-        caps.subagents.emits_subagent_lifecycle = true;
-        caps.runtime_policy.enforcement = Enforcement::Native;
-        caps
-    }
     fn usual_context(&self) -> u64 {
         1_000_000
     }
@@ -168,27 +152,6 @@ impl Agent for Antigravity {
     }
     fn settle_in<'a>(&'a self, opened: Opened<'a>) -> BoxFuture<'a, Result<Chosen, AdapterError>> {
         Box::pin(settle_in(opened))
-    }
-    fn switch_mode<'a>(
-        &'a self,
-        shared: &'a Arc<Shared>,
-        session: &'a str,
-        before: Option<&'a NativeMode>,
-        after: Option<&'a NativeMode>,
-    ) -> BoxFuture<'a, Result<bool, AdapterError>> {
-        Box::pin(async move {
-            let (
-                Some(NativeMode::Agy { sandbox: was, .. }),
-                Some(NativeMode::Agy {
-                    sandbox: now,
-                    mode_id,
-                }),
-            ) = (before, after)
-            else {
-                return switch_session_mode(shared, session, before, after).await;
-            };
-            Ok(was == now && set_mode(shared, session, mode_id).await.is_ok())
-        })
     }
     fn served(&self, model: Option<String>, effort: Option<String>) -> Chosen {
         served(model, effort)
@@ -288,7 +251,7 @@ impl Agent for Antigravity {
 
 fn home_of(shared: &Shared) -> Option<files::Home> {
     let launch = lock(&shared.launch);
-    files::Home::of(&launch.open.env, &launch.open.args)
+    files::Home::of(&launch.env, &launch.args)
 }
 
 async fn set_mode(shared: &Arc<Shared>, session: &str, mode: &str) -> Result<Value, AdapterError> {

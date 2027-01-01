@@ -52,9 +52,6 @@ pub struct SharedSeed {
 /// Why an agent can't take turns in a shared workspace. Teammates' words and code reach it, so it has to be one that
 /// asks before anything risky.
 pub fn sharing_problem(engine: EngineKind) -> Option<String> {
-    if let Some(problem) = engine.chat_problem() {
-        return Some(problem.to_owned());
-    }
     engine.does_unasked().map(|does| {
         format!(
             "{} {does} without asking, so it can\u{2019}t take turns in a shared workspace. Pick another agent.",

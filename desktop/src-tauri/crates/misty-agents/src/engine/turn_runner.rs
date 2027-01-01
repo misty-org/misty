@@ -11,6 +11,7 @@ use crate::engine::harness::{
 };
 use crate::engine::ids::{derive_item_id, ItemId, ThreadId, TurnId};
 use crate::engine::items::{Attachment, Item, ItemBody, ItemStatus, NoticeLevel};
+use crate::engine::lock;
 use crate::engine::outlived::can_outlive;
 use crate::engine::output::{
     Disposition, EngineOutput, Failure, FailureClass, OutputSink, TerminalOutcome, TurnTerminal,
@@ -74,8 +75,8 @@ impl RunnerConfig {
             thread,
             counting: UsageCounting::for_engine(engine),
             caps: Caps::default(),
-            reports_cost: caps.caps.reports_cost,
-            counts_during_turn: caps.caps.counts_during_turn,
+            reports_cost: caps.reports_cost,
+            counts_during_turn: caps.counts_during_turn,
             resume_after_limit: false,
             same_owner_control: false,
         }
@@ -571,12 +572,6 @@ impl RunnerCore {
     }
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 fn base_of(turn: &TurnId) -> TurnId {
     TurnId::from(turn.as_str().split('+').next().unwrap_or(turn.as_str()))
 }
@@ -654,16 +649,8 @@ where
                 {
                     Plan::Queue(QueueReason::NotTheSender)
                 }
-                Some(open) => {
-                    let turns = self.session.capabilities().turns;
-                    if !turns.supports_active_steering {
-                        Plan::Queue(QueueReason::NoSteering)
-                    } else if state.compacting && !turns.active_steering_during_compaction {
-                        Plan::Queue(QueueReason::Compacting)
-                    } else {
-                        Plan::Steer(open.turn.clone())
-                    }
-                }
+                Some(_) if state.compacting => Plan::Queue(QueueReason::Compacting),
+                Some(open) => Plan::Steer(open.turn.clone()),
             };
             if matches!(plan, Plan::Start | Plan::Steer(_)) {
                 state.forget_wake();

@@ -18,26 +18,24 @@ use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::engine::approvals::may_steer_or_stop;
 use crate::engine::bot_lockdown::{verify_reported_tools, BotLockdownConfig};
-use crate::engine::capabilities::Capabilities;
-use crate::engine::engine::EngineKind;
 use crate::engine::gate::SharedGate;
 use crate::engine::harness::{
-    is_agent_command, AdapterError, Applied, EngineAdapter, EngineSession, ForkInput,
-    InterruptError, NativeSession, OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy,
-    Selection, Snapshot, SteerError, SteerInput, TurnInput,
+    is_agent_command, AdapterError, EngineSession, ForkInput, InterruptError, NativeSession,
+    OpenSession, RequestAnswer, RollbackTarget, Snapshot, SteerError, SteerInput, TurnInput,
 };
 use crate::engine::ids::{RequestId, TurnId};
-use crate::engine::modes::{self, MistyMode, ModeSupport};
+use crate::engine::line_writer::LineWriter;
+use crate::engine::lock;
 use crate::engine::output::{
     Disposition, EngineOutput, Failure, FailureClass, OutputSink, TerminalOutcome, TurnTerminal,
 };
 use crate::engine::private_files::{self, PrivateFile};
-use crate::engine::transport::{ProcessControl, Spawner, Stdin};
+use crate::engine::transport::{ProcessControl, Spawner};
 use misty_core::clock::now_ms;
 
 use args::Resume;
@@ -131,40 +129,14 @@ impl ClaudeAdapter {
             launch: Mutex::new(Launch {
                 open: input,
                 resume,
-                relaunch: false,
             }),
             proc: tokio::sync::Mutex::new(None),
+            lines: LineWriter::new("Claude Code"),
             waiters: Mutex::new(HashMap::new()),
             generation: AtomicU64::new(0),
             next_request: AtomicU64::new(0),
         });
-        ClaudeSession {
-            shared,
-            caps: Capabilities::for_engine(EngineKind::Claude),
-        }
-    }
-}
-
-impl EngineAdapter for ClaudeAdapter {
-    fn engine(&self) -> EngineKind {
-        EngineKind::Claude
-    }
-
-    fn static_capabilities(&self) -> Capabilities {
-        Capabilities::for_engine(EngineKind::Claude)
-    }
-
-    fn modes(&self, caps: &Capabilities, sandboxed: bool) -> ModeSupport {
-        modes::support(EngineKind::Claude, caps, sandboxed, &[])
-    }
-
-    fn open_session<'a>(
-        &'a self,
-        input: OpenSession,
-        out: OutputSink,
-    ) -> BoxFuture<'a, Result<Box<dyn EngineSession>, AdapterError>> {
-        let session = self.open(input, out);
-        Box::pin(async move { Ok(Box::new(session) as Box<dyn EngineSession>) })
+        ClaudeSession { shared }
     }
 }
 
@@ -193,11 +165,9 @@ fn own_folder(input: &OpenSession, bot: Option<&BotLockdownConfig>) -> Option<Pa
 struct Launch {
     open: OpenSession,
     resume: Option<Resume>,
-    relaunch: bool,
 }
 
 struct Proc {
-    stdin: Option<Stdin>,
     control: Arc<dyn ProcessControl>,
     generation: u64,
     reader: tokio::task::JoinHandle<()>,
@@ -216,15 +186,10 @@ struct Shared {
     state: Mutex<State>,
     launch: Mutex<Launch>,
     proc: tokio::sync::Mutex<Option<Proc>>,
+    lines: LineWriter,
     waiters: Mutex<HashMap<String, oneshot::Sender<Value>>>,
     generation: AtomicU64,
     next_request: AtomicU64,
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl Shared {
@@ -236,23 +201,6 @@ impl Shared {
 
     fn state<R>(&self, change: impl FnOnce(&mut State) -> R) -> R {
         change(&mut lock(&self.state))
-    }
-
-    async fn write_line(&self, line: String) -> Result<(), String> {
-        let mut proc = self.proc.lock().await;
-        let stdin = proc
-            .as_mut()
-            .and_then(|proc| proc.stdin.as_mut())
-            .ok_or_else(|| "the engine is not running".to_owned())?;
-        stdin
-            .write_all(line.as_bytes())
-            .await
-            .map_err(|error| error.to_string())?;
-        stdin
-            .write_all(b"\n")
-            .await
-            .map_err(|error| error.to_string())?;
-        stdin.flush().await.map_err(|error| error.to_string())
     }
 
     fn next_request_id(&self) -> String {
@@ -267,7 +215,8 @@ impl Shared {
         let (send, receive) = oneshot::channel();
         lock(&self.waiters).insert(id.clone(), send);
         if let Err(error) = self
-            .write_line(answers::control_request(&id, request))
+            .lines
+            .send(answers::control_request(&id, request))
             .await
         {
             lock(&self.waiters).remove(&id);
@@ -288,12 +237,7 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
     for effect in effects {
         match effect {
             Effect::Out(output) => (shared.out)(output),
-            Effect::Write(line) => {
-                let shared = Arc::clone(shared);
-                tokio::spawn(async move {
-                    let _ = shared.write_line(line).await;
-                });
-            }
+            Effect::Write(line) => drop(shared.lines.send(line)),
             Effect::Gate { native, ask } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
@@ -418,6 +362,7 @@ async fn read_output(
         match proc.as_ref() {
             Some(kept) if kept.generation == generation => {
                 *proc = None;
+                shared.lines.close();
                 true
             }
             Some(_) => false,
@@ -439,24 +384,13 @@ async fn read_output(
 
 async fn ensure_process(shared: &Arc<Shared>) -> Result<(), AdapterError> {
     let mut proc = shared.proc.lock().await;
-    let relaunch = lock(&shared.launch).relaunch;
-    if proc.is_some() && !relaunch {
+    if proc.is_some() {
         return Ok(());
-    }
-    if let Some(old) = proc.take() {
-        drop(old.stdin);
-        if tokio::time::timeout(CLOSE_TIMEOUT, old.control.wait())
-            .await
-            .is_err()
-        {
-            old.control.kill().await;
-        }
     }
     let mcp_config = mcp_config(&lock(&shared.launch).open.mcp)
         .map_err(|error| AdapterError::Transport(error.to_string()))?;
     let spec = {
         let mut launch = lock(&shared.launch);
-        launch.relaunch = false;
         let native = shared.state(|state| state.native_session().map(str::to_owned));
         let resume = launch.resume.take().or_else(|| {
             native.map(|session| Resume {
@@ -491,8 +425,8 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<(), AdapterError> {
         Arc::clone(&spawned.control),
         generation,
     ));
+    shared.lines.open(spawned.stdin);
     *proc = Some(Proc {
-        stdin: Some(spawned.stdin),
         control: spawned.control,
         generation,
         reader,
@@ -524,7 +458,6 @@ fn images_of(attachments: &[crate::engine::items::Attachment]) -> Vec<(String, S
 #[derive(Clone)]
 pub struct ClaudeSession {
     shared: Arc<Shared>,
-    caps: Capabilities,
 }
 
 impl ClaudeSession {
@@ -541,40 +474,8 @@ impl ClaudeSession {
         self.shared.state(|state| state.request_for_native(native))
     }
 
-    pub fn has_request(&self, request: &RequestId) -> bool {
-        self.shared.state(|state| state.has_request(request))
-    }
-
     pub async fn running(&self) -> bool {
         self.shared.proc.lock().await.is_some()
-    }
-
-    pub async fn answer_by(
-        &self,
-        request: RequestId,
-        answer: RequestAnswer,
-        by: &str,
-    ) -> Result<(), AdapterError> {
-        let effects = self
-            .shared
-            .state(|state| state.answer(&request, answer, by, now_ms()))
-            .map_err(|_| AdapterError::UnknownRequest(request))?;
-        let mut writes = Vec::new();
-        let mut rest = Vec::new();
-        for effect in effects {
-            match effect {
-                Effect::Write(line) => writes.push(line),
-                other => rest.push(other),
-            }
-        }
-        for line in writes {
-            self.shared
-                .write_line(line)
-                .await
-                .map_err(AdapterError::Transport)?;
-        }
-        run_effects(&self.shared, rest);
-        Ok(())
     }
 
     pub async fn context_usage(&self) -> Option<Value> {
@@ -611,9 +512,12 @@ impl ClaudeSession {
     }
 
     async fn shut(&self) {
-        let proc = self.shared.proc.lock().await.take();
+        let proc = {
+            let mut proc = self.shared.proc.lock().await;
+            self.shared.lines.close();
+            proc.take()
+        };
         if let Some(proc) = proc {
-            drop(proc.stdin);
             let reader = proc.reader;
             tokio::pin!(reader);
             if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)
@@ -628,10 +532,6 @@ impl ClaudeSession {
 }
 
 impl EngineSession for ClaudeSession {
-    fn capabilities(&self) -> &Capabilities {
-        &self.caps
-    }
-
     fn start_turn(&mut self, input: TurnInput) -> BoxFuture<'_, Result<(), AdapterError>> {
         Box::pin(async move {
             if self.open_turn().is_some() {
@@ -648,7 +548,7 @@ impl EngineSession for ClaudeSession {
                 .state(|state| state.begin_turn(&input, now_ms()));
             self.shared.emit(outputs);
             let frame = answers::user_message(&input.text, &images_of(&input.attachments));
-            if let Err(error) = self.shared.write_line(frame.to_string()).await {
+            if let Err(error) = self.shared.lines.send(&frame).await {
                 let outputs = self
                     .shared
                     .state(|state| state.failed_to_send(&error, now_ms()));
@@ -691,12 +591,14 @@ impl EngineSession for ClaudeSession {
                 &input.client_message_id,
             );
             self.shared
-                .write_line(frame.to_string())
+                .lines
+                .send(&frame)
                 .await
                 .map_err(|_| SteerError::NotActive)?;
             let outputs = self.shared.state(|state| {
                 state.steered(
                     &input.text,
+                    &input.attachments,
                     &input.sender,
                     &input.client_message_id,
                     now_ms(),
@@ -738,29 +640,45 @@ impl EngineSession for ClaudeSession {
     fn force_stop(&mut self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
             self.shared.state(|state| state.set_stop(Stop::Force));
-            let control = self
-                .shared
-                .proc
-                .lock()
-                .await
-                .as_ref()
-                .map(|proc| Arc::clone(&proc.control));
+            let control = {
+                let proc = self.shared.proc.lock().await;
+                self.shared.lines.abandon();
+                proc.as_ref().map(|proc| Arc::clone(&proc.control))
+            };
             if let Some(control) = control {
                 control.kill().await;
             }
         })
     }
 
-    fn answer(
-        &mut self,
+    fn answer_by<'a>(
+        &'a self,
         request: RequestId,
         answer: RequestAnswer,
-    ) -> BoxFuture<'_, Result<(), AdapterError>> {
+        by: &'a str,
+    ) -> BoxFuture<'a, Result<(), AdapterError>> {
         Box::pin(async move {
-            let by = self
+            let effects = self
                 .shared
-                .state(|state| state.turn_sender().unwrap_or("").to_owned());
-            self.answer_by(request, answer, &by).await
+                .state(|state| state.answer(&request, answer, by, now_ms()))
+                .map_err(|_| AdapterError::UnknownRequest(request))?;
+            let mut writes = Vec::new();
+            let mut rest = Vec::new();
+            for effect in effects {
+                match effect {
+                    Effect::Write(line) => writes.push(line),
+                    other => rest.push(other),
+                }
+            }
+            for line in writes {
+                self.shared
+                    .lines
+                    .send(line)
+                    .await
+                    .map_err(AdapterError::Transport)?;
+            }
+            run_effects(&self.shared, rest);
+            Ok(())
         })
     }
 
@@ -830,57 +748,6 @@ impl EngineSession for ClaudeSession {
                 last_message: input.native_turn,
                 fork: true,
             })
-        })
-    }
-
-    fn read_snapshot(&mut self) -> BoxFuture<'_, Result<Snapshot, AdapterError>> {
-        Box::pin(async { Err(AdapterError::Unsupported("read its conversation")) })
-    }
-
-    fn set_mode(&mut self, policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            let (before, after) = {
-                let mut launch = lock(&self.shared.launch);
-                let before = args::native_mode(&launch.open.policy, &self.shared.reported);
-                launch.open.policy = policy.clone();
-                (before, args::native_mode(&policy, &self.shared.reported))
-            };
-            if before == after {
-                return Ok(Applied::Now);
-            }
-            let skip_changes = before.2 != after.2 || after.0 == MistyMode::FullAccess;
-            if skip_changes || !self.running().await {
-                lock(&self.shared.launch).relaunch = true;
-                return Ok(Applied::NextTurn);
-            }
-            match self
-                .shared
-                .control(
-                    json!({ "subtype": "set_permission_mode", "mode": after.1 }),
-                    CONTROL_TIMEOUT,
-                )
-                .await
-            {
-                Ok(response) if response["subtype"].as_str() == Some("success") => Ok(Applied::Now),
-                _ => {
-                    lock(&self.shared.launch).relaunch = true;
-                    Ok(Applied::NextTurn)
-                }
-            }
-        })
-    }
-
-    fn set_selection(
-        &mut self,
-        selection: Selection,
-    ) -> BoxFuture<'_, Result<Applied, AdapterError>> {
-        Box::pin(async move {
-            let mut launch = lock(&self.shared.launch);
-            if launch.open.selection != selection {
-                launch.open.selection = selection;
-                launch.relaunch = true;
-            }
-            Ok(Applied::NextTurn)
         })
     }
 

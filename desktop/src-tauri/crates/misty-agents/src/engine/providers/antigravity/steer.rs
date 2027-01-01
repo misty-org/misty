@@ -44,7 +44,7 @@ pub async fn steer(shared: &Shared, session: &str, blocks: &[Value]) -> bool {
     lock(&shared.waiters).insert(id.clone(), answer);
     let before = lock(&shared.steer_prompt).replace((id.clone(), Value::Null));
     let line = rpc::request(number, "session/prompt", params);
-    let sent = shared.write_line(line).await.is_ok();
+    let sent = shared.lines.send(line).await.is_ok();
     if !sent {
         lock(&shared.waiters).remove(&id);
         *lock(&shared.steer_prompt) = before;

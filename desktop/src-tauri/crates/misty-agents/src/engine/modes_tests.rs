@@ -2,7 +2,7 @@ use super::*;
 
 fn support_for(engine: EngineKind, sandboxed: bool, acp_modes: &[&str]) -> ModeSupport {
     let modes: Vec<String> = acp_modes.iter().map(|id| id.to_string()).collect();
-    support(engine, &Capabilities::for_engine(engine), sandboxed, &modes)
+    support(engine, sandboxed, &modes)
 }
 
 #[test]
@@ -211,12 +211,7 @@ fn native_controls_per_engine() {
         None
     );
     let modes = vec!["acceptEdits".to_string()];
-    let acp = support(
-        EngineKind::ACP,
-        &Capabilities::for_engine(EngineKind::ACP),
-        true,
-        &modes,
-    );
+    let acp = support(EngineKind::ACP, true, &modes);
     assert_eq!(
         native(EngineKind::ACP, MistyMode::AcceptEdits, &acp, &modes, &[]),
         Some(NativeMode::Acp {
@@ -250,7 +245,7 @@ fn modes_serialize_by_id() {
 fn fx_and_kiro_are_told_to_ask_unless_given_full_access() {
     let sent = |engine: EngineKind, mode, ids: &[&str]| {
         let ids: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
-        let support = support(engine, &Capabilities::for_engine(engine), true, &ids);
+        let support = support(engine, true, &ids);
         native(engine, mode, &support, &ids, &[]).unwrap()
     };
     let acp = |id: &str| NativeMode::Acp {

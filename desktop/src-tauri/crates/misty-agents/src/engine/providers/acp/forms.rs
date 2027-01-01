@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use serde_json::{json, Map, Value};
 
 use crate::engine::items::{Question, QuestionOption};
+use crate::engine::text;
 
 /// The field next to a list of choices that takes an answer of the person's own.
 const OWN_FIELDS: [&str; 3] = ["__other", "_other", "_custom"];
@@ -68,6 +69,30 @@ fn choices(holder: &Value) -> Vec<Choice> {
             about: None,
         })
         .collect()
+}
+
+pub fn labelled(labels: Vec<String>) -> Vec<QuestionOption> {
+    let option = |label| QuestionOption {
+        id: None,
+        label,
+        description: None,
+        preview: None,
+    };
+    labels.into_iter().map(option).collect()
+}
+
+/// Options an agent gives with a label and what it means.
+pub fn described(options: &Value) -> Vec<QuestionOption> {
+    let option = |option: &Value| {
+        Some(QuestionOption {
+            id: None,
+            label: option["label"].as_str()?.to_owned(),
+            description: text(option, "description").map(str::to_owned),
+            preview: None,
+        })
+    };
+    let options = options.as_array().into_iter().flatten();
+    options.filter_map(option).collect()
 }
 
 /// Texts that are the same get a number, because an answer names its question and its choice by their text.
@@ -279,19 +304,7 @@ pub fn questions(fields: &[Value]) -> Vec<Question> {
             id: plain(&field["key"]),
             header: field["header"].as_str().map(str::to_owned),
             question: plain(&field["question"]),
-            options: field["options"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|option| {
-                    Some(QuestionOption {
-                        id: None,
-                        label: option["label"].as_str()?.to_owned(),
-                        description: option["description"].as_str().map(str::to_owned),
-                        preview: None,
-                    })
-                })
-                .collect(),
+            options: described(&field["options"]),
             multiple: field["multiSelect"] == true,
             free_text: field["other"].is_string()
                 || field["own"] == true

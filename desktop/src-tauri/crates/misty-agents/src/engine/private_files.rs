@@ -37,20 +37,21 @@ impl Drop for PrivateFile {
     }
 }
 
+/// The folder that holds `.misty`.
+pub(crate) fn data_root() -> Option<PathBuf> {
+    ["MISTY_DATA_ROOT", "HOME", "USERPROFILE"]
+        .into_iter()
+        .find_map(std::env::var_os)
+        .map(PathBuf::from)
+}
+
 /// Where every Misty process keeps its folder. No agent may read in here.
 pub fn home() -> PathBuf {
     if cfg!(test) {
         return std::env::temp_dir().join(format!("misty-agent-config-{}", std::process::id()));
     }
-    ["MISTY_DATA_ROOT", "HOME", "USERPROFILE"]
-        .into_iter()
-        .find_map(std::env::var_os)
-        .map(|root| {
-            PathBuf::from(root)
-                .join(".misty")
-                .join("shared")
-                .join("agent-config")
-        })
+    data_root()
+        .map(|root| root.join(".misty").join("shared").join("agent-config"))
         .unwrap_or_else(|| std::env::temp_dir().join("misty-agent-config"))
 }
 

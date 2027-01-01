@@ -8,7 +8,6 @@ use misty_core::clock::now_ms;
 use serde_json::{json, Value};
 
 use crate::engine::approvals::RequestKind;
-use crate::engine::capabilities::{named_acp, with_helpers, Capabilities};
 use crate::engine::harness::AdapterError;
 use crate::engine::harness::{Trust, TurnInput};
 use crate::engine::ids::TurnId;
@@ -320,9 +319,6 @@ impl Agent for Kiro {
     fn args(&self) -> &'static [&'static str] {
         // Its default server speaks an older protocol, so its current one is asked for.
         &["acp", "--agent-engine=v3", "--auth-method=cli"]
-    }
-    fn capabilities(&self) -> Capabilities {
-        with_helpers(named_acp(true, false))
     }
     /// It names the file of a change by its address.
     fn tidy(&self, update: &mut Value) {

@@ -2,44 +2,29 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
-use misty_core::clock::now_ms;
 use serde_json::Value;
 
 use crate::engine::bot_lockdown::verify_reported_tools;
 use crate::engine::harness::{NativeSession, Snapshot};
 use crate::engine::items::Attachment;
+use crate::engine::lock;
 
 use super::args;
 use super::protocol as wire;
 use super::{
-    lock, read_output, to_value, typed, Proc, Shared, CALL_TIMEOUT, CLOSE_TIMEOUT,
-    HANDSHAKE_TIMEOUT, THREAD_TIMEOUT,
+    read_output, to_value, typed, Proc, Shared, CALL_TIMEOUT, CLOSE_TIMEOUT, HANDSHAKE_TIMEOUT,
+    THREAD_TIMEOUT,
 };
 
 const LIMITS_TIMEOUT: Duration = Duration::from_secs(20);
 
 pub(super) async fn ensure_process(shared: &Arc<Shared>) -> Result<(), String> {
     let mut proc = shared.proc.lock().await;
-    let relaunch = lock(&shared.launch).relaunch;
-    if proc.is_some() && !relaunch {
+    if proc.is_some() {
         return Ok(());
     }
-    if let Some(old) = proc.take() {
-        drop(old.stdin);
-        if tokio::time::timeout(CLOSE_TIMEOUT, old.control.wait())
-            .await
-            .is_err()
-        {
-            old.control.kill().await;
-        }
-        let outputs = shared.state(|state| state.end_background(now_ms()));
-        shared.emit(outputs);
-    }
-    let spec = {
-        let mut launch = lock(&shared.launch);
-        launch.relaunch = false;
-        args::command_with_lockdown(&launch.open, shared.bot_lockdown.as_ref())
-    };
+    let spec =
+        args::command_with_lockdown(&lock(&shared.launch).open, shared.bot_lockdown.as_ref());
     let spawned = shared
         .spawner
         .spawn(spec)
@@ -53,8 +38,8 @@ pub(super) async fn ensure_process(shared: &Arc<Shared>) -> Result<(), String> {
         Arc::clone(&spawned.control),
         generation,
     ));
+    shared.lines.open(spawned.stdin);
     *proc = Some(Proc {
-        stdin: Some(spawned.stdin),
         control: spawned.control,
         generation,
         reader,
@@ -100,9 +85,8 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
     }
     shared.notify("initialized").await?;
     let native = shared.state(|state| state.native_thread().map(str::to_owned));
-    let (method, params, sandbox) = {
+    let (method, params) = {
         let mut launch = lock(&shared.launch);
-        let sandbox = args::native_mode(&launch.open.policy).sandbox;
         if let Some(fork) = launch.pending_fork.take() {
             (
                 wire::client_request::THREAD_FORK,
@@ -113,7 +97,6 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
                     fork.last_turn,
                     None,
                 )),
-                sandbox,
             )
         } else {
             match native.as_deref() {
@@ -124,12 +107,10 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
                         &shared.thread_config,
                         thread,
                     )),
-                    sandbox,
                 ),
                 None => (
                     wire::client_request::THREAD_START,
                     to_value(&args::thread_start(&launch.open, &shared.thread_config)),
-                    sandbox,
                 ),
             }
         }
@@ -172,7 +153,6 @@ pub(super) async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
             .await
             .map_err(|error| error.to_string())?;
     }
-    lock(&shared.launch).opened_sandbox = Some(sandbox);
     let outputs = shared.state(|state| {
         state.opened(
             &thread,
@@ -203,9 +183,12 @@ fn read_limits(shared: &Arc<Shared>) {
 }
 
 pub(super) async fn shut(shared: &Arc<Shared>) {
-    let proc = shared.proc.lock().await.take();
+    let proc = {
+        let mut proc = shared.proc.lock().await;
+        shared.lines.close();
+        proc.take()
+    };
     if let Some(proc) = proc {
-        drop(proc.stdin);
         let reader = proc.reader;
         tokio::pin!(reader);
         if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)

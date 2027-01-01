@@ -1,10 +1,8 @@
-//! Flexible JSON-line / stream-json wire translation for CLIs that do not speak ACP natively
-//! (such as `cursor-agent --print --output-format stream-json` or `pi --mode rpc`).
+//! What Pi and Amp say, as Misty shows it.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::engine::approvals::Grants;
@@ -19,31 +17,8 @@ use crate::engine::output::{
 use crate::engine::providers::pi;
 use crate::engine::usage::TokenUsage;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum JsonlProtocol {
-    /// Cursor / Claude-style NDJSON stream (`--output-format stream-json`):
-    /// `system/init`, `assistant`, `content_block_delta`, `tool_use`, `tool_result`, `result`.
-    StreamJson,
-    /// Pi RPC line protocol (`pi --mode rpc`):
-    /// stdin `{"type":"prompt","message":...}` / `{"type":"abort"}`,
-    /// stdout `message_update`, `tool_execution_start`, `tool_execution_end`, `agent_end`/`turn_end`.
-    PiRpc,
-    /// Generic JSON-line or plain-text line streaming adapter.
-    #[default]
-    GenericJsonl,
-}
-
-impl JsonlProtocol {
-    /// True when the subprocess stays alive across turns and reads JSON commands on stdin.
-    pub fn is_persistent_rpc(self) -> bool {
-        matches!(self, Self::PiRpc)
-    }
-}
-
 pub struct State {
     pub(crate) kind: EngineKind,
-    pub(crate) protocol: JsonlProtocol,
     pub(crate) thread: ThreadId,
     pub(crate) native_session: Option<String>,
     pub(crate) model: Option<String>,
@@ -101,15 +76,9 @@ impl TurnState {
 }
 
 impl State {
-    pub fn new(
-        kind: EngineKind,
-        protocol: JsonlProtocol,
-        thread: ThreadId,
-        native_session: Option<String>,
-    ) -> Self {
+    pub fn new(kind: EngineKind, thread: ThreadId, native_session: Option<String>) -> Self {
         Self {
             kind,
-            protocol,
             thread,
             native_session,
             model: None,
@@ -168,15 +137,12 @@ impl State {
             return Vec::new();
         }
         let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
-            if self.protocol == JsonlProtocol::GenericJsonl {
-                return self.append_assistant_delta(&format!("{trimmed}\n"), now_ms);
-            }
             return Vec::new();
         };
-        match self.protocol {
-            JsonlProtocol::StreamJson => self.on_stream_json(&value, now_ms),
-            JsonlProtocol::PiRpc => self.on_pi_rpc(&value, now_ms),
-            JsonlProtocol::GenericJsonl => self.on_generic_json(&value, now_ms),
+        if self.kind == EngineKind::PI {
+            self.on_pi_rpc(&value, now_ms)
+        } else {
+            self.on_stream_json(&value, now_ms)
         }
     }
 
@@ -197,7 +163,7 @@ impl State {
             return self.finish_turn(TerminalOutcome::Interrupted, Disposition::Broken, now_ms);
         }
         match exit_code {
-            Some(0) | None if self.protocol == JsonlProtocol::PiRpc => self.finish_turn(
+            Some(0) | None if self.kind == EngineKind::PI => self.finish_turn(
                 TerminalOutcome::Failed {
                     failure: Failure::new(
                         FailureClass::TransportError,

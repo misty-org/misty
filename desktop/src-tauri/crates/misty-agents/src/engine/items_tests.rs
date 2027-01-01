@@ -31,12 +31,12 @@ fn an_item_serializes_flat_with_its_type() {
 }
 
 #[test]
-fn plan_review_ids_are_camel_case_and_legacy_journals_still_load() {
+fn plan_review_ids_are_camel_case() {
     let waiting: PlanReviewState =
-        serde_json::from_value(json!({"state":"waiting","request_id":"q"})).unwrap();
+        serde_json::from_value(json!({"state":"waiting","requestId":"q"})).unwrap();
     assert_eq!(serde_json::to_value(waiting).unwrap()["requestId"], "q");
     let approved: PlanReviewState =
-        serde_json::from_value(json!({"state":"approved","by_user":"me"})).unwrap();
+        serde_json::from_value(json!({"state":"approved","byUser":"me"})).unwrap();
     assert_eq!(serde_json::to_value(approved).unwrap()["byUser"], "me");
 }
 
@@ -161,10 +161,6 @@ fn every_body_round_trips() {
             answers: None,
             by_user: None,
         },
-        ItemBody::Checkpoint {
-            checkpoint_id: "c".into(),
-            files: vec![],
-        },
         ItemBody::Compaction {
             before_tokens: Some(10),
             after_tokens: Some(2),
@@ -179,9 +175,6 @@ fn every_body_round_trips() {
         ItemBody::InterruptRequest {
             by_user: "ana".into(),
             unresponsive_at_ms: Some(3),
-        },
-        ItemBody::InterruptResult {
-            message: "stopped".into(),
         },
         ItemBody::Notice {
             level: NoticeLevel::Warning,

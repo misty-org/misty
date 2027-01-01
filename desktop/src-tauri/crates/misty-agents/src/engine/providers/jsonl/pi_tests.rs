@@ -2,7 +2,7 @@
 use super::*;
 use crate::engine::approvals::ApprovalDecision;
 use crate::engine::gate::AskEverything;
-use crate::engine::harness::{EngineSession, Selection};
+use crate::engine::harness::{EngineSession, RuntimePolicy, Selection};
 use crate::engine::items::{InputIntent, ItemBody, ItemStatus};
 use crate::engine::modes::MistyMode;
 use crate::engine::output::{EngineOutput, SteerStatus, TerminalOutcome};
@@ -78,7 +78,7 @@ struct Pi {
 fn pi(mode: MistyMode) -> Pi {
     let (sender, wires) = mpsc::unbounded_channel();
     let (out, outputs) = mpsc::unbounded_channel();
-    let adapter = JsonlAdapter::new(EngineKind::PI, JsonlProtocol::PiRpc, Arc::new(Pipe(sender)))
+    let adapter = JsonlAdapter::new(EngineKind::PI, Arc::new(Pipe(sender)))
         .with_gate(Arc::new(AskEverything), Vec::new());
     let session = adapter.open(
         OpenSession {
@@ -214,13 +214,13 @@ async fn each_pi_tool_waits_for_its_answer() {
         hold(&mut wire, "u2", "bash", json!({ "command": "ls" })).await;
         let request = card(&mut pi.outputs).await;
         let allow = RequestAnswer::Approval(ApprovalDecision::AllowOnce);
-        pi.session.answer(request, allow).await.unwrap();
+        pi.session.answer_by(request, allow, "person").await.unwrap();
         assert_eq!(read(&mut wire).await["value"], "allow");
 
         hold(&mut wire, "u3", "write", json!({ "path": "a.txt" })).await;
         let request = card(&mut pi.outputs).await;
         let deny = RequestAnswer::Approval(ApprovalDecision::Deny);
-        pi.session.answer(request, deny).await.unwrap();
+        pi.session.answer_by(request, deny, "person").await.unwrap();
         let refused = read(&mut wire).await;
         assert_eq!(refused["id"], "u3");
         assert!(refused["value"].as_str().is_some_and(|said| said != "allow"));
@@ -230,7 +230,7 @@ async fn each_pi_tool_waits_for_its_answer() {
         say(&mut wire, other).await;
         let request = question(&mut pi.outputs).await;
         let yes = RequestAnswer::Input(json!({ "Sure?": "Yes" }));
-        pi.session.answer(request, yes).await.unwrap();
+        pi.session.answer_by(request, yes, "person").await.unwrap();
         let said = read(&mut wire).await;
         assert_eq!((&said["id"], &said["confirmed"]), (&json!("u4"), &json!(true)));
         hold(&mut wire, "u5", "bash", json!({ "command": "ls" })).await;
@@ -258,19 +258,22 @@ async fn an_extension_gets_the_persons_answer_or_none() {
         say(&mut wire, ask("u1", select)).await;
         let request = question(&mut pi.outputs).await;
         let empty = RequestAnswer::Input(json!({ "Which?": "Empty value" }));
-        pi.session.answer(request, empty).await.unwrap();
+        pi.session
+            .answer_by(request, empty, "person")
+            .await
+            .unwrap();
         assert_eq!(read(&mut wire).await["value"], "");
 
         say(&mut wire, ask("u2", json!({ "method": "input" }))).await;
         let request = question(&mut pi.outputs).await;
         let own = RequestAnswer::Input(json!({ "Which?": "mine" }));
-        pi.session.answer(request, own).await.unwrap();
+        pi.session.answer_by(request, own, "person").await.unwrap();
         assert_eq!(read(&mut wire).await["value"], "mine");
 
         say(&mut wire, ask("u3", json!({ "method": "input" }))).await;
         let request = question(&mut pi.outputs).await;
         let skip = RequestAnswer::Approval(ApprovalDecision::Deny);
-        pi.session.answer(request, skip).await.unwrap();
+        pi.session.answer_by(request, skip, "person").await.unwrap();
         assert_eq!(read(&mut wire).await["cancelled"], true);
 
         // Pi gives up on this one by itself, so an answer is too late.
@@ -288,7 +291,7 @@ async fn an_extension_gets_the_persons_answer_or_none() {
             }
         }
         let late = RequestAnswer::Input(json!({ "Which?": "late" }));
-        assert!(pi.session.answer(request, late).await.is_err());
+        assert!(pi.session.answer_by(request, late, "person").await.is_err());
     })
     .await;
 }

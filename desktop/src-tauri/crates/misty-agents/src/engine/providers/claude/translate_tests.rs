@@ -431,7 +431,7 @@ fn an_abort_is_no_success_and_a_steer_keeps_the_turn_open() {
     let aborted = json!({ "type": "result", "subtype": "success", "is_error": false,
         "terminal_reason": "aborted_streaming", "result": "" });
     let mut chat = Chat::new();
-    let out = chat.state.steered("And this", "ana", "u1", 1);
+    let out = chat.state.steered("And this", &[], "ana", "u1", 1);
     chat.outputs.extend(out);
     chat.hear(aborted.clone());
     assert!(chat.outcome().is_none());
@@ -442,9 +442,30 @@ fn an_abort_is_no_success_and_a_steer_keeps_the_turn_open() {
 }
 
 #[test]
+fn a_picture_sent_while_it_works_is_shown_with_the_message() {
+    let mut chat = Chat::new();
+    let picture = Attachment {
+        name: "shot.png".into(),
+        mime: Some("image/png".into()),
+        path: None,
+        data: None,
+    };
+    let sent = chat
+        .state
+        .steered("Like this", &[picture.clone()], "ana", "u1", 1);
+    assert!(sent
+        .iter()
+        .filter_map(EngineOutput::item)
+        .any(|item| matches!(
+            &item.body,
+            ItemBody::UserMessage { attachments, .. } if *attachments == [picture.clone()]
+        )));
+}
+
+#[test]
 fn a_message_claude_never_read_is_said_to_be_lost() {
     let mut chat = Chat::new();
-    let out = chat.state.steered("And this", "ana", "u1", 1);
+    let out = chat.state.steered("And this", &[], "ana", "u1", 1);
     chat.outputs.extend(out);
     chat.hear(json!({ "type": "command_lifecycle", "command_uuid": "u1", "state": "queued" }));
     chat.state.set_stop(Stop::Interrupt);

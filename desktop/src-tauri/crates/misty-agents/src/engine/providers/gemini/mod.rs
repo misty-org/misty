@@ -1,11 +1,10 @@
 // Misty keeps this local adapter supervised and never writes GEMINI.md.
+use std::ffi::OsString;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::engine::capabilities::Capabilities;
-use crate::engine::capabilities::ACP;
 use crate::engine::engine::EngineKind;
 use crate::engine::harness::{AdapterError, OpenSession, RuntimePolicy, Selection, TurnInput};
 use crate::engine::harness::{SteerError, SteerInput, Trust};
@@ -15,7 +14,8 @@ use crate::engine::modes::NativeMode;
 use crate::engine::providers::acp::agent::{initialize_params, Agent, Chosen, Opened};
 use crate::engine::providers::acp::prompt_blocks;
 use crate::engine::providers::acp::{
-    choices_of, lock, rpc, Shared, CALL_TIMEOUT, SESSION_LOAD_TIMEOUT, SESSION_NEW_TIMEOUT,
+    choices_of, lock, rpc, takes_images, Shared, CALL_TIMEOUT, SESSION_LOAD_TIMEOUT,
+    SESSION_NEW_TIMEOUT,
 };
 use crate::engine::transport::CommandSpec;
 use futures_util::future::BoxFuture;
@@ -92,9 +92,16 @@ fn validate(open: &OpenSession) -> Result<(), AdapterError> {
 }
 
 fn command(open: &OpenSession) -> CommandSpec {
-    let mut spec = EngineKind::GEMINI.command_spec(open.folder.clone(), &[]);
-    spec.program = open.binary.clone();
-    spec.env = open.env.clone();
+    let mut spec = CommandSpec {
+        program: open.binary.clone(),
+        args: EngineKind::GEMINI
+            .default_args()
+            .iter()
+            .map(OsString::from)
+            .collect(),
+        env: open.env.clone(),
+        cwd: open.folder.clone(),
+    };
     spec.env
         .retain(|(key, _)| !key.to_string_lossy().eq_ignore_ascii_case("NO_BROWSER"));
     spec.env.push(("NO_BROWSER".into(), "true".into()));
@@ -137,14 +144,6 @@ fn sanitize_response(frame: &mut Value) {
 
 fn can_load(agent: &Value) -> bool {
     agent["agentCapabilities"]["loadSession"] == true
-}
-
-fn restrict(caps: &mut Capabilities, agent: &Value) {
-    caps.turns.supports_native_resume = can_load(agent);
-    caps.sessions.supports_runtime_mode_switch_in_session = false;
-    caps.sessions.supports_model_switch_in_session = false;
-    caps.threads.can_fork_thread = false;
-    caps.tools.supports_mcp_tools = agent["agentCapabilities"]["mcpCapabilities"]["http"] == true;
 }
 
 async fn attach(
@@ -293,7 +292,7 @@ fn prepare_prompt(
     blocks: &mut Vec<Value>,
 ) -> Result<(), AdapterError> {
     if !attachments.is_empty()
-        && (!lock(&shared.caps).tools.accepts_images || blocks.len() != attachments.len() + 1)
+        && (!takes_images(&lock(&shared.agent)) || blocks.len() != attachments.len() + 1)
     {
         return Err(refused(
             "This Gemini CLI session cannot accept these attachments.",
@@ -301,12 +300,7 @@ fn prepare_prompt(
     }
     // Keep instructions inside this session, without changing project files.
     let launch = lock(&shared.launch);
-    if let Some(system) = launch
-        .open
-        .system
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-    {
+    if let Some(system) = launch.system.as_deref().filter(|s| !s.trim().is_empty()) {
         blocks.insert(
             0,
             json!({ "type": "text", "text": format!("{system}\n\n") }),
@@ -326,12 +320,6 @@ impl Agent for Gemini {
     }
     fn args(&self) -> &'static [&'static str] {
         &["--acp", "--approval-mode", "default"]
-    }
-    fn capabilities(&self) -> Capabilities {
-        let mut caps = ACP;
-        caps.turns.supports_native_resume = true;
-        caps.planning.supports_structured_questions = false;
-        caps
     }
     fn usual_context(&self) -> u64 {
         1_000_000
@@ -354,20 +342,11 @@ impl Agent for Gemini {
     fn check(&self, open: &OpenSession) -> Result<(), AdapterError> {
         validate(open)
     }
-    fn check_mode(&self, policy: &RuntimePolicy) -> Result<(), AdapterError> {
-        check_mode(policy)
-    }
-    fn check_selection(&self, selection: &Selection) -> Result<(), AdapterError> {
-        check_selection(selection)
-    }
     fn command(&self, open: &OpenSession, _native: Option<&NativeMode>) -> CommandSpec {
         command(open)
     }
     fn initialize(&self) -> Value {
         initialize_params()
-    }
-    fn restrict(&self, caps: &mut Capabilities, agent: &Value) {
-        restrict(caps, agent);
     }
     fn attach<'a>(
         &'a self,

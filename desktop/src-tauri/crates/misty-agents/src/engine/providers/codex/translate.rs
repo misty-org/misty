@@ -14,7 +14,7 @@ use crate::engine::harness::{PlanDecision, RequestAnswer, TurnInput};
 use crate::engine::ids::{derive_request_id, ItemId, NativeRef, RequestId, ThreadId, TurnId};
 use crate::engine::item_store::ItemStore;
 use crate::engine::items::{
-    FileChangeDetail, FileChangeKind, InputIntent, ItemBody, ItemStatus, NoticeLevel,
+    Attachment, FileChangeDetail, FileChangeKind, InputIntent, ItemBody, ItemStatus, NoticeLevel,
     PlanReviewState, Question, QuestionOption, SearchKind, TodoStatus, TodoStep,
 };
 use crate::engine::outlived::Outlived;
@@ -34,6 +34,7 @@ use super::failures::{
 use super::protocol as wire;
 use super::words;
 use crate::engine::pictures;
+use crate::engine::providers::acp::rpc::id_key;
 
 #[path = "agents.rs"]
 mod agents;
@@ -211,13 +212,6 @@ pub struct State {
 
 fn parse<T: DeserializeOwned>(value: &Value) -> Option<T> {
     serde_json::from_value(value.clone()).ok()
-}
-
-fn native_key(id: &Value) -> String {
-    match id {
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
-    }
 }
 
 pub fn request_kind_of(method: &str) -> Option<RequestKind> {
@@ -971,10 +965,6 @@ impl State {
         }
     }
 
-    pub fn has_request(&self, request: &RequestId) -> bool {
-        self.pending.contains_key(request)
-    }
-
     pub fn grants(&self) -> &Grants {
         &self.grants
     }
@@ -1120,6 +1110,7 @@ impl State {
     pub fn steered(
         &mut self,
         text: &str,
+        attachments: &[Attachment],
         sender: &str,
         client: &str,
         now: i64,
@@ -1130,7 +1121,7 @@ impl State {
         let (id, upsert) = turn.store.begin(
             ItemBody::UserMessage {
                 text: text.to_owned(),
-                attachments: Vec::new(),
+                attachments: attachments.to_vec(),
                 intent: InputIntent::Steer,
                 sender: Some(sender.to_owned()),
             },
@@ -1366,7 +1357,7 @@ impl State {
                 self.on_mcp_status(params).into_iter().collect()
             }
             n::SERVER_REQUEST_RESOLVED => {
-                let native = native_key(&params["requestId"]);
+                let native = id_key(&params["requestId"]);
                 self.asking.remove(&native);
                 self.cancel_native(&native, now)
             }
@@ -1821,7 +1812,6 @@ impl State {
                 &mut turn.store,
                 &id,
                 now,
-                "codex",
             ));
         }
         if is_plan {
@@ -2086,11 +2076,8 @@ impl State {
         AskContext {
             engine: EngineKind::Codex,
             thread: self.thread.clone(),
-            channel: String::new(),
-            member: String::new(),
             kind,
             rule,
-            misty_tool: false,
         }
     }
 
@@ -2114,7 +2101,7 @@ impl State {
 
     fn on_request(&mut self, id: &Value, method: &str, params: &Value, now: i64) -> Vec<Effect> {
         use wire::server_request as r;
-        let native = native_key(id);
+        let native = id_key(id);
         if method == r::ITEM_TOOL_REQUEST_USER_INPUT {
             return self.ask_question(id, &native, params, now);
         }

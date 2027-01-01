@@ -8,6 +8,7 @@ use crate::engine::items::{
     COMMAND_OUTPUT_CAP,
 };
 use crate::engine::redact::keep_tail;
+use crate::engine::text as filled;
 
 /// The fields agents put a tool's answer in, the most readable one first.
 const ANSWER_FIELDS: [&str; 10] = [
@@ -37,14 +38,6 @@ const PATH_FIELDS: [&str; 5] = [
     "absolute_path",
     "target_file",
 ];
-
-fn filled<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-}
 
 /// One part of a message as words. A picture or a file is told by its kind and address.
 pub fn part_text(part: &Value) -> Option<String> {

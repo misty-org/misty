@@ -3,7 +3,6 @@
 use misty_core::clock::now_ms;
 use serde_json::{json, Value};
 
-use crate::engine::capabilities::{named_acp, with_helpers, Capabilities};
 use crate::engine::items::ItemStatus;
 use crate::engine::output::Failure;
 use crate::engine::providers::acp::agent::{form_extension, open_form_extension, Agent, Extension};
@@ -137,13 +136,6 @@ impl Agent for Devin {
     fn args(&self) -> &'static [&'static str] {
         // A shared background process would keep the environment of whoever started it.
         &["acp", "--process-model", "in-process"]
-    }
-    fn capabilities(&self) -> Capabilities {
-        let mut caps = with_helpers(named_acp(false, false));
-        caps.turns.supports_active_steering = true;
-        caps.turns.active_steering_interrupts_tools = false;
-        caps.turns.active_steering_accepts_attachments = false;
-        caps
     }
     // It can't ask before an edit. Its `ask` changes nothing at all.
     fn setting(&self) -> Option<Setting> {

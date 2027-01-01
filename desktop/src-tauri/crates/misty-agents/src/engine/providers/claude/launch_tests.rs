@@ -6,7 +6,9 @@ use tokio::sync::{mpsc, Notify};
 
 use super::*;
 use crate::engine::gate::{Gate, GateAsk, GateVerdict};
+use crate::engine::harness::{RuntimePolicy, Selection};
 use crate::engine::items::InputIntent;
+use crate::engine::modes::MistyMode;
 use crate::engine::transport::{CommandSpec, Spawned};
 
 const TOKEN: &str = "Bearer run-token-1";

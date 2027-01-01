@@ -1,6 +1,5 @@
 //! Amp. It speaks in lines of JSON instead of ACP.
 
-use crate::engine::capabilities::{named_acp, Capabilities};
 use crate::engine::harness::{Provider, Trust};
 use crate::engine::modes::{MistyMode, NativeMode};
 
@@ -18,9 +17,6 @@ impl Provider for Amp {
     }
     fn args(&self) -> &'static [&'static str] {
         &["--execute", "--stream-json"]
-    }
-    fn capabilities(&self) -> Capabilities {
-        named_acp(false, false)
     }
     fn trust(&self, _listed: &[String]) -> Trust {
         Trust {

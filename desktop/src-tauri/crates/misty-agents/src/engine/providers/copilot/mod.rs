@@ -5,7 +5,6 @@ use std::collections::HashMap;
 
 use serde_json::{json, Value};
 
-use crate::engine::capabilities::{named_acp, with_helpers, Capabilities};
 use crate::engine::harness::AdapterError;
 use crate::engine::items::ItemStatus;
 use crate::engine::providers::acp::agent::{open_form_extension, Agent, Env, Extension};
@@ -254,9 +253,6 @@ impl Agent for Copilot {
     }
     fn args(&self) -> &'static [&'static str] {
         &["--acp"]
-    }
-    fn capabilities(&self) -> Capabilities {
-        with_helpers(named_acp(false, false))
     }
     fn setting(&self) -> Option<Setting> {
         Some(Setting {

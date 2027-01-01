@@ -78,21 +78,6 @@ pub fn token_count(value: &serde_json::Value) -> u64 {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ContextPart {
-    pub name: String,
-    pub tokens: u64,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ContextUsage {
-    pub used: u64,
-    pub window: Option<u64>,
-    pub parts: Vec<ContextPart>,
-}
-
 pub const KIND_SESSION: &str = "session";
 pub const KIND_WEEKLY: &str = "weekly";
 pub const KIND_MONTHLY: &str = "monthly";
