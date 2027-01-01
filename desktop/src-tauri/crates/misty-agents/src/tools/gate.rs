@@ -1,26 +1,19 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::permits::Mode;
+use crate::permits::{group_of, Answer, Mode};
 use crate::tools::action_id::ActionId;
 use crate::tools::card_gaps::{card_gap, extract_host, host_matches, CardAddition};
 use crate::tools::catalog::{
-    lookup, valid_desktop_pages, writable_setting_allowlist, ActionCallers, ActionSafety,
-    ActionSpec, FixedLimit, ResultAudience,
+    lookup, valid_desktop_pages, ActionCallers, ActionSafety, ActionSpec, FixedLimit,
+    ResultAudience,
 };
 use crate::tools::input::check_input;
 use crate::tools::permits::{
-    carries, need_of, Page, PermitDecision, ReadSource, RuleValue, Verdict,
+    carries, need_of, Page, PermitDecision, ReadSource, RuleValue, Verdict, SPEAKS_FOR_OTHERS,
 };
+use crate::tools::rights::right_of;
 use crate::tools::team_limits::{check_team_limits, TeamLimit};
-
-pub const DEFAULT_PROTECTED_BRANCHES: &[&str] = &["main", "master"];
-
-/// Returns true if `branch` is a built-in protected default branch (`main` / `master`).
-pub fn is_protected_default_branch(branch: &str) -> bool {
-    let lower = branch.trim().to_ascii_lowercase();
-    DEFAULT_PROTECTED_BRANCHES.contains(&lower.as_str())
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -82,6 +75,9 @@ pub struct TaintState {
     /// The pages it read, for what may be shared where.
     #[serde(default)]
     pub sources: Vec<ReadSource>,
+    /// Someone else asked for the run, or writes in its chat.
+    #[serde(default)]
+    pub others: bool,
 }
 
 impl TaintState {
@@ -111,6 +107,7 @@ impl TaintState {
     /// Adds what another run of the same family read.
     pub fn absorb(&mut self, other: &Self) {
         self.from_outside |= other.from_outside;
+        self.others |= other.others;
         for name in &other.outside {
             self.read_outside(name.clone());
         }
@@ -144,7 +141,6 @@ pub struct BotCardScope {
     pub has_command_line: bool,
     pub has_signed_in_sites: bool,
     pub can_modify_spaces: bool,
-    pub default_branches: Vec<String>,
     /// MCP service identifiers explicitly authorized for this Bot on its signed card.
     #[serde(default)]
     pub allowed_mcp_servers: Vec<String>,
@@ -283,30 +279,26 @@ fn is_plain_address(url: &str) -> bool {
 
 /// The owner's own chat opening a page by its plain address sends nothing it read, so nobody is asked.
 fn only_opens_a_page(input: &GateInput<'_>, spec: &ActionSpec) -> bool {
-    is_owners_chat(input)
+    input.is_own_chat()
         && spec.id == ActionId::BrowserOpen
         && is_plain_address(input.params["url"].as_str().unwrap_or_default())
 }
 
-/// A chat only its owner writes in. What it read is no reason to ask them about its next step: the permissions decide.
-/// Others may be writing to a Bot, and an agent it started works for it, with its limits.
-pub(super) fn is_owners_chat(input: &GateInput<'_>) -> bool {
-    input.caller == CallerKind::OrdinaryChat && input.card.helper_of.is_empty()
+/// Whether this is the owner's own agent, and no Bot's. A Bot and the agents it started go by its card.
+pub(super) fn is_owners_agent(caller: CallerKind, card: &BotCardScope) -> bool {
+    caller == CallerKind::OrdinaryChat && card.helper_of.is_empty()
 }
 
-/// What counts as carried out by a call. The owner's own things don't in their own chat, unless they said that those may
-/// never leave. What came from a Space still counts.
-fn sources_that_count(input: &GateInput<'_>) -> Vec<ReadSource> {
-    let agreed = is_owners_chat(input);
-    input
-        .taint
-        .sources
-        .iter()
-        .filter(|source| {
-            !(agreed && source.space_id.is_empty() && source.share_outside != RuleValue::No)
-        })
-        .cloned()
-        .collect()
+/// Nobody but the owner writes in the chat or asked for the run. What it read is no reason to ask them about its next
+/// step: the permissions and the mode decide.
+pub fn is_own_chat(caller: CallerKind, card: &BotCardScope, taint: &TaintState) -> bool {
+    is_owners_agent(caller, card) && !taint.others
+}
+
+impl GateInput<'_> {
+    fn is_own_chat(&self) -> bool {
+        is_own_chat(self.caller, self.card, self.taint)
+    }
 }
 
 fn is_this_computer(host: &str) -> bool {
@@ -328,22 +320,11 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
         return GateDecision::Deny { reason };
     }
 
-    // 2. Hardcoded un-bypassable Fixed Limits & caller scope (checked BEFORE permission mode & card approvals).
-    match spec.fixed_limit {
-        FixedLimit::Never => {
-            return GateDecision::Deny {
-                reason: format!("{} is permanently disallowed by Misty.", spec.full_name()),
-            };
-        }
-        FixedLimit::NeverForBots if !is_owners_chat(input) => {
-            return GateDecision::Deny {
-                reason: format!(
-                    "{} is disallowed for Bots and automations in every mode.",
-                    spec.full_name()
-                ),
-            };
-        }
-        _ => {}
+    // 2. What no agent does, and what only a Bot or only a chat does.
+    if spec.fixed_limit == FixedLimit::Never {
+        return GateDecision::Deny {
+            reason: format!("{} is permanently disallowed by Misty.", spec.full_name()),
+        };
     }
     match (spec.callers, input.caller) {
         (ActionCallers::BotOnly, caller) if caller != CallerKind::Bot => {
@@ -355,6 +336,10 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
             return GateDecision::Deny {
                 reason: format!("{} is only available in ordinary chats.", spec.full_name()),
             };
+        }
+        // The screen is the owner's. A Bot, and what it started, have only their own copy and pages.
+        _ if spec.domain == "computer" && !input.card.helper_of.is_empty() => {
+            return GateDecision::deny("An agent a Bot started can't use the owner's screen.");
         }
         _ => {}
     }
@@ -398,7 +383,8 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
         None => {
             let space = input.params["spaceId"].as_str().unwrap_or_default();
             let carried = carries(
-                &sources_that_count(input),
+                &input.taint.sources,
+                input.is_own_chat(),
                 space,
                 audience_of(spec, input.params, input.caller, input.card),
                 false,
@@ -432,42 +418,58 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
         add = Some(missing);
     }
 
-    // 5. What always asks, whatever the permits, the card or the mode say.
-    if spec.fixed_limit == FixedLimit::AlwaysAsk {
-        reasons.push(format!(
-            "{} always requires your approval, even in bypass mode.",
-            spec.full_name()
-        ));
+    // 5. What waits for the owner when others write to the agent or asked for its work.
+    let need = need_of(input.domain, input.action, input.params);
+    if !input.is_own_chat() {
+        if spec.speaks() && reasons.is_empty() {
+            reasons.push(SPEAKS_FOR_OTHERS.into());
+        }
+        if need.is_some_and(|need| need.page == Page::MyWork && need.rule == "push") {
+            reasons.push("What a Bot or a run for others pushes waits for your yes.".into());
+        }
     }
     if input.taint.from_outside {
         reasons.extend(check_after_outside_text(input).map(str::to_owned));
     }
-
-    // 6. Except for the owner's own work, the permit alone decides, so no mode gets around an ask and none adds one.
-    let need = need_of(input.domain, input.action, input.params);
-    let mode_counts = need.is_none_or(|need| need.page == Page::MyWork);
-    if !mode_counts && input.permit.is_none() && safety != ActionSafety::Read {
-        reasons
-            .push("Misty couldn't check what the permissions say about this, so it asks.".into());
+    if safety == ActionSafety::Read {
+        return answer(reasons, add);
     }
 
-    // 7. Permission mode and what the card covers.
-    if reasons.is_empty() && mode_counts && safety != ActionSafety::Read {
-        let covered = is_covered(input, spec) || is_on_card_as_approved(input);
-        match input.mode {
-            PermissionMode::Bypass => {}
-            PermissionMode::ApprovedAhead if covered || is_domain_approved(input) => {}
-            PermissionMode::ApprovedAhead => reasons.push(format!(
-                "{} is outside what was approved ahead.",
-                spec.full_name()
-            )),
-            PermissionMode::Ask if covered => {}
-            PermissionMode::Ask => {
+    // 6. The mode of the run. A card covers what a Bot does on this computer, and nothing in a Space.
+    match need.map(|need| need.page) {
+        Some(page) if page.is_space() => {
+            let right = right_of(spec, input.params).and_then(group_of);
+            let says = |group| Mode::from(input.mode).says(group, "space", spec.speaks());
+            if reasons.is_empty() && right.map(says) != Some(Answer::Yes) {
                 reasons.push(format!("Confirm {} before continuing.", spec.full_name()));
             }
         }
+        Some(Page::Bots | Page::Calendar | Page::Memory) => {}
+        _ if reasons.is_empty() => {
+            let covered = is_covered(input, spec) || is_on_card_as_approved(input);
+            match input.mode {
+                PermissionMode::Bypass => {}
+                PermissionMode::ApprovedAhead if covered || is_domain_approved(input) => {}
+                PermissionMode::ApprovedAhead => reasons.push(format!(
+                    "{} is outside what was approved ahead.",
+                    spec.full_name()
+                )),
+                PermissionMode::Ask if covered => {}
+                PermissionMode::Ask => {
+                    reasons.push(format!("Confirm {} before continuing.", spec.full_name()));
+                }
+            }
+        }
+        _ => {}
     }
+    if input.permit.is_none() && need.is_some_and(|need| need.page != Page::MyWork) {
+        reasons
+            .push("Misty couldn't check what the permissions say about this, so it asks.".into());
+    }
+    answer(reasons, add)
+}
 
+fn answer(reasons: Vec<String>, add: Option<CardAddition>) -> GateDecision {
     if reasons.is_empty() {
         GateDecision::Allow
     } else {
@@ -479,8 +481,10 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
 }
 
 /// Words someone else wrote may have asked for this, so starting something with more power waits for the owner.
+/// In the owner's own chat that is only what goes on by itself after it.
 fn check_after_outside_text(input: &GateInput<'_>) -> Option<&'static str> {
     match (input.domain, input.action) {
+        (domain, _) if domain != "automations" && input.is_own_chat() => None,
         ("bots", "delegate")
             if input
                 .target_bot_card
@@ -532,55 +536,6 @@ fn check_domain_hard_limits(input: &GateInput<'_>) -> Option<GateDecision> {
         if !valid_desktop_pages().contains(&page) {
             return Some(GateDecision::Deny {
                 reason: format!("Unknown desktop page '{page}'."),
-            });
-        }
-    }
-
-    // Explicit allowlist on app.settings_update (blocks cost cap, remote control, depth, passwords).
-    if input.domain == "app" && input.action == "settings_update" {
-        let key = obj
-            .and_then(|o| o.get("key"))
-            .and_then(Value::as_str)
-            .unwrap_or("");
-        if !writable_setting_allowlist().contains(&key) {
-            return Some(GateDecision::Deny {
-                reason: format!("Setting '{key}' cannot be modified by agents."),
-            });
-        }
-    }
-
-    // Bots never force-remove worktrees.
-    if input.domain == "worktree"
-        && input.action == "remove"
-        && !is_owners_chat(input)
-        && obj.and_then(|o| o.get("force")).and_then(Value::as_bool) == Some(true)
-    {
-        return Some(GateDecision::Deny {
-            reason: "Bots cannot force-remove git worktrees.".into(),
-        });
-    }
-
-    // Bots never push to main / master / default branch.
-    if input.domain == "forge"
-        && matches!(input.action, "branch_push" | "pr_create_draft")
-        && !is_owners_chat(input)
-    {
-        let branch = obj
-            .and_then(|o| o.get("branch"))
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim();
-        let lower = branch.to_ascii_lowercase();
-        let is_protected = lower == "main"
-            || lower == "master"
-            || input
-                .card
-                .default_branches
-                .iter()
-                .any(|b| b.eq_ignore_ascii_case(branch));
-        if is_protected {
-            return Some(GateDecision::Deny {
-                reason: format!("Bots can never push to protected branch '{branch}'."),
             });
         }
     }

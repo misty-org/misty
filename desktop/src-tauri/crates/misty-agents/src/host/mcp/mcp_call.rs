@@ -163,6 +163,8 @@ pub(crate) struct Approved {
     /// What it is done to, where neither the place nor the website says it: a branch, a Bot, an agent and its folder.
     pub target: String,
     pub sources: HashSet<String>,
+    /// What the guard said would be lost. Empty when nothing would.
+    pub held: String,
 }
 
 impl Approved {
@@ -176,6 +178,7 @@ impl Approved {
             && self.audience == asked.audience
             && self.target == asked.target
             && asked.sources.is_subset(&self.sources)
+            && (asked.held.is_empty() || self.held == asked.held)
     }
 }
 
@@ -403,6 +406,7 @@ mod tests {
             audience: "space".into(),
             target: String::new(),
             sources: sources.iter().map(|s| (*s).to_owned()).collect(),
+            held: String::new(),
         }
     }
 
@@ -429,6 +433,12 @@ mod tests {
             ..yes("channel:c_1", &[])
         };
         assert!(!approved.covers(&another), "another branch");
+        let loses = Approved {
+            held: "This deletes 2 files.".into(),
+            ..yes("channel:c_1", &[])
+        };
+        assert!(!approved.covers(&loses), "something that is lost for good");
+        assert!(loses.covers(&loses));
     }
 
     #[test]

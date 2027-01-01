@@ -91,6 +91,7 @@ pub(super) fn files_tool_name(action: FilesExtraAction) -> &'static str {
         FilesExtraAction::Copy => "files.copy",
         FilesExtraAction::Zip => "files.zip",
         FilesExtraAction::Extract => "files.extract",
+        FilesExtraAction::Delete => "files.delete",
     }
 }
 

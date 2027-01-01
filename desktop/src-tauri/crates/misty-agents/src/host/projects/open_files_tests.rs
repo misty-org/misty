@@ -295,6 +295,29 @@ fn a_chats_trash_is_the_persons_and_a_bots_is_in_its_job() {
     assert!(!scratch.root.join("job/repo/a.txt").exists());
 }
 
+#[test]
+fn a_file_is_deleted_for_good_only_in_the_runs_own_folders() {
+    let scratch = scratch();
+    for (run, root) in [(scratch.chat(), "project"), (scratch.bot(), "job/repo")] {
+        let root = scratch.root.join(root);
+        put(root.join("old/deep/b.txt"), "b");
+        put(root.join("c.txt"), "c");
+        for gone in ["old", "c.txt"] {
+            done(run.run("files.delete", &json!({ "path": gone })));
+            assert!(!root.join(gone).exists());
+        }
+        let whole = json!({ "path": root.to_string_lossy() });
+        assert!(run.run("files.delete", &whole).is_err());
+        assert!(root.exists());
+    }
+    put(scratch.root.join("elsewhere.txt"), "theirs");
+    let outside = json!({ "path": scratch.at("elsewhere.txt") });
+    for run in [scratch.chat(), scratch.bot()] {
+        assert!(run.run("files.delete", &outside).is_err());
+    }
+    assert_eq!(says(scratch.root.join("elsewhere.txt")), "theirs");
+}
+
 /// Misty's own data is closed, but for the folder it gave the chat.
 #[test]
 fn a_chat_opens_its_own_folder_among_mistys_data_and_no_other() {

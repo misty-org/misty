@@ -335,8 +335,3 @@ P.judgeKey = (el, key) => {
 };
 
 /** What a question can call a control, without anything a page could use to act. */
-P.describeRef = ({ ref }) => {
-  const el = P.state.refs.get(ref)?.el;
-  if (!el?.isConnected) return { ok: true, name: "", password: false };
-  return { ok: true, name: P.describe(el), password: attr(el, "type") === "password" };
-};

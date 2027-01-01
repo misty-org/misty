@@ -59,6 +59,7 @@ impl RunRuntime {
     /// its owner's signed yes, or a new run.
     fn hold_to(&mut self, given: &Given) {
         self.planning |= given.mode == Mode::Plan;
+        self.taint.others |= !given.asked_by.is_empty();
         self.config.mode = self.config.mode.stricter(given.mode.into());
         let spaces = &mut self.config.card.allowed_spaces;
         *spaces = narrow_spaces(&listed_spaces(given), spaces);
@@ -229,7 +230,7 @@ impl HostMcpServer {
             audience: spec.effective_audience(arguments),
         };
         if let (Some(permit), None) = (&permit, call.held) {
-            if let Some(decision) = self.permit_is_enough(permit, call, &wanted, taint) {
+            if let Some(decision) = self.permit_is_enough(config, permit, call, &wanted, taint) {
                 return Ok(Said {
                     decision: Some(decision),
                     by_permit: true,
@@ -259,7 +260,7 @@ impl HostMcpServer {
             let (name, kept) = said
                 .as_ref()
                 .map_or(("", false), |said| (said.space_name.as_str(), said.kept));
-            self.decide_by(spec, &wanted, taint, &own, None, (name, kept))
+            self.decide_by(config, spec, &wanted, taint, &own, None, (name, kept))
         });
         let decision = match (said, by_owner, unreachable) {
             (Some(server), Some(owner), _) => Some(server.stricter(owner)),
@@ -275,6 +276,7 @@ impl HostMcpServer {
     /// The permit's word on a call, where nobody knows better.
     fn permit_is_enough(
         &self,
+        config: &HostMcpRun,
         permit: &Permit,
         call: &CallToClear<'_>,
         wanted: &Wanted,
@@ -288,7 +290,7 @@ impl HostMcpServer {
         } else {
             ("", None)
         };
-        let decision = self.decide_by(spec, wanted, taint, own, rules, (name, false));
+        let decision = self.decide_by(config, spec, wanted, taint, own, rules, (name, false));
         let enough = if !page.is_space() && !spec.is_server_routed() {
             wanted.audience == ResultAudience::OwnerOnly
                 && !spec.starts_more
@@ -312,6 +314,7 @@ impl HostMcpServer {
 
     fn decide_by(
         &self,
+        config: &HostMcpRun,
         spec: &crate::tools::ActionSpec,
         wanted: &Wanted,
         taint: &TaintState,
@@ -327,7 +330,8 @@ impl HostMcpServer {
             space,
             own: &own.rules,
             version: &own.version,
-            always_ask: spec.fixed_limit == FixedLimit::AlwaysAsk,
+            speaks: spec.speaks(),
+            own_chat: is_own_chat(config.caller, &config.card, taint),
             audience: wanted.audience,
             kept,
             sources: &taint.sources,
@@ -365,26 +369,9 @@ impl HostMcpServer {
             "read_outside": taint.outside,
         });
         let url = format!("{base}/me/runs/check");
-        let mut answer = self
-            .ask_server(config, Method::POST, &url, Some(asked.clone()))
+        let answer = self
+            .ask_server(config, Method::POST, &url, Some(asked))
             .await;
-        // An older server wants the permit read before it decides. Misty does that, so the agent never has to.
-        if answer
-            .as_ref()
-            .is_ok_and(|body| body["decision"] == "read_first")
-        {
-            let permit = format!(
-                "{base}/me/runs/document{}",
-                dispatch::qs(&[("page", need.page.as_str()), ("space_id", &wanted.space_id)])
-            );
-            answer = match self.ask_server(config, Method::GET, &permit, None).await {
-                Ok(_) => {
-                    self.ask_server(config, Method::POST, &url, Some(asked))
-                        .await
-                }
-                Err(why) => Err(why),
-            };
-        }
         let body = match answer {
             Ok(body) => body,
             Err(why) if why.stopped() => return Err(Undecided::Stopped),

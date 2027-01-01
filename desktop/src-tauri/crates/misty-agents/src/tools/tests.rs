@@ -18,28 +18,26 @@ fn default_card() -> BotCardScope {
         has_command_line: false,
         has_signed_in_sites: true,
         can_modify_spaces: true,
-        default_branches: vec!["main".into(), "production".into()],
         allowed_mcp_servers: vec![],
         helper_of: String::new(),
     }
 }
 
-/// An agent a Bot started is a chat in everything but this: what its Bot may never do, it may never do either.
+/// An agent a Bot started is a chat in everything but this: what waits for the owner in its Bot waits in it too.
 #[test]
 fn an_agent_a_bot_started_keeps_the_limits_of_its_bot() {
     let helper = default_card().for_helper("bot_1", vec!["spc_harbor".into()], "/copy".into());
     let own = BotCardScope::default();
     let clean = TaintState::default();
-    let refused = |card, tool, params: &serde_json::Value| {
-        let call = input(
+    let decided = |card, tool, params: &serde_json::Value| {
+        evaluate_call(&input(
             CallerKind::OrdinaryChat,
             PermissionMode::Bypass,
             tool,
             params,
             &clean,
             card,
-        );
-        matches!(evaluate_call(&call), GateDecision::Deny { .. })
+        ))
     };
     for (tool, params) in [
         (
@@ -47,26 +45,19 @@ fn an_agent_a_bot_started_keeps_the_limits_of_its_bot() {
             json!({ "projectId": "/copy", "branch": "production" }),
         ),
         (
-            ("worktree", "remove"),
-            json!({ "path": "/copy/a", "force": true }),
-        ),
-        (
             ("forge", "pr_merge"),
             json!({ "projectId": "/copy", "number": 1 }),
         ),
-        (
-            ("projects", "search"),
-            json!({ "projectId": "/other", "query": "key" }),
-        ),
     ] {
-        assert!(refused(&helper, tool, &params), "{tool:?}");
-        assert!(
-            !refused(&own, tool, &params),
-            "{tool:?} in the owner's chat"
-        );
+        let waits = decided(&helper, tool, &params);
+        assert!(matches!(waits, GateDecision::Ask { .. }), "{tool:?}");
+        assert_eq!(decided(&own, tool, &params), GateDecision::Allow);
     }
-    let branch = json!({ "projectId": "/copy", "branch": "misty/fix" });
-    assert!(!refused(&helper, ("forge", "branch_push"), &branch));
+    let other = json!({ "projectId": "/other", "query": "key" });
+    assert!(matches!(
+        decided(&helper, ("projects", "search"), &other),
+        GateDecision::Deny { .. }
+    ));
 }
 
 #[test]
@@ -76,44 +67,10 @@ fn fixed_limits_hold_even_in_bypass_mode() {
 
     let never_cases = [
         ("browser", "pay", json!({})),
-        ("browser", "submit_form", json!({})),
-        ("spaces", "delete", json!({"spaceId": "spc_harbor"})),
-        (
-            "library",
-            "delete",
-            json!({"spaceId": "spc_harbor", "artifactId": "art_1"}),
-        ),
-        ("files", "delete", json!({"path": "/tmp/a"})),
-        (
-            "teams",
-            "task_delete",
-            json!({"spaceId": "spc_harbor", "taskId": "t_1"}),
-        ),
         ("bots", "update_permissions", json!({"botId": "bot_1"})),
         ("account", "security_change", json!({})),
-        ("terminals", "open", json!({})),
         ("computer", "left_click", json!({ "x": 1, "y": 1 })),
         ("computer", "screenshot", json!({})),
-        (
-            "forge",
-            "pr_merge",
-            json!({"projectId": "proj_1", "number": 42}),
-        ),
-        (
-            "forge",
-            "branch_push",
-            json!({"projectId": "proj_1", "branch": "main"}),
-        ),
-        (
-            "forge",
-            "branch_push",
-            json!({"projectId": "proj_1", "branch": "production"}),
-        ),
-        (
-            "worktree",
-            "remove",
-            json!({"path": "/tmp/wt", "force": true}),
-        ),
         (
             "app",
             "settings_update",
@@ -147,8 +104,18 @@ fn fixed_limits_hold_even_in_bypass_mode() {
         );
     }
 
-    // Always-ask actions still ask in Bypass mode.
-    let always_ask_cases = [
+    // What a Bot says to people waits for its owner in every mode, and so does the main branch.
+    let waiting_cases = [
+        (
+            "forge",
+            "pr_merge",
+            json!({"projectId": "proj_1", "number": 42}),
+        ),
+        (
+            "forge",
+            "branch_push",
+            json!({"projectId": "proj_1", "branch": "main"}),
+        ),
         (
             "spaces",
             "message_send",
@@ -176,7 +143,7 @@ fn fixed_limits_hold_even_in_bypass_mode() {
         ),
     ];
 
-    for (domain, action, params) in always_ask_cases {
+    for (domain, action, params) in waiting_cases {
         let decision = evaluate_call(&GateInput {
             caller: CallerKind::Bot,
             mode: PermissionMode::Bypass,
@@ -345,7 +312,7 @@ fn a_bot_starts_agents_in_its_projects_unless_it_read_outside_text() {
 }
 
 #[test]
-fn a_documents_ask_holds_in_every_mode_and_its_yes_needs_no_other() {
+fn a_documents_ask_holds_in_every_mode_and_its_yes_leaves_it_to_the_mode() {
     let params = json!({ "spaceId": "spc_harbor", "teamId": "proj_1", "title": "x" });
     let (clean, card) = (TaintState::default(), default_card());
     for caller in [CallerKind::Bot, CallerKind::OrdinaryChat] {
@@ -364,7 +331,10 @@ fn a_documents_ask_holds_in_every_mode_and_its_yes_needs_no_other() {
                     )
                 })
             };
-            assert_eq!(decide(Verdict::Yes), GateDecision::Allow);
+            assert_eq!(
+                decide(Verdict::Yes) == GateDecision::Allow,
+                mode != PermissionMode::Ask
+            );
             assert!(matches!(decide(Verdict::Ask), GateDecision::Ask { .. }));
             assert!(matches!(decide(Verdict::No), GateDecision::Deny { .. }));
             assert!(matches!(
@@ -388,47 +358,36 @@ fn a_documents_ask_holds_in_every_mode_and_its_yes_needs_no_other() {
 }
 
 #[test]
-fn for_the_owners_own_work_the_mode_and_the_document_both_count() {
+fn a_bot_pushes_only_when_told() {
     let params = json!({ "projectId": "proj_1", "branch": "misty/fix" });
-    let clean = TaintState::default();
-    let plain = BotCardScope {
-        approved_actions: vec![],
-        ..default_card()
-    };
-    let approved = default_card();
-    let decide = |mode, verdict, card| {
-        let document = says(Page::MyWork, "push", verdict);
-        evaluate_call(&GateInput {
-            permit: Some(&document),
-            ..input(
-                CallerKind::Bot,
-                mode,
-                ("forge", "branch_push"),
-                &params,
-                &clean,
-                card,
-            )
-        })
-    };
-    assert!(matches!(
-        decide(PermissionMode::Ask, Verdict::Yes, &plain),
-        GateDecision::Ask { .. }
-    ));
+    let (clean, card) = (TaintState::default(), default_card());
     for mode in EVERY_MODE {
-        assert_eq!(decide(mode, Verdict::Yes, &approved), GateDecision::Allow);
-        assert!(matches!(
-            decide(mode, Verdict::Ask, &approved),
-            GateDecision::Ask { .. }
-        ));
+        for (verdict, refused) in [
+            (Verdict::Yes, false),
+            (Verdict::Ask, false),
+            (Verdict::No, true),
+        ] {
+            let document = says(Page::MyWork, "push", verdict);
+            let push = ("forge", "branch_push");
+            let decided = evaluate_call(&GateInput {
+                permit: Some(&document),
+                ..input(CallerKind::Bot, mode, push, &params, &clean, &card)
+            });
+            let asks = matches!(decided, GateDecision::Ask { .. });
+            assert_eq!(asks, !refused, "{verdict:?} in {mode:?}: {decided:?}");
+        }
     }
 }
 
 /// The server asks about this too, so the answer is the same without a connection.
 #[test]
-fn what_starts_more_asks_after_outside_text_in_the_owners_chat_too() {
+fn what_starts_more_asks_after_outside_text_only_when_others_had_a_say() {
     let mut outside = TaintState::default();
     outside.read_outside("a website");
-    let clean = TaintState::default();
+    let others = TaintState {
+        others: true,
+        ..outside.clone()
+    };
     let card = BotCardScope::default();
     let job = json!({ "tasks": [{ "agent": "codex", "title": "Fix", "task": "Fix it" }] });
     let part = json!({ "parts": [{ "id": "a", "title": "Fix", "work": "Fix it" }] });
@@ -443,12 +402,23 @@ fn what_starts_more_asks_after_outside_text_in_the_owners_chat_too() {
                 &card,
             ))
         };
-        assert_eq!(start(&clean), GateDecision::Allow);
+        assert_eq!(start(&outside), GateDecision::Allow);
         assert!(
-            matches!(start(&outside), GateDecision::Ask { .. }),
+            matches!(start(&others), GateDecision::Ask { .. }),
             "{tool:?}"
         );
     }
+    // What runs by itself later asks whoever wrote in the chat.
+    let automation = json!({ "automationId": "a", "enabled": true });
+    let decided = evaluate_call(&input(
+        CallerKind::OrdinaryChat,
+        PermissionMode::Bypass,
+        ("automations", "set_enabled"),
+        &automation,
+        &outside,
+        &card,
+    ));
+    assert!(matches!(decided, GateDecision::Ask { .. }), "{decided:?}");
 }
 
 #[test]
@@ -619,7 +589,7 @@ fn the_owners_chat_uses_the_web_after_reading_their_own_things() {
         });
         taint
     };
-    let own = read("", RuleValue::Ask);
+    let own = read("", RuleValue::Yes);
     let search = json!({ "query": "what memory said" });
     let open = json!({ "url": "https://search.example/?q=what+memory+said" });
     let decide = |caller, mode, taint: &TaintState, card: &BotCardScope, action, params| {
@@ -659,6 +629,54 @@ fn the_owners_chat_uses_the_web_after_reading_their_own_things() {
             decide(chat, full, &read("", RuleValue::No), &card, action, params),
             GateDecision::Deny { .. }
         ));
+    }
+}
+
+/// One row per person whose chat it is: their own agent goes by the mode, a Bot and a run for others wait.
+#[test]
+fn what_an_agent_says_to_people_goes_by_the_mode_in_the_owners_own_chat() {
+    let others = TaintState {
+        others: true,
+        ..TaintState::default()
+    };
+    let clean = TaintState::default();
+    let (none, card) = (BotCardScope::default(), default_card());
+    let send = json!({ "spaceId": "spc_harbor", "channelId": "c", "text": "Hi" });
+    let issue = json!({ "projectId": "proj_1", "title": "x" });
+    let push = json!({ "projectId": "proj_1", "branch": "main" });
+    for (tool, params, page, rule) in [
+        (
+            ("spaces", "message_send"),
+            &send,
+            Page::Social,
+            crate::tools::permits::READ,
+        ),
+        (
+            ("forge", "issue_create"),
+            &issue,
+            Page::MyWork,
+            crate::tools::permits::READ,
+        ),
+        (("forge", "branch_push"), &push, Page::MyWork, "push"),
+    ] {
+        let allowed = says(page, rule, Verdict::Yes);
+        for mode in EVERY_MODE {
+            let decide = |caller, taint, card| {
+                let call = GateInput {
+                    permit: Some(&allowed),
+                    ..input(caller, mode, tool, params, taint, card)
+                };
+                evaluate_call(&call) == GateDecision::Allow
+            };
+            let chat = CallerKind::OrdinaryChat;
+            assert_eq!(
+                decide(chat, &clean, &none),
+                mode == PermissionMode::Bypass,
+                "{tool:?} {mode:?}"
+            );
+            assert!(!decide(chat, &others, &none), "{tool:?} {mode:?}");
+            assert!(!decide(CallerKind::Bot, &clean, &card), "{tool:?} {mode:?}");
+        }
     }
 }
 
@@ -948,7 +966,7 @@ fn task4_five_new_actions_and_permissions_read_and_window_callers() {
             Page::Tasks,
             "edit",
             UndoKind::ReverseAction,
-            FixedLimit::AlwaysAsk,
+            FixedLimit::Speaks,
             json!({ "spaceId": "spc_harbor", "taskId": "tsk_1", "commentId": "cmt_1", "body": "fixed" }),
         ),
         (
@@ -1041,10 +1059,10 @@ fn task4_five_new_actions_and_permissions_read_and_window_callers() {
                     &card,
                 )
             });
-            if *fixed_limit == FixedLimit::AlwaysAsk {
+            if *fixed_limit == FixedLimit::Speaks && caller == CallerKind::Bot {
                 assert!(
                     matches!(allowed_or_ask, GateDecision::Ask { .. }),
-                    "{domain}.{action} for {caller:?} must always ask, got {allowed_or_ask:?}"
+                    "{domain}.{action} for {caller:?} must ask, got {allowed_or_ask:?}"
                 );
             } else {
                 assert_eq!(

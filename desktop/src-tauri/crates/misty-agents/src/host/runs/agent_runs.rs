@@ -103,6 +103,7 @@ impl RemoteControl {
         started_by: StartedBy,
         handed: Option<Handed>,
         started_for: Option<&StartedFor>,
+        for_others: bool,
     ) -> Result<TrackedRun, crate::host::runs::run_family::NoRun> {
         let run_id = run.run_id.trim();
         let session = run.session_id.trim();
@@ -149,6 +150,25 @@ impl RemoteControl {
             spaces = narrow_spaces(started.spaces(), &spaces);
         }
 
+        // What the chat read in its earlier turns is still in front of its agent.
+        let earlier = self.wakes.load_chat_wake_context(session).ok().flatten();
+        let mut sources = WakeSources {
+            others: for_others,
+            ..WakeSources::default()
+        };
+        if let Some(earlier) = &earlier {
+            sources.merge(&earlier.sources());
+        }
+        if let Some(handed) = &handed {
+            sources.merge(&handed.sources);
+        }
+        if let Some(taint) = &inherited {
+            sources.merge(&WakeSources::from_taint(taint));
+        }
+        let mut remembered = crate::tools::TaintState::default();
+        crate::host::memory::memory_brief::mark(&run.memory, &mut remembered);
+        sources.merge(&WakeSources::from_taint(&remembered));
+
         let granted = self
             .begin_run(NewRun {
                 id: run_id.to_owned(),
@@ -157,6 +177,7 @@ impl RemoteControl {
                 given: Given {
                     engine: run.engine.clone(),
                     model: run.model.clone(),
+                    asked_by: if sources.others { "others" } else { "" }.to_owned(),
                     ..given_to(
                         if run.planning {
                             Mode::Plan
@@ -196,8 +217,6 @@ impl RemoteControl {
             .as_ref()
             .map(|folder| folder.to_string_lossy().into_owned())
             .unwrap_or_default();
-        // What the chat read in its earlier turns is still in front of its agent.
-        let earlier = self.wakes.load_chat_wake_context(session).ok().flatten();
         let limits = started_for.and_then(|started| started.limits(&granted.spaces, &folder));
         let (card, allowed_tools) = match limits {
             Some((card, tools)) => (card, Some(tools)),
@@ -240,19 +259,6 @@ impl RemoteControl {
             depth: granted.depth,
             inside_ask_turn: false,
         });
-        let mut sources = WakeSources::default();
-        if let Some(earlier) = &earlier {
-            sources.merge(&earlier.sources());
-        }
-        if let Some(handed) = &handed {
-            sources.merge(&handed.sources);
-        }
-        if let Some(taint) = &inherited {
-            sources.merge(&WakeSources::from_taint(taint));
-        }
-        let mut remembered = crate::tools::TaintState::default();
-        crate::host::memory::memory_brief::mark(&run.memory, &mut remembered);
-        sources.merge(&WakeSources::from_taint(&remembered));
         self.mcp_server.carry_sources(&mcp_token, &sources);
         self.mcp_server.configure_chat_run(
             &mcp_token,

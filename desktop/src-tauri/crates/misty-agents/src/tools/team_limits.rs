@@ -79,7 +79,7 @@ pub(crate) fn check_team_limits(input: &GateInput<'_>) -> Option<TeamLimit> {
         ));
     }
     // A label is seen on every team's tasks.
-    if input.action == "label_manage" {
+    if matches!(input.action, "label_manage" | "label_delete") {
         return Some(TeamLimit::Refused(
             "Labels belong to the whole Space, and this Bot's card names the teams it works with.",
         ));

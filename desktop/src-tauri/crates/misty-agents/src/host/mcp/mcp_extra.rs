@@ -190,11 +190,7 @@ impl HostMcpServer {
                 )
                 .await
             {
-                Ok(doc) => {
-                    let version = doc["version"].as_str().unwrap_or("");
-                    self.record_read_permit(&config.run_token, space_id, parsed_page, version);
-                    return Ok(doc);
-                }
+                Ok(doc) => return Ok(doc),
                 Err(why) if parsed_page.is_space() => return Err(why),
                 Err(_) => {
                     // Personal pages keep working offline from the sealed local owner permit.
@@ -206,8 +202,7 @@ impl HostMcpServer {
             );
         }
 
-        // Offline / local-only personal page fallback: serve the sealed local owner permit
-        // so personal pages never stall in an unbreakable `read_first` loop.
+        // Offline, the owner's own pages are answered from the permit sealed on this computer.
         let (version, rules) =
             if let (Some(control), Some(trust)) = (self.control_opt(), self.trust.as_ref()) {
                 let own = control
@@ -238,7 +233,6 @@ impl HostMcpServer {
             "changes_per_hour": rules.changes_per_hour,
             "notes": rules.notes,
         });
-        self.record_read_permit(&config.run_token, "", parsed_page, &version);
         Ok(json!({
             "page": parsed_page.as_str(),
             "title": parsed_page.title(),
@@ -326,7 +320,6 @@ impl HostMcpServer {
             })
             .unwrap_or_else(|| "owner".to_owned());
 
-        let read_pages = self.read_pages_of(&config.run_token);
         let offered: Vec<&'static crate::tools::ActionSpec> = crate::tools::catalog()
             .iter()
             .filter(|spec| self.run_has_tool(&config.run_token, &spec.full_name()))
@@ -342,19 +335,18 @@ impl HostMcpServer {
             if !has_page_tool {
                 continue;
             }
-            let already_read = read_pages.iter().any(|(_, p)| *p == page);
             pages.push(json!({
                 "page": page.as_str(),
                 "title": page.title(),
                 "scope": if page.is_space() { "space" } else { "owner" },
                 "needsSpaceId": page.is_space(),
-                "alreadyRead": already_read,
             }));
         }
 
+        let own_chat = crate::tools::is_own_chat(config.caller, &config.card, &ctx.taint);
         let mut always_ask_tools: Vec<String> = offered
             .iter()
-            .filter(|spec| spec.fixed_limit == crate::tools::FixedLimit::AlwaysAsk)
+            .filter(|spec| spec.loses() || spec.speaks() && !own_chat)
             .map(|spec| format!("{}_{}", spec.domain, spec.action))
             .collect();
         always_ask_tools.sort();
@@ -362,27 +354,25 @@ impl HostMcpServer {
         let mut ask_reasons: Vec<String> = Vec::new();
         if !always_ask_tools.is_empty() {
             ask_reasons.push(
-                "Sending messages, comments, reactions, or invites to other people, calendar changes, and starting agents always ask the owner first.".to_owned(),
+                "What can't be brought back always asks the owner first, and so does what a Bot or a run for others says to people or pushes.".to_owned(),
             );
         }
         match config.mode {
             crate::tools::PermissionMode::Ask => {
-                ask_reasons.push(
-                    "This run is in Ask mode: every write or external action asks the owner first."
-                        .to_owned(),
-                );
+                ask_reasons
+                    .push("This run is in Ask mode: changes ask the owner first.".to_owned());
             }
             crate::tools::PermissionMode::ApprovedAhead => {
                 ask_reasons.push("This run is in Approved-ahead mode: actions outside pre-approved areas or page permits ask the owner first.".to_owned());
             }
             crate::tools::PermissionMode::Bypass => {
-                ask_reasons.push("Page permits marked 'ask', cross-Space transfers, and fixed human-approval limits still ask the owner first.".to_owned());
+                ask_reasons.push("Page permits marked 'ask', cross-Space transfers, and what would be lost for good still ask the owner first.".to_owned());
             }
         }
-        if ctx.taint.from_outside {
+        if ctx.taint.from_outside && !own_chat {
             ask_reasons.push("This run has read outside content (websites or teammates), so sensitive writes and delegations ask the owner first.".to_owned());
         }
-        if ctx.taint.is_private() {
+        if ctx.taint.is_private() && !own_chat {
             ask_reasons.push("This run has read private content, so sharing outside the owner's private pages asks first.".to_owned());
         }
 
@@ -1603,15 +1593,14 @@ impl HostMcpServer {
                 Err("worktree_settle is for chats that work in the owner's own folder.".into())
             }
             WorktreeHostAction::Remove => {
-                if args["force"].as_bool().unwrap_or(false) {
-                    return Err("Force-removing a worktree is prohibited for Bots.".into());
-                }
                 let path = within()?;
                 if path == repo {
                     return Err("Say which worktree to remove with path.".into());
                 }
                 let path = path.to_string_lossy();
-                git(&["worktree", "remove", &path])?;
+                let mut words = vec!["worktree", "remove", &path];
+                words.extend((args["force"] == true).then_some("--force"));
+                git(&words)?;
                 Ok(json!({ "removed": path }))
             }
         }

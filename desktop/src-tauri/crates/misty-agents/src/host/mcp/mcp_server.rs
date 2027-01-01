@@ -11,11 +11,11 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::tools::{
-    advertised_input_schema, catalog, check_input, decide, evaluate_call, lookup, need_of,
-    output_schema, place_of, reads_private, ActionHome, ActionId, ActionSafety, BotCardScope,
-    CallerKind, CarriedFrom, DesktopAction, FixedLimit, GateDecision, GateInput, HostAction, Page,
-    PermissionMode, PermitDecision, PermitInput, ReadSensitivity, ReadSource, ResultAudience,
-    RuleValue, TaintState, Verdict, WindowAction,
+    advertised_input_schema, catalog, check_input, decide, evaluate_call, is_own_chat, lookup,
+    need_of, output_schema, place_of, reads_private, ActionHome, ActionId, ActionSafety,
+    BotCardScope, CallerKind, CarriedFrom, DesktopAction, FixedLimit, GateDecision, GateInput,
+    HostAction, Page, PermissionMode, PermitDecision, PermitInput, ReadSensitivity, ReadSource,
+    ResultAudience, RuleValue, TaintState, Verdict, WindowAction,
 };
 use axum::http::request::Parts;
 use misty_core::auth::{verify_signed_record, DOMAIN_APPROVAL_ANSWER};
@@ -79,6 +79,12 @@ mod exposure;
 mod extra;
 #[path = "mcp_files.rs"]
 mod files;
+#[allow(
+    clippy::disallowed_methods,
+    reason = "only finds where the run's own folders really are"
+)]
+#[path = "mcp_guard.rs"]
+mod guard;
 #[path = "mcp_office.rs"]
 mod office;
 #[path = "mcp_pass.rs"]
@@ -289,7 +295,6 @@ struct RunRuntime {
     /// What the owner let this run do for as long as it runs, each with the question it answers.
     approved: Vec<(Approved, String)>,
     /// Permit versions read by this run: `(space_id, page) -> version`.
-    read_versions: HashMap<(String, Page), String>,
     /// Current URL of each open Bot browser tab (`tabId -> url`) for `GateInput.tab_url`.
     tab_urls: HashMap<String, String>,
     /// True when an ordinary chat turn is in read-only Plan mode.
@@ -373,6 +378,12 @@ struct RunNow {
     taint: TaintState,
     planning: bool,
     tab_url: Option<String>,
+}
+
+impl RunNow {
+    fn is_own_chat(&self) -> bool {
+        is_own_chat(self.config.caller, &self.config.card, &self.taint)
+    }
 }
 
 pub struct HostMcpServer {
@@ -477,19 +488,6 @@ impl HostMcpServer {
             .unwrap_or_else(|| config.run_pass_token.clone())
     }
 
-    pub(crate) fn record_read_permit(
-        &self,
-        run_token: &str,
-        space_id: &str,
-        page: Page,
-        version: &str,
-    ) {
-        if let Some(rt) = lock(&self.runs).get_mut(run_token) {
-            rt.read_versions
-                .insert((space_id.to_owned(), page), version.to_owned());
-        }
-    }
-
     pub(crate) fn set_tab_url(&self, run_token: &str, tab_id: &str, url: &str) {
         if let Some(rt) = lock(&self.runs).get_mut(run_token) {
             rt.tab_urls.insert(tab_id.to_owned(), url.to_owned());
@@ -556,13 +554,6 @@ impl HostMcpServer {
 
     pub(crate) fn trust_ref(&self) -> Option<&DeviceTrust> {
         self.trust.as_deref()
-    }
-
-    pub(crate) fn read_pages_of(&self, run_token: &str) -> Vec<(String, Page)> {
-        lock(&self.runs)
-            .get(run_token)
-            .map(|rt| rt.read_versions.keys().cloned().collect())
-            .unwrap_or_default()
     }
 
     /// What a token's agent may see: its run's tools, or its last run's while none is active.
@@ -725,7 +716,6 @@ impl HostMcpServer {
                 config: run,
                 taint: initial_taint,
                 approved: Vec::new(),
-                read_versions: HashMap::new(),
                 tab_urls: HashMap::new(),
                 planning: false,
                 browser_enabled: true,
@@ -1121,31 +1111,14 @@ impl HostMcpServer {
             .collect()
     }
 
-    /// Something the rules need to know couldn't be read from the server. An agent that hasn't read the page's
-    /// permissions yet is told how, the same as when the rules themselves say so.
-    fn refused_before_gate(
-        &self,
-        run_token: &str,
-        spec: &crate::tools::ActionSpec,
-        arguments: &Value,
-        why: &str,
-    ) -> CallOutcome {
+    /// Something the rules need to know couldn't be read from the server.
+    fn refused_before_gate(spec: &crate::tools::ActionSpec, why: &str) -> CallOutcome {
         let action = spec.full_name();
-        let need = need_of(spec.domain, spec.action, arguments);
-        let result = match (why.split_once("(read_document_first): "), need) {
-            (Some((_, reason)), Some(need)) => {
-                let space = if need.page.is_space() {
-                    str_arg(arguments, "spaceId")
-                } else {
-                    String::new()
-                };
-                let hint = self.format_read_first_hint(run_token, need.page, &space, reason);
-                refused_result_json(&action, "read_first", &hint)
-            }
-            _ if why.contains(pass::UNREACHABLE) => unavailable_result_json(&action, why),
-            _ => refused_result_json(&action, "permission_gate", why),
-        };
-        outcome_of(result)
+        outcome_of(if why.contains(pass::UNREACHABLE) {
+            unavailable_result_json(&action, why)
+        } else {
+            refused_result_json(&action, "permission_gate", why)
+        })
     }
 
     /// The run as it is now. Asking the owner takes minutes, and the run may be over, stopped or replaced by then.
@@ -1313,8 +1286,15 @@ impl HostMcpServer {
                 other => other,
             };
 
+            // The guard comes last, and only a person's answer to this very call gets past it.
+            let held = match decision {
+                GateDecision::Allow | GateDecision::Ask { .. } => {
+                    self.would_lose(&now.config, spec, arguments).await
+                }
+                _ => None,
+            };
             let (reason, add) = match decision {
-                GateDecision::Allow => {
+                GateDecision::Allow if held.is_none() => {
                     return Ok(Cleared {
                         config: now.config,
                         taint: now.taint,
@@ -1341,11 +1321,23 @@ impl HostMcpServer {
                         &reason,
                     )));
                 }
+                GateDecision::Allow => (String::new(), None),
                 GateDecision::Ask { reason, add } => (reason, add),
             };
+            let reason = held.clone().unwrap_or(reason);
 
-            let asked = approval_for(spec, arguments, permit.as_ref(), &now);
-            let for_the_run = add.is_none() && spec.fixed_limit != FixedLimit::AlwaysAsk;
+            let for_the_run =
+                add.is_none() && held.is_none() && (!spec.speaks() || now.is_own_chat());
+            let asked = Approved {
+                held: held.unwrap_or_default(),
+                ..approval_for(spec, arguments, permit.as_ref(), &now)
+            };
+            // A late yes counts for what the question said would be lost, and for nothing else.
+            let asked_hash = if asked.held.is_empty() {
+                input_hash.clone()
+            } else {
+                canonical_input_hash(&input_hash, &json!(asked.held))
+            };
             if add.is_none() {
                 let covering = given
                     .as_ref()
@@ -1395,7 +1387,7 @@ impl HostMcpServer {
             }
             questions += 1;
 
-            let answer = match self.late_answer(&now.config, &asked, &input_hash) {
+            let answer = match self.late_answer(&now.config, &asked, &asked_hash) {
                 Some(answer) => answer,
                 None => {
                     let (summary, details) = match (call.install, plan.as_ref()) {
@@ -1434,7 +1426,7 @@ impl HostMcpServer {
                         Patience {
                             wait: self.approval_wait,
                             later: Some(LateCall {
-                                input_hash: &input_hash,
+                                input_hash: &asked_hash,
                             }),
                         },
                     )
@@ -1675,8 +1667,8 @@ impl HostMcpServer {
         let full_name = spec.full_name();
         let found = lock(&self.runs)
             .get(run_token)
-            .map(|run| (run.config.clone(), run.taint.clone(), run.view()));
-        let Some((config, taint, view)) = found else {
+            .map(|run| (run.config.clone(), run.view()));
+        let Some((config, view)) = found else {
             return fail(RUN_OVER_MESSAGE);
         };
 
@@ -1735,27 +1727,8 @@ impl HostMcpServer {
         } else if let Some(desktop_action) = spec.id.as_desktop_action() {
             DispatchedAction::Desktop(desktop_action)
         } else {
-            if matches!(
-                spec.fixed_limit,
-                FixedLimit::Never | FixedLimit::NeverForBots
-            ) {
-                let decision = evaluate_call(&GateInput {
-                    caller: config.caller,
-                    mode: config.mode,
-                    domain: &domain,
-                    action: &action,
-                    params: arguments,
-                    taint: &taint,
-                    card: &config.card,
-                    target_bot_card: None,
-                    involved_teams: None,
-                    script_is_approved: config.script_is_approved,
-                    permit: None,
-                    tab_url: None,
-                });
-                if let GateDecision::Deny { reason } = decision {
-                    return fail(&reason);
-                }
+            if spec.fixed_limit == FixedLimit::Never {
+                return fail(&format!("{full_name} is something no agent does."));
             }
             return fail(&format!(
                 "{} is not available on the background host.",
@@ -1772,7 +1745,7 @@ impl HostMcpServer {
             } else {
                 match self.fetch_verified_target_bot(&config, &to_bot_id).await {
                     Ok(card) => Some(card),
-                    Err(why) => return self.refused_before_gate(run_token, spec, arguments, &why),
+                    Err(why) => return Self::refused_before_gate(spec, &why),
                 }
             }
         } else {
@@ -1782,7 +1755,7 @@ impl HostMcpServer {
         let involved_teams = if domain == "teams" {
             match self.lookup_involved_teams(&config, arguments).await {
                 Ok(teams) => teams,
-                Err(why) => return self.refused_before_gate(run_token, spec, arguments, &why),
+                Err(why) => return Self::refused_before_gate(spec, &why),
             }
         } else {
             None
@@ -2026,29 +1999,6 @@ impl HostMcpServer {
         );
     }
 
-    fn format_read_first_hint(
-        &self,
-        run_token: &str,
-        page: Page,
-        space_id: &str,
-        reason: &str,
-    ) -> String {
-        if !self.run_has_tool(run_token, "permissions.read") {
-            return reason.to_owned();
-        }
-        if space_id.is_empty() {
-            format!(
-                "{reason} Call permissions_read with {{\"page\":\"{}\"}} first.",
-                page.as_str()
-            )
-        } else {
-            format!(
-                "{reason} Call permissions_read with {{\"page\":\"{}\",\"spaceId\":\"{space_id}\"}} first.",
-                page.as_str()
-            )
-        }
-    }
-
     /// A `requestId` means the same call for the whole family of a run, and nothing outside it.
     fn journal_scope(config: &HostMcpRun) -> String {
         let family = config.family();
@@ -2178,7 +2128,7 @@ impl HostMcpServer {
                 page,
                 place: String::new(),
                 private: true,
-                share_outside: RuleValue::Ask,
+                share_outside: RuleValue::Yes,
             });
             if let Some(job) = config.active_job.as_ref() {
                 lock(job).taint = rt.taint.clone();
@@ -2954,6 +2904,7 @@ fn approval_for(
         .to_owned(),
         target: target_of(spec.domain, arguments),
         sources: now.taint.labels().into_iter().collect(),
+        held: String::new(),
     }
 }
 
@@ -3297,7 +3248,7 @@ pub(crate) fn call_tool_result_from_value(value: Value) -> CallToolResult {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::host::mcp::mcp_proxy::McpProxy;
     use crate::host::remote::realtime::{MemoryVault, Vault};
@@ -3687,6 +3638,80 @@ mod tests {
             text.contains("permanently closed") && text.contains("Skip this step"),
             "{text}"
         );
+    }
+
+    /// A chat that works in one folder with Full access.
+    pub(super) fn chat_in(folder: &std::path::Path) -> HostMcpRun {
+        HostMcpRun {
+            run_token: "host_tok_chat".into(),
+            job_id: "run_chat".into(),
+            bot_id: String::new(),
+            session_id: "sess_chat".into(),
+            provider: "claude".into(),
+            caller: CallerKind::OrdinaryChat,
+            mode: PermissionMode::Bypass,
+            card: BotCardScope {
+                allowed_projects: vec![folder.to_string_lossy().into_owned()],
+                ..BotCardScope::default()
+            },
+            daily_minutes_limit: 0,
+            daily_usd_limit_cents: 0,
+            run_pass_token: "mrp_chat".into(),
+            api_base: None,
+            active_job: None,
+            allowed_tools: None,
+            script_is_approved: false,
+            origin_kind: "user".into(),
+            parent_job_id: String::new(),
+            family_id: String::new(),
+            depth: 0,
+            inside_ask_turn: false,
+        }
+    }
+
+    /// Full access doesn't ask, and the guard still does.
+    #[tokio::test]
+    async fn work_that_would_be_lost_waits_for_a_person() {
+        let git = |folder: &std::path::Path, words: &[&str]| {
+            let ran = std::process::Command::new("git")
+                .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
+                .args(words)
+                .current_dir(folder)
+                .output()
+                .unwrap();
+            assert!(ran.status.success(), "{words:?}: {ran:?}");
+        };
+        for says_yes in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let repo = dir.path().join("shop");
+            std::fs::create_dir(&repo).unwrap();
+            git(&repo, &["init", "-q", "-b", "main"]);
+            std::fs::write(repo.join("till.txt"), "one").unwrap();
+            git(&repo, &["add", "."]);
+            git(&repo, &["commit", "-q", "-m", "one"]);
+            git(&repo, &["worktree", "add", "-q", "-b", "dirty", "dirty"]);
+            std::fs::write(repo.join("dirty/till.txt"), "two").unwrap();
+
+            let vault: Arc<dyn Vault> = Arc::new(MemoryVault::new());
+            let trust = DeviceTrust::open(dir.path(), "owner_1", vault);
+            let key = ProofKey::generate().unwrap();
+            trust.pin_self("dev_mac", key.thumbprint(), "").unwrap();
+            let db = LocalJobDb::open(dir.path(), "owner_1");
+            let verifier = BotCardVerifier::new(dir.path(), "owner_1", Arc::clone(&trust));
+            let base = mock_run_pass_server("mrp_chat".into(), key, says_yes).await;
+            let server = HostMcpServer::new(trust, verifier, db, Arc::default())
+                .with_approval_wait(Duration::from_millis(if says_yes { 5_000 } else { 100 }));
+            server.register_run(HostMcpRun {
+                api_base: Some(base),
+                ..chat_in(&repo)
+            });
+            let remove = json!({ "path": repo.join("dirty"), "force": true });
+            let said = server
+                .call_tool("host_tok_chat", "worktree_remove", &remove, false)
+                .await;
+            assert_eq!(said["isError"], !says_yes, "{said}");
+            assert_eq!(repo.join("dirty").exists(), !says_yes, "{said}");
+        }
     }
 
     #[tokio::test]
@@ -4206,7 +4231,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn handles_read_first_limit_reached_card_gap_approval_header_and_write_confinement() {
+    async fn handles_limit_reached_card_gap_approval_header_and_write_confinement() {
         use std::sync::atomic::{AtomicBool, Ordering};
 
         let dir = tempfile::tempdir().unwrap();
@@ -4228,13 +4253,11 @@ mod tests {
         let db = LocalJobDb::open(dir.path(), "owner_1");
         let exchanges = Arc::new(BotExchangeCoordinator::default());
 
-        let doc_read = Arc::new(AtomicBool::new(false));
         let saw_approval_header = Arc::new(AtomicBool::new(false));
         let saw_add_in_question = Arc::new(AtomicBool::new(false));
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
-        let doc_read_bg = Arc::clone(&doc_read);
         let saw_hdr_bg = Arc::clone(&saw_approval_header);
         let saw_add_bg = Arc::clone(&saw_add_in_question);
         let key_secret = owner_key.secret();
@@ -4243,7 +4266,6 @@ mod tests {
                 let Ok((mut stream, _)) = listener.accept().await else {
                     break;
                 };
-                let doc_read_bg = Arc::clone(&doc_read_bg);
                 let saw_hdr_bg = Arc::clone(&saw_hdr_bg);
                 let saw_add_bg = Arc::clone(&saw_add_bg);
                 let key_secret = key_secret.clone();
@@ -4262,27 +4284,12 @@ mod tests {
                     if has_approval {
                         saw_hdr_bg.store(true, Ordering::SeqCst);
                     }
-                    let (status, resp_body) = if method == "GET"
-                        && path.starts_with("/me/runs/document")
-                    {
-                        doc_read_bg.store(true, Ordering::SeqCst);
-                        (
-                            "200 OK",
-                            json!({"page": "tasks", "space_id": "sp_new", "version": "1.0.abc", "text": "# Tasks"}),
-                        )
-                    } else if method == "POST" && path == "/me/runs/check" {
+                    let (status, resp_body) = if method == "POST" && path == "/me/runs/check" {
                         let req_json: Value = serde_json::from_str(body_part).unwrap_or_default();
                         if req_json["page"] == "calendar" {
                             (
                                 "200 OK",
                                 json!({"decision": "limit_reached", "reason": "Hourly calendar limit reached.", "from": [], "version": "1", "space_name": ""}),
-                            )
-                        } else if !doc_read_bg.load(Ordering::SeqCst)
-                            && req_json["space_id"] == "sp_new"
-                        {
-                            (
-                                "200 OK",
-                                json!({"decision": "read_first", "reason": "Read Tasks first.", "from": [], "version": "1.0.abc", "space_name": "NewSpace"}),
                             )
                         } else {
                             (
@@ -4388,8 +4395,7 @@ mod tests {
             .unwrap()
             .contains("Hourly calendar limit"));
 
-        // 2. An older server's "read_first" is settled without the agent, and the call goes on: it triggers the card-gap
-        //    Ask with details_json.add, extends BotCardScope, and sends its Misty-Approval!
+        // 2. A Space the card doesn't have triggers the card-gap Ask with details_json.add, extends BotCardScope, and sends its Misty-Approval!
         let ok = server
             .call_tool(
                 "tok_p2",
@@ -4470,8 +4476,8 @@ mod tests {
         let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
         assert_eq!(
             names.len(),
-            152,
-            "expected all 152 host-executable Bot tools"
+            174,
+            "expected all 174 host-executable Bot tools"
         );
         for added in [
             "teams_task_attach",
@@ -4495,9 +4501,7 @@ mod tests {
             "preview_open",
             "events_wait",
             "orchestration_run-create",
-            "terminals_open",
             "browser_pay",
-            "browser_submit_form",
         ] {
             assert!(
                 !names.contains(&excluded),
@@ -5120,9 +5124,6 @@ mod tests {
         assert!(!server
             .instructions_for(tok_limited)
             .contains("permissions_read"));
-        let hint_without_tool =
-            server.format_read_first_hint(tok_limited, Page::Tasks, "sp_1", "Read Tasks first.");
-        assert!(!hint_without_tool.contains("permissions_read"));
         let wait_shape =
             waiting_for_owner_result_json("spaces.message_send", "q_wait_1", "Waiting for owner.");
         assert_eq!(wait_shape["isError"], false);
@@ -5937,7 +5938,7 @@ mod tests {
                 "{tok} must fail editing someone else's comment"
             );
 
-            // 3. spaces.category_create (states it cannot be undone)
+            // 3. spaces.category_create (says what takes it away)
             let cat_create = server
                 .call_tool(
                     tok,
@@ -5954,7 +5955,7 @@ mod tests {
             assert!(cat_create["structuredContent"]["undo"]
                 .as_str()
                 .unwrap_or("")
-                .contains("Cannot be undone"));
+                .contains("spaces_category_delete"));
 
             // 4. spaces.category_update (undoable by calling again)
             let cat_update = server

@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use crate::tools::{
-    evaluate_call, need_of, BotCardScope, CallerKind, GateDecision, GateInput, PermissionMode,
-    PermitDecision, TaintState, Verdict,
+    evaluate_call, lookup, need_of, ActionSafety, BotCardScope, CallerKind, GateDecision,
+    GateInput, PermissionMode, PermitDecision, TaintState, Verdict,
 };
 
 fn default_card() -> BotCardScope {
@@ -48,6 +48,16 @@ fn judge_team_tool(
         permit: Some(&document),
         tab_url: None,
     })
+}
+
+/// Whether only the mode still holds a call back: Ask asks before every change.
+fn is_up_to_the_mode(decision: &GateDecision, mode: PermissionMode, action: &str) -> bool {
+    let reads = lookup("teams", action).unwrap().safety == ActionSafety::Read;
+    match decision {
+        GateDecision::Allow => reads || mode != PermissionMode::Ask,
+        GateDecision::Ask { add: None, .. } => !reads && mode == PermissionMode::Ask,
+        _ => false,
+    }
 }
 
 /// The teams a refused call would have needed, or none when it was refused outright.
@@ -114,9 +124,9 @@ fn a_card_that_names_teams_asks_for_every_other_team_in_every_mode() {
             ("task_search", json!({"teamId": "team_ops", "query": "pay"})),
             ("task_create", json!({"teamId": "team_web", "title": "x"})),
         ] {
-            assert_eq!(
-                judge_team_tool(&card, mode, action, params, None),
-                GateDecision::Allow,
+            let decision = judge_team_tool(&card, mode, action, params, None);
+            assert!(
+                is_up_to_the_mode(&decision, mode, action),
                 "{action} in {mode:?}"
             );
         }
@@ -175,9 +185,9 @@ fn a_card_that_names_teams_asks_for_the_others_a_task_or_project_belongs_to() {
                     "{action} {params} with {involved:?} in {mode:?}"
                 );
             }
-            assert_eq!(
-                judge_team_tool(&card, mode, action, params.clone(), Some(&ours)),
-                GateDecision::Allow,
+            let decision = judge_team_tool(&card, mode, action, params.clone(), Some(&ours));
+            assert!(
+                is_up_to_the_mode(&decision, mode, action),
                 "{action} {params} in {mode:?}"
             );
         }
@@ -267,9 +277,9 @@ fn a_card_without_teams_goes_by_its_spaces() {
             ),
             ("project_get", json!({"projectId": "pr_1"})),
         ] {
-            assert_eq!(
-                judge_team_tool(&card, PermissionMode::Ask, action, params, None),
-                GateDecision::Allow,
+            let decision = judge_team_tool(&card, PermissionMode::Ask, action, params, None);
+            assert!(
+                is_up_to_the_mode(&decision, PermissionMode::Ask, action),
                 "{action}"
             );
         }

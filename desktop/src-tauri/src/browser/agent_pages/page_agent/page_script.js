@@ -1539,10 +1539,6 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
     let deletes = (key === "Delete" || key === "Backspace") && !P.editable(el);
     return judged(deletes ? "delete" : "", `${key} in ${P.describe(el) || "the page"}`, [el]);
   };
-  P.describeRef = ({ ref }) => {
-    let el = P.state.refs.get(ref)?.el;
-    return el?.isConnected ? { ok: !0, name: P.describe(el), password: attr(el, "type") === "password" } : { ok: !0, name: "", password: !1 };
-  };
 
   // page-script/act.ts
   var fail = (error) => ({ ok: !1, error }), contains = (el, node) => {
@@ -1943,7 +1939,6 @@ ${"#".repeat(Math.min(6, Number((child.props.find((p) => p.startsWith("level="))
     "signIn",
     "declineConsent",
     "dismissPopup",
-    "describeRef",
     "prepareClick",
     "prepareType",
     "write"

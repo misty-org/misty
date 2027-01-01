@@ -32,7 +32,11 @@ fn memory(space_id: &str, name: &str, private: bool) -> ReadSource {
         page: Page::Memory,
         place: String::new(),
         private,
-        share_outside: RuleValue::Ask,
+        share_outside: if space_id.is_empty() {
+            RuleValue::Yes
+        } else {
+            RuleValue::Ask
+        },
     }
 }
 

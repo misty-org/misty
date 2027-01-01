@@ -15,7 +15,7 @@ pub(crate) mod extension_pages;
 pub(crate) mod signins;
 pub(crate) mod site_data_commands;
 pub(crate) use agent_pages::page::AgentPage;
-pub(crate) use agent_pages::page_agent::{page_controls, scope_site};
+pub(crate) use agent_pages::page_agent::scope_site;
 
 use pages::native_views::*;
 mod types;

@@ -22,7 +22,6 @@ const OPERATIONS = [
   "signIn",
   "declineConsent",
   "dismissPopup",
-  "describeRef",
   "prepareClick",
   "prepareType",
   "write",

@@ -113,6 +113,9 @@ pub fn export_go_agentrules_tools() -> String {
             if spec.speaks() {
                 fields.push("Speaks: true".to_owned());
             }
+            if spec.loses() {
+                fields.push("Loses: true".to_owned());
+            }
             if spec.starts_more {
                 fields.push("StartsMore: true".to_owned());
             }
@@ -147,9 +150,12 @@ pub fn export_go_agentrules_tools() -> String {
     out.push_str("\t// Right is what a permit calls it (internal/permit), where that isn't the right of its page's rule.\n");
     out.push_str("\tRight string\n");
     out.push_str(
-        "\t// Speaks holds for words that reach other people, which always wait for the owner.\n",
+        "\t// Speaks holds for words that reach other people. A Bot and a run for others wait for the owner.\n",
     );
     out.push_str("\tSpeaks bool\n");
+    out.push_str("\t// Loses holds when what it deletes can't be brought back, so a person looks at it first, whatever the\n");
+    out.push_str("\t// permits say.\n");
+    out.push_str("\tLoses bool\n");
     out.push_str("\t// Never holds for what no permit and no person can allow an agent.\n");
     out.push_str("\tNever bool\n");
     out.push_str("\t// StartsMore holds for starting something that may be able to do more than the one that starts it.\n");

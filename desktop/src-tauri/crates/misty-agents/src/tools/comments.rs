@@ -9,119 +9,10 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::tools::catalog::ResultAudience;
-use crate::tools::permits::{
-    decide, Need, Page, PermitDecision, PermitInput, ReadSource, Rules, Verdict, READ,
-};
-
 const MAX_COMMENT_BODY_CHARS: usize = 10_000;
 const MAX_ID_CHARS: usize = 128;
 const MAX_LIMIT: u64 = 250;
 const MAX_SLUG_CHARS: usize = 96;
-
-/// Which of the three artifact comment tools an agent is calling.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CommentToolKind {
-    CommentsList,
-    CommentsReply,
-    CommentsResolve,
-}
-
-impl CommentToolKind {
-    pub const fn full_name(self) -> &'static str {
-        match self {
-            Self::CommentsList => "library.comments_list",
-            Self::CommentsReply => "library.comments_reply",
-            Self::CommentsResolve => "library.comments_resolve",
-        }
-    }
-
-    pub const fn action_name(self) -> &'static str {
-        match self {
-            Self::CommentsList => "comments_list",
-            Self::CommentsReply => "comments_reply",
-            Self::CommentsResolve => "comments_resolve",
-        }
-    }
-
-    pub const fn permission_need(self) -> Need {
-        match self {
-            Self::CommentsList => Need {
-                page: Page::Library,
-                rule: READ,
-            },
-            Self::CommentsReply | Self::CommentsResolve => Need {
-                page: Page::Library,
-                rule: "edit",
-            },
-        }
-    }
-
-    pub const fn audience(self) -> ResultAudience {
-        match self {
-            Self::CommentsList => ResultAudience::OwnerOnly,
-            Self::CommentsReply | Self::CommentsResolve => ResultAudience::SpaceMembers,
-        }
-    }
-
-    /// Replying posts words that other people in the Space read under the owner's account.
-    pub const fn speaks_to_others(self) -> bool {
-        matches!(self, Self::CommentsReply)
-    }
-}
-
-/// Permit snapshot needed to evaluate a Space Library comment call.
-#[derive(Debug, Clone)]
-pub struct CommentPermissionContext<'a> {
-    pub space_id: &'a str,
-    pub space_name: &'a str,
-    pub artifact_id: Option<&'a str>,
-    pub space_rules: &'a Rules,
-    pub own_rules: &'a Rules,
-    pub permit_version: &'a str,
-    pub sources: &'a [ReadSource],
-    pub changes_this_hour: u32,
-    pub kept_private: bool,
-}
-
-/// Enforces the Space and owner Library permits for comment read/write tools.
-pub fn check_comment_permission(
-    tool: CommentToolKind,
-    ctx: &CommentPermissionContext<'_>,
-) -> PermitDecision {
-    let place = ctx
-        .artifact_id
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(|id| format!("page:{id}"));
-    decide(&PermitInput {
-        need: tool.permission_need(),
-        space_id: ctx.space_id,
-        space_name: ctx.space_name,
-        place: place.as_deref(),
-        space: Some(ctx.space_rules),
-        own: ctx.own_rules,
-        version: ctx.permit_version,
-        always_ask: tool.speaks_to_others(),
-        audience: tool.audience(),
-        kept: ctx.kept_private,
-        sources: ctx.sources,
-        changes_this_hour: ctx.changes_this_hour,
-    })
-}
-
-/// Converts a `PermitDecision` into `Ok(())` when allowed or a plain refusal message otherwise.
-pub fn require_comment_permission(
-    tool: CommentToolKind,
-    ctx: &CommentPermissionContext<'_>,
-) -> Result<PermitDecision, String> {
-    let decision = check_comment_permission(tool, ctx);
-    match decision.verdict {
-        Verdict::Yes => Ok(decision),
-        Verdict::Ask | Verdict::No | Verdict::LimitReached => Err(decision.reason),
-    }
-}
 
 /// Prepared server REST request for `HostMcpServer` (`run_pass_json_ctx`).
 #[derive(Debug, Clone, PartialEq)]
@@ -282,51 +173,6 @@ pub fn build_comments_resolve_request(args: &Value) -> Result<CommentApiRequest,
             percent_encode_segment(thread_id)
         ),
         body: Some(json!({})),
-    })
-}
-
-/// JSON input schemas for the three comment tools.
-pub fn comments_list_schema() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "spaceId": { "type": "string", "description": "Space ID from spaces_list" },
-            "artifactId": { "type": "string", "description": "Optional artifact ID from library_list; omit to list across the Space" },
-            "status": { "type": "string", "enum": ["open", "resolved", "all"], "description": "Filter by thread status (default: open)" },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 250, "description": "Maximum threads to return when listing Space-wide" },
-            "mirrorToWorkspace": { "type": "boolean", "description": "When true and artifactId is provided, mirror open threads to .misty/comments/<artifact>.md" }
-        },
-        "required": ["spaceId"],
-        "additionalProperties": false
-    })
-}
-
-pub fn comments_reply_schema() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "spaceId": { "type": "string", "description": "Space ID from spaces_list" },
-            "threadId": { "type": "string", "description": "Comment thread ID from library_comments_list" },
-            "artifactId": { "type": "string", "description": "Optional artifact ID for place-scoped permission checks" },
-            "body": { "type": "string", "description": "Reply text (may include @username mentions)" },
-            "mentions": { "type": "array", "items": { "type": "string" }, "description": "Optional usernames or user IDs to notify" }
-        },
-        "required": ["spaceId", "threadId", "body"],
-        "additionalProperties": false
-    })
-}
-
-pub fn comments_resolve_schema() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "spaceId": { "type": "string", "description": "Space ID from spaces_list" },
-            "threadId": { "type": "string", "description": "Comment thread ID from library_comments_list" },
-            "artifactId": { "type": "string", "description": "Optional artifact ID for place-scoped permission checks" },
-            "status": { "type": "string", "enum": ["resolved", "open"], "description": "Target thread status (default: resolved)" }
-        },
-        "required": ["spaceId", "threadId"],
-        "additionalProperties": false
     })
 }
 

@@ -61,7 +61,6 @@ const SENSITIVE_SETUP_FILES: &[&str] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CodeWorkError {
     ProtectedBranch(String),
-    DraftPrRequired,
     SetupApprovalRequired { changed_files: Vec<String> },
     CannotRunHere(String),
     InvalidArgs(String),
@@ -74,11 +73,8 @@ impl std::fmt::Display for CodeWorkError {
         match self {
             Self::ProtectedBranch(branch) => write!(
                 f,
-                "Bots can never push to protected branch '{branch}'. Use a feature branch instead."
+                "This change belongs on a branch of its own, and '{branch}' is the project's main one."
             ),
-            Self::DraftPrRequired => {
-                write!(f, "Bots may only open draft pull requests (draft: true).")
-            }
             Self::SetupApprovalRequired { changed_files } => write!(
                 f,
                 "Lockfile or setup script changed ({}); owner diff approval is required before running setup.",
@@ -499,15 +495,14 @@ pub(crate) fn inspect_job_change(
 }
 
 /// Commits everything that changed in a Bot's clean copy (checking it for secrets first) and pushes it as `branch` to
-/// where the owner's project is pushed. Never to a protected branch, and never forced.
+/// where the owner's project is pushed. Never forced.
 pub(crate) fn push_job_change(
     repo_dir: &Path,
     meta: &JobChangeMeta,
     branch: &str,
     title: Option<&str>,
-    protected: &[String],
 ) -> Result<BranchPushOutcome, CodeWorkError> {
-    push_seen_change(repo_dir, meta, branch, title, None, protected)
+    push_seen_change(repo_dir, meta, branch, title, None)
 }
 
 fn push_seen_change(
@@ -516,12 +511,8 @@ fn push_seen_change(
     branch: &str,
     title: Option<&str>,
     seen: Option<&str>,
-    protected: &[String],
 ) -> Result<BranchPushOutcome, CodeWorkError> {
-    validate_branch_push(branch, protected)?;
-    validate_branch_push(branch, std::slice::from_ref(&meta.base_branch))?;
-    never_the_main_branch(&meta.source_repo, branch)?;
-    let branch = branch.trim();
+    let branch = branch_name(branch)?;
     let copy = JobCopy::of(repo_dir);
     if !copy.is_there() {
         return Err(CodeWorkError::GitFailed(
@@ -555,7 +546,7 @@ fn pushed_outcome(branch: &str, commit: String, out: &std::process::Output) -> B
     }
 }
 
-/// Pushes a Bot's change to the job's own branch and, when asked, opens a DRAFT pull request for it (NEVER merges).
+/// Pushes a Bot's change to the job's own branch, never to the project's main one, and, when asked, opens a DRAFT pull request for it (NEVER merges).
 /// `seen` is the tree its owner looked at, and nothing else is pushed. `is_out` runs once the branch is pushed, for
 /// opening the pull request can still fail.
 pub(crate) fn commit_and_push_job_change(
@@ -565,9 +556,10 @@ pub(crate) fn commit_and_push_job_change(
     pull_request: Option<(&str, &str)>,
     is_out: impl FnOnce(),
 ) -> Result<(String, String), CodeWorkError> {
-    let default_branches = [meta.base_branch.clone()];
+    not_a_main_branch(&meta.branch, std::slice::from_ref(&meta.base_branch))?;
+    never_the_main_branch(&meta.source_repo, &meta.branch)?;
     let title = pull_request.map(|(title, _)| title);
-    let pushed = push_seen_change(repo_dir, meta, &meta.branch, title, seen, &default_branches)?;
+    let pushed = push_seen_change(repo_dir, meta, &meta.branch, title, seen)?;
     is_out();
     let commit_sha = pushed.commit;
 
@@ -579,7 +571,6 @@ pub(crate) fn commit_and_push_job_change(
             Some(&meta.base_branch),
             title,
             body,
-            &default_branches,
         )?;
         if let Some(url) = pr.url {
             pr_url = url;
@@ -668,15 +659,18 @@ pub fn detect_cannot_run_here(program: &str, stderr: &str, stdout: &str) -> Opti
     None
 }
 
-/// Hard-refuses pushing to `main`, `master`, or any configured default branch.
-pub fn validate_branch_push(
-    branch: &str,
-    default_branches: &[String],
-) -> Result<(), CodeWorkError> {
+/// The name as Git takes it. Anything that could be read as an option or a second word is refused.
+fn branch_name(branch: &str) -> Result<&str, CodeWorkError> {
     let clean = branch.trim();
-    if clean.is_empty() || clean.starts_with('-') || clean.chars().any(char::is_whitespace) {
+    let odd = |c: char| c.is_whitespace() || c == ':';
+    if clean.is_empty() || clean.starts_with(['-', '+']) || clean.chars().any(odd) {
         return Err(CodeWorkError::InvalidArgs("Invalid branch name.".into()));
     }
+    Ok(clean)
+}
+
+fn not_a_main_branch(branch: &str, default_branches: &[String]) -> Result<(), CodeWorkError> {
+    let clean = branch_name(branch)?;
     let lower = clean.to_ascii_lowercase();
     let protected = lower == "main"
         || lower == "master"
@@ -707,20 +701,7 @@ fn never_the_main_branch(repo: &Path, branch: &str) -> Result<(), CodeWorkError>
             .strip_prefix("refs/remotes/origin/")
             .map(str::to_owned)
     });
-    validate_branch_push(branch, main.as_slice())
-}
-
-/// Enforces non-main branch + draft PR only (`draft == true`).
-pub fn validate_pr_create(
-    branch: &str,
-    default_branches: &[String],
-    draft: bool,
-) -> Result<(), CodeWorkError> {
-    validate_branch_push(branch, default_branches)?;
-    if !draft {
-        return Err(CodeWorkError::DraftPrRequired);
-    }
-    Ok(())
+    not_a_main_branch(branch, main.as_slice())
 }
 
 /// Returns `"gitlab"` when `remote_url` points to a GitLab host, otherwise `"github"`.
@@ -756,17 +737,17 @@ fn first_http_url(text: &str) -> Option<String> {
         .map(|tok| tok.trim_end_matches([')', ']', '.', ',', ';']).to_owned())
 }
 
-/// Validates and pushes `HEAD` in `repo_dir` to `origin` under `refs/heads/<branch>`
-/// non-interactively. Permanently refuses `main`, `master`, and any configured default branch.
+/// Validates and pushes the branch to `origin` under its own name, non-interactively. It may be open in another worktree
+/// than `repo_dir`. Where no branch has that name yet, `HEAD` is pushed under it. Never forced.
 pub(crate) fn push_working_branch(
     repo_dir: &Path,
     branch: &str,
-    default_branches: &[String],
 ) -> Result<BranchPushOutcome, CodeWorkError> {
-    validate_branch_push(branch, default_branches)?;
-    never_the_main_branch(repo_dir, branch)?;
-    let branch = branch.trim();
-    let refspec = format!("HEAD:refs/heads/{branch}");
+    let branch = branch_name(branch)?;
+    let own = format!("refs/heads/{branch}");
+    let is_here = git_says(repo_dir, &["rev-parse", "--verify", "--quiet", &own]).is_ok();
+    let from = if is_here { own.as_str() } else { "HEAD" };
+    let refspec = format!("{from}:{own}");
     let out = git_cmd()
         .arg("-C")
         .arg(repo_dir)
@@ -777,22 +758,20 @@ pub(crate) fn push_working_branch(
         let why = why_it_failed(&out);
         return Err(CodeWorkError::GitFailed(format!("git push failed: {why}")));
     }
-    let commit = git_says(repo_dir, &["rev-parse", "HEAD"]).unwrap_or_default();
+    let commit = git_says(repo_dir, &["rev-parse", from]).unwrap_or_default();
     Ok(pushed_outcome(branch, commit, &out))
 }
 
 /// Validates and opens a DRAFT pull/merge request via `gh` (GitHub) or `glab` (GitLab)
-/// inside `repo_dir`, the owner's own project: both start Git there, by the settings of that folder. Permanently refuses protected branches and non-draft PRs.
+/// inside `repo_dir`, the owner's own project: both start Git there, by the settings of that folder.
 pub(crate) fn create_draft_pr(
     repo_dir: &Path,
     branch: &str,
     base_branch: Option<&str>,
     title: &str,
     body: &str,
-    default_branches: &[String],
 ) -> Result<DraftPrOutcome, CodeWorkError> {
-    validate_pr_create(branch, default_branches, true)?;
-    let branch = branch.trim();
+    let branch = branch_name(branch)?;
     let title = title.trim();
     if title.is_empty() {
         return Err(CodeWorkError::InvalidArgs(
@@ -1060,31 +1039,28 @@ mod tests {
     }
 
     #[test]
-    fn enforces_branch_push_draft_pr_credentials_and_cannot_run_here() {
+    fn enforces_branch_names_credentials_and_cannot_run_here() {
         assert_eq!(
             strip_url_credentials("https://user:ghp_secret@github.com/org/repo.git"),
             "https://github.com/org/repo.git"
         );
         let defaults = vec!["main".into(), "release".into()];
         assert!(matches!(
-            validate_branch_push("main", &defaults),
+            not_a_main_branch("main", &defaults),
             Err(CodeWorkError::ProtectedBranch(_))
         ));
         assert!(matches!(
-            validate_branch_push("master", &defaults),
+            not_a_main_branch("master", &defaults),
             Err(CodeWorkError::ProtectedBranch(_))
         ));
         assert!(matches!(
-            validate_branch_push("release", &defaults),
+            not_a_main_branch("release", &defaults),
             Err(CodeWorkError::ProtectedBranch(_))
         ));
-        assert!(validate_branch_push("bot/fix-123", &defaults).is_ok());
-
-        assert!(matches!(
-            validate_pr_create("bot/fix-123", &defaults, false),
-            Err(CodeWorkError::DraftPrRequired)
-        ));
-        assert!(validate_pr_create("bot/fix-123", &defaults, true).is_ok());
+        assert!(not_a_main_branch("bot/fix-123", &defaults).is_ok());
+        for odd in ["", " ", "--force", "+main", "main:other", "a b"] {
+            assert!(branch_name(odd).is_err(), "{odd:?}");
+        }
 
         assert!(detect_cannot_run_here(
             "docker",
@@ -1105,7 +1081,7 @@ mod tests {
     }
 
     #[test]
-    fn push_working_branch_pushes_feature_branch_to_origin_and_refuses_main() {
+    fn an_agent_pushes_any_branch_and_never_by_force() {
         let dir = tempfile::tempdir().unwrap();
         let bare = dir.path().join("origin.git");
         std::fs::create_dir_all(&bare).unwrap();
@@ -1119,14 +1095,11 @@ mod tests {
         git(&work, &["commit", "-q", "-m", "init"]);
         git(&work, &["remote", "add", "origin", bare.to_str().unwrap()]);
 
-        // Protected main branch is refused before touching git!
-        assert!(matches!(
-            push_working_branch(&work, "main", &[]),
-            Err(CodeWorkError::ProtectedBranch(_))
-        ));
+        assert!(push_working_branch(&work, "main").is_ok());
+        git(&work, &["commit", "-q", "--amend", "-m", "other"]);
+        assert!(push_working_branch(&work, "main").is_err());
 
-        // Feature branch pushes cleanly to bare remote!
-        let pushed = push_working_branch(&work, "bot/feature-1", &[]).unwrap();
+        let pushed = push_working_branch(&work, "bot/feature-1").unwrap();
         assert_eq!(pushed.branch, "bot/feature-1");
         assert_eq!(pushed.proof_fact.exit_code, Some(0));
 
@@ -1139,9 +1112,37 @@ mod tests {
         assert!(String::from_utf8_lossy(&refs.stdout).contains("bot/feature-1"));
     }
 
+    #[test]
+    fn a_branch_that_is_open_in_a_worktree_is_pushed_and_not_what_the_main_folder_has() {
+        let dir = tempfile::tempdir().unwrap();
+        let (bare, work) = (dir.path().join("origin.git"), dir.path().join("work"));
+        for folder in [&bare, &work] {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        git(&bare, &["init", "--bare", "-q"]);
+        git(&work, &["init", "-q", "-b", "main"]);
+        git(&work, &["commit", "-q", "--allow-empty", "-m", "init"]);
+        git(&work, &["remote", "add", "origin", bare.to_str().unwrap()]);
+        git(&work, &["worktree", "add", "-q", "-b", "sink", "sink"]);
+        git(
+            &work.join("sink"),
+            &["commit", "-q", "--allow-empty", "-m", "a sink"],
+        );
+
+        let pushed = push_working_branch(&work, "sink").unwrap();
+        let said = Command::new("git")
+            .arg("-C")
+            .arg(&bare)
+            .args(["log", "-1", "--format=%H %s", "sink"])
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&said.stdout).trim().to_owned();
+        assert_eq!(said, format!("{} a sink", pushed.commit));
+    }
+
     /// A project's main branch can have any name, and the server says which one it is.
     #[test]
-    fn the_projects_real_main_branch_is_never_pushed_to() {
+    fn a_jobs_own_branch_is_never_the_projects_real_main_one() {
         let dir = tempfile::tempdir().unwrap();
         let (bare, work) = (dir.path().join("origin.git"), dir.path().join("work"));
         for folder in [&bare, &work] {
@@ -1156,12 +1157,12 @@ mod tests {
         git(&work, &["push", "-q", "origin", "develop"]);
         let refused = |branch: &str| {
             matches!(
-                push_working_branch(&work, branch, &[]),
+                never_the_main_branch(&work, branch),
                 Err(CodeWorkError::ProtectedBranch(_))
             )
         };
         assert!(refused("develop"));
-        assert!(push_working_branch(&work, "bot/feature-1", &[]).is_ok());
+        assert!(!refused("bot/feature-1"));
 
         // What the last fetch said counts while the server can't be reached.
         git(&work, &["remote", "set-head", "origin", "develop"]);
@@ -1187,7 +1188,7 @@ mod tests {
         for base in ["release", "develop"] {
             meta.base_branch = base.into();
             assert!(matches!(
-                push_job_change(&clone.clone_dir, &meta, "develop", Some("Change"), &[]),
+                commit_and_push_job_change(&clone.clone_dir, &meta, None, None, || {}),
                 Err(CodeWorkError::ProtectedBranch(_))
             ));
         }

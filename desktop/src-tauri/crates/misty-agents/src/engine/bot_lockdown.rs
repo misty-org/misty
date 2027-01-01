@@ -166,13 +166,6 @@ impl BotLockdownConfig {
         self
     }
 
-    pub fn is_ask_mode(&self) -> bool {
-        matches!(
-            self.permission_mode.trim().to_ascii_lowercase().as_str(),
-            "" | "ask" | "supervised" | "plan"
-        )
-    }
-
     /// Reads `BotLockdownConfig` from `HostedSpec::thread_config["bot_lockdown"]`.
     pub fn from_thread_config(thread_config: &Value) -> Option<Self> {
         let raw = thread_config.get("bot_lockdown")?;

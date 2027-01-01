@@ -148,7 +148,7 @@ impl Only {
     }
 }
 
-/// How much an agent does on a computer before it asks. Ordered, so the one that allows least is the smallest.
+/// How much an agent does before it asks. Ordered, so the one that allows least is the smallest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
@@ -174,7 +174,8 @@ pub struct Given {
     /// A kind that isn't here allows nothing.
     #[serde(default)]
     pub reach: BTreeMap<Kind, Only>,
-    /// Another person whose agent wanted this run. Empty when its own person did.
+    /// Who else this run works for: another person whose agent wanted it, or a shared workspace. Empty when only its own
+    /// person did.
     #[serde(default)]
     pub asked_by: String,
     /// The CLI that works, and its model. Both are only told.

@@ -285,10 +285,7 @@ impl Permits {
         }
 
         if doc.revision == 0 {
-            let defaults = Rules::own_defaults(page);
-            if loosens(&defaults, &parsed) {
-                return untrusted("unsigned revision 0 loosens defaults");
-            }
+            // Nobody signed these, and nothing is more open than what holds without any.
             return Some(OwnPermit {
                 page,
                 version: doc.version.clone(),

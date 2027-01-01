@@ -76,10 +76,6 @@ impl Selection {
             ["worker_worktree", "worker_repo", "worker_base_branch"],
         )
     }
-    pub(super) fn prompt(&self) -> String {
-        let repo = self.repo.as_deref().unwrap_or("the current repository");
-        format!("Start a supervised worker from branch {} in {}? It can read the selected code and return results to this conversation. A separate local checkout will remain.",self.branch,repo)
-    }
 }
 
 struct Grant {

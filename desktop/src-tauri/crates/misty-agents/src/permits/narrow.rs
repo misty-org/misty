@@ -15,6 +15,11 @@ pub fn narrow(above: &Given, asked: Given) -> Given {
             .collect(),
         minutes: smaller_limit(above.minutes, asked.minutes),
         cents: smaller_limit(above.cents, asked.cents),
+        asked_by: if asked.asked_by.is_empty() {
+            above.asked_by.clone()
+        } else {
+            asked.asked_by
+        },
         ..asked
     }
 }

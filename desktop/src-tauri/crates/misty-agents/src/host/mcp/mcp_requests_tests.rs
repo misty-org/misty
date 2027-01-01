@@ -47,6 +47,8 @@ fn every_field_a_plain_tool_takes_reaches_the_server() {
     // What these fields do is done here and not by the server, or picks out one of two requests.
     let here: BTreeSet<(&str, &str)> = [
         ("teams.comment_edit", "taskId"),
+        ("teams.comment_delete", "taskId"),
+        ("spaces.member_ban", "op"),
         // The page's permissions look at it first. The server finds the thread's real channel by itself.
         ("spaces.thread_read", "channelId"),
         ("chats.read", "limit"),
@@ -101,6 +103,34 @@ fn fields_that_pick_a_request_are_in_the_one_they_pick() {
         ("PATCH", "/spaces/s/task-labels/l")
     );
     assert_eq!(label.body, Some(json!({ "tone": 2 })));
+
+    for (tool, args, method, path) in [
+        (
+            "member_ban",
+            json!({ "op": "ban", "userId": "u" }),
+            "POST",
+            "/bans",
+        ),
+        (
+            "member_ban",
+            json!({ "op": "unban", "userId": "u" }),
+            "DELETE",
+            "/bans/u",
+        ),
+        ("role_save", json!({ "name": "Team" }), "POST", "/roles"),
+        (
+            "role_save",
+            json!({ "name": "Team", "roleId": "r" }),
+            "PATCH",
+            "/roles/r",
+        ),
+    ] {
+        let mut args = args;
+        args["spaceId"] = json!("s");
+        let asked = request(&format!("spaces.{tool}"), args);
+        assert_eq!(asked.method.as_str(), method);
+        assert_eq!(asked.path, format!("/spaces/s{path}"));
+    }
 
     let within = json!({ "spaceId": "s", "taskId": "t", "columnId": "c", "afterTaskId": "" });
     let within = request("teams.task_move", within);

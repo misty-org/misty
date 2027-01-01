@@ -86,6 +86,7 @@ pub(crate) async fn ask(
             ticket.begun_by(),
             handed,
             ticket.setup.started_for.as_ref(),
+            ticket.setup.shared.is_some() || ticket.work.sources.others,
         )
         .await
         .map_err(|(code, why)| match code {

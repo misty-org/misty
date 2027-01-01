@@ -39,8 +39,8 @@ pub use codegen::{
 };
 pub use computer::ComputerAction;
 pub use gate::{
-    audience_of, could_hold_text, evaluate_call, is_protected_default_branch, BotCardScope,
-    CallerKind, GateDecision, GateInput, PermissionMode, TaintState, DEFAULT_PROTECTED_BRANCHES,
+    audience_of, could_hold_text, evaluate_call, is_own_chat, BotCardScope, CallerKind,
+    GateDecision, GateInput, PermissionMode, TaintState,
 };
 pub use input::{advertised_input_schema, check_input, field_json_schema, input_schema};
 pub use permits::{

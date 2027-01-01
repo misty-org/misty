@@ -119,10 +119,8 @@ pub(crate) fn raises_powers(
     {
         return true;
     }
-    // A card without Spaces on it reaches every Space the permits allow.
-    if !before.allowed_spaces.is_empty()
-        && (next.allowed_spaces.is_empty() || adds(&next.allowed_spaces, &before.allowed_spaces))
-    {
+    let (now, was) = (next.spaces(), before.spaces());
+    if !was.is_empty() && (now.is_empty() || adds(&now, &was)) {
         return true;
     }
     if adds(&next.allowed_projects, &before.allowed_projects)
@@ -229,6 +227,7 @@ mod tests {
             ("daily_usd_limit_cents", json!(0)),
             ("default_device_id", json!("other")),
             ("allowed_spaces", json!([])),
+            ("allowed_spaces", json!(["*"])),
             ("allowed_spaces", json!(["sp_1", "sp_3"])),
             // Without a team it would have every team.
             ("allowed_projects", json!(["/work/shop"])),

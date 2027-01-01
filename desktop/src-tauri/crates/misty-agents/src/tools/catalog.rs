@@ -54,7 +54,7 @@ pub enum ActionExecution {
     Window,
     /// Executed natively by the desktop app for ordinary chats (`files`, `worktree`, `device`, `forge`, `agents`, `orchestration`).
     DesktopApp,
-    /// Permanently prohibited (`FixedLimit::Never`) or unexecutable placeholder.
+    /// What no agent does (`FixedLimit::Never`).
     Disallowed,
 }
 
@@ -79,8 +79,10 @@ pub enum ResultAudience {
 #[serde(rename_all = "snake_case")]
 pub enum FixedLimit {
     None,
-    AlwaysAsk,
-    NeverForBots,
+    /// Words that reach other people. In a chat of the owner's own the mode decides. A Bot, and a run that works for
+    /// others, wait for the owner.
+    Speaks,
+    /// What no agent does, such as paying.
     Never,
 }
 
@@ -240,20 +242,20 @@ impl ActionSpec {
         matches!(self.execution, ActionExecution::HostServer)
     }
 
-    /// True when the tool speaks to other people in the owner's name (always asks owner).
+    /// Whether the tool speaks to other people in the owner's name.
     pub const fn speaks(&self) -> bool {
-        matches!(self.fixed_limit, FixedLimit::AlwaysAsk)
-            && !matches!(self.audience, ResultAudience::OwnerOnly)
+        matches!(self.fixed_limit, FixedLimit::Speaks)
+    }
+
+    /// Whether what it deletes on the server can't be brought back. The guard holds that, here and on the server.
+    pub const fn loses(&self) -> bool {
+        self.destructive() && self.is_server_routed() && matches!(self.undo, UndoKind::None)
     }
 
     /// Whether this action is permitted to be offered to `caller` (before per-run allowlists).
     pub const fn offered_to_caller(&self, caller: CallerKind) -> bool {
-        match self.fixed_limit {
-            FixedLimit::Never => return false,
-            FixedLimit::NeverForBots if !matches!(caller, CallerKind::OrdinaryChat) => {
-                return false
-            }
-            _ => {}
+        if matches!(self.fixed_limit, FixedLimit::Never) {
+            return false;
         }
         matches!(
             (self.callers, caller),
@@ -395,8 +397,8 @@ const fn spec(
     }
 }
 
-/// A row for one of Buddy's own tools. They need no page's permission, so the mode of the run counts for every one that
-/// acts, and Bots never get them.
+/// A row for one of Buddy's own tools, which nothing else gets. They need no page's permission, so the mode of the run
+/// counts for every one that acts.
 const fn on_screen(
     id: ComputerAction,
     action: &'static str,
@@ -425,7 +427,7 @@ const fn on_screen(
         ActionExecution::DesktopApp,
         UndoKind::None,
         ResultAudience::OwnerOnly,
-        FixedLimit::NeverForBots,
+        FixedLimit::None,
         allowed_fields,
         required_fields,
         false,
@@ -479,15 +481,27 @@ const CATALOG: &[ActionSpec] = {
         spec(SpacesMessagesRead, "spaces", "messages_read", "Read channel messages", "Read the newest messages of a channel, or the ones before a message", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "channelId", "before", "limit"], &["spaceId", "channelId"], true, Perm::Rule(Social, READ)),
         spec(SpacesThreadRead, "spaces", "thread_read", "Read message thread replies", "Read replies in a chat message thread", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "channelId", "threadRootId", "before", "limit"], &["spaceId", "threadRootId"], true, Perm::Rule(Social, READ)),
         spec(SpacesMessagesSearch, "spaces", "messages_search", "Search channel messages", "Search chat messages and conversations across a Space", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "query", "channelId", "limit"], &["spaceId", "query"], true, Perm::Rule(Social, READ)),
-        spec(SpacesMessageSend, "spaces", "message_send", "Send channel message", "Post a chat message or a reply in a Space channel as the owner. The owner sees the words and says yes first", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::AlwaysAsk, &["spaceId", "channelId", "text", "replyToMessageId", "threadRootId"], &["spaceId", "channelId", "text"], false, Perm::Rule(Social, READ)),
-        spec(SpacesMessageEdit, "spaces", "message_edit", "Edit channel message", "Propose an edit to a chat message in a channel (always asks owner)", Admin, true, Public, Host, Both, HostServer, U::EarlierVersion, SpaceMembers, FL::AlwaysAsk, &["spaceId", "channelId", "messageId", "text"], &["spaceId", "messageId", "text"], false, Perm::Rule(Social, READ)),
-        spec(SpacesInviteCreate, "spaces", "invite_create", "Invite member to Space", "Invite someone to a Space by email or by username. The owner says yes first", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, External, FL::AlwaysAsk, &["spaceId", "email", "username"], &["spaceId"], false, Perm::Rule(Social, READ)),
+        spec(SpacesMessageSend, "spaces", "message_send", "Send channel message", "Post a chat message or a reply in a Space channel as the owner.", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::Speaks, &["spaceId", "channelId", "text", "replyToMessageId", "threadRootId"], &["spaceId", "channelId", "text"], false, Perm::Rule(Social, READ)),
+        spec(SpacesMessageEdit, "spaces", "message_edit", "Edit channel message", "Edit a chat message in a channel", Admin, true, Public, Host, Both, HostServer, U::EarlierVersion, SpaceMembers, FL::Speaks, &["spaceId", "channelId", "messageId", "text"], &["spaceId", "messageId", "text"], false, Perm::Rule(Social, READ)),
+        spec(SpacesInviteCreate, "spaces", "invite_create", "Invite member to Space", "Invite someone to a Space by email or by username", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, External, FL::Speaks, &["spaceId", "email", "username"], &["spaceId"], false, Perm::Rule(Social, READ)),
         spec(SpacesMembersList, "spaces", "members_list", "List Space members", "List people and teammates who are members of a Space", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId"], &["spaceId"], true, Perm::Rule(Social, READ)),
         spec(SpacesRolesList, "spaces", "roles_list", "List Space roles", "List member roles and permissions in a Space", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId"], &["spaceId"], true, Perm::Rule(Social, READ)),
-        spec(SpacesReact, "spaces", "react", "React to message", "Add an emoji reaction to a chat message (always asks owner)", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::AlwaysAsk, &["spaceId", "channelId", "messageId", "emoji"], &["spaceId", "messageId", "emoji"], false, Perm::Rule(Social, READ)),
+        spec(SpacesReact, "spaces", "react", "React to message", "Add an emoji reaction to a chat message", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::Speaks, &["spaceId", "channelId", "messageId", "emoji"], &["spaceId", "messageId", "emoji"], false, Perm::Rule(Social, READ)),
         spec(SpacesPin, "spaces", "pin", "Pin or unpin message", "Pin or unpin a chat message in a channel", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "channelId", "messageId", "pinned"], &["spaceId", "messageId", "pinned"], false, Perm::Rule(Social, "organize")),
         spec(SpacesMarkRead, "spaces", "mark_read", "Mark channel read", "Mark a chat channel as read for the owner", Write, true, Public, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "channelId", "seq"], &["spaceId", "channelId"], true, Perm::Rule(Social, "organize")),
-        spec(SpacesDelete, "spaces", "delete", "Delete Space", "Delete a Space (permanently prohibited for agents)", Destructive, false, Public, Host, Both, Disallowed, U::None, SpaceMembers, FL::Never, &["spaceId"], &["spaceId"], false, Perm::None),
+        spec(SpacesDelete, "spaces", "delete", "Delete Space", "Delete a Space with everything in it, when the owner of this run owns it. The owner looks at it first. name is the exact name of the Space", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "name"], &["spaceId", "name"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesRename, "spaces", "rename", "Rename Space", "Give a Space another name", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "name"], &["spaceId", "name"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesChannelArchive, "spaces", "channel_archive", "Archive channel", "Archive a chat channel, or with archived false bring it back", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "channelId", "archived"], &["spaceId", "channelId", "archived"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesChannelDelete, "spaces", "channel_delete", "Delete channel", "Delete a chat channel with its messages for good. The owner looks at it first. Archiving keeps it", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "channelId"], &["spaceId", "channelId"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesCategoryDelete, "spaces", "category_delete", "Delete channel category", "Delete a channel category. Its channels stay", Write, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "categoryId"], &["spaceId", "categoryId"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesMessageDelete, "spaces", "message_delete", "Delete channel message", "Delete a chat message for good. The owner looks at it first", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "channelId", "messageId"], &["spaceId", "channelId", "messageId"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesMemberRemove, "spaces", "member_remove", "Remove member from Space", "Take someone out of a Space. The owner looks at it first", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "userId"], &["spaceId", "userId"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesMemberBan, "spaces", "member_ban", "Ban or unban member", "Keep someone out of a Space, or let them back in", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "op", "userId", "reason"], &["spaceId", "op", "userId"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesMemberTimeout, "spaces", "member_timeout", "Time out member", "Let a member of a Space only read for a while", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "userId", "timeoutSeconds", "reason"], &["spaceId", "userId", "timeoutSeconds"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesMemberRoles, "spaces", "member_roles", "Set member roles", "Set every role a member of a Space has", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "userId", "roleIds"], &["spaceId", "userId", "roleIds"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesRoleSave, "spaces", "role_save", "Create or change role", "Create a role of a Space, or change the one roleId names", Write, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "roleId", "name", "color", "permissions"], &["spaceId"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesRoleDelete, "spaces", "role_delete", "Delete role", "Delete a role of a Space for good. The owner looks at it first", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "roleId"], &["spaceId", "roleId"], false, Perm::Rule(Social, "organize")),
+        spec(SpacesInviteRevoke, "spaces", "invite_revoke", "Take back an invitation", "Take back an invitation to a Space that nobody answered", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "inviteId"], &["spaceId", "inviteId"], false, Perm::Rule(Social, "organize")),
 
         // --- TEAMS, THEIR TASKS AND THE PROJECTS THEY SHARE ---
         spec(TeamsList, "teams", "list", "List teams", "List teams in a Space for organizing tasks and tickets", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId"], &["spaceId"], true, Perm::Rule(Tasks, READ)).ask_ro(),
@@ -503,20 +517,22 @@ const CATALOG: &[ActionSpec] = {
         spec(TeamsTaskUpdate, "teams", "task_update", "Update task or ticket", "Update a task, ticket, or todo (status, due date, priority, assignee, title, description, project, milestone, cycle, estimate, archive)", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "taskId", "revision", "title", "description", "status", "priority", "assigneeUserId", "startOn", "dueOn", "columnId", "parentTaskId", "projectId", "milestoneId", "cycleId", "estimate", "labelIds", "fields", "archived"], &["spaceId", "taskId"], true, Perm::Rule(Tasks, "edit")),
         spec(TeamsTaskMove, "teams", "task_move", "Move task column", "Move a task to another team, or to another column or place in its own team", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "taskId", "teamId", "status", "columnId", "afterTaskId"], &["spaceId", "taskId"], true, Perm::Rule(Tasks, "edit")),
         spec(TeamsTaskDuplicate, "teams", "task_duplicate", "Duplicate task", "Clone or duplicate an existing task or ticket", Write, false, Public, Host, Both, HostServer, U::Trash, SpaceMembers, FL::None, &["spaceId", "taskId", "title"], &["spaceId", "taskId"], true, Perm::Rule(Tasks, "create")),
-        spec(TeamsTaskCommentAdd, "teams", "task_comment_add", "Comment on task", "Post a comment on a task or ticket as the owner (always asks owner)", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::AlwaysAsk, &["spaceId", "taskId", "body", "requestId"], &["spaceId", "taskId", "body"], false, Perm::Rule(Tasks, READ)),
-        spec(TeamsCommentEdit, "teams", "comment_edit", "Edit own task comment", "Edit a task comment that this agent itself wrote (speaking for owner; always asks; never edits another person's or another agent's comment)", Admin, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::AlwaysAsk, &["spaceId", "commentId", "body", "taskId", "requestId"], &["spaceId", "commentId", "body"], false, Perm::Rule(Tasks, "edit")),
+        spec(TeamsTaskCommentAdd, "teams", "task_comment_add", "Comment on task", "Post a comment on a task or ticket as the owner", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::Speaks, &["spaceId", "taskId", "body", "requestId"], &["spaceId", "taskId", "body"], false, Perm::Rule(Tasks, READ)),
+        spec(TeamsCommentEdit, "teams", "comment_edit", "Edit own task comment", "Edit a task comment that this agent itself wrote (never edits another person's or another agent's comment)", Admin, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::Speaks, &["spaceId", "commentId", "body", "taskId", "requestId"], &["spaceId", "commentId", "body"], false, Perm::Rule(Tasks, "edit")),
+        spec(TeamsCommentDelete, "teams", "comment_delete", "Delete task comment", "Delete a comment on a task for good. The owner looks at it first", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "taskId", "commentId"], &["spaceId", "taskId", "commentId"], false, Perm::Rule(Tasks, "edit")),
         spec(TeamsTaskAttach, "teams", "task_attach", "Attach file to task", "Upload and attach a file this run made to a task or ticket (cannot be undone by an agent; only a person can remove a task attachment)", Write, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "taskId", "path", "name", "mime", "content", "contentBase64", "attachmentIds", "requestId"], &["spaceId", "taskId"], true, Perm::Rule(Tasks, "edit")),
         spec(TeamsTaskLinkAdd, "teams", "task_link_add", "Add URL link to task", "Attach an external URL or reference link to a task or ticket", Write, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "taskId", "url", "title"], &["spaceId", "taskId", "url"], true, Perm::Rule(Tasks, "edit")),
         spec(TeamsTaskRelationAdd, "teams", "task_relation_add", "Link related tasks", "Add a dependency or relation between two tasks (blocks, blocked_by, related, duplicate, duplicated_by)", Write, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "taskId", "relatedTaskId", "kind"], &["spaceId", "taskId", "relatedTaskId", "kind"], true, Perm::Rule(Tasks, "edit")),
         spec(TeamsLabelManage, "teams", "label_manage", "Manage task labels", "Create or change a task label of a Space. teams_task_update puts labels on a task with labelIds", Write, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "op", "labelId", "name", "tone"], &["spaceId", "op"], false, Perm::Rule(Tasks, "organize")),
-        spec(TeamsTaskDelete, "teams", "task_delete", "Delete task permanently", "Permanently delete a task (prohibited; archive instead)", Destructive, false, Public, Host, Both, Disallowed, U::None, SpaceMembers, FL::Never, &["spaceId", "taskId"], &["spaceId", "taskId"], false, Perm::None),
-        spec(TeamsDelete, "teams", "delete", "Delete team permanently", "Permanently delete a team (prohibited; archive instead)", Destructive, false, Public, Host, Both, Disallowed, U::None, SpaceMembers, FL::Never, &["spaceId", "teamId"], &["spaceId", "teamId"], false, Perm::None),
+        spec(TeamsLabelDelete, "teams", "label_delete", "Delete task label", "Delete a task label of a Space, and take it off every task. The owner looks at it first", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "labelId"], &["spaceId", "labelId"], false, Perm::Rule(Tasks, "organize")),
+        spec(TeamsTaskDelete, "teams", "task_delete", "Delete task", "Delete a task for good. The owner looks at it first. Archiving keeps it", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "taskId"], &["spaceId", "taskId"], false, Perm::Rule(Tasks, "organize")),
+        spec(TeamsDelete, "teams", "delete", "Delete team", "Delete a team with its tasks for good. The owner looks at it first. Archiving keeps it", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "teamId"], &["spaceId", "teamId"], false, Perm::Rule(Tasks, "organize")),
         spec(TeamsProjectList, "teams", "project_list", "List team projects", "List shared team projects and roadmaps in a Space", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId"], &["spaceId"], true, Perm::Rule(Tasks, READ)).ask_ro(),
         spec(TeamsProjectGet, "teams", "project_get", "Get team project details", "Read a team project with its description, milestones, updates, and resources", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "projectId"], &["spaceId", "projectId"], true, Perm::Rule(Tasks, READ)).ask_ro(),
         spec(TeamsProjectCreate, "teams", "project_create", "Create team project", "Create a new team project (status: backlog, planned, in_progress, completed, canceled)", Write, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "name", "teamIds", "summary", "description", "status", "priority", "leadUserId", "startOn", "targetOn", "milestones"], &["spaceId", "name", "teamIds"], false, Perm::Rule(Tasks, "create")),
         spec(TeamsProjectUpdate, "teams", "project_update", "Update team project", "Update or archive a team project (name, summary, description, status, priority, lead, teams, target dates)", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "projectId", "revision", "name", "teamIds", "summary", "description", "status", "priority", "leadUserId", "startOn", "targetOn", "milestones", "archived"], &["spaceId", "projectId"], false, Perm::Rule(Tasks, "edit")),
-        spec(TeamsProjectUpdateAdd, "teams", "project_update_add", "Post project status update", "Post a status update on a team project as the owner (always asks; health: on_track, at_risk, off_track)", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::AlwaysAsk, &["spaceId", "projectId", "health", "body"], &["spaceId", "projectId", "health", "body"], false, Perm::Rule(Tasks, READ)),
-        spec(TeamsProjectDelete, "teams", "project_delete", "Delete team project permanently", "Permanently delete a project (prohibited; archive instead)", Destructive, false, Public, Host, Both, Disallowed, U::None, SpaceMembers, FL::Never, &["spaceId", "projectId"], &["spaceId", "projectId"], false, Perm::None),
+        spec(TeamsProjectUpdateAdd, "teams", "project_update_add", "Post project status update", "Post a status update on a team project as the owner (health: on_track, at_risk, off_track)", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::Speaks, &["spaceId", "projectId", "health", "body"], &["spaceId", "projectId", "health", "body"], false, Perm::Rule(Tasks, READ)),
+        spec(TeamsProjectDelete, "teams", "project_delete", "Delete team project", "Delete a project for good. The owner looks at it first. Archiving keeps it", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "projectId"], &["spaceId", "projectId"], false, Perm::Rule(Tasks, "organize")),
 
         // --- LIBRARY ---
         spec(LibraryList, "library", "list", "List Library files", "List files, documents, spreadsheets, slides, and notebooks in a Space Library", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "cursor", "limit"], &["spaceId"], true, Perm::Rule(Library, READ)),
@@ -527,9 +543,10 @@ const CATALOG: &[ActionSpec] = {
         spec(LibraryVersionsList, "library", "versions_list", "List Library file versions", "List saved version history for a Library file", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true, Perm::Rule(Library, READ)),
         spec(LibraryVersionRestore, "library", "version_restore", "Restore Library file version", "Restore an earlier saved version of a Library file", Write, true, Public, Host, Both, HostServer, U::EarlierVersion, SpaceMembers, FL::None, &["spaceId", "artifactId", "version"], &["spaceId", "artifactId", "version"], false, Perm::Rule(Library, "organize")),
         spec(LibraryCommentsList, "library", "comments_list", "List document and canvas comments", "List comment threads on a Library page, document, sheet, slide, canvas, or HTML artifact (optionally mirroring open threads into .misty/comments/)", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId", "status", "limit", "mirrorToWorkspace"], &["spaceId"], true, Perm::Rule(Library, READ)),
-        spec(LibraryCommentsReply, "library", "comments_reply", "Reply to a document comment", "Post a reply on a Space Library artifact comment thread as the owner (always asks owner)", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::AlwaysAsk, &["spaceId", "threadId", "body", "mentions", "requestId"], &["spaceId", "threadId", "body"], false, Perm::Rule(Library, "edit")),
+        spec(LibraryCommentsReply, "library", "comments_reply", "Reply to a document comment", "Post a reply on a Space Library artifact comment thread as the owner", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::Speaks, &["spaceId", "threadId", "body", "mentions", "requestId"], &["spaceId", "threadId", "body"], false, Perm::Rule(Library, "edit")),
         spec(LibraryCommentsResolve, "library", "comments_resolve", "Resolve or reopen a document comment", "Mark a Space Library artifact comment thread resolved or open", Write, true, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::None, &["spaceId", "threadId", "resolved", "status"], &["spaceId", "threadId"], true, Perm::Rule(Library, "edit")),
-        spec(LibraryDelete, "library", "delete", "Delete Library file permanently", "Permanently delete a Library file (prohibited)", Destructive, false, Public, Host, Both, Disallowed, U::None, SpaceMembers, FL::Never, &["spaceId", "artifactId"], &["spaceId", "artifactId"], false, Perm::None),
+        spec(LibraryCommentsDelete, "library", "comments_delete", "Delete a document comment", "Delete a comment thread on a Space Library file for good. The owner looks at it first. Resolving keeps it", Destructive, false, Public, Host, Both, HostServer, U::None, SpaceMembers, FL::None, &["spaceId", "threadId"], &["spaceId", "threadId"], false, Perm::Rule(Library, "edit")),
+        spec(LibraryDelete, "library", "delete", "Move Library file to Trash", "Move a file or page of a Space Library to its Trash, where it can be restored", Write, true, Public, Host, Both, HostServer, U::Trash, SpaceMembers, FL::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], false, Perm::Rule(Library, "organize")),
 
         // --- MEMORY AS FILES (M3) ---
         spec(MemoryRecall, "memory", "recall", "Search and recall memory", "Search everything Misty remembers: saved facts, past chats and jobs, notes, and how-tos (returns one line each with an ID)", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["query", "limit"], &["query"], true, Perm::Rule(Memory, READ)).ask_ro().priv_rule(),
@@ -550,7 +567,7 @@ const CATALOG: &[ActionSpec] = {
         spec(PagesUpdate, "pages", "update", "Update private note or page", "Update the title or Markdown body of a private note or page", Write, true, Public, Host, Both, HostServer, U::EarlierVersion, OwnerOnly, FL::None, &["pageId", "title", "body", "sources", "notChecked", "revision"], &["pageId", "revision"], true, Perm::Rule(Bots, "notes")).priv_rule(),
         spec(PagesTrash, "pages", "trash", "Trash private note or page", "Move a private note or page to Trash (undo with pages_restore)", Write, true, Public, Host, Both, HostServer, U::Trash, OwnerOnly, FL::None, &["pageId"], &["pageId"], true, Perm::Rule(Bots, "notes")).priv_rule(),
         spec(PagesRestore, "pages", "restore", "Restore private note or page", "Restore a trashed private note or page (undoes pages_trash)", Write, true, Public, Host, Both, HostServer, U::ReverseAction, OwnerOnly, FL::None, &["pageId", "requestId"], &["pageId"], true, Perm::Rule(Bots, "notes")).priv_rule(),
-        spec(PagesAddToLibrary, "pages", "add_to_library", "Publish note to Space Library", "Publish a private note or page into a shared Space Library (always asks owner)", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::AlwaysAsk, &["pageId", "spaceId", "name"], &["pageId", "spaceId"], false, Perm::Rule(Library, "create")),
+        spec(PagesAddToLibrary, "pages", "add_to_library", "Publish note to Space Library", "Publish a private note or page into a shared Space Library", Admin, false, Public, Host, Both, HostServer, U::ReverseAction, SpaceMembers, FL::Speaks, &["pageId", "spaceId", "name"], &["pageId", "spaceId"], false, Perm::Rule(Library, "create")),
 
         // --- BOTS & BOT-TO-BOT (M4/M5/M11) ---
         spec(BotsList, "bots", "list", "List Bots", "List owner's Bots and capabilities", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(Bots, READ)),
@@ -607,34 +624,33 @@ const CATALOG: &[ActionSpec] = {
         spec(BrowserType, "browser", "type", "Type on webpage", "Write text in a field of a webpage in place of what it holds, choose from a list, or press a key there. Never for passwords, codes or payment details. Enter in a form counts as sending it", Write, false, Outside, Browser, Both, HostBrowser, U::None, External, FL::None, &["tabId", "selector", "label", "text", "key"], &["tabId"], false, Perm::None),
         spec(BrowserSignIn, "browser", "sign_in", "Request website sign-in", "Ask the owner to sign in to a website themselves (never ask for a password in chat)", Write, false, Public, Host, BotOnly, HostBrowser, U::None, OwnerOnly, FL::None, &["url", "why"], &["url", "why"], true, Perm::None),
         spec(BrowserPay, "browser", "pay", "Pay on website", "Perform a payment or checkout (permanently prohibited)", Destructive, false, Public, Browser, Both, Disallowed, U::None, External, FL::Never, &[], &[], false, Perm::None),
-        spec(BrowserSubmitForm, "browser", "submit_form", "Submit website form", "Submit a website form or irreversible action (permanently prohibited for Bots)", Destructive, false, Public, Browser, Both, Disallowed, U::None, External, FL::NeverForBots, &[], &[], false, Perm::None),
 
         // --- LOCKED COMMAND TOOL (M6/M14 — Bot isolated scratch clones only) ---
         spec(CommandClonePrepare, "command", "clone_prepare", "Prepare clean git copy", "Create this job's own clean git clone and working branch before editing files or running commands (never touches the owner's copy)", Write, false, Private, Host, BotOnly, HostLocal, U::Trash, OwnerOnly, FL::None, &["projectId", "baseBranch"], &["projectId"], true, Perm::Rule(MyWork, "commands")),
         spec(CommandRun, "command", "run", "Run locked command", "Run a shell/CLI command inside Misty's OS sandbox on the job's project copy (no network except allowed hosts)", Write, false, Private, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["argv", "cwd", "networkHosts", "timeoutSecs"], &["argv"], true, Perm::Rule(MyWork, "commands")),
-        spec(CommandInstall, "command", "install", "Install project packages", "Install npm, cargo, pip, or go packages in the job's copy (asks owner once; reaches only exact package registries)", Write, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::AlwaysAsk, &["argv", "cwd"], &["argv"], false, Perm::Rule(MyWork, "commands")),
+        spec(CommandInstall, "command", "install", "Install project packages", "Install npm, cargo, pip, or go packages in the job's copy (reaches only exact package registries)", Write, false, Outside, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["argv", "cwd"], &["argv"], false, Perm::Rule(MyWork, "commands")),
         spec(CommandTest, "command", "test", "Run project tests", "Run unit or integration tests inside Misty's OS command lock and record the proof result", Read, true, Private, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["argv", "cwd", "timeoutSecs"], &["argv"], true, Perm::Rule(MyWork, READ)),
         spec(CommandDiff, "command", "diff", "Show git diff", "Show the git diff of changes made in this job's project copy", Read, true, Private, Host, BotOnly, HostLocal, U::None, OwnerOnly, FL::None, &["cwd"], &[], true, Perm::Rule(MyWork, READ)).priv_rule(),
 
         // --- FORGE & GIT (M6) ---
         spec(ForgeIssueList, "forge", "issue_list", "List GitHub/GitLab issues", "List issues in the project's GitHub or GitLab repository", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "state", "limit"], &["projectId"], true, Perm::Rule(MyWork, READ)),
         spec(ForgeIssueGet, "forge", "issue_get", "Get GitHub/GitLab issue", "Read one issue and its comments from GitHub or GitLab", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "number"], &["projectId", "number"], true, Perm::Rule(MyWork, READ)),
-        spec(ForgeIssueCreate, "forge", "issue_create", "Create GitHub/GitLab issue", "Open a new repository issue on GitHub or GitLab (always asks owner)", Admin, false, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::AlwaysAsk, &["projectId", "title", "body"], &["projectId", "title"], false, Perm::Rule(MyWork, READ)),
-        spec(ForgeIssueComment, "forge", "issue_comment", "Comment on issue or PR", "Post a comment on a GitHub/GitLab issue or pull request (always asks owner)", Admin, false, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::AlwaysAsk, &["projectId", "number", "body"], &["projectId", "number", "body"], false, Perm::Rule(MyWork, READ)),
+        spec(ForgeIssueCreate, "forge", "issue_create", "Create GitHub/GitLab issue", "Open a new repository issue on GitHub or GitLab", Admin, false, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::Speaks, &["projectId", "title", "body"], &["projectId", "title"], false, Perm::Rule(MyWork, READ)),
+        spec(ForgeIssueComment, "forge", "issue_comment", "Comment on issue or PR", "Post a comment on a GitHub/GitLab issue or pull request", Admin, false, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::Speaks, &["projectId", "number", "body"], &["projectId", "number", "body"], false, Perm::Rule(MyWork, READ)),
         spec(ForgePrList, "forge", "pr_list", "List pull requests (PRs)", "List pull requests or merge requests in the Git repository", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "state", "limit"], &["projectId"], true, Perm::Rule(MyWork, READ)),
         spec(ForgePrGet, "forge", "pr_get", "Get pull request (PR)", "Read details, checks, and reviews for one pull request or merge request", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "number"], &["projectId", "number"], true, Perm::Rule(MyWork, READ)),
         spec(ForgeBranchPush, "forge", "branch_push", "Push git branch", "Push a non-main git working branch to origin (never pushes main or master)", Write, true, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::None, &["projectId", "branch"], &["projectId", "branch"], false, Perm::Rule(MyWork, "push")),
         spec(ForgePrCreateDraft, "forge", "pr_create_draft", "Open draft pull request (PR)", "Open a draft pull request from a git branch on GitHub or GitLab", Write, false, Public, Host, Both, HostLocal, U::ReverseAction, External, FL::None, &["projectId", "branch", "baseBranch", "title", "body"], &["projectId", "branch", "title"], false, Perm::Rule(MyWork, "push")),
         spec(ForgePrCreate, "forge", "pr_create", "Create pull request (PR)", "Create a pull request from the current git branch", Admin, false, Public, Host, ChatOnly, HostLocal, U::ReverseAction, External, FL::None, &["projectId", "title", "body", "base", "draft"], &["title"], false, Perm::Rule(MyWork, "push")),
-        spec(ForgePrReview, "forge", "pr_review", "Review pull request (PR)", "Submit a pull request review (comment, approve, or request changes; always asks owner)", Admin, false, Public, Host, ChatOnly, HostLocal, U::ReverseAction, External, FL::AlwaysAsk, &["projectId", "number", "event", "body"], &["number"], false, Perm::Rule(MyWork, READ)),
-        spec(ForgePrMerge, "forge", "pr_merge", "Merge pull request (PR)", "Merge a pull request into its base branch (prohibited for Bots)", Destructive, false, Public, Host, Both, HostLocal, U::None, External, FL::NeverForBots, &["projectId", "number", "method"], &["projectId", "number"], false, Perm::Rule(MyWork, "push")),
+        spec(ForgePrReview, "forge", "pr_review", "Review pull request (PR)", "Submit a pull request review (comment, approve, or request changes)", Admin, false, Public, Host, ChatOnly, HostLocal, U::ReverseAction, External, FL::Speaks, &["projectId", "number", "event", "body"], &["number"], false, Perm::Rule(MyWork, READ)),
+        spec(ForgePrMerge, "forge", "pr_merge", "Merge pull request (PR)", "Merge a pull request into its base branch (a Bot asks its owner first)", Destructive, false, Public, Host, Both, HostLocal, U::None, External, FL::None, &["projectId", "number", "method"], &["projectId", "number"], false, Perm::Rule(MyWork, "push")),
 
         // --- WORKTREES & FILES ---
         spec(WorktreeList, "worktree", "list", "List git worktrees", "List git worktrees and branches in a repository", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["projectId"], &[], true, Perm::Rule(MyWork, READ)),
         spec(WorktreeStatus, "worktree", "status", "Get git worktree status", "Check git status and branch for a worktree folder", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["path"], &["path"], true, Perm::Rule(MyWork, READ)),
         spec(WorktreeCreate, "worktree", "create", "Create git worktree", "Create a new git worktree on a new branch", Write, false, Public, Host, Both, HostLocal, U::ReverseAction, OwnerOnly, FL::None, &["projectId", "branch", "path", "base"], &["projectId", "branch"], false, Perm::Rule(MyWork, "worktrees")),
         spec(WorktreeSettle, "worktree", "settle", "Settle git worktree", "Run misty.json settle hooks on a git worktree", Admin, false, Public, Host, ChatOnly, HostLocal, U::None, OwnerOnly, FL::None, &["projectId", "path"], &["path"], false, Perm::Rule(MyWork, "worktrees")),
-        spec(WorktreeRemove, "worktree", "remove", "Remove git worktree", "Remove a clean git worktree folder (force prohibited for Bots)", Destructive, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["path", "force"], &["path"], false, Perm::Rule(MyWork, "worktrees")),
+        spec(WorktreeRemove, "worktree", "remove", "Remove git worktree", "Remove a clean git worktree folder. With force, work that isn't saved in Git waits for the owner", Destructive, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["path", "force"], &["path"], false, Perm::Rule(MyWork, "worktrees")),
 
         spec(FilesPlaces, "files", "places", "List authorized folders", "List the folders the agent may use on this computer", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(MyWork, READ)),
         spec(FilesList, "files", "list", "List folder files", "List files in an authorized folder", Read, true, Private, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["path"], &["path"], true, Perm::Rule(MyWork, READ)).priv_rule(),
@@ -658,7 +674,7 @@ const CATALOG: &[ActionSpec] = {
         spec(FilesTag, "files", "tag", "Tag files", "Set Finder tags on items on this device", Write, true, Public, Host, ChatOnly, DesktopApp, U::ReverseAction, OwnerOnly, FL::None, &["paths", "tags"], &["paths", "tags"], false, Perm::Rule(MyWork, "edit_files")),
         spec(FilesZip, "files", "zip", "Zip files", "Compress items on this device into a zip archive", Write, false, Public, Host, ChatOnly, HostLocal, U::Trash, OwnerOnly, FL::None, &["paths", "to"], &["paths"], false, Perm::Rule(MyWork, "edit_files")),
         spec(FilesExtract, "files", "extract", "Extract archive", "Unpack a zip archive on this device", Write, false, Public, Host, ChatOnly, HostLocal, U::Trash, OwnerOnly, FL::None, &["path", "to"], &["path"], false, Perm::Rule(MyWork, "edit_files")),
-        spec(FilesDelete, "files", "delete", "Delete file permanently", "Permanently delete a file (prohibited; use trash)", Destructive, false, Public, Host, Both, Disallowed, U::None, OwnerOnly, FL::Never, &["path"], &["path"], false, Perm::None),
+        spec(FilesDelete, "files", "delete", "Delete file permanently", "Delete a file or folder for good. Outside the work folder, and for what Git doesn't have, the owner looks at it first. files_trash keeps it", Destructive, false, Public, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["path"], &["path"], false, Perm::Rule(MyWork, "edit_files")),
 
         // --- OFFICE EDITORS & NOTEBOOK (Headless Rust worker on host) ---
         spec(DocsRead, "docs", "read", "Read Word document (doc)", "Read paragraphs, headings, and tables from a Misty Docs / .docx document in Library", Read, true, Outside, Host, Both, HostLocal, U::None, OwnerOnly, FL::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true, Perm::Rule(Library, READ)),
@@ -771,7 +787,6 @@ const CATALOG: &[ActionSpec] = {
         spec(ChatsSharedList, "chats", "shared_list", "List shared workspace chats", "List shared workspaces in a Space, or list chats inside one shared workspace (read-only)", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "workspaceId"], &["spaceId"], true, Perm::Rule(Work, READ)),
         spec(ChatsSharedRead, "chats", "shared_read", "Read a shared workspace chat", "Read collaborator turns from a shared workspace chat as marked reference data (read-only)", Read, true, Outside, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &["spaceId", "workspaceId", "chatId", "before", "limit"], &["spaceId", "workspaceId", "chatId"], true, Perm::Rule(Work, READ)),
         spec(ComputersList, "computers", "list", "List Misty computers", "List the owner's reachable computers, devices, and their capabilities", Read, true, Private, Host, Both, HostServer, U::None, OwnerOnly, FL::None, &[], &[], true, Perm::Rule(Hub, READ)),
-        spec(TerminalsOpen, "terminals", "open", "Open terminal", "Open or control a workspace terminal (prohibited for Bots)", Admin, false, Private, Host, Both, Disallowed, U::None, OwnerOnly, FL::NeverForBots, &["cwd", "command"], &[], false, Perm::None),
         spec(AccountSecurityChange, "account", "security_change", "Change account security", "Modify password, 2FA, sign-in, or remote control (permanently prohibited)", Admin, false, Private, Host, Both, Disallowed, U::None, OwnerOnly, FL::Never, &[], &[], false, Perm::None),
 
         // --- BUDDY: the owner's own screen ---

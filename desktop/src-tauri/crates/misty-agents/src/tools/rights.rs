@@ -1,5 +1,7 @@
 //! What a permit calls the thing a tool does. The server gets the same answers in its generated table of tools.
 
+use serde_json::Value;
+
 use crate::tools::catalog::{ActionSafety, ActionSpec, FixedLimit, Permission};
 use crate::tools::permits::{Page, READ};
 
@@ -45,12 +47,24 @@ pub fn own_right(spec: &ActionSpec) -> Option<&'static str> {
         ("spaces", "react") => "messages.react",
         ("spaces", "pin") => "messages.pin",
         ("spaces", "mark_read") => "messages.read",
-        ("spaces", "invite_create") => "space.invite",
+        ("spaces", "invite_create" | "invite_revoke") => "space.invite",
+        ("spaces", "delete") => "space.delete",
+        ("spaces", "rename") => "space.rename",
+        ("spaces", "channel_archive") => "channels.archive",
+        ("spaces", "message_delete") => "messages.manage",
+        ("spaces", "member_remove") => "members.remove",
+        ("spaces", "member_ban") => "members.ban",
+        ("spaces", "member_timeout") => "members.timeout",
+        ("spaces", "member_roles" | "role_save" | "role_delete") => "roles.manage",
         ("teams", "create") => "teams.create",
-        ("teams", "task_comment_add" | "comment_edit" | "project_update_add")
-        | ("library", "comments_reply") => "comments.write",
+        (
+            "teams",
+            "task_comment_add" | "comment_edit" | "comment_delete" | "project_update_add",
+        )
+        | ("library", "comments_reply" | "comments_delete") => "comments.write",
         ("forge", "issue_create" | "issue_comment" | "pr_review") => "forge.write",
         ("forge", "pr_merge") => "git.push_main",
+        ("files", "delete") => "files.delete",
         ("chats", _) | ("build", "list_threads") => "chats.read",
         ("memory", "remember") => "memory.write",
         ("bots", "delegate") => "agents.start",
@@ -81,10 +95,18 @@ pub fn own_right(spec: &ActionSpec) -> Option<&'static str> {
     })
 }
 
+/// The right a call needs. None for what no agent does.
+pub fn right_of(spec: &ActionSpec, params: &Value) -> Option<&'static str> {
+    own_right(spec).or_else(|| {
+        let need = spec.permission.evaluate(params)?;
+        Some(right_of_rule(need.page, need.rule))
+    })
+}
+
 /// Every right of a page's rules, for the server.
 pub fn rule_rights() -> impl Iterator<Item = (Page, &'static str, &'static str)> {
     Page::ALL.into_iter().flat_map(|page| {
-        let rules = page.groups().iter().map(|(group, _)| *group);
+        let rules = page.groups().iter().copied();
         std::iter::once(READ)
             .chain(rules)
             .map(move |rule| (page, rule, right_of_rule(page, rule)))
@@ -97,18 +119,11 @@ mod tests {
     use crate::permits::{group_of, Group};
     use crate::tools::catalog::catalog;
 
-    fn right_of(spec: &ActionSpec) -> Option<&'static str> {
-        own_right(spec).or_else(|| {
-            let (page, rule) = spec.permission.static_rule()?;
-            Some(right_of_rule(page, rule))
-        })
-    }
-
     #[test]
     fn every_tool_has_a_right_the_permits_know() {
         for spec in catalog() {
             let (name, never) = (spec.full_name(), spec.fixed_limit == FixedLimit::Never);
-            let right = right_of(spec);
+            let right = right_of(spec, &Value::Null);
             assert!(never || right.is_some(), "{name} has no right");
             assert!(
                 right.is_none_or(|right| group_of(right).is_some()),
@@ -125,7 +140,7 @@ mod tests {
     fn what_only_looks_has_a_right_to_see() {
         for spec in catalog() {
             if spec.safety == ActionSafety::Read && spec.fixed_limit != FixedLimit::Never {
-                let right = right_of(spec).unwrap_or_default();
+                let right = right_of(spec, &Value::Null).unwrap_or_default();
                 assert_eq!(group_of(right), Some(Group::See), "{}", spec.full_name());
             }
         }

@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 
 use crate::host::bots::bot_powers::{raises_powers, wants_own_computer};
 use crate::host::remote::device_trust::DeviceTrust;
+use crate::host::runs::run_family::NO_SPACE;
 
 fn now_secs() -> i64 {
     SystemTime::now()
@@ -59,7 +60,9 @@ pub struct BotCardSpec {
     pub model: String,
     #[serde(default)]
     pub usual_space_id: Option<String>,
-    #[serde(default)]
+    /// `*` is every Space its owner is in. Cards signed before there was a word for that have an empty list instead. A
+    /// card that lost its list reaches none.
+    #[serde(default = "no_space")]
     pub allowed_spaces: Vec<String>,
     #[serde(default)]
     pub allowed_projects: Vec<String>,
@@ -89,6 +92,22 @@ pub struct BotCardSpec {
     /// Left out when empty so cards signed without MCP services keep identical canonical bytes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_mcp_servers: Vec<String>,
+}
+
+const EVERY_SPACE: &str = "*";
+
+fn no_space() -> Vec<String> {
+    vec![NO_SPACE.to_owned()]
+}
+
+impl BotCardSpec {
+    /// The Spaces as the rest of the host lists them, where an empty list is every one.
+    pub(crate) fn spaces(&self) -> Vec<String> {
+        if self.allowed_spaces.iter().any(|id| id == EVERY_SPACE) {
+            return Vec::new();
+        }
+        self.allowed_spaces.clone()
+    }
 }
 
 fn default_mode() -> String {
@@ -537,7 +556,7 @@ impl BotCardVerifier {
     }
 }
 
-/// What the gate checks a call against. No Spaces on the card means every Space its owner is in.
+/// What the gate checks a call against.
 pub fn scope_from_spec(spec: &BotCardSpec) -> BotCardScope {
     let allowed_sites: Vec<String> = spec.sites.iter().map(|s| s.origin.clone()).collect();
     let click_allowed_sites: Vec<String> = spec
@@ -556,7 +575,7 @@ pub fn scope_from_spec(spec: &BotCardSpec) -> BotCardScope {
             || action == "library"
     });
     BotCardScope {
-        allowed_spaces: spec.allowed_spaces.clone(),
+        allowed_spaces: spec.spaces(),
         allowed_sites,
         allowed_projects: spec.allowed_projects.clone(),
         allowed_network_hosts: spec.allowed_network_hosts.clone(),
@@ -566,7 +585,6 @@ pub fn scope_from_spec(spec: &BotCardSpec) -> BotCardScope {
         has_command_line: spec.command_line_enabled,
         has_signed_in_sites,
         can_modify_spaces,
-        default_branches: vec!["main".into(), "master".into()],
         allowed_mcp_servers: spec.allowed_mcp_servers.clone(),
         helper_of: String::new(),
     }
@@ -846,7 +864,18 @@ mod tests {
             card.instructions.as_deref(),
             Some("Help\n\nHow you talk: Short and plain.")
         );
-        assert!(card.scope.allows_space("any"));
+        // It has no list of Spaces, which is none. An empty one is every Space, in the words cards had before `*`.
+        assert!(!card.scope.allows_space("any"));
+        for (list, every) in [
+            (json!([]), true),
+            (json!(["*"]), true),
+            (json!(["sp_1"]), false),
+        ] {
+            let mut card = small.clone();
+            card["allowed_spaces"] = list;
+            let spec: BotCardSpec = serde_json::from_value(card).unwrap();
+            assert_eq!(scope_from_spec(&spec).allows_space("any"), every);
+        }
 
         // Another computer confirmed version 2, and version 3 only changed the words. This one saw neither.
         let mut more = small.clone();

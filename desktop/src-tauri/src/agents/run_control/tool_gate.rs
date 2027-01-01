@@ -11,7 +11,6 @@ use super::{
     local_tools::{LocalToolCall, LocalToolOutcome},
     run_taint,
     tool_policy::{decide, prepared_input, Decision, RunFacts},
-    tool_question::{page_refs, question_text, Controls},
 };
 use crate::browser::agent_pages::action_confirm as confirm;
 use misty_core::storage::store::Store;
@@ -122,108 +121,6 @@ pub(crate) enum Admission {
     Done(LocalToolOutcome),
 }
 
-enum Judged {
-    Run(Value),
-    Refused(LocalToolOutcome),
-    Ask(&'static str, String, Value),
-}
-
-fn judge(store: &Store, facts: &RunFacts, runs: &[String], name: &str, input: Value) -> Judged {
-    let taint = run_taint::load(store, runs);
-    match decide(facts, &taint, name, &input) {
-        Decision::Run => Judged::Run(input),
-        Decision::Refuse { code, message } => Judged::Refused(rejected(code, message)),
-        // Full access is the person's yes to ordinary steps. Misty's own pages are decided by the shared gate, which
-        // knows the mode, and what can't be undone is still asked about.
-        Decision::Ask { kind: "action", .. }
-            if facts.bypass && !facts.is_bot && !name.starts_with("app.misty.") =>
-        {
-            Judged::Run(input)
-        }
-        Decision::Ask { kind, why } => Judged::Ask(kind, why, input),
-    }
-}
-
-async fn ask(
-    app: &AppHandle,
-    store: &Store,
-    facts: &RunFacts,
-    runs: &[String],
-    call: &LocalToolCall,
-    kind: &'static str,
-    why: &str,
-) -> Option<LocalToolOutcome> {
-    let scope = call.input["scopeId"].as_str().unwrap_or("");
-    let refs = page_refs(&call.name, &call.input);
-    let controls: Controls = if refs.is_empty() {
-        Controls::new()
-    } else {
-        crate::browser::page_controls(app, scope, &refs).await
-    };
-    let text = match question_text(&call.name, &call.input, &controls) {
-        Ok(text) => text,
-        Err(message) => return Some(rejected("question_too_long", message.to_owned())),
-    };
-    let site = crate::browser::scope_site(app, scope);
-    let answer = confirm::ask_tool(
-        app,
-        confirm::ToolAsk {
-            account: &facts.account,
-            kind,
-            control: &text,
-            reason: why,
-            site: &site,
-            agent_id: &facts.agent_id,
-            task_id: &facts.task_id,
-            conversation_id: &facts.conversation_id,
-        },
-    )
-    .await;
-    let title = super::tool_question::tool_title(&call.name);
-    let summary = decision_log::summarize_tool_call(&call.name, &call.input);
-    let folder = crate::engines::runs::folder_of(&call.run_id)
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let engine_id = crate::engines::runs::request_of(&call.run_id)
-        .and_then(|body| body["engine"]["id"].as_str().map(str::to_owned))
-        .unwrap_or_default();
-    let (logged_decision, logged_reason) = match answer {
-        confirm::Answer::Allowed => (LoggedDecision::Allow, "Approved by you."),
-        confirm::Answer::Refused => (LoggedDecision::Deny, "Declined by you."),
-        confirm::Answer::Unanswered => (LoggedDecision::Deny, "Approval request expired."),
-    };
-    let _ = decision_log::record(
-        store,
-        NewDecision {
-            account: &facts.account,
-            conversation_id: &facts.conversation_id,
-            run_id: &facts.run_id,
-            folder: &folder,
-            engine: &engine_id,
-            tool: &call.name,
-            summary: &summary,
-            decision: logged_decision,
-            source: DecisionSource::User,
-            reason: logged_reason,
-            rule_matched: None,
-            auto_approved: false,
-            hardcoded_guardrail: false,
-        },
-    );
-    if let Some(refused) = refusal_of(answer, &title) {
-        return Some(refused);
-    }
-    if let Some(url) = call.input["url"].as_str() {
-        run_taint::approve_host(store, runs, url);
-    }
-    if call.name == "browser.run" {
-        for url in run_taint::urls_in_code(call.input["code"].as_str().unwrap_or("")) {
-            run_taint::approve_host(store, runs, &url);
-        }
-    }
-    None
-}
-
 /// Asks about one press on the person's screen that would send, buy or delete something. None when they said yes.
 pub(crate) async fn ask_before_press(
     app: &AppHandle,
@@ -251,12 +148,7 @@ pub(crate) async fn ask_before_press(
 /// Whether a call may go on. The background program has already decided it by the permissions and the mode, and asked
 /// the owner where that was needed, so none of that happens again here. What is left is what only the app knows: that the
 /// person took over, and what may never happen.
-pub(crate) async fn admit(
-    app: &AppHandle,
-    store: &Store,
-    facts: &RunFacts,
-    call: &LocalToolCall,
-) -> Admission {
+pub(crate) fn admit(store: &Store, facts: &RunFacts, call: &LocalToolCall) -> Admission {
     if let Some(message) = super::take_over::refusal(&call.run_id, &call.name) {
         return Admission::Done(rejected("taken_over", message.to_owned()));
     }
@@ -270,25 +162,19 @@ pub(crate) async fn admit(
             super::take_over::TAKEN_OVER.to_owned(),
         ));
     }
-    let runs = family(app, facts).await;
-    let input = prepared_input(&call.name, &call.input);
-    match judge(store, facts, &runs, &call.name, input) {
-        Judged::Run(input) | Judged::Ask(_, _, input) => Admission::Run(input),
-        Judged::Refused(outcome) => {
+    match decide(facts, &call.name, &call.input) {
+        Decision::Run => Admission::Run(prepared_input(&call.name, &call.input)),
+        Decision::Refuse { code, message } => {
             if facts.auto_judge {
-                log_refusal(store, facts, call, &outcome);
+                log_refusal(store, facts, call, &message);
             }
-            Admission::Done(outcome)
+            Admission::Done(rejected(code, message))
         }
     }
 }
 
 /// Writes down what the rules refused, for the log of what Auto decided.
-fn log_refusal(store: &Store, facts: &RunFacts, call: &LocalToolCall, outcome: &LocalToolOutcome) {
-    let reason = match outcome {
-        LocalToolOutcome::Rejected { message, .. } => message.as_str(),
-        LocalToolOutcome::Result(_) => "Refused by policy.",
-    };
+fn log_refusal(store: &Store, facts: &RunFacts, call: &LocalToolCall, reason: &str) {
     let folder = crate::engines::runs::folder_of(&call.run_id).unwrap_or_default();
     let engine = crate::engines::runs::request_of(&call.run_id)
         .and_then(|body| body["engine"]["id"].as_str().map(str::to_owned))
@@ -500,7 +386,3 @@ mod tests {
 #[cfg(test)]
 #[path = "tool_gate_tests.rs"]
 mod more_tests;
-
-#[cfg(test)]
-#[path = "tool_gate_judge_tests.rs"]
-mod judge_tests;

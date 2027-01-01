@@ -111,45 +111,24 @@ impl Page {
         )
     }
 
-    /// The groups of changes, with what each one starts as.
-    pub const fn groups(self) -> &'static [(&'static str, RuleValue)] {
-        use RuleValue::{Ask, Yes};
+    /// The groups of changes.
+    pub const fn groups(self) -> &'static [&'static str] {
         match self {
-            Self::Social => &[("organize", Ask)],
-            Self::Tasks | Self::Library => &[("create", Ask), ("edit", Ask), ("organize", Ask)],
-            Self::Work => &[("run", Ask), ("edit", Ask), ("push", Ask)],
+            Self::Social => &["organize"],
+            Self::Tasks | Self::Library => &["create", "edit", "organize"],
+            Self::Work => &["run", "edit", "push"],
             Self::MyWork => &[
-                ("start_agents", Yes),
-                ("edit_files", Yes),
-                ("commands", Yes),
-                ("worktrees", Yes),
-                ("push", Ask),
+                "start_agents",
+                "edit_files",
+                "commands",
+                "worktrees",
+                "push",
             ],
-            Self::Bots => &[("ask_bots", Yes), ("schedules", Yes), ("notes", Yes)],
-            Self::Calendar => &[("plan", Yes)],
-            Self::Memory => &[("forget", Yes)],
-            Self::Hub => &[("extensions", Ask)],
-            Self::Settings => &[("appearance", Ask)],
-        }
-    }
-
-    const fn share_outside(self) -> RuleValue {
-        match self {
-            Self::Social
-            | Self::Tasks
-            | Self::Library
-            | Self::Work
-            | Self::Calendar
-            | Self::Memory => RuleValue::Ask,
-            Self::MyWork | Self::Bots | Self::Hub | Self::Settings => RuleValue::Yes,
-        }
-    }
-
-    const fn changes_per_hour(self) -> u32 {
-        if self.is_space() {
-            60
-        } else {
-            0
+            Self::Bots => &["ask_bots", "schedules", "notes"],
+            Self::Calendar => &["plan"],
+            Self::Memory => &["forget"],
+            Self::Hub => &["extensions"],
+            Self::Settings => &["appearance"],
         }
     }
 }
@@ -174,34 +153,29 @@ pub struct Rules {
 }
 
 impl Rules {
-    /// What a page starts with. For a Space's page these are the Space's rules, not the owner's own.
+    /// What a page says until someone changes it: yes to everything, so that a run's mode decides. Only what is read in
+    /// a Space asks before it goes to another one. For a Space's page these are the Space's rules, not the owner's own.
     pub fn defaults(page: Page) -> Self {
+        let mut rules = Self::own_defaults(page);
+        if page.is_space() {
+            rules.share_outside = RuleValue::Ask;
+        }
+        rules
+    }
+
+    /// What an owner's own permit starts with. For a Space's page it only exists to be stricter than the Space.
+    pub fn own_defaults(page: Page) -> Self {
+        let groups = page.groups().iter();
         Self {
             read: RuleValue::Yes,
-            change: page
-                .groups()
-                .iter()
-                .map(|(group, value)| ((*group).to_owned(), *value))
+            change: groups
+                .map(|group| ((*group).to_owned(), RuleValue::Yes))
                 .collect(),
-            share_outside: page.share_outside(),
-            changes_per_hour: page.changes_per_hour(),
+            share_outside: RuleValue::Yes,
+            changes_per_hour: 0,
             notes: String::new(),
             places: BTreeMap::new(),
         }
-    }
-
-    /// What an owner's own permit starts with. For a Space's page it says yes to everything, because it only exists
-    /// to be stricter than the Space.
-    pub fn own_defaults(page: Page) -> Self {
-        let mut rules = Self::defaults(page);
-        if page.is_space() {
-            rules.change.values_mut().for_each(|value| {
-                *value = RuleValue::Yes;
-            });
-            rules.share_outside = RuleValue::Yes;
-            rules.changes_per_hour = 0;
-        }
-        rules
     }
 
     /// What holds when the owner's permit can't be trusted: every change and everything that leaves asks.
@@ -485,13 +459,18 @@ pub struct PermitInput<'a> {
     pub own: &'a Rules,
     pub version: &'a str,
     /// The tool speaks to people in the owner's name.
-    pub always_ask: bool,
+    pub speaks: bool,
+    /// Nobody but the owner writes in the chat or asked for the run.
+    pub own_chat: bool,
     pub audience: ResultAudience,
     /// The server says that only the owner can open where this goes.
     pub kept: bool,
     pub sources: &'a [ReadSource],
     pub changes_this_hour: u32,
 }
+
+pub(super) const SPEAKS_FOR_OTHERS: &str =
+    "What a Bot or a run for others says to people waits for your yes.";
 
 /// What an action would take out of the places a run read, and whether it may.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -502,9 +481,10 @@ pub struct Carried {
 }
 
 /// Everything read may go back where it came from. Private things ask even there, unless it is `kept` where only the
-/// owner can open it.
+/// owner can open it. In the owner's own chat, their own things ask only when they said that those may never leave.
 pub fn carries(
     sources: &[ReadSource],
+    own_chat: bool,
     to_space: &str,
     audience: ResultAudience,
     kept: bool,
@@ -526,7 +506,7 @@ pub fn carries(
         } else {
             RuleValue::Yes
         };
-        if source.private {
+        if source.private && !(own_chat && source.space_id.is_empty()) {
             says = says.max(RuleValue::Ask);
         }
         if says == RuleValue::Yes {
@@ -587,12 +567,18 @@ pub fn decide(input: &PermitInput<'_>) -> PermitDecision {
         RuleValue::Ask => format!("{what} needs your yes in {where_}."),
         RuleValue::No => format!("{what} is off in {where_}."),
     };
-    if input.always_ask && value == RuleValue::Yes {
+    if input.speaks && !input.own_chat && value == RuleValue::Yes {
         value = RuleValue::Ask;
-        reason = "Speaking to other people always needs your yes.".to_owned();
+        reason = SPEAKS_FOR_OTHERS.to_owned();
     }
 
-    let carried = carries(input.sources, input.space_id, input.audience, input.kept);
+    let carried = carries(
+        input.sources,
+        input.own_chat,
+        input.space_id,
+        input.audience,
+        input.kept,
+    );
     decision.from = carried.from;
     if carried.value > value {
         value = carried.value;
@@ -609,7 +595,7 @@ pub fn decide(input: &PermitInput<'_>) -> PermitDecision {
         (space, own) => space.min(own),
     };
     if value != RuleValue::No
-        && (!input.need.reads() || input.always_ask)
+        && (!input.need.reads() || input.speaks)
         && limit > 0
         && input.changes_this_hour >= limit
     {

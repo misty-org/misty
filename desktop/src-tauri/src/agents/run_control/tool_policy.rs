@@ -1,36 +1,9 @@
 pub(crate) use misty_agents::starts::run_control::tool_policy::*;
 use serde_json::Value;
 
-use super::run_taint::{url_asks, Taint};
-
 const PLAN_MODE: &str = "Plan mode is read-only. Put this action in the plan as a step instead.";
 /// How much of a long text a question or a check carries.
 pub(super) const MOST_CHECKED: usize = 4_000;
-
-const ASK_MODE_STOPS: &[&str] = &[
-    "agent.configure",
-    "browser.act",
-    "browser.fill_form",
-    "browser.navigate",
-    "browser.run",
-    "browser.skill",
-    "browser.steps",
-    "browser.upload",
-    "files.copy",
-    "files.create_folder",
-    "files.delete",
-    "files.edit",
-    "files.extract",
-    "files.move",
-    "files.rename",
-    "files.restore",
-    "files.tag",
-    "files.trash",
-    "files.write",
-    "files.zip",
-    "folder.send",
-    "shell.run",
-];
 
 const PLAN_REFUSES: &[&str] = &[
     "browser.act",
@@ -62,8 +35,6 @@ const DELETE_WORDS: &[&str] = &[
     "delete", "remove", "purge", "unlink", "rm", "rmdir", "erase", "destroy", "wipe", "shred",
 ];
 
-const MEMORY_READS: &[&str] = &["artifacts.list", "artifacts.read"];
-
 const MEMORY_WRITES: &[&str] = &["artifacts.save", "artifacts.open"];
 
 pub(crate) fn deletes(name: &str) -> bool {
@@ -75,15 +46,17 @@ pub(crate) fn deletes(name: &str) -> bool {
         })
 }
 
-fn delete_decision(_facts: &RunFacts, _name: &str) -> Decision {
+fn refuse(code: &'static str, message: &str) -> Decision {
     Decision::Refuse {
-        code: "delete_off",
-        message: "Agents never permanently delete files. Move what should go with the files trash \
-tool: files go to the system Trash, where the person looks them over and deletes them themselves. \
-Nothing was deleted."
-            .to_owned(),
+        code,
+        message: message.to_owned(),
     }
 }
+
+const NO_DELETING: &str =
+    "Agents never permanently delete files. Move what should go with the files trash \
+tool: files go to the system Trash, where the person looks them over and deletes them themselves. \
+Nothing was deleted.";
 
 pub(crate) const COMPUTER_READS: &[&str] = &[
     "computer.screenshot",
@@ -115,8 +88,6 @@ pub(crate) const COMPUTER_ACTS: &[&str] = &[
     "computer.sequence",
 ];
 
-pub(crate) const URL_TOOLS: &[&str] = &["browser.navigate", "screen.open", "web.fetch"];
-
 fn consequential_goal(goal: &str) -> bool {
     static WORDS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     WORDS
@@ -127,34 +98,10 @@ fn consequential_goal(goal: &str) -> bool {
         .is_match(goal)
 }
 
-pub(crate) fn kind_of(description: &str) -> &'static str {
-    static KINDS: std::sync::OnceLock<[(regex::Regex, &'static str); 3]> =
-        std::sync::OnceLock::new();
-    let kinds = KINDS.get_or_init(|| {
-        [
-            (regex::Regex::new(r"(?i)\b(pay|buy|purchase|order|checkout|check out|donate|transfer|subscribe)\b").expect("a fixed pattern"), "payment"),
-            (regex::Regex::new(r"(?i)\b(delete|remove|erase|discard|trash|cancel)\b").expect("a fixed pattern"), "delete"),
-            (regex::Regex::new(r"(?i)\b(publish|post|tweet|share|make public)\b").expect("a fixed pattern"), "publish"),
-        ]
-    });
-    kinds
-        .iter()
-        .find(|(words, _)| words.is_match(description))
-        .map_or("send", |(_, kind)| kind)
-}
-
 #[derive(Debug, PartialEq)]
 pub(crate) enum Decision {
     Run,
-    Ask { kind: &'static str, why: String },
     Refuse { code: &'static str, message: String },
-}
-
-fn ask(why: &str) -> Decision {
-    Decision::Ask {
-        kind: "action",
-        why: why.to_owned(),
-    }
 }
 
 pub(crate) fn prepared_input(name: &str, input: &Value) -> Value {
@@ -267,57 +214,26 @@ pub(super) fn gate_params(
     Value::Object(params)
 }
 
-/// A tool of Misty's domains that the app carries out itself, decided by the rules the background program and a Bot's
-/// jobs use too. The permits aren't here, so what only they could allow is asked about.
-fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -> Decision {
+/// A tool of Misty's domains that the app carries out itself, held to what the shared rules refuse in every mode.
+fn decide_in_app(facts: &RunFacts, domain: &str, input: &Value) -> Decision {
     use misty_agents::tools::{
-        ActionSafety, BotCardScope, CallerKind, GateDecision, GateInput, PermissionMode,
+        BotCardScope, CallerKind, GateDecision, GateInput, PermissionMode, TaintState,
     };
+    use misty_core::project::repo_scripts::{read_agent_worktree_policy, AgentWorktreePolicy};
     let action = action_of(input);
     if let Some((code, message)) = refused_first(facts, domain, action, input) {
         return Decision::Refuse { code, message };
     }
-    if domain == "worktree" && action == "create" {
-        match misty_core::project::repo_scripts::read_agent_worktree_policy() {
-            misty_core::project::repo_scripts::AgentWorktreePolicy::Never => {
-                return Decision::Refuse {
-                    code: "worktree_policy_never",
-                    message: "Creating git worktrees by agents is turned off in Hub › Git.".into(),
-                };
-            }
-            misty_core::project::repo_scripts::AgentWorktreePolicy::Ask => {
-                if !facts.bypass {
-                    return Decision::Ask {
-                        kind: "action",
-                        why: "Allow this agent to create a new git worktree?".into(),
-                    };
-                }
-            }
-            misty_core::project::repo_scripts::AgentWorktreePolicy::Allow => {
-                if !taint.page_read
-                    && !taint.private_read
-                    && taint.outside.is_empty()
-                    && !facts.planning
-                {
-                    return Decision::Run;
-                }
-            }
-        }
+    if (domain, action) == ("worktree", "create")
+        && read_agent_worktree_policy() == AgentWorktreePolicy::Never
+    {
+        return refuse(
+            "worktree_policy_never",
+            "Creating git worktrees by agents is turned off in Hub › Git.",
+        );
     }
-    let safety = action_safety_for_input(domain, action, input);
-    let kind = if safety == ActionSafety::Destructive {
-        "delete"
-    } else {
-        "action"
-    };
-    let confirm = |why: String| Decision::Ask { kind, why };
     let Some(spec) = misty_agents::tools::lookup(domain, action) else {
-        return match safety {
-            ActionSafety::Read => Decision::Run,
-            ActionSafety::Write if facts.accepts_edits => Decision::Run,
-            ActionSafety::Admin if facts.bypass => Decision::Run,
-            _ => confirm(format!("Allow {domain}.{action}?")),
-        };
+        return Decision::Run;
     };
     let folder = crate::engines::runs::folder_of(&facts.run_id).unwrap_or_default();
     let mut params = gate_params(spec, input, &folder.to_string_lossy());
@@ -327,31 +243,18 @@ fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -
             params[*field] = "?".into();
         }
     }
-    let card = BotCardScope {
-        approved_actions: (facts.accepts_edits && safety == ActionSafety::Write)
-            .then(|| domain.to_owned())
-            .into_iter()
-            .collect(),
-        ..BotCardScope::default()
-    };
     let decision = misty_agents::tools::evaluate_call(&GateInput {
         caller: if facts.is_bot {
             CallerKind::Bot
         } else {
             CallerKind::OrdinaryChat
         },
-        mode: if facts.bypass {
-            PermissionMode::Bypass
-        } else if facts.accepts_edits {
-            PermissionMode::ApprovedAhead
-        } else {
-            PermissionMode::Ask
-        },
+        mode: PermissionMode::Ask,
         domain,
         action,
         params: &params,
-        taint: &taint.to_misty_taint(),
-        card: &card,
+        taint: &TaintState::default(),
+        card: &BotCardScope::default(),
         target_bot_card: None,
         involved_teams: None,
         script_is_approved: false,
@@ -359,181 +262,78 @@ fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -
         tab_url: None,
     });
     match decision {
-        GateDecision::Allow if safety == ActionSafety::Destructive => {
-            confirm(format!("Confirm {domain}.{action}. It can't be undone."))
+        GateDecision::Allow | GateDecision::Ask { .. } => Decision::Run,
+        GateDecision::Deny { reason } | GateDecision::LimitReached { reason } => {
+            refuse("not_allowed", &reason)
         }
-        GateDecision::Allow => Decision::Run,
-        GateDecision::Ask { reason, .. } => confirm(reason),
-        GateDecision::Deny { reason } | GateDecision::LimitReached { reason } => Decision::Refuse {
-            code: "not_allowed",
-            message: reason,
-        },
     }
 }
 
-/// A worker's own run never gets here: `orchestration_offered` refuses it every action that starts one.
-fn start_worker(taint: &Taint) -> Decision {
-    if taint.page_read {
-        return ask("This run read text from outside, which may be what asks for more agents.");
+fn decide_orchestration(facts: &RunFacts, input: &Value) -> Decision {
+    let action = action_of(input);
+    if !orchestration_offered(facts, action) {
+        return refuse(
+            "orchestration_not_allowed",
+            "This coordination action is unavailable in this run.",
+        );
     }
-    Decision::Run
+    match action {
+        "send" if input["followUp"] == true && !orchestration_offered(facts, "worker-start") => {
+            refuse(
+                "orchestration_not_allowed",
+                "Only a coordinator with delegation can request a follow-up.",
+            )
+        }
+        "dispatch" | "worker-start"
+            if super::worker_target::Selection::requested(input).is_err() =>
+        {
+            refuse("invalid_worktree", super::worker_target::INVALID)
+        }
+        "dispatch" | "worker-start"
+            if input.get("worktree").is_some_and(|placement| {
+                !matches!(placement.as_str(), Some("new-child" | "new-top-level"))
+            }) =>
+        {
+            refuse(
+                "invalid_worktree",
+                "Use new-child or new-top-level for a detached checkout.",
+            )
+        }
+        _ => Decision::Run,
+    }
 }
 
-pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value) -> Decision {
+/// What may not happen whoever said yes. The background program has already asked about the rest.
+pub(crate) fn decide(facts: &RunFacts, name: &str, input: &Value) -> Decision {
     if name == "agent.orchestration" {
-        let action = action_of(input);
-        if !orchestration_offered(facts, action) {
-            return Decision::Refuse {
-                code: "orchestration_not_allowed",
-                message: "This coordination action is unavailable in this run.".into(),
-            };
-        }
-        return match action {
-            "send" if input["followUp"] == true => {
-                if !orchestration_offered(facts, "worker-start") {
-                    return Decision::Refuse {
-                        code: "orchestration_not_allowed",
-                        message: "Only a coordinator with delegation can request a follow-up."
-                            .into(),
-                    };
-                }
-                match start_worker(taint) {
-                    Decision::Run => ask("Send a follow-up? A finished worker will start a new local session with its earlier answer."),
-                    decision => decision,
-                }
-            }
-            "worker-stop" => ask("Stop this run's delegated worker?"),
-            "worker-abandon" => {
-                ask("Abandon this assignment? Its local worker may continue running.")
-            }
-            "reset" => ask("Clear the selected local coordination records from this run?"),
-            "dispatch" | "worker-start"
-                if input.get("repo").is_some() || input.get("baseBranch").is_some() =>
-            {
-                let Ok(Some(target)) = super::worker_target::Selection::requested(input) else {
-                    return Decision::Refuse {
-                        code: "invalid_worktree",
-                        message: super::worker_target::INVALID.into(),
-                    };
-                };
-                ask(&target.prompt())
-            }
-            "dispatch" | "worker-start" if input.get("worktree").is_some() => {
-                if !matches!(
-                    input["worktree"].as_str(),
-                    Some("new-child" | "new-top-level")
-                ) {
-                    return Decision::Refuse {
-                        code: "invalid_worktree",
-                        message: "Use new-child or new-top-level for a detached checkout.".into(),
-                    };
-                }
-                if input["worktree"] == "new-top-level" {
-                    ask("Start a supervised worker in a top-level worktree? It starts at the parent repository's base commit and stays on this computer.")
-                } else {
-                    ask("Start a supervised worker in a separate local checkout? It starts at the parent repository's base commit and leaves a worktree on this computer.")
-                }
-            }
-            "dispatch" | "worker-start" => start_worker(taint),
-            _ => Decision::Run,
-        };
+        return decide_orchestration(facts, input);
     }
     if let Some(domain) = name.strip_prefix("app.misty.") {
-        return decide_in_app(facts, taint, domain, input);
+        return decide_in_app(facts, domain, input);
     }
-    if MEMORY_READS.contains(&name) {
-        return Decision::Run;
-    }
-    if MEMORY_WRITES.contains(&name) {
-        return if facts.planning {
-            Decision::Refuse {
-                code: "plan_mode",
-                message: "Plan mode is read-only. Put what to remember in the plan instead."
-                    .to_owned(),
-            }
-        } else {
-            Decision::Run
-        };
+    if MEMORY_WRITES.contains(&name) && facts.planning {
+        return refuse(
+            "plan_mode",
+            "Plan mode is read-only. Put what to remember in the plan instead.",
+        );
     }
     if deletes(name) {
-        return delete_decision(facts, name);
+        return refuse("delete_off", NO_DELETING);
     }
-    let computer = COMPUTER_ACTS.contains(&name) || COMPUTER_READS.contains(&name);
-    if computer && !facts.buddy {
-        return Decision::Refuse {
-            code: "buddy_off",
-            message:
-                "Screen control is off for this message. The person turns it on when they send."
-                    .to_owned(),
-        };
+    let acts = COMPUTER_ACTS.contains(&name);
+    if (acts || COMPUTER_READS.contains(&name)) && !facts.buddy {
+        return refuse(
+            "buddy_off",
+            "Screen control is off for this message. The person turns it on when they send.",
+        );
     }
-    if facts.planning && COMPUTER_ACTS.contains(&name) {
-        return Decision::Refuse {
-            code: "plan_mode",
-            message: PLAN_MODE.to_owned(),
-        };
+    if facts.planning && (acts || PLAN_REFUSES.contains(&name)) {
+        return refuse("plan_mode", PLAN_MODE);
     }
-    if COMPUTER_ACTS.contains(&name) {
-        return if facts.bypass {
-            Decision::Run
-        } else {
-            ask("This acts on your screen with Misty's cursor.")
-        };
-    }
-    if facts.planning && PLAN_REFUSES.contains(&name) {
-        return Decision::Refuse {
-            code: "plan_mode",
-            message: PLAN_MODE.to_owned(),
-        };
-    }
-    let url = text(input, "url");
-    if URL_TOOLS.contains(&name) && !url.is_empty() {
-        if name != "web.fetch" {
-            if let Some(refused) = private_address_refusal(facts, url) {
-                return refused;
-            }
+    if matches!(name, "browser.navigate" | "screen.open") {
+        if let Some(refused) = private_address_refusal(facts, text(input, "url")) {
+            return refused;
         }
-        if let Some(why) = url_asks(url, taint) {
-            return Decision::Ask {
-                kind: "action",
-                why,
-            };
-        }
-    }
-    if name == "browser.run" {
-        for found in super::run_taint::urls_in_code(text(input, "code")) {
-            if let Some(why) = url_asks(&found, taint) {
-                return Decision::Ask {
-                    kind: "action",
-                    why,
-                };
-            }
-        }
-    }
-    if name == "agent.configure" && !text(input, "instructions").trim().is_empty() {
-        return ask("These instructions go into the agent's every run.");
-    }
-    if name == "browser.act"
-        && input["allowConsequential"] == true
-        && consequential_goal(text(input, "goal"))
-    {
-        return Decision::Ask {
-            kind: kind_of(text(input, "goal")),
-            why: String::new(),
-        };
-    }
-    if name.starts_with("files.") && ASK_MODE_STOPS.contains(&name) && !facts.bypass {
-        return ask("");
-    }
-    if facts.bypass {
-        return Decision::Run;
-    }
-    let opens_page = name == "browser.navigate" || name == "screen.open";
-    if opens_page && (facts.accepts_edits || facts.engine) {
-        return Decision::Run;
-    }
-    if ASK_MODE_STOPS.contains(&name) || (name == "screen.open" && !url.is_empty()) {
-        return ask("");
     }
     Decision::Run
 }

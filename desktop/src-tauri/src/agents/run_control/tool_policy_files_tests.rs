@@ -47,16 +47,14 @@ fn refused(decision: &Decision, wanted: &str) -> bool {
 
 #[test]
 fn permanent_file_delete_is_always_refused_in_every_mode() {
-    let taint = Taint::default();
     for facts in every_mode() {
-        let decision = decide(&facts, &taint, "files.delete", &json!({ "paths": ["/x"] }));
+        let decision = decide(&facts, "files.delete", &json!({ "paths": ["/x"] }));
         assert!(refused(&decision, "delete_off"), "{facts:?}");
     }
 }
 
 #[test]
 fn any_other_delete_like_tool_is_refused_in_every_mode() {
-    let taint = Taint::default();
     for facts in every_mode() {
         for name in [
             "files.remove",
@@ -66,7 +64,7 @@ fn any_other_delete_like_tool_is_refused_in_every_mode() {
             "notes.erase_all",
         ] {
             assert!(
-                refused(&decide(&facts, &taint, name, &json!({})), "delete_off"),
+                refused(&decide(&facts, name, &json!({})), "delete_off"),
                 "{name}"
             );
         }
@@ -78,7 +76,6 @@ fn any_other_delete_like_tool_is_refused_in_every_mode() {
 
 #[test]
 fn plan_mode_refuses_every_change_and_reads_run() {
-    let taint = Taint::default();
     let planning = RunFacts {
         planning: true,
         accepts_edits: true,
@@ -87,59 +84,12 @@ fn plan_mode_refuses_every_change_and_reads_run() {
     };
     for name in CHANGES {
         assert!(
-            refused(&decide(&planning, &taint, name, &json!({})), "plan_mode"),
+            refused(&decide(&planning, name, &json!({})), "plan_mode"),
             "{name}"
         );
     }
     for name in READS {
-        assert_eq!(
-            decide(&planning, &taint, name, &json!({})),
-            Decision::Run,
-            "{name}"
-        );
-    }
-}
-
-#[test]
-fn changes_ask_unless_the_engine_asks_nothing() {
-    let taint = Taint::default();
-    let asking = RunFacts::default();
-    let edits = RunFacts {
-        accepts_edits: true,
-        ..RunFacts::default()
-    };
-    let no_asking = RunFacts {
-        accepts_edits: true,
-        bypass: true,
-        ..RunFacts::default()
-    };
-    for name in CHANGES {
-        assert!(
-            matches!(
-                decide(&asking, &taint, name, &json!({})),
-                Decision::Ask { .. }
-            ),
-            "{name}"
-        );
-        assert!(
-            matches!(
-                decide(&edits, &taint, name, &json!({})),
-                Decision::Ask { .. }
-            ),
-            "{name}"
-        );
-        assert_eq!(
-            decide(&no_asking, &taint, name, &json!({})),
-            Decision::Run,
-            "{name}"
-        );
-    }
-    for name in READS {
-        assert_eq!(
-            decide(&asking, &taint, name, &json!({})),
-            Decision::Run,
-            "{name}"
-        );
+        assert_eq!(decide(&planning, name, &json!({})), Decision::Run, "{name}");
     }
 }
 
@@ -161,12 +111,7 @@ fn request_flags_never_enable_permanent_delete() {
         &json!({ "agent_delete": true, "permission_mode": "bypass" }),
     );
     assert!(refused(
-        &decide(
-            &facts,
-            &Taint::default(),
-            "files.delete",
-            &json!({ "paths": ["/x"] })
-        ),
+        &decide(&facts, "files.delete", &json!({ "paths": ["/x"] })),
         "delete_off"
     ));
 }

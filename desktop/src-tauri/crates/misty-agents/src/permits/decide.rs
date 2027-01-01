@@ -152,7 +152,7 @@ fn agent(permit: &Permit, rules: &[Rule], call: &Call, group: Group) -> Verdict 
             Cause::Run,
         );
         stricter(
-            run.mode.says(group, kind_of(&call.chain[0]) == "computer"),
+            run.mode.says(group, kind_of(&call.chain[0]), call.tells),
             Cause::Mode,
         );
         if !reaches(run, call) {
@@ -206,14 +206,15 @@ fn said(
 }
 
 impl Mode {
-    /// What a mode adds. Apart from planning, it is only about work on the computer.
-    fn says(self, group: Group, on_computer: bool) -> Answer {
+    /// What a mode adds to work on the computer and in a Space. A person's own pages, such as their calendar, only wait
+    /// while planning. An edit is no message to other people.
+    pub(crate) fn says(self, group: Group, place: &str, tells: bool) -> Answer {
         match self {
             Mode::Full | Mode::Auto => Answer::Yes,
             _ if group == Group::See => Answer::Yes,
             Mode::Plan => Answer::No,
-            _ if !on_computer => Answer::Yes,
-            Mode::Edits if matches!(group, Group::Make | Group::Change) => Answer::Yes,
+            _ if !matches!(place, "computer" | "space") => Answer::Yes,
+            Mode::Edits if !tells && matches!(group, Group::Make | Group::Change) => Answer::Yes,
             Mode::Edits | Mode::Ask => Answer::Ask,
         }
     }

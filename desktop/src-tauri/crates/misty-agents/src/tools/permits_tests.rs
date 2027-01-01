@@ -12,7 +12,8 @@ fn asked<'a>(need: Need, own: &'a Rules, space: Option<&'a Rules>) -> PermitInpu
         space,
         own,
         version: "3",
-        always_ask: false,
+        speaks: false,
+        own_chat: false,
         audience: ResultAudience::OwnerOnly,
         kept: false,
         sources: &[],
@@ -84,7 +85,7 @@ fn a_tool_that_changes_something_never_counts_as_reading() {
             );
         } else if need.reads() {
             assert!(
-                matches!(spec.fixed_limit, FixedLimit::AlwaysAsk | FixedLimit::Never),
+                matches!(spec.fixed_limit, FixedLimit::Speaks | FixedLimit::Never),
                 "{} changes something but only needs reading",
                 spec.full_name()
             );
@@ -259,10 +260,62 @@ fn private_things_may_go_where_only_the_owner_looks_but_not_out_of_their_space()
 }
 
 #[test]
+fn a_page_says_yes_until_someone_changes_it() {
+    for page in Page::ALL {
+        for rules in [Rules::defaults(page), Rules::own_defaults(page)] {
+            let changes = rules.change.values().chain([&rules.read]);
+            assert!(changes.into_iter().all(|value| *value == RuleValue::Yes));
+            assert_eq!(rules.changes_per_hour, 0);
+        }
+        // What was read in a Space isn't sent to another one without asking.
+        let asks = Rules::defaults(page).share_outside == RuleValue::Ask;
+        assert_eq!(asks, page.is_space(), "{page:?}");
+        assert_eq!(Rules::own_defaults(page).share_outside, RuleValue::Yes);
+    }
+}
+
+#[test]
+fn in_the_owners_own_chat_nothing_asks_again_about_what_is_theirs() {
+    let need = need_of("spaces", "message_send", &json!({})).unwrap();
+    let own = Rules::own_defaults(Page::Social);
+    let space = Rules::defaults(Page::Social);
+    let mut input = asked(need, &own, Some(&space));
+    input.audience = ResultAudience::SpaceMembers;
+    input.speaks = true;
+    for (source, in_own_chat) in [
+        (source("", Page::Memory, true, RuleValue::Yes), Verdict::Yes),
+        (source("", Page::Memory, true, RuleValue::No), Verdict::No),
+        (
+            source("spc_a", Page::Social, true, RuleValue::Yes),
+            Verdict::Ask,
+        ),
+        (
+            source("spc_b", Page::Social, false, RuleValue::Ask),
+            Verdict::Ask,
+        ),
+    ] {
+        let read = [source];
+        let decided = |own_chat| {
+            decide(&PermitInput {
+                sources: &read,
+                own_chat,
+                ..input.clone()
+            })
+        };
+        assert_eq!(decided(true).verdict, in_own_chat, "{read:?}");
+        assert_ne!(decided(false).verdict, Verdict::Yes, "{read:?}");
+    }
+}
+
+#[test]
 fn an_hour_of_changes_is_counted_and_a_no_stays_a_no() {
     let need = need_of("teams", "task_update", &json!({})).unwrap();
     let own = Rules::own_defaults(Page::Tasks);
     let mut space = Rules::defaults(Page::Tasks);
+    let mut input = asked(need, &own, Some(&space));
+    input.changes_this_hour = 10_000;
+    assert_eq!(decide(&input).verdict, Verdict::Yes);
+    space.changes_per_hour = 60;
     let mut input = asked(need, &own, Some(&space));
     input.changes_this_hour = 60;
     assert_eq!(decide(&input).verdict, Verdict::LimitReached);

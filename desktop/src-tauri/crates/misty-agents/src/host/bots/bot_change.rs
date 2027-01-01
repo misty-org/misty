@@ -57,7 +57,6 @@ fn map_code_err(err: CodeWorkError) -> RpcError {
             "denied",
             format!("Refusing to push to protected branch '{b}'."),
         ),
-        CodeWorkError::DraftPrRequired => ("denied", err.to_string()),
         CodeWorkError::InvalidArgs(msg) => ("invalid", msg),
         other => ("failed", other.to_string()),
     }

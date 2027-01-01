@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::tools::gate::{is_owners_chat, BotCardScope, GateInput, PermissionMode};
+use crate::tools::gate::{is_owners_agent, BotCardScope, GateInput, PermissionMode};
 use crate::tools::team_limits::TeamLimit;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,7 +91,7 @@ pub(crate) fn card_gap(
     input: &GateInput<'_>,
     teams: Option<TeamLimit>,
 ) -> Option<(String, CardAddition)> {
-    if is_owners_chat(input) {
+    if is_owners_agent(input.caller, input.card) {
         return None;
     }
     let text = |field: &str| {
@@ -239,8 +239,8 @@ fn browser_gap(input: &GateInput<'_>, add: &mut CardAddition) -> Option<&'static
             add.open_web = true;
             Some("the open web")
         }
-        // Looking is the default everywhere, so clicking and typing are asked for in every mode.
-        "click" | "type" => site(input.tab_url.unwrap_or_default(), true),
+        // The page itself still asks about a click that sends, deletes or publishes, and never pays.
+        "click" | "type" if !bypass => site(input.tab_url.unwrap_or_default(), true),
         _ => None,
     }
 }

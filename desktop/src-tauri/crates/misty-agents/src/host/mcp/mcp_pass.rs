@@ -506,7 +506,7 @@ impl HostMcpServer {
             }
             if matches!(
                 failure.code.as_str(),
-                "approval_required" | "document_refused" | "read_document_first"
+                "approval_required" | "document_refused"
             ) {
                 note_held(serde_json::from_slice(&answer.body).unwrap_or_default());
             }

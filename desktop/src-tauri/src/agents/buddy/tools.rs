@@ -476,7 +476,7 @@ pub(crate) async fn call(
         name: name.to_owned(),
         input: arguments,
     };
-    let input = match tool_gate::admit(app, &store, &facts, &call).await {
+    let input = match tool_gate::admit(&store, &facts, &call) {
         Admission::Run(input) => input,
         Admission::Done(LocalToolOutcome::Rejected { code, message }) => {
             return error_result(format!("{message} ({code})"));

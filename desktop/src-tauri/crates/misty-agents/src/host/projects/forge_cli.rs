@@ -60,9 +60,6 @@ pub(crate) fn words(
     if needs_words && body.trim().is_empty() {
         return Err("Say what to write in body.".into());
     }
-    if matches!(action, Action::PrMerge) && is_bot {
-        return Err("Bots are permanently prohibited from merging pull requests.".into());
-    }
     let draft = is_bot || args["draft"] == true;
     let method = match text(args, "method") {
         "" => "squash",
@@ -238,7 +235,6 @@ mod tests {
                 format!("mr merge 4 --yes{on_gitlab}")
             );
         }
-        assert!(words(false, Action::PrMerge, &json!({ "number": 4 }), true).is_err());
     }
 
     #[test]

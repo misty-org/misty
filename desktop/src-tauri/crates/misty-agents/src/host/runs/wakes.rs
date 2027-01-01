@@ -240,6 +240,9 @@ pub struct WakeSources {
     /// The exact places it read, so what may never leave a Space still may not in the woken turn.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reads: Vec<ReadSource>,
+    /// Someone else asked for the run, or writes in its chat.
+    #[serde(default)]
+    pub others: bool,
 }
 
 impl WakeSources {
@@ -250,12 +253,14 @@ impl WakeSources {
             labels: taint.labels(),
             outside: taint.outside.clone(),
             reads: taint.sources.clone(),
+            others: taint.others,
         }
     }
 
     pub fn merge(&mut self, other: &Self) {
         self.taint_private |= other.taint_private;
         self.taint_outside |= other.taint_outside;
+        self.others |= other.others;
         for label in &other.labels {
             let trimmed = label.trim();
             if !trimmed.is_empty() && !self.labels.iter().any(|existing| existing == trimmed) {
@@ -277,6 +282,7 @@ impl WakeSources {
     /// Applies these carried taint marks onto a woken turn's `TaintState`.
     /// Never removes or weakens any existing taint already on `taint`.
     pub fn apply_to_taint(&self, taint: &mut TaintState) {
+        taint.others |= self.others;
         if self.taint_outside {
             let names = if self.outside.is_empty() {
                 &self.labels
@@ -306,7 +312,7 @@ impl WakeSources {
                 page: Page::Memory,
                 place: String::new(),
                 private: true,
-                share_outside: RuleValue::Ask,
+                share_outside: RuleValue::Yes,
             });
         }
     }

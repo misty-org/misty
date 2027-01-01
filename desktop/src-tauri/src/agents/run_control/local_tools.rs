@@ -550,7 +550,7 @@ impl AppToolHost {
                 journal.finish(&call.run_id, &key, &outcome).await;
                 return outcome;
             }
-            let input = match tool_gate::admit(&self.app, &store, &facts, &call).await {
+            let input = match tool_gate::admit(&store, &facts, &call) {
                 Admission::Run(input) => input,
                 Admission::Done(outcome) => {
                     journal.finish(&call.run_id, &key, &outcome).await;

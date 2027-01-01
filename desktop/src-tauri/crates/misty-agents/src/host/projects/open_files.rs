@@ -9,6 +9,7 @@ use misty_core::files::agent_files::{
     self, display_name, failed, may_leave, relocate, wants, Want,
 };
 use misty_core::files::agent_names::{inside, protected, THEIRS};
+use misty_core::files::disk::walk::remove_tree_checked;
 use misty_core::files::disk::{
     check_agent, gated, may_agent_open, with_agent_rule, AgentRule, WalkFor,
 };
@@ -24,6 +25,8 @@ const OUTSIDE_JOB: &str = "Path is outside this Bot job's scratch folder and all
 const ONLY_THE_COPY: &str =
     "Bots may only write or edit files inside this job's clean copy (`repo`), never in the \
     owner's original project folder.";
+const ONLY_TO_TRASH: &str =
+    "That is outside this chat's folders, where files_trash can move it to the Trash.";
 const NO_COPY_YET: &str =
     "No clean project copy is prepared yet. Bots never edit the owner's original project folder.";
 const PREPARE_FIRST: &str = " Prepare this job's clean copy with command_clone_prepare first.";
@@ -70,6 +73,7 @@ fn access_of(tool: &str, field: &str) -> Access {
         "files.write"
             | "files.edit"
             | "files.trash"
+            | "files.delete"
             | "files.create_folder"
             | "files.rename"
             | "files.restore"
@@ -320,30 +324,35 @@ impl RunFolders {
     /// Runs a files tool when all it touches is in the run's folders. Nothing is done when some of it isn't.
     pub(crate) fn run(&self, tool: &str, args: &Value) -> Result<Went, String> {
         let args = self.written_out(tool, args)?;
+        let deletes = tool == "files.delete";
         self.within(|| {
             let mut away = None;
-            for want in wants(tool, &args) {
+            // Deleting touches what moving to the Trash does.
+            for want in wants(if deletes { "files.trash" } else { tool }, &args) {
                 if self.place(&want)? == Place::Outside {
                     away = Some(want.access);
                 }
             }
             if let Some(access) = away {
-                return if self.is_chat {
+                return if self.is_chat && deletes {
+                    Err(ONLY_TO_TRASH.to_owned())
+                } else if self.is_chat {
                     Ok(Went::Outside(args.clone()))
                 } else {
                     Err(self.not_here(access))
                 };
             }
             let find = |want: &Want| self.here(want);
-            if tool == "files.trash" {
-                return self.trash(&args).map(Went::Done);
+            if deletes || tool == "files.trash" {
+                return self.trash(&args, deletes).map(Went::Done);
             }
             // What a Bot changes is in its own copy, whose Git keeps the earlier versions.
             agent_files::run(tool, &args, &find, self.is_chat).map(Went::Done)
         })
     }
 
-    fn trash(&self, args: &Value) -> Result<Value, String> {
+    /// Puts an item in the trash, or deletes it for good.
+    fn trash(&self, args: &Value, for_good: bool) -> Result<Value, String> {
         let path = agent_files::text(args, "path")?;
         let path = self.here(&Want::all_of(path, Access::Write))?;
         // Opened and looked at first, since the Trash takes a path.
@@ -351,6 +360,11 @@ impl RunFolders {
             .and_then(|(folder, name)| folder.metadata(&name))
             .map_err(|why| failed(&path, &why))?;
         may_leave(&path, None)?;
+        if for_good {
+            remove_tree_checked(&path, WalkFor::Agent, &mut |_| true)
+                .map_err(|why| failed(&path, &why))?;
+            return Ok(json!({ "deleted": path.to_string_lossy() }));
+        }
         let Some(job) = &self.job else {
             to_system_trash(&path)?;
             return Ok(json!({

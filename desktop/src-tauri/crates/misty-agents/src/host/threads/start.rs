@@ -35,7 +35,7 @@ fn read_on_page(read: &mut TaintState, site: &str) {
         page: Page::MyWork,
         place: String::new(),
         private: true,
-        share_outside: RuleValue::Ask,
+        share_outside: RuleValue::Yes,
     });
     if !site.is_empty() {
         read.read_outside(site);

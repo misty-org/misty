@@ -77,6 +77,10 @@ pub(super) fn send(method: Method, path: String, body: Value) -> Ask {
     }
 }
 
+fn gone(path: String) -> Ask {
+    send(Method::DELETE, path, json!({}))
+}
+
 /// The fields an agent gave, under the names the server has for them. What it left out stays as it is.
 pub(super) fn given(args: &Value, fields: &[(&str, &str)]) -> Value {
     let given = fields.iter().filter_map(|(field, name)| {
@@ -204,13 +208,33 @@ pub(super) fn is_one_change(action: HostAction) -> bool {
                     | Team::ProjectCreate
                     | Team::ProjectUpdate
                     | Team::ProjectUpdateAdd
+                    | Team::TaskDelete
+                    | Team::Delete
+                    | Team::ProjectDelete
+                    | Team::LabelDelete
+                    | Team::CommentDelete
             )
             | HostAction::ExtraServer(
                 Extra::SpacesChannelCreate
                     | Extra::SpacesChannelUpdate
                     | Extra::SpacesCategoryCreate
                     | Extra::SpacesCategoryUpdate
+                    | Extra::SpacesDelete
+                    | Extra::SpacesRename
+                    | Extra::SpacesChannelArchive
+                    | Extra::SpacesChannelDelete
+                    | Extra::SpacesCategoryDelete
+                    | Extra::SpacesMessageDelete
+                    | Extra::SpacesMemberRemove
+                    | Extra::SpacesMemberBan
+                    | Extra::SpacesMemberTimeout
+                    | Extra::SpacesMemberRoles
+                    | Extra::SpacesRoleSave
+                    | Extra::SpacesRoleDelete
+                    | Extra::SpacesInviteRevoke
                     | Extra::LibraryRename
+                    | Extra::LibraryDelete
+                    | Extra::LibraryCommentsDelete
                     | Extra::LibraryVersionRestore
                     | Extra::CalendarUndo
             )
@@ -399,6 +423,11 @@ fn team(action: Team, args: &Value) -> Option<Ask> {
             format!("{}/updates", project()),
             given(args, &[("health", "health"), ("body", "body")]),
         ),
+        Team::TaskDelete => gone(task()),
+        Team::Delete => gone(team()),
+        Team::ProjectDelete => gone(project()),
+        Team::LabelDelete => gone(format!("{space}/task-labels/{}", id("labelId"))),
+        Team::CommentDelete => gone(format!("{space}/task-comments/{}", id("commentId"))),
         Team::Get | Team::SetupGet | Team::TaskList | Team::TaskSearch | Team::TaskAttach => {
             return None
         }
@@ -410,6 +439,9 @@ fn extra(action: Extra, args: &Value) -> Option<Ask> {
     let space = || format!("/spaces/{}", id("spaceId"));
     let file = || format!("{}/artifacts/{}", space(), id("artifactId"));
     let message_path = || format!("{}/messages/{}", chat_path(args), id("messageId"));
+    let channel = || format!("{}/conversations/{}", space(), id("channelId"));
+    let member = || format!("{}/members/{}", space(), id("userId"));
+    let the_role = || format!("{}/roles/{}", space(), id("roleId"));
     let post = |path: String, body: Value| send(Method::POST, path, body);
     Some(match action {
         Extra::SpacesChannelCreate => post(
@@ -423,11 +455,9 @@ fn extra(action: Extra, args: &Value) -> Option<Ask> {
                 ],
             ),
         ),
-        Extra::SpacesChannelUpdate => send(
-            Method::PATCH,
-            format!("{}/conversations/{}", space(), id("channelId")),
-            given(args, &[("title", "title")]),
-        ),
+        Extra::SpacesChannelUpdate => {
+            send(Method::PATCH, channel(), given(args, &[("title", "title")]))
+        }
         Extra::SpacesCategoryCreate => post(
             format!("{}/categories", space()),
             given(args, &[("name", "name")]),
@@ -459,6 +489,59 @@ fn extra(action: Extra, args: &Value) -> Option<Ask> {
                 body: None,
             }
         }
+        Extra::SpacesDelete => send(
+            Method::DELETE,
+            space(),
+            given(args, &[("name", "confirmation")]),
+        ),
+        Extra::SpacesRename => send(Method::PATCH, space(), given(args, &[("name", "name")])),
+        Extra::SpacesChannelArchive => post(
+            format!("{}/archive", channel()),
+            given(args, &[("archived", "archived")]),
+        ),
+        Extra::SpacesChannelDelete => gone(channel()),
+        Extra::SpacesCategoryDelete => gone(format!("{}/categories/{}", space(), id("categoryId"))),
+        Extra::SpacesMessageDelete => gone(message_path()),
+        Extra::SpacesMemberRemove => gone(member()),
+        Extra::SpacesMemberBan if args["op"] == "unban" => {
+            gone(format!("{}/bans/{}", space(), id("userId")))
+        }
+        Extra::SpacesMemberBan => post(
+            format!("{}/bans", space()),
+            given(args, &[("userId", "user_id"), ("reason", "reason")]),
+        ),
+        Extra::SpacesMemberTimeout => send(
+            Method::PUT,
+            format!("{}/timeout", member()),
+            given(
+                args,
+                &[("timeoutSeconds", "duration_seconds"), ("reason", "reason")],
+            ),
+        ),
+        Extra::SpacesMemberRoles => send(
+            Method::PUT,
+            format!("{}/roles", member()),
+            given(args, &[("roleIds", "role_ids")]),
+        ),
+        Extra::SpacesRoleSave => {
+            let role = given(
+                args,
+                &[
+                    ("name", "name"),
+                    ("color", "color"),
+                    ("permissions", "permissions"),
+                ],
+            );
+            if str_field(args, "roleId").is_empty() {
+                post(format!("{}/roles", space()), role)
+            } else {
+                send(Method::PATCH, the_role(), role)
+            }
+        }
+        Extra::SpacesRoleDelete => gone(the_role()),
+        Extra::SpacesInviteRevoke => gone(format!("{}/invitations/{}", space(), id("inviteId"))),
+        Extra::LibraryCommentsDelete => gone(format!("{}/comments/{}", space(), id("threadId"))),
+        Extra::LibraryDelete => send(Method::PATCH, file(), json!({ "trashed": true })),
         Extra::LibraryRename => send(Method::PATCH, file(), given(args, &[("name", "name")])),
         Extra::LibraryVersionsList => get(format!("{}/versions", file())),
         Extra::LibraryVersionRestore => post(
@@ -488,13 +571,19 @@ fn extra(action: Extra, args: &Value) -> Option<Ask> {
 pub(super) fn undo_hint(action: HostAction, has: impl Fn(&str) -> bool) -> Option<&'static str> {
     let with = |tool: &str, words: &'static str| has(tool).then_some(words);
     match action {
-        HostAction::PagesTrash => with("pages.restore", "pages_restore with this pageId brings it back."),
-        HostAction::PagesRestore => with("pages.trash", "pages_trash with this pageId puts it back in Trash."),
+        HostAction::PagesTrash => with(
+            "pages.restore",
+            "pages_restore with this pageId brings it back.",
+        ),
+        HostAction::PagesRestore => with(
+            "pages.trash",
+            "pages_trash with this pageId puts it back in Trash.",
+        ),
         HostAction::Team(Team::CommentEdit) => {
             Some("teams_comment_edit again changes this comment back.")
         }
         HostAction::ExtraServer(Extra::SpacesCategoryCreate) => {
-            Some("Cannot be undone: only a person deletes a channel category. spaces_category_update renames or moves it.")
+            Some("spaces_category_delete takes it away again.")
         }
         HostAction::ExtraServer(Extra::SpacesCategoryUpdate) => {
             Some("spaces_category_update again renames or moves this category back.")

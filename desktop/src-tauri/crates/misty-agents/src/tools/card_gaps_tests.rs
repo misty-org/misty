@@ -111,20 +111,20 @@ fn an_empty_list_of_spaces_means_every_space_and_a_list_means_only_those() {
 }
 
 #[test]
-fn clicking_is_asked_for_by_site_in_every_mode() {
+fn clicking_is_asked_for_by_site_outside_full_access() {
     let click = json!({ "tabId": "t", "selector": "a" });
     let card = BotCardScope {
         allowed_sites: vec!["https://github.com".into()],
         ..BotCardScope::default()
     };
-    let add = added(judge(
-        &card,
-        PermissionMode::Bypass,
-        ("browser", "click"),
-        &click,
-        Some("https://github.com/a"),
-    ));
-    assert!(add.sites[0].click_allowed);
+    let judged = |mode| {
+        let tab = Some("https://github.com/a");
+        judge(&card, mode, ("browser", "click"), &click, tab)
+    };
+    for mode in [PermissionMode::Ask, PermissionMode::ApprovedAhead] {
+        assert!(added(judged(mode)).sites[0].click_allowed);
+    }
+    assert_eq!(judged(PermissionMode::Bypass), GateDecision::Allow);
 }
 
 #[test]

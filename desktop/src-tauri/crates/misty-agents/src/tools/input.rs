@@ -42,7 +42,7 @@ pub fn field_json_schema(field: &str) -> Value {
         }),
         "argv" | "notChecked" | "networkHosts" | "spaceIds" | "teamIds" | "kinds" | "subjects"
         | "paths" | "tags" | "deps" | "options" | "types" | "attachmentIds" | "labelIds"
-        | "mentions" | "allowedDomains" => {
+        | "roleIds" | "permissions" | "mentions" | "allowedDomains" => {
             json!({ "type": "array", "items": { "type": "string" } })
         }
         "tasks" => json!({
@@ -114,6 +114,9 @@ fn about(domain: &str, field: &str) -> Option<&'static str> {
         }
         (_, "spaceId") => "From spaces_list",
         (_, "spaceIds") => "From spaces_list",
+        (_, "userId") => "From spaces_members_list",
+        (_, "roleId" | "roleIds") => "From spaces_roles_list",
+        ("spaces", "inviteId") => "From the answer of spaces_invite_create",
         (_, "channelId") => "From spaces_channels_list, or \"general\"",
         (_, "categoryId") => "From spaces_channels_list",
         (_, "messageId" | "threadRootId" | "replyToMessageId") => "The id of a message",
@@ -277,6 +280,12 @@ fn special_field(domain: &str, action: &str, field: &str) -> Option<Value> {
         }
         ("spaces", "mark_read", "seq") => number("The seq of a message. Left out, all of it is read"),
         ("spaces", "category_update", "afterId") => text("The category it comes after. \"\" puts it first"),
+        ("spaces", "member_ban", "op") => one_of(&["ban", "unban"]),
+        ("spaces", "member_timeout", "timeoutSeconds") => number("0 ends it"),
+        ("spaces", "role_save", "permissions") => json!({
+            "type": "array", "items": { "type": "string" },
+            "description": "Every right the role gives afterwards, in the words spaces_roles_list uses",
+        }),
         ("chats", "read", "before") => text("The id of the oldest turn you have, for older ones"),
         ("teams", "task_list", "status") => {
             let mut values = vec!["open", "closed"];

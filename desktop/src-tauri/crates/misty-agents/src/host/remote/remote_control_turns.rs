@@ -296,7 +296,7 @@ pub(super) fn sources_in(job: &Value) -> WakeSources {
                 page: Page::Bots,
                 place: String::new(),
                 private: true,
-                share_outside: RuleValue::Ask,
+                share_outside: RuleValue::Yes,
             }]
         } else {
             Vec::new()

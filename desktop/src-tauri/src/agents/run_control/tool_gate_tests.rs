@@ -209,3 +209,57 @@ fn a_click_asks_about_every_act_unless_the_run_goes_without_asking() {
     assert!(!asks_rest(PAGE_CLICK, true));
     assert!(!asks_rest("browser.steps", false));
 }
+
+#[tokio::test]
+async fn a_run_s_family_follows_its_parents_a_few_steps_up() {
+    let parents = std::sync::Mutex::new(std::collections::HashMap::from([
+        ("p1".to_owned(), "p2".to_owned()),
+        ("p2".to_owned(), "p3".to_owned()),
+    ]));
+    let asked = std::sync::Mutex::new(Vec::new());
+    let lookup = |run: String| {
+        asked.lock().unwrap().push(run.clone());
+        let parent = parents
+            .lock()
+            .unwrap()
+            .get(&run)
+            .cloned()
+            .unwrap_or_default();
+        async move { parent }
+    };
+    let child = RunFacts {
+        run_id: "child".into(),
+        parent_run_id: "p1".into(),
+        ..RunFacts::default()
+    };
+    assert_eq!(family_with(&child, lookup).await, ["child", "p1", "p2"]);
+    assert_eq!(*asked.lock().unwrap(), ["p1", "p2"]);
+    let alone = RunFacts {
+        run_id: "alone".into(),
+        ..RunFacts::default()
+    };
+    let looked = std::sync::Mutex::new(false);
+    let lookup = |_: String| {
+        *looked.lock().unwrap() = true;
+        async { String::new() }
+    };
+    assert_eq!(family_with(&alone, lookup).await, ["alone"]);
+    assert!(!*looked.lock().unwrap());
+}
+
+#[tokio::test]
+async fn a_family_loop_stops_at_a_run_already_counted() {
+    let child = RunFacts {
+        run_id: "a".into(),
+        parent_run_id: "b".into(),
+        ..RunFacts::default()
+    };
+    let lookup = |run: String| async move {
+        if run == "b" {
+            "a".to_owned()
+        } else {
+            String::new()
+        }
+    };
+    assert_eq!(family_with(&child, lookup).await, ["a", "b"]);
+}

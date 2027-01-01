@@ -1079,19 +1079,12 @@ impl HostMcpServer {
         let branch = str_field(args, "branch");
         let outcome = if config.caller == CallerKind::OrdinaryChat {
             let repo_dir = self.resolve_forge_repo_dir(config, args)?;
-            push_working_branch(&repo_dir, branch, &config.card.default_branches)
-                .map_err(|e| e.to_string())?
+            push_working_branch(&repo_dir, branch).map_err(|e| e.to_string())?
         } else {
             let scratch = self.job_scratch_dir(config)?;
             let mut meta = load_change_meta(&scratch).map_err(|_| self.needs_copy(config))?;
-            let outcome = push_job_change(
-                &scratch.join("repo"),
-                &meta,
-                branch,
-                None,
-                &config.card.default_branches,
-            )
-            .map_err(|e| e.to_string())?;
+            let outcome = push_job_change(&scratch.join("repo"), &meta, branch, None)
+                .map_err(|e| e.to_string())?;
             meta.pushed = true;
             meta.branch.clone_from(&outcome.branch);
             self.keep_change(config, &scratch, &meta);
@@ -1117,15 +1110,8 @@ impl HostMcpServer {
         let base_branch = Some(str_field(args, "baseBranch"))
             .filter(|base| !base.is_empty())
             .or_else(|| copy.as_ref().map(|(_, meta)| meta.base_branch.as_str()));
-        let outcome = create_draft_pr(
-            &repo_dir,
-            branch,
-            base_branch,
-            title,
-            body,
-            &config.card.default_branches,
-        )
-        .map_err(|e| e.to_string())?;
+        let outcome = create_draft_pr(&repo_dir, branch, base_branch, title, body)
+            .map_err(|e| e.to_string())?;
         if let (Some((scratch, mut meta)), Some(url)) = (copy, &outcome.url) {
             if meta.branch == outcome.branch {
                 meta.pr_url.clone_from(url);

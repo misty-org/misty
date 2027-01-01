@@ -11,7 +11,7 @@ mod consent;
 pub(crate) use consent::answer_consent_after_load;
 mod frames;
 mod judge;
-pub(crate) use judge::{page_controls, scope_site};
+pub(crate) use judge::scope_site;
 
 /// Checks whether an agent may act on `url`, delegating sensitive banking/crypto/payment/adult
 /// domain lists and SSRF protection directly to `misty_cef::network_guard::NetworkGuard`.

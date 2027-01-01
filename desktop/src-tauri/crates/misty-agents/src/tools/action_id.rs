@@ -32,6 +32,18 @@ pub enum ActionId {
     SpacesPin,
     SpacesMarkRead,
     SpacesDelete,
+    SpacesRename,
+    SpacesChannelArchive,
+    SpacesChannelDelete,
+    SpacesCategoryDelete,
+    SpacesMessageDelete,
+    SpacesMemberRemove,
+    SpacesMemberBan,
+    SpacesMemberTimeout,
+    SpacesMemberRoles,
+    SpacesRoleSave,
+    SpacesRoleDelete,
+    SpacesInviteRevoke,
 
     // --- TEAMS ---
     TeamsList,
@@ -53,6 +65,8 @@ pub enum ActionId {
     TeamsTaskLinkAdd,
     TeamsTaskRelationAdd,
     TeamsLabelManage,
+    TeamsLabelDelete,
+    TeamsCommentDelete,
     TeamsTaskDelete,
     TeamsDelete,
     TeamsProjectList,
@@ -73,6 +87,7 @@ pub enum ActionId {
     LibraryCommentsList,
     LibraryCommentsReply,
     LibraryCommentsResolve,
+    LibraryCommentsDelete,
     LibraryDelete,
 
     // --- MEMORY ---
@@ -151,7 +166,6 @@ pub enum ActionId {
     BrowserType,
     BrowserSignIn,
     BrowserPay,
-    BrowserSubmitForm,
 
     // --- COMMAND ---
     CommandClonePrepare,
@@ -312,7 +326,6 @@ pub enum ActionId {
     ChatsSharedList,
     ChatsSharedRead,
     ComputersList,
-    TerminalsOpen,
     AccountSecurityChange,
 
     // --- BUDDY ---
@@ -341,12 +354,17 @@ pub enum TeamAction {
     TaskAttach,
     TaskLinkAdd,
     TaskRelationAdd,
+    TaskDelete,
+    Delete,
     LabelManage,
+    LabelDelete,
+    CommentDelete,
     ProjectList,
     ProjectGet,
     ProjectCreate,
     ProjectUpdate,
     ProjectUpdateAdd,
+    ProjectDelete,
 }
 
 /// Every `browser.*` action executed by `HostMcpServer`.
@@ -414,6 +432,7 @@ pub enum FilesExtraAction {
     Copy,
     Zip,
     Extract,
+    Delete,
 }
 
 /// Every local mobile simulator/emulator action executed on `HostMcpServer` for chats.
@@ -492,8 +511,23 @@ pub enum HostExtraServerAction {
     SpacesReact,
     SpacesPin,
     SpacesMarkRead,
+    SpacesDelete,
+    SpacesRename,
+    SpacesChannelArchive,
+    SpacesChannelDelete,
+    SpacesCategoryDelete,
+    SpacesMessageDelete,
+    SpacesMemberRemove,
+    SpacesMemberBan,
+    SpacesMemberTimeout,
+    SpacesMemberRoles,
+    SpacesRoleSave,
+    SpacesRoleDelete,
+    SpacesInviteRevoke,
     LibrarySave,
     LibraryRename,
+    LibraryDelete,
+    LibraryCommentsDelete,
     LibraryVersionsList,
     LibraryVersionRestore,
     NotebookCreate,
@@ -795,6 +829,7 @@ impl ActionId {
             Self::FilesCopy => Some(H::FilesExtra(Fx::Copy)),
             Self::FilesZip => Some(H::FilesExtra(Fx::Zip)),
             Self::FilesExtract => Some(H::FilesExtra(Fx::Extract)),
+            Self::FilesDelete => Some(H::FilesExtra(Fx::Delete)),
             Self::DeviceList => Some(H::Device(Dv::List)),
             Self::DeviceBoot => Some(H::Device(Dv::Boot)),
             Self::DeviceOpenUrl => Some(H::Device(Dv::OpenUrl)),
@@ -890,6 +925,19 @@ impl ActionId {
             Self::SpacesReact => Some(H::ExtraServer(Ex::SpacesReact)),
             Self::SpacesPin => Some(H::ExtraServer(Ex::SpacesPin)),
             Self::SpacesMarkRead => Some(H::ExtraServer(Ex::SpacesMarkRead)),
+            Self::SpacesDelete => Some(H::ExtraServer(Ex::SpacesDelete)),
+            Self::SpacesRename => Some(H::ExtraServer(Ex::SpacesRename)),
+            Self::SpacesChannelArchive => Some(H::ExtraServer(Ex::SpacesChannelArchive)),
+            Self::SpacesChannelDelete => Some(H::ExtraServer(Ex::SpacesChannelDelete)),
+            Self::SpacesCategoryDelete => Some(H::ExtraServer(Ex::SpacesCategoryDelete)),
+            Self::SpacesMessageDelete => Some(H::ExtraServer(Ex::SpacesMessageDelete)),
+            Self::SpacesMemberRemove => Some(H::ExtraServer(Ex::SpacesMemberRemove)),
+            Self::SpacesMemberBan => Some(H::ExtraServer(Ex::SpacesMemberBan)),
+            Self::SpacesMemberTimeout => Some(H::ExtraServer(Ex::SpacesMemberTimeout)),
+            Self::SpacesMemberRoles => Some(H::ExtraServer(Ex::SpacesMemberRoles)),
+            Self::SpacesRoleSave => Some(H::ExtraServer(Ex::SpacesRoleSave)),
+            Self::SpacesRoleDelete => Some(H::ExtraServer(Ex::SpacesRoleDelete)),
+            Self::SpacesInviteRevoke => Some(H::ExtraServer(Ex::SpacesInviteRevoke)),
             Self::TeamsList => Some(H::Team(Tm::List)),
             Self::TeamsGet => Some(H::Team(Tm::Get)),
             Self::TeamsCreate => Some(H::Team(Tm::Create)),
@@ -908,12 +956,17 @@ impl ActionId {
             Self::TeamsTaskAttach => Some(H::Team(Tm::TaskAttach)),
             Self::TeamsTaskLinkAdd => Some(H::Team(Tm::TaskLinkAdd)),
             Self::TeamsTaskRelationAdd => Some(H::Team(Tm::TaskRelationAdd)),
+            Self::TeamsTaskDelete => Some(H::Team(Tm::TaskDelete)),
+            Self::TeamsDelete => Some(H::Team(Tm::Delete)),
             Self::TeamsLabelManage => Some(H::Team(Tm::LabelManage)),
+            Self::TeamsLabelDelete => Some(H::Team(Tm::LabelDelete)),
+            Self::TeamsCommentDelete => Some(H::Team(Tm::CommentDelete)),
             Self::TeamsProjectList => Some(H::Team(Tm::ProjectList)),
             Self::TeamsProjectGet => Some(H::Team(Tm::ProjectGet)),
             Self::TeamsProjectCreate => Some(H::Team(Tm::ProjectCreate)),
             Self::TeamsProjectUpdate => Some(H::Team(Tm::ProjectUpdate)),
             Self::TeamsProjectUpdateAdd => Some(H::Team(Tm::ProjectUpdateAdd)),
+            Self::TeamsProjectDelete => Some(H::Team(Tm::ProjectDelete)),
             Self::LibraryList => Some(H::LibraryList),
             Self::LibraryGet => Some(H::LibraryGet),
             Self::LibraryRead => Some(H::LibraryRead),
@@ -922,6 +975,8 @@ impl ActionId {
             Self::LibraryCommentsResolve => Some(H::LibraryCommentsResolve),
             Self::LibrarySave => Some(H::ExtraServer(Ex::LibrarySave)),
             Self::LibraryRename => Some(H::ExtraServer(Ex::LibraryRename)),
+            Self::LibraryDelete => Some(H::ExtraServer(Ex::LibraryDelete)),
+            Self::LibraryCommentsDelete => Some(H::ExtraServer(Ex::LibraryCommentsDelete)),
             Self::LibraryVersionsList => Some(H::ExtraServer(Ex::LibraryVersionsList)),
             Self::LibraryVersionRestore => Some(H::ExtraServer(Ex::LibraryVersionRestore)),
             Self::AutomationsList => Some(H::AutomationsList),
@@ -960,17 +1015,9 @@ impl ActionId {
             Self::ComputersList => Some(H::ComputersList),
 
             // Non-host actions: Window, DesktopApp (chat-only), or Disallowed
-            Self::SpacesDelete
-            | Self::TeamsTaskDelete
-            | Self::TeamsDelete
-            | Self::TeamsProjectDelete
-            | Self::LibraryDelete
-            | Self::BotsUpdatePermissions
+            Self::BotsUpdatePermissions
             | Self::BrowserPay
-            | Self::BrowserSubmitForm
-            | Self::FilesDelete
             | Self::AccountSecurityChange
-            | Self::TerminalsOpen
             | Self::Computer(_)
             | Self::AppUiState
             | Self::AppNavigate
