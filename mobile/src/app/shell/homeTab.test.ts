@@ -1,6 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("@/state/kept", () => ({ keptOnPhone: () => undefined }));
+vi.mock("@/state/kept", () => ({
+  keptOnPhone: () => ({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }),
+}));
 
 import { openStart, openTab, useHomeTab } from "./homeTab";
 

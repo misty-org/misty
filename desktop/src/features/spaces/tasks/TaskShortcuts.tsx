@@ -90,7 +90,6 @@ const shortcutGroups: ShortcutsDialogGroup[] = [
       { label: "Board", keys: ["V then B"] },
       { label: "Timeline", keys: ["V then G"] },
       { label: "Tab 1 to 9", keys: ["⌥1–9"] },
-      { label: "Show or hide the sidebar", keys: ["["] },
     ],
   },
   {
