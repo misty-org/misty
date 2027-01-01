@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ServerConversation } from "@misty/live/conversation/conversationsApi";
+import type { ServerConversation } from "@misty/agent-kit/conversation/conversationsApi";
 import {
   useSessionRegistry,
   useWorkspaceThreadsStore,

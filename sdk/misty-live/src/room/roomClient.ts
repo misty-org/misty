@@ -25,7 +25,7 @@ const MESSAGE_SYNC = 0;
 const MESSAGE_AWARENESS = 1;
 const MESSAGE_QUERY_AWARENESS = 3;
 
-const IDENTITY_FIELD = "misty";
+export const IDENTITY_FIELD = "misty";
 
 const STEADY_MS = 10_000;
 const FULL_BASE_MS = 15_000;

@@ -1,6 +1,6 @@
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
-import { turnStartedAt } from "@misty/live/conversation/savedTurns";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
+import { turnStartedAt } from "@misty/agent-kit/conversation/savedTurns";
 import { notify } from "@misty-ui/desktop";
 import { invoke } from "@api/native/invoke";
 import { turnUndoApply, turnUndoStatus, type TurnUndoStatusItem } from "@api/native/turnUndo";

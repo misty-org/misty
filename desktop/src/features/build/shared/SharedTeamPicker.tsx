@@ -1,7 +1,7 @@
 import { ChoiceGroup, ChoiceList, Text } from "@misty-ui/desktop";
 import { useSpaceTeams } from "@features/spaces/tasksBeside";
-import { memberCountLabel } from "@misty/live/spaces/sharedWorkspaceAccess";
-import type { SharedAccessScope } from "@misty/live/spaces/sharedWorkspaces";
+import { memberCountLabel } from "@misty/together/sharedWorkspaceAccess";
+import type { SharedAccessScope } from "@misty/together/sharedWorkspaces";
 
 /** Chooses between Space-wide access and one or more chosen Space teams in one step. */
 export function SharedTeamPicker({

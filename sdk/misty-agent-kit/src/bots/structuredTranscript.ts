@@ -4,12 +4,9 @@ import {
   type ConversationAuthorRole,
   type ConversationDeliveryState,
 } from "@misty-ui/shared/conversation";
-import { messageUsage } from "@misty/live/conversation/chatUsage";
-import { withFailure } from "@misty/live/conversation/failureSummary";
-import type {
-  GlobalAiConversation,
-  GlobalAiMessage,
-} from "@misty/live/conversation/conversationTypes";
+import { messageUsage } from "../conversation/chatUsage";
+import { withFailure } from "../conversation/failureSummary";
+import type { GlobalAiConversation, GlobalAiMessage } from "../conversation/conversationTypes";
 import type { AiProgressItem } from "../runs/invocationTypes";
 import type {
   ApprovalAnswer,

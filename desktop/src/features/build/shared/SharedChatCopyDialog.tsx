@@ -26,11 +26,8 @@ import { errorText } from "@shared/lib/format";
 import { hasChat, OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import { isSimpleBranch } from "@misty/core/workspaces/worktreeNames";
-import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
-import {
-  addLocalRepository,
-  useRepositoryRegistry,
-} from "@features/build/repositoryRegistry";
+import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/together/sharedWorkspaces";
+import { addLocalRepository, useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import { pickWorkspaceFolder } from "@features/build/workspaces/workspaceFolder";
 import {
   copySharedChatToBuild,

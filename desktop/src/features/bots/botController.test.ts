@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import type { QueuedMessage } from "@misty/agent-kit/host/queuedMessages";
 import { useBotControllerStore } from "./botController";
 

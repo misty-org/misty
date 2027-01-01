@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createSharedWorkspaceAccessApi,
   type SharedWorkspaceInvite,
-} from "@misty/live/spaces/sharedWorkspaceAccess";
+} from "@misty/together/sharedWorkspaceAccess";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { apiRequest } from "@api/client/request";
 import { shellSwitchSpace } from "@app/shell/shellNavigationPort";

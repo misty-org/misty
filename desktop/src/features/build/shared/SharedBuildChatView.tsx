@@ -22,8 +22,8 @@ import { useWorkspaceViewTitleSafe } from "@shared/lib/workspaceTitlePort";
 import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
-} from "@misty/live/spaces/sharedBuildChats";
-import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedBuildChats";
+import type { SharedChat, SharedTurn, SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { CloseSplit } from "@features/build/CloseSplit";
 import { useTranscriptScroll } from "@features/build/workspaces/useTranscriptScroll";
 import { workspaceAgentProfile } from "@features/build/workspaces/workspaceAgentProfile";

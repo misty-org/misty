@@ -1,4 +1,4 @@
-import { memberOf, stopWords, type SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { memberOf, stopWords, type SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { Button, Notice, Text } from "@misty-ui/mobile";
 import { View } from "react-native";
 import { useDoing } from "@/state/asked";

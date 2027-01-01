@@ -16,7 +16,7 @@ import {
 } from "@misty/live/spaces/messageList";
 import { coalescedReload } from "@misty/live/realtime/coalescedReload";
 import { permissionsTopic } from "@misty/live/permissions/permissionsApi";
-import { sharedWorkspaceTopic } from "@misty/live/spaces/sharedWorkspaces";
+import { sharedWorkspaceTopic } from "@misty/together/sharedWorkspaces";
 import { spacePermissionsEvent } from "@shared/lib/spacePermissionsEvent";
 import { dispatchArtifactEvent } from "@features/spaces/artifacts/artifactEvents";
 import {

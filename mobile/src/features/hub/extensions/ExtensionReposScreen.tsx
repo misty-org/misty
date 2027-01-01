@@ -1,9 +1,9 @@
-import { buildCompatibilityPrompt } from "@misty/core/extensions/compatibilityPrompt";
-import { extensionCount, verdictBadges } from "@misty/core/extensions/extensionItems";
+import { buildCompatibilityPrompt } from "@misty/agent-kit/extensions/compatibilityPrompt";
+import { extensionCount, verdictBadges } from "@misty/agent-kit/extensions/extensionItems";
 import type {
   ListedExtensionRepo,
   ScannedExtensionRepo,
-} from "@misty/core/extensions/extensionRequests";
+} from "@misty/agent-kit/extensions/extensionRequests";
 import { askApp } from "@misty/agent-kit/host/appRequests";
 import {
   ActionSheet,

@@ -3,7 +3,7 @@ import { invoke } from "@api/native/invoke";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import type { ApprovalDecision } from "@features/agents/transcript";
 import type { EngineAnswers } from "@misty/agent-kit/turns/questionAnswers";
-import type { ChatToShare, SetupStep, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { ChatToShare, SetupStep, SharedWorkspace } from "@misty/together/sharedWorkspaces";
 
 /** What this computer has of a shared workspace. */
 export interface SharedWorkspaceHere {

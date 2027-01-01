@@ -2,7 +2,7 @@
 // scripts. A project is asked for on the computer that has it, and nowhere else.
 import { askApp } from "@misty/agent-kit/host/appRequests";
 import { hostTransport } from "@misty/agent-kit/host/hostRequests";
-import { createDeviceProjects } from "@misty/core/project/deviceProjects";
+import { createDeviceProjects } from "@misty/agent-kit/host/deviceProjects";
 import { createProjectClient, resolveProjectTarget, type ProjectAccessClient } from "@misty/core/project/projectAccess";
 import { folderOn, hostOf } from "@misty/core/project/remoteFolder";
 import { RemoteHostOfflineError, RemoteProjectError } from "@misty/core/project/remoteProjectError";

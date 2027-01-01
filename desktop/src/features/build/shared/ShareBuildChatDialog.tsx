@@ -23,7 +23,7 @@ import { useAuth } from "@features/account";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
 import { loadSpaceMembers, useSpacesStore, useWindowSpace } from "@features/spaces";
 import { errorText } from "@shared/lib/format";
-import { formatViewerNames, type BuildChatShareState } from "@misty/live/spaces/sharedBuildChats";
+import { formatViewerNames, type BuildChatShareState } from "@misty/together/sharedBuildChats";
 import type { BuildThread } from "@features/build/buildThreads";
 import { SharedFace } from "./SharedFaces";
 import {

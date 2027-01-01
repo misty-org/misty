@@ -1,5 +1,5 @@
 import type { AudioCaptureOptions, LocalAudioTrack, Room, RoomOptions } from "livekit-client";
-import type { SpaceRequest } from "../spaces/spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 import type { VoicePresence } from "./voicePresence";
 
 export type CallDeviceKind = "audioinput" | "audiooutput" | "videoinput";

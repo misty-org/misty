@@ -1,0 +1,12 @@
+{
+  "extends": "../../.config/tsconfig.package.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "paths": {
+      "@misty/*": ["../../.config/not-a-dependency.d.ts"],
+      "@misty-ui/desktop*": ["../../.config/not-a-dependency.d.ts"],
+      "@misty/core/*": ["../../node_modules/@misty/core/*"]
+    }
+  },
+  "include": ["src"]
+}

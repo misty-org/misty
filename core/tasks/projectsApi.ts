@@ -1,4 +1,4 @@
-import type { SpaceRequest } from "@misty/live/spaces/spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 import type {
   InboxItem,
   ProjectChange,

@@ -7,7 +7,7 @@ import {
   StateMark,
   Text,
 } from "@misty-ui/desktop";
-import { writeStep } from "@misty/live/spaces/sharedWorkspaces";
+import { writeStep } from "@misty/together/sharedWorkspaces";
 import { readWorkspaceText } from "@features/build/workspaces/files/workspaceFilesHelpers";
 import type { SharedWorkspaceHere } from "./sharedNative";
 import type { StepOutput } from "./useJoining";

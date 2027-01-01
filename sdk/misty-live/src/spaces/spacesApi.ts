@@ -1,4 +1,4 @@
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 import type {
   CreateSpaceRequest,
   CreateSpaceResult,

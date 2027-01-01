@@ -1,4 +1,4 @@
-import { visibleConversationContent } from "@misty/live/conversation/conversationTurns";
+import { visibleConversationContent } from "../conversation/conversationTurns";
 import { countEditLines } from "../progress/editLineStats";
 import type { Item, RequestKind } from "./turnItemTypes";
 import {
@@ -47,12 +47,8 @@ export function cardLine(item: CardItem): string {
       return item.beforeTokens && item.afterTokens
         ? `Compacted context (${item.beforeTokens.toLocaleString()} → ${item.afterTokens.toLocaleString()} tokens)`
         : "Compacted context";
-    case "checkpoint":
-      return `Checkpoint ${item.checkpointId} (${item.files.length} files)`;
     case "handoff":
       return `Switched engine from ${item.fromEngine} to ${item.toEngine}: ${item.summary}`;
-    case "citation":
-      return `“${item.quote}”${item.location ? ` — ${item.location}` : ""}`;
     case "notice":
       return item.message;
     case "secret_card":

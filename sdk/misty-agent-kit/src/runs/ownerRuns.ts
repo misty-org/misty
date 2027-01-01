@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import { wireList, wireOf } from "@misty/core/wireFields";
 
 /** The account event that says one of the owner's runs started, ended or was stopped. */

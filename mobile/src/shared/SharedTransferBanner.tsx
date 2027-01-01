@@ -1,8 +1,8 @@
 import {
   transferExpiryLabel,
   type SharedWorkspaceTransfer,
-} from "@misty/live/spaces/sharedWorkspaceAccess";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { Button, ButtonPair, Notice, Text } from "@misty-ui/mobile";
 import { useState } from "react";
 import { View } from "react-native";

@@ -9,10 +9,10 @@ import {
   restoreAgentReview,
   useAgentReviewStore,
   type AgentRun,
-} from "@misty/core/project/agentReviewStore";
+} from "@misty/agent-kit/edits/agentReviewStore";
 import { agentAccountId } from "@features/agents/runEvents";
 import { hostOf } from "@misty/core/project/remoteFolder";
-import { pathInFolder } from "@misty/core/project/agentEditItems";
+import { pathInFolder } from "@misty/agent-kit/edits/agentEditItems";
 import {
   copiedParts,
   joinedParts,

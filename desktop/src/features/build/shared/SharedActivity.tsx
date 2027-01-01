@@ -2,11 +2,7 @@ import { FolderGit2, GitBranch } from "lucide-react";
 import { ActivityPanel, ActivityRow, ActivitySection, OverflowFadeText } from "@misty-ui/desktop";
 import { engineDisplayName } from "@features/agents/engineCatalog";
 import { PlaceRules } from "@features/spaces/permissions";
-import type {
-  SharedMember,
-  SharedTurn,
-  SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedMember, SharedTurn, SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { SharedFace } from "./SharedFaces";
 import { byPresence, useSpacePeople } from "./sharedPeople";
 

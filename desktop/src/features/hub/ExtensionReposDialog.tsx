@@ -18,10 +18,13 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import { extensionCount } from "@misty/core/extensions/extensionItems";
-import type { ScannedExtensionRepo } from "@misty/core/extensions/extensionRequests";
-import { buildCompatibilityPrompt } from "@misty/core/extensions/compatibilityPrompt";
-import { fetchAndScanGitHubRepo, loadExtensionHubState } from "@features/settings/extensions/githubRepos";
+import { extensionCount } from "@misty/agent-kit/extensions/extensionItems";
+import type { ScannedExtensionRepo } from "@misty/agent-kit/extensions/extensionRequests";
+import { buildCompatibilityPrompt } from "@misty/agent-kit/extensions/compatibilityPrompt";
+import {
+  fetchAndScanGitHubRepo,
+  loadExtensionHubState,
+} from "@features/settings/extensions/githubRepos";
 import { errorText } from "@shared/lib/format";
 import type { ExtensionHub } from "./extensionItems";
 import {
@@ -40,7 +43,8 @@ const shortCommit = (commit: string) => `commit ${commit.slice(0, 7)}`;
 
 function formatRepoSkillsSnapshot(
   extensions:
-    readonly { kind: string; name: string; path?: string; content?: string }[] | undefined,
+    | readonly { kind: string; name: string; path?: string; content?: string }[]
+    | undefined,
   fallbackMeta: string,
 ): string {
   const skills = (extensions ?? [])

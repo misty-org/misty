@@ -3,8 +3,8 @@ import {
   memberCountLabel,
   transferExpiryLabel,
   type SharedWorkspaceTransfer,
-} from "@misty/live/spaces/sharedWorkspaceAccess";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import {
   BottomSheet,
   Button,

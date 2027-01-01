@@ -1,4 +1,4 @@
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { itemEvent, readRecordedItem } from "@misty/agent-kit/turns/recordedItems";
 import { parseHostId } from "@misty/core/project/remoteFolder";
 import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";

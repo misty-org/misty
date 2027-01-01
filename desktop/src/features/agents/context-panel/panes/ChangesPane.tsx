@@ -55,7 +55,7 @@ import { InlineDiffEditor } from "./InlineDiffEditor";
 import { isImageFilePath } from "@features/files/access";
 import { refreshCachedResource } from "@api/cache/cachedResource";
 import { commentDraftPort } from "@shared/lib/commentDraftPort";
-import { wentOn } from "@misty/live/conversation/wentOn";
+import { wentOn } from "@misty/agent-kit/conversation/wentOn";
 
 type Shown = { place: ChatPlaceChanges; file: ChatFileChange; key: string };
 

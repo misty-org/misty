@@ -18,7 +18,7 @@ it("puts the backlog, then finished work, under the work that is left", () => {
       task("e", { archived_at: "2026-01-01T00:00:00Z" } as Partial<SpaceTask>),
     ],
     "status",
-    [],
+    { teams: [], labels: [], members: [], me: "" },
   );
   const where = Object.fromEntries(
     groups.flatMap((group) => group.tasks.map((item) => [item.id, group.key])),

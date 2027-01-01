@@ -3,7 +3,7 @@ import {
   conversationTopic,
   listConversations,
   type ServerConversation,
-} from "@misty/live/conversation/conversationsApi";
+} from "@misty/agent-kit/conversation/conversationsApi";
 import { apiRequest } from "@api/client/request";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { classifySessionStatus, type AgentSession } from "@features/agents/sessions/types";

@@ -29,7 +29,7 @@ import { checkAttachment } from "@misty/agent-kit/host/queuedMessages";
 import { composerPaste, isPasteAsTextShortcut } from "./composerPaste";
 import { isPastedText, pastedText } from "./pastedText";
 import { PastedTextDialog } from "./PastedTextDialog";
-import type { MistyImageAttachment } from "@misty/live/conversation/conversationTypes";
+import type { MistyImageAttachment } from "@misty/agent-kit/conversation/conversationTypes";
 
 export function MistyComposer({
   value,

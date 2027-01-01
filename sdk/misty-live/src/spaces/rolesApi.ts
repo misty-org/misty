@@ -1,7 +1,7 @@
 import type { SpaceConversation } from "./conversationTypes";
 import type { SpaceMember } from "./memberTypes";
 import type { ChannelOverwrite, RoleInput, SpaceRoleDef } from "./roleTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 const listOf = <T>(value: T[] | { roles?: T[] } | null | undefined): T[] =>
   Array.isArray(value) ? value : (value?.roles ?? []);

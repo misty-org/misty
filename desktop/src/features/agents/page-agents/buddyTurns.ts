@@ -1,21 +1,18 @@
-import { conversationTitle } from "@misty/live/conversation/turnsConversation";
+import { conversationTitle } from "@misty/agent-kit/conversation/turnsConversation";
 import { engineName } from "@misty/agent-kit/engines/engineNames";
 import { defaultEngineId } from "@features/agents";
-import { buddyControls, type BuddySnapshot, type BuddyTurn } from "@features/agents/buddy/buddyControlsHelpers";
+import {
+  buddyControls,
+  type BuddySnapshot,
+  type BuddyTurn,
+} from "@features/agents/buddy/buddyControlsHelpers";
 import { followBuddy } from "@features/agents/buddy/buddyState";
 import { useSessionRegistry } from "@features/agents/sessions";
 import { useSettingsStore } from "@features/settings";
 import { chatsKnown } from "@features/build/workspaces/followThreads";
 import { registerNewChat } from "@features/build/workspaces/newChat";
-import {
-  detailsOf,
-  runnable,
-  type Owner,
-} from "@features/build/workspaces/runnableSessions";
-import {
-  loadSavedTurns,
-  trackConversation,
-} from "@features/build/workspaces/sessionSaving";
+import { detailsOf, runnable, type Owner } from "@features/build/workspaces/runnableSessions";
+import { loadSavedTurns, trackConversation } from "@features/build/workspaces/sessionSaving";
 import { buddyWorkspaceId } from "./pageWorkspace";
 
 const noChat = (account: string) => ({ account, id: "", engine: "" });

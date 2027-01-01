@@ -10,7 +10,7 @@ import {
 } from "@misty-ui/desktop";
 import type { BotFactData, BotJobRecord } from "@misty/agent-kit/bots/botJobTypes";
 import { mentionOf } from "@misty/agent-kit/bots/botMentions";
-import { isWakePrompt } from "@misty/live/conversation/wentOn";
+import { isWakePrompt } from "@misty/agent-kit/conversation/wentOn";
 import { botRunId, type QueuedMessage } from "@misty/agent-kit/host/queuedMessages";
 import { useOpenQuestions } from "@features/agents";
 import { ChatFind, botChatFindKey } from "@features/agents/chat-find";

@@ -11,7 +11,8 @@ import type { Unsubscribe } from "./types.js";
 import { MistyError, safely } from "./errors.js";
 import { identityOf, stopOutdatedCheck } from "./roomClient.js";
 import type { Transport, TransportConnection } from "./transport.js";
-import type { AgentCaller, Identity } from "./types.js";
+import type { Identity } from "./types.js";
+import type { AgentCaller } from "@misty/core/request";
 
 const MSG_AWARENESS = 1;
 const MSG_AWARENESS_QUERY = 3;

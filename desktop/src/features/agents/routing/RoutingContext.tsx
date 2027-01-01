@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { notify } from "@misty-ui/desktop";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { engineName } from "@misty/agent-kit/engines/engineNames";
 import type { ProviderLimits } from "@misty/agent-kit/usage/providerUsage";
 import type { TerminalAgentId } from "@features/agents";

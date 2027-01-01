@@ -1,4 +1,3 @@
-import type { AiCitation } from "./invocationTypes";
 import type { EngineOutput } from "../turns/turnItemTypes";
 
 export type AiInvocationState =
@@ -45,11 +44,6 @@ export type AiInvocationEvent =
       type: "assistant.message";
       text: string;
       summary: string;
-    }
-  | {
-      id: string;
-      type: "citation";
-      citation: AiCitation;
     }
   | {
       id: string;

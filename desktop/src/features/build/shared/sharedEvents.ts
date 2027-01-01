@@ -10,7 +10,7 @@ import {
   sharedWorkspaceTopic,
   sharedWorkspaceTypingTopic,
   type SharedTurnReaction,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 
 /** What the server says changed. Without ids, anything may have. */
 export interface SharedChange {

@@ -16,7 +16,7 @@ import {
   hasMark,
   type PropertyListItem,
 } from "@misty-ui/desktop";
-import { extensionPlace, verdictBadges } from "@misty/core/extensions/extensionItems";
+import { extensionPlace, verdictBadges } from "@misty/agent-kit/extensions/extensionItems";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@features/agents/engine-config/channels";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { ExtensionToolsSection } from "./ExtensionToolsSection";

@@ -5,7 +5,7 @@ import {
   normalizeDraftTargetKind,
   type DraftTargetKind,
   type SyncedDraft,
-} from "@misty/live/conversation/draftsApi";
+} from "@misty/agent-kit/conversation/draftsApi";
 import { readAPIAccountId } from "@api/client/session";
 import { accountGlobalKey, createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 import { hasTauriInternals } from "@shared/platform/tauri";

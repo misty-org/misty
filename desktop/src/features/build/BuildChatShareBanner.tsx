@@ -1,6 +1,6 @@
 import { Eye } from "lucide-react";
 import { Badge, Button, Text } from "@misty-ui/desktop";
-import { formatViewerNames } from "@misty/live/spaces/sharedBuildChats";
+import { formatViewerNames } from "@misty/together/sharedBuildChats";
 import { SharedFace } from "./shared/SharedFaces";
 import type { useBuildChatSharing } from "./useBuildChatSharing";
 

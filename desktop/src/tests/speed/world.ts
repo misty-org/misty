@@ -1,7 +1,7 @@
 // What this computer and the server hold in the speed page: one account with long chats in Build, with a Bot and
 // in a Space. It is the same on every run.
 import type { StoredBotRecord } from "@features/agents/sessions";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 
 export const account = {
   id: "me",

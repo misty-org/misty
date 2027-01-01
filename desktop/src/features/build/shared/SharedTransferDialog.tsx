@@ -22,8 +22,8 @@ import {
 import { loadSpaceMembers, useSpacesStore, type Space } from "@features/spaces";
 import { useSpaceTeams } from "@features/spaces/tasksBeside";
 import { errorText } from "@shared/lib/format";
-import { memberCountLabel } from "@misty/live/spaces/sharedWorkspaceAccess";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { memberCountLabel } from "@misty/together/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { createSharedTransfer } from "./shareWorkspace";
 
 type DestinationKind = "person" | "team";

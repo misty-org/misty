@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ListedExtension } from "@misty/core/extensions/extensionRequests";
+import type { ListedExtension } from "@misty/agent-kit/extensions/extensionRequests";
 import type { UnifiedDevice } from "@features/account";
-import type { AddedExtensionRepo, ExtensionHubState } from "@features/settings/extensions/githubRepos";
+import type {
+  AddedExtensionRepo,
+  ExtensionHubState,
+} from "@features/settings/extensions/githubRepos";
 
 const hub = vi.hoisted(() => ({
   load: vi.fn(),

@@ -8,12 +8,12 @@ import {
   transferExpiryLabel,
   type QueuedInviteTarget,
   type SharedWorkspaceAccess,
-} from "@misty/live/spaces/sharedWorkspaceAccess";
+} from "@misty/together/sharedWorkspaceAccess";
 import {
   memberOf,
   type SharedAccessScope,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import {
   Badge,
   BottomSheet,

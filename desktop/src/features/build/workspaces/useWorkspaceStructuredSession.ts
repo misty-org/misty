@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { OpenPage } from "@misty/agent-kit/runs/openPage";
-import { turnIsOver } from "@misty/live/conversation/savedTurns";
-import { turnsConversation } from "@misty/live/conversation/turnsConversation";
+import { turnIsOver } from "@misty/agent-kit/conversation/savedTurns";
+import { turnsConversation } from "@misty/agent-kit/conversation/turnsConversation";
 import { notify } from "@misty-ui/desktop";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import type { EngineRunFile } from "@features/agents";

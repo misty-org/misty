@@ -1,6 +1,6 @@
 import type { SpaceRoleDef } from "./roleTypes";
 import type { Space } from "./spaceTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 export interface SpaceInviteLink {
   id: string;

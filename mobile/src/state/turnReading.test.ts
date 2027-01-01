@@ -1,4 +1,4 @@
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { expect, it } from "vitest";
 import { readTurn } from "./turnReading";
 

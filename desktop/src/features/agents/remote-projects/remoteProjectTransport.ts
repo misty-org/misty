@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@api/native/invoke";
 import { sendHostRequest, useRemoteDevicesStore } from "@features/account";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import { createDeviceProjects } from "@misty/core/project/deviceProjects";
+import { createDeviceProjects } from "@misty/agent-kit/host/deviceProjects";
 import type { ProjectTarget } from "@misty/core/project/projectAccess";
 import {
   deviceError,
@@ -20,7 +20,7 @@ export {
   sendPartsWith,
   splitPayloadChunks,
   type OpenFolder,
-} from "@misty/core/project/deviceProjects";
+} from "@misty/agent-kit/host/deviceProjects";
 
 /** This app's way to projects on the person's other computers. */
 export const {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { WorkbenchRow } from "@misty-ui/desktop";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import type { SpaceProject } from "@misty/core/tasks/projectTypes";
 import { canonicalRepoKey } from "@misty/core/tasks/teamSource";
 import { projectRepositoryPort, tasksAPI, useSpaceResource } from "@features/spaces";

@@ -1,4 +1,4 @@
-import { turnIsOver, type ConversationTurn } from "@misty/live/conversation/savedTurns";
+import { turnIsOver, type ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { threads, type ThreadNews, type ThreadTicket } from "@features/agents/transcript";
 import {
   parseBotWorkspaceId,

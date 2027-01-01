@@ -1,5 +1,5 @@
 import type { SpaceAnalytics, SpaceCalendarEvent, SpaceMessage } from "./messageTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 interface CreateSpaceEventInput {
   conversation_id?: string;

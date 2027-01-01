@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import {
   parentConversationIdOf,
   type ServerConversation,
-} from "@misty/live/conversation/conversationsApi";
+} from "@misty/agent-kit/conversation/conversationsApi";
 import type { WorkspaceView } from "@app/windows";
 import type { TerminalAgentId } from "@features/agents";
 import { useSessionRegistry } from "@features/agents/sessions";

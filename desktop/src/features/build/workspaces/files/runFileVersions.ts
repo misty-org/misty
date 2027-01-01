@@ -3,11 +3,11 @@ import {
   resolveProjectTarget,
   type ProjectRunFiles,
 } from "@features/agents/remote-projects";
-import { type AgentRun } from "@misty/core/project/agentReviewStore";
+import { type AgentRun } from "@misty/agent-kit/edits/agentReviewStore";
 import { agentAccountId } from "@features/agents/runEvents";
 import { invoke } from "@api/native/invoke";
-import type { RunFiles } from "@misty/core/project/agentEdits";
-import { runFilesElsewhere } from "@misty/core/project/runFiles";
+import type { RunFiles } from "@misty/agent-kit/edits/agentEdits";
+import { runFilesElsewhere } from "@misty/agent-kit/edits/runFiles";
 
 /**
  * What files were before a run, and once it `ended`, what it left different. Only the computer the

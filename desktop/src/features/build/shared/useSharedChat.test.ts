@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SharedChat, SharedTurn } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedChat, SharedTurn } from "@misty/together/sharedWorkspaces";
 import { at, recordOfTurn, testTurn, testWorkspace } from "./shared.testFixtures";
 import { answersFor, titleOf, useSharedChat } from "./useSharedChat";
 import { sharedConversation } from "./sharedTranscript";

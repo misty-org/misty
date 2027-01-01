@@ -1,5 +1,5 @@
 import { setLoop, stopLoop } from "@misty/agent-kit/build/chats";
-import { changeConversation } from "@misty/live/conversation/conversationsApi";
+import { changeConversation } from "@misty/agent-kit/conversation/conversationsApi";
 import { Refused } from "@misty/agent-kit/host/refused";
 import {
   listQueuedMessages,

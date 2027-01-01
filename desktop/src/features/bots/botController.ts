@@ -6,7 +6,7 @@ import {
   type BotThreadState,
 } from "@misty/agent-kit/bots/botRuns";
 import type { BotApprovalQuestion, BotJobRecord } from "@misty/agent-kit/bots/botJobTypes";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { botRunId, type QueuedMessage } from "@misty/agent-kit/host/queuedMessages";
 import type { StructuredRunDescriptor } from "@features/agents/transcript";
 

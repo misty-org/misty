@@ -6,7 +6,7 @@ import {
   getAgentReview,
   reviewEdited,
   useAgentReviewStore,
-} from "@misty/core/project/agentReviewStore";
+} from "@misty/agent-kit/edits/agentReviewStore";
 import type * as ReviewExtension from "./agentReviewExtension";
 
 type Loaded = typeof ReviewExtension;

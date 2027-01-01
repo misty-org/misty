@@ -4,7 +4,7 @@ import { useAuth } from "@features/account";
 import type { WorkspaceView } from "@app/windows";
 import type { Space } from "@features/spaces";
 import { openWorkPage } from "@app/shell/spaceNavigation";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { OpenElsewhere } from "@features/build/ProjectRow";
 import { SharedWorkspaceMenu } from "./SharedWorkspaceMenu";
 import { MemberFaces } from "./SharedFaces";

@@ -23,7 +23,7 @@ import {
   type BotSetupAnswers,
   type BotSetupStep,
 } from "@misty/agent-kit/bots/botSetup";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import { AgentConversationTranscript } from "@features/agents/transcript";
 import { changeChatRole } from "@features/agents/role-change";
 import { useBotsStore } from "@features/agents/sessions";

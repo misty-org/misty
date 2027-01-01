@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "../request";
 
 interface OwnerWorkspaceThread {
   id: string;

@@ -16,7 +16,7 @@ import {
   orderAfterMove,
   type SharedTurn,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { errorText } from "@shared/lib/format";
 import { SharedFace } from "./SharedFaces";
 import { sharedWorkspacesAPI } from "./sharedApi";

@@ -1,4 +1,4 @@
-import type { MemoryPlace, MemoryPlaceKind } from "@misty/agent-kit/memory/memoryTypes";
+import type { MemoryPlace, MemoryPlaceKind } from "./memoryTypes";
 
 /** What an agent may do without its owner. Later in the list is stricter. */
 export const choices = ["yes", "ask", "no"] as const;

@@ -15,7 +15,7 @@ export { ReviewDraftProvider } from "./turns/ReviewDraftProvider";
 export type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "@misty/live/conversation/conversationTypes";
+} from "@misty/agent-kit/conversation/conversationTypes";
 export type { ApprovalDecision, EngineOutput } from "@misty/agent-kit/turns/turnItemTypes";
 export { applyTurnOutput, baseTurnItems, seedTurnItems } from "./turns/turnItemsStore";
 export type { AiInvocationEvent } from "@misty/agent-kit/runs/invocationTypes";

@@ -1,4 +1,4 @@
-import { readSavedTurn, type ConversationTurn } from "@misty/live/conversation/savedTurns";
+import { readSavedTurn, type ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { engineName } from "@misty/agent-kit/engines/engineNames";
 import { hasTauriInternals } from "@shared/platform/tauri";
 import { invoke } from "./invoke";

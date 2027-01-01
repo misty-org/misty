@@ -1,5 +1,5 @@
 import type { SpaceMessage, SpacePoll } from "./messageTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 interface CreatePollInput {
   conversation_id?: string;

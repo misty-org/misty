@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPromptLink } from "@misty/live/conversation/promptLink";
+import { buildPromptLink } from "@misty/agent-kit/conversation/promptLink";
 import { incomingPrompt, sanitizeLinkedPrompt } from "./promptLinks";
 
 describe("private prompt links", () => {

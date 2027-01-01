@@ -1,4 +1,4 @@
-import type { SharedTurn } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedTurn } from "@misty/together/sharedWorkspaces";
 import { expect, it } from "vitest";
 import { chatOrder, chatTitle, queueInOrder, turnOfShared, withFresh } from "./sharedTurns";
 

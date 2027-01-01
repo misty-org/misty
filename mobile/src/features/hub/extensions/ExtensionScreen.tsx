@@ -1,6 +1,6 @@
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
-import { extensionPlace, kindLabel, verdictBadges } from "@misty/core/extensions/extensionItems";
-import type { ExtensionChange, ExtensionRequests } from "@misty/core/extensions/extensionRequests";
+import { extensionPlace, kindLabel, verdictBadges } from "@misty/agent-kit/extensions/extensionItems";
+import type { ExtensionChange, ExtensionRequests } from "@misty/agent-kit/extensions/extensionRequests";
 import { askApp } from "@misty/agent-kit/host/appRequests";
 import {
   AgentLogo,

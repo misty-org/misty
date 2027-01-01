@@ -1,5 +1,5 @@
 import { spaceCan } from "@misty/live/spaces/spaceRights";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import type { ListedCheckout, ListedRepository } from "@misty/core/workspaces/workspaceRequests";
 import {
   ActionSheet,

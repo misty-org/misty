@@ -192,11 +192,6 @@ type ItemBody =
       answeredByName?: string | null;
     }
   | {
-      type: "checkpoint";
-      checkpointId: string;
-      files: { path: string; before?: string | null; after?: string | null }[];
-    }
-  | {
       type: "compaction";
       beforeTokens?: number | null;
       afterTokens?: number | null;
@@ -210,7 +205,6 @@ type ItemBody =
       result?: string | null;
     }
   | { type: "interrupt_request"; byUser: string; unresponsiveAtMs?: number | null }
-  | { type: "interrupt_result"; message: string }
   | { type: "notice"; level: "info" | "warning" | "error"; message: string }
   | { type: "error"; failure: Failure; retry?: Retry | null }
   | { type: "html_render"; html: string; title?: string | null; height?: number | null }
@@ -222,7 +216,6 @@ type ItemBody =
       label: string;
       redacted: boolean;
     }
-  | { type: "citation"; sourceId: string; quote: string; location?: string | null }
   | {
       type: "handoff";
       fromEngine: string;

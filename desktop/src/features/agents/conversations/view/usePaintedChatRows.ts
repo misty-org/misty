@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { commitScrollPosition } from "@misty-ui/desktop";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 
 /** Chats longer than this row count mount only viewport rows + overscan + pinned rows. */
 export const VIRTUALIZE_ROW_THRESHOLD = 24;

@@ -1,5 +1,5 @@
 import { Field, Textarea } from "@misty-ui/desktop";
-import { readSteps } from "@misty/live/spaces/sharedWorkspaces";
+import { readSteps } from "@misty/together/sharedWorkspaces";
 
 /** What a new checkout needs, one program on each line. */
 export function SetupStepsField({

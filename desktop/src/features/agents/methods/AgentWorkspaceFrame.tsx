@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, type ReactNode } from "react";
 import { readAPISessionGeneration } from "@api/client/session";
 import { TaskParentContext } from "@features/agents/conversations/view/openHelper";
 import { ChatId, ChatMessages } from "@features/agents/conversations/state/chatMessages";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import type { AgentProfile } from "@shared/schemas";
 import {
   ACTIVITY_MAX_WIDTH,

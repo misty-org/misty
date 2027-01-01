@@ -6,12 +6,12 @@ import { accountResets } from "@features/account";
 import { flushConversationUploadsNow, savedConversations } from "@features/agents/sessions";
 import { useSpacesStore } from "@features/spaces";
 import { errorText } from "@shared/lib/format";
-import { saveConversation, putTurns } from "@misty/live/conversation/conversationsApi";
+import { saveConversation, putTurns } from "@misty/agent-kit/conversation/conversationsApi";
 import {
   compactTurn,
   turnStartedAt,
   type ConversationTurn,
-} from "@misty/live/conversation/savedTurns";
+} from "@misty/agent-kit/conversation/savedTurns";
 import {
   createSharedBuildChatsApi,
   mergeSharedBuildTurns,
@@ -19,7 +19,7 @@ import {
   type BuildChatShareState,
   type SharedBuildChatSummary,
   type SharedBuildChatTurn,
-} from "@misty/live/spaces/sharedBuildChats";
+} from "@misty/together/sharedBuildChats";
 import { globalPagePath } from "@app/shell/shellModes";
 import type { BuildThread } from "@features/build/buildThreads";
 import { useWorkspaceStructuredSessionStore } from "@features/build/workspaces/workspaceStructuredSessionStore";

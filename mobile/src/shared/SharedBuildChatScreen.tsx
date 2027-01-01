@@ -1,8 +1,8 @@
 import {
   sharedBuildTurnsAsSharedTurns,
   type SharedBuildChatSummary,
-} from "@misty/live/spaces/sharedBuildChats";
-import type { SharedChat, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedBuildChats";
+import type { SharedChat, SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import {
   Badge,
   Button,

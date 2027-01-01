@@ -13,7 +13,7 @@ import {
   type Permit,
   type RulePage,
 } from "@misty/live/permissions/pageRules";
-import type { MemoryPlaceKind } from "@misty/agent-kit/memory/memoryTypes";
+import type { MemoryPlaceKind } from "@misty/live/permissions/memoryTypes";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { onRealtimeOpen } from "@api/realtime/realtimeExtras";
 import { useAuth } from "@features/account";

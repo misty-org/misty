@@ -5,7 +5,7 @@ import {
   finishAgentReview,
   getAgentReview,
   useAgentReviewStore,
-} from "@misty/core/project/agentReviewStore";
+} from "@misty/agent-kit/edits/agentReviewStore";
 import { RemoteHostOfflineError } from "@features/agents/remote-projects";
 import { undoAgentEdits, watchAgentEdits, watchRunsElsewhere } from "./agentReviews";
 import type { EditorOwner } from "./workspaceDrafts";

@@ -12,6 +12,7 @@ const shared = {
   "@misty/core/": path.resolve(__dirname, "../core"),
   "@misty/agent-kit/": path.resolve(__dirname, "../sdk/misty-agent-kit/src"),
   "@misty/live/": path.resolve(__dirname, "../sdk/misty-live/src"),
+  "@misty/together/": path.resolve(__dirname, "../sdk/misty-together/src"),
 };
 const entry = path.join(__dirname, "index.ts");
 

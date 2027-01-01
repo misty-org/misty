@@ -1,4 +1,4 @@
-import { turnIsOver } from "@misty/live/conversation/savedTurns";
+import { turnIsOver } from "@misty/agent-kit/conversation/savedTurns";
 import type { Question } from "@misty/agent-kit/turns/turnItemTypes";
 import { approvalChoices } from "@misty-ui/mobile";
 import { useAccount } from "@/state/accountStore";

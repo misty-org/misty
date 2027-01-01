@@ -1,4 +1,4 @@
-import { PROMPT_LINK_MAX_PROMPT_LENGTH } from "@misty/live/conversation/promptLink";
+import { PROMPT_LINK_MAX_PROMPT_LENGTH } from "@misty/agent-kit/conversation/promptLink";
 
 const SLASH_COMMAND_PATTERN = /^\/[^\s/]+(?:\s|$)/u;
 
@@ -56,7 +56,8 @@ export type NewThreadLink =
     };
 
 export type PromptLinkResult<T, E extends string = string> =
-  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: E };
 
 // Hidden characters let models read instructions invisible to the person reviewing the prompt.
 const HIDDEN_CHARACTERS =

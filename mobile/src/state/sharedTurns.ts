@@ -1,6 +1,6 @@
 import type { StructuredRunEvent } from "@misty/agent-kit/bots/structuredTranscript";
-import { turnIsOver, type ConversationTurn, type TurnStatus } from "@misty/live/conversation/savedTurns";
-import { mergeTurns, turnNote, turnTime, type SharedTurn } from "@misty/live/spaces/sharedWorkspaces";
+import { turnIsOver, type ConversationTurn, type TurnStatus } from "@misty/agent-kit/conversation/savedTurns";
+import { mergeTurns, turnNote, turnTime, type SharedTurn } from "@misty/together/sharedWorkspaces";
 
 export type ChatTurns = {
   turns: SharedTurn[];

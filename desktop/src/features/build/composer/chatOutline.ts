@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { listTurns } from "@misty/live/conversation/conversationsApi";
-import { turnsConversation } from "@misty/live/conversation/turnsConversation";
+import { listTurns } from "@misty/agent-kit/conversation/conversationsApi";
+import { turnsConversation } from "@misty/agent-kit/conversation/turnsConversation";
 import { apiRequest } from "@api/client/request";
 import type { OlderMessages } from "@features/agents/transcript";
 import { savedConversations } from "@features/agents/sessions";

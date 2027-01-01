@@ -7,7 +7,7 @@ import {
   shellEnded,
   shellInventory,
   type DeviceShell,
-} from "@misty/core/terminal/deviceShell";
+} from "@misty/agent-kit/host/deviceShell";
 import { askApp } from "@misty/agent-kit/host/appRequests";
 import { serverOf } from "@misty/core/project/remoteFolder";
 import {

@@ -1,4 +1,4 @@
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import {
   Checkbox,
   ConfirmDeleteDialog,
@@ -36,7 +36,7 @@ import {
 import {
   buildPromptLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
-} from "@misty/live/conversation/promptLink";
+} from "@misty/agent-kit/conversation/promptLink";
 import {
   ensureReadAloudProbed,
   stopReadAloud,

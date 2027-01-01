@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkbenchRow } from "@misty-ui/desktop";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import type { SpaceProject } from "@misty/core/tasks/projectTypes";
 import { matchBuildProjects } from "./linkedProjects";
 import type { LocalRepositoryEntry } from "./repositoryRegistry";

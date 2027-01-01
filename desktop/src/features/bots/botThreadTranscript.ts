@@ -1,5 +1,5 @@
 import { mentionOf } from "@misty/agent-kit/bots/botMentions";
-import { isWakePrompt } from "@misty/live/conversation/wentOn";
+import { isWakePrompt } from "@misty/agent-kit/conversation/wentOn";
 import type { BotThreadRun } from "@misty/agent-kit/bots/botRuns";
 import {
   buildStructuredTranscript,

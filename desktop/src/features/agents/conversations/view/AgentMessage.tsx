@@ -1,18 +1,18 @@
 import { memo, useContext, useEffect, useMemo, useState } from "react";
 import { MistyMarkdown } from "@features/agents/runs/markdown/MistyMarkdown";
 import { MistyMessageAttachments } from "@features/agents/conversations/composer/MistyMessageAttachments";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import { LinkPreviews } from "@features/files/access";
 import { AgentTurn, Text, isOutgoingConversationMessage } from "@misty-ui/desktop";
 import type { AgentProfile } from "@shared/schemas";
 import { messageStamp, PersonFace, useYou } from "./AgentChatFaces";
 import { AgentProgress, runningOutput } from "@features/agents/progress/AgentProgress";
-import { continuationEvent } from "@misty/live/conversation/continuationEvent";
+import { continuationEvent } from "@misty/agent-kit/conversation/continuationEvent";
 import { splitUnfinished } from "@misty/agent-kit/progress/unfinished";
 import { ProjectFolder } from "@features/agents/progress/projectFolder";
 import { useMessageProgress } from "@features/agents/progress/useMessageProgress";
 import { useChatFolders } from "@features/agents/shared-folders/chatFolder";
-import { replyDetails } from "@misty/live/conversation/replyDetails";
+import { replyDetails } from "@misty/agent-kit/conversation/replyDetails";
 import {
   AgentMessageFrame,
   useMessageTurnActions,
@@ -27,9 +27,9 @@ import { TaskParentContext, useOpenHelper } from "./openHelper";
 import { turnPhrase } from "@misty/agent-kit/progress/turnModel";
 import { LiveStatus } from "./status/LiveStatus";
 import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
-import { visibleConversationContent } from "@misty/live/conversation/conversationTurns";
-import { currentFailureWords, splitFailure } from "@misty/live/conversation/failureSummary";
-import { splitReplyQuote, withReplyQuote } from "@misty/live/conversation/replyQuote";
+import { visibleConversationContent } from "@misty/agent-kit/conversation/conversationTurns";
+import { currentFailureWords, splitFailure } from "@misty/agent-kit/conversation/failureSummary";
+import { splitReplyQuote, withReplyQuote } from "@misty/agent-kit/conversation/replyQuote";
 import { WentOnMessage } from "./WentOnMessage";
 import { TurnItemsBody, useTurnItemsView } from "@features/agents/turns/TurnItemsBody";
 import { useTurnView } from "@features/agents/turns/turnItemsStore";

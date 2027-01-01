@@ -39,8 +39,8 @@ function createFakeOpLogHub(options: { autoAck?: boolean } = {}): {
           role: "edit",
           options: { file: "art_1", mode: "oplog" },
           seats: 32,
-          maxBytes: 12 * 1024 * 1024,
-          identity: { user_id: id, name: id, tone: null },
+          max_bytes: 12 * 1024 * 1024,
+          identity: { kind: "person", id, name: id },
           conn: id,
         });
         if (ops.length) events.text({ type: "oplog_ops", ops });

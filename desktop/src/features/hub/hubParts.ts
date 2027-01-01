@@ -13,7 +13,7 @@ import {
   Server,
 } from "lucide-react";
 import type { ChoiceGroupOption } from "@misty-ui/desktop";
-import { hubTabs, type HubTab } from "@misty/core/extensions/extensionItems";
+import { hubTabs, type HubTab } from "@misty/agent-kit/extensions/extensionItems";
 import { hubSections, isHubSection, type HubPart, type HubSection } from "@shared/lib/hubRoute";
 
 export const hubParts: readonly ChoiceGroupOption<HubPart>[] = [

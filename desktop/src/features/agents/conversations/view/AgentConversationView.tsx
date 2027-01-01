@@ -3,8 +3,8 @@ import { Badge, Text } from "@misty-ui/desktop";
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "@misty/live/conversation/conversationTypes";
-import { conversationTurns } from "@misty/live/conversation/conversationTurns";
+} from "@misty/agent-kit/conversation/conversationTypes";
+import { conversationTurns } from "@misty/agent-kit/conversation/conversationTurns";
 import { AgentMessage } from "./AgentMessage";
 import { AgentWelcome } from "./AgentWelcome";
 import type { AgentProfile } from "@shared/schemas";

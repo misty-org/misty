@@ -31,7 +31,7 @@ import { useTranscriptScroll } from "@features/build/workspaces/useTranscriptScr
 import { appendSessionDraft } from "@features/build/workspaces/useSessionDraft";
 import { replyInChat } from "@features/build/workspaces/UseChatReply";
 import { workspaceAgentProfile } from "@features/build/workspaces/workspaceAgentProfile";
-import { memberOf, type SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { memberOf, type SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { JoinDialog } from "./JoinChecklist";
 import { SharedActivity } from "./SharedActivity";
 import { ReadOnlyBar, StoppedBar } from "./SharedBars";

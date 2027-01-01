@@ -1,15 +1,18 @@
-import type { ExtensionItem } from "@misty/core/extensions/extensionItems";
+import type { ExtensionItem } from "@misty/agent-kit/extensions/extensionItems";
 import type {
   ListedExtension,
   ListedExtensionRepo,
   ScannedExtensionRepo,
-} from "@misty/core/extensions/extensionRequests";
+} from "@misty/agent-kit/extensions/extensionRequests";
 import type { catalogRows } from "@features/agents/skillLibrary";
 import { OFFERED_ENGINES } from "@features/agents/engine-config/channels";
 import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "@features/agents/engine-config/mcpDirectory";
 import { engineLabel, type McpConfigEntry } from "@features/agents/engine-config/mcpInventory";
 import type { MistyExtension } from "@features/settings/extensions/adapter";
-import type { AddedExtensionRepo, ExtensionBinding } from "@features/settings/extensions/githubRepos";
+import type {
+  AddedExtensionRepo,
+  ExtensionBinding,
+} from "@features/settings/extensions/githubRepos";
 import { markForEngine, markForMcp } from "./brandHelpers";
 import {
   managedSourceLabel,
@@ -26,7 +29,7 @@ export {
   kindLabel,
   visibleExtensions,
   type HubTab,
-} from "@misty/core/extensions/extensionItems";
+} from "@misty/agent-kit/extensions/extensionItems";
 
 export interface BotOption {
   id: string;

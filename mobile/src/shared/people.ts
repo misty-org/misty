@@ -1,4 +1,4 @@
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { useCallback, useMemo } from "react";
 import { me, useChats } from "@/state/chatStore";
 import type { Person } from "@/state/chatTypes";

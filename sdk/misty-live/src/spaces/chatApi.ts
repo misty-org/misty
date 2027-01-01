@@ -5,7 +5,7 @@ import type {
   SpaceMessage,
   SpaceThread,
 } from "./messageTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 export const spaceMessagePageSize = 50;
 const sendTimeoutMs = 30_000;

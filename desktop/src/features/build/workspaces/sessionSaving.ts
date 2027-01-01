@@ -2,12 +2,12 @@ import {
   interruptedTurn,
   turnIsOver,
   type ConversationTurn,
-} from "@misty/live/conversation/savedTurns";
+} from "@misty/agent-kit/conversation/savedTurns";
 import {
   conversationTopic,
   listTurns,
   turnsSince,
-} from "@misty/live/conversation/conversationsApi";
+} from "@misty/agent-kit/conversation/conversationsApi";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { apiRequest } from "@api/client/request";
 import { subscribeToAiInvocation, threads } from "@features/agents/transcript";

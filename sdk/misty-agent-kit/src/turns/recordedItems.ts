@@ -12,12 +12,10 @@ const recorded = new Set<ItemType>([
   "proposed_plan",
   "todo_list",
   "input_request",
-  "checkpoint",
   "compaction",
   "notice",
   "error",
   "html_render",
-  "citation",
   "handoff",
 ]);
 

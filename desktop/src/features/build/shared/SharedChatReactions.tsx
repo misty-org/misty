@@ -14,10 +14,7 @@ import {
 import { spacesAPI } from "@features/spaces";
 import { errorText, formatBytes } from "@shared/lib/format";
 import { reactionPicker } from "@shared/lib/reactionPicker";
-import type {
-  SharedTurnAttachment,
-  SharedTurnReaction,
-} from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedTurnAttachment, SharedTurnReaction } from "@misty/together/sharedWorkspaces";
 
 const QUICK_REACTIONS = ["👍", "❤️", "🎉", "👀", "🚀", "😄"] as const;
 

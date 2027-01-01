@@ -12,7 +12,7 @@ import type { AccountNotificationPrefsDTO } from "./messageNotices";
 import type { SpaceThread } from "./messageTypes";
 import type { ChannelOverwrite } from "./roleTypes";
 import type { UserSpaceSidebarPrefs } from "./sidebarPrefsTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 /** The channels, categories and direct chats of a Space. */
 export function createSpaceChannelsAPI(request: SpaceRequest) {

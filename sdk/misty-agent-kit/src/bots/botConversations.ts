@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import { wireMaybe, wireOf, wireText } from "@misty/core/wireFields";
 import { makeBotId } from "./botRecords";
 

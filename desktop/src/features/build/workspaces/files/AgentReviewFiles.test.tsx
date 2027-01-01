@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { agentChanged, finishAgentReview } from "@misty/core/project/agentReviewStore";
+import { agentChanged, finishAgentReview } from "@misty/agent-kit/edits/agentReviewStore";
 import { AgentReviewFiles } from "./AgentReviewFiles";
 import type { EditorOwner } from "./workspaceDrafts";
 

@@ -1,4 +1,4 @@
-import type { SpaceRequest } from "../spaces/spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 import { callHome } from "./callHome";
 
 export interface CallConfig {

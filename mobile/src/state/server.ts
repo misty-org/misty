@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import type { HostSigning } from "@misty/agent-kit/host/hostConnection";
 import { phoneWord } from "@/app/shell/thisPhone";
 import * as engine from "../../modules/session";

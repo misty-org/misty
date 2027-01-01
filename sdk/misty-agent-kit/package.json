@@ -2,6 +2,7 @@
   "name": "@misty/agent-kit",
   "version": "0.0.0",
   "private": true,
+  "description": "Runs and reads AI agents: their tools, turns, chats and Bots, and the computers they work on.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "sideEffects": [
@@ -16,10 +17,6 @@
       "types": "./src/mcpApps.ts",
       "default": "./src/mcpApps.ts"
     },
-    "./canvas": {
-      "types": "./src/canvas/index.ts",
-      "default": "./src/canvas/index.ts"
-    },
     "./workflows": {
       "types": "./src/workflows/index.ts",
       "default": "./src/workflows/index.ts"
@@ -28,5 +25,22 @@
       "types": "./src/*.ts",
       "default": "./src/*.ts"
     }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@misty-ui/shared": "file:../../../misty-ui/shared",
+    "@misty/core": "0.0.0",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@types/mdast": "^4.0.4",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.11"
+  },
+  "peerDependencies": {
+    "zustand": "^5.0.14"
   }
 }

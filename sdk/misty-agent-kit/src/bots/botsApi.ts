@@ -1,5 +1,5 @@
 import { pickFreeBotFace } from "@misty-ui/shared/bot-faces";
-import { errorStatus, type ServerRequest } from "@misty/live/conversation/conversationsApi";
+import { errorStatus, type ServerRequest } from "@misty/core/request";
 import type {
   BotCardSpec,
   BotCardVersionRecord,

@@ -52,7 +52,7 @@ import { useRefreshOverview } from "./OverviewReads";
 import { useSidePanel } from "./sidePanelStore";
 import { useSavedOutput } from "./useSavedOutput";
 import { useLatestTurn } from "./chatSession";
-import { turnFacts, turnStats } from "@misty/live/conversation/chatUsage";
+import { turnFacts, turnStats } from "@misty/agent-kit/conversation/chatUsage";
 import { tookText } from "@misty/agent-kit/progress/stepView";
 import { openFileTool, openTool } from "@features/agents/toolHost";
 import { ContextSection, SessionSection } from "./ActivitySessionSections";

@@ -4,7 +4,7 @@ import {
   buildConversationTree,
   parentConversationIdOf,
   type ServerConversation,
-} from "@misty/live/conversation/conversationsApi";
+} from "@misty/agent-kit/conversation/conversationsApi";
 import type { BuildThread } from "./buildThreads";
 
 export type BuildSidebarNodeKind = "thread" | "server_child" | "live_agent";

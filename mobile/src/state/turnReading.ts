@@ -1,15 +1,15 @@
 import { buildStructuredTranscript } from "@misty/agent-kit/bots/structuredTranscript";
-import { continuationEvent } from "@misty/live/conversation/continuationEvent";
-import { visibleConversationContent } from "@misty/live/conversation/conversationTurns";
-import { currentFailureWords, splitFailure } from "@misty/live/conversation/failureSummary";
-import { splitReplyQuote } from "@misty/live/conversation/replyQuote";
-import { wentOn } from "@misty/live/conversation/wentOn";
+import { continuationEvent } from "@misty/agent-kit/conversation/continuationEvent";
+import { visibleConversationContent } from "@misty/agent-kit/conversation/conversationTurns";
+import { currentFailureWords, splitFailure } from "@misty/agent-kit/conversation/failureSummary";
+import { splitReplyQuote } from "@misty/agent-kit/conversation/replyQuote";
+import { wentOn } from "@misty/agent-kit/conversation/wentOn";
 import {
   turnIsOver,
   turnStartedAt,
   type ConversationTurn,
-} from "@misty/live/conversation/savedTurns";
-import { turnLine } from "@misty/live/conversation/turnLine";
+} from "@misty/agent-kit/conversation/savedTurns";
+import { turnLine } from "@misty/agent-kit/conversation/turnLine";
 import { splitUnfinished } from "@misty/agent-kit/progress/unfinished";
 import { answerOf, seedItems } from "@misty/agent-kit/turns/turnItems";
 import { turnBody } from "@misty/agent-kit/turns/turnBody";

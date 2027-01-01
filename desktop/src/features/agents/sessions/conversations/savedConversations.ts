@@ -4,7 +4,7 @@ import {
   readSavedTurn,
   turnStartedAt,
   type ConversationTurn,
-} from "@misty/live/conversation/savedTurns";
+} from "@misty/agent-kit/conversation/savedTurns";
 import { hasTauriInternals } from "@shared/platform/tauri";
 
 /** What this computer keeps about a conversation it runs. */

@@ -16,6 +16,9 @@
       "@misty/live/*": [
         "../sdk/misty-live/src/*"
       ],
+      "@misty/together/*": [
+        "../sdk/misty-together/src/*"
+      ],
       "@misty-ui/shared/conversation": [
         "../../misty-ui/shared/src/patterns/channel/conversationContract.ts"
       ],

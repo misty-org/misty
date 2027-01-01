@@ -2,13 +2,10 @@ import { useState, type RefObject, type SetStateAction } from "react";
 import { MonitorOff } from "lucide-react";
 import { ComposerStatusRow } from "@misty-ui/desktop";
 import { ThreadComposer } from "@features/build/workspaces/ThreadComposer";
-import {
-  useChatFiles,
-  wordsFor,
-} from "@features/build/workspaces/chatFiles";
+import { useChatFiles, wordsFor } from "@features/build/workspaces/chatFiles";
 import { useChatReply } from "@features/build/workspaces/UseChatReply";
 import { useSessionDraft } from "@features/build/workspaces/useSessionDraft";
-import type { SharedMember, SharedTurn } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedMember, SharedTurn } from "@misty/together/sharedWorkspaces";
 import { setSharedReplyTarget, takeSharedReplyTarget } from "./sharedCollabStore";
 import type { Sent, SharedSendOptions } from "./useSharedChat";
 

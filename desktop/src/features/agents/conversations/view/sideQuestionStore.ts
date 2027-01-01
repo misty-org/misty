@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { buildStructuredTranscript } from "@misty/agent-kit/bots/structuredTranscript";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
-import { turnIsOver, type ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
+import { turnIsOver, type ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { mistyEngine } from "@misty/agent-kit/engines/engineModels";
 import { parseRemoteFolder, type RemoteFolder } from "@misty/core/project/remoteFolder";
 import { defaultEngineId, followEngineRun } from "@features/agents/engines/engineRun";

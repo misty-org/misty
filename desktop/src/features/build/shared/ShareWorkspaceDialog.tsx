@@ -32,7 +32,7 @@ import {
   writeSteps,
   type SharedAccessScope,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { useRepositoryRegistry } from "@features/build/repositoryRegistry";
 import { useSpaceWorkspaces } from "@features/build/workspaces/catalog";
 import {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { conversationTitle } from "@misty/live/conversation/turnsConversation";
+import { conversationTitle } from "@misty/agent-kit/conversation/turnsConversation";
 import { useSessionRegistry } from "@features/agents/sessions";
 import {
   followServerTurns,

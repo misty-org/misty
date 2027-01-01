@@ -16,7 +16,7 @@ import {
   Textarea,
   notify,
 } from "@misty-ui/desktop";
-import { useAgentReviewStore, type AgentReview } from "@misty/core/project/agentReviewStore";
+import { useAgentReviewStore, type AgentReview } from "@misty/agent-kit/edits/agentReviewStore";
 import { appendWorkDraft } from "@features/build/workspaces/workDraft";
 import { FileNameIcon } from "@features/files/access";
 import {

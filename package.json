@@ -27,7 +27,7 @@
     "build:engines": "bash scripts/build_engines.sh",
     "build:page": "bash scripts/build_page.sh",
     "build:workflows": "bash scripts/build_workflows.sh",
-    "typecheck:runtime": "tsc --noEmit",
+    "typecheck:runtime": "npm run typecheck --workspaces",
     "test:runtime": "vitest run sdk/*/src core"
   },
   "dependencies": {

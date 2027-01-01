@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useRef, type RefObject, type SetStateAction } from "react";
 import { create } from "zustand";
 import { ComposerReferenceChip } from "@misty-ui/desktop";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
-import { withReplyQuote } from "@misty/live/conversation/replyQuote";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
+import { withReplyQuote } from "@misty/agent-kit/conversation/replyQuote";
 import { engineRunId } from "@features/agents";
 import type { MessageTurnActions } from "@features/agents/transcript";
 import { openSideQuestion, type RemoteSideQuestionRequest } from "@features/agents/transcript";

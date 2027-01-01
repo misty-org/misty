@@ -1,4 +1,4 @@
-import { canShareBuildChat } from "@misty/live/spaces/sharedBuildChats";
+import { canShareBuildChat } from "@misty/together/sharedBuildChats";
 import {
   ActionSheet,
   BottomSheet,

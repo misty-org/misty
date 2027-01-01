@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { JsonSchema } from "@misty/live/room/standard";
+import type { JsonSchema } from "./toolTypes.js";
 import { createMistyDomains } from "./domains.js";
 import { createDomainRouter, textResult, type DomainSpec } from "./router.js";
 import { decodeToolInput } from "./structuredInput.js";

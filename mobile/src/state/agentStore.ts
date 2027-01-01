@@ -5,7 +5,7 @@ import {
   saveDraft,
   type DraftTargetKind,
   type SyncedDraft,
-} from "@misty/live/conversation/draftsApi";
+} from "@misty/agent-kit/conversation/draftsApi";
 import { effectiveEffort, shownModel, usablePick, type EngineInfo } from "@misty/agent-kit/engines/engineModels";
 import { resolveEngineMode } from "@misty/agent-kit/engines/engineModes";
 import type { EngineId } from "@misty/agent-kit/engines/engineNames";

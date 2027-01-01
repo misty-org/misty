@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { hostGetChanges, useHostsStore, useRemoteDevicesStore } from "@features/account";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
-import { detectChatDeviceMarkers } from "@misty/live/conversation/deviceMarkers";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import { detectChatDeviceMarkers } from "@misty/agent-kit/conversation/deviceMarkers";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import {
   extractPriorDeviceFiles,
   isDeviceHostOnline,

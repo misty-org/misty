@@ -1,5 +1,5 @@
 import type { SpaceMessage } from "./messageTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 function pinsBase(spaceId: string, conversationId: string) {
   const space = `/spaces/${encodeURIComponent(spaceId)}`;

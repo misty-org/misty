@@ -1,4 +1,4 @@
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 export interface SpaceSecurity {
   approve_joins: boolean;

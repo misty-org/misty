@@ -12,7 +12,7 @@ import {
 import { sidePanelWidened, useSidePanel, WorkspaceToolsContext } from "@features/agents";
 import { useWorkspaceViewShown } from "@app/windows";
 import { checkoutChanged, useCheckoutUpdates } from "@shared/lib/checkoutUpdates";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { useFileCommands } from "@features/build/workspaces/files/useFileCommands";
 import { useWatchedCheckout } from "@features/build/workspaces/files/watchCheckout";
 import { useWorkspaceFileTarget } from "@features/build/workspaces/files/workspaceFileTarget";

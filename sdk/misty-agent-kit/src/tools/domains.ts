@@ -1,4 +1,4 @@
-import type { ToolResult } from "@misty/live/room/standard";
+import type { ToolResult } from "./toolTypes.js";
 import {
   requireCatalogAction,
   VALID_DESKTOP_PAGES,

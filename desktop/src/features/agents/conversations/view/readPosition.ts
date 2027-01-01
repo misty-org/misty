@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import { useWorkspaceViewShown } from "@app/windows";
 import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 

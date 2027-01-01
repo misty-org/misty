@@ -5,8 +5,8 @@ import { errorText } from "@shared/lib/format";
 import {
   transferExpiryLabel,
   type SharedWorkspaceTransfer,
-} from "@misty/live/spaces/sharedWorkspaceAccess";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaceAccess";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { useSharedChanges } from "./sharedEvents";
 import { useSpacePeople } from "./sharedPeople";
 import {

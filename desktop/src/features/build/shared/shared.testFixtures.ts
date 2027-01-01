@@ -1,9 +1,5 @@
 import type { StructuredRunEvent } from "@misty/agent-kit/bots/structuredTranscript";
-import type {
-  SharedMember,
-  SharedTurn,
-  SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedMember, SharedTurn, SharedWorkspace } from "@misty/together/sharedWorkspaces";
 
 export const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 10, minute)).toISOString();
 

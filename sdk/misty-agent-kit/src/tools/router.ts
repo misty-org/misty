@@ -1,7 +1,7 @@
 import { isPermanentlyDisallowed } from "./catalog.js";
 import { decodeToolInput } from "./structuredInput.js";
-import type { JsonSchema, ToolResult } from "@misty/live/room/standard";
-import type { AgentCaller } from "@misty/live/room/types";
+import type { JsonSchema, ToolResult } from "./toolTypes.js";
+import type { AgentCaller } from "@misty/core/request";
 
 export type ActionSafety = "read" | "write" | "admin" | "destructive";
 

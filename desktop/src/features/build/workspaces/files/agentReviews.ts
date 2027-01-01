@@ -1,14 +1,14 @@
 // Which files the person's own agents changed, here or in a project open from another computer, and
 // what Keep and Undo do with them. The rules are in the shared `agent_edits`.
-import { createAgentEdits, reviewsIn } from "@misty/core/project/agentEdits";
-import { reviewDecidedElsewhere, shareDecisions } from "@misty/core/project/agentReviewStore";
+import { createAgentEdits, reviewsIn } from "@misty/agent-kit/edits/agentEdits";
+import { reviewDecidedElsewhere, shareDecisions } from "@misty/agent-kit/edits/agentReviewStore";
 import { hostOf, parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import {
   finishAgentReview,
   getAgentReview,
   useAgentReviewStore,
   type AgentReview,
-} from "@misty/core/project/agentReviewStore";
+} from "@misty/agent-kit/edits/agentReviewStore";
 import { onHostBack } from "@features/agents/remote-projects";
 import {
   agentAccountId,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
-import { detectChatDeviceMarkers } from "@misty/live/conversation/deviceMarkers";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
+import { detectChatDeviceMarkers } from "@misty/agent-kit/conversation/deviceMarkers";
 import { useHostsStore, useRemoteDevicesStore } from "@features/account";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
 import { hostLabel } from "@features/agents/remote-projects";

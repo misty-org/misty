@@ -5,7 +5,7 @@ import {
   sharedBuildChatHereTopic,
   sharedHereEveryMs,
   type SharedBuildChatPerson,
-} from "@misty/live/spaces/sharedBuildChats";
+} from "@misty/together/sharedBuildChats";
 import { SharedFace } from "./SharedFaces";
 import { sharedBuildChatsAPI } from "./sharedBuildChatStore";
 

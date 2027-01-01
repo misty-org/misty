@@ -4,7 +4,7 @@ import { accountResets } from "@features/account";
 import { useSpacesStore } from "@features/spaces";
 import { errorText } from "@shared/lib/format";
 import { coalescedReload } from "@misty/live/realtime/coalescedReload";
-import type { SharedTurnReaction } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedTurnReaction } from "@misty/together/sharedWorkspaces";
 import { sharedWorkspacesAPI } from "./sharedApi";
 
 /** How long a teammate's typing indicator remains visible without another heartbeat. */

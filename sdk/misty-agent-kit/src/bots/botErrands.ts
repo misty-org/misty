@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import type { HostConnectionPort } from "../host/hostConnection";
 import { sendQueuedMessage } from "../host/queuedMessages";
 import type { BotExchangeKind, BotGroupMessageRecord, BotGroupRecord } from "./botExchangeTypes";

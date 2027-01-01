@@ -1,5 +1,8 @@
-import type { ExtensionItem } from "@misty/core/extensions/extensionItems";
-import type { ExtensionRequests, ListedExtension } from "@misty/core/extensions/extensionRequests";
+import type { ExtensionItem } from "@misty/agent-kit/extensions/extensionItems";
+import type {
+  ExtensionRequests,
+  ListedExtension,
+} from "@misty/agent-kit/extensions/extensionRequests";
 import { Refused } from "@misty/agent-kit/host/refused";
 import { directAppsAPI, listenDirectApps } from "@api/directApps";
 import { mcpAPI } from "@features/agents/engine-config/mcp";
@@ -13,10 +16,7 @@ import {
   type AddedExtensionRepo,
 } from "@features/settings/extensions/githubRepos";
 import { desktopBotsPersistence } from "@features/agents/sessions/desktopPersistence";
-import {
-  extensionItems,
-  type ExtensionItemActions,
-} from "@features/hub/extensionItems";
+import { extensionItems, type ExtensionItemActions } from "@features/hub/extensionItems";
 import {
   changedBinding,
   extensionsChanged,

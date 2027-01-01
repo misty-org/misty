@@ -3,7 +3,7 @@ import {
   orderAfterMove,
   type SharedTurn,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { ActionSheet, GroupRow, IconButton, Notice, RowGroup, Spinner } from "@misty-ui/mobile";
 import {
   ArrowDown,

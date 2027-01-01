@@ -9,7 +9,7 @@ import {
 } from "@excalidraw/excalidraw";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { bindExcalidraw, type ExcalidrawBinding } from "@misty/agent-kit/canvas";
+import { bindExcalidraw, type ExcalidrawBinding } from "@misty/live/canvas";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
 import { ErrorState, IconButton, PaneLoading, SidePanel, Text, notify } from "@misty-ui/desktop";

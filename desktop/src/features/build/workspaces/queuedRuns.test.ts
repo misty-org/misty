@@ -21,7 +21,7 @@ vi.mock("@misty/agent-kit/host/queuedMessages", () => ({
   queuedMessageTopic: "queued_message",
   listQueuedMessages: mocks.list,
 }));
-vi.mock("@misty/live/conversation/conversationsApi", async (original) => ({
+vi.mock("@misty/agent-kit/conversation/conversationsApi", async (original) => ({
   ...(await original<object>()),
   listConversations: mocks.conversations,
 }));

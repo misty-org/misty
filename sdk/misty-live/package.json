@@ -2,6 +2,7 @@
   "name": "@misty/live",
   "version": "0.0.0",
   "private": true,
+  "description": "Puts people in the same place: rooms with shared state and presence, Spaces, messages and calls.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "sideEffects": false,
@@ -10,15 +11,32 @@
       "types": "./src/room/index.ts",
       "default": "./src/room/index.ts"
     },
+    "./canvas": {
+      "types": "./src/canvas/index.ts",
+      "default": "./src/canvas/index.ts"
+    },
     "./*": {
       "types": "./src/*.ts",
       "default": "./src/*.ts"
     }
   },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@misty/core": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.11"
+  },
   "peerDependencies": {
     "lib0": "^0.2.99",
     "livekit-client": "^2.15.7",
+    "react": ">=19",
     "y-protocols": "^1.0.6",
-    "yjs": "^13.6.20"
+    "yjs": "^13.6.20",
+    "zustand": "^5.0.14"
   }
 }

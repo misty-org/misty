@@ -1,4 +1,4 @@
-import type { MemoryPlaceKind } from "@misty/agent-kit/memory/memoryTypes";
+import type { MemoryPlaceKind } from "@misty/live/permissions/memoryTypes";
 import { givesMore, isSpacePage, pageWords, type PageRules, type Permit, type RulePage } from "@misty/live/permissions/pageRules";
 import { createPermissionsApi, DOMAIN_PERMISSIONS, permissionsSignPayload } from "@misty/live/permissions/permissionsApi";
 import { create } from "zustand";

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { parentConversationIdOf } from "@misty/live/conversation/conversationsApi";
+import { parentConversationIdOf } from "@misty/agent-kit/conversation/conversationsApi";
 import { diskPathOf } from "@misty/core/project/remoteFolder";
 import { useHostsStore, useRemoteDevicesStore } from "@features/account";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";

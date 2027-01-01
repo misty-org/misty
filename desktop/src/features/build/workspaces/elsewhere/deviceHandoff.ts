@@ -2,13 +2,13 @@ import {
   changeConversation,
   putTurns,
   saveConversation,
-} from "@misty/live/conversation/conversationsApi";
+} from "@misty/agent-kit/conversation/conversationsApi";
 import {
   compactTurn,
   turnIsOver,
   turnStartedAt,
   type ConversationTurn,
-} from "@misty/live/conversation/savedTurns";
+} from "@misty/agent-kit/conversation/savedTurns";
 import {
   diskPathOf,
   hostOf,
@@ -37,15 +37,9 @@ import { useServerConversations, useSessionRegistry } from "@features/agents/ses
 import { invoke } from "@api/native/invoke";
 import { createDeviceSettingMap } from "@shared/lib/deviceSettingMap";
 import { hasTauriInternals } from "@shared/platform/tauri";
-import {
-  getBuildThreadsState,
-  updateBuildThread,
-} from "@features/build/buildThreads";
+import { getBuildThreadsState, updateBuildThread } from "@features/build/buildThreads";
 import { getLocalRepositories } from "@features/build/repositoryRegistry";
-import {
-  getWorkspaceFolders,
-  lastSegment,
-} from "@features/build/workspaces/workspaceFolder";
+import { getWorkspaceFolders, lastSegment } from "@features/build/workspaces/workspaceFolder";
 import type { StayedBehindFile } from "./deviceHandoffFiles";
 
 export type { StayedBehindFile };

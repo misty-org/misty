@@ -2,7 +2,7 @@
   "name": "@misty/core",
   "version": "0.0.0",
   "private": true,
-  "description": "Private code shared between Misty desktop and mobile apps.",
+  "description": "What Misty's agents, its live rooms and its apps all build on: requests, tasks, projects, files and text.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "sideEffects": false,
@@ -12,11 +12,19 @@
       "default": "./*.ts"
     }
   },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
-    "remark-parse": "^11.0.0",
-    "unified": "^11.0.5"
+    "@misty-ui/shared": "file:../../misty-ui/shared"
   },
   "devDependencies": {
-    "@types/mdast": "^4.0.4"
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.17",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.11"
+  },
+  "peerDependencies": {
+    "react": ">=19"
   }
 }

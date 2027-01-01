@@ -17,7 +17,7 @@ import { useFavoriteEditor } from "@features/agents/projectRepository";
 import { spaceWindow } from "@app/windows";
 import { commentDraftPort } from "@shared/lib/commentDraftPort";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
-import { canShareBuildChat } from "@misty/live/spaces/sharedBuildChats";
+import { canShareBuildChat } from "@misty/together/sharedBuildChats";
 import { updateBuildThread, useBuildThreads, type BuildThread } from "./buildThreads";
 import { toggleBuildThreadPin } from "./buildThreadActions";
 import { ShareBuildChatDialog } from "./shared/ShareBuildChatDialog";

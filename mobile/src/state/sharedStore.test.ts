@@ -1,4 +1,4 @@
-import type { SharedTurn, SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedTurn, SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

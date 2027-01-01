@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import { ownerFailureWords } from "@misty/core/ownerFailures";
 import { server, ServerError } from "./server";
 

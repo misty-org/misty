@@ -1,0 +1,27 @@
+{
+  "name": "@misty/together",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Agent chats that several people share. The only package that uses both the agent kit and live rooms.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": {
+      "types": "./src/*.ts",
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@misty/agent-kit": "0.0.0",
+    "@misty/core": "0.0.0",
+    "@misty/live": "0.0.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "^4.1.11"
+  }
+}

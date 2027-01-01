@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { accountResets } from "@features/account";
 import { useSpacesStore } from "@features/spaces";
 import { coalescedReload } from "@misty/live/realtime/coalescedReload";
-import { mergeTurns, type SharedChat, type SharedTurn } from "@misty/live/spaces/sharedWorkspaces";
+import { mergeTurns, type SharedChat, type SharedTurn } from "@misty/together/sharedWorkspaces";
 import { errorText } from "@shared/lib/format";
 import { sharedWorkspacesAPI } from "./sharedApi";
 

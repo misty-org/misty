@@ -17,7 +17,7 @@ import {
   turnIsOver,
   type ConversationTurn,
   type TurnStatus,
-} from "@misty/live/conversation/savedTurns";
+} from "@misty/agent-kit/conversation/savedTurns";
 import { parseRemoteFolder } from "@misty/core/project/remoteFolder";
 import {
   turnNote,
@@ -25,7 +25,7 @@ import {
   type SharedChat,
   type SharedTurn,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { itemEvent } from "@misty/agent-kit/turns/recordedItems";
 import type { SpacePeople } from "./sharedPeople";
 

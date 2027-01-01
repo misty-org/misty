@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCurrentDeviceId } from "@features/account/remoteDevices";
-import { memberOf, type SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { memberOf, type SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { sharedWorkspacesAPI } from "./sharedApi";
 import {
   nativeProblem,

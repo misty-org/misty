@@ -1,4 +1,4 @@
-import { spacePath } from "@misty/live/spaces/spaceRequest";
+import { spacePath } from "@misty/core/request";
 
 /** Something written in a Space that the server found. */
 export interface SpaceTextHit {

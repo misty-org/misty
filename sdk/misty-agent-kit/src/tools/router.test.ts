@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMistyToolRouter, type MistyToolContext } from "./domains.js";
 import { jsonResult, textResult } from "./router.js";
+import type { ToolResult } from "./toolTypes.js";
+
+const textOf = ({ content: [first] }: ToolResult) =>
+  first?.type === "text" ? first.text : undefined;
 
 describe("Misty window domain router", () => {
   it("exposes only window-hosted domains and supports progressive help discovery", async () => {
@@ -11,18 +15,18 @@ describe("Misty window domain router", () => {
     const ctx: MistyToolContext = { spaceId: "sp_1", agent: { id: "ag_1", name: "Claude" } };
     const overview = await router.call("help", {}, ctx);
     expect(overview.isError).toBeUndefined();
-    expect(overview.content[0]?.text).toContain('"name": "app"');
-    expect(overview.content[0]?.text).toContain('"name": "preview"');
-    expect(overview.content[0]?.text).toContain('"name": "theme"');
-    expect(overview.content[0]?.text).not.toContain('"name": "spaces"');
-    expect(overview.content[0]?.text).not.toContain('"name": "docs"');
+    expect(textOf(overview)).toContain('"name": "app"');
+    expect(textOf(overview)).toContain('"name": "preview"');
+    expect(textOf(overview)).toContain('"name": "theme"');
+    expect(textOf(overview)).not.toContain('"name": "spaces"');
+    expect(textOf(overview)).not.toContain('"name": "docs"');
 
     const appActions = await router.call("help", { domain: "app" }, ctx);
-    expect(appActions.content[0]?.text).toContain('"name": "navigate"');
-    expect(appActions.content[0]?.text).toContain('"safety":');
+    expect(textOf(appActions)).toContain('"name": "navigate"');
+    expect(textOf(appActions)).toContain('"safety":');
 
     const navSchema = await router.call("help", { domain: "app", action: "navigate" }, ctx);
-    expect(navSchema.content[0]?.text).toContain('"page"');
+    expect(textOf(navSchema)).toContain('"page"');
   });
 
   it("filters to read-only actions when readOnlyOnly is enabled (Plan mode)", () => {
@@ -59,16 +63,21 @@ describe("Misty window domain router", () => {
     const readOnlyTools = router.tools({ readOnlyOnly: true });
     const previewReadOnly = readOnlyTools.find((t) => t.name === "preview");
     const previewActions =
-      (previewReadOnly?.inputSchema.properties as Record<string, { enum?: string[] }>)?.action?.enum ?? [];
+      (previewReadOnly?.inputSchema.properties as Record<string, { enum?: string[] }>)?.action
+        ?.enum ?? [];
     expect(previewActions).toEqual(["list"]);
 
     const handler = vi.fn(async () => textResult("dark"));
-    const res = await router.call("theme", { action: "get" }, {
-      spaceId: "sp_1",
-      agent: null,
-      native: { theme: handler },
-    });
-    expect(res.content[0]?.text).toBe("dark");
+    const res = await router.call(
+      "theme",
+      { action: "get" },
+      {
+        spaceId: "sp_1",
+        agent: null,
+        native: { theme: handler },
+      },
+    );
+    expect(textOf(res)).toBe("dark");
     expect(handler).toHaveBeenCalledOnce();
   });
 
@@ -78,16 +87,20 @@ describe("Misty window domain router", () => {
 
     const missing = await router.call("app", { action: "navigate" }, ctx);
     expect(missing.isError).toBe(true);
-    expect(missing.content[0]?.text).toContain("missing required field");
-    expect(missing.content[0]?.text).toContain("page");
+    expect(textOf(missing)).toContain("missing required field");
+    expect(textOf(missing)).toContain("page");
 
-    const badType = await router.call("app", { action: "navigate", page: "work", newTab: "yes" }, ctx);
+    const badType = await router.call(
+      "app",
+      { action: "navigate", page: "work", newTab: "yes" },
+      ctx,
+    );
     expect(badType.isError).toBe(true);
-    expect(badType.content[0]?.text).toContain("expected boolean");
+    expect(textOf(badType)).toContain("expected boolean");
 
     const extraField = await router.call("theme", { action: "get", extra: true }, ctx);
     expect(extraField.isError).toBe(true);
-    expect(extraField.content[0]?.text).toContain('unknown field "extra"');
+    expect(textOf(extraField)).toContain('unknown field "extra"');
   });
 
   it("prevents window app operations from expanding host folder grants", async () => {

@@ -6,13 +6,13 @@ import { coalescedReload, resetCoalescedReloads } from "@misty/live/realtime/coa
 import type { SpaceEvent } from "@misty/live/realtime/liveTypes";
 import { runsTopic } from "@misty/agent-kit/runs/ownerRuns";
 import { messageFromSpaceEvent, patchedBySpaceEvent } from "@misty/live/spaces/messageList";
-import { sharedBuildChatTopic } from "@misty/live/spaces/sharedBuildChats";
+import { sharedBuildChatTopic } from "@misty/together/sharedBuildChats";
 import {
   sharedWorkspaceReactionTopic,
   sharedWorkspaceTopic,
   sharedWorkspaceTypingTopic,
   type SharedTurnReaction,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { isReset, onAccountEvent, startAccountEvents, type AccountEvent } from "./accountEvents";
 import { useAccount } from "./accountStore";
 import { useBots } from "./botStore";

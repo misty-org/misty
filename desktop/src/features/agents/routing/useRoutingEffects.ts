@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { notify } from "@misty-ui/desktop";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import type { EngineModel } from "@misty/agent-kit/engines/engineModels";
 import type { Failure, Item } from "@misty/agent-kit/turns/turnItemTypes";
 import { limitProviderForEngine, type ProviderLimits } from "@misty/agent-kit/usage/providerUsage";

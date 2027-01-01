@@ -261,15 +261,7 @@ export function stepToProgress(item: Item): Extract<AiProgressItem, { type: "too
   }
 }
 
-const cards = [
-  "compaction",
-  "checkpoint",
-  "notice",
-  "html_render",
-  "secret_card",
-  "citation",
-  "handoff",
-] as const;
+const cards = ["compaction", "notice", "html_render", "secret_card", "handoff"] as const;
 
 export type CardItem = ItemOf<(typeof cards)[number]>;
 

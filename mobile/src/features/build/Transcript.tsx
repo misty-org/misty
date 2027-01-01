@@ -1,15 +1,15 @@
 import { expandWorkflowSkillPrompt } from "@misty/agent-kit/composer/workflowSkills";
-import { detectChatDeviceMarkers } from "@misty/live/conversation/deviceMarkers";
-import { withReplyQuote } from "@misty/live/conversation/replyQuote";
+import { detectChatDeviceMarkers } from "@misty/agent-kit/conversation/deviceMarkers";
+import { withReplyQuote } from "@misty/agent-kit/conversation/replyQuote";
 import { engineName } from "@misty/agent-kit/engines/engineNames";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import type { PlanAnswer, RequestAnswer } from "@misty/agent-kit/host/hostTypes";
 import type { QueuedMessage } from "@misty/agent-kit/host/queuedMessages";
 import { planTitle } from "@misty/agent-kit/plans/planReview";
 import {
   canShareBuildChat,
   formatViewerNames,
-} from "@misty/live/spaces/sharedBuildChats";
+} from "@misty/together/sharedBuildChats";
 import { planWaiting, questionWaiting } from "@misty/agent-kit/turns/turnView";
 import {
   afterSheet,

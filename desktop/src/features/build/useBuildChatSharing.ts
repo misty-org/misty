@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { notify } from "@misty-ui/desktop";
 import { errorText } from "@shared/lib/format";
-import { canShareBuildChat } from "@misty/live/spaces/sharedBuildChats";
+import { canShareBuildChat } from "@misty/together/sharedBuildChats";
 import {
   saveBuildChatShareState,
   stopBuildChatShare,

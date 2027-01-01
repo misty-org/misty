@@ -1,5 +1,5 @@
-import { extensionFacts, kindLabel } from "@misty/core/extensions/extensionItems";
-import type { ListedExtension } from "@misty/core/extensions/extensionRequests";
+import { extensionFacts, kindLabel } from "@misty/agent-kit/extensions/extensionItems";
+import type { ListedExtension } from "@misty/agent-kit/extensions/extensionRequests";
 import { askApp } from "@misty/agent-kit/host/appRequests";
 import { artifactTypeLabel } from "@misty/core/files/libraryList";
 import { chatLink, libraryLink } from "@misty/live/spaces/spaceLinks";

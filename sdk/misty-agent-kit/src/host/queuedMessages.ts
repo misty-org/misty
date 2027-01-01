@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import { canonicalJsonStringify } from "./canonicalJson";
 import { randomRequestId, type HostConnectionPort } from "./hostConnection";
 import type { ApprovalPolicyMode } from "./hostTypes";

@@ -1,4 +1,4 @@
-import type { ExtensionRequests } from "@misty/core/extensions/extensionRequests";
+import type { ExtensionRequests } from "@misty/agent-kit/extensions/extensionRequests";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { keptOnPhone } from "./kept";

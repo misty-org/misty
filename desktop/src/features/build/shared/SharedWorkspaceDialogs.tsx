@@ -23,7 +23,7 @@ import {
   readSteps,
   writeSteps,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { SetupStepsField } from "./SetupStepsField";
 import { SharedAccessDialog } from "./SharedAccessDialog";
 import { SharedTransferDialog } from "./SharedTransferDialog";

@@ -14,7 +14,7 @@ import {
 } from "@misty/live/spaces/messageList";
 import type { MessageAttachment, SpaceMessage, SpaceMessageArtifact, SpaceThread } from "@misty/live/spaces/messageTypes";
 import { createSpacePinsAPI } from "@misty/live/spaces/pinsApi";
-import type { SpaceRequest } from "@misty/live/spaces/spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";

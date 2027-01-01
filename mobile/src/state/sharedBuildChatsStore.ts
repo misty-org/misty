@@ -5,7 +5,7 @@ import {
   type BuildChatShareState,
   type SharedBuildChatSummary,
   type SharedBuildChatTurn,
-} from "@misty/live/spaces/sharedBuildChats";
+} from "@misty/together/sharedBuildChats";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";

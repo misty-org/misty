@@ -157,7 +157,7 @@ export function TurnItemsBody(props: {
 
 /** Something Misty or the agent told along the way, where it happened. */
 function TurnCard({ item }: { item: CardItem }) {
-  if (item.type === "compaction" || item.type === "checkpoint" || item.type === "handoff") {
+  if (item.type === "compaction" || item.type === "handoff") {
     return (
       <div className="border-y border-edge py-1.5">
         <Text as="p" bare size="meta" tone="muted">
@@ -205,15 +205,6 @@ function TurnCard({ item }: { item: CardItem }) {
           {item.redacted ? "••••••••" : item.reference} ({item.provider})
         </Text>
       </div>
-    );
-  }
-  if (item.type === "citation") {
-    return (
-      <blockquote className="border-l-2 border-edge pl-3">
-        <Text as="p" bare size="meta" tone="muted">
-          {cardLine(item)}
-        </Text>
-      </blockquote>
     );
   }
   return null;

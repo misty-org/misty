@@ -1,6 +1,6 @@
 import { aiSurfaceAPI } from "@features/agents/runs/invocations/api";
 import type { AiProgressItem } from "@misty/agent-kit/runs/invocationTypes";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import { useEffect, useState } from "react";
 
 type StoredHistory = Awaited<ReturnType<typeof aiSurfaceAPI.invocationProgress>>;

@@ -1,4 +1,4 @@
-import type { MemoryPlaceKind } from "@misty/agent-kit/memory/memoryTypes";
+import type { MemoryPlaceKind } from "@misty/live/permissions/memoryTypes";
 import { GroupRow, RowGroup } from "@misty-ui/mobile";
 import { ShieldCheck } from "lucide-react-native";
 import { useEffect, useState } from "react";

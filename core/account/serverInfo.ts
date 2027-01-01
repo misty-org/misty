@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "../request";
 
 type ServerHealthPart = "database" | "storage" | "tunnel" | "calls" | "email";
 

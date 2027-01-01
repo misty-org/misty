@@ -11,6 +11,10 @@ import {
   createMistyToolRouter,
   type MistyToolContext,
 } from "./domains.js";
+import type { ToolResult } from "./toolTypes.js";
+
+const textOf = ({ content: [first] }: ToolResult) =>
+  first?.type === "text" ? first.text : undefined;
 
 describe("actions_generated.json catalog parity", () => {
   it("passes strict catalog parity validation across every window domain and action", () => {
@@ -37,9 +41,9 @@ describe("actions_generated.json catalog parity", () => {
         expect(registered?.safety).toBe(spec.safety);
         expect(registered?.inputSchema).toEqual(spec.input_schema);
         expect(registered?.inputSchema.additionalProperties).toBe(false);
-        expect(Object.keys((registered?.inputSchema.properties ?? {}) as Record<string, unknown>).sort()).toEqual(
-          [...spec.allowed_fields].sort(),
-        );
+        expect(
+          Object.keys((registered?.inputSchema.properties ?? {}) as Record<string, unknown>).sort(),
+        ).toEqual([...spec.allowed_fields].sort());
         expect([...((registered?.inputSchema.required ?? []) as string[])].sort()).toEqual(
           [...spec.required_fields].sort(),
         );
@@ -83,17 +87,19 @@ describe("actions_generated.json catalog parity", () => {
       ctx,
     );
     expect(unknownOnTool.isError).toBe(true);
-    expect(unknownOnTool.content[0]?.text).toContain('unknown field "bogus"');
+    expect(textOf(unknownOnTool)).toContain('unknown field "bogus"');
 
     const unknownOnHelp = await router.call("help", { domain: "app", bogus: 123 }, ctx);
     expect(unknownOnHelp.isError).toBe(true);
-    expect(unknownOnHelp.content[0]?.text).toContain('unknown field "bogus"');
+    expect(textOf(unknownOnHelp)).toContain('unknown field "bogus"');
   });
 
   it("enforces valid desktop pages on app.navigate and writable allowlist on app.settings_update", async () => {
     const router = createMistyToolRouter();
     const navigate = vi.fn(async (route: string) => ({ opened: route }));
-    const updateSettings = vi.fn(async (patch: Record<string, unknown>) => ({ updated: Object.keys(patch) }));
+    const updateSettings = vi.fn(async (patch: Record<string, unknown>) => ({
+      updated: Object.keys(patch),
+    }));
     const ctx: MistyToolContext = {
       spaceId: "sp_1",
       agent: { id: "ag_1", name: "Bot" },

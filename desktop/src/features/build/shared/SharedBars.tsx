@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button, Surface, Text } from "@misty-ui/desktop";
-import { stopWords, type SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { stopWords, type SharedWorkspace } from "@misty/together/sharedWorkspaces";
 
 /** One quiet card over the composer or in its place: what is so, and what to do about it. */
 function Bar({ children, end }: { children: ReactNode; end?: ReactNode }) {

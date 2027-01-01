@@ -6,14 +6,11 @@ import type {
   ListedCommand,
 } from "@misty/agent-kit/composer/chatCommands";
 import type { BuiltInSlashCommand } from "@misty/agent-kit/composer/slashCommands";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import { chatCommandList, readChatCommand } from "@features/agents/engineCatalog";
 import { goalSource, runGoalCommand } from "@features/agents/transcript";
 import { startVoiceCall } from "@features/agents/voiceCalls";
-import {
-  updateBuildThread,
-  type BuildThread,
-} from "@features/build/buildThreads";
+import { updateBuildThread, type BuildThread } from "@features/build/buildThreads";
 import { errorText } from "@shared/lib/format";
 import { openLoopDialog, runLoopCommand } from "./chatLoop";
 

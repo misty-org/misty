@@ -1,4 +1,4 @@
-import type { SharedWorkspaceInvite } from "@misty/live/spaces/sharedWorkspaceAccess";
+import type { SharedWorkspaceInvite } from "@misty/together/sharedWorkspaceAccess";
 import type { SpaceInvitation } from "@misty/live/spaces/spaceTypes";
 import { isJoinPending } from "@misty/live/spaces/spacesApi";
 import { Button, Notice, Text } from "@misty-ui/mobile";

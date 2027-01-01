@@ -1,5 +1,5 @@
 import type { MessageSpan, SpaceMessageArtifact } from "./messageTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 export type ReportReason =
   | "spam"

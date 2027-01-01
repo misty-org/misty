@@ -1,4 +1,4 @@
-import type { ServerRequest } from "../conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import { wireList, wireMaybe, wireOf, wireText } from "@misty/core/wireFields";
 import type { OwnerPageRecord, PageSourceRef } from "./pageTypes";
 

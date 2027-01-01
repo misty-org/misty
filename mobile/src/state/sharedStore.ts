@@ -1,18 +1,18 @@
 import { hostRemoteTurnAnswer } from "@misty/agent-kit/host/hostRequests";
 import type { RequestAnswer } from "@misty/agent-kit/host/hostTypes";
-import { sharedQuestionErrorText } from "@misty/live/spaces/sharedQuestions";
+import { sharedQuestionErrorText } from "@misty/together/sharedQuestions";
 import {
   createSharedWorkspaceAccessApi,
   type SharedWorkspaceInvite,
   type SharedWorkspaceTransfer,
-} from "@misty/live/spaces/sharedWorkspaceAccess";
+} from "@misty/together/sharedWorkspaceAccess";
 import {
   createSharedWorkspacesApi,
   type SharedChat,
   type SharedTurn,
   type SharedTurnReaction,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { create } from "zustand";
 import { currentUserId } from "./chatStore";
 import { isOnScreen, onScreen } from "./onScreen";

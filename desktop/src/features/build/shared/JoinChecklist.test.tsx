@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { JoinChecklist } from "./JoinChecklist";
 import { testMember, testWorkspace } from "./shared.testFixtures";
 import type { SharedWorkspaceHere } from "./sharedNative";

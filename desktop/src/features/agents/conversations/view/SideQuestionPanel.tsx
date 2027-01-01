@@ -11,7 +11,7 @@ import {
   Text,
   notify,
 } from "@misty-ui/desktop";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { MistyMarkdown } from "@features/agents/runs/markdown/MistyMarkdown";
 import {
   ensureReadAloudProbed,

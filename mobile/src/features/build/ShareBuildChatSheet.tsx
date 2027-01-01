@@ -1,7 +1,7 @@
 import {
   formatViewerNames,
   type BuildChatShareState,
-} from "@misty/live/spaces/sharedBuildChats";
+} from "@misty/together/sharedBuildChats";
 import {
   BottomSheet,
   Button,

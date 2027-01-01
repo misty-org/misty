@@ -6,22 +6,19 @@ import { baseTurnItems, seedTurnItems, type TurnAnswers } from "@features/agents
 import { spacesAPI } from "@features/spaces";
 import { errorText } from "@shared/lib/format";
 import { typingLabel } from "@shared/lib/typingLabel";
-import {
-  chatFileToBlob,
-  type ChatFile,
-} from "@features/build/workspaces/chatFiles";
+import { chatFileToBlob, type ChatFile } from "@features/build/workspaces/chatFiles";
 import { replyInChat } from "@features/build/workspaces/UseChatReply";
 import {
   memberOf,
   type SharedChat,
   type SharedTurn,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import {
   isPlainSharedQuestion,
   questionResponderName,
   sharedQuestionErrorText,
-} from "@misty/live/spaces/sharedQuestions";
+} from "@misty/together/sharedQuestions";
 import type { ItemOf } from "@misty/agent-kit/turns/turnItemTypes";
 import { questionWaiting } from "@misty/agent-kit/turns/turnView";
 import { sharedWorkspacesAPI } from "./sharedApi";

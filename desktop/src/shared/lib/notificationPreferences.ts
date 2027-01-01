@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import {
   DEFAULT_DESKTOP_SEVERITIES,
   deleteHostNotificationPreferences,

@@ -1,5 +1,5 @@
 import type { SpaceMember } from "./memberTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 import type { SpaceInvitation } from "./spaceTypes";
 
 interface SpaceMembersList {

@@ -3,8 +3,8 @@ import {
   hubTabs,
   visibleExtensions,
   type HubTab,
-} from "@misty/core/extensions/extensionItems";
-import type { ListedExtension } from "@misty/core/extensions/extensionRequests";
+} from "@misty/agent-kit/extensions/extensionItems";
+import type { ListedExtension } from "@misty/agent-kit/extensions/extensionRequests";
 import { askApp } from "@misty/agent-kit/host/appRequests";
 import {
   Badge,

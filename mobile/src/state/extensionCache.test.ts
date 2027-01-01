@@ -1,4 +1,4 @@
-import type { ListedExtension } from "@misty/core/extensions/extensionRequests";
+import type { ListedExtension } from "@misty/agent-kit/extensions/extensionRequests";
 import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("./kept", () => ({ keptOnPhone: () => undefined }));

@@ -1,7 +1,6 @@
 import { invoke } from "@api/native/invoke";
 import type {
   AgentSubagent,
-  AiCitation,
   AiInvocationCreated,
   AiProgressItem,
 } from "@misty/agent-kit/runs/invocationTypes";
@@ -28,7 +27,6 @@ export const aiSurfaceAPI = {
     invocationId: string,
   ): Promise<{
     items: AiProgressItem[];
-    citations?: AiCitation[];
     subagents?: AgentSubagent[];
   }> => localRunProgress(invocationId),
   cancelInvocation: async (invocationId: string) => {

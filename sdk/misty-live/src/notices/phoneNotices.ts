@@ -1,4 +1,4 @@
-import type { ServerRequest } from "../conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import type { SpaceNotices } from "../spaces/messageNotices";
 
 /** Canonical notification severities shared across desktop, host daemon, server, and phone. */

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Settings } from "lucide-react";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import type { UnfinishedItem } from "@misty/agent-kit/progress/unfinished";
 import type { Failure } from "@misty/agent-kit/turns/turnItemTypes";
 import { endedWords } from "@misty/agent-kit/turns/turnBody";

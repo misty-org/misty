@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import type { AiInvocationEvent } from "@features/agents/transcript";
 import { useWorkspaceStructuredSessionStore } from "./workspaceStructuredSessionStore";
 import {

@@ -1,4 +1,4 @@
-import { listConversations } from "@misty/live/conversation/conversationsApi";
+import { listConversations } from "@misty/agent-kit/conversation/conversationsApi";
 import { Refused } from "@misty/agent-kit/host/refused";
 import { apiRequest } from "@api/client/request";
 import {

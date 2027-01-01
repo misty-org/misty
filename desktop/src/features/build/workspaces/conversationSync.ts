@@ -3,7 +3,7 @@ import { notify } from "@misty-ui/desktop";
 import {
   deleteConversation,
   type ServerConversation,
-} from "@misty/live/conversation/conversationsApi";
+} from "@misty/agent-kit/conversation/conversationsApi";
 import { botTopic } from "@misty/agent-kit/bots/botsApi";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { apiRequest } from "@api/client/request";
@@ -24,10 +24,7 @@ import {
   useWorkspaceThreadsStore,
   type SentConversation,
 } from "@features/agents/sessions";
-import {
-  globalScopeKey,
-  useNavigationOwner,
-} from "@app/shell/shellModes";
+import { globalScopeKey, useNavigationOwner } from "@app/shell/shellModes";
 import { joinBuddy } from "@features/agents/page-agents/buddyTurns";
 import { followEndedChats } from "@features/agents/transcript";
 import { answerDeviceRequests } from "./deviceRequests";

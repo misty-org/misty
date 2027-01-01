@@ -9,7 +9,7 @@ import type { SpaceRoleDef } from "@misty/live/spaces/roleTypes";
 import { createSpaceRolesAPI } from "@misty/live/spaces/rolesApi";
 import { createJoinRequestsAPI, createSpaceSecurityAPI } from "@misty/live/spaces/securityApi";
 import { channelReaders, memberColor } from "@misty/live/spaces/spaceRights";
-import type { SpaceRequest } from "@misty/live/spaces/spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 import type { Space, SpaceInvitation } from "@misty/live/spaces/spaceTypes";
 import { createSpaceLifecycleAPI } from "@misty/live/spaces/spacesApi";
 import { useMemo } from "react";

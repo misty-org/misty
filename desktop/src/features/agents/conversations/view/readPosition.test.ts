@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { GlobalAiMessage } from "@misty/live/conversation/conversationTypes";
+import type { GlobalAiMessage } from "@misty/agent-kit/conversation/conversationTypes";
 import { firstUnseen } from "./readPosition";
 
 const at = (minute: number) => `2026-10-05T12:${String(minute).padStart(2, "0")}:00Z`;

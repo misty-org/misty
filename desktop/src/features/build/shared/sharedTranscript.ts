@@ -4,9 +4,9 @@ import {
   type StructuredRunDescriptor,
   type StructuredRunEvent,
 } from "@misty/agent-kit/bots/structuredTranscript";
-import type { GlobalAiConversation } from "@misty/live/conversation/conversationTypes";
-import { splitReplyQuote, withReplyQuote } from "@misty/live/conversation/replyQuote";
-import { turnIsOver } from "@misty/live/conversation/savedTurns";
+import type { GlobalAiConversation } from "@misty/agent-kit/conversation/conversationTypes";
+import { splitReplyQuote, withReplyQuote } from "@misty/agent-kit/conversation/replyQuote";
+import { turnIsOver } from "@misty/agent-kit/conversation/savedTurns";
 import type { Item } from "@misty/agent-kit/turns/turnItemTypes";
 import { terminalStatus } from "@misty/agent-kit/turns/turnItems";
 import { questionWaiting } from "@misty/agent-kit/turns/turnView";
@@ -15,8 +15,8 @@ import {
   turnTime,
   type SharedChat,
   type SharedTurn,
-} from "@misty/live/spaces/sharedWorkspaces";
-import { withSharedQuestionAnswers } from "@misty/live/spaces/sharedQuestions";
+} from "@misty/together/sharedWorkspaces";
+import { withSharedQuestionAnswers } from "@misty/together/sharedQuestions";
 
 export interface SharedTurnView {
   turn: SharedTurn;

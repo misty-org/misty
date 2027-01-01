@@ -1,5 +1,5 @@
 import type { MessageSpan, SpaceMessage } from "./messageTypes";
-import type { SpaceRequest } from "./spaceRequest";
+import type { SpaceRequest } from "@misty/core/request";
 
 export interface ScheduledMessage {
   id: string;

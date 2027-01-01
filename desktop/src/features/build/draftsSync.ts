@@ -5,7 +5,7 @@ import {
   draftsTopic,
   listDrafts,
   saveDraft,
-} from "@misty/live/conversation/draftsApi";
+} from "@misty/agent-kit/conversation/draftsApi";
 import { subscribeAccountEvents } from "@api/accountEvents";
 import { apiRequest } from "@api/client/request";
 import { readAPIAuthToken } from "@api/client/session";
@@ -13,7 +13,11 @@ import { accountResets, useSessionsStore } from "@features/account";
 import { useCurrentDeviceId, useHostsStore } from "@features/account/remoteDevices";
 import { agentAccountId } from "@features/agents/runEvents";
 import { spaceWindow } from "@app/windows";
-import { useBotsStore, useServerConversations, useSessionRegistry } from "@features/agents/sessions";
+import {
+  useBotsStore,
+  useServerConversations,
+  useSessionRegistry,
+} from "@features/agents/sessions";
 import {
   errorTextOf,
   isOfflineLikeError,

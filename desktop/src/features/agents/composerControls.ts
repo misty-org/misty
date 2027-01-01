@@ -1,7 +1,4 @@
-export {
-  resolveReachableThreadDevice,
-  selectThreadDevice,
-} from "./composer/threadDeviceSelector";
+export { resolveReachableThreadDevice, selectThreadDevice } from "./composer/threadDeviceSelector";
 export { useSlashCommandMenu } from "./conversations/composer/controls/UseSlashCommandMenu";
 export {
   composeComposerMenus,
@@ -41,5 +38,5 @@ export { localDocuments } from "./conversations/state/localChats";
 export { useAgentAccountId } from "./personal/agentAccount";
 export { changeDocument, readDocument } from "./tools/run-state/documents";
 export type { EngineRunFile } from "./engines/engineRun";
-export type { MistyImageAttachment } from "@misty/live/conversation/conversationTypes";
+export type { MistyImageAttachment } from "@misty/agent-kit/conversation/conversationTypes";
 export { MistyMessageAttachments } from "./conversations/composer/MistyMessageAttachments";

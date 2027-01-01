@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { onRealtimeMessage } from "@api/realtime/realtimeExtras";
 import { refreshSpaceResource, setSpaceResource, useSpaceResource } from "@features/spaces";
-import type { SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { sharedWorkspacesAPI } from "./sharedApi";
 import { useSharedChanges, type SharedChange } from "./sharedEvents";
 import { loadSharedChats, loadSharedQueue, loadSharedTurns, useSharedStore } from "./sharedStore";

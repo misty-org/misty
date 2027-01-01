@@ -12,7 +12,7 @@ import {
 } from "@features/spaces";
 import { shouldAlertDesktop } from "@shared/lib/notificationPreferences";
 import { requestOpenRoute } from "@shared/lib/openRoute";
-import { memberOf, stopWords, type SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { memberOf, stopWords, type SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { sharedWorkspacesAPI } from "./sharedApi";
 import { useSharedChanges } from "./sharedEvents";
 import { sharedRouteOf, sharedWorkspacePath } from "./sharedRoute";

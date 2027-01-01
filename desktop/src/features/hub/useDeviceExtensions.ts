@@ -4,7 +4,7 @@ import type {
   ExtensionRequests,
   ListedExtension,
   ScannedExtensionRepo,
-} from "@misty/core/extensions/extensionRequests";
+} from "@misty/agent-kit/extensions/extensionRequests";
 import { askApp } from "@misty/agent-kit/host/appRequests";
 import type { UnifiedDevice } from "@features/account";
 import type { ExtensionHub, UnifiedExtensionItem } from "./extensionItems";

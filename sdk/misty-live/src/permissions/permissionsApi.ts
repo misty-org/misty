@@ -1,6 +1,6 @@
-import type { ServerRequest } from "../conversation/conversationsApi";
+import type { ServerRequest } from "@misty/core/request";
 import { canonicalJson, DOMAIN_PERMISSIONS } from "@misty/core/devices/signedRecords";
-import type { MemoryPlaceKind } from "@misty/agent-kit/memory/memoryTypes";
+import type { MemoryPlaceKind } from "./memoryTypes";
 import {
   isSpacePage,
   openRules,

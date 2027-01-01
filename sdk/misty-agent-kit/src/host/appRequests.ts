@@ -1,7 +1,7 @@
 import type { EngineCatalog } from "../composer/engineCatalogTypes";
 import type { EngineInfo, EngineModel, EngineSpeedSettings } from "../engines/engineModels";
 import type { EngineModeOption } from "../engines/engineModes";
-import type { ExtensionRequests } from "@misty/core/extensions/extensionRequests";
+import type { ExtensionRequests } from "../extensions/extensionRequests";
 import type { UsageRequests } from "../usage/usageRequests";
 import type { WorkspaceFileRequests } from "@misty/core/files/workspaceFiles";
 import type { RepositoryRequests } from "@misty/core/git/repositoryRequests";

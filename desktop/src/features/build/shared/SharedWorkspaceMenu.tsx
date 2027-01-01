@@ -23,7 +23,7 @@ import {
 import { engineDisplayName } from "@features/agents/engineCatalog";
 import type { Space } from "@features/spaces";
 import { hasChat, OFFERED_ENGINES } from "@misty/agent-kit/engines/engineNames";
-import { memberOf, type SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { memberOf, type SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import {
   changeSharedWorkspace,
   mayManage,

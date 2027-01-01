@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { notify } from "@misty-ui/desktop";
 import { spaceCan, type Space } from "@features/spaces";
 import { errorText } from "@shared/lib/format";
-import type { SharedWorkspace, SharedWorkspacesApi } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedWorkspace, SharedWorkspacesApi } from "@misty/together/sharedWorkspaces";
 import { sharedWorkspacesAPI } from "./sharedApi";
 import { nativeProblem, sharedHere } from "./sharedNative";
 import { keepSharedWorkspace, refreshSharedWorkspaces } from "./useSharedWorkspaces";

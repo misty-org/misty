@@ -1,9 +1,15 @@
 import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
-import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from "y-protocols/awareness";
+import {
+  Awareness,
+  applyAwarenessUpdate,
+  encodeAwarenessUpdate,
+  modifyAwarenessUpdate,
+} from "y-protocols/awareness";
 import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
 import type { RoomOpened } from "./protocol.js";
+import { IDENTITY_FIELD } from "./roomClient.js";
 import { memoryTransport, type MemoryPeer } from "./transportMemory.fixture.js";
 
 export interface MemoryRoom {
@@ -17,6 +23,17 @@ export interface MemoryServerOptions {
   opened?(peer: MemoryPeer): Partial<RoomOpened>;
   afterOpen?(peer: MemoryPeer, room: MemoryRoom): void;
 }
+
+/** Writes who sent a state into it, as the real server does, so nobody can say they are someone else. */
+const stamped = (update: Uint8Array, identity: RoomOpened["identity"]) =>
+  modifyAwarenessUpdate(
+    update,
+    (state: Record<string, unknown> | null) =>
+      state && {
+        ...state,
+        [IDENTITY_FIELD]: { ...identity, ...(state.agent ? { agent: state.agent } : {}) },
+      },
+  );
 
 const frame = (write: (encoder: encoding.Encoder) => void) => {
   const encoder = encoding.createEncoder();
@@ -61,6 +78,7 @@ export function memoryServer(options: MemoryServerOptions = {}) {
         return;
       }
       const room = roomFor(peer.request.key);
+      const given = options.opened?.(peer);
       room.peers.add(peer);
       peer.onClose(() => room.peers.delete(peer));
       peer.open({
@@ -71,7 +89,7 @@ export function memoryServer(options: MemoryServerOptions = {}) {
         seats: 40,
         max_bytes: 8 * 1024 * 1024,
         identity: { kind: "person", id: "ana", name: "Ana" },
-        ...(options.opened?.(peer) ?? {}),
+        ...given,
       });
       peer.sendBinary(
         frame((encoder) => {
@@ -96,7 +114,12 @@ export function memoryServer(options: MemoryServerOptions = {}) {
           syncProtocol.readSyncMessage(decoder, reply, room.doc, peer);
           if (encoding.length(reply) > 1) peer.sendBinary(encoding.toUint8Array(reply));
         } else if (type === 1) {
-          applyAwarenessUpdate(room.awareness, decoding.readVarUint8Array(decoder), peer);
+          const update = decoding.readVarUint8Array(decoder);
+          applyAwarenessUpdate(
+            room.awareness,
+            given?.identity ? stamped(update, given.identity) : update,
+            peer,
+          );
         }
       });
       options.afterOpen?.(peer, room);

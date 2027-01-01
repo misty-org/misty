@@ -4,7 +4,7 @@ import {
   memberOf,
   writeStep,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import {
   ActionSheet,
   GroupRow,

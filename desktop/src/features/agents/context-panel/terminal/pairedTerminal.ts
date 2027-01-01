@@ -4,7 +4,7 @@ import {
   disconnected,
   openShell,
   shellInventory,
-} from "@misty/core/terminal/deviceShell";
+} from "@misty/agent-kit/host/deviceShell";
 import { useRemoteDevicesStore } from "@features/account";
 import { spaceWindow, useProfileWindowStore } from "@app/windows";
 import { agentAccountId, isSignedIn } from "@features/agents/personal/agentAccount";

@@ -1,12 +1,12 @@
-import { withReplyQuote, splitReplyQuote } from "@misty/live/conversation/replyQuote";
+import { withReplyQuote, splitReplyQuote } from "@misty/agent-kit/conversation/replyQuote";
 import { engineName } from "@misty/agent-kit/engines/engineNames";
-import { isPlainSharedQuestion } from "@misty/live/spaces/sharedQuestions";
+import { isPlainSharedQuestion } from "@misty/together/sharedQuestions";
 import {
   memberOf,
   type SharedTurn,
   type SharedTurnReaction,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { MAX_CHAT_ATTACHMENTS } from "@misty/live/spaces/uploadLimits";
 import { questionWaiting } from "@misty/agent-kit/turns/turnView";
 import {

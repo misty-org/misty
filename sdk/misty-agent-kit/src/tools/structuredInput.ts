@@ -1,4 +1,4 @@
-import type { JsonSchema } from "@misty/live/room/standard";
+import type { JsonSchema } from "./toolTypes";
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -17,7 +17,9 @@ function decode(value: unknown, schema: JsonSchema, field: string): unknown {
       throw new TypeError(`field "${field}" expected ${types.join("|")}, got invalid JSON`);
     }
     if (!(array && Array.isArray(parsed)) && !(object && record(parsed))) {
-      throw new TypeError(`field "${field}" expected ${types.join("|")}, got a different JSON type`);
+      throw new TypeError(
+        `field "${field}" expected ${types.join("|")}, got a different JSON type`,
+      );
     }
     value = parsed;
   }

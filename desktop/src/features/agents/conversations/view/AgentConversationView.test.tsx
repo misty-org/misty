@@ -4,7 +4,7 @@ import { baseTurnItems, useTurnItemsStore } from "@features/agents/turns/turnIte
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "@misty/live/conversation/conversationTypes";
+} from "@misty/agent-kit/conversation/conversationTypes";
 import { AgentConversationView } from "./AgentConversationView";
 
 afterEach(cleanup);

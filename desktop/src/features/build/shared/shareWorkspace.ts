@@ -16,13 +16,13 @@ import type {
   SharedInviteTarget,
   SharedWorkspaceAccess,
   SharedWorkspaceTransfer,
-} from "@misty/live/spaces/sharedWorkspaceAccess";
+} from "@misty/together/sharedWorkspaceAccess";
 import type {
   ChatToShare,
   SetupStep,
   SharedAccessScope,
   SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import { sharedAccessAPI, sharedWorkspacesAPI } from "./sharedApi";
 import { nativeProblem, sharedHere, type ShareSuggestion } from "./sharedNative";
 import { keepSharedWorkspace, refreshSharedWorkspaces } from "./useSharedWorkspaces";

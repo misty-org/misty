@@ -1,4 +1,4 @@
-import type { ServerRequest } from "@misty/live/conversation/conversationsApi";
+import type { ServerRequest } from "../request";
 import { wireList, wireMaybe, wireNumber, wireOf, wireText } from "@misty/core/wireFields";
 import { REMIND_AS_SET } from "./calendarTypes";
 import type {

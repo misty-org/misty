@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, CornerDownRight, RotateCcw, Wrench } from "lucide-react";
 import { Badge, BotIcon, Button, Pressable, Text } from "@misty-ui/desktop";
-import { splitReplyQuote } from "@misty/live/conversation/replyQuote";
+import { splitReplyQuote } from "@misty/agent-kit/conversation/replyQuote";
 import { MistyMessageAttachments } from "@features/agents/composerControls";
 import { waitingAgentsLabel } from "@features/agents/transcript";
 import type { GlobalAiMessage } from "@features/agents/transcript";

@@ -49,7 +49,7 @@ emulator reaches this computer after `adb reverse tcp:8081 tcp:8081`.
 - `src/app/inbox`: what waits for the person from every Space, answered where it stands
 - `src/features/account/profile`: the person's own page, and the way to the Hub and Settings
 - `src/features/build`: the Build page, conversations, approvals and starting new work. A conversation is kept in the server's
-  own format, and `sdk/misty-live` reads it for both apps: `src/state/turnReading.ts` only joins them.
+  own format, and `sdk/misty-agent-kit` reads it for both apps: `src/state/turnReading.ts` only joins them.
   `src/features/build/composer` is the message box. What an agent offers comes from the computer that runs it,
   and `src/state/agentStore.ts` keeps it, so it can still be picked while that computer sleeps
 - `src/features/spaces/chats`: Spaces, channels, direct messages and threads

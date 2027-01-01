@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SharedTurn } from "@misty/live/spaces/sharedWorkspaces";
+import type { SharedTurn } from "@misty/together/sharedWorkspaces";
 import { at, recordOfTurn, testTurn } from "./shared.testFixtures";
 import { sharedConversation, turnWaits } from "./sharedTranscript";
 

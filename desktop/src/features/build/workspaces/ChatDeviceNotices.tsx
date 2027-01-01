@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Pressable, Surface, Text } from "@misty-ui/desktop";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import { useThreadDeviceHandoff } from "./elsewhere/deviceHandoff";
 
 const MAX_LISTED_FILES = 5;

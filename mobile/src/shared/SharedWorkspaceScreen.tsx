@@ -2,12 +2,12 @@ import { spaceCan } from "@misty/live/spaces/spaceRights";
 import {
   createSharedWorkspaceAccessApi,
   type SharedWorkspaceTransfer,
-} from "@misty/live/spaces/sharedWorkspaceAccess";
+} from "@misty/together/sharedWorkspaceAccess";
 import {
   memberOf,
   type SharedChat,
   type SharedWorkspace,
-} from "@misty/live/spaces/sharedWorkspaces";
+} from "@misty/together/sharedWorkspaces";
 import {
   ActionSheet,
   afterSheet,

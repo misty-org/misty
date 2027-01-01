@@ -1,5 +1,5 @@
-import type { ServerConversation } from "@misty/live/conversation/conversationsApi";
-import type { ConversationTurn } from "@misty/live/conversation/savedTurns";
+import type { ServerConversation } from "@misty/agent-kit/conversation/conversationsApi";
+import type { ConversationTurn } from "@misty/agent-kit/conversation/savedTurns";
 import type { EngineId } from "@misty/agent-kit/engines/engineNames";
 import type { QueuedMessage } from "@misty/agent-kit/host/queuedMessages";
 

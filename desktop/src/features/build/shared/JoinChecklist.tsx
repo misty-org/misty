@@ -20,7 +20,7 @@ import { EngineNextStep, useEngineReadiness } from "@features/agents";
 import { engineDisplayName } from "@features/agents/engineCatalog";
 import { computerDevicesOf, useRemoteDevicesStore } from "@features/account";
 import type { EngineId } from "@misty/agent-kit/engines/engineNames";
-import { joiningSteps, memberOf, type SharedWorkspace } from "@misty/live/spaces/sharedWorkspaces";
+import { joiningSteps, memberOf, type SharedWorkspace } from "@misty/together/sharedWorkspaces";
 import { SetupSteps } from "./SetupSteps";
 import type { Joining } from "./useJoining";
 

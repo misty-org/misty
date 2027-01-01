@@ -1,8 +1,8 @@
 import {
   buildPromptLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
-} from "@misty/live/conversation/promptLink";
-import { replyDetails } from "@misty/live/conversation/replyDetails";
+} from "@misty/agent-kit/conversation/promptLink";
+import { replyDetails } from "@misty/agent-kit/conversation/replyDetails";
 import { ActionSheet, IconButton, Press, Text } from "@misty-ui/mobile";
 import * as Clipboard from "expo-clipboard";
 import { Copy, GitFork, Link2, RefreshCw, Reply } from "lucide-react-native";
